@@ -30,6 +30,10 @@ jobs:
         working-directory: ./backend
         run: npm run type-check
 
+      - name: Build backend (compile TypeScript)
+        working-directory: ./backend
+        run: npm run build
+
       - name: Run backend tests
         working-directory: ./backend
         run: npm test

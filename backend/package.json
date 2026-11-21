@@ -9,6 +9,7 @@
     "test:watch": "node --experimental-strip-types --test --watch",
     "typecheck": "tsc --noEmit",
     "type-check": "tsc --noEmit",
+    "build": "tsc",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },
