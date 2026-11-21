@@ -193,7 +193,7 @@ export async function executeWorkflow(
       nodeId: node.id,
       status: 'running',
       attempt: 1,
-      input: context,
+      input: { ...context }, // Snapshot of context at step execution time
       startedAt,
     }
 
@@ -260,7 +260,9 @@ export async function executeWorkflow(
     id: run.id,
     workflowId: run.workflowId,
     workflowVersion: run.workflowVersion,
-    workflowDefinitionSnapshot: run.workflowDefinitionSnapshot,
+    workflowDefinitionSnapshot: run.workflowDefinitionSnapshot
+      ? JSON.parse(JSON.stringify(run.workflowDefinitionSnapshot))
+      : undefined,
     status: runStatus,
     input: run.input,
     output: runOutput,
