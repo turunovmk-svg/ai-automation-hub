@@ -215,12 +215,6 @@ export default {
       return handleWorkflowsCollection(request)
     }
 
-    // Workflow by ID: GET /workflows/:id, PUT /workflows/:id
-    const workflowIdMatch = path.match(/^\/workflows\/([^/]+)$/)
-    if (workflowIdMatch) {
-      return handleWorkflowById(request, workflowIdMatch[1])
-    }
-
     // Trigger test workflow endpoint (simulated) — проверяется ДО /workflows/:id,
     // иначе "/workflows/test" попадет под регулярное выражение ID
     if (path === '/workflows/test' && method === 'POST') {
@@ -286,6 +280,12 @@ export default {
           { status: 400 }
         )
       }
+    }
+
+    // Workflow by ID: GET /workflows/:id, PUT /workflows/:id
+    const workflowIdMatch = path.match(/^\/workflows\/([^/]+)$/)
+    if (workflowIdMatch) {
+      return handleWorkflowById(request, workflowIdMatch[1])
     }
 
     // Get workflow status (test endpoint)
