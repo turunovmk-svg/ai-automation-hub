@@ -221,7 +221,8 @@ export default {
       return handleWorkflowById(request, workflowIdMatch[1])
     }
 
-    // Trigger test workflow endpoint (simulated)
+    // Trigger test workflow endpoint (simulated) — проверяется ДО /workflows/:id,
+    // иначе "/workflows/test" попадет под регулярное выражение ID
     if (path === '/workflows/test' && method === 'POST') {
       try {
         const body: WorkflowRequest = (await request.json()) as WorkflowRequest
