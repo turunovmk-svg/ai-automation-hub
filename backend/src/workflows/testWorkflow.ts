@@ -8,7 +8,7 @@ import {
   executeTestWorkflowLogic,
   type TestWorkflowPayload,
   type WorkflowExecutionResult,
-} from './testWorkflowLogic'
+} from './testWorkflowLogic.js'
 
 export interface TestWorkflowEnv {
   DB: unknown

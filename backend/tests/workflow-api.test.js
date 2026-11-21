@@ -1,0 +1,299 @@
+import { describe, it } from 'node:test'
+import { strict as assert } from 'node:assert'
+import handler from '../dist/index.js'
+
+/**
+ * HTTP-тесты для CRUD API workflow.
+ * Проверяют реальные HTTP-обработчики через Request/Response в Node.js.
+ * Это не полноценный интеграционный тест Cloudflare (Wrangler недоступен в
+ * текущей среде из-за отсутствия workerd бинарника), но покрывает реальную
+ * логику обработки запросов.
+ */
+
+function makeRequest(method, url, body = null, contentType = 'application/json') {
+  const headers = {}
+  if (body !== null) {
+    headers['content-type'] = contentType
+  }
+  return new Request(url, {
+    method,
+    headers,
+    body: body !== null ? JSON.stringify(body) : null,
+  })
+}
+
+async function callHandler(method, url, body = null, contentType = 'application/json') {
+  const request = makeRequest(method, url, body, contentType)
+  const response = await handler.fetch(request, {})
+  return response
+}
+
+async function jsonBody(response) {
+  return await response.json()
+}
+
+describe('Workflow CRUD API', () => {
+  describe('GET /workflows — список определений', () => {
+    it('возвращает пустой список при отсутствии определений', async () => {
+      const response = await callHandler('GET', 'http://localhost/workflows')
+      assert.strictEqual(response.status, 200)
+      const body = await jsonBody(response)
+      assert.ok(Array.isArray(body.data.workflows))
+      assert.strictEqual(body.data.workflows.length, 0)
+    })
+
+    it('возвращает созданные определения', async () => {
+      // Сначала создаём одно определение
+      const createBody = {
+        name: 'Тестовый workflow',
+        nodes: [
+          { id: 'n1', type: 'http-request', name: 'Запрос', config: { url: 'https://example.com' } },
+        ],
+        connections: [],
+      }
+      const createResp = await callHandler('POST', 'http://localhost/workflows', createBody)
+      assert.strictEqual(createResp.status, 201)
+      const created = await jsonBody(createResp)
+      assert.ok(created.data.id)
+
+      // Затем запрашиваем список
+      const listResp = await callHandler('GET', 'http://localhost/workflows')
+      assert.strictEqual(listResp.status, 200)
+      const listBody = await jsonBody(listResp)
+      assert.strictEqual(listBody.data.workflows.length, 1)
+      assert.strictEqual(listBody.data.workflows[0].name, 'Тестовый workflow')
+      assert.strictEqual(listBody.data.workflows[0].version, 1)
+    })
+  })
+
+  describe('POST /workflows — создание определения', () => {
+    it('создаёт определение и возвращает 201', async () => {
+      const body = {
+        name: 'Мой workflow',
+        nodes: [
+          { id: 'n1', type: 'delay', name: 'Пауза', config: { seconds: 5 } },
+        ],
+        connections: [],
+      }
+      const response = await callHandler('POST', 'http://localhost/workflows', body)
+      assert.strictEqual(response.status, 201)
+      const data = await jsonBody(response)
+      assert.ok(data.data.id)
+      assert.strictEqual(data.data.name, 'Мой workflow')
+      assert.strictEqual(data.data.version, 1)
+      assert.strictEqual(data.data.createdAt, data.data.updatedAt)
+      assert.match(data.data.id, /^wf_/)
+    })
+
+    it('возвращает 400 при невалидном JSON', async () => {
+      const request = new Request('http://localhost/workflows', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: 'not json',
+      })
+      const response = await handler.fetch(request, {})
+      assert.strictEqual(response.status, 400)
+      const body = await jsonBody(response)
+      assert.strictEqual(body.error.code, 'INVALID_JSON')
+      assert.strictEqual(body.error.retryable, false)
+    })
+
+    it('возвращает 400 при неверном Content-Type', async () => {
+      const response = await callHandler(
+        'POST',
+        'http://localhost/workflows',
+        { name: 'test', nodes: [], connections: [] },
+        'text/plain'
+      )
+      assert.strictEqual(response.status, 400)
+      const body = await jsonBody(response)
+      assert.strictEqual(body.error.code, 'INVALID_CONTENT_TYPE')
+    })
+
+    it('возвращает 400 при отсутствующем name', async () => {
+      const response = await callHandler('POST', 'http://localhost/workflows', {
+        name: '',
+        nodes: [],
+        connections: [],
+      })
+      assert.strictEqual(response.status, 400)
+      const body = await jsonBody(response)
+      assert.strictEqual(body.error.code, 'INVALID_NAME')
+    })
+
+    it('возвращает 400 при отсутствующих nodes', async () => {
+      const response = await callHandler('POST', 'http://localhost/workflows', {
+        name: 'test',
+        nodes: undefined,
+        connections: [],
+      })
+      assert.strictEqual(response.status, 400)
+      const body = await jsonBody(response)
+      assert.strictEqual(body.error.code, 'INVALID_NODES')
+    })
+
+    it('возвращает 400 при отсутствующих connections', async () => {
+      const response = await callHandler('POST', 'http://localhost/workflows', {
+        name: 'test',
+        nodes: [],
+        connections: undefined,
+      })
+      assert.strictEqual(response.status, 400)
+      const body = await jsonBody(response)
+      assert.strictEqual(body.error.code, 'INVALID_CONNECTIONS')
+    })
+
+    it('возвращает 400 при некорректном графе (цикл)', async () => {
+      const response = await callHandler('POST', 'http://localhost/workflows', {
+        name: 'Циклический workflow',
+        nodes: [
+          { id: 'n1', type: 'http-request', name: 'A', config: {} },
+          { id: 'n2', type: 'delay', name: 'B', config: {} },
+        ],
+        connections: [
+          { id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n2' },
+          { id: 'c2', sourceNodeId: 'n2', targetNodeId: 'n1' },
+        ],
+      })
+      assert.strictEqual(response.status, 400)
+      const body = await jsonBody(response)
+      assert.ok(body.error.code === 'CYCLE_DETECTED' || body.error.code === 'UNKNOWN_NODE_TYPE')
+    })
+
+    it('возвращает 400 при неизвестном типе узла', async () => {
+      const response = await callHandler('POST', 'http://localhost/workflows', {
+        name: 'Плохой тип',
+        nodes: [
+          { id: 'n1', type: 'unknown-type', name: 'Bad', config: {} },
+        ],
+        connections: [],
+      })
+      assert.strictEqual(response.status, 400)
+      const body = await jsonBody(response)
+      assert.strictEqual(body.error.code, 'UNKNOWN_NODE_TYPE')
+    })
+
+    it('возвращает 400 при дубликате ID узлов', async () => {
+      const response = await callHandler('POST', 'http://localhost/workflows', {
+        name: 'Дубликаты',
+        nodes: [
+          { id: 'n1', type: 'http-request', name: 'A', config: {} },
+          { id: 'n1', type: 'delay', name: 'B', config: {} },
+        ],
+        connections: [],
+      })
+      assert.strictEqual(response.status, 400)
+      const body = await jsonBody(response)
+      assert.strictEqual(body.error.code, 'DUPLICATE_NODE_ID')
+    })
+  })
+
+  describe('GET /workflows/:id — получение определения', () => {
+    it('возвращает 200 и определение по существующему ID', async () => {
+      const createResp = await callHandler('POST', 'http://localhost/workflows', {
+        name: 'Для чтения',
+        nodes: [{ id: 'n1', type: 'delay', name: 'Пауза', config: {} }],
+        connections: [],
+      })
+      assert.strictEqual(createResp.status, 201)
+      const created = await jsonBody(createResp)
+
+      const getResp = await callHandler('GET', `http://localhost/workflows/${created.data.id}`)
+      assert.strictEqual(getResp.status, 200)
+      const getBody = await jsonBody(getResp)
+      assert.strictEqual(getBody.data.id, created.data.id)
+      assert.strictEqual(getBody.data.name, 'Для чтения')
+    })
+
+    it('возвращает 404 при неизвестном ID', async () => {
+      const response = await callHandler('GET', 'http://localhost/workflows/nonexistent-id')
+      assert.strictEqual(response.status, 404)
+      const body = await jsonBody(response)
+      assert.strictEqual(body.error.code, 'WORKFLOW_NOT_FOUND')
+      assert.strictEqual(body.error.retryable, false)
+    })
+  })
+
+  describe('PUT /workflows/:id — обновление определения', () => {
+    it('обновляет определение и увеличивает версию', async () => {
+      const createResp = await callHandler('POST', 'http://localhost/workflows', {
+        name: 'Исходное',
+        nodes: [{ id: 'n1', type: 'delay', name: 'Пауза', config: {} }],
+        connections: [],
+      })
+      assert.strictEqual(createResp.status, 201)
+      const created = await jsonBody(createResp)
+      assert.strictEqual(created.data.version, 1)
+
+      const updateResp = await callHandler('PUT', `http://localhost/workflows/${created.data.id}`, {
+        name: 'Обновлённое',
+        nodes: [
+          { id: 'n1', type: 'delay', name: 'Пауза', config: { seconds: 10 } },
+          { id: 'n2', type: 'http-request', name: 'Запрос', config: { url: 'https://example.com' } },
+        ],
+        connections: [],
+      })
+      assert.strictEqual(updateResp.status, 200)
+      const updated = await jsonBody(updateResp)
+      assert.strictEqual(updated.data.id, created.data.id)
+      assert.strictEqual(updated.data.name, 'Обновлённое')
+      assert.strictEqual(updated.data.version, 2)
+      assert.strictEqual(updated.data.createdAt, created.data.createdAt)
+      assert.notStrictEqual(updated.data.updatedAt, created.data.updatedAt)
+    })
+
+    it('возвращает 404 при обновлении несуществующего ID', async () => {
+      const response = await callHandler('PUT', 'http://localhost/workflows/nonexistent-id', {
+        name: 'test',
+        nodes: [],
+        connections: [],
+      })
+      assert.strictEqual(response.status, 404)
+      const body = await jsonBody(response)
+      assert.strictEqual(body.error.code, 'WORKFLOW_NOT_FOUND')
+    })
+
+    it('не позволяет изменить id через обновление', async () => {
+      const createResp = await callHandler('POST', 'http://localhost/workflows', {
+        name: 'Тест ID',
+        nodes: [{ id: 'n1', type: 'delay', name: 'Пауза', config: {} }],
+        connections: [],
+      })
+      const created = await jsonBody(createResp)
+
+      const updateResp = await callHandler('PUT', `http://localhost/workflows/${created.data.id}`, {
+        id: 'new-id',
+        name: 'Переименовано',
+        nodes: [{ id: 'n1', type: 'delay', name: 'Пауза', config: {} }],
+        connections: [],
+      })
+      assert.strictEqual(updateResp.status, 200)
+      const updated = await jsonBody(updateResp)
+      assert.strictEqual(updated.data.id, created.data.id)
+    })
+  })
+
+  describe('Методы и существующие endpoint', () => {
+    it('возвращает 405 для неподдерживаемого метода на /workflows', async () => {
+      const response = await callHandler('DELETE', 'http://localhost/workflows')
+      assert.strictEqual(response.status, 405)
+      const body = await jsonBody(response)
+      assert.strictEqual(body.error.code, 'METHOD_NOT_ALLOWED')
+    })
+
+    it('возвращает 405 для неподдерживаемого метода на /workflows/:id', async () => {
+      const response = await callHandler('DELETE', 'http://localhost/workflows/some-id')
+      assert.strictEqual(response.status, 405)
+      const body = await jsonBody(response)
+      assert.strictEqual(body.error.code, 'METHOD_NOT_ALLOWED')
+    })
+
+    it('существующий GET /health всё ещё работает', async () => {
+      const response = await callHandler('GET', 'http://localhost/health')
+      assert.strictEqual(response.status, 200)
+      const body = await jsonBody(response)
+      assert.strictEqual(body.status, 'ok')
+      assert.strictEqual(body.service, 'ai-automation-hub-backend')
+    })
+  })
+})

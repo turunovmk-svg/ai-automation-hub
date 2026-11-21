@@ -8,7 +8,7 @@
  * 5. Пустой workflow обрабатывается предсказуемо.
  */
 
-import type { WorkflowNode, WorkflowConnection, WorkflowDefinition } from './types';
+import type { WorkflowNode, WorkflowConnection, WorkflowDefinition } from './types.js';
 
 export interface ValidationError {
   code: string;

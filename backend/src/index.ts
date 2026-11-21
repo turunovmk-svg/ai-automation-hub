@@ -1,16 +1,198 @@
-import { TestWorkflow } from './workflows/testWorkflow'
 import type {
   HealthResponse,
   WorkflowRequest,
   WorkflowResponse,
 } from './types'
 import type { Env } from './env'
+import type {
+  WorkflowDefinition,
+  CreateWorkflowRequest,
+  UpdateWorkflowRequest,
+  WorkflowListItem,
+} from './workflow/types'
+import { InMemoryWorkflowStorage } from './workflow/storage.js'
+import {
+  validateCreateWorkflowRequest,
+  type ValidationError,
+} from './workflow/validation.js'
+import {
+  errorResponse,
+  successResponse,
+  readJsonBody,
+  isJsonContentType,
+} from './workflow/api-types.js'
 
 // In-memory idempotency store (local dev only; production uses D1/KV)
 const idempotencyStore = new Map<string, { workflowId: string; status: string }>()
 
 // In-memory workflow executions (local dev only; production uses D1)
 const workflowExecutions = new Map<string, any>()
+
+// In-memory storage for workflow definitions (local dev only; production uses D1)
+// ОГРАНИЧЕНИЕ: данные теряются при перезапуске Worker.
+const workflowStorage = new InMemoryWorkflowStorage()
+
+// TestWorkflow is imported dynamically so that the module can be loaded
+// in Node.js test environments without the cloudflare:workers module.
+// In Cloudflare production, this resolves to the real WorkflowEntrypoint class.
+let TestWorkflow: any = undefined
+
+void (async () => {
+  try {
+    const mod = await import('./workflows/testWorkflow.js')
+    TestWorkflow = mod.TestWorkflow
+  } catch {
+    // TestWorkflow not available in this environment (e.g., Node.js tests)
+    TestWorkflow = undefined
+  }
+})()
+
+/**
+ * Формирует ответ 405 Method Not Allowed с указанием допустимых методов.
+ */
+function methodNotAllowed(allowedMethods: string[]): Response {
+  return errorResponse(
+    'METHOD_NOT_ALLOWED',
+    `Method not allowed. Allowed: ${allowedMethods.join(', ')}`,
+    405,
+    false
+  )
+}
+
+/**
+ * Обрабатывает запросы к /workflows (список и создание).
+ */
+async function handleWorkflowsCollection(request: Request): Promise<Response> {
+  const method = request.method
+
+  if (method === 'GET') {
+    const list: WorkflowListItem[] = workflowStorage.list()
+    return successResponse({ workflows: list }, 200)
+  }
+
+  if (method === 'POST') {
+    if (!isJsonContentType(request)) {
+      return errorResponse(
+        'INVALID_CONTENT_TYPE',
+        'Content-Type must be application/json',
+        400,
+        false
+      )
+    }
+
+    const bodyResult = await readJsonBody(request)
+    if ('error' in bodyResult) {
+      return bodyResult.error
+    }
+
+    const validation = validateCreateWorkflowRequest(
+      bodyResult.data as { name?: unknown; nodes?: unknown; connections?: unknown }
+    )
+    if (!validation.valid) {
+      const first = validation.errors[0]
+      return errorResponse(
+        first.code,
+        first.message,
+        400,
+        false
+      )
+    }
+
+    const definition = workflowStorage.create(bodyResult.data as CreateWorkflowRequest)
+    return successResponse(definition, 201)
+  }
+
+  return methodNotAllowed(['GET', 'POST'])
+}
+
+/**
+ * Обрабатывает запросы к /workflows/:id (получение и обновление).
+ */
+async function handleWorkflowById(
+  request: Request,
+  id: string
+): Promise<Response> {
+  const method = request.method
+
+  if (method === 'GET') {
+    const definition = workflowStorage.getById(id)
+    if (!definition) {
+      return errorResponse(
+        'WORKFLOW_NOT_FOUND',
+        `Workflow with id "${id}" not found`,
+        404,
+        false
+      )
+    }
+    return successResponse(definition, 200)
+  }
+
+  if (method === 'PUT') {
+    if (!isJsonContentType(request)) {
+      return errorResponse(
+        'INVALID_CONTENT_TYPE',
+        'Content-Type must be application/json',
+        400,
+        false
+      )
+    }
+
+    const bodyResult = await readJsonBody(request)
+    if ('error' in bodyResult) {
+      return bodyResult.error
+    }
+
+    const existing = workflowStorage.getById(id)
+    if (!existing) {
+      return errorResponse(
+        'WORKFLOW_NOT_FOUND',
+        `Workflow with id "${id}" not found`,
+        404,
+        false
+      )
+    }
+
+    const bodyData = bodyResult.data as Record<string, unknown>
+
+    // Валидируем обновлённое определение
+    const merged: CreateWorkflowRequest = {
+      name: (bodyData.name as string) ?? existing.name,
+      nodes: (bodyData.nodes as WorkflowDefinition['nodes']) ?? existing.nodes,
+      connections: (bodyData.connections as WorkflowDefinition['connections']) ??
+        existing.connections,
+    }
+
+    const validation = validateCreateWorkflowRequest(merged)
+    if (!validation.valid) {
+      const first = validation.errors[0]
+      return errorResponse(
+        first.code,
+        first.message,
+        400,
+        false
+      )
+    }
+
+    const updated = workflowStorage.update(id, {
+      name: merged.name,
+      nodes: merged.nodes,
+      connections: merged.connections,
+    })
+
+    if (!updated) {
+      return errorResponse(
+        'WORKFLOW_NOT_FOUND',
+        `Workflow with id "${id}" not found`,
+        404,
+        false
+      )
+    }
+
+    return successResponse(updated, 200)
+  }
+
+  return methodNotAllowed(['GET', 'PUT'])
+}
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -28,7 +210,18 @@ export default {
       return Response.json(health)
     }
 
-    // Trigger test workflow endpoint
+    // Workflows collection: GET /workflows, POST /workflows
+    if (path === '/workflows') {
+      return handleWorkflowsCollection(request)
+    }
+
+    // Workflow by ID: GET /workflows/:id, PUT /workflows/:id
+    const workflowIdMatch = path.match(/^\/workflows\/([^/]+)$/)
+    if (workflowIdMatch) {
+      return handleWorkflowById(request, workflowIdMatch[1])
+    }
+
+    // Trigger test workflow endpoint (simulated)
     if (path === '/workflows/test' && method === 'POST') {
       try {
         const body: WorkflowRequest = (await request.json()) as WorkflowRequest
@@ -94,7 +287,7 @@ export default {
       }
     }
 
-    // Get workflow status
+    // Get workflow status (test endpoint)
     if (path.startsWith('/workflows/test/') && method === 'GET') {
       const workflowId = path.split('/').pop()
       if (!workflowId) {
