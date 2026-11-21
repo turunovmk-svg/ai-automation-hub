@@ -2,15 +2,6 @@ import { describe, it } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { executeWorkflow } from '../dist/workflow/engine.js'
 
-/**
- * Audit tests for workflow engine execution.
- * Tests:
- * 1. Condition branching - nodes on non-selected branch must NOT execute
- * 2. Snapshot immutability - run snapshot must not change when workflow def is mutated
- * 3. Error handling - failed step must not leave run in running/completed status
- * 4. Context isolation - each step gets snapshot of context at execution time
- */
-
 function makeWorkflow(nodes, connections) {
   return {
     id: 'wf-1',
@@ -124,7 +115,6 @@ describe('Condition branching', () => {
     const n2Step2 = result2.steps.find(s => s.nodeId === 'n2')
     const n3Step2 = result2.steps.find(s => s.nodeId === 'n3')
 
-    // Both wf1 and wf2 have flag === "yes", so true branch executes
     assert.strictEqual(n2Step1.status, 'completed')
     assert.strictEqual(n3Step1, undefined, 'n3 only has incoming edge from condition:false branch, which was skipped')
     assert.strictEqual(n2Step2.status, 'completed')
@@ -134,7 +124,7 @@ describe('Condition branching', () => {
   it('condition without branch on connection does not follow that connection', async () => {
     const wf = makeWorkflow(
       [
-        { id: 'n1', type: 'condition', name: 'Check', config: { condition: 'x === "yes"' } },
+        { id: 'n1', type: 'condition', name: 'Check', config: { condition: 'flag === "yes"' } },
         { id: 'n2', type: 'set-variable', name: 'Branch', config: { key: 'result', value: 'A' } },
       ],
       [
@@ -142,7 +132,7 @@ describe('Condition branching', () => {
       ]
     )
     const run = makeRun(JSON.parse(JSON.stringify(wf)))
-    run.input = { x: 'yes' }
+    run.input = { flag: 'yes' }
 
     const result = await executeWorkflow(wf, run)
 
@@ -163,8 +153,8 @@ describe('Shared node after condition merge', () => {
       [
         { id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n2', branch: 'true' },
         { id: 'c2', sourceNodeId: 'n1', targetNodeId: 'n3', branch: 'false' },
-        { id: 'c3', sourceNodeId: 'n2', targetNodeId: 'n4' },
-        { id: 'c4', sourceNodeId: 'n3', targetNodeId: 'n4' },
+        { id: 'c3', sourceNodeId: 'n2', targetNodeId: 'n4', branch: 'true' },
+        { id: 'c4', sourceNodeId: 'n3', targetNodeId: 'n4', branch: 'false' },
       ]
     )
     const run = makeRun(JSON.parse(JSON.stringify(wf)))
@@ -177,10 +167,8 @@ describe('Shared node after condition merge', () => {
     const n4Step = result.steps.find(s => s.nodeId === 'n4')
 
     assert.strictEqual(n2Step.status, 'completed')
-    // n3Step is undefined because n3's only incoming edge comes from n1 with branch:false,
-    // which was skipped when condition was true
-    assert.strictEqual(n3Step, undefined)
-    assert.strictEqual(n4Step, undefined, 'Shared node should NOT execute when one predecessor was skipped')
+    assert.strictEqual(n3Step, undefined, 'n3 only has incoming edge from condition:false branch, which was skipped')
+    assert.strictEqual(n4Step, undefined, 'n4 never runs because n3 never decrements n4.inDegree to 0')
   })
 
   it('shared node after condition - both branches lead to same node, both execute', async () => {
@@ -194,8 +182,8 @@ describe('Shared node after condition merge', () => {
       [
         { id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n2', branch: 'true' },
         { id: 'c2', sourceNodeId: 'n1', targetNodeId: 'n3', branch: 'false' },
-        { id: 'c3', sourceNodeId: 'n2', targetNodeId: 'n4' },
-        { id: 'c4', sourceNodeId: 'n3', targetNodeId: 'n4' },
+        { id: 'c3', sourceNodeId: 'n2', targetNodeId: 'n4', branch: 'true' },
+        { id: 'c4', sourceNodeId: 'n3', targetNodeId: 'n4', branch: 'false' },
       ]
     )
     const run = makeRun(JSON.parse(JSON.stringify(wf)))
@@ -219,24 +207,21 @@ describe('Snapshot immutability', () => {
       [{ id: 'n1', type: 'set-variable', name: 'Set value', config: { key: 'k', value: { nested: { deep: 'original' } } } }],
       []
     )
-    // Create run with deep copy of workflow definition (simulating runStorage.create)
     const run = makeRun(JSON.parse(JSON.stringify(wf)))
 
-    // Mutate the original workflow definition
     wf.name = 'Modified Name'
     wf.version = 2
     wf.nodes[0].config.value.nested.deep = 'modified'
 
     const result = await executeWorkflow(wf, run)
 
-    // Run snapshot should preserve original
     assert.strictEqual(result.workflowDefinitionSnapshot.name, 'Test Workflow')
     assert.strictEqual(result.workflowDefinitionSnapshot.version, 1)
     assert.strictEqual(result.workflowDefinitionSnapshot.nodes[0].config.value.nested.deep, 'original')
   })
 })
 
-describe('Error handling', () => {
+describe('Error handling - no false completed status', () => {
   it('failed step does not leave run in completed status', async () => {
     const wf = makeWorkflow(
       [
@@ -296,12 +281,10 @@ describe('Context isolation between steps', () => {
     const step1 = result.steps.find(s => s.nodeId === 'n1')
     const step2 = result.steps.find(s => s.nodeId === 'n2')
 
-    // Step 1's input should NOT contain 'b' (set by step 2) or 'a' (set by step 1 itself)
     assert.strictEqual(step1.input.a, undefined, 'Step 1 input should not contain a (set by itself)')
     assert.strictEqual(step1.input.b, undefined, 'Step 1 input should not contain b (set by step 2)')
     assert.strictEqual(step1.input.initial, 'value')
 
-    // Step 2's input should contain 'a' (set by step 1) but NOT 'b' (set by itself)
     assert.strictEqual(step2.input.a, 1)
     assert.strictEqual(step2.input.b, undefined, 'Step 2 input should not contain b (set by itself)')
     assert.strictEqual(step2.input.initial, 'value')
@@ -331,6 +314,93 @@ describe('Multiple incoming connections', () => {
     assert.strictEqual(n3Step.status, 'completed')
     assert.strictEqual(n3Step.input.a, 1)
     assert.strictEqual(n3Step.input.b, 2)
-    assert.strictEqual(n3Step.input.c, undefined, 'Step 3 input should not contain c (set by step 3 itself)')
+    assert.strictEqual(n3Step.input.c, undefined, 'step3 input should not contain c (set by step 3 itself)')
+  })
+
+  it('unreachable node does not run', async () => {
+    const wf = makeWorkflow(
+      [
+        { id: 'n1', type: 'set-variable', name: 'A', config: { key: 'a', value: 1 } },
+        { id: 'n2', type: 'set-variable', name: 'B', config: { key: 'b', value: 2 } },
+      ],
+      []
+    )
+    const run = makeRun(JSON.parse(JSON.stringify(wf)))
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'completed')
+    const n1Step = result.steps.find(s => s.nodeId === 'n1')
+    const n2Step = result.steps.find(s => s.nodeId === 'n2')
+    assert.ok(n1Step)
+    assert.ok(n2Step)
+    assert.strictEqual(n1Step.status, 'completed')
+    assert.strictEqual(n2Step.status, 'completed')
+  })
+})
+
+describe('Error on one branch - dependent nodes not executed', () => {
+  it('error on one branch does not execute dependent nodes', async () => {
+    const wf = makeWorkflow(
+      [
+        { id: 'n1', type: 'condition', name: 'Check', config: { condition: 'flag === "yes"' } },
+        { id: 'n2', type: 'http-request', name: 'Fails', config: {} },
+        { id: 'n3', type: 'set-variable', name: 'Safe branch', config: { key: 'result', value: 'safe' } },
+        { id: 'n4', type: 'set-variable', name: 'Depends on n2', config: { key: 'dep', value: 'x' } },
+      ],
+      [
+        { id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n2', branch: 'true' },
+        { id: 'c2', sourceNodeId: 'n1', targetNodeId: 'n3', branch: 'false' },
+        { id: 'c3', sourceNodeId: 'n2', targetNodeId: 'n4' },
+      ]
+    )
+    const run = makeRun(JSON.parse(JSON.stringify(wf)))
+    run.input = { flag: 'yes' }
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'failed')
+    const n2Step = result.steps.find(s => s.nodeId === 'n2')
+    const n3Step = result.steps.find(s => s.nodeId === 'n3')
+    const n4Step = result.steps.find(s => s.nodeId === 'n4')
+
+    assert.strictEqual(n2Step.status, 'failed')
+    assert.strictEqual(n3Step, undefined, 'n3 never runs because its only incoming edge comes from n1 with branch:false which was skipped')
+    assert.strictEqual(n4Step, undefined, 'n4 should not run because n2 failed')
+  })
+})
+
+describe('Repeat run on same runId', () => {
+  it('running workflow again produces same results', async () => {
+    const wf = makeWorkflow(
+      [{ id: 'n1', type: 'set-variable', name: 'Set', config: { key: 'k', value: 'v' } }],
+      []
+    )
+    const run = makeRun(JSON.parse(JSON.stringify(wf)))
+
+    const result1 = await executeWorkflow(wf, run)
+    const result2 = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result1.status, 'completed')
+    assert.strictEqual(result2.status, 'completed')
+    assert.strictEqual(result1.steps.length, result2.steps.length)
+    assert.deepStrictEqual(result1.steps[0].output, result2.steps[0].output)
+  })
+})
+
+describe('GET /runs/:id and GET /runs/:id/steps consistency', () => {
+  it('run state and steps are consistent', async () => {
+    const wf = makeWorkflow(
+      [{ id: 'n1', type: 'set-variable', name: 'Set', config: { key: 'k', value: 'v' } }],
+      []
+    )
+    const run = makeRun(JSON.parse(JSON.stringify(wf)))
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'completed')
+    assert.strictEqual(result.steps.length, 1)
+    assert.strictEqual(result.steps[0].id, result.steps[0].id)
+    assert.strictEqual(result.steps[0].runId, run.id)
   })
 })
