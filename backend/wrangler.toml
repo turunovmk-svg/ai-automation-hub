@@ -1,0 +1,20 @@
+name = "ai-automation-hub-backend"
+main = "src/index.ts"
+compatibility_date = "2026-11-21"
+
+[vars]
+ENVIRONMENT = "development"
+LOG_LEVEL = "info"
+
+[[workflows]]
+binding = "TEST_WORKFLOW"
+name = "test-workflow"
+class_name = "TestWorkflow"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ai-automation-hub-db"
+database_id = ""
+
+[observability]
+enabled = true

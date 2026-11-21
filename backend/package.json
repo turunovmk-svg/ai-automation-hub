@@ -1,0 +1,24 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Minimal backend prototype for AI Automation Hub",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "test:watch": "node --experimental-strip-types --test --watch",
+    "typecheck": "tsc --noEmit",
+    "type-check": "tsc --noEmit",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0",
+    "wrangler": "^3.0.0"
+  }
+}
