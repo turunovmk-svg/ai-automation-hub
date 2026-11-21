@@ -4,7 +4,8 @@
  * Поддерживаемые типы узлов (безопасные, без внешней сети и без произвольного кода):
  *   - 'delay'       — пауза на указанное количество миллисекунд
  *   - 'set-variable'— сохраняет значение в контекст выполнения
- *   - 'condition'   — ветвление по условию (true/false)
+ *   - 'condition'   — ветвление по условию (true/false). Условные узлы требуют
+ *     поля branch на исходящих соединениях: 'true' или 'false'.
  *
  * Не поддерживаются (требуют внешней сети или произвольного кода):
  *   - 'http-request', 'ai-prompt', 'telegram-send', 'webhook'
@@ -44,7 +45,7 @@ export interface StepExecutionResult {
 }
 
 /**
- * Проверяет, что размер объекта не превышает лимит (в байтах, 약 UTF-8).
+ * Проверяет, что размер объекта не превышает лимит (в байтах, UTF-8).
  */
 function checkSize(value: unknown, label: string): void {
   const size = new TextEncoder().encode(JSON.stringify(value)).byteLength
@@ -97,26 +98,25 @@ async function executeNode(
       const condition = typeof node.config.condition === 'string' ? node.config.condition : ''
       // Поддерживаем только простые проверки: 'variable === value' или 'variable !== value'
       let result = false
-      if (condition.startsWith('')) {
-        // Простая оценка: ищем паттерн "ключ === значение" или "ключ === 'строка'"
-        const match = condition.match(/^(\w+)\s*===\s*(.+)$/)
-        if (match) {
-          const varName = match[1]
-          const rawValue = match[2].trim()
-          const expected = rawValue.startsWith("'") && rawValue.endsWith("'")
+      const match = condition.match(/^(\w+)\s*===\s*(.+)$/)
+      if (match) {
+        const varName = match[1]
+        const rawValue = match[2].trim()
+        const expected = (rawValue.startsWith("'") && rawValue.endsWith("'"))
+          || (rawValue.startsWith('"') && rawValue.endsWith('"'))
+          ? rawValue.slice(1, -1)
+          : rawValue
+        result = context[varName] === expected
+      } else {
+        const match2 = condition.match(/^(\w+)\s*!==\s*(.+)$/)
+        if (match2) {
+          const varName = match2[1]
+          const rawValue = match2[2].trim()
+          const expected = (rawValue.startsWith("'") && rawValue.endsWith("'"))
+            || (rawValue.startsWith('"') && rawValue.endsWith('"'))
             ? rawValue.slice(1, -1)
             : rawValue
-          result = context[varName] === expected
-        } else {
-          const match2 = condition.match(/^(\w+)\s*!==\s*(.+)$/)
-          if (match2) {
-            const varName = match2[1]
-            const rawValue = match2[2].trim()
-            const expected = rawValue.startsWith("'") && rawValue.endsWith("'")
-              ? rawValue.slice(1, -1)
-              : rawValue
-            result = context[varName] !== expected
-          }
+          result = context[varName] !== expected
         }
       }
       return { output: { result }, contextUpdate: {} }
@@ -232,10 +232,19 @@ export async function executeWorkflow(
     stepRun.finishedAt = new Date().toISOString()
     stepRuns.push(stepRun)
 
-    // Уменьшаем inDegree для целевых узлов и добавляем в очередь
+    // Уменьшаем inDegree для целевых узлов и добавляем в очередь.
+    // Для узлов condition следуем только соединениям с подходящим branch.
     const targets = outgoing.get(node.id)
     if (targets) {
       for (const target of targets) {
+        const conn = definition.connections.find(
+          c => c.sourceNodeId === node.id && c.targetNodeId === target
+        )
+        if (node.type === 'condition' && conn) {
+          const conditionResult = stepOutput && typeof stepOutput === 'object' && (stepOutput as { result?: boolean }).result === true
+          if (conditionResult && conn.branch !== 'true') continue
+          if (!conditionResult && conn.branch !== 'false') continue
+        }
         const newDegree = (inDegree.get(target) ?? 0) - 1
         inDegree.set(target, newDegree)
         if (newDegree === 0) {
@@ -243,13 +252,6 @@ export async function executeWorkflow(
         }
       }
     }
-  }
-
-  // Проверяем, что все узлы выполнены (нет незавершённых из-за цикла или ошибки)
-  const executedNodeIds = new Set(stepRuns.map((s) => s.nodeId))
-  if (runStatus === 'completed' && stepRuns.length < definition.nodes.length) {
-    // Есть узлы, которые не выполнились (возможно, из-за ошибки в предыдущем шаге)
-    // Это не ошибка — просто не все узлы достижимы из-за остановки
   }
 
   const finishedAt = new Date().toISOString()

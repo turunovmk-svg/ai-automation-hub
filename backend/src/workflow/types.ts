@@ -27,6 +27,7 @@ export interface WorkflowConnection {
   targetNodeId: string;
   sourcePort?: string;
   targetPort?: string;
+  branch?: 'true' | 'false';
 }
 
 export interface WorkflowDefinition {

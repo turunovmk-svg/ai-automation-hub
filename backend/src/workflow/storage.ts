@@ -138,11 +138,17 @@ export class InMemoryRunStorage implements RunStorage {
     const now = new Date().toISOString()
     const id = `run_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`
 
+    // Глубокая копия снимка определения, чтобы защитить от мутации
+    // исходного объекта workflow после создания запуска.
+    const snapshot = runData.workflowDefinitionSnapshot
+      ? JSON.parse(JSON.stringify(runData.workflowDefinitionSnapshot))
+      : undefined
+
     const run: WorkflowRun = {
       id,
       workflowId: runData.workflowId,
       workflowVersion: runData.workflowVersion,
-      workflowDefinitionSnapshot: runData.workflowDefinitionSnapshot,
+      workflowDefinitionSnapshot: snapshot,
       status: 'queued',
       input: runData.input,
       steps: [],
