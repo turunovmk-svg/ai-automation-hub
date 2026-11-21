@@ -11,6 +11,7 @@ import type {
   CreateWorkflowRequest,
   UpdateWorkflowRequest,
   WorkflowListItem,
+  WorkflowRun,
 } from './types'
 import type { ValidationResult } from './validation'
 
@@ -94,5 +95,65 @@ export class InMemoryWorkflowStorage implements WorkflowStorage {
 
     this.workflows.set(id, updated)
     return updated
+  }
+}
+
+/**
+ * Интерфейс хранилища запусков workflow.
+ * Данные теряются при перезапуске Worker — документированное ограничение.
+ */
+export interface RunStorage {
+  /** Создать новый запуск workflow. Генерирует id, статус 'queued', временные отметки. */
+  create(runData: {
+    workflowId: string
+    workflowVersion: number
+    input?: unknown
+  }): WorkflowRun
+
+  /** Получить запуск по ID или undefined, если не найден */
+  getById(id: string): WorkflowRun | undefined
+
+  /** Получить все запуски конкретного workflow */
+  listByWorkflow(workflowId: string): WorkflowRun[]
+}
+
+/**
+ * In-memory реализация RunStorage.
+ * Ограничение: все данные хранятся в памяти процесса и теряются при перезапуске.
+ * Не претендует на долговременное хранение.
+ */
+export class InMemoryRunStorage implements RunStorage {
+  private runs = new Map<string, WorkflowRun>()
+
+  create(runData: {
+    workflowId: string
+    workflowVersion: number
+    input?: unknown
+  }): WorkflowRun {
+    const now = new Date().toISOString()
+    const id = `run_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`
+
+    const run: WorkflowRun = {
+      id,
+      workflowId: runData.workflowId,
+      workflowVersion: runData.workflowVersion,
+      status: 'queued',
+      input: runData.input,
+      steps: [],
+      createdAt: now,
+    }
+
+    this.runs.set(id, run)
+    return run
+  }
+
+  getById(id: string): WorkflowRun | undefined {
+    return this.runs.get(id)
+  }
+
+  listByWorkflow(workflowId: string): WorkflowRun[] {
+    return Array.from(this.runs.values()).filter(
+      (r) => r.workflowId === workflowId
+    )
   }
 }

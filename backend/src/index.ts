@@ -9,8 +9,14 @@ import type {
   CreateWorkflowRequest,
   UpdateWorkflowRequest,
   WorkflowListItem,
+  WorkflowRun,
+  CreateRunRequest,
 } from './workflow/types'
-import { InMemoryWorkflowStorage } from './workflow/storage.js'
+import {
+  InMemoryWorkflowStorage,
+  RunStorage,
+  InMemoryRunStorage,
+} from './workflow/storage.js'
 import {
   validateCreateWorkflowRequest,
   type ValidationError,
@@ -31,6 +37,10 @@ const workflowExecutions = new Map<string, any>()
 // In-memory storage for workflow definitions (local dev only; production uses D1)
 // ОГРАНИЧЕНИЕ: данные теряются при перезапуске Worker.
 const workflowStorage = new InMemoryWorkflowStorage()
+
+// In-memory storage for workflow runs (local dev only; production uses D1)
+// ОГРАНИЧЕНИЕ: данные теряются при перезапуске Worker.
+const runStorage: RunStorage = new InMemoryRunStorage()
 
 // TestWorkflow is imported dynamically so that the module can be loaded
 // in Node.js test environments without the cloudflare:workers module.
@@ -194,6 +204,121 @@ async function handleWorkflowById(
   return methodNotAllowed(['GET', 'PUT'])
 }
 
+/**
+ * Обрабатывает запросы к /workflows/:id/runs (создание запуска).
+ */
+async function handleCreateRun(
+  request: Request,
+  workflowId: string
+): Promise<Response> {
+  const method = request.method
+
+  if (method !== 'POST') {
+    return methodNotAllowed(['POST'])
+  }
+
+  if (!isJsonContentType(request)) {
+    return errorResponse(
+      'INVALID_CONTENT_TYPE',
+      'Content-Type must be application/json',
+      400,
+      false
+    )
+  }
+
+  const bodyResult = await readJsonBody(request)
+  if ('error' in bodyResult) {
+    return bodyResult.error
+  }
+
+  const bodyData = bodyResult.data as Record<string, unknown>
+
+  // Проверяем существование workflow
+  const existing = workflowStorage.getById(workflowId)
+  if (!existing) {
+    return errorResponse(
+      'WORKFLOW_NOT_FOUND',
+      `Workflow with id "${workflowId}" not found`,
+      404,
+      false
+    )
+  }
+
+  // Валидируем определение workflow перед запуском
+  const validation = validateCreateWorkflowRequest({
+    name: existing.name,
+    nodes: existing.nodes,
+    connections: existing.connections,
+  })
+  if (!validation.valid) {
+    const first = validation.errors[0]
+    return errorResponse(
+      first.code,
+      first.message,
+      400,
+      false
+    )
+  }
+
+  // Создаём запуск со статусом 'queued' (не исполнён)
+  const run = runStorage.create({
+    workflowId: existing.id,
+    workflowVersion: existing.version,
+    input: bodyData.input,
+  })
+
+  return successResponse(run, 202)
+}
+
+/**
+ * Обрабатывает запросы к /runs/:id (получение состояния запуска).
+ */
+async function handleGetRun(request: Request, runId: string): Promise<Response> {
+  const method = request.method
+
+  if (method !== 'GET') {
+    return methodNotAllowed(['GET'])
+  }
+
+  const run = runStorage.getById(runId)
+  if (!run) {
+    return errorResponse(
+      'RUN_NOT_FOUND',
+      `Run with id "${runId}" not found`,
+      404,
+      false
+    )
+  }
+
+  return successResponse(run, 200)
+}
+
+/**
+ * Обрабатывает запросы к /runs/:id/steps (получение шагов запуска).
+ */
+async function handleGetRunSteps(
+  request: Request,
+  runId: string
+): Promise<Response> {
+  const method = request.method
+
+  if (method !== 'GET') {
+    return methodNotAllowed(['GET'])
+  }
+
+  const run = runStorage.getById(runId)
+  if (!run) {
+    return errorResponse(
+      'RUN_NOT_FOUND',
+      `Run with id "${runId}" not found`,
+      404,
+      false
+    )
+  }
+
+  return successResponse(run.steps, 200)
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
@@ -213,6 +338,12 @@ export default {
     // Workflows collection: GET /workflows, POST /workflows
     if (path === '/workflows') {
       return handleWorkflowsCollection(request)
+    }
+
+    // Создание запуска: POST /workflows/:id/runs
+    const runsMatch = path.match(/^\/workflows\/([^/]+)\/runs$/)
+    if (runsMatch && method === 'POST') {
+      return handleCreateRun(request, runsMatch[1])
     }
 
     // Trigger test workflow endpoint (simulated) — проверяется ДО /workflows/:id,
@@ -286,6 +417,18 @@ export default {
     const workflowIdMatch = path.match(/^\/workflows\/([^/]+)$/)
     if (workflowIdMatch) {
       return handleWorkflowById(request, workflowIdMatch[1])
+    }
+
+    // Get run state: GET /runs/:id
+    const runMatch = path.match(/^\/runs\/([^/]+)$/)
+    if (runMatch && method === 'GET') {
+      return handleGetRun(request, runMatch[1])
+    }
+
+    // Get run steps: GET /runs/:id/steps
+    const stepsMatch = path.match(/^\/runs\/([^/]+)\/steps$/)
+    if (stepsMatch && method === 'GET') {
+      return handleGetRunSteps(request, stepsMatch[1])
     }
 
     // Get workflow status (test endpoint)
