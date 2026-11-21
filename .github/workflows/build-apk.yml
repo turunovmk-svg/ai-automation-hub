@@ -142,7 +142,6 @@ jobs:
 
       - name: Build Debug APK
         env:
-          JAVA_HOME: /usr/lib/jvm/temurin-17
           ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
         run: |
           ./gradlew assembleDebug --no-daemon \

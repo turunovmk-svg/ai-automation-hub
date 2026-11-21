@@ -55,6 +55,46 @@ function checkSize(value: unknown, label: string): void {
 }
 
 /**
+ * 深拷贝 JSON 兼容的值（对象、数组、原始值）。
+ * 用于在步骤之间隔离上下文，防止嵌套对象被意外共享修改。
+ */
+function deepClone(value: unknown): unknown {
+  if (value === null || typeof value !== 'object') {
+    return value
+  }
+  if (Array.isArray(value)) {
+    return value.map(item => deepClone(item))
+  }
+  const cloned: Record<string, unknown> = {}
+  for (const [key, val] of Object.entries(value)) {
+    cloned[key] = deepClone(val)
+  }
+  return cloned
+}
+
+/**
+ * 深度合并 source 到 target，用于把 step 的 contextUpdate 合并到主上下文中。
+ * 对象递归合并，其他类型直接替换。
+ */
+function deepMerge(target: Record<string, unknown>, source: Record<string, unknown>): Record<string, unknown> {
+  for (const [key, value] of Object.entries(source)) {
+    if (
+      value &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      target[key] &&
+      typeof target[key] === 'object' &&
+      !Array.isArray(target[key])
+    ) {
+      deepMerge(target[key] as Record<string, unknown>, value as Record<string, unknown>)
+    } else {
+      target[key] = deepClone(value)
+    }
+  }
+  return target
+}
+
+/**
  * Создаёт объект ошибки шага.
  */
 function makeStepError(code: string, message: string, retryable = false): ErrorInfo {
@@ -193,7 +233,7 @@ export async function executeWorkflow(
       nodeId: node.id,
       status: 'running',
       attempt: 1,
-      input: { ...context }, // Snapshot of context at step execution time
+      input: deepClone(context), // Snapshot of context at step execution time (deep copy to prevent shared references)
       startedAt,
     }
 
@@ -208,7 +248,7 @@ export async function executeWorkflow(
       stepOutput = result.output
       contextUpdate = result.contextUpdate
       checkSize(result.output, `output of node '${node.id}'`)
-      Object.assign(context, contextUpdate)
+      deepMerge(context, contextUpdate)
     } catch (err: any) {
       stepStatus = 'failed'
       stepError = {
