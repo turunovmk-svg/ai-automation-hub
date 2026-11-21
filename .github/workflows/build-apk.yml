@@ -1,4 +1,4 @@
-name: Build Debug APK
+name: Build Debug APK and Test Backend
 
 on:
   push:
@@ -8,10 +8,102 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: ./backend
+        run: npm ci
+
+      - name: Run TypeScript type-check
+        working-directory: ./backend
+        run: npm run type-check
+
+      - name: Run backend tests
+        working-directory: ./backend
+        run: npm test
+
+      - name: Start Wrangler dev server (background)
+        working-directory: ./backend
+        run: |
+          npx wrangler dev --port 8787 --ip 0.0.0.0 --test-scheduled > wrangler-dev.log 2>&1 &
+          echo $! > wrangler-dev.pid
+          echo "Wrangler started with PID $(cat wrangler-dev.pid)"
+
+      - name: Wait for Wrangler to be ready
+        working-directory: ./backend
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8787/health > /dev/null 2>&1; then
+              echo "Wrangler is ready after ${i}s"
+              exit 0
+            fi
+            echo "Waiting for Wrangler... (${i}s)"
+            sleep 1
+          done
+          echo "Wrangler failed to start"
+          cat wrangler-dev.log
+          exit 1
+
+      - name: HTTP smoke test — GET /health
+        working-directory: ./backend
+        run: |
+          echo "=== GET /health ==="
+          curl -s -i http://127.0.0.1:8787/health
+          echo ""
+          echo "=== Checking response ==="
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8787/health)
+          echo "HTTP status: $STATUS"
+          test "$STATUS" = "200" || { echo "FAIL: Expected 200, got $STATUS"; exit 1; }
+
+      - name: HTTP smoke test — POST /workflows/test
+        working-directory: ./backend
+        run: |
+          echo "=== POST /workflows/test ==="
+          RESPONSE=$(curl -s -i -X POST http://127.0.0.1:8787/workflows/test \
+            -H "Content-Type: application/json" \
+            -d '{"input":"hello automation","idempotencyKey":"test-key-001"}')
+          echo "$RESPONSE"
+          echo ""
+          STATUS=$(echo "$RESPONSE" | head -1 | awk '{print $2}')
+          echo "HTTP status: $STATUS"
+          test "$STATUS" = "202" || { echo "FAIL: Expected 202, got $STATUS"; exit 1; }
+          WORKFLOW_ID=$(echo "$RESPONSE" | grep -o '"workflowId":"[^"]*"' | head -1 | cut -d'"' -f4)
+          echo "Workflow ID: $WORKFLOW_ID"
+          echo "WORKFLOW_ID=$WORKFLOW_ID" >> $GITHUB_ENV
+
+      - name: HTTP smoke test — GET /workflows/test/:id
+        working-directory: ./backend
+        run: |
+          echo "=== GET /workflows/test/${WORKFLOW_ID} ==="
+          curl -s -i "http://127.0.0.1:8787/workflows/test/${WORKFLOW_ID}"
+          echo ""
+
+      - name: Stop Wrangler dev server
+        if: always()
+        working-directory: ./backend
+        run: |
+          if [ -f wrangler-dev.pid ]; then
+            PID=$(cat wrangler-dev.pid)
+            echo "Stopping Wrangler PID $PID"
+            kill "$PID" 2>/dev/null || true
+            wait "$PID" 2>/dev/null || true
+          fi
+
+  android:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -51,8 +143,7 @@ jobs:
         run: |
           ./gradlew assembleDebug --no-daemon \
             -Dorg.gradle.filewatching.enabled=false \
-            -Dorg.gradle.daemon=false \
-            -Xmx1024m
+            -Dorg.gradle.daemon=false
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
