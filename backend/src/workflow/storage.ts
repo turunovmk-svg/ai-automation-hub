@@ -107,6 +107,7 @@ export interface RunStorage {
   create(runData: {
     workflowId: string
     workflowVersion: number
+    workflowDefinitionSnapshot?: WorkflowDefinition
     input?: unknown
   }): WorkflowRun
 
@@ -115,6 +116,9 @@ export interface RunStorage {
 
   /** Получить все запуски конкретного workflow */
   listByWorkflow(workflowId: string): WorkflowRun[]
+
+  /** Обновить запуск (статус, шаги, результат, ошибка). */
+  updateRun(id: string, updates: Partial<WorkflowRun>): WorkflowRun | undefined
 }
 
 /**
@@ -128,6 +132,7 @@ export class InMemoryRunStorage implements RunStorage {
   create(runData: {
     workflowId: string
     workflowVersion: number
+    workflowDefinitionSnapshot?: WorkflowDefinition
     input?: unknown
   }): WorkflowRun {
     const now = new Date().toISOString()
@@ -137,6 +142,7 @@ export class InMemoryRunStorage implements RunStorage {
       id,
       workflowId: runData.workflowId,
       workflowVersion: runData.workflowVersion,
+      workflowDefinitionSnapshot: runData.workflowDefinitionSnapshot,
       status: 'queued',
       input: runData.input,
       steps: [],
@@ -155,5 +161,15 @@ export class InMemoryRunStorage implements RunStorage {
     return Array.from(this.runs.values()).filter(
       (r) => r.workflowId === workflowId
     )
+  }
+
+  updateRun(id: string, updates: Partial<WorkflowRun>): WorkflowRun | undefined {
+    const existing = this.runs.get(id)
+    if (!existing) {
+      return undefined
+    }
+    const updated: WorkflowRun = { ...existing, ...updates }
+    this.runs.set(id, updated)
+    return updated
   }
 }

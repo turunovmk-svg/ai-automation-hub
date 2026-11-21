@@ -56,6 +56,7 @@ export interface WorkflowRun {
   id: string;
   workflowId: string;
   workflowVersion: number;
+  workflowDefinitionSnapshot?: WorkflowDefinition;
   status: WorkflowStatus;
   input?: unknown;
   output?: unknown;

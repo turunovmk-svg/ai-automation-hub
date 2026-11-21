@@ -21,6 +21,7 @@ import {
   validateCreateWorkflowRequest,
   type ValidationError,
 } from './workflow/validation.js'
+import { executeWorkflow } from './workflow/engine.js'
 import {
   errorResponse,
   successResponse,
@@ -260,14 +261,37 @@ async function handleCreateRun(
     )
   }
 
-  // Создаём запуск со статусом 'queued' (не исполнён)
+  // Создаём запуск со статусом 'queued' и снимком определения
   const run = runStorage.create({
     workflowId: existing.id,
     workflowVersion: existing.version,
+    workflowDefinitionSnapshot: existing,
     input: bodyData.input,
   })
 
-  return successResponse(run, 202)
+  // Выполняем workflow синхронно (в текущей среде нет фонового исполнителя)
+  const executedRun = await executeWorkflow(existing, run)
+
+  // Сохраняем обновлённый запуск
+  const updatedRun = runStorage.updateRun(executedRun.id, {
+    status: executedRun.status,
+    output: executedRun.output,
+    error: executedRun.error,
+    startedAt: executedRun.startedAt,
+    finishedAt: executedRun.finishedAt,
+    steps: executedRun.steps,
+  })
+
+  if (!updatedRun) {
+    return errorResponse(
+      'RUN_NOT_FOUND',
+      `Run with id "${run.id}" not found after execution`,
+      500,
+      false
+    )
+  }
+
+  return successResponse(updatedRun, 200)
 }
 
 /**

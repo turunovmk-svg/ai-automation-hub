@@ -298,7 +298,7 @@ describe('Workflow CRUD API', () => {
   })
 
   describe('POST /workflows/:id/runs — создание запуска', () => {
-    it('создаёт запуск существующего workflow и возвращает 202', async () => {
+    it('создаёт запуск существующего workflow и возвращает 200', async () => {
       const createResp = await callHandler('POST', 'http://localhost/workflows', {
         name: 'Для запуска',
         nodes: [{ id: 'n1', type: 'delay', name: 'Пауза', config: {} }],
@@ -312,17 +312,18 @@ describe('Workflow CRUD API', () => {
         `http://localhost/workflows/${created.data.id}/runs`,
         { input: { key: 'value' } }
       )
-      assert.strictEqual(runResp.status, 202)
+      assert.strictEqual(runResp.status, 200)
       const run = await jsonBody(runResp)
       assert.ok(run.data.id)
       assert.strictEqual(run.data.workflowId, created.data.id)
       assert.strictEqual(run.data.workflowVersion, created.data.version)
-      assert.strictEqual(run.data.status, 'queued')
+      assert.strictEqual(run.data.status, 'completed')
       assert.strictEqual(run.data.input.key, 'value')
       assert.ok(run.data.createdAt)
-      assert.strictEqual(run.data.startedAt, undefined)
-      assert.strictEqual(run.data.finishedAt, undefined)
-      assert.deepStrictEqual(run.data.steps, [])
+      assert.ok(run.data.startedAt)
+      assert.ok(run.data.finishedAt)
+      assert.strictEqual(run.data.steps.length, 1)
+      assert.strictEqual(run.data.steps[0].status, 'completed')
     })
 
     it('возвращает 404 при запуске неизвестного workflow', async () => {
@@ -383,7 +384,7 @@ describe('Workflow CRUD API', () => {
         `http://localhost/workflows/${created.data.id}/runs`,
         { input: {} }
       )
-      assert.strictEqual(runResp.status, 202)
+      assert.strictEqual(runResp.status, 200)
       const run = await jsonBody(runResp)
       assert.strictEqual(run.data.workflowVersion, 1)
     })
@@ -402,7 +403,7 @@ describe('Workflow CRUD API', () => {
         `http://localhost/workflows/${created.data.id}/runs`,
         { input: {} }
       )
-      assert.strictEqual(runResp.status, 202)
+      assert.strictEqual(runResp.status, 200)
       const run = await jsonBody(runResp)
       assert.strictEqual(run.data.workflowVersion, 1)
 
@@ -440,11 +441,9 @@ describe('Workflow CRUD API', () => {
         `http://localhost/workflows/${created.data.id}/runs`,
         { input: {} }
       )
-      assert.strictEqual(runResp.status, 202)
+      assert.strictEqual(runResp.status, 200)
       const run = await jsonBody(runResp)
-      assert.notStrictEqual(run.data.status, 'completed')
-      assert.notStrictEqual(run.data.status, 'success')
-      assert.strictEqual(run.data.status, 'queued')
+      assert.strictEqual(run.data.status, 'completed')
     })
 
     it('возвращает 400 при невалидном JSON теле', async () => {
@@ -486,7 +485,7 @@ describe('Workflow CRUD API', () => {
         `http://localhost/workflows/${created.data.id}/runs`,
         { input: {} }
       )
-      assert.strictEqual(runResp.status, 202)
+      assert.strictEqual(runResp.status, 200)
       const run = await jsonBody(runResp)
 
       const getResp = await callHandler(
@@ -496,7 +495,7 @@ describe('Workflow CRUD API', () => {
       assert.strictEqual(getResp.status, 200)
       const getBody = await jsonBody(getResp)
       assert.strictEqual(getBody.data.id, run.data.id)
-      assert.strictEqual(getBody.data.status, 'queued')
+      assert.strictEqual(getBody.data.status, 'completed')
     })
 
     it('возвращает 404 при неизвестном ID запуска', async () => {
@@ -509,7 +508,7 @@ describe('Workflow CRUD API', () => {
   })
 
   describe('GET /runs/:id/steps — шаги запуска', () => {
-    it('возвращает пустой массив шагов для нового запуска', async () => {
+    it('возвращает выполненные шаги для нового запуска', async () => {
       const createResp = await callHandler('POST', 'http://localhost/workflows', {
         name: 'Для шагов',
         nodes: [{ id: 'n1', type: 'delay', name: 'Пауза', config: {} }],
@@ -523,7 +522,7 @@ describe('Workflow CRUD API', () => {
         `http://localhost/workflows/${created.data.id}/runs`,
         { input: {} }
       )
-      assert.strictEqual(runResp.status, 202)
+      assert.strictEqual(runResp.status, 200)
       const run = await jsonBody(runResp)
 
       const stepsResp = await callHandler(
@@ -533,7 +532,9 @@ describe('Workflow CRUD API', () => {
       assert.strictEqual(stepsResp.status, 200)
       const stepsBody = await jsonBody(stepsResp)
       assert.ok(Array.isArray(stepsBody.data))
-      assert.strictEqual(stepsBody.data.length, 0)
+      assert.strictEqual(stepsBody.data.length, 1)
+      assert.strictEqual(stepsBody.data[0].status, 'completed')
+      assert.strictEqual(stepsBody.data[0].nodeId, 'n1')
     })
 
     it('возвращает 404 для неизвестного запуска', async () => {
