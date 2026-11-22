@@ -272,7 +272,7 @@ async function handleCreateRun(
   // Выполняем workflow синхронно (в текущей среде нет фонового исполнителя)
   const executedRun = await executeWorkflow(existing, run)
 
-    const run = await runStorage.create({
+  // Сохраняем обновлённый запуск
   const updatedRun = await runStorage.updateRun(executedRun.id, {
     status: executedRun.status,
     output: executedRun.output,
