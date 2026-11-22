@@ -302,6 +302,10 @@ export async function executeWorkflow(
 
   const finishedAt = new Date().toISOString()
 
+  if (runStatus === 'completed') {
+    runOutput = deepClone(context)
+  }
+
   return {
     id: run.id,
     workflowId: run.workflowId,

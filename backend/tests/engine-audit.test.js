@@ -413,3 +413,76 @@ describe('Несколько входящих соединений', () => {
     assert.strictEqual(n3Step.status, 'completed')
   })
 })
+
+describe('Run output', () => {
+  it('successful workflow with single set-variable returns output with context value', async () => {
+    const wf = makeWorkflow(
+      [{ id: 'n1', type: 'set-variable', name: 'Set', config: { key: 'k', value: 'v' } }],
+      []
+    )
+    const run = makeRun(wf)
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'completed')
+    assert.deepStrictEqual(result.output, { k: 'v' })
+  })
+
+  it('multiple sequential set-variable accumulate values in output context', async () => {
+    const wf = makeWorkflow(
+      [
+        { id: 'n1', type: 'set-variable', name: 'Set A', config: { key: 'a', value: 1 } },
+        { id: 'n2', type: 'set-variable', name: 'Set B', config: { key: 'b', value: 2 } },
+      ],
+      [{ id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n2' }]
+    )
+    const run = makeRun(wf)
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'completed')
+    assert.deepStrictEqual(result.output, { a: 1, b: 2 })
+  })
+
+  it('unsuccessful workflow does not mask failure with output', async () => {
+    const wf = makeWorkflow(
+      [
+        { id: 'n1', type: 'http-request', name: 'Fails', config: {} },
+        { id: 'n2', type: 'set-variable', name: 'Never runs', config: { key: 'k', value: 'v' } },
+      ],
+      [{ id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n2' }]
+    )
+    const run = makeRun(wf)
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'failed')
+    assert.ok(result.error)
+    assert.ok(result.error.code)
+    assert.strictEqual(result.error.retryable, false)
+    // Output must not pretend success: run failed, so output is not set
+    assert.strictEqual(result.output, undefined)
+  })
+
+  it('repeated runs do not share mutable output context', async () => {
+    const wf = makeWorkflow(
+      [{ id: 'n1', type: 'set-variable', name: 'Set shared', config: { key: 'shared', value: { count: 0 } } }],
+      []
+    )
+
+    const run1 = makeRun(wf)
+    const run2 = makeRun(wf)
+
+    const result1 = await executeWorkflow(wf, run1)
+    const result2 = await executeWorkflow(wf, run2)
+
+    assert.strictEqual(result1.status, 'completed')
+    assert.strictEqual(result2.status, 'completed')
+    assert.deepStrictEqual(result1.output, { shared: { count: 0 } })
+    assert.deepStrictEqual(result2.output, { shared: { count: 0 } })
+
+    // Mutating one run's output must not affect the other
+    result1.output.shared.count = 99
+    assert.strictEqual(result2.output.shared.count, 0)
+  })
+})
