@@ -486,3 +486,291 @@ describe('Run output', () => {
     assert.strictEqual(result2.output.shared.count, 0)
   })
 })
+
+describe('Merge node after condition', () => {
+  it('condition true: active branch executes, inactive skipped, merge runs once', async () => {
+    const wf = makeWorkflow(
+      [
+        { id: 'n1', type: 'condition', name: 'Check', config: { condition: 'flag === "yes"' } },
+        { id: 'n2', type: 'set-variable', name: 'True branch', config: { key: 'result', value: 'A' } },
+        { id: 'n3', type: 'set-variable', name: 'False branch', config: { key: 'result', value: 'B' } },
+        { id: 'n4', type: 'set-variable', name: 'Merge node', config: { key: 'merged', value: 'C' } },
+      ],
+      [
+        { id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n2', branch: 'true' },
+        { id: 'c2', sourceNodeId: 'n1', targetNodeId: 'n3', branch: 'false' },
+        { id: 'c3', sourceNodeId: 'n2', targetNodeId: 'n4', branch: 'true' },
+        { id: 'c4', sourceNodeId: 'n3', targetNodeId: 'n4', branch: 'false' },
+      ]
+    )
+    const run = makeRun(JSON.parse(JSON.stringify(wf)))
+    run.input = { flag: 'yes' }
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'completed')
+    const n2Step = result.steps.find(s => s.nodeId === 'n2')
+    const n3Step = result.steps.find(s => s.nodeId === 'n3')
+    const n4Step = result.steps.find(s => s.nodeId === 'n4')
+
+    assert.ok(n2Step, 'n2 (true branch) should exist')
+    assert.strictEqual(n2Step.status, 'completed')
+    assert.strictEqual(n3Step, undefined, 'n3 (false branch) should NOT exist when condition is true')
+    assert.ok(n4Step, 'n4 (merge node) should execute')
+    assert.strictEqual(n4Step.status, 'completed')
+    assert.strictEqual(result.steps.filter(s => s.nodeId === 'n4').length, 1, 'n4 should execute exactly once')
+  })
+
+  it('condition false: symmetric scenario with other active branch', async () => {
+    const wf = makeWorkflow(
+      [
+        { id: 'n1', type: 'condition', name: 'Check', config: { condition: 'flag === "yes"' } },
+        { id: 'n2', type: 'set-variable', name: 'True branch', config: { key: 'result', value: 'A' } },
+        { id: 'n3', type: 'set-variable', name: 'False branch', config: { key: 'result', value: 'B' } },
+        { id: 'n4', type: 'set-variable', name: 'Merge node', config: { key: 'merged', value: 'C' } },
+      ],
+      [
+        { id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n2', branch: 'true' },
+        { id: 'c2', sourceNodeId: 'n1', targetNodeId: 'n3', branch: 'false' },
+        { id: 'c3', sourceNodeId: 'n2', targetNodeId: 'n4', branch: 'true' },
+        { id: 'c4', sourceNodeId: 'n3', targetNodeId: 'n4', branch: 'false' },
+      ]
+    )
+    const run = makeRun(JSON.parse(JSON.stringify(wf)))
+    run.input = { flag: 'no' }
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'completed')
+    const n2Step = result.steps.find(s => s.nodeId === 'n2')
+    const n3Step = result.steps.find(s => s.nodeId === 'n3')
+    const n4Step = result.steps.find(s => s.nodeId === 'n4')
+
+    assert.strictEqual(n2Step, undefined, 'n2 (true branch) should NOT exist when condition is false')
+    assert.ok(n3Step, 'n3 (false branch) should exist')
+    assert.strictEqual(n3Step.status, 'completed')
+    assert.ok(n4Step, 'n4 (merge node) should execute')
+    assert.strictEqual(n4Step.status, 'completed')
+    assert.strictEqual(result.steps.filter(s => s.nodeId === 'n4').length, 1, 'n4 should execute exactly once')
+  })
+
+  it('node exclusively in inactive branch does not execute', async () => {
+    const wf = makeWorkflow(
+      [
+        { id: 'n1', type: 'condition', name: 'Check', config: { condition: 'flag === "yes"' } },
+        { id: 'n2', type: 'set-variable', name: 'True branch', config: { key: 'result', value: 'A' } },
+        { id: 'n3', type: 'set-variable', name: 'False branch only', config: { key: 'result', value: 'B' } },
+      ],
+      [
+        { id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n2', branch: 'true' },
+        { id: 'c2', sourceNodeId: 'n1', targetNodeId: 'n3', branch: 'false' },
+      ]
+    )
+    const run = makeRun(JSON.parse(JSON.stringify(wf)))
+    run.input = { flag: 'yes' }
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'completed')
+    const n2Step = result.steps.find(s => s.nodeId === 'n2')
+    const n3Step = result.steps.find(s => s.nodeId === 'n3')
+
+    assert.ok(n2Step, 'n2 should exist')
+    assert.strictEqual(n2Step.status, 'completed')
+    assert.strictEqual(n3Step, undefined, 'n3 should NOT exist when its only input is from skipped branch')
+  })
+
+  it('merge waits for all active predecessors, not just first ready input', async () => {
+    const wf = makeWorkflow(
+      [
+        { id: 'n1', type: 'set-variable', name: 'A', config: { key: 'a', value: 1 } },
+        { id: 'n2', type: 'set-variable', name: 'B', config: { key: 'b', value: 2 } },
+        { id: 'n3', type: 'set-variable', name: 'Merge', config: { key: 'merged', value: 'C' } },
+      ],
+      [
+        { id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n3' },
+        { id: 'c2', sourceNodeId: 'n2', targetNodeId: 'n3' },
+      ]
+    )
+    const run = makeRun(JSON.parse(JSON.stringify(wf)))
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'completed')
+    const n3Step = result.steps.find(s => s.nodeId === 'n3')
+    assert.ok(n3Step)
+    assert.strictEqual(n3Step.status, 'completed')
+    assert.strictEqual(n3Step.input.a, 1)
+    assert.strictEqual(n3Step.input.b, 2)
+  })
+
+  it('multiple sequential nodes in active branch complete before merge', async () => {
+    const wf = makeWorkflow(
+      [
+        { id: 'n1', type: 'condition', name: 'Check', config: { condition: 'flag === "yes"' } },
+        { id: 'n2', type: 'set-variable', name: 'Step 1', config: { key: 'step1', value: 'first' } },
+        { id: 'n3', type: 'set-variable', name: 'Step 2', config: { key: 'step2', value: 'second' } },
+        { id: 'n4', type: 'set-variable', name: 'False branch', config: { key: 'result', value: 'B' } },
+        { id: 'n5', type: 'set-variable', name: 'Merge', config: { key: 'merged', value: 'C' } },
+      ],
+      [
+        { id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n2', branch: 'true' },
+        { id: 'c2', sourceNodeId: 'n2', targetNodeId: 'n3' },
+        { id: 'c3', sourceNodeId: 'n1', targetNodeId: 'n4', branch: 'false' },
+        { id: 'c4', sourceNodeId: 'n3', targetNodeId: 'n5', branch: 'true' },
+        { id: 'c5', sourceNodeId: 'n4', targetNodeId: 'n5', branch: 'false' },
+      ]
+    )
+    const run = makeRun(JSON.parse(JSON.stringify(wf)))
+    run.input = { flag: 'yes' }
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'completed')
+    const n2Step = result.steps.find(s => s.nodeId === 'n2')
+    const n3Step = result.steps.find(s => s.nodeId === 'n3')
+    const n4Step = result.steps.find(s => s.nodeId === 'n4')
+    const n5Step = result.steps.find(s => s.nodeId === 'n5')
+
+    assert.ok(n2Step, 'n2 should exist')
+    assert.strictEqual(n2Step.status, 'completed')
+    assert.ok(n3Step, 'n3 should exist (after n2)')
+    assert.strictEqual(n3Step.status, 'completed')
+    assert.strictEqual(n4Step, undefined, 'n4 (false branch) should NOT exist')
+    assert.ok(n5Step, 'n5 (merge) should exist')
+    assert.strictEqual(n5Step.status, 'completed')
+    assert.strictEqual(n5Step.input.step1, 'first')
+    assert.strictEqual(n5Step.input.step2, 'second')
+  })
+
+  it('nested condition with subsequent merge handled correctly', async () => {
+    const wf = makeWorkflow(
+      [
+        { id: 'n1', type: 'condition', name: 'Outer', config: { condition: 'flag === "yes"' } },
+        { id: 'n2', type: 'condition', name: 'Inner', config: { condition: 'inner === "deep"' } },
+        { id: 'n3', type: 'set-variable', name: 'Inner true', config: { key: 'innerResult', value: 'deep' } },
+        { id: 'n4', type: 'set-variable', name: 'Inner false', config: { key: 'innerResult', value: 'shallow' } },
+        { id: 'n5', type: 'set-variable', name: 'Inner merge', config: { key: 'innerMerged', value: 'im' } },
+        { id: 'n6', type: 'set-variable', name: 'Outer false', config: { key: 'result', value: 'B' } },
+        { id: 'n7', type: 'set-variable', name: 'Outer merge', config: { key: 'outerMerged', value: 'om' } },
+      ],
+      [
+        { id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n2', branch: 'true' },
+        { id: 'c2', sourceNodeId: 'n1', targetNodeId: 'n6', branch: 'false' },
+        { id: 'c3', sourceNodeId: 'n2', targetNodeId: 'n3', branch: 'true' },
+        { id: 'c4', sourceNodeId: 'n2', targetNodeId: 'n4', branch: 'false' },
+        { id: 'c5', sourceNodeId: 'n3', targetNodeId: 'n5', branch: 'true' },
+        { id: 'c6', sourceNodeId: 'n4', targetNodeId: 'n5', branch: 'false' },
+        { id: 'c7', sourceNodeId: 'n5', targetNodeId: 'n7', branch: 'true' },
+        { id: 'c8', sourceNodeId: 'n6', targetNodeId: 'n7', branch: 'false' },
+      ]
+    )
+    const run = makeRun(JSON.parse(JSON.stringify(wf)))
+    run.input = { flag: 'yes', inner: 'deep' }
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'completed')
+    const n5Step = result.steps.find(s => s.nodeId === 'n5')
+    const n7Step = result.steps.find(s => s.nodeId === 'n7')
+    const n6Step = result.steps.find(s => s.nodeId === 'n6')
+
+    assert.ok(n5Step, 'n5 (inner merge) should execute')
+    assert.strictEqual(n5Step.status, 'completed')
+    assert.ok(n7Step, 'n7 (outer merge) should execute')
+    assert.strictEqual(n7Step.status, 'completed')
+    assert.strictEqual(n6Step, undefined, 'n6 (outer false) should NOT exist')
+    assert.strictEqual(n7Step.input.innerMerged, 'im')
+    assert.strictEqual(n7Step.output.outerMerged, 'om')
+  })
+
+  it('error on active branch is not masked as skip', async () => {
+    const wf = makeWorkflow(
+      [
+        { id: 'n1', type: 'condition', name: 'Check', config: { condition: 'flag === "yes"' } },
+        { id: 'n2', type: 'http-request', name: 'Fails', config: {} },
+        { id: 'n3', type: 'set-variable', name: 'Safe branch', config: { key: 'result', value: 'safe' } },
+        { id: 'n4', type: 'set-variable', name: 'Merge', config: { key: 'merged', value: 'C' } },
+      ],
+      [
+        { id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n2', branch: 'true' },
+        { id: 'c2', sourceNodeId: 'n1', targetNodeId: 'n3', branch: 'false' },
+        { id: 'c3', sourceNodeId: 'n2', targetNodeId: 'n4', branch: 'true' },
+        { id: 'c4', sourceNodeId: 'n3', targetNodeId: 'n4', branch: 'false' },
+      ]
+    )
+    const run = makeRun(JSON.parse(JSON.stringify(wf)))
+    run.input = { flag: 'yes' }
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'failed')
+    assert.ok(result.error)
+    assert.ok(result.error.code)
+    const n2Step = result.steps.find(s => s.nodeId === 'n2')
+    const n3Step = result.steps.find(s => s.nodeId === 'n3')
+    const n4Step = result.steps.find(s => s.nodeId === 'n4')
+
+    assert.strictEqual(n2Step.status, 'failed')
+    assert.strictEqual(n3Step, undefined, 'n3 never runs because its branch was skipped')
+    assert.strictEqual(n4Step, undefined, 'n4 should not run because n2 failed')
+  })
+
+  it('independent branch of graph does not interfere with scheduling', async () => {
+    const wf = makeWorkflow(
+      [
+        { id: 'n1', type: 'condition', name: 'Check', config: { condition: 'flag === "yes"' } },
+        { id: 'n2', type: 'set-variable', name: 'True branch', config: { key: 'a', value: 1 } },
+        { id: 'n3', type: 'set-variable', name: 'False branch', config: { key: 'b', value: 2 } },
+        { id: 'n4', type: 'set-variable', name: 'Merge', config: { key: 'merged', value: 'C' } },
+        { id: 'n5', type: 'set-variable', name: 'Independent', config: { key: 'indep', value: 'x' } },
+      ],
+      [
+        { id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n2', branch: 'true' },
+        { id: 'c2', sourceNodeId: 'n1', targetNodeId: 'n3', branch: 'false' },
+        { id: 'c3', sourceNodeId: 'n2', targetNodeId: 'n4', branch: 'true' },
+        { id: 'c4', sourceNodeId: 'n3', targetNodeId: 'n4', branch: 'false' },
+      ]
+    )
+    const run = makeRun(JSON.parse(JSON.stringify(wf)))
+    run.input = { flag: 'yes' }
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'completed')
+    const n5Step = result.steps.find(s => s.nodeId === 'n5')
+    const n4Step = result.steps.find(s => s.nodeId === 'n4')
+
+    assert.ok(n5Step, 'n5 (independent) should execute')
+    assert.strictEqual(n5Step.status, 'completed')
+    assert.ok(n4Step, 'n4 (merge) should execute')
+    assert.strictEqual(n4Step.status, 'completed')
+  })
+
+  it('merge node not executed multiple times with multiple incoming edges', async () => {
+    const wf = makeWorkflow(
+      [
+        { id: 'n1', type: 'set-variable', name: 'A', config: { key: 'a', value: 1 } },
+        { id: 'n2', type: 'set-variable', name: 'B', config: { key: 'b', value: 2 } },
+        { id: 'n3', type: 'set-variable', name: 'C', config: { key: 'c', value: 3 } },
+        { id: 'n4', type: 'set-variable', name: 'Merge', config: { key: 'merged', value: 'C' } },
+      ],
+      [
+        { id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n4' },
+        { id: 'c2', sourceNodeId: 'n2', targetNodeId: 'n4' },
+        { id: 'c3', sourceNodeId: 'n3', targetNodeId: 'n4' },
+      ]
+    )
+    const run = makeRun(JSON.parse(JSON.stringify(wf)))
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'completed')
+    const n4Steps = result.steps.filter(s => s.nodeId === 'n4')
+    assert.strictEqual(n4Steps.length, 1, 'n4 should execute exactly once')
+    assert.strictEqual(n4Steps[0].status, 'completed')
+    assert.strictEqual(n4Steps[0].input.a, 1)
+    assert.strictEqual(n4Steps[0].input.b, 2)
+    assert.strictEqual(n4Steps[0].input.c, 3)
+  })
+})

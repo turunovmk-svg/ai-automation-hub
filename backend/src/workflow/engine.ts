@@ -182,28 +182,38 @@ export async function executeWorkflow(
 
   // Построим adjacency list: sourceNodeId -> [targetNodeId]
   const outgoing = new Map<string, string[]>()
-  const inDegree = new Map<string, number>()
   for (const node of definition.nodes) {
     outgoing.set(node.id, [])
-    inDegree.set(node.id, 0)
   }
   for (const conn of definition.connections) {
     const targets = outgoing.get(conn.sourceNodeId)
     if (targets) {
       targets.push(conn.targetNodeId)
     }
-    inDegree.set(conn.targetNodeId, (inDegree.get(conn.targetNodeId) ?? 0) + 1)
   }
 
   const context: EngineContext = run.input && typeof run.input === 'object' && !Array.isArray(run.input) ? { ...run.input } : {}
   const stepRuns: WorkflowStepRun[] = []
   let stepCounter = 0
 
-  // Kahn's algorithm для последовательного выполнения
-  const queue: string[] = []
+  // inDegree: неразрешённые входящие соединения
+  // hasActiveInput: пришёл ли хотя бы один активный вход (выполненный предшественник)
+  const inDegree = new Map<string, number>()
+  const hasActiveInput = new Map<string, boolean>()
+  for (const node of definition.nodes) {
+    inDegree.set(node.id, 0)
+    hasActiveInput.set(node.id, false)
+  }
+  for (const conn of definition.connections) {
+    inDegree.set(conn.targetNodeId, (inDegree.get(conn.targetNodeId) ?? 0) + 1)
+  }
+
+  // Kahn's algorithm с очередями выполнения и пропуска
+  const executeQueue: string[] = []
+  const skipQueue: string[] = []
   for (const [nodeId, degree] of inDegree) {
     if (degree === 0) {
-      queue.push(nodeId)
+      executeQueue.push(nodeId)
     }
   }
 
@@ -211,16 +221,44 @@ export async function executeWorkflow(
   let runError: ErrorInfo | undefined
   let runOutput: unknown = undefined
 
-  while (queue.length > 0) {
+  while (executeQueue.length > 0 || skipQueue.length > 0) {
     if (stepRuns.length >= MAX_STEPS) {
       runStatus = 'failed'
       runError = makeStepError('TOO_MANY_STEPS', `Maximum ${MAX_STEPS} steps exceeded`, false)
       break
     }
 
-    const nodeId = queue.shift()!
+    let nodeId: string
+    let isSkipped = false
+    if (executeQueue.length > 0) {
+      nodeId = executeQueue.shift()!
+    } else {
+      nodeId = skipQueue.shift()!
+      isSkipped = true
+    }
+
     const node = nodesById.get(nodeId)
     if (!node) {
+      continue
+    }
+
+    // Если узел пропущен (все зависимости разрешены, но ни один не активен),
+    // распространяем пропуск по исходящим соединениям.
+    if (isSkipped) {
+      const targets = outgoing.get(nodeId)
+      if (targets) {
+        for (const target of targets) {
+          const newDegree = (inDegree.get(target) ?? 0) - 1
+          inDegree.set(target, newDegree)
+          if (newDegree === 0) {
+            if (hasActiveInput.get(target)) {
+              executeQueue.push(target)
+            } else {
+              skipQueue.push(target)
+            }
+          }
+        }
+      }
       continue
     }
 
@@ -272,29 +310,31 @@ export async function executeWorkflow(
     stepRun.finishedAt = new Date().toISOString()
     stepRuns.push(stepRun)
 
-    // Уменьшаем inDegree для целевых узлов и добавляем в очередь.
-    // Для узлов condition следуем только соединениям с подходящим branch.
+    // Распространяем результат по исходящим соединениям.
+    // Для узла condition выбираем только ветку с подходящим branch.
     const targets = outgoing.get(node.id)
     if (targets) {
       for (const target of targets) {
         const conn = definition.connections.find(
           c => c.sourceNodeId === node.id && c.targetNodeId === target
         )
+        let shouldFollow = true
         if (node.type === 'condition' && conn) {
           const conditionResult = stepOutput && typeof stepOutput === 'object' && (stepOutput as { result?: boolean }).result === true
-          const shouldExecute = conditionResult ? conn.branch === 'true' : conn.branch === 'false'
-          if (!shouldExecute) {
-            // Branch skipped: decrement target's in-degree so merge nodes don't hang,
-            // but do NOT add target to queue (its branch didn't match, so it should not run)
-            const newDegree = (inDegree.get(target) ?? 0) - 1
-            inDegree.set(target, newDegree)
-            continue
-          }
+          shouldFollow = conditionResult ? conn.branch === 'true' : conn.branch === 'false'
         }
+
         const newDegree = (inDegree.get(target) ?? 0) - 1
         inDegree.set(target, newDegree)
+        if (shouldFollow) {
+          hasActiveInput.set(target, true)
+        }
         if (newDegree === 0) {
-          queue.push(target)
+          if (hasActiveInput.get(target)) {
+            executeQueue.push(target)
+          } else {
+            skipQueue.push(target)
+          }
         }
       }
     }
