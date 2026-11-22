@@ -283,7 +283,13 @@ export async function executeWorkflow(
         if (node.type === 'condition' && conn) {
           const conditionResult = stepOutput && typeof stepOutput === 'object' && (stepOutput as { result?: boolean }).result === true
           const shouldExecute = conditionResult ? conn.branch === 'true' : conn.branch === 'false'
-          if (!shouldExecute) continue
+          if (!shouldExecute) {
+            // Branch skipped: decrement target's in-degree so merge nodes don't hang,
+            // but do NOT add target to queue (its branch didn't match, so it should not run)
+            const newDegree = (inDegree.get(target) ?? 0) - 1
+            inDegree.set(target, newDegree)
+            continue
+          }
         }
         const newDegree = (inDegree.get(target) ?? 0) - 1
         inDegree.set(target, newDegree)

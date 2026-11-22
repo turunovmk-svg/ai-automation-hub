@@ -198,7 +198,7 @@ describe('Shared node after condition merge', () => {
 
     assert.strictEqual(n2Step.status, 'completed')
     assert.strictEqual(n3Step, undefined, 'n3 only has incoming edge from condition:false branch, which was skipped')
-    assert.strictEqual(n4Step, undefined, 'n4 never runs because n3 never decrements n4.inDegree to 0')
+    assert.strictEqual(n4Step, undefined, 'n4 never runs because n3 never ran (its branch was skipped)')
   })
 
   it('shared node after condition - both branches lead to same node, both execute', async () => {
@@ -227,7 +227,7 @@ describe('Shared node after condition merge', () => {
 
     assert.strictEqual(n2Step.status, 'completed')
     assert.strictEqual(n3Step, undefined, 'n3 only has incoming edge from condition:false branch, which was skipped')
-    assert.strictEqual(n4Step, undefined, 'n4 never runs because n3 never decrements n4.inDegree to 0')
+    assert.strictEqual(n4Step, undefined, 'n4 never runs because n3 never ran (its branch was skipped)')
   })
 })
 
