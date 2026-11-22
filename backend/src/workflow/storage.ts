@@ -13,24 +13,23 @@ import type {
   WorkflowListItem,
   WorkflowRun,
 } from './types'
-import type { ValidationResult } from './validation'
 
 export interface WorkflowStorage {
   /** Получить все определения workflow (списком без узлов и соединений) */
-  list(): WorkflowListItem[]
+  list(): Promise<WorkflowListItem[]>
 
   /** Получить определение по ID или undefined, если не найдено */
-  getById(id: string): WorkflowDefinition | undefined
+  getById(id: string): Promise<WorkflowDefinition | undefined>
 
   /** Создать новое определение. Генерирует id, version=1, временные отметки. */
-  create(request: CreateWorkflowRequest): WorkflowDefinition
+  create(request: CreateWorkflowRequest): Promise<WorkflowDefinition>
 
   /** Обновить существующее определение.
    * Увеличивает version на 1, обновляет updatedAt.
    * Не позволяет изменить id или createdAt.
    * Возвращает undefined, если определение не найдено.
    */
-  update(id: string, request: UpdateWorkflowRequest): WorkflowDefinition | undefined
+  update(id: string, request: UpdateWorkflowRequest): Promise<WorkflowDefinition | undefined>
 }
 
 /**
@@ -41,7 +40,7 @@ export interface WorkflowStorage {
 export class InMemoryWorkflowStorage implements WorkflowStorage {
   private workflows = new Map<string, WorkflowDefinition>()
 
-  list(): WorkflowListItem[] {
+  async list(): Promise<WorkflowListItem[]> {
     return Array.from(this.workflows.values()).map((w) => ({
       id: w.id,
       name: w.name,
@@ -51,11 +50,11 @@ export class InMemoryWorkflowStorage implements WorkflowStorage {
     }))
   }
 
-  getById(id: string): WorkflowDefinition | undefined {
+  async getById(id: string): Promise<WorkflowDefinition | undefined> {
     return this.workflows.get(id)
   }
 
-  create(request: CreateWorkflowRequest): WorkflowDefinition {
+  async create(request: CreateWorkflowRequest): Promise<WorkflowDefinition> {
     const now = new Date().toISOString()
     const id = `wf_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`
 
@@ -73,10 +72,10 @@ export class InMemoryWorkflowStorage implements WorkflowStorage {
     return definition
   }
 
-  update(
+  async update(
     id: string,
     request: UpdateWorkflowRequest
-  ): WorkflowDefinition | undefined {
+  ): Promise<WorkflowDefinition | undefined> {
     const existing = this.workflows.get(id)
     if (!existing) {
       return undefined
@@ -109,16 +108,16 @@ export interface RunStorage {
     workflowVersion: number
     workflowDefinitionSnapshot?: WorkflowDefinition
     input?: unknown
-  }): WorkflowRun
+  }): Promise<WorkflowRun>
 
   /** Получить запуск по ID или undefined, если не найден */
-  getById(id: string): WorkflowRun | undefined
+  getById(id: string): Promise<WorkflowRun | undefined>
 
   /** Получить все запуски конкретного workflow */
-  listByWorkflow(workflowId: string): WorkflowRun[]
+  listByWorkflow(workflowId: string): Promise<WorkflowRun[]>
 
   /** Обновить запуск (статус, шаги, результат, ошибка). */
-  updateRun(id: string, updates: Partial<WorkflowRun>): WorkflowRun | undefined
+  updateRun(id: string, updates: Partial<WorkflowRun>): Promise<WorkflowRun | undefined>
 }
 
 /**
@@ -129,12 +128,12 @@ export interface RunStorage {
 export class InMemoryRunStorage implements RunStorage {
   private runs = new Map<string, WorkflowRun>()
 
-  create(runData: {
+  async create(runData: {
     workflowId: string
     workflowVersion: number
     workflowDefinitionSnapshot?: WorkflowDefinition
     input?: unknown
-  }): WorkflowRun {
+  }): Promise<WorkflowRun> {
     const now = new Date().toISOString()
     const id = `run_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`
 
@@ -159,17 +158,17 @@ export class InMemoryRunStorage implements RunStorage {
     return run
   }
 
-  getById(id: string): WorkflowRun | undefined {
+  async getById(id: string): Promise<WorkflowRun | undefined> {
     return this.runs.get(id)
   }
 
-  listByWorkflow(workflowId: string): WorkflowRun[] {
+  async listByWorkflow(workflowId: string): Promise<WorkflowRun[]> {
     return Array.from(this.runs.values()).filter(
       (r) => r.workflowId === workflowId
     )
   }
 
-  updateRun(id: string, updates: Partial<WorkflowRun>): WorkflowRun | undefined {
+  async updateRun(id: string, updates: Partial<WorkflowRun>): Promise<WorkflowRun | undefined> {
     const existing = this.runs.get(id)
     if (!existing) {
       return undefined

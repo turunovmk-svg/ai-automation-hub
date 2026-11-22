@@ -77,7 +77,7 @@ async function handleWorkflowsCollection(request: Request): Promise<Response> {
   const method = request.method
 
   if (method === 'GET') {
-    const list: WorkflowListItem[] = workflowStorage.list()
+    const list = await workflowStorage.list()
     return successResponse({ workflows: list }, 200)
   }
 
@@ -109,7 +109,7 @@ async function handleWorkflowsCollection(request: Request): Promise<Response> {
       )
     }
 
-    const definition = workflowStorage.create(bodyResult.data as CreateWorkflowRequest)
+    const definition = await workflowStorage.create(bodyResult.data as CreateWorkflowRequest)
     return successResponse(definition, 201)
   }
 
@@ -126,7 +126,7 @@ async function handleWorkflowById(
   const method = request.method
 
   if (method === 'GET') {
-    const definition = workflowStorage.getById(id)
+    const definition = await workflowStorage.getById(id)
     if (!definition) {
       return errorResponse(
         'WORKFLOW_NOT_FOUND',
@@ -153,7 +153,7 @@ async function handleWorkflowById(
       return bodyResult.error
     }
 
-    const existing = workflowStorage.getById(id)
+    const existing = await workflowStorage.getById(id)
     if (!existing) {
       return errorResponse(
         'WORKFLOW_NOT_FOUND',
@@ -184,7 +184,7 @@ async function handleWorkflowById(
       )
     }
 
-    const updated = workflowStorage.update(id, {
+    const updated = await workflowStorage.update(id, {
       name: merged.name,
       nodes: merged.nodes,
       connections: merged.connections,
@@ -235,7 +235,7 @@ async function handleCreateRun(
   const bodyData = bodyResult.data as Record<string, unknown>
 
   // Проверяем существование workflow
-  const existing = workflowStorage.getById(workflowId)
+  const existing = await workflowStorage.getById(workflowId)
   if (!existing) {
     return errorResponse(
       'WORKFLOW_NOT_FOUND',
@@ -262,7 +262,7 @@ async function handleCreateRun(
   }
 
   // Создаём запуск со статусом 'queued' и снимком определения
-  const run = runStorage.create({
+  const run = await runStorage.create({
     workflowId: existing.id,
     workflowVersion: existing.version,
     workflowDefinitionSnapshot: existing,
@@ -272,8 +272,8 @@ async function handleCreateRun(
   // Выполняем workflow синхронно (в текущей среде нет фонового исполнителя)
   const executedRun = await executeWorkflow(existing, run)
 
-  // Сохраняем обновлённый запуск
-  const updatedRun = runStorage.updateRun(executedRun.id, {
+    const run = await runStorage.create({
+  const updatedRun = await runStorage.updateRun(executedRun.id, {
     status: executedRun.status,
     output: executedRun.output,
     error: executedRun.error,
@@ -304,7 +304,7 @@ async function handleGetRun(request: Request, runId: string): Promise<Response> 
     return methodNotAllowed(['GET'])
   }
 
-  const run = runStorage.getById(runId)
+  const run = await runStorage.getById(runId)
   if (!run) {
     return errorResponse(
       'RUN_NOT_FOUND',
@@ -330,7 +330,7 @@ async function handleGetRunSteps(
     return methodNotAllowed(['GET'])
   }
 
-  const run = runStorage.getById(runId)
+  const run = await runStorage.getById(runId)
   if (!run) {
     return errorResponse(
       'RUN_NOT_FOUND',
