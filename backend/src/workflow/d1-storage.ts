@@ -153,6 +153,8 @@ export class D1RunStorage implements RunStorage {
 
     if (!result) return undefined;
 
+    const steps = await this.listSteps(id);
+
     return {
       id: result.id as string,
       workflowId: result.workflow_id as string,
@@ -167,19 +169,23 @@ export class D1RunStorage implements RunStorage {
       createdAt: result.created_at as string,
       startedAt: result.started_at as string | undefined,
       finishedAt: result.finished_at as string | undefined,
-      steps: [],
+      steps,
     };
   }
 
   async listByWorkflow(workflowId: string): Promise<WorkflowRun[]> {
     const result = await this.db.prepare(
-      `SELECT id, workflow_id, workflow_version, status, created_at, started_at, finished_at FROM workflow_runs WHERE workflow_id = ? ORDER BY created_at DESC`
+      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at FROM workflow_runs WHERE workflow_id = ? ORDER BY created_at DESC`
     ).bind(workflowId).all();
 
-    return (result.results as Array<{
+    const runs: WorkflowRun[] = (result.results as Array<{
       id: string;
       workflow_id: string;
       workflow_version: number;
+      workflow_definition_snapshot: string | null;
+      input: string | null;
+      output: string | null;
+      error: string | null;
       status: string;
       created_at: string;
       started_at: string | null;
@@ -188,12 +194,24 @@ export class D1RunStorage implements RunStorage {
       id: r.id,
       workflowId: r.workflow_id,
       workflowVersion: r.workflow_version,
+      workflowDefinitionSnapshot: r.workflow_definition_snapshot
+        ? JSON.parse(r.workflow_definition_snapshot)
+        : undefined,
+      input: r.input ? JSON.parse(r.input) : undefined,
+      output: r.output ? JSON.parse(r.output) : undefined,
+      error: r.error ? JSON.parse(r.error) : undefined,
       status: r.status as 'queued' | 'running' | 'completed' | 'failed' | 'cancelled',
       createdAt: r.created_at,
       startedAt: r.started_at ?? undefined,
       finishedAt: r.finished_at ?? undefined,
       steps: [],
     }));
+
+  for (const run of runs) {
+    run.steps = await this.listSteps(run.id);
+  }
+
+  return runs;
   }
 
   async updateRun(id: string, updates: Partial<WorkflowRun>): Promise<WorkflowRun | undefined> {
@@ -207,12 +225,49 @@ export class D1RunStorage implements RunStorage {
     if (updates.startedAt !== undefined) updatesToApply.started_at = updates.startedAt;
     if (updates.finishedAt !== undefined) updatesToApply.finished_at = updates.finishedAt;
 
-    const keys = Object.keys(updatesToApply);
-    if (keys.length === 0) return existing;
+    // Собираем операции в атомарную группу batch()
+    const statements: Array<ReturnType<typeof this.db.prepare>> = [];
 
-    await this.db.prepare(`UPDATE workflow_runs SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ?`)
-      .bind(...Object.values(updatesToApply), id)
-      .run();
+    const keys = Object.keys(updatesToApply);
+    if (keys.length > 0) {
+      statements.push(
+        this.db.prepare(
+          `UPDATE workflow_runs SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ?`
+        ).bind(...Object.values(updatesToApply), id)
+      );
+    }
+
+    // Заменяем полный список шагов: удаляем старые, вставляем новые
+    if (updates.steps !== undefined) {
+      statements.push(
+        this.db.prepare(`DELETE FROM workflow_run_steps WHERE run_id = ?`).bind(id)
+      );
+
+      for (const step of updates.steps) {
+        statements.push(
+          this.db.prepare(
+            `INSERT INTO workflow_run_steps (id, run_id, node_id, status, attempt, input, output, error, started_at, finished_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ).bind(
+            step.id,
+            id,
+            step.nodeId,
+            step.status,
+            step.attempt,
+            step.input !== undefined ? JSON.stringify(step.input) : null,
+            step.output !== undefined ? JSON.stringify(step.output) : null,
+            step.error !== undefined ? JSON.stringify(step.error) : null,
+            step.startedAt ?? null,
+            step.finishedAt ?? null
+          )
+        );
+      }
+    }
+
+    // Выполняем все операции атомарно через batch()
+    if (statements.length > 0) {
+      await this.db.batch(statements);
+    }
 
     return this.getById(id);
   }
@@ -292,7 +347,7 @@ export class D1RunStorage implements RunStorage {
 
   async listSteps(runId: string): Promise<WorkflowStepRun[]> {
     const result = await this.db.prepare(
-      `SELECT id, run_id, node_id, status, attempt, input, output, error, started_at, finished_at FROM workflow_run_steps WHERE run_id = ? ORDER BY started_at`
+      `SELECT id, run_id, node_id, status, attempt, input, output, error, started_at, finished_at FROM workflow_run_steps WHERE run_id = ? ORDER BY started_at, id`
     ).bind(runId).all();
 
     return (result.results as Array<{
