@@ -268,7 +268,7 @@ export async function executeWorkflow(
     }
 
     stepRun.status = stepStatus
-    stepRun.output = stepOutput
+    stepRun.output = deepClone(stepOutput)
     stepRun.finishedAt = new Date().toISOString()
     stepRuns.push(stepRun)
 
