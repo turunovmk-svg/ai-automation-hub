@@ -439,3 +439,98 @@ describe('GET /runs/:id and GET /runs/:id/steps consistency', () => {
     assert.strictEqual(result.steps[0].runId, run.id)
   })
 })
+describe('Deep clone - nested object isolation', () => {
+  it('step A modifying nested object does not affect step B input', async () => {
+    const wf = makeWorkflow(
+      [
+        { id: 'n1', type: 'set-variable', name: 'Set nested', config: { key: 'profile', value: { score: 1, tags: ['a'] } } },
+        { id: 'n2', type: 'set-variable', name: 'Modify profile', config: { key: 'profile', value: { score: 99, tags: ['b'] } } },
+      ],
+      [{ id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n2' }]
+    )
+    const run = makeRun(JSON.parse(JSON.stringify(wf)))
+    run.input = {}
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'completed')
+    const step1 = result.steps.find(s => s.nodeId === 'n1')
+    const step2 = result.steps.find(s => s.nodeId === 'n2')
+    assert.ok(step1)
+    assert.ok(step2)
+    // Step 1's output should NOT be affected by step 2's modification
+    assert.deepStrictEqual(step1.output, { profile: { score: 1, tags: ['a'] } })
+    assert.strictEqual(step2.input.profile.score, 1, 'Step 2 input should see step 1 output, not mutated version')
+    assert.strictEqual(step2.input.profile.tags[0], 'a')
+  })
+
+  it('deep clone with null value', async () => {
+    const wf = makeWorkflow(
+      [
+        { id: 'n1', type: 'set-variable', name: 'Set null', config: { key: 'val', value: null } },
+        { id: 'n2', type: 'set-variable', name: 'Pass through', config: { key: 'val2', value: 'x' } },
+      ],
+      [{ id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n2' }]
+    )
+    const run = makeRun(JSON.parse(JSON.stringify(wf)))
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'completed')
+    const step1 = result.steps.find(s => s.nodeId === 'n1')
+    const n2Step = result.steps.find(s => s.nodeId === 'n2')
+    assert.ok(step1)
+    assert.ok(n2Step)
+    assert.deepStrictEqual(step1.output, { val: null })
+    assert.strictEqual(n2Step.input.val, null)
+  })
+
+  it('deep clone with array value', async () => {
+    const wf = makeWorkflow(
+      [
+        { id: 'n1', type: 'set-variable', name: 'Set array', config: { key: 'items', value: [1, 2, 3] } },
+        { id: 'n2', type: 'set-variable', name: 'Modify array', config: { key: 'items', value: [4, 5] } },
+      ],
+      [{ id: 'c1', sourceNodeId: 'n1', targetNodeId: 'n2' }]
+    )
+    const run = makeRun(JSON.parse(JSON.stringify(wf)))
+
+    const result = await executeWorkflow(wf, run)
+
+    assert.strictEqual(result.status, 'completed')
+    const step1 = result.steps.find(s => s.nodeId === 'n1')
+    const step2 = result.steps.find(s => s.nodeId === 'n2')
+    assert.ok(step1)
+    assert.ok(step2)
+    assert.deepStrictEqual(step1.output, { items: [1, 2, 3] })
+    assert.strictEqual(step2.input.items[0], 1)
+    assert.deepStrictEqual(step2.input.items, [1, 2, 3])
+  })
+
+  it('two runs do not share mutable context', async () => {
+    const wf = makeWorkflow(
+      [
+        { id: 'n1', type: 'set-variable', name: 'Set shared', config: { key: 'shared', value: { count: 0 } } },
+      ],
+      []
+    )
+
+    const run1 = makeRun(JSON.parse(JSON.stringify(wf)))
+    const run2 = makeRun(JSON.parse(JSON.stringify(wf)))
+
+    const result1 = await executeWorkflow(wf, run1)
+    const result2 = await executeWorkflow(wf, run2)
+
+    assert.strictEqual(result1.status, 'completed')
+    assert.strictEqual(result2.status, 'completed')
+    const step1 = result1.steps.find(s => s.nodeId === 'n1')
+    const step2 = result2.steps.find(s => s.nodeId === 'n1')
+    assert.ok(step1)
+    assert.ok(step2)
+    assert.deepStrictEqual(step1.output, { shared: { count: 0 } })
+    assert.deepStrictEqual(step2.output, { shared: { count: 0 } })
+    // Modifying one result's output should not affect the other
+    step1.output.shared.count = 99
+    assert.strictEqual(step2.output.shared.count, 0)
+  })
+})
