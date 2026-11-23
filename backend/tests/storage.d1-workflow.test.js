@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { D1WorkflowStorage } from '../dist/workflow/d1-storage.js'
-import { InMemoryWorkflowStorage } from '../dist/workflow/storage.js'
+import { InMemoryWorkflowStorage, WorkflowConflictError } from '../dist/workflow/storage.js'
 
 /**
  * Mock D1Database, поддерживающий таблицу workflows по схеме миграции 001:
@@ -36,19 +36,29 @@ class MockStatement {
       return { meta: { changes: 1 } }
     }
     if (sql.startsWith('update workflows')) {
-      const idParam = this.params[this.params.length - 1]
-      const row = this.db.tables.workflows.find(r => r.id === idParam)
-      if (row) {
-        const setMatch = this.sql.match(/set\s+(.+)\s+where/i)
-        if (setMatch) {
-          const assignments = setMatch[1].split(',').map(s => s.trim())
-          assignments.forEach((a, i) => {
-            const [col] = a.split('=').map(s => s.trim())
-            row[col] = this.params[i]
-          })
-        }
+      // хук для моделирования конкурентной записи, закоммиченной между нашим чтением и UPDATE:
+      // он срабатывает ДО оценки WHERE, как в настоящей гонке
+      if (this.db.onBeforeWorkflowUpdate) {
+        for (const r of this.db.tables.workflows) this.db.onBeforeWorkflowUpdate(r)
       }
-      return { meta: { changes: row ? 1 : 0 } }
+      // Разбираем WHERE как набор условий "col = ?"; параметры WHERE идут после SET-параметров.
+      const whereMatch = this.sql.match(/where\s+(.+)$/i)
+      const setMatch = this.sql.match(/set\s+(.+?)\s+where/i)
+      const setCols = setMatch
+        ? setMatch[1].split(',').map(s => s.split('=')[0].trim())
+        : []
+      const whereConds = whereMatch
+        ? whereMatch[1].split(/\s+and\s+/i).map(c => c.split('=')[0].trim())
+        : []
+      const whereParams = this.params.slice(setCols.length)
+      const row = this.db.tables.workflows.find(r =>
+        whereConds.every((col, i) => r[col] === whereParams[i])
+      )
+      if (row) {
+        setCols.forEach((col, i) => { row[col] = this.params[i] })
+        return { meta: { changes: 1 } }
+      }
+      return { meta: { changes: 0 } }
     }
     return { meta: { changes: 0 } }
   }
@@ -212,5 +222,84 @@ describe('D1WorkflowStorage (mock): детали схемы', () => {
   it('list при пустой таблице возвращает []', async () => {
     const storage = new D1WorkflowStorage(new MockD1Database())
     assert.deepStrictEqual(await storage.list(), [])
+  })
+})
+
+describe('D1WorkflowStorage: optimistic concurrency', () => {
+  it('обычное update с актуальной версией проходит, version+1', async () => {
+    const db = new MockD1Database()
+    const storage = new D1WorkflowStorage(db)
+    const created = await storage.create(makeCreateRequest())
+
+    const updated = await storage.update(created.id, { name: 'v2 name' })
+    assert.ok(updated)
+    assert.strictEqual(updated.version, 2)
+    assert.strictEqual(updated.name, 'v2 name')
+
+    const row = db.tables.workflows.find(r => r.id === created.id)
+    assert.strictEqual(row.version, 2)
+    assert.strictEqual(row.name, 'v2 name')
+  })
+
+  it('гонка: версия изменилась между чтением и записью → конфликт, данные не перезаписаны', async () => {
+    const db = new MockD1Database()
+    const storage = new D1WorkflowStorage(db)
+    const created = await storage.create(makeCreateRequest({ name: 'original' }))
+
+    // Имитируем конкурентное обновление, которое "коммитится" после нашего getById,
+    // но до нашего UPDATE: хук меняет версию и имя в строке до оценки WHERE.
+    db.onBeforeWorkflowUpdate = (row) => {
+      if (row.id === created.id && row.version === 1) {
+        row.version = 2
+        row.name = 'concurrent-write'
+        row.definition = JSON.stringify({ nodes: [], connections: [] })
+      }
+    }
+
+    // update читает версию 1, но к моменту UPDATE в БД уже версия 2 → changes=0 → конфликт
+    await assert.rejects(
+      () => storage.update(created.id, { name: 'my-write' }),
+      (err) => {
+        assert.ok(err instanceof WorkflowConflictError)
+        assert.strictEqual(err.workflowId, created.id)
+        assert.strictEqual(err.expectedVersion, 1)
+        assert.strictEqual(err.actualVersion, 2)
+        return true
+      }
+    )
+
+    // Данные konkurentной записи НЕ перезаписаны
+    const row = db.tables.workflows.find(r => r.id === created.id)
+    assert.strictEqual(row.version, 2)
+    assert.strictEqual(row.name, 'concurrent-write')
+    assert.deepStrictEqual(JSON.parse(row.definition), { nodes: [], connections: [] })
+
+    db.onBeforeWorkflowUpdate = undefined
+  })
+
+  it('после конфликта повторный update с актуальными данными проходит', async () => {
+    const db = new MockD1Database()
+    const storage = new D1WorkflowStorage(db)
+    const created = await storage.create(makeCreateRequest({ name: 'original' }))
+
+    db.onBeforeWorkflowUpdate = (row) => {
+      if (row.id === created.id && row.version === 1) {
+        row.version = 2
+        row.name = 'concurrent-write'
+      }
+    }
+    await assert.rejects(() => storage.update(created.id, { name: 'my-write' }), WorkflowConflictError)
+    db.onBeforeWorkflowUpdate = undefined
+
+    // перечитали свежее состояние и повторили — успешно, version 3
+    const updated = await storage.update(created.id, { name: 'my-write' })
+    assert.ok(updated)
+    assert.strictEqual(updated.version, 3)
+    assert.strictEqual(updated.name, 'my-write')
+  })
+
+  it('update несуществующей записи по-прежнему возвращает undefined', async () => {
+    const storage = new D1WorkflowStorage(new MockD1Database())
+    assert.strictEqual(await storage.update('wf_nope', { name: 'x' }), undefined)
   })
 })

@@ -23,9 +23,10 @@ import type {
   WorkflowRun,
   WorkflowStepRun,
 } from './types.js';
-import type {
-  WorkflowStorage,
-  RunStorage,
+import {
+  WorkflowConflictError,
+  type WorkflowStorage,
+  type RunStorage,
 } from './storage.js';
 
 /**
@@ -122,11 +123,19 @@ export class D1WorkflowStorage implements WorkflowStorage {
       connections: updated.connections,
     });
 
-    await this.db.prepare(
-      `UPDATE workflows SET name = ?, version = ?, definition = ?, updated_at = ? WHERE id = ?`
+    // Optimistic concurrency: обновляем только если версия в БД совпадает с прочитанной.
+    const result = await this.db.prepare(
+      `UPDATE workflows SET name = ?, version = ?, definition = ?, updated_at = ? WHERE id = ? AND version = ?`
     )
-      .bind(updated.name, updated.version, definition, updated.updatedAt, id)
+      .bind(updated.name, updated.version, definition, updated.updatedAt, id, existing.version)
       .run();
+
+    if ((result.meta?.changes ?? 0) === 0) {
+      // Запись не обновлена: либо она исчезла, либо версия изменилась (гонка).
+      const current = await this.getById(id);
+      if (!current) return undefined;
+      throw new WorkflowConflictError(id, existing.version, current.version);
+    }
 
     return updated;
   }

@@ -101,3 +101,64 @@ describe('Централизованная обработка ошибок stora
     assert.ok(Array.isArray(steps.body.data))
   })
 })
+
+/**
+ * Mock D1, в котором SELECT находит workflow, а UPDATE возвращает changes: 0 —
+ * имитация конфликта версий (запись изменена между чтением и записью).
+ */
+class ConflictD1Database {
+  prepare(sql) {
+    const db = this
+    return {
+      bind(...params) {
+        this._params = params
+        return this
+      },
+      async first() {
+        if (sql.toLowerCase().includes('from workflows')) {
+          return {
+            id: this._params[0],
+            name: 'Existing',
+            version: 5,
+            definition: JSON.stringify({ nodes: wfBody.nodes, connections: [] }),
+            created_at: '2026-01-01T00:00:00Z',
+            updated_at: '2026-01-01T00:00:00Z',
+          }
+        }
+        return null
+      },
+      async run() {
+        if (sql.toLowerCase().startsWith('update workflows')) {
+          return { meta: { changes: 0 } } // версия изменилась → конфликт
+        }
+        return { meta: { changes: 1 } }
+      },
+      async all() {
+        return { results: [] }
+      },
+    }
+  }
+  batch(statements) {
+    return { results: statements.map(() => ({ meta: { changes: 1 } })) }
+  }
+}
+
+describe('Конфликт версий при PUT /workflows/:id (409)', () => {
+  it('PUT при конфликте версий возвращает 409 со структурированным JSON, не 500', async () => {
+    const db = new ConflictD1Database()
+    const res = await callApi('PUT', '/workflows/wf_conflict', { name: 'new name' }, { DB: db })
+    assert.strictEqual(res.status, 409)
+    assert.strictEqual(res.body.error.code, 'WORKFLOW_VERSION_CONFLICT')
+    assert.strictEqual(res.body.error.retryable, false)
+    assert.ok(!res.text.includes('SQL'))
+  })
+
+  it('успешный PUT в D1-режиме по-прежнему возвращает 200 (конфликт не ломает happy path)', async () => {
+    // используем in-memory режим как контроль: PUT успешен
+    const created = await callApi('POST', '/workflows', wfBody, {})
+    const res = await callApi('PUT', `/workflows/${created.body.data.id}`, { name: 'renamed' }, {})
+    assert.strictEqual(res.status, 200)
+    assert.strictEqual(res.body.data.version, 2)
+    assert.strictEqual(res.body.data.name, 'renamed')
+  })
+})

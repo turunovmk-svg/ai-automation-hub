@@ -15,6 +15,7 @@ import type {
 } from './workflow/types'
 import {
   InMemoryWorkflowStorage,
+  WorkflowConflictError,
   WorkflowStorage,
   RunStorage,
   InMemoryRunStorage,
@@ -215,11 +216,25 @@ async function handleWorkflowById(
       )
     }
 
-    const updated = await storages.workflowStorage.update(id, {
-      name: merged.name,
-      nodes: merged.nodes,
-      connections: merged.connections,
-    })
+    let updated
+    try {
+      updated = await storages.workflowStorage.update(id, {
+        name: merged.name,
+        nodes: merged.nodes,
+        connections: merged.connections,
+      })
+    } catch (error) {
+      // Ожидаемый конфликт версий — не 500: клиент должен перечитать и повторить осознанно.
+      if (error instanceof WorkflowConflictError) {
+        return errorResponse(
+          'WORKFLOW_VERSION_CONFLICT',
+          `Workflow "${id}" was modified by another request. Re-read it and retry.`,
+          409,
+          false
+        )
+      }
+      throw error
+    }
 
     if (!updated) {
       return errorResponse(

@@ -14,6 +14,24 @@ import type {
   WorkflowRun,
 } from './types'
 
+/**
+ * Сигнализирует о конфликте версий при обновлении workflow (optimistic concurrency).
+ * D1-реализация бросает его, когда запись изменилась между чтением и записью.
+ * InMemory-реализация не бросает (однопоточная Map).
+ */
+export class WorkflowConflictError extends Error {
+  constructor(
+    public readonly workflowId: string,
+    public readonly expectedVersion: number,
+    public readonly actualVersion: number
+  ) {
+    super(
+      `Workflow "${workflowId}" was modified concurrently: expected version ${expectedVersion}, current version ${actualVersion}`
+    )
+    this.name = 'WorkflowConflictError'
+  }
+}
+
 export interface WorkflowStorage {
   /** Получить все определения workflow (списком без узлов и соединений) */
   list(): Promise<WorkflowListItem[]>
@@ -28,6 +46,8 @@ export interface WorkflowStorage {
    * Увеличивает version на 1, обновляет updatedAt.
    * Не позволяет изменить id или createdAt.
    * Возвращает undefined, если определение не найдено.
+   * Реализации с постоянным хранилищем могут бросать WorkflowConflictError,
+   * если запись изменилась между чтением и записью (optimistic concurrency).
    */
   update(id: string, request: UpdateWorkflowRequest): Promise<WorkflowDefinition | undefined>
 }
