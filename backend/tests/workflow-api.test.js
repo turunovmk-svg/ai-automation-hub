@@ -47,7 +47,7 @@ describe('Workflow CRUD API', () => {
       const createBody = {
         name: 'Тестовый workflow',
         nodes: [
-          { id: 'n1', type: 'http-request', name: 'Запрос', config: { url: 'https://example.com' } },
+          { id: 'n1', type: 'set-variable', name: 'Set', config: { key: 'k', value: 'v' } },
         ],
         connections: [],
       }
@@ -188,6 +188,66 @@ describe('Workflow CRUD API', () => {
     })
   })
 
+  describe('POST /workflows — неподдерживаемые типы узлов', () => {
+    const unsupportedTypes = [
+      'http-request',
+      'ai-prompt',
+      'telegram-send',
+      'webhook',
+    ]
+
+    for (const unsupportedType of unsupportedTypes) {
+      it(`отклоняет тип узла "${unsupportedType}" при создании workflow`, async () => {
+        const response = await callHandler('POST', 'http://localhost/workflows', {
+          name: 'Unsupported type test',
+          nodes: [{ id: 'n1', type: unsupportedType, name: 'Bad', config: {} }],
+          connections: [],
+        })
+        assert.strictEqual(response.status, 400)
+        const body = await jsonBody(response)
+        assert.strictEqual(body.error.code, 'UNKNOWN_NODE_TYPE')
+        assert.ok(body.error.message.includes(unsupportedType))
+      })
+    }
+
+    it('не создаёт run для workflow с неподдерживаемым типом узла', async () => {
+      const createResp = await callHandler('POST', 'http://localhost/workflows', {
+        name: 'Unsupported run test',
+        nodes: [{ id: 'n1', type: 'ai-prompt', name: 'Bad', config: {} }],
+        connections: [],
+      })
+      assert.strictEqual(createResp.status, 400)
+
+      // run не может быть создан, так как workflow не существует
+      const runResp = await callHandler(
+        'POST',
+        'http://localhost/workflows/wf_nonexistent/runs',
+        { input: {} }
+      )
+      assert.strictEqual(runResp.status, 404)
+    })
+
+    it('отклоняет неподдерживаемый тип при обновлении workflow', async () => {
+      const createResp = await callHandler('POST', 'http://localhost/workflows', {
+        name: 'For update test',
+        nodes: [{ id: 'n1', type: 'set-variable', name: 'Set', config: { key: 'k', value: 'v' } }],
+        connections: [],
+      })
+      assert.strictEqual(createResp.status, 201)
+      const created = await jsonBody(createResp)
+
+      const updateResp = await callHandler('PUT', `http://localhost/workflows/${created.data.id}`, {
+        name: 'Updated',
+        nodes: [{ id: 'n1', type: 'webhook', name: 'Bad', config: {} }],
+        connections: [],
+      })
+      assert.strictEqual(updateResp.status, 400)
+      const body = await jsonBody(updateResp)
+      assert.strictEqual(body.error.code, 'UNKNOWN_NODE_TYPE')
+      assert.ok(body.error.message.includes('webhook'))
+    })
+  })
+
   describe('GET /workflows/:id — получение определения', () => {
     it('возвращает 200 и определение по существующему ID', async () => {
       const createResp = await callHandler('POST', 'http://localhost/workflows', {
@@ -229,7 +289,7 @@ describe('Workflow CRUD API', () => {
         name: 'Обновлённое',
         nodes: [
           { id: 'n1', type: 'delay', name: 'Пауза', config: { seconds: 10 } },
-          { id: 'n2', type: 'http-request', name: 'Запрос', config: { url: 'https://example.com' } },
+          { id: 'n2', type: 'set-variable', name: 'Set', config: { key: 'k', value: 'v' } },
         ],
         connections: [],
       })
@@ -412,7 +472,7 @@ describe('Workflow CRUD API', () => {
         name: 'Изменённый',
         nodes: [
           { id: 'n1', type: 'delay', name: 'Пауза', config: { seconds: 10 } },
-          { id: 'n2', type: 'http-request', name: 'Запрос', config: {} },
+          { id: 'n2', type: 'set-variable', name: 'Set', config: { key: 'k', value: 'v' } },
         ],
         connections: [],
       })

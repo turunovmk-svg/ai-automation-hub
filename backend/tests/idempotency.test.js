@@ -24,6 +24,13 @@ class IdempotencyMockD1 {
     // падает (моделирует сбой сохранения steps в реальном D1). Порядок полей в
     // updateRun гарантирует, что простая запись статуса без шагов не затронута.
     this.failBatchWithSteps = false
+    // Инъекция неисправности: при true любая запись обновления run падает.
+    // Моделирует ситуацию, когда компенсационная запись тоже не удалась.
+    this.failUpdateRun = false
+    // Инъекция неисправности: при true первая запись updateRun падает, остальные успешны.
+    // Моделирует ситуацию, когда основная запись 'running' не удалась, но компенсационная
+    // запись 'failed' успела.
+    this.failUpdateRunOnce = false
   }
 
   prepare(sql) { return new MockStatement(this, sql) }
@@ -112,6 +119,13 @@ class MockStatement {
     }
 
     if (sql.startsWith('update workflow_runs')) {
+      if (this.db.failUpdateRunOnce) {
+        this.db.failUpdateRunOnce = false
+        throw new Error('simulated run update failure')
+      }
+      if (this.db.failUpdateRun) {
+        throw new Error('simulated run update failure')
+      }
       const setPart = this.sql.match(/set\s+(.+)\s+where/i)[1]
       const assignments = setPart.split(',').map(s => s.trim())
       const row = this.db.tables.workflow_runs.find(r => r.id === p[p.length - 1])
@@ -735,7 +749,11 @@ describe('Idempotency-Key: F1 — сбой сохранения результа
     assert.strictEqual(rB.status, 202)
     const jsonB = await rB.json()
     assert.ok(jsonB.data.id.startsWith('run_'))
-    assert.strictEqual(jsonB.data.status, 'queued', 'run всё ещё не завершён')
+    // run находится в нетерминальном состоянии (queued или running после перехода в running перед исполнением)
+    assert.ok(
+      jsonB.data.status === 'queued' || jsonB.data.status === 'running',
+      'run всё ещё не завершён (queued или running): ' + jsonB.data.status
+    )
 
     // Первый запрос завершился успешно
     assert.strictEqual(rA.status, 200)
@@ -744,5 +762,418 @@ describe('Idempotency-Key: F1 — сбой сохранения результа
     assert.strictEqual(jsonB.data.id, jsonA.data.id, 'один и тот же run')
     assert.strictEqual(db.tables.workflow_runs.length, 1, 'второй run не создан')
     assert.strictEqual(db.tables.workflow_run_steps.length, 1, 'выполнение не повторялось')
+  })
+})
+
+describe('Idempotency-Key: F1 — усиленные регрессионные тесты', () => {
+  async function createWorkflowD1(db, name = 'wf-hard') {
+    const res = await callApi('POST', '/workflows', { DB: db }, { body: makeWorkflowBody(name) })
+    assert.strictEqual(res.status, 201)
+    return (await res.json()).data
+  }
+
+  it('основная запись падает, компенсация успешна → 500, repeat → 200 тот же терминальный run, нет переисполнения', async () => {
+    const db = new IdempotencyMockD1()
+    db.failBatchWithSteps = true // основной updateRun (статус + шаги) падает; компенсация без шагов — succeeds
+    const env = runEnv(db)
+    const wf = await createWorkflowD1(db)
+    const path = `/workflows/${wf.id}/runs`
+
+    const first = await callApi('POST', path, env, {
+      body: { input: {} },
+      headers: { 'Idempotency-Key': 'key-hard-1' },
+    })
+    assert.strictEqual(first.status, 500)
+    assert.strictEqual((await first.json()).error.code, 'INTERNAL_ERROR')
+
+    // run зарезервирован, но результат не сохранён; компенсация пометила его терминально
+    assert.strictEqual(db.tables.workflow_runs.length, 1, 'один run')
+    assert.strictEqual(db.tables.workflow_run_steps.length, 0, 'шаги не записаны, переисполнения не было')
+    const record = db.tables.idempotency_keys[0]
+    const runRow = db.tables.workflow_runs.find(r => r.id === record.run_id)
+    assert.ok(runRow)
+    assert.strictEqual(runRow.status, 'failed')
+    assert.strictEqual(JSON.parse(runRow.error).code, 'RESULT_PERSIST_FAILED')
+
+    const repeat = await callApi('POST', path, env, {
+      body: { input: {} },
+      headers: { 'Idempotency-Key': 'key-hard-1' },
+    })
+    assert.strictEqual(repeat.status, 200)
+    const repeatJson = await repeat.json()
+    assert.strictEqual(repeatJson.data.id, record.run_id, 'тот же run')
+    assert.strictEqual(repeatJson.data.status, 'failed')
+    assert.strictEqual(repeatJson.data.error.code, 'RESULT_PERSIST_FAILED')
+    assert.strictEqual(db.tables.workflow_runs.length, 1, 'второй run не создан')
+    assert.strictEqual(db.tables.workflow_run_steps.length, 0, 'workflow не исполнялся повторно')
+  })
+
+  it('основная и компенсационная записи обе падают → 500, repeat → 202, нет ложного успеха', async () => {
+    const db = new IdempotencyMockD1()
+    db.failUpdateRun = true // любая запись обновления run падает (основная и компенсационная)
+    const env = runEnv(db)
+    const wf = await createWorkflowD1(db)
+    const path = `/workflows/${wf.id}/runs`
+
+    const first = await callApi('POST', path, env, {
+      body: { input: {} },
+      headers: { 'Idempotency-Key': 'key-hard-2' },
+    })
+    assert.strictEqual(first.status, 500, 'первый запрос не возвращает ложный успех')
+
+    // run остался в нетерминальном состоянии (компенсация не смогла пометить failed)
+    assert.strictEqual(db.tables.workflow_runs.length, 1)
+    const record = db.tables.idempotency_keys[0]
+    const runRow = db.tables.workflow_runs.find(r => r.id === record.run_id)
+    assert.ok(runRow)
+    assert.strictEqual(runRow.status, 'queued', 'не зафиксирован терминальный статус')
+
+    const repeat = await callApi('POST', path, env, {
+      body: { input: {} },
+      headers: { 'Idempotency-Key': 'key-hard-2' },
+    })
+    assert.strictEqual(repeat.status, 202, 'повтор не возвращает 200 с незавершённым run')
+    const repeatJson = await repeat.json()
+    assert.strictEqual(repeatJson.data.id, record.run_id, 'тот же run')
+    assert.strictEqual(repeatJson.data.status, 'queued')
+    assert.strictEqual(db.tables.workflow_runs.length, 1, 'второй run не создан')
+    assert.strictEqual(db.tables.idempotency_keys.length, 1, 'ключ не продублирован')
+  })
+
+  it('безопасное логирование: ключ, input и сообщение ошибки не попадают в логи', async () => {
+    const db = new IdempotencyMockD1()
+    db.failBatchWithSteps = true
+    const env = runEnv(db)
+    const wf = await createWorkflowD1(db)
+    const path = `/workflows/${wf.id}/runs`
+    const key = 'key-hard-logging'
+
+    const logCalls = []
+    const origError = console.error
+    console.error = (...args) => { logCalls.push(args) }
+    try {
+      const res = await callApi('POST', path, env, {
+        body: { input: { secret: 'do-not-log' } },
+        headers: { 'Idempotency-Key': key },
+      })
+      assert.strictEqual(res.status, 500)
+    } finally {
+      console.error = origError
+    }
+
+    const logged = JSON.stringify(logCalls)
+    assert.ok(!logged.includes(key), 'ключ идемпотентности не попал в логи: ' + logged)
+    assert.ok(!logged.includes('do-not-log'), 'input не попал в логи: ' + logged)
+    // 글로벌 catch логирует только errorName из allowlist
+    assert.ok(logCalls.length >= 1, 'ожидалась запись лога об ошибке')
+    const last = logCalls[logCalls.length - 1]
+    const obj = last.find(a => a && typeof a === 'object' && !Array.isArray(a))
+    assert.ok(obj && obj.errorName !== undefined, 'лог содержит только errorName: ' + logged)
+    assert.ok(obj.errorName === 'Error' || obj.errorName === 'UnknownError', 'errorName безопасен: ' + obj.errorName)
+  })
+
+  it('канонизация: порядок ключей объекта не меняет отпечаток, порядок массива — меняет', async () => {
+    const db = new IdempotencyMockD1()
+    const env = runEnv(db)
+    const wf = await createWorkflowD1(db)
+    const path = `/workflows/${wf.id}/runs`
+
+    // одинаковые логические данные, другой порядок ключей объектов → тот же run
+    const first = await callApi('POST', path, env, {
+      body: { input: { a: 1, b: { c: 2, d: 3 } } },
+      headers: { 'Idempotency-Key': 'key-canon-hard' },
+    })
+    assert.strictEqual(first.status, 200)
+    const firstJson = await first.json()
+
+    const reordered = await callApi('POST', path, env, {
+      body: { input: { b: { d: 3, c: 2 }, a: 1 } },
+      headers: { 'Idempotency-Key': 'key-canon-hard' },
+    })
+    assert.strictEqual(reordered.status, 200)
+    assert.strictEqual((await reordered.json()).data.id, firstJson.data.id)
+    assert.strictEqual(db.tables.workflow_runs.length, 1)
+
+    // тот же ключ, другой порядок элементов массива → конфликт, новый run не создан
+    const base = await callApi('POST', path, env, {
+      body: { input: [1, 2] },
+      headers: { 'Idempotency-Key': 'key-canon-arr' },
+    })
+    assert.strictEqual(base.status, 200)
+    const baseJson = await base.json()
+
+    const conf = await callApi('POST', path, env, {
+      body: { input: [2, 1] },
+      headers: { 'Idempotency-Key': 'key-canon-arr' },
+    })
+    assert.strictEqual(conf.status, 409, 'порядок массива меняет отпечаток → 409')
+    assert.strictEqual((await conf.json()).error.code, 'IDEMPOTENCY_KEY_CONFLICT')
+    // для ключа key-canon-arr остался ровно один run (от base); другой порядок массива не создал второй
+    const arrRecord = db.tables.idempotency_keys.find(r => r.key === 'key-canon-arr')
+    assert.ok(arrRecord, 'запись ключа ключа массива существует')
+    const arrRuns = db.tables.workflow_runs.filter(r => r.id === arrRecord.run_id)
+    assert.strictEqual(arrRuns.length, 1, 'другой порядок массива не создал второй run для того же ключа')
+  })
+})
+
+describe('Idempotency-Key: жизненный цикл статусов run (queued → running → completed/failed)', () => {
+  async function createWorkflowD1(db, name = 'wf-lifecycle') {
+    const res = await callApi('POST', '/workflows', { DB: db }, { body: makeWorkflowBody(name) })
+    assert.strictEqual(res.status, 201)
+    return (await res.json()).data
+  }
+
+  it('создание run со статусом queued, затем running, затем completed (D1-хранилище)', async () => {
+    const db = new IdempotencyMockD1()
+    const env = runEnv(db)
+    const wf = await createWorkflowD1(db)
+    const path = `/workflows/${wf.id}/runs`
+
+    const res = await callApi('POST', path, env, {
+      body: { input: {} },
+      headers: { 'Idempotency-Key': 'key-lifecycle-1' },
+    })
+    assert.strictEqual(res.status, 200)
+    const json = await res.json()
+    assert.strictEqual(json.data.status, 'completed')
+
+    // Конечный статус в хранилище — completed
+    const record = db.tables.idempotency_keys[0]
+    assert.ok(record, 'запись ключа идемпотентности создана')
+    const runRow = db.tables.workflow_runs.find(r => r.id === record.run_id)
+    assert.ok(runRow, 'run существует в хранилище')
+    assert.strictEqual(runRow.status, 'completed', 'окончательный статус — completed')
+    assert.ok(runRow.started_at, 'started_at зафиксирован')
+    assert.ok(runRow.finished_at, 'finished_at зафиксирован')
+  })
+
+  it('переход в failed после ошибки узла (D1-хранилище)', async () => {
+    const db = new IdempotencyMockD1()
+    const env = runEnv(db)
+    // Узел delay с некорректной задержкой → ошибка выполнения
+    const res = await callApi('POST', '/workflows', env, {
+      body: {
+        name: 'wf-fail-lifecycle',
+        nodes: [{ id: 'n1', type: 'delay', name: 'Bad', config: { delayMs: -1 } }],
+        connections: [],
+      },
+    })
+    assert.strictEqual(res.status, 201)
+    const wf = (await res.json()).data
+    const path = `/workflows/${wf.id}/runs`
+
+    const runRes = await callApi('POST', path, env, {
+      body: { input: {} },
+      headers: { 'Idempotency-Key': 'key-lifecycle-fail' },
+    })
+    assert.strictEqual(runRes.status, 200)
+    const runJson = await runRes.json()
+    assert.strictEqual(runJson.data.status, 'failed', 'статус failed после ошибки узла')
+    assert.ok(runJson.data.error, 'информация об ошибке сохранена')
+    assert.strictEqual(runJson.data.error.code, 'INVALID_CONFIG')
+  })
+
+  it('сбой сохранения running → 500, executeWorkflow не вызывается, repeat → 202', async () => {
+    const db = new IdempotencyMockD1()
+    db.failUpdateRun = true // любая updateRun падает, включая переход в running
+    const env = runEnv(db)
+    const wf = await createWorkflowD1(db)
+    const path = `/workflows/${wf.id}/runs`
+
+    const res = await callApi('POST', path, env, {
+      body: { input: {} },
+      headers: { 'Idempotency-Key': 'key-running-fail' },
+    })
+    assert.strictEqual(res.status, 500, 'контролируемая серверная ошибка')
+    assert.strictEqual((await res.json()).error.code, 'RUN_STATUS_UPDATE_FAILED')
+
+    // run создан (queued), но не выполнялся
+    assert.strictEqual(db.tables.workflow_runs.length, 1, 'один run создан')
+    assert.strictEqual(db.tables.idempotency_keys.length, 1, 'ключ зарезервирован')
+    const record = db.tables.idempotency_keys[0]
+    const runRow = db.tables.workflow_runs.find(r => r.id === record.run_id)
+    assert.ok(runRow)
+    assert.strictEqual(runRow.status, 'queued', 'run остался в queued, не перешёл в running')
+
+    // executeWorkflow не вызывался — шаги не созданы
+    assert.strictEqual(db.tables.workflow_run_steps.length, 0, 'executeWorkflow не вызывался')
+
+    // Повтор с тем же ключом → 202 (нетерминальный статус, не ложный 200)
+    const repeat = await callApi('POST', path, env, {
+      body: { input: {} },
+      headers: { 'Idempotency-Key': 'key-running-fail' },
+    })
+    assert.strictEqual(repeat.status, 202, 'повтор возвращает 202, а не ложный 200')
+    const repeatJson = await repeat.json()
+    assert.strictEqual(repeatJson.data.id, record.run_id, 'тот же run')
+    assert.strictEqual(repeatJson.data.status, 'queued', 'статус нетерминальный')
+  })
+
+  it('конкурентный повтор с Idempotency-Key во время выполнения → 202, не 200', async () => {
+    const db = new IdempotencyMockD1()
+    const env = runEnv(db)
+    // Workflow с задержкой, чтобы выполнение успело перейти в running и задержаться
+    const res = await callApi('POST', '/workflows', env, {
+      body: {
+        name: 'wf-delay-lifecycle',
+        nodes: [{ id: 'n1', type: 'delay', name: 'Пауза', config: { delayMs: 100 } }],
+        connections: [],
+      },
+    })
+    assert.strictEqual(res.status, 201)
+    const wf = (await res.json()).data
+    const path = `/workflows/${wf.id}/runs`
+
+    const [rA, rB] = await Promise.all([
+      callApi('POST', path, env, { body: { input: {} }, headers: { 'Idempotency-Key': 'key-concurrent-lifecycle' } }),
+      callApi('POST', path, env, { body: { input: {} }, headers: { 'Idempotency-Key': 'key-concurrent-lifecycle' } }),
+    ])
+
+    const statuses = [rA.status, rB.status].sort()
+    // Один запрос выполняет workflow (200), другой видит нетерминальный статус (202)
+    assert.deepStrictEqual(statuses, [200, 202], 'один 200, другой 202 (не ложный 200)')
+
+    const winnerJson = rA.status === 200 ? await rA.json() : await rB.json()
+    const loserJson = rA.status === 202 ? await rA.json() : await rB.json()
+    assert.strictEqual(winnerJson.data.status, 'completed', 'победитель завершил выполнение')
+    // проигравший видит нетерминальный статус (queued или running)
+    assert.ok(
+      loserJson.data.status === 'queued' || loserJson.data.status === 'running',
+      'проигравший видит нетерминальный статус (queued или running): ' + loserJson.data.status
+    )
+    assert.strictEqual(loserJson.data.id, winnerJson.data.id, 'один и тот же run')
+    assert.strictEqual(db.tables.workflow_runs.length, 1, 'второй run не создан')
+    assert.strictEqual(db.tables.workflow_run_steps.length, 1, 'исполнение не дублировалось')
+  })
+
+  it('повтор после завершения не выполняет workflow повторно', async () => {
+    const db = new IdempotencyMockD1()
+    const env = runEnv(db)
+    const wf = await createWorkflowD1(db)
+    const path = `/workflows/${wf.id}/runs`
+
+    const first = await callApi('POST', path, env, {
+      body: { input: {} },
+      headers: { 'Idempotency-Key': 'key-lifecycle-no-repeat' },
+    })
+    assert.strictEqual(first.status, 200)
+    const firstJson = await first.json()
+    assert.strictEqual(firstJson.data.status, 'completed')
+    const stepsCount = db.tables.workflow_run_steps.length
+
+    const repeat = await callApi('POST', path, env, {
+      body: { input: {} },
+      headers: { 'Idempotency-Key': 'key-lifecycle-no-repeat' },
+    })
+    assert.strictEqual(repeat.status, 200)
+    const repeatJson = await repeat.json()
+    assert.strictEqual(repeatJson.data.id, firstJson.data.id, 'тот же run')
+    assert.strictEqual(repeatJson.data.status, 'completed', 'терминальный статус сохранён')
+    assert.strictEqual(db.tables.workflow_run_steps.length, stepsCount, 'шаги не дублировались')
+  })
+
+  it('ошибка записи финального результата → 500, repeat → 200 с терминальным failed (F1 сохранён)', async () => {
+    const db = new IdempotencyMockD1()
+    db.failBatchWithSteps = true // полный updateRun (статус + шаги) падает
+    const env = runEnv(db)
+    const wf = await createWorkflowD1(db)
+    const path = `/workflows/${wf.id}/runs`
+
+    const res = await callApi('POST', path, env, {
+      body: { input: {} },
+      headers: { 'Idempotency-Key': 'key-lifecycle-f1' },
+    })
+    assert.strictEqual(res.status, 500)
+    assert.strictEqual((await res.json()).error.code, 'INTERNAL_ERROR')
+
+    // run помечен терминально failed с кодом RESULT_PERSIST_FAILED
+    assert.strictEqual(db.tables.workflow_runs.length, 1)
+    const record = db.tables.idempotency_keys[0]
+    const runRow = db.tables.workflow_runs.find(r => r.id === record.run_id)
+    assert.ok(runRow)
+    assert.strictEqual(runRow.status, 'failed')
+    assert.strictEqual(JSON.parse(runRow.error).code, 'RESULT_PERSIST_FAILED')
+
+    // Повтор → 200 с тем же терминальным run
+    const repeat = await callApi('POST', path, env, {
+      body: { input: {} },
+      headers: { 'Idempotency-Key': 'key-lifecycle-f1' },
+    })
+    assert.strictEqual(repeat.status, 200)
+    const repeatJson = await repeat.json()
+    assert.strictEqual(repeatJson.data.id, record.run_id, 'тот же run')
+    assert.strictEqual(repeatJson.data.status, 'failed')
+    assert.strictEqual(repeatJson.data.error.code, 'RESULT_PERSIST_FAILED')
+    assert.strictEqual(db.tables.workflow_runs.length, 1, 'второй run не создан')
+  })
+
+  it('сбой записи running, компенсация успешна → run помечен failed, repeat → 200', async () => {
+    const db = new IdempotencyMockD1()
+    db.failUpdateRunOnce = true // первая updateRun (running) падает, компенсация (failed) успешна
+    const env = runEnv(db)
+    const wf = await createWorkflowD1(db)
+    const path = `/workflows/${wf.id}/runs`
+
+    const res = await callApi('POST', path, env, {
+      body: { input: {} },
+      headers: { 'Idempotency-Key': 'key-running-comp-ok' },
+    })
+    assert.strictEqual(res.status, 500, 'первый запрос возвращает 500')
+    assert.strictEqual((await res.json()).error.code, 'RUN_STATUS_UPDATE_FAILED')
+
+    // run создан (queued), но не выполнялся; компенсация пометила failed
+    assert.strictEqual(db.tables.workflow_runs.length, 1, 'один run')
+    assert.strictEqual(db.tables.workflow_run_steps.length, 0, 'executeWorkflow не вызывался')
+    const record = db.tables.idempotency_keys[0]
+    const runRow = db.tables.workflow_runs.find(r => r.id === record.run_id)
+    assert.ok(runRow)
+    assert.strictEqual(runRow.status, 'failed', 'компенсация пометила run терминально failed')
+    assert.strictEqual(JSON.parse(runRow.error).code, 'RUN_STATUS_UPDATE_FAILED')
+
+    // Повтор → 200 с терминальным failed run
+    const repeat = await callApi('POST', path, env, {
+      body: { input: {} },
+      headers: { 'Idempotency-Key': 'key-running-comp-ok' },
+    })
+    assert.strictEqual(repeat.status, 200, 'повтор возвращает 200 с терминальным run')
+    const repeatJson = await repeat.json()
+    assert.strictEqual(repeatJson.data.id, record.run_id, 'тот же run')
+    assert.strictEqual(repeatJson.data.status, 'failed')
+    assert.strictEqual(db.tables.workflow_runs.length, 1, 'второй run не создан')
+  })
+
+  it('сбой записи running, компенсация тоже падает → run остался queued, repeat → 202', async () => {
+    const db = new IdempotencyMockD1()
+    db.failUpdateRun = true // любая запись updateRun падает (основная и компенсационная)
+    const env = runEnv(db)
+    const wf = await createWorkflowD1(db)
+    const path = `/workflows/${wf.id}/runs`
+
+    const res = await callApi('POST', path, env, {
+      body: { input: {} },
+      headers: { 'Idempotency-Key': 'key-running-comp-fail' },
+    })
+    assert.strictEqual(res.status, 500, 'первый запрос возвращает 500')
+    assert.strictEqual((await res.json()).error.code, 'RUN_STATUS_UPDATE_FAILED')
+
+    // run остался в queued (компенсация не смогла пометить failed)
+    assert.strictEqual(db.tables.workflow_runs.length, 1, 'один run')
+    assert.strictEqual(db.tables.workflow_run_steps.length, 0, 'executeWorkflow не вызывался')
+    const record = db.tables.idempotency_keys[0]
+    const runRow = db.tables.workflow_runs.find(r => r.id === record.run_id)
+    assert.ok(runRow)
+    assert.strictEqual(runRow.status, 'queued', 'компенсация не удалась, run остался queued')
+
+    // Повтор → 202 (нетерминальный статус, не ложный 200)
+    const repeat = await callApi('POST', path, env, {
+      body: { input: {} },
+      headers: { 'Idempotency-Key': 'key-running-comp-fail' },
+    })
+    assert.strictEqual(repeat.status, 202, 'повтор возвращает 202, а не ложный 200')
+    const repeatJson = await repeat.json()
+    assert.strictEqual(repeatJson.data.id, record.run_id, 'тот же run')
+    assert.strictEqual(repeatJson.data.status, 'queued', 'статус нетерминальный')
+    assert.strictEqual(db.tables.workflow_runs.length, 1, 'второй run не создан')
+    assert.strictEqual(db.tables.idempotency_keys.length, 1, 'ключ не продублирован')
   })
 })

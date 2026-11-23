@@ -21,16 +21,16 @@ export interface ValidationResult {
   errors: ValidationError[];
 }
 
-// Набор Known node types, разрешённых на первой версии.
-// Любой тип вне этого списка будет отклонён валидатором.
+// Набор типов узлов, поддерживаемых движком на первой версии.
+// Любой тип вне этого списка будет отклонён валидатором до создания run.
+// Типы http-request, ai-prompt, telegram-send, webhook объявлены в модели
+// (WorkflowNode.type: string) для будущих интеграций, но пока не исполняются
+// движком (engine.ts:163 → UNSUPPORTED_NODE_TYPE) и therefore не проходят
+// валидацию.
 const KNOWN_NODE_TYPES = new Set([
-  'http-request',
-  'ai-prompt',
   'delay',
-  'condition',
-  'telegram-send',
   'set-variable',
-  'webhook',
+  'condition',
 ]);
 
 /**

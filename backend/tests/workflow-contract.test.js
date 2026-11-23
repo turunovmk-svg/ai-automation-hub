@@ -8,9 +8,9 @@ import {
 describe('validateWorkflowDefinition', () => {
   const baseNode = {
     id: 'node-1',
-    type: 'http-request',
-    name: 'Fetch data',
-    config: { url: 'https://example.com' },
+    type: 'set-variable',
+    name: 'Set variable',
+    config: { key: 'k', value: 'v' },
   }
 
   it('accepts empty workflow (no nodes, no connections)', () => {
@@ -50,8 +50,8 @@ describe('validateWorkflowDefinition', () => {
       version: 1,
       nodes: [
         { ...baseNode, id: 'node-1' },
-        { ...baseNode, id: 'node-2', type: 'ai-prompt', name: 'Summarize', config: {} },
-        { ...baseNode, id: 'node-3', type: 'telegram-send', name: 'Send', config: {} },
+        { ...baseNode, id: 'node-2', type: 'delay', name: 'Wait', config: { delayMs: 5 } },
+        { ...baseNode, id: 'node-3', type: 'set-variable', name: 'Set', config: { key: 'result', value: 'done' } },
       ],
       connections: [
         { id: 'conn-1', sourceNodeId: 'node-1', targetNodeId: 'node-2' },
@@ -191,14 +191,14 @@ describe('validateWorkflowDefinition', () => {
       nodes: [
         { ...baseNode, id: 'node-1' },
         { ...baseNode, id: 'node-2', type: 'condition', name: 'Check', config: {} },
-        { ...baseNode, id: 'node-3', type: 'http-request', name: 'Path A', config: {} },
-        { ...baseNode, id: 'node-4', type: 'http-request', name: 'Path B', config: {} },
-        { ...baseNode, id: 'node-5', type: 'telegram-send', name: 'Notify', config: {} },
+        { ...baseNode, id: 'node-3', type: 'delay', name: 'Path A', config: { delayMs: 5 } },
+        { ...baseNode, id: 'node-4', type: 'set-variable', name: 'Path B', config: { key: 'b', value: 2 } },
+        { ...baseNode, id: 'node-5', type: 'set-variable', name: 'Notify', config: { key: 'notified', value: true } },
       ],
       connections: [
-        { id: 'c1', sourceNodeId: 'node-1', targetNodeId: 'node-2' },
-        { id: 'c2', sourceNodeId: 'node-2', targetNodeId: 'node-3' },
-        { id: 'c3', sourceNodeId: 'node-2', targetNodeId: 'node-4' },
+        { id: 'c1', sourceNodeId: 'node-1', targetNodeId: 'node-2', branch: 'true' },
+        { id: 'c2', sourceNodeId: 'node-2', targetNodeId: 'node-3', branch: 'true' },
+        { id: 'c3', sourceNodeId: 'node-2', targetNodeId: 'node-4', branch: 'false' },
         { id: 'c4', sourceNodeId: 'node-3', targetNodeId: 'node-5' },
         { id: 'c5', sourceNodeId: 'node-4', targetNodeId: 'node-5' },
       ],
@@ -217,9 +217,9 @@ describe('validateCreateWorkflowRequest', () => {
     nodes: [
       {
         id: 'node-1',
-        type: 'http-request',
-        name: 'Fetch',
-        config: { url: 'https://example.com' },
+        type: 'set-variable',
+        name: 'Set',
+        config: { key: 'k', value: 'v' },
       },
     ],
     connections: [],
@@ -247,5 +247,102 @@ describe('validateCreateWorkflowRequest', () => {
     const result = validateCreateWorkflowRequest({ ...validRequest, connections: undefined })
     assert.strictEqual(result.valid, false)
     assert.ok(result.errors.some((e) => e.code === 'INVALID_CONNECTIONS'))
+  })
+})
+
+describe('validateWorkflowDefinition: supported vs unsupported node types', () => {
+  const supportedTypes = [
+    { type: 'delay', name: 'Delay', config: { delayMs: 5 } },
+    { type: 'set-variable', name: 'Set', config: { key: 'k', value: 'v' } },
+    { type: 'condition', name: 'Check', config: { condition: 'x === "yes"' } },
+  ]
+
+  const unsupportedTypes = [
+    { type: 'http-request', name: 'HTTP', config: { url: 'https://example.com' } },
+    { type: 'ai-prompt', name: 'AI', config: {} },
+    { type: 'telegram-send', name: 'TG', config: {} },
+    { type: 'webhook', name: 'Webhook', config: {} },
+  ]
+
+  it('delay passes validation', () => {
+    const result = validateWorkflowDefinition({
+      id: 'wf-1', name: 'T', version: 1,
+      nodes: [{ id: 'n1', type: 'delay', name: 'D', config: { delayMs: 5 } }],
+      connections: [],
+      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    })
+    assert.strictEqual(result.valid, true)
+    assert.strictEqual(result.errors.length, 0)
+  })
+
+  it('set-variable passes validation', () => {
+    const result = validateWorkflowDefinition({
+      id: 'wf-1', name: 'T', version: 1,
+      nodes: [{ id: 'n1', type: 'set-variable', name: 'S', config: { key: 'k', value: 'v' } }],
+      connections: [],
+      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    })
+    assert.strictEqual(result.valid, true)
+    assert.strictEqual(result.errors.length, 0)
+  })
+
+  it('condition passes validation', () => {
+    const result = validateWorkflowDefinition({
+      id: 'wf-1', name: 'T', version: 1,
+      nodes: [{ id: 'n1', type: 'condition', name: 'C', config: { condition: 'x === "yes"' } }],
+      connections: [],
+      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    })
+    assert.strictEqual(result.valid, true)
+    assert.strictEqual(result.errors.length, 0)
+  })
+
+  it('http-request is rejected with UNKNOWN_NODE_TYPE', () => {
+    const result = validateWorkflowDefinition({
+      id: 'wf-1', name: 'T', version: 1,
+      nodes: [{ id: 'n1', type: 'http-request', name: 'H', config: { url: 'https://example.com' } }],
+      connections: [],
+      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    })
+    assert.strictEqual(result.valid, false)
+    assert.strictEqual(result.errors.length, 1)
+    assert.strictEqual(result.errors[0].code, 'UNKNOWN_NODE_TYPE')
+    assert.ok(result.errors[0].message.includes('http-request'))
+  })
+
+  it('ai-prompt is rejected with UNKNOWN_NODE_TYPE', () => {
+    const result = validateWorkflowDefinition({
+      id: 'wf-1', name: 'T', version: 1,
+      nodes: [{ id: 'n1', type: 'ai-prompt', name: 'A', config: {} }],
+      connections: [],
+      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    })
+    assert.strictEqual(result.valid, false)
+    assert.strictEqual(result.errors[0].code, 'UNKNOWN_NODE_TYPE')
+    assert.ok(result.errors[0].message.includes('ai-prompt'))
+  })
+
+  it('telegram-send is rejected with UNKNOWN_NODE_TYPE', () => {
+    const result = validateWorkflowDefinition({
+      id: 'wf-1', name: 'T', version: 1,
+      nodes: [{ id: 'n1', type: 'telegram-send', name: 'T', config: {} }],
+      connections: [],
+      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    })
+    assert.strictEqual(result.valid, false)
+    assert.strictEqual(result.errors[0].code, 'UNKNOWN_NODE_TYPE')
+    assert.ok(result.errors[0].message.includes('telegram-send'))
+  })
+
+  it('webhook is rejected with UNKNOWN_NODE_TYPE', () => {
+    const result = validateWorkflowDefinition({
+      id: 'wf-1', name: 'T', version: 1,
+      nodes: [{ id: 'n1', type: 'webhook', name: 'W', config: {} }],
+      connections: [],
+      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    })
+    assert.strictEqual(result.valid, false)
+    assert.strictEqual(result.errors[0].code, 'UNKNOWN_NODE_TYPE')
+    assert.ok(result.errors[0].message.includes('webhook'))
   })
 })

@@ -416,6 +416,40 @@ async function handleCreateRun(
     })
   }
 
+  // Переводим run в статус 'running' перед началом исполнения.
+  const runningAt = new Date().toISOString()
+  try {
+    await storages.runStorage.updateRun(run.id, {
+      status: 'running',
+      startedAt: runningAt,
+    })
+  } catch {
+    // Не удалось сохранить статус 'running'. Не запускаем исполнение,
+    // чтобы не допустить ложного ответа об успешном выполнении.
+    // Пытаемся компенсировать: пометить run терминальным 'failed',
+    // чтобы повторный запрос не видел зависший 'queued' навсегда.
+    try {
+      await storages.runStorage.updateRun(run.id, {
+        status: 'failed',
+        error: {
+          code: 'RUN_STATUS_UPDATE_FAILED',
+          message: 'Не удалось перевести запуск в статус running',
+          retryable: true,
+        },
+        finishedAt: new Date().toISOString(),
+      })
+    } catch {
+      // Компенсация тоже не удалась — run остаётся в нетерминальном
+      // состоянии (queued). Повторный запрос получит 202, а не ложный 200.
+    }
+    return errorResponse(
+      'RUN_STATUS_UPDATE_FAILED',
+      'Не удалось перевести запуск в статус running',
+      500,
+      false
+    )
+  }
+
   // Выполняем workflow синхронно (в текущей среде нет фонового исполнителя)
   const executedRun = await executeWorkflow(existing, run)
 
