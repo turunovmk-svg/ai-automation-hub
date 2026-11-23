@@ -60,8 +60,18 @@ describe('executeTestWorkflowLogic', () => {
     const result1 = executeTestWorkflowLogic(basePayload, 'instance-a')
     const result2 = executeTestWorkflowLogic(basePayload, 'instance-b')
 
-    assert.deepStrictEqual(result1.results[1].output, result2.results[1].output)
-    assert.deepStrictEqual(result1.results[3].output, result2.results[3].output)
+    // timestamp генерируется из реальных часов и по контракту не детерминирован;
+    // сравниваем только детерминированную часть output
+    const stripTimestamp = (output) => {
+      if (output && typeof output === 'object' && !Array.isArray(output)) {
+        const { timestamp, ...rest } = output
+        return rest
+      }
+      return output
+    }
+
+    assert.deepStrictEqual(stripTimestamp(result1.results[1].output), stripTimestamp(result2.results[1].output))
+    assert.deepStrictEqual(stripTimestamp(result1.results[3].output), stripTimestamp(result2.results[3].output))
   })
 
   it('should include timestamps in all step results', () => {

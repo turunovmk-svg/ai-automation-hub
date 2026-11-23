@@ -4,6 +4,7 @@ import type {
   WorkflowResponse,
 } from './types'
 import type { Env } from './env'
+import type { D1Database } from '@cloudflare/workers-types'
 import type {
   WorkflowDefinition,
   CreateWorkflowRequest,
@@ -14,9 +15,14 @@ import type {
 } from './workflow/types'
 import {
   InMemoryWorkflowStorage,
+  WorkflowStorage,
   RunStorage,
   InMemoryRunStorage,
 } from './workflow/storage.js'
+import {
+  D1WorkflowStorage,
+  D1RunStorage,
+} from './workflow/d1-storage.js'
 import {
   validateCreateWorkflowRequest,
   type ValidationError,
@@ -35,13 +41,34 @@ const idempotencyStore = new Map<string, { workflowId: string; status: string }>
 // In-memory workflow executions (local dev only; production uses D1)
 const workflowExecutions = new Map<string, any>()
 
-// In-memory storage for workflow definitions (local dev only; production uses D1)
-// ОГРАНИЧЕНИЕ: данные теряются при перезапуске Worker.
-const workflowStorage = new InMemoryWorkflowStorage()
+// Зависимости запроса: реализации хранилищ workflow и запусков.
+export interface Storages {
+  workflowStorage: WorkflowStorage
+  runStorage: RunStorage
+}
 
-// In-memory storage for workflow runs (local dev only; production uses D1)
+// Единое in-memory состояние для локального/тестового режима (env без DB).
+// Создаётся один раз на модуль, чтобы запросы с env={} видели общие данные.
 // ОГРАНИЧЕНИЕ: данные теряются при перезапуске Worker.
-const runStorage: RunStorage = new InMemoryRunStorage()
+const memoryStorages: Storages = {
+  workflowStorage: new InMemoryWorkflowStorage(),
+  runStorage: new InMemoryRunStorage(),
+}
+
+// Выбор хранилищ определяется env каждого запроса (без кэширования по первому env):
+// - env.DB предоставлен → D1-адаптеры поверх этого binding;
+// - env.DB отсутствует → общие in-memory экземпляры.
+// D1-адаптеры — stateless-обёртки над env.DB, поэтому создание на запрос не смешивает данные.
+function resolveStorages(env: Env): Storages {
+  const db = (env as { DB?: D1Database }).DB
+  if (db) {
+    return {
+      workflowStorage: new D1WorkflowStorage(db),
+      runStorage: new D1RunStorage(db),
+    }
+  }
+  return memoryStorages
+}
 
 // TestWorkflow is imported dynamically so that the module can be loaded
 // in Node.js test environments without the cloudflare:workers module.
@@ -73,11 +100,14 @@ function methodNotAllowed(allowedMethods: string[]): Response {
 /**
  * Обрабатывает запросы к /workflows (список и создание).
  */
-async function handleWorkflowsCollection(request: Request): Promise<Response> {
+async function handleWorkflowsCollection(
+  request: Request,
+  storages: Storages
+): Promise<Response> {
   const method = request.method
 
   if (method === 'GET') {
-    const list = await workflowStorage.list()
+    const list = await storages.workflowStorage.list()
     return successResponse({ workflows: list }, 200)
   }
 
@@ -109,7 +139,7 @@ async function handleWorkflowsCollection(request: Request): Promise<Response> {
       )
     }
 
-    const definition = await workflowStorage.create(bodyResult.data as CreateWorkflowRequest)
+    const definition = await storages.workflowStorage.create(bodyResult.data as CreateWorkflowRequest)
     return successResponse(definition, 201)
   }
 
@@ -121,12 +151,13 @@ async function handleWorkflowsCollection(request: Request): Promise<Response> {
  */
 async function handleWorkflowById(
   request: Request,
+  storages: Storages,
   id: string
 ): Promise<Response> {
   const method = request.method
 
   if (method === 'GET') {
-    const definition = await workflowStorage.getById(id)
+    const definition = await storages.workflowStorage.getById(id)
     if (!definition) {
       return errorResponse(
         'WORKFLOW_NOT_FOUND',
@@ -153,7 +184,7 @@ async function handleWorkflowById(
       return bodyResult.error
     }
 
-    const existing = await workflowStorage.getById(id)
+    const existing = await storages.workflowStorage.getById(id)
     if (!existing) {
       return errorResponse(
         'WORKFLOW_NOT_FOUND',
@@ -184,7 +215,7 @@ async function handleWorkflowById(
       )
     }
 
-    const updated = await workflowStorage.update(id, {
+    const updated = await storages.workflowStorage.update(id, {
       name: merged.name,
       nodes: merged.nodes,
       connections: merged.connections,
@@ -210,6 +241,7 @@ async function handleWorkflowById(
  */
 async function handleCreateRun(
   request: Request,
+  storages: Storages,
   workflowId: string
 ): Promise<Response> {
   const method = request.method
@@ -235,7 +267,7 @@ async function handleCreateRun(
   const bodyData = bodyResult.data as Record<string, unknown>
 
   // Проверяем существование workflow
-  const existing = await workflowStorage.getById(workflowId)
+  const existing = await storages.workflowStorage.getById(workflowId)
   if (!existing) {
     return errorResponse(
       'WORKFLOW_NOT_FOUND',
@@ -262,7 +294,7 @@ async function handleCreateRun(
   }
 
   // Создаём запуск со статусом 'queued' и снимком определения
-  const run = await runStorage.create({
+  const run = await storages.runStorage.create({
     workflowId: existing.id,
     workflowVersion: existing.version,
     workflowDefinitionSnapshot: existing,
@@ -273,7 +305,7 @@ async function handleCreateRun(
   const executedRun = await executeWorkflow(existing, run)
 
   // Сохраняем обновлённый запуск
-  const updatedRun = await runStorage.updateRun(executedRun.id, {
+  const updatedRun = await storages.runStorage.updateRun(executedRun.id, {
     status: executedRun.status,
     output: executedRun.output,
     error: executedRun.error,
@@ -297,14 +329,18 @@ async function handleCreateRun(
 /**
  * Обрабатывает запросы к /runs/:id (получение состояния запуска).
  */
-async function handleGetRun(request: Request, runId: string): Promise<Response> {
+async function handleGetRun(
+  request: Request,
+  storages: Storages,
+  runId: string
+): Promise<Response> {
   const method = request.method
 
   if (method !== 'GET') {
     return methodNotAllowed(['GET'])
   }
 
-  const run = await runStorage.getById(runId)
+  const run = await storages.runStorage.getById(runId)
   if (!run) {
     return errorResponse(
       'RUN_NOT_FOUND',
@@ -322,6 +358,7 @@ async function handleGetRun(request: Request, runId: string): Promise<Response> 
  */
 async function handleGetRunSteps(
   request: Request,
+  storages: Storages,
   runId: string
 ): Promise<Response> {
   const method = request.method
@@ -330,7 +367,7 @@ async function handleGetRunSteps(
     return methodNotAllowed(['GET'])
   }
 
-  const run = await runStorage.getById(runId)
+  const run = await storages.runStorage.getById(runId)
   if (!run) {
     return errorResponse(
       'RUN_NOT_FOUND',
@@ -345,9 +382,23 @@ async function handleGetRunSteps(
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    try {
+      return await handleRequest(request, env)
+    } catch (error) {
+      // Логируем серверно; клиенту возвращаем только безопасный контракт
+      // без SQL-текста, stack trace, секретов и внутренних деталей.
+      console.error('[api] unhandled error:', error)
+      return errorResponse('INTERNAL_ERROR', 'Internal server error', 500, true)
+    }
+  },
+} satisfies ExportedHandler<Env>
+
+async function handleRequest(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
     const path = url.pathname
     const method = request.method
+    // Выбор хранилищ на каждый запрос по env (без глобального кэширования выбора)
+    const storages = resolveStorages(env)
 
     // Health check endpoint
     if (path === '/health' && method === 'GET') {
@@ -361,13 +412,13 @@ export default {
 
     // Workflows collection: GET /workflows, POST /workflows
     if (path === '/workflows') {
-      return handleWorkflowsCollection(request)
+      return handleWorkflowsCollection(request, storages)
     }
 
     // Создание запуска: POST /workflows/:id/runs
     const runsMatch = path.match(/^\/workflows\/([^/]+)\/runs$/)
     if (runsMatch && method === 'POST') {
-      return handleCreateRun(request, runsMatch[1])
+      return handleCreateRun(request, storages, runsMatch[1])
     }
 
     // Trigger test workflow endpoint (simulated) — проверяется ДО /workflows/:id,
@@ -440,19 +491,19 @@ export default {
     // Workflow by ID: GET /workflows/:id, PUT /workflows/:id
     const workflowIdMatch = path.match(/^\/workflows\/([^/]+)$/)
     if (workflowIdMatch) {
-      return handleWorkflowById(request, workflowIdMatch[1])
+      return handleWorkflowById(request, storages, workflowIdMatch[1])
     }
 
     // Get run state: GET /runs/:id
     const runMatch = path.match(/^\/runs\/([^/]+)$/)
     if (runMatch && method === 'GET') {
-      return handleGetRun(request, runMatch[1])
+      return handleGetRun(request, storages, runMatch[1])
     }
 
     // Get run steps: GET /runs/:id/steps
     const stepsMatch = path.match(/^\/runs\/([^/]+)\/steps$/)
     if (stepsMatch && method === 'GET') {
-      return handleGetRunSteps(request, stepsMatch[1])
+      return handleGetRunSteps(request, storages, stepsMatch[1])
     }
 
     // Get workflow status (test endpoint)
@@ -471,8 +522,7 @@ export default {
     }
 
     return Response.json({ error: 'Not found' }, { status: 404 })
-  },
-} satisfies ExportedHandler<Env>
+}
 
 // Export the Workflow class for wrangler to detect
 export { TestWorkflow }

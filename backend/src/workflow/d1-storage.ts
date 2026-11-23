@@ -39,21 +39,39 @@ export class D1WorkflowStorage implements WorkflowStorage {
     const result = await this.db.prepare(
       `SELECT id, name, version, created_at, updated_at FROM workflows ORDER BY created_at DESC`
     ).all();
-    return (result.results as unknown as WorkflowListItem[]) ?? [];
+    const rows = (result.results ?? []) as Array<{
+      id: string;
+      name: string;
+      version: number;
+      created_at: string;
+      updated_at: string;
+    }>;
+    return rows.map(r => ({
+      id: r.id,
+      name: r.name,
+      version: r.version,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    }));
   }
 
   async getById(id: string): Promise<WorkflowDefinition | undefined> {
     const result = await this.db.prepare(
-      `SELECT id, name, version, nodes, connections, created_at, updated_at FROM workflows WHERE id = ?`
+      `SELECT id, name, version, definition, created_at, updated_at FROM workflows WHERE id = ?`
     ).bind(id).first();
     if (!result) return undefined;
+
+    const definition = JSON.parse(result.definition as string) as {
+      nodes: WorkflowDefinition['nodes'];
+      connections: WorkflowDefinition['connections'];
+    };
 
     return {
       id: result.id as string,
       name: result.name as string,
       version: result.version as number,
-      nodes: JSON.parse(result.nodes as string),
-      connections: JSON.parse(result.connections as string),
+      nodes: definition.nodes,
+      connections: definition.connections,
       createdAt: result.created_at as string,
       updatedAt: result.updated_at as string,
     };
@@ -62,12 +80,16 @@ export class D1WorkflowStorage implements WorkflowStorage {
   async create(request: CreateWorkflowRequest): Promise<WorkflowDefinition> {
     const id = `wf_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
     const now = new Date().toISOString();
+    const definition = JSON.stringify({
+      nodes: request.nodes,
+      connections: request.connections,
+    });
 
     await this.db.prepare(
-      `INSERT INTO workflows (id, name, version, nodes, connections, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO workflows (id, name, version, definition, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
     )
-      .bind(id, request.name, 1, JSON.stringify(request.nodes), JSON.stringify(request.connections), now, now)
+      .bind(id, request.name, 1, definition, now, now)
       .run();
 
     return {
@@ -95,11 +117,15 @@ export class D1WorkflowStorage implements WorkflowStorage {
       createdAt: existing.createdAt,
       updatedAt: now,
     };
+    const definition = JSON.stringify({
+      nodes: updated.nodes,
+      connections: updated.connections,
+    });
 
     await this.db.prepare(
-      `UPDATE workflows SET name = ?, version = ?, nodes = ?, connections = ?, updated_at = ? WHERE id = ?`
+      `UPDATE workflows SET name = ?, version = ?, definition = ?, updated_at = ? WHERE id = ?`
     )
-      .bind(updated.name, updated.version, JSON.stringify(updated.nodes), JSON.stringify(updated.connections), updated.updatedAt, id)
+      .bind(updated.name, updated.version, definition, updated.updatedAt, id)
       .run();
 
     return updated;
