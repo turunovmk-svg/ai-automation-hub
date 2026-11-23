@@ -138,6 +138,41 @@ export interface RunStorage {
 
   /** Обновить запуск (статус, шаги, результат, ошибка). */
   updateRun(id: string, updates: Partial<WorkflowRun>): Promise<WorkflowRun | undefined>
+
+  /**
+   * Найти запись идемпотентности по ключу.
+   * Возвращает undefined, если ключ не зарегистрирован.
+   */
+  findIdempotencyKey(key: string): Promise<IdempotencyRecord | undefined>
+
+  /**
+   * Атомарно зарезервировать idempotency key и создать связанный run.
+   *
+   * Возвращает { created: true, run } если ключ новый и run создан,
+   * либо { created: false, record } если ключ уже существует (run не создаётся).
+   *
+   * D1-реализация выполняет резервирование ключа и создание run в одной
+   * batch()/транзакции; in-memory — в одном синхронном участке.
+   */
+  createRunWithIdempotencyKey(
+    key: string,
+    requestHash: string,
+    runData: {
+      workflowId: string
+      workflowVersion: number
+      workflowDefinitionSnapshot?: WorkflowDefinition
+      input?: unknown
+    }
+  ): Promise<{ created: true; run: WorkflowRun } | { created: false; record: IdempotencyRecord }>
+}
+
+/** Запись идемпотентности: связь ключа с run и отпечатком запроса. */
+export interface IdempotencyRecord {
+  key: string
+  runId: string
+  workflowId: string
+  requestHash: string
+  createdAt: string
 }
 
 /**
@@ -147,6 +182,7 @@ export interface RunStorage {
  */
 export class InMemoryRunStorage implements RunStorage {
   private runs = new Map<string, WorkflowRun>()
+  private idempotencyKeys = new Map<string, IdempotencyRecord>()
 
   async create(runData: {
     workflowId: string
@@ -154,6 +190,22 @@ export class InMemoryRunStorage implements RunStorage {
     workflowDefinitionSnapshot?: WorkflowDefinition
     input?: unknown
   }): Promise<WorkflowRun> {
+    const run = this.buildRun(runData)
+    this.runs.set(run.id, run)
+    return run
+  }
+
+  /**
+   * Синхронное построение объекта run.
+   * Вынесено отдельно, чтобы createRunWithIdempotencyKey мог выполнить
+   * создание run и запись ключа БЕЗ await между ними (одна синхронная секция).
+   */
+  private buildRun(runData: {
+    workflowId: string
+    workflowVersion: number
+    workflowDefinitionSnapshot?: WorkflowDefinition
+    input?: unknown
+  }): WorkflowRun {
     const now = new Date().toISOString()
     const id = `run_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`
 
@@ -163,7 +215,7 @@ export class InMemoryRunStorage implements RunStorage {
       ? JSON.parse(JSON.stringify(runData.workflowDefinitionSnapshot))
       : undefined
 
-    const run: WorkflowRun = {
+    return {
       id,
       workflowId: runData.workflowId,
       workflowVersion: runData.workflowVersion,
@@ -173,9 +225,6 @@ export class InMemoryRunStorage implements RunStorage {
       steps: [],
       createdAt: now,
     }
-
-    this.runs.set(id, run)
-    return run
   }
 
   async getById(id: string): Promise<WorkflowRun | undefined> {
@@ -196,5 +245,39 @@ export class InMemoryRunStorage implements RunStorage {
     const updated: WorkflowRun = { ...existing, ...updates }
     this.runs.set(id, updated)
     return updated
+  }
+
+  async findIdempotencyKey(key: string): Promise<IdempotencyRecord | undefined> {
+    return this.idempotencyKeys.get(key)
+  }
+
+  async createRunWithIdempotencyKey(
+    key: string,
+    requestHash: string,
+    runData: {
+      workflowId: string
+      workflowVersion: number
+      workflowDefinitionSnapshot?: WorkflowDefinition
+      input?: unknown
+    }
+  ): Promise<{ created: true; run: WorkflowRun } | { created: false; record: IdempotencyRecord }> {
+    // Атомарность: между проверкой ключа и его записью нет await —
+    // вся операция выполняется в одном синхронном участке, поэтому
+    // два "конкурентных" вызова в одном isolate не могут вклиниться.
+    const existing = this.idempotencyKeys.get(key)
+    if (existing) {
+      return { created: false, record: existing }
+    }
+    const run = this.buildRun(runData)
+    this.runs.set(run.id, run)
+    const record: IdempotencyRecord = {
+      key,
+      runId: run.id,
+      workflowId: run.workflowId,
+      requestHash,
+      createdAt: run.createdAt,
+    }
+    this.idempotencyKeys.set(key, record)
+    return { created: true, run }
   }
 }

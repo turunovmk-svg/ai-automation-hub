@@ -11,6 +11,7 @@ import type {
   UpdateWorkflowRequest,
   WorkflowListItem,
   WorkflowRun,
+  WorkflowStatus,
   CreateRunRequest,
 } from './workflow/types'
 import {
@@ -252,6 +253,43 @@ async function handleWorkflowById(
 }
 
 /**
+ * Детерминированная канонизация JSON-значения: ключи объектов сортируются
+ * рекурсивно, массивы сохраняют порядок. Одинаковые логические данные →
+ * одинаковый hash независимо от порядка ключей.
+ */
+function canonicalize(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value) ?? 'null'
+  }
+  if (Array.isArray(value)) {
+    return '[' + value.map(canonicalize).join(',') + ']'
+  }
+  const obj = value as Record<string, unknown>
+  const keys = Object.keys(obj).sort()
+  return '{' + keys.map((k) => JSON.stringify(k) + ':' + canonicalize(obj[k])).join(',') + '}'
+}
+
+/** SHA-256 отпечаток запроса: workflow id + version + канонизированный input. */
+async function computeRequestHash(workflowId: string, version: number, input: unknown): Promise<string> {
+  const canonical = canonicalize({ workflowId, version, input })
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical))
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._:-]{1,255}$/
+
+/** Статусы запуска, для которых результат уже сохранён окончательно. */
+const TERMINAL_RUN_STATUSES: ReadonlySet<WorkflowStatus> = new Set([
+  'completed',
+  'failed',
+  'cancelled',
+])
+
+function isTerminalRunStatus(status: WorkflowStatus): boolean {
+  return TERMINAL_RUN_STATUSES.has(status)
+}
+
+/**
  * Обрабатывает запросы к /workflows/:id/runs (создание запуска).
  */
 async function handleCreateRun(
@@ -272,6 +310,24 @@ async function handleCreateRun(
       400,
       false
     )
+  }
+
+  // Idempotency-Key: опциональная защита от повторных POST.
+  // Валидируем заголовок сразу: некорректный ключ — ошибка конверта запроса,
+  // независимо от существования workflow и корректности тела.
+  const idempotencyKeyHeader = request.headers.get('Idempotency-Key')
+  let idempotencyKey: string | undefined
+  if (idempotencyKeyHeader !== null) {
+    const trimmed = idempotencyKeyHeader.trim()
+    if (!IDEMPOTENCY_KEY_PATTERN.test(trimmed)) {
+      return errorResponse(
+        'INVALID_IDEMPOTENCY_KEY',
+        'Idempotency-Key must be 1-255 chars of [A-Za-z0-9._:-]',
+        400,
+        false
+      )
+    }
+    idempotencyKey = trimmed
   }
 
   const bodyResult = await readJsonBody(request)
@@ -308,26 +364,94 @@ async function handleCreateRun(
     )
   }
 
-  // Создаём запуск со статусом 'queued' и снимком определения
-  const run = await storages.runStorage.create({
-    workflowId: existing.id,
-    workflowVersion: existing.version,
-    workflowDefinitionSnapshot: existing,
-    input: bodyData.input,
-  })
+  const requestHash = await computeRequestHash(existing.id, existing.version, bodyData.input)
+
+  let run: WorkflowRun
+  if (idempotencyKey) {
+    // Атомарное резервирование ключа + создание run (или чтение существующей записи)
+    const attempt = await storages.runStorage.createRunWithIdempotencyKey(idempotencyKey, requestHash, {
+      workflowId: existing.id,
+      workflowVersion: existing.version,
+      workflowDefinitionSnapshot: existing,
+      input: bodyData.input,
+    })
+    if (!attempt.created) {
+      const record = attempt.record
+      if (record.requestHash !== requestHash || record.workflowId !== existing.id) {
+        return errorResponse(
+          'IDEMPOTENCY_KEY_CONFLICT',
+          'Idempotency-Key was already used with different request',
+          409,
+          false
+        )
+      }
+      // Повтор с тем же ключом и отпечатком: возвращаем сохранённый run без нового выполнения
+      const existingRun = await storages.runStorage.getById(record.runId)
+      if (!existingRun) {
+        return errorResponse(
+          'RUN_NOT_FOUND',
+          `Run with id "${record.runId}" not found`,
+          500,
+          false
+        )
+      }
+      if (!isTerminalRunStatus(existingRun.status)) {
+        // Результат запуска ещё не сохранён: либо запуск ещё выполняется,
+        // либо сохранение результата завершилось сбоем и сбой не удалось
+        // зафиксировать терминально. 200 здесь означал бы «результат готов»,
+        // что неверно. Клиент должен повторить запрос позже (заголовок
+        // Idempotency-Key тот же) или проверить состояние через GET /runs/:id.
+        return successResponse(existingRun, 202)
+      }
+      return successResponse(existingRun, 200)
+    }
+    run = attempt.run
+  } else {
+    // Создаём запуск со статусом 'queued' и снимком определения
+    run = await storages.runStorage.create({
+      workflowId: existing.id,
+      workflowVersion: existing.version,
+      workflowDefinitionSnapshot: existing,
+      input: bodyData.input,
+    })
+  }
 
   // Выполняем workflow синхронно (в текущей среде нет фонового исполнителя)
   const executedRun = await executeWorkflow(existing, run)
 
   // Сохраняем обновлённый запуск
-  const updatedRun = await storages.runStorage.updateRun(executedRun.id, {
-    status: executedRun.status,
-    output: executedRun.output,
-    error: executedRun.error,
-    startedAt: executedRun.startedAt,
-    finishedAt: executedRun.finishedAt,
-    steps: executedRun.steps,
-  })
+  let updatedRun: WorkflowRun | undefined
+  try {
+    updatedRun = await storages.runStorage.updateRun(executedRun.id, {
+      status: executedRun.status,
+      output: executedRun.output,
+      error: executedRun.error,
+      startedAt: executedRun.startedAt,
+      finishedAt: executedRun.finishedAt,
+      steps: executedRun.steps,
+    })
+  } catch {
+    // Известный сбой сохранения результата: выполнение run'а уже закончилось,
+    // но статус/вывод/шаги не записались. Записываем терминальный статус
+    // «failed» с кодом ошибки, который чётко отличает сбой сохранения от
+    // ошибки выполнения workflow (коды INVALID_CONFIG, STEP_ERROR и т.п.).
+    try {
+      await storages.runStorage.updateRun(run.id, {
+        status: 'failed',
+        error: {
+          code: 'RESULT_PERSIST_FAILED',
+          message: 'Run execution finished but its result could not be persisted',
+          retryable: true,
+        },
+        finishedAt: new Date().toISOString(),
+      })
+    } catch {
+      // Компенсирующая запись тоже не удалась — безопасность обеспечивается
+      // тем, что повторный запрос не отдаёт 200 для незавершённого run (см. выше).
+    }
+    // Исходный запрос по-прежнему возвращает 500.
+    throw new Error('run result persistence failed')
+  }
 
   if (!updatedRun) {
     return errorResponse(

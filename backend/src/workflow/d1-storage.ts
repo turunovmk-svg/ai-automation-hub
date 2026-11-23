@@ -27,6 +27,7 @@ import {
   WorkflowConflictError,
   type WorkflowStorage,
   type RunStorage,
+  type IdempotencyRecord,
 } from './storage.js';
 
 /**
@@ -179,6 +180,82 @@ export class D1RunStorage implements RunStorage {
       steps: [],
       createdAt: now,
     };
+  }
+
+  async findIdempotencyKey(key: string): Promise<IdempotencyRecord | undefined> {
+    const result = await this.db.prepare(
+      `SELECT key, run_id, workflow_id, request_hash, created_at FROM idempotency_keys WHERE key = ?`
+    ).bind(key).first();
+
+    if (!result) return undefined;
+
+    return {
+      key: result.key as string,
+      runId: result.run_id as string,
+      workflowId: result.workflow_id as string,
+      requestHash: result.request_hash as string,
+      createdAt: result.created_at as string,
+    };
+  }
+
+  async createRunWithIdempotencyKey(
+    key: string,
+    requestHash: string,
+    runData: {
+      workflowId: string
+      workflowVersion: number
+      workflowDefinitionSnapshot?: WorkflowDefinition
+      input?: unknown
+    }
+  ): Promise<{ created: true; run: WorkflowRun } | { created: false; record: IdempotencyRecord }> {
+    // Резервирование ключа и создание run выполняются одной атомарной операцией.
+    // PRIMARY KEY на idempotency_keys.key гарантирует, что только один
+    // конкурентный запрос сможет вставить запись ключа.
+    const now = new Date().toISOString();
+    const id = `run_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
+    const snapshot = runData.workflowDefinitionSnapshot
+      ? JSON.stringify(runData.workflowDefinitionSnapshot)
+      : null;
+    const inputJson = runData.input !== undefined ? JSON.stringify(runData.input) : null;
+
+    try {
+      // batch() в D1 атомарен: либо обе записи (run + ключ), либо ни одной.
+      // Порядок важен: сначала run, затем ключ — так как idempotency_keys.run_id
+      // ссылается на workflow_runs(id) (FK), и при включённой проверке FK
+      // вставка ключа раньше run была бы отвергнута.
+      // При конфликте ключа (PRIMARY KEY) весь batch откатывается — run не остаётся.
+      await this.db.batch([
+        this.db.prepare(
+          `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`
+        ).bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now),
+        this.db.prepare(
+          `INSERT INTO idempotency_keys (key, run_id, workflow_id, request_hash, created_at) VALUES (?, ?, ?, ?, ?)`
+        ).bind(key, id, runData.workflowId, requestHash, now),
+      ]);
+
+      return {
+        created: true,
+        run: {
+          id,
+          workflowId: runData.workflowId,
+          workflowVersion: runData.workflowVersion,
+          workflowDefinitionSnapshot: runData.workflowDefinitionSnapshot,
+          status: 'queued',
+          input: runData.input,
+          steps: [],
+          createdAt: now,
+        },
+      };
+    } catch (err) {
+      // Ключ уже существует (constraint violation на PRIMARY KEY) —
+      // проигравший конкурентный запрос читает существующую запись.
+      // Если записи нет, сбой не связан с ключом (например, БД недоступна) —
+      // пробрасываем исходную ошибку, не маскируя её под конфликт.
+      const record = await this.findIdempotencyKey(key);
+      if (!record) throw err;
+      return { created: false, record };
+    }
   }
 
   async getById(id: string): Promise<WorkflowRun | undefined> {
