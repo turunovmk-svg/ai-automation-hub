@@ -162,3 +162,179 @@ describe('Конфликт версий при PUT /workflows/:id (409)', () => 
     assert.strictEqual(res.body.data.name, 'renamed')
   })
 })
+
+describe('Безопасное логирование неожиданных ошибок', () => {
+  // Перехватываем console.error и гарантированно восстанавливаем даже при падении assertion
+  function captureConsoleError(fn) {
+    return async () => {
+      const calls = []
+      const original = console.error
+      console.error = (...args) => { calls.push(args) }
+      try {
+        await fn(calls)
+      } finally {
+        console.error = original
+      }
+    }
+  }
+
+  it('объект исключения не передаётся логгеру целиком, секретный message не в аргументах лога',
+    captureConsoleError(async (calls) => {
+      const res = await callApi('POST', '/workflows', wfBody, { DB: new FailingD1Database() })
+      assert.strictEqual(res.status, 500)
+
+      assert.strictEqual(calls.length, 1, 'ожидался ровно один вызов логгера')
+      const args = calls[0]
+      // первый аргумент — фиксированное событие, а не объект ошибки
+      assert.strictEqual(args[0], 'api.unhandled_error')
+      // ни один аргумент не является самим объектом Error
+      for (const arg of args) {
+        assert.ok(!(arg instanceof Error), 'объект исключения не должен передаваться логгеру')
+      }
+      // секретный маркер из message не попал в лог
+      const logText = JSON.stringify(args)
+      assert.ok(!logText.includes('SQL_SECRET_INTERNAL_DETAILS'), 'секретный message в логах')
+      assert.ok(!logText.includes('syntax error'), 'SQL-детали в логах')
+      // безопасное имя класса ошибки сохранено для диагностики
+      assert.ok(logText.includes('Error'), 'ожидалось безопасное имя класса ошибки')
+    })
+  )
+
+  it('клиент по-прежнему получает прежний структурированный 500, секрет — только не в ответе',
+    captureConsoleError(async (calls) => {
+      const res = await callApi('GET', '/runs/run_x', null, { DB: new FailingD1Database() })
+      assert.strictEqual(res.status, 500)
+      assert.deepStrictEqual(res.body, {
+        error: { code: 'INTERNAL_ERROR', message: 'Internal server error', retryable: true },
+      })
+      assert.ok(!res.text.includes('SQL_SECRET_INTERNAL_DETAILS'))
+      assert.ok(calls.length >= 1)
+    })
+  )
+
+  it('неизвестный тип ошибки логируется нейтральным маркером',
+    captureConsoleError(async (calls) => {
+      // бросаем не-Error (строку с секретом) — логгер не должен получить её
+      class WeirdD1 {
+        prepare() { throw 'PLAIN_SECRET_STRING_123' }
+        batch() { throw 'PLAIN_SECRET_STRING_123' }
+      }
+      const res = await callApi('POST', '/workflows', wfBody, { DB: new WeirdD1() })
+      assert.strictEqual(res.status, 500)
+      const logText = JSON.stringify(calls[0])
+      assert.ok(!logText.includes('PLAIN_SECRET_STRING_123'), 'не-Error значение не должно попадать в лог')
+      assert.ok(logText.includes('UnknownError') || logText.includes('string'), 'нейтральный маркер')
+    })
+  )
+
+  it('обычные ответы 400/404/409 и успешные 200 не логируются как ошибки и не меняются', async () => {
+    const calls = []
+    const original = console.error
+    console.error = (...args) => { calls.push(args) }
+    try {
+      const bad = await callApi('POST', '/workflows', { name: '' }, {})
+      assert.strictEqual(bad.status, 400)
+
+      const nf = await callApi('GET', '/workflows/wf_none', null, {})
+      assert.strictEqual(nf.status, 404)
+      assert.strictEqual(nf.body.error.code, 'WORKFLOW_NOT_FOUND')
+
+      const conflict = await callApi('PUT', '/workflows/wf_conflict', { name: 'x' }, { DB: new ConflictD1Database() })
+      assert.strictEqual(conflict.status, 409)
+      assert.strictEqual(conflict.body.error.code, 'WORKFLOW_VERSION_CONFLICT')
+
+      const ok = await callApi('POST', '/workflows', wfBody, {})
+      assert.strictEqual(ok.status, 201)
+
+      assert.strictEqual(calls.length, 0, 'ожидаемые ответы не должны логироваться как unhandled error')
+    } finally {
+      console.error = original
+    }
+  })
+})
+
+/** Mock D1, бросающий ошибку с заданным name и секретным message. */
+function makeNamedErrorD1(errorName, secretMessage) {
+  return class NamedErrorD1 {
+    prepare() {
+      const err = new Error(secretMessage)
+      err.name = errorName
+      throw err
+    }
+    batch() {
+      const err = new Error(secretMessage)
+      err.name = errorName
+      throw err
+    }
+  }
+}
+
+describe('Строгий allowlist имён ошибок в логах', () => {
+  function captureConsoleError(fn) {
+    return async () => {
+      const calls = []
+      const original = console.error
+      console.error = (...args) => { calls.push(args) }
+      try {
+        await fn(calls)
+      } finally {
+        console.error = original
+      }
+      // проверка восстановления логгера после прогона
+      assert.strictEqual(console.error, original, 'console.error должен быть восстановлен')
+    }
+  }
+
+  it('стандартное имя из allowlist (TypeError) сохраняется в логе',
+    captureConsoleError(async (calls) => {
+      const D1 = makeNamedErrorD1('TypeError', 'SECRET_MSG_AAA')
+      const res = await callApi('POST', '/workflows', wfBody, { DB: new D1() })
+      assert.strictEqual(res.status, 500)
+      assert.strictEqual(res.body.error.code, 'INTERNAL_ERROR')
+      const logText = JSON.stringify(calls[0])
+      assert.ok(logText.includes('TypeError'), 'allowlisted имя должно сохраняться')
+      assert.ok(!logText.includes('SECRET_MSG_AAA'), 'message не должен попадать в лог')
+      assert.ok(!res.text.includes('SECRET_MSG_AAA'), 'message не должен попадать в ответ клиенту')
+    })
+  )
+
+  it('произвольное букв-only имя вне allowlist (SQLSECRETDETAILS) → UnknownError',
+    captureConsoleError(async (calls) => {
+      const D1 = makeNamedErrorD1('SQLSECRETDETAILS', 'SECRET_MSG_BBB')
+      const res = await callApi('POST', '/workflows', wfBody, { DB: new D1() })
+      assert.strictEqual(res.status, 500)
+      const logText = JSON.stringify(calls[0])
+      assert.ok(logText.includes('UnknownError'), 'неизвестное имя должно заменяться на UnknownError')
+      assert.ok(!logText.includes('SQLSECRETDETAILS'), 'произвольное имя не должно попадать в лог')
+      assert.ok(!logText.includes('SECRET_MSG_BBB'))
+      assert.ok(!res.text.includes('SECRET_MSG_BBB'))
+    })
+  )
+
+  it('отсутствующее/нестроковое имя ошибки безопасно → UnknownError, без исключений',
+    captureConsoleError(async (calls) => {
+      class NoNameD1 {
+        prepare() {
+          const err = new Error('SECRET_MSG_CCC')
+          err.name = undefined // отсутствующее имя
+          throw err
+        }
+        batch() { throw new Error('SECRET_MSG_CCC') }
+      }
+      const res = await callApi('POST', '/workflows', wfBody, { DB: new NoNameD1() })
+      assert.strictEqual(res.status, 500)
+      const logText = JSON.stringify(calls[0])
+      assert.ok(logText.includes('UnknownError'))
+      assert.ok(!logText.includes('SECRET_MSG_CCC'))
+
+      // вообще не-Error (число) — тоже безопасно
+      class NumberD1 {
+        prepare() { throw 42 }
+        batch() { throw 42 }
+      }
+      const res2 = await callApi('POST', '/workflows', wfBody, { DB: new NumberD1() })
+      assert.strictEqual(res2.status, 500)
+      assert.ok(JSON.stringify(calls[1]).includes('UnknownError'))
+    })
+  )
+})

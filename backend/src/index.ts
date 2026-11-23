@@ -395,14 +395,35 @@ async function handleGetRunSteps(
   return successResponse(run.steps, 200)
 }
 
+// Строгий allowlist стандартных имён классов ошибок для логов.
+// Любое другое (в т.ч. выглядящее как валидное слово, но не из списка) → 'UnknownError'.
+const SAFE_ERROR_NAMES: ReadonlySet<string> = new Set([
+  'Error',
+  'TypeError',
+  'RangeError',
+  'ReferenceError',
+  'SyntaxError',
+  'URIError',
+  'EvalError',
+  'AggregateError',
+])
+
+// Безопасное имя класса ошибки для логов: только точное совпадение с allowlist,
+// чтобы в логи не попадали произвольные данные из error.name/message.
+function safeErrorName(error: unknown): string {
+  const name = error instanceof Error ? error.name : undefined
+  return typeof name === 'string' && SAFE_ERROR_NAMES.has(name) ? name : 'UnknownError'
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
       return await handleRequest(request, env)
     } catch (error) {
-      // Логируем серверно; клиенту возвращаем только безопасный контракт
-      // без SQL-текста, stack trace, секретов и внутренних деталей.
-      console.error('[api] unhandled error:', error)
+      // Логируем только фиксированное событие и безопасное имя класса ошибки.
+      // Не передаём объект исключения, message, stack, SQL или данные запроса.
+      // Клиенту — только безопасный контракт 500 без внутренних деталей.
+      console.error('api.unhandled_error', { errorName: safeErrorName(error) })
       return errorResponse('INTERNAL_ERROR', 'Internal server error', 500, true)
     }
   },
