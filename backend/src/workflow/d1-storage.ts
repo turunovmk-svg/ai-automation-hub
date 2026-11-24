@@ -22,6 +22,9 @@ import type {
   WorkflowListItem,
   WorkflowRun,
   WorkflowStepRun,
+  OutboxRecord,
+  WorkflowStatus,
+  ErrorInfo,
 } from './types.js';
 import {
   WorkflowConflictError,
@@ -206,6 +209,8 @@ export class D1RunStorage implements RunStorage {
       workflowVersion: number
       workflowDefinitionSnapshot?: WorkflowDefinition
       input?: unknown
+      attempt?: number
+      maxAttempts?: number
     }
   ): Promise<{ created: true; run: WorkflowRun } | { created: false; record: IdempotencyRecord }> {
     // Резервирование ключа и создание run выполняются одной атомарной операцией.
@@ -220,15 +225,15 @@ export class D1RunStorage implements RunStorage {
 
     try {
       // batch() в D1 атомарен: либо обе записи (run + ключ), либо ни одной.
-      // Порядок важен: сначала run, затем ключ — так как idempotency_keys.run_id
+      // Порядок важен: сначала run (родитель), затем ключ — так как idempotency_keys.run_id
       // ссылается на workflow_runs(id) (FK), и при включённой проверке FK
       // вставка ключа раньше run была бы отвергнута.
       // При конфликте ключа (PRIMARY KEY) весь batch откатывается — run не остаётся.
       await this.db.batch([
         this.db.prepare(
-          `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`
-        ).bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now),
+          `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at, attempt, max_attempts)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now, runData.attempt ?? 0, runData.maxAttempts ?? 5),
         this.db.prepare(
           `INSERT INTO idempotency_keys (key, run_id, workflow_id, request_hash, created_at) VALUES (?, ?, ?, ?, ?)`
         ).bind(key, id, runData.workflowId, requestHash, now),
@@ -245,6 +250,8 @@ export class D1RunStorage implements RunStorage {
           input: runData.input,
           steps: [],
           createdAt: now,
+          attempt: runData.attempt ?? 0,
+          maxAttempts: runData.maxAttempts ?? 5,
         },
       };
     } catch (err) {
@@ -256,6 +263,174 @@ export class D1RunStorage implements RunStorage {
       if (!record) throw err;
       return { created: false, record };
     }
+  }
+
+  async createRunWithOutbox(
+    key: string,
+    requestHash: string,
+    runData: {
+      workflowId: string
+      workflowVersion: number
+      workflowDefinitionSnapshot?: WorkflowDefinition
+      input?: unknown
+      attempt?: number
+      maxAttempts?: number
+    },
+    outboxPayload: unknown
+  ): Promise<{ created: true; run: WorkflowRun; outboxId: string } | { created: false; record: IdempotencyRecord }> {
+    // Run, ключ идемпотентности и запись outbox создаются одной атомарной
+    // операцией db.batch(). Если любая часть не проходит, откатывается всё:
+    // не остаётся run без outbox и не остаётся outbox без run.
+    const now = new Date().toISOString();
+    const id = `run_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
+    const outboxId = `box_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
+    const snapshot = runData.workflowDefinitionSnapshot
+      ? JSON.stringify(runData.workflowDefinitionSnapshot)
+      : null;
+    const inputJson = runData.input !== undefined ? JSON.stringify(runData.input) : null;
+    const payloadJson = JSON.stringify(outboxPayload);
+
+    try {
+      // Порядок важен: сначала run (родитель), затем idempotency_keys и outbox
+      // (дети с FK на workflow_runs(id)).
+      await this.db.batch([
+        this.db.prepare(
+          `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at, attempt, max_attempts)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now, runData.attempt ?? 0, runData.maxAttempts ?? 5),
+        this.db.prepare(
+          `INSERT INTO idempotency_keys (key, run_id, workflow_id, request_hash, created_at) VALUES (?, ?, ?, ?, ?)`
+        ).bind(key, id, runData.workflowId, requestHash, now),
+        this.db.prepare(
+          `INSERT INTO outbox (id, run_id, payload, published, created_at, publish_attempts)
+           VALUES (?, ?, ?, ?, ?, ?)`
+        ).bind(outboxId, id, payloadJson, 0, now, 0),
+      ]);
+
+      return {
+        created: true,
+        run: {
+          id,
+          workflowId: runData.workflowId,
+          workflowVersion: runData.workflowVersion,
+          workflowDefinitionSnapshot: runData.workflowDefinitionSnapshot,
+          status: 'queued',
+          input: runData.input,
+          steps: [],
+          createdAt: now,
+          attempt: runData.attempt ?? 0,
+          maxAttempts: runData.maxAttempts ?? 5,
+        },
+        outboxId,
+      };
+    } catch (err) {
+      // Ключ уже существует (constraint violation на PRIMARY KEY) —
+      // проигравший конкурентный запрос читает существующую запись.
+      // Если записи нет, сбой не связан с ключом (например, БД недоступна) —
+      // пробрасываем исходную ошибку, не маскируя её под конфликт.
+      const record = await this.findIdempotencyKey(key);
+      if (!record) throw err;
+      return { created: false, record };
+    }
+  }
+
+  async listUnpublishedOutbox(limit: number): Promise<OutboxRecord[]> {
+    const result = await this.db.prepare(
+      `SELECT id, run_id, payload, published, created_at, published_at, publish_attempts FROM outbox WHERE published = 0 ORDER BY created_at ASC LIMIT ?`
+    ).bind(limit).all();
+
+    const rows = (result.results ?? []) as Array<{
+      id: string;
+      run_id: string;
+      payload: string;
+      published: number;
+      created_at: string;
+      published_at: string | null;
+      publish_attempts: number;
+    }>;
+
+    return rows.map(r => ({
+      id: r.id,
+      runId: r.run_id,
+      payload: JSON.parse(r.payload),
+      published: r.published === 1,
+      createdAt: r.created_at,
+      publishedAt: r.published_at ?? undefined,
+      publishAttempts: r.publish_attempts,
+    }));
+  }
+
+  async incrementPublishAttempts(id: string): Promise<void> {
+    await this.db.prepare(
+      `UPDATE outbox SET publish_attempts = publish_attempts + 1 WHERE id = ?`
+    ).bind(id).run();
+  }
+
+  async markOutboxPublished(id: string): Promise<boolean> {
+    const result = await this.db.prepare(
+      `UPDATE outbox SET published = 1, published_at = ? WHERE id = ? AND published = 0`
+    ).bind(new Date().toISOString(), id).run();
+
+    return (result.meta?.changes ?? 0) > 0;
+  }
+
+  async claimRun(runId: string, leaseToken: string, now: string, leaseUntil: string): Promise<{ ok: true; run: WorkflowRun } | { ok: false }> {
+    // Атомарный захват run: обновляем только если статус 'queued'
+    // ИЛИ статус 'running' с истёкшей арендой, И attempt < max_attempts.
+    const result = await this.db.prepare(
+      `UPDATE workflow_runs
+       SET status = 'running',
+           lease_token = ?,
+           lease_until = ?,
+           attempt = attempt + 1,
+           started_at = ?,
+           finished_at = NULL
+       WHERE id = ?
+         AND (
+           status = 'queued'
+           OR (status = 'running' AND lease_until IS NOT NULL AND lease_until < ?)
+         )
+         AND attempt < max_attempts`
+    ).bind(leaseToken, leaseUntil, now, runId, now).run();
+
+    if ((result.meta?.changes ?? 0) === 0) {
+      // Если исчерпаны попытки, помечаем run как failed
+      const existing = await this.getById(runId)
+      if (existing && existing.attempt! >= (existing.maxAttempts ?? 5)) {
+        await this.db.prepare(
+          `UPDATE workflow_runs SET status = 'failed' WHERE id = ?`
+        ).bind(runId).run()
+      }
+      return { ok: false };
+    }
+
+    return this.getById(runId).then(run => run ? { ok: true, run } : { ok: false });
+  }
+
+  async completeRun(runId: string, leaseToken: string, status: WorkflowStatus, output?: unknown, error?: ErrorInfo): Promise<boolean> {
+    // Условное сохранение результата только если:
+    // - run существует,
+    // - статус 'running',
+    // - lease_token совпадает с переданным.
+    const result = await this.db.prepare(
+      `UPDATE workflow_runs
+       SET status = ?,
+           output = ?,
+           error = ?,
+           finished_at = ?
+       WHERE id = ?
+         AND status = 'running'
+         AND lease_token = ?`
+    ).bind(
+      status,
+      output !== undefined ? JSON.stringify(output) : null,
+      error !== undefined ? JSON.stringify(error) : null,
+      new Date().toISOString(),
+      runId,
+      leaseToken
+    ).run();
+
+    return (result.meta?.changes ?? 0) > 0;
   }
 
   async getById(id: string): Promise<WorkflowRun | undefined> {
@@ -281,6 +456,8 @@ export class D1RunStorage implements RunStorage {
       createdAt: result.created_at as string,
       startedAt: result.started_at as string | undefined,
       finishedAt: result.finished_at as string | undefined,
+      attempt: result.attempt as number,
+      maxAttempts: result.max_attempts as number,
       steps,
     };
   }
@@ -302,6 +479,8 @@ export class D1RunStorage implements RunStorage {
       created_at: string;
       started_at: string | null;
       finished_at: string | null;
+      attempt: number;
+      max_attempts: number;
     }>).map(r => ({
       id: r.id,
       workflowId: r.workflow_id,
@@ -314,16 +493,18 @@ export class D1RunStorage implements RunStorage {
       error: r.error ? JSON.parse(r.error) : undefined,
       status: r.status as 'queued' | 'running' | 'completed' | 'failed' | 'cancelled',
       createdAt: r.created_at,
-      startedAt: r.started_at ?? undefined,
-      finishedAt: r.finished_at ?? undefined,
+      startedAt: r.started_at as string | undefined,
+      finishedAt: r.finished_at as string | undefined,
+      attempt: r.attempt,
+      maxAttempts: r.max_attempts,
       steps: [],
     }));
 
-  for (const run of runs) {
-    run.steps = await this.listSteps(run.id);
-  }
+    for (const run of runs) {
+      run.steps = await this.listSteps(run.id);
+    }
 
-  return runs;
+    return runs;
   }
 
   async updateRun(id: string, updates: Partial<WorkflowRun>): Promise<WorkflowRun | undefined> {
@@ -336,6 +517,10 @@ export class D1RunStorage implements RunStorage {
     if (updates.error !== undefined) updatesToApply.error = JSON.stringify(updates.error);
     if (updates.startedAt !== undefined) updatesToApply.started_at = updates.startedAt;
     if (updates.finishedAt !== undefined) updatesToApply.finished_at = updates.finishedAt;
+    if (updates.attempt !== undefined) updatesToApply.attempt = updates.attempt;
+    if (updates.maxAttempts !== undefined) updatesToApply.max_attempts = updates.maxAttempts;
+    if (updates.leaseToken !== undefined) updatesToApply.lease_token = updates.leaseToken;
+    if (updates.leaseUntil !== undefined) updatesToApply.lease_until = updates.leaseUntil;
 
     // Собираем операции в атомарную группу batch()
     const statements: Array<ReturnType<typeof this.db.prepare>> = [];

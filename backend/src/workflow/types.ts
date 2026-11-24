@@ -66,6 +66,22 @@ export interface WorkflowRun {
   startedAt?: string;
   finishedAt?: string;
   steps: WorkflowStepRun[];
+  // Поля аренды и попыток (подготовка к фоновому исполнению, Этап A)
+  leaseToken?: string;
+  leaseUntil?: string;
+  attempt?: number;
+  maxAttempts?: number;
+}
+
+/** Запись outbox для публикации сообщения в Queue (подготовка к Этапу B) */
+export interface OutboxRecord {
+  id: string
+  runId: string
+  payload: unknown
+  published: boolean
+  createdAt: string
+  publishedAt?: string
+  publishAttempts: number
 }
 
 export interface CreateWorkflowRequest {

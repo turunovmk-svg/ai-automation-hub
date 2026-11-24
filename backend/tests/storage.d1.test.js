@@ -69,22 +69,36 @@ class MockStatement {
     }
 
     if (sql.startsWith('update workflow_runs')) {
-      const idParam = this.params[this.params.length - 1]
+      const idPlaceholderPos = this.sql.indexOf('id = ?')
+      const questionMarksBeforeId = (this.sql.slice(0, idPlaceholderPos).match(/\?/g) || []).length
+      const idParam = this.params[questionMarksBeforeId]
       const rowIndex = this.db.tables.workflow_runs.findIndex(r => r.id === idParam)
       if (rowIndex !== -1) {
+        const row = this.db.tables.workflow_runs[rowIndex]
         const setMatch = this.sql.match(/set\s+(.+)\s+where/i)
         if (setMatch) {
-          const assignments = setMatch[1].split(',').map(s => s.trim())
-          assignments.forEach((assignment, i) => {
-            const [col] = assignment.split('=').map(s => s.trim())
-            this.db.tables.workflow_runs[rowIndex][col] = this.params[i]
-          })
+          const setClause = setMatch[1]
+          const colRegex = /(\w+)\s*=\s*('[^']*'|\d+|\?)/g
+          let colMatch
+          let paramIdx = 0
+          while ((colMatch = colRegex.exec(setClause)) !== null) {
+            const col = colMatch[1].trim()
+            const val = colMatch[2].trim()
+            if (val === '?') {
+              row[col] = this.params[paramIdx]
+              paramIdx++
+            } else if (val.startsWith("'") && val.endsWith("'")) {
+              row[col] = val.slice(1, -1)
+            } else if (!isNaN(Number(val))) {
+              row[col] = Number(val)
+            } else if (val === 'attempt + 1') {
+              row[col] = (row[col] || 0) + 1
+            }
+          }
         }
       }
       return { meta: { changes: 1 } }
-    }
-
-    if (sql.startsWith('update workflow_run_steps')) {
+    }    if (sql.startsWith('update workflow_run_steps')) {
       const runIdParam = this.params[this.params.length - 2]
       const nodeIdParam = this.params[this.params.length - 1]
       const rowIndex = this.db.tables.workflow_run_steps.findIndex(r => r.run_id === runIdParam && r.node_id === nodeIdParam)
