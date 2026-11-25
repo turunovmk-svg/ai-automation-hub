@@ -1,3 +1,4 @@
+@file:JvmName("NativeBridge")
 package com.minis.llama.diagnostic
 
 /**
