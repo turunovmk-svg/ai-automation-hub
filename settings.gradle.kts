@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "aiautomationhub"
 include(":app")
+include(":llama-diagnostic")

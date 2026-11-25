@@ -1,0 +1,331 @@
+package com.minis.llama.diagnostic
+
+import android.app.Application
+import android.content.ContentResolver
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.StatFs
+import android.provider.OpenableColumns
+import androidx.lifecycle.AndroidViewModel
+import java.io.File
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
+
+class DiagnosticViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val ctx = application
+
+    private val engine: InferenceEngine = InferenceEngineImpl.getInstance(ctx)
+
+    var deviceInfo = ""
+
+    // All long-running native operations (model copy, load, context preparation,
+    // generation loop) run on this single background thread so the UI thread is
+    // never blocked (prevents ANRs and keeps "Cancel generation" responsive).
+    private val bgExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "llama-diagnostic-bg").apply { isDaemon = true }
+    }
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var uiCallback: (() -> Unit)? = null
+    var isBusy = false
+        private set
+
+    fun setUiCallback(callback: () -> Unit) {
+        uiCallback = callback
+    }
+
+    private fun postUi(block: () -> Unit) {
+        mainHandler.post(block)
+    }
+
+    /** Runs [block] on the background thread; serialises concurrent calls. */
+    private fun bg(block: () -> Unit) {
+        if (isBusy) {
+            appendLog("Another operation is in progress; try again shortly")
+            postUi { uiCallback?.invoke() }
+            return
+        }
+        isBusy = true
+        postUi { uiCallback?.invoke() }
+        bgExecutor.submit {
+            try {
+                block()
+            } catch (e: Exception) {
+                appendLog("Unexpected error: ${e.message}")
+            } finally {
+                isBusy = false
+                postUi { uiCallback?.invoke() }
+            }
+        }
+    }
+    var modelPath = ""
+    var modelSizeBytes = 0L
+    var loadTimeMs = 0.0
+    var ttftMs = -1.0
+    var tokensGenerated = 0
+    var speedTps = 0.0
+    var pssKb = "N/A"
+    var isGenerating = false
+    var isModelLoaded = false
+    var generationLog = ""
+    var exportReport = ""
+    var modelCopyActive = false
+
+    var engineState: InferenceEngine.EngineState = InferenceEngine.EngineState.Uninitialized
+
+    init {
+        refreshDeviceInfo()
+    }
+
+    private fun appendLog(msg: String) {
+        val timestamp = SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault()).format(Date())
+        generationLog = "$generationLog[$timestamp] $msg\n"
+    }
+
+    fun refreshDeviceInfo() {
+        val sb = StringBuilder()
+        sb.append("Model: ${Build.MODEL}\n")
+        sb.append("Android API: ${Build.VERSION.SDK_INT}\n")
+        sb.append("ABI: ${Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"}\n")
+        sb.append("Processors: ${Runtime.getRuntime().availableProcessors()}\n")
+        sb.append("Max memory: ${Runtime.getRuntime().maxMemory() / 1024 / 1024} MB\n")
+        deviceInfo = sb.toString()
+        appendLog("Device info refreshed")
+    }
+
+    fun onModelFileSelected(uri: Uri) {
+        bg {
+            modelCopyActive = true
+            try {
+                loadModelFromUri(uri)
+            } finally {
+                modelCopyActive = false
+            }
+        }
+    }
+
+    fun cancelModelCopy() {
+        modelCopyActive = false
+    }
+
+    private fun loadModelFromUri(uri: Uri): Boolean {
+        val resolver = ctx.contentResolver
+        val input = resolver.openInputStream(uri) ?: return false
+        val displayName = getDisplayName(resolver, uri) ?: "model.gguf"
+        val destDir = ctx.filesDir
+
+        val stat = StatFs(destDir.path)
+        val blockSize = stat.blockSizeLong
+        val availableBlocks = stat.availableBlocksLong
+        val freeBytes = blockSize * availableBlocks
+        val descriptor = resolver.openAssetFileDescriptor(uri, "r")
+        val size = descriptor?.declaredLength ?: -1L
+        descriptor?.close()
+        val neededBytes = if (size > 0) size * 2L + 50L * 1024 * 1024 else 2L * 1024 * 1024 * 1024L
+        if (freeBytes < neededBytes) {
+            appendLog("Not enough free space (need ~${neededBytes / 1024 / 1024} MB, have ${freeBytes / 1024 / 1024} MB)")
+            input.close()
+            return false
+        }
+
+        val destFile = File(destDir, displayName)
+        if (destFile.exists() && destFile.length() == size && size > 0) {
+            modelPath = destFile.absolutePath
+            modelSizeBytes = destFile.length()
+            appendLog("Model already present: $modelPath (${destFile.length() / 1024 / 1024} MB)")
+            input.close()
+            loadModel()
+            return true
+        }
+
+        val tempFile = File(destDir, ".model_copy.tmp")
+        var cancelled = false
+        try {
+            val buf = ByteArray(64 * 1024)
+            tempFile.outputStream().use { out ->
+                var read: Int
+                while (true) {
+                    if (!modelCopyActive) {
+                        cancelled = true
+                        appendLog("Model copy cancelled")
+                        break
+                    }
+                    read = input.read(buf)
+                    if (read == -1) break
+                    out.write(buf, 0, read)
+                }
+            }
+            input.close()
+            if (cancelled) {
+                tempFile.delete()
+                return false
+            }
+            if (!tempFile.renameTo(destFile)) {
+                throw IOException("Failed to rename temporary model file")
+            }
+            modelPath = destFile.absolutePath
+            modelSizeBytes = destFile.length()
+            appendLog("Model copied: $modelPath (${destFile.length() / 1024 / 1024} MB)")
+            loadModel()
+            return true
+        } catch (e: IOException) {
+            input.close()
+            tempFile.delete()
+            appendLog("Copy failed: ${e.message}")
+            return false
+        }
+    }
+
+    private fun getDisplayName(resolver: ContentResolver, uri: Uri): String? {
+        return resolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null, null, null
+        ).use { cursor ->
+            if (cursor != null && cursor.moveToFirst()) {
+                cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
+            } else null
+        }
+    }
+
+    fun loadModel() {
+        bg {
+            if (modelPath.isEmpty()) {
+                appendLog("No model path selected")
+                return@bg
+            }
+            try {
+                val t0 = System.currentTimeMillis()
+                engine.loadModel(modelPath)
+                loadTimeMs = (System.currentTimeMillis() - t0).toDouble()
+                appendLog("Model loading initiated: $modelPath")
+            } catch (e: Exception) {
+                appendLog("Load failed: ${e.message}")
+            }
+        }
+    }
+
+    fun prepareContext() {
+        bg {
+            try {
+                val result = engine.prepareContext()
+                if (result == 0) {
+                    appendLog("Context prepared")
+                } else {
+                    appendLog("Prepare failed: $result")
+                }
+            } catch (e: Exception) {
+                appendLog("Prepare error: ${e.message}")
+            }
+        }
+    }
+
+    fun runDiagnostic() {
+        bg {
+            try {
+                val sysResult = engine.processSystemPrompt(InferenceEngine.FIXED_SYSTEM_PROMPT)
+                if (sysResult != 0) {
+                    appendLog("System prompt failed: $sysResult")
+                    return@bg
+                }
+                appendLog("System prompt processed")
+
+                val userTokens = engine.processUserPrompt(InferenceEngine.FIXED_USER_PROMPT, InferenceEngine.DEFAULT_N_PREDICT)
+                if (userTokens <= 0) {
+                    appendLog("User prompt processing failed: $userTokens")
+                    return@bg
+                }
+                appendLog("User prompt processed ($userTokens tokens)")
+
+                val tokens = mutableListOf<String>()
+                var token = engine.generateNextToken()
+                while (token != null) {
+                    if (token.isNotEmpty()) {
+                        tokens.add(token)
+                        generationLog = generationLog + token
+                    }
+                    token = engine.generateNextToken()
+                }
+
+                val metrics = engine.getMetrics()
+                parseMetrics(metrics)
+                tokensGenerated = tokens.size
+                pssKb = engine.getPssKb()
+
+                appendLog("Diagnostic complete: ${tokens.size} tokens")
+            } catch (e: Exception) {
+                appendLog("Diagnostic error: ${e.message}")
+            }
+        }
+    }
+
+    fun cancelGeneration() {
+        engine.cancelGeneration()
+        appendLog("Cancellation requested")
+    }
+
+    fun cancelModelLoading() {
+        cancelModelCopy()
+    }
+
+    fun unloadModel() {
+        bg {
+            engine.unload()
+            modelPath = ""
+            modelSizeBytes = 0
+            loadTimeMs = 0.0
+            ttftMs = -1.0
+            tokensGenerated = 0
+            speedTps = 0.0
+            pssKb = "N/A"
+            generationLog = ""
+            appendLog("Model unloaded")
+        }
+    }
+
+    fun exportReport(): String {
+        val sb = StringBuilder()
+        sb.append("=== Llama.cpp Diagnostic Report ===\n")
+        sb.append("Generated: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())}\n")
+        sb.append("\n--- Device ---\n")
+        sb.append(deviceInfo)
+        sb.append("\n--- Model ---\n")
+        sb.append("Path: $modelPath\n")
+        sb.append("Size: ${modelSizeBytes / 1024 / 1024.0} MB\n")
+        sb.append("\n--- Metrics ---\n")
+        sb.append("Load time: ${loadTimeMs} ms\n")
+        sb.append("TTFT: ${ttftMs} ms\n")
+        sb.append("Tokens: $tokensGenerated\n")
+        sb.append("Speed: ${speedTps} tok/s\n")
+        sb.append("PSS: $pssKb KB\n")
+        sb.append("\n--- Generation Log ---\n")
+        sb.append(generationLog)
+        sb.append("\n=== End of Report ===\n")
+
+        exportReport = sb.toString()
+        return exportReport
+    }
+
+    private fun parseMetrics(metrics: String) {
+        for (pair in metrics.split(";")) {
+            val kv = pair.split("=", limit = 2)
+            if (kv.size == 2) {
+                when (kv[0]) {
+                    "load_time_ms" -> loadTimeMs = kv[1].toDoubleOrNull() ?: 0.0
+                    "ttft_ms" -> ttftMs = kv[1].toDoubleOrNull() ?: -1.0
+                    "tokens" -> tokensGenerated = kv[1].toIntOrNull() ?: 0
+                    "speed_tps" -> speedTps = kv[1].toDoubleOrNull() ?: 0.0
+                }
+            }
+        }
+    }
+
+    fun clearLog() {
+        generationLog = ""
+    }
+}

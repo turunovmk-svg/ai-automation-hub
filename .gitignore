@@ -5,6 +5,9 @@ app/build/
 .gradled/
 local.properties
 
+# Llama diagnostic: generated CMake path stub (written by build.gradle.kts)
+llama-diagnostic/src/main/cpp/local.cmake
+
 # Backend
 backend/node_modules/
 backend/dist/
@@ -22,3 +25,6 @@ build/reports/
 
 # Gradle caches
 **/build/
+
+# AGP CMake external native build artifacts
+**/.cxx/
