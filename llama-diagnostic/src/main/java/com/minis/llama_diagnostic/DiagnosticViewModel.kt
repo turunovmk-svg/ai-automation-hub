@@ -93,6 +93,10 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
         generationLog = "$generationLog[$timestamp] $msg\n"
     }
 
+    fun logMessage(msg: String) {
+        appendLog(msg)
+    }
+
     fun refreshDeviceInfo() {
         val sb = StringBuilder()
         sb.append("Model: ${Build.MODEL}\n")
@@ -282,16 +286,20 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
 
     fun unloadModel() {
         bg {
-            engine.unload()
-            modelPath = ""
-            modelSizeBytes = 0
-            loadTimeMs = 0.0
-            ttftMs = -1.0
-            tokensGenerated = 0
-            speedTps = 0.0
-            pssKb = "N/A"
-            generationLog = ""
-            appendLog("Model unloaded")
+            if (modelPath.isEmpty()) {
+                appendLog("No model loaded")
+            } else {
+                engine.unload()
+                modelPath = ""
+                modelSizeBytes = 0
+                loadTimeMs = 0.0
+                ttftMs = -1.0
+                tokensGenerated = 0
+                speedTps = 0.0
+                pssKb = "N/A"
+                generationLog = ""
+                appendLog("Model unloaded")
+            }
         }
     }
 

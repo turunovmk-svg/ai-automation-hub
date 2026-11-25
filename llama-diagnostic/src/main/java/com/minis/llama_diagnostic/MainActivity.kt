@@ -95,10 +95,16 @@ class MainActivity : AppCompatActivity() {
         val exportBtn = Button(this)
         exportBtn.text = "Export report"
         exportBtn.setOnClickListener {
-            val report = viewModel.exportReport()
-            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("diagnostic-report", report))
-            Toast.makeText(this, "Report copied to clipboard", Toast.LENGTH_SHORT).show()
+            try {
+                val report = viewModel.exportReport()
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("diagnostic-report", report))
+                viewModel.logMessage("Report copied to clipboard")
+                Toast.makeText(this, "Report copied to clipboard", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                viewModel.logMessage("Export failed: ${e.message}")
+                Toast.makeText(this, "Export failed: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
         }
         actionButtons.add(exportBtn)
         layout.addView(exportBtn)
