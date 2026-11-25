@@ -117,6 +117,11 @@ class MainActivity : AppCompatActivity() {
         updateUI()
     }
 
+    override fun onDestroy() {
+        viewModel.shutdown()
+        super.onDestroy()
+    }
+
     private fun updateUI() {
         val busy = viewModel.isBusy
         actionButtons.forEach { it.isEnabled = !busy }

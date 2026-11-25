@@ -45,6 +45,7 @@ static std::atomic<double>      g_speed_tps{0.0};
 static std::atomic<bool>        g_cancel{false};
 static std::atomic<bool>        g_generation_active{false};
 static std::atomic<bool>        g_ready{false};
+static std::atomic<int>         g_n_predict{0};
 
 // --------------------------------------------------------------------------
 // llama.cpp state. Guarded by g_state_mutex: every native entry point that
@@ -346,7 +347,7 @@ Java_com_minis_llama_diagnostic_NativeBridge_nativeProcessSystemPrompt(
 extern "C"
 JNIEXPORT jint JNICALL
 Java_com_minis_llama_diagnostic_NativeBridge_nativeProcessUserPrompt(
-        JNIEnv *env, jobject /*unused*/, jstring juser_prompt, jint /*n_predict*/) {
+        JNIEnv *env, jobject /*unused*/, jstring juser_prompt, jint n_predict) {
     if (!juser_prompt) { return 3; }
 
     const char * raw = env->GetStringUTFChars(juser_prompt, nullptr);
@@ -384,7 +385,11 @@ Java_com_minis_llama_diagnostic_NativeBridge_nativeProcessUserPrompt(
     g_generation_start = now();
     g_generation_active.store(true);
 
-    LOGd("User prompt: %d tokens, current_position=%d", user_tokens, g_current_position);
+    // Store token generation limit (n_predict <= 0 means no new tokens will be generated).
+    // This prevents infinite generation from zero or negative values.
+    g_n_predict.store(n_predict > 0 ? n_predict : 0);
+
+    LOGd("User prompt: %d tokens, current_position=%d, n_predict=%d", user_tokens, g_current_position, n_predict);
     return user_tokens;
 }
 
@@ -401,6 +406,14 @@ Java_com_minis_llama_diagnostic_NativeBridge_nativeGenerateNextToken(
         return nullptr;
     }
     if (!g_context || !g_sampler) { return nullptr; }
+
+    // Enforce token generation limit: stop when the requested number of new tokens
+    // has been produced. This prevents generating beyond n_predict and also guards
+    // against n_predict <= 0 (zero tokens means immediate stop).
+    if (g_tokens_generated.load() >= g_n_predict.load()) {
+        g_generation_active.store(false);
+        return nullptr;
+    }
 
     // Sample next token
     const llama_token new_token_id = common_sampler_sample(g_sampler, g_context, -1);

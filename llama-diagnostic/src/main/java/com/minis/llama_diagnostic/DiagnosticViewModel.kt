@@ -15,6 +15,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlin.jvm.Volatile
 
 class DiagnosticViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -31,9 +32,10 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
         Thread(r, "llama-diagnostic-bg").apply { isDaemon = true }
     }
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var uiCallback: (() -> Unit)? = null
-    var isBusy = false
+    @Volatile private var uiCallback: (() -> Unit)? = null
+    @Volatile var isBusy = false
         private set
+    @Volatile private var isShuttingDown = false
 
     fun setUiCallback(callback: () -> Unit) {
         uiCallback = callback
@@ -45,6 +47,10 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
 
     /** Runs [block] on the background thread; serialises concurrent calls. */
     private fun bg(block: () -> Unit) {
+        if (isShuttingDown) {
+            postUi { uiCallback?.invoke() }
+            return
+        }
         if (isBusy) {
             appendLog("Another operation is in progress; try again shortly")
             postUi { uiCallback?.invoke() }
@@ -244,11 +250,12 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
 
                 val tokens = mutableListOf<String>()
                 var token = engine.generateNextToken()
-                while (token != null) {
+                while (token != null && !isShuttingDown) {
                     if (token.isNotEmpty()) {
                         tokens.add(token)
                         generationLog = generationLog + token
                     }
+                    if (isShuttingDown) break
                     token = engine.generateNextToken()
                 }
 
@@ -327,5 +334,19 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
 
     fun clearLog() {
         generationLog = ""
+    }
+
+    /// Safely shuts down the diagnostic engine and releases native resources.
+    /// Must be called from the UI thread (e.g. Activity.onDestroy).
+    /// Does not block the main thread for long native operations — native
+    /// shutdown acquires g_state_mutex and completes once the current
+    /// generateNextToken call (if any) finishes.
+    fun shutdown() {
+        isShuttingDown = true
+        cancelGeneration()
+        appendLog("Shutting down diagnostic engine...")
+        engine.shutdown()
+        bgExecutor.shutdown()
+        uiCallback = null
     }
 }
