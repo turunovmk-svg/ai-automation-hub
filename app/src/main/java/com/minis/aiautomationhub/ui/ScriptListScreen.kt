@@ -1,0 +1,1653 @@
+package com.minis.aiautomationhub.ui
+
+import android.content.Context
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.RadioButton
+import androidx.compose.material.Checkbox
+import androidx.compose.foundation.layout.Box
+
+import androidx.compose.material.Button
+import androidx.compose.material.ButtonDefaults
+import androidx.compose.material.Text
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.activity.OnBackPressedCallback
+import com.minis.aiautomationhub.script.*
+import androidx.work.WorkManager
+import androidx.work.Data
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequest
+import androidx.work.PeriodicWorkRequest
+import androidx.work.WorkInfo
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import java.util.UUID
+import java.util.concurrent.TimeUnit as JavaTimeUnit
+
+private val AppBackground = Color(0xFFF5F5F5)
+private val CardBackground = Color(0xFFFFFFFF)
+private val PrimaryColor = Color(0xFF6200EE)
+private val OnPrimary = Color(0xFFFFFFFF)
+private val SurfaceVariant = Color(0xFFE0E0E0)
+private val OnSurface = Color(0xFF333333)
+private val OnSurfaceVariant = Color(0xFF666666)
+private val ErrorColor = Color(0xFFB00020)
+
+/** Интервал защиты от повторных нажатий кнопки фонового запуска (5 секунд). */
+const val DEBOUNCE_MS = 5000L
+
+/** Канал уведомлений. */
+const val NOTIFICATION_CHANNEL_ID = "ai_automation_hub_channel"
+const val NOTIFICATION_CHANNEL_NAME = "AI Automation Hub"
+const val NOTIFICATION_IMPORTANCE = android.app.NotificationManager.IMPORTANCE_DEFAULT
+
+/** Экраны навигации внутри приложения. */
+enum class Screen {
+    List, Detail, Editor, Schedules
+}
+
+/** Уникальное имя работы для фонового запуска сценария. */
+fun uniqueWorkName(scriptId: String): String = "script-background-$scriptId"
+
+/** Уникальное имя работы для расписания сценария. */
+fun uniqueScheduleWorkName(scheduleId: String): String = "schedule-$scheduleId"
+
+/** Проверяет, есть ли в сценарии шаги, не поддерживаемые фоновым запуском. */
+fun firstUnsupportedBackgroundStep(script: ScriptDefinition): ScriptStep? =
+    script.steps.firstOrNull { step ->
+        when (step) {
+            is ScriptStep.UserConfirmation -> true
+            is ScriptStep.LaunchApp -> true
+            else -> false
+        }
+    }
+
+/** Рендерит шаг сценария в читаемую строку для UI. */
+fun renderStep(step: ScriptStep): String = when (step) {
+    is ScriptStep.SetVariable -> "${step.key} = ${renderValue(step.value)}"
+    is ScriptStep.Delay -> "Delay ${step.ms}ms"
+    is ScriptStep.Condition -> "${renderValue(step.left)} ${step.operator} ${renderValue(step.right)}"
+    is ScriptStep.Notification -> "Notification: ${step.title}: ${step.message}"
+    is ScriptStep.UserConfirmation -> "Confirmation: ${step.prompt}"
+    is ScriptStep.LaunchApp -> "Launch app: ${step.packageName}"
+    is ScriptStep.HttpRequest -> "HTTP ${step.method} ${step.url}"
+    is ScriptStep.Loop -> "Loop ×${step.count}"
+    is ScriptStep.ForEach -> "ForEach ${step.listVariable}"
+}
+
+private fun renderValue(value: ScriptValue): String = when (value) {
+    is ScriptValue.Null -> "null"
+    is ScriptValue.Bool -> value.value.toString()
+    is ScriptValue.Num -> value.value.toString()
+    is ScriptValue.Str -> value.value
+}
+
+private val debounceLock = Any()
+
+/**
+ * Атомарно проверяет debounce-окно и регистрирует время принятого запуска.
+ * Возвращает зарегистрированное время если запуск разрешён, null если отклонён.
+ * Проверка и запись выполняются под одной блокировкой, что исключает гонку
+ * при конкурентных вызовах для одного scriptId.
+ */
+fun attemptDebounce(
+    scriptId: String,
+    lastEnqueueTimes: MutableMap<String, Long>,
+    now: Long,
+    debounceMs: Long = DEBOUNCE_MS
+): Long? {
+    synchronized(debounceLock) {
+        val lastTime = lastEnqueueTimes[scriptId]
+        if (lastTime != null && now - lastTime < debounceMs) {
+            return null
+        }
+        lastEnqueueTimes[scriptId] = now
+        return now
+    }
+}
+
+/**
+ * Загружает историю выполнения сценария из постоянного хранилища.
+ * Возвращает пару: список записей истории и готовые строки для отображения в UI.
+ */
+fun loadExecutionHistory(repository: ScriptRepository, scriptId: String): Pair<List<ScriptRepository.ExecutionRecord>, List<String>> {
+    val history = repository.getExecutionHistory(scriptId)
+    val displayLines = history.map { record ->
+        val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
+            .format(java.util.Date(record.startedAt))
+        val statusText = when (record.status) {
+            ScriptStatus.COMPLETED -> "COMPLETED"
+            ScriptStatus.FAILED -> "FAILED"
+            ScriptStatus.CANCELLED -> "CANCELLED"
+            ScriptStatus.RUNNING -> "RUNNING"
+            ScriptStatus.QUEUED -> "QUEUED"
+            ScriptStatus.WAITING_CONFIRMATION -> "WAITING"
+        }
+        val stepsInfo = if (record.stepsCompleted > 0) " (${record.stepsCompleted} шагов)" else ""
+        val errorInfo = if (record.errorMessage != null) " — ${record.errorMessage}" else ""
+        "[$time] ${statusText}${stepsInfo}${errorInfo}"
+    }
+    return history to displayLines
+}
+
+@Composable
+fun AIAutomationHubApp(context: Context) {
+    val repository = ScriptRepository.getInstance(context)
+    val workManager = WorkManager.getInstance(context)
+    var screen by remember { mutableStateOf(Screen.List) }
+    val scripts = remember { mutableStateListOf<ScriptDefinition>() }
+    var selectedScript by remember { mutableStateOf<ScriptDefinition?>(null) }
+    var selectedScriptId by remember { mutableStateOf<String?>(null) }
+    var isRunning by remember { mutableStateOf(false) }
+    var currentStatus by remember { mutableStateOf<ScriptStatus?>(null) }
+    var executionLog by remember { mutableStateOf<List<String>>(emptyList()) }
+    /** История выполнения выбранного сценария из постоянного хранилища. */
+    var executionHistory by remember { mutableStateOf<List<ScriptRepository.ExecutionRecord>>(emptyList()) }
+    var editorScript by remember { mutableStateOf<ScriptDefinition?>(null) }
+    var showEditor by remember { mutableStateOf(false) }
+    var editorScriptName by remember { mutableStateOf("") }
+    var backgroundWorkState by remember { mutableStateOf<WorkInfo?>(null) }
+    var confirmationPrompt by remember { mutableStateOf("") }
+    var showConfirmation by remember { mutableStateOf(false) }
+    var confirmationCallback by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
+    var activeEngine by remember { mutableStateOf<ScriptEngine?>(null) }
+    val workInfoStates = remember { mutableStateMapOf<String, WorkInfo>() }
+
+    /** Время последнего принятого запуска фонового сценария по scriptId (для debounce-защиты). */
+    val lastEnqueueTimes = remember { mutableStateMapOf<String, Long>() }
+
+    /** Состояние диалога подтверждения удаления. */
+    var scriptToDelete by remember { mutableStateOf<ScriptDefinition?>(null) }
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
+
+    /** Репозиторий расписаний. */
+    val scheduleRepository = ScriptSchedulerRepository.getInstance(context)
+
+    /** Список расписаний. */
+    val schedules = remember { mutableStateListOf<ScriptSchedule>() }
+
+    /** Выбранное расписание для редактирования. */
+    var scheduleToEdit by remember { mutableStateOf<ScriptSchedule?>(null) }
+    var showScheduleEditor by remember { mutableStateOf(false) }
+
+    /** Состояние диалога подтверждения удаления расписания. */
+    var scheduleToDelete by remember { mutableStateOf<ScriptSchedule?>(null) }
+    var showScheduleDeleteConfirmation by remember { mutableStateOf(false) }
+
+    /** Состояние библиотеки шаблонов. */
+    var showTemplatePicker by remember { mutableStateOf(false) }
+    var selectedTemplate by remember { mutableStateOf<com.minis.aiautomationhub.template.ScenarioTemplate?>(null) }
+    var showTemplateForm by remember { mutableStateOf(false) }
+
+    /** Scope для корутин запуска сценария — отменяется при уходе с экрана. */
+    val coroutineScope = rememberCoroutineScope()
+
+    /** Текущая задача выполнения сценария — для отмены при уходе с экрана. */
+    var runJob by remember { mutableStateOf<Job?>(null) }
+
+    /** Демонстрационный сценарий для быстрого запуска. */
+    fun firstDemoScript(): ScriptDefinition = ScriptDefinition(
+        id = "demo-morning-check",
+        name = "Утренняя проверка",
+        version = 1,
+        steps = listOf(ScriptStep.SetVariable(key = "x", value = ScriptValue.Num(42.0)))
+    )
+
+    /** Загружает сценарии из репозитория при старте приложения. */
+    LaunchedEffect(Unit) {
+        val loaded = repository.listScripts()
+        scripts.clear()
+        scripts.addAll(loaded)
+    }
+
+    /** Создаёт канал уведомлений и восстанавливает расписания при старте приложения. */
+    LaunchedEffect(Unit) {
+        createNotificationChannel(context, NOTIFICATION_CHANNEL_ID, NOTIFICATION_CHANNEL_NAME, NOTIFICATION_IMPORTANCE)
+        loadSchedules(schedules, scheduleRepository)
+        restoreSchedules(schedules, scheduleRepository, repository, workManager)
+    }
+
+    /** Обработка кнопки BACK на уровне Activity для навигации между экранами. */
+    DisposableEffect(Unit) {
+        val callback = object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when (screen) {
+                    Screen.List -> {} // Остаёмся на главном экране
+                    Screen.Detail -> screen = Screen.List
+                    Screen.Editor -> {
+                        runJob?.cancel()
+                        activeEngine?.cancel()
+                        screen = Screen.List
+                        showEditor = false
+                        editorScript = null
+                    }
+                    Screen.Schedules -> screen = Screen.List
+                }
+            }
+        }
+        val lifecycleOwner = LocalLifecycleOwner
+        if (lifecycleOwner is ComponentActivity) {
+            lifecycleOwner.onBackPressedDispatcher.addCallback(callback)
+        }
+        onDispose {
+            callback.remove()
+        }
+    }
+
+    fun runScriptInBackground(scriptId: String) {
+        val script = repository.getScript(scriptId)
+        if (script == null) {
+            isRunning = false
+            currentStatus = ScriptStatus.FAILED
+            executionLog = listOf("Ошибка: сценарий не найден в базе (id=$scriptId)")
+            return
+        }
+
+        // Проверяем неподдерживаемые шаги ДО захвата блокировки (зеркалит ScriptRunnerWorker.doWork):
+        // иначе блокировка осталась бы удерживаться до истечения TTL для сценария,
+        // который Worker сразу отклонит с UNSUPPORTED_STEP.
+        val unsupported = firstUnsupportedBackgroundStep(script)
+        if (unsupported != null) {
+            isRunning = false
+            currentStatus = ScriptStatus.FAILED
+            executionLog = listOf("Ошибка: фоновый запуск не поддерживает шаг ${unsupported::class.simpleName}")
+            return
+        }
+
+        // Атомарная debounce-защита: проверка окна и регистрация времени за одну операцию.
+        val now = System.currentTimeMillis()
+        val recordedTime = attemptDebounce(scriptId, lastEnqueueTimes, now, DEBOUNCE_MS)
+        if (recordedTime == null) {
+            isRunning = false
+            currentStatus = ScriptStatus.FAILED
+            executionLog = listOf("Ошибка: повторный запуск слишком быстро (debounce)")
+            return
+        }
+
+        // ownerId — уникальный идентификатор ЗАПУСКА (не пользователя), генерируется UI
+        // в момент постановки задачи. Тот же контракт, что и в ScriptEngine.runAsync():
+        // только владелец может продлить и освободить блокировку, Worker получает его
+        // через KEY_OWNER_ID и освобождает блокировку в finally при любом исходе.
+        val ownerId = UUID.randomUUID().toString()
+
+        // Захватываем блокировку ДО постановки в WorkManager: если сценарий уже выполняется
+        // (foreground-запуск или другой фоновый запуск), повторный запуск отклоняется здесь.
+        // Вместе с ExistingWorkPolicy.KEEP это исключает параллельные дубликаты.
+        if (!repository.acquireScriptLock(scriptId, ownerId, LOCK_TTL_MS)) {
+            // Блокировка не получена — отменяем debounce-отметку, так как запуск не состоялся.
+            synchronized(debounceLock) {
+                val current = lastEnqueueTimes[scriptId]
+                if (current != null && current == recordedTime) {
+                    lastEnqueueTimes.remove(scriptId)
+                }
+            }
+            isRunning = false
+            currentStatus = ScriptStatus.FAILED
+            executionLog = listOf("Ошибка: сценарий уже выполняется")
+            return
+        }
+
+        val request = OneTimeWorkRequest.Builder(ScriptRunnerWorker::class.java)
+            .setInputData(Data.Builder()
+                .putString(ScriptRunnerWorker.KEY_SCRIPT_ID, scriptId)
+                .putString(ScriptRunnerWorker.KEY_OWNER_ID, ownerId)
+                .build())
+            .build()
+
+        try {
+            workManager.enqueueUniqueWork(uniqueWorkName(scriptId), ExistingWorkPolicy.KEEP, request)
+        } catch (e: Exception) {
+            // Enqueue не удался до постановки задачи — освобождаем capturENную блокировку.
+            // Worker не стартовал, его finally не выполнится.
+            repository.releaseScriptLock(scriptId, ownerId)
+
+            // Отменяем debounce-отметку, только если она наша (не перезаписана более новой попыткой).
+            synchronized(debounceLock) {
+                val current = lastEnqueueTimes[scriptId]
+                if (current != null && current == recordedTime) {
+                    lastEnqueueTimes.remove(scriptId)
+                }
+            }
+
+            isRunning = false
+            currentStatus = ScriptStatus.FAILED
+            executionLog = listOf("Ошибка: не удалось поставить задачу в фоновую очередь")
+            return
+        }
+    }
+
+    fun runCurrentScript() {
+        val script = selectedScript ?: firstDemoScript()
+        val effectiveScript = if (selectedScript != null) {
+            repository.getScript(script.id) ?: script
+        } else script
+
+        if (effectiveScript.steps.isEmpty()) {
+            isRunning = false
+            currentStatus = ScriptStatus.FAILED
+            executionLog = listOf("Ошибка: сценарий не содержит шагов")
+            return
+        }
+
+        val runContext = ExecutionContext()
+        val runExecutor = StepExecutor(
+            runContext,
+            host = com.minis.aiautomationhub.android.AndroidScriptHost(
+                context,
+                com.minis.aiautomationhub.android.AndroidSecretStore(context)
+            )
+        )
+        val runEngine = ScriptEngine(
+            stepExecutor = runExecutor,
+            confirmationHandler = object : UserConfirmationHandler {
+                override fun requestConfirmation(prompt: String, callback: (Boolean) -> Unit) {
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        confirmationPrompt = prompt
+                        showConfirmation = true
+                        confirmationCallback = callback
+                    }
+                }
+            }
+        )
+        activeEngine = runEngine
+
+        if (repository.getScript(script.id) == null) {
+            repository.saveScript(script)
+            scripts.add(script)
+        }
+
+        // Тот же замок, что и у фонового запуска: исключает параллельное выполнение
+        // одного сценария через foreground и background пути. Отдельный механизм
+        // foreground-запуска (собственный ScriptEngine, диалог подтверждения) сохранён.
+        val foregroundOwnerId = UUID.randomUUID().toString()
+        if (!repository.acquireScriptLock(script.id, foregroundOwnerId, LOCK_TTL_MS)) {
+            isRunning = false
+            currentStatus = ScriptStatus.FAILED
+            executionLog = listOf("Ошибка: сценарий уже выполняется")
+            return
+        }
+
+        runJob?.cancel()
+        activeEngine?.cancel()
+        runJob = coroutineScope.launch(Dispatchers.Default) {
+            try {
+                withContext(Dispatchers.Main) {
+                    isRunning = true
+                    currentStatus = ScriptStatus.RUNNING
+                    executionLog = listOf("Запуск: ${script.name}")
+                }
+
+                val result = runEngine.runSync(script)
+
+                withContext(Dispatchers.Main) {
+                    isRunning = false
+                    currentStatus = result.status
+                    // Сохраняем запись в историю выполнения (постоянное хранилище).
+                    val startedAt = System.currentTimeMillis()
+                    val finishedAt = System.currentTimeMillis()
+                    repository.saveExecutionRecord(
+                        ScriptRepository.ExecutionRecord(
+                            id = startedAt,
+                            scriptId = script.id,
+                            startedAt = startedAt,
+                            finishedAt = finishedAt,
+                            status = result.status,
+                            stepsCompleted = result.completedStepIndex + 1,
+                            errorMessage = result.errorMessage
+                        )
+                    )
+                    val (hist, lines) = loadExecutionHistory(repository, script.id)
+                    executionHistory = hist
+                    executionLog = lines
+                    activeEngine = null
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    isRunning = false
+                    currentStatus = ScriptStatus.FAILED
+                    // Сохраняем запись о неудачном запуске в историю.
+                    val startedAt = System.currentTimeMillis()
+                    val finishedAt = System.currentTimeMillis()
+                    repository.saveExecutionRecord(
+                        ScriptRepository.ExecutionRecord(
+                            id = startedAt,
+                            scriptId = script.id,
+                            startedAt = startedAt,
+                            finishedAt = finishedAt,
+                            status = ScriptStatus.FAILED,
+                            stepsCompleted = 0,
+                            errorMessage = e.message
+                        )
+                    )
+                    val (hist, lines) = loadExecutionHistory(repository, script.id)
+                    executionHistory = hist
+                    executionLog = listOf("Ошибка выполнения: ${e.message}")
+                    activeEngine = null
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    repository.releaseScriptLock(script.id, foregroundOwnerId)
+                }
+                withContext(Dispatchers.Main) {
+                    runJob = null
+                }
+            }
+        }
+    }
+
+    fun cancelCurrentScript() {
+        activeEngine?.cancel()
+        runJob?.cancel()
+        confirmationCallback?.invoke(false)
+        confirmationCallback = null
+        showConfirmation = false
+    }
+
+    fun saveNewScript(script: ScriptDefinition): Boolean {
+        if (!repository.saveScript(script)) return false
+        scripts.removeAll { it.id == script.id }
+        scripts.add(script)
+        selectedScriptId = script.id
+        selectedScript = script
+        showEditor = false
+        editorScript = null
+        screen = Screen.Detail
+        return true
+    }
+
+    fun deleteScript(script: ScriptDefinition) {
+        if (repository.deleteScript(script.id)) {
+            // Удаляем все расписания для этого сценария
+            deleteSchedulesForScript(script.id, scheduleRepository, schedules, workManager)
+            scripts.removeAll { it.id == script.id }
+            if (selectedScriptId == script.id) {
+                selectedScript = null
+                selectedScriptId = null
+                screen = Screen.List
+            }
+        }
+    }
+
+    @Composable
+    fun ScriptEditorScreen(
+        initialScript: ScriptDefinition?,
+        onSave: (ScriptDefinition) -> Boolean,
+        onCancel: () -> Unit,
+    ) {
+        var jsonText by remember { mutableStateOf(initialScript?.let { ScriptJsonParser.serialize(it) } ?: "") }
+        var nameText by remember { mutableStateOf(initialScript?.name ?: "") }
+        var validationError by remember { mutableStateOf<String?>(null) }
+        // Сохраняем оригинальный id для редактирования существующего сценария
+        val originalId = initialScript?.id
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            BasicText(text = if (initialScript == null) "Редактор сценария" else "Редактирование сценария", style = TextStyle(fontSize = 24.sp, color = OnSurface))
+            Spacer(modifier = Modifier.height(8.dp))
+            BasicText(text = "Название:", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+            BasicTextField(
+                value = nameText,
+                onValueChange = { nameText = it },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            BasicText(text = "JSON сценария:", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+            BasicTextField(
+                value = jsonText,
+                onValueChange = { jsonText = it },
+                modifier = Modifier.fillMaxWidth().height(300.dp),
+            )
+            validationError?.let { error ->
+                BasicText(text = error, style = TextStyle(fontSize = 14.sp, color = ErrorColor))
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = {
+                    jsonText = initialScript?.let { ScriptJsonParser.serialize(it) } ?: ""
+                    nameText = initialScript?.name ?: ""
+                    validationError = null
+                    onCancel()
+                }) {
+                    Text(text = "Отмена")
+                }
+                Button(onClick = {
+                    validationError = null
+                    try {
+                        val parsed = ScriptJsonParser.parse(jsonText)
+                        val script = ScriptDefinition(
+                            id = originalId ?: nameText.trim().replace(" ", "_"),
+                            name = nameText.trim(),
+                            version = 1,
+                            steps = parsed.steps,
+                        )
+                        if (onSave(script)) {
+                            editorScriptName = ""
+                            jsonText = ""
+                            showEditor = false
+                        } else {
+                            validationError = "Сценарий с таким именем уже существует"
+                        }
+                    } catch (e: Exception) {
+                        validationError = "Некорректный JSON: ${e.message}"
+                    }
+                }) {
+                    Text(text = "Сохранить")
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun ScriptCard(
+        script: ScriptDefinition,
+        onScriptClick: (ScriptDefinition) -> Unit,
+        onRun: (ScriptDefinition) -> Unit,
+        onRunInBackground: (String) -> Unit,
+        onEdit: (ScriptDefinition) -> Unit,
+    ) {
+        // Use a Box with clickable background for the card content area,
+        // and place buttons outside the clickable area to avoid click interception
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                Column(modifier = Modifier.fillMaxWidth()
+                    .background(CardBackground)
+                    .padding(16.dp)) {
+                    BasicText(text = script.name, style = TextStyle(fontSize = 18.sp, color = OnSurface))
+                    BasicText(text = "ID: ${script.id}", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+                    BasicText(text = "Количество шагов: ${script.steps.size}", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+                }
+                Row(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                    Button(onClick = {
+                        scriptToDelete = script
+                        showDeleteConfirmation = true
+                    }) {
+                        Text(text = "Удалить")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = {
+                        onRun(script)
+                    }) {
+                        Text(text = "Запуск")
+                    }
+                    Button(onClick = {
+                        onRunInBackground(script.id)
+                    }) {
+                        Text(text = "Запустить в фоне")
+                    }
+                }
+            }
+            // Transparent clickable background for the card content area (above buttons)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(120.dp) // Cover the content area above buttons
+                    .background(Color.Transparent)
+                    .clickable { onScriptClick(script) }
+                    .padding(16.dp)
+            )
+        }
+    }
+
+    @Composable
+    fun ScriptListScreenContent(
+        scripts: List<ScriptDefinition>,
+        onScriptSelected: (ScriptDefinition) -> Unit,
+        onDemoRun: (ScriptDefinition) -> Unit,
+        onRunInBackground: (String) -> Unit,
+        onEdit: (ScriptDefinition) -> Unit,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            for (script in scripts) {
+                ScriptCard(
+                    script = script,
+                    onScriptClick = { script ->
+                        onScriptSelected(script)
+                    },
+                    onRun = { script ->
+                        onDemoRun(script)
+                    },
+                    onRunInBackground = { scriptId ->
+                        runScriptInBackground(scriptId)
+                    },
+                    onEdit = { script ->
+                        onEdit(script)
+                    },
+                )
+            }
+        }
+    }
+
+    @Composable
+    fun DeleteConfirmationDialog(
+        script: ScriptDefinition?,
+        onConfirm: () -> Unit,
+        onCancel: () -> Unit,
+    ) {
+        if (script == null) return
+        Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp)
+                    .background(CardBackground)
+                    .clip(RoundedCornerShape(12.dp)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                BasicText(text = "Удалить сценарий?", style = TextStyle(fontSize = 18.sp, color = OnSurface))
+                Spacer(modifier = Modifier.height(8.dp))
+                BasicText(text = "${script.name}", style = TextStyle(fontSize = 16.sp, color = OnSurfaceVariant))
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Button(onClick = {
+                        onConfirm()
+                    }) {
+                        Text(text = "Удалить")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = {
+                        onCancel()
+                    }) {
+                        Text(text = "Отмена")
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun ScriptDetailScreen(
+        script: ScriptDefinition,
+        onRun: () -> Unit,
+        onRunInBackground: (String) -> Unit,
+        onEdit: () -> Unit,
+        onCancel: () -> Unit,
+        isRunning: Boolean,
+        currentStatus: ScriptStatus?,
+        executionHistory: List<ScriptRepository.ExecutionRecord>,
+        backgroundWorkState: WorkInfo?,
+        onBack: () -> Unit,
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            BasicText(text = script.name, style = TextStyle(fontSize = 24.sp, color = OnSurface))
+            Spacer(modifier = Modifier.height(8.dp))
+            BasicText(text = "ID: ${script.id}", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+            BasicText(text = "Количество шагов: ${script.steps.size}", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+            Spacer(modifier = Modifier.height(24.dp))
+            BasicText(text = "JSON сценария:", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+            BasicText(text = ScriptJsonParser.serialize(script), style = TextStyle(fontSize = 12.sp, color = OnSurfaceVariant), modifier = Modifier.fillMaxWidth().height(300.dp).background(Color(0xFFF0F0F0)).padding(8.dp))
+            Spacer(modifier = Modifier.height(24.dp))
+            BasicText(text = "Шаги сценария:", style = TextStyle(fontSize = 16.sp, color = OnSurfaceVariant))
+            LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                items(script.steps) { step ->
+                    BasicText(text = renderStep(step), style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+            BasicText(text = "История выполнения (${executionHistory.size}):", style = TextStyle(fontSize = 16.sp, color = OnSurfaceVariant))
+            Column(
+                modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState())
+            ) {
+                executionHistory.forEach { record ->
+                    val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
+                        .format(java.util.Date(record.startedAt))
+                    val statusText = when (record.status) {
+                        ScriptStatus.COMPLETED -> "COMPLETED"
+                        ScriptStatus.FAILED -> "FAILED"
+                        ScriptStatus.CANCELLED -> "CANCELLED"
+                        ScriptStatus.RUNNING -> "RUNNING"
+                        ScriptStatus.QUEUED -> "QUEUED"
+                        ScriptStatus.WAITING_CONFIRMATION -> "WAITING"
+                    }
+                    val stepsInfo = if (record.stepsCompleted > 0) " [${record.stepsCompleted} шагов]" else ""
+                    val errorInfo = if (record.errorMessage != null) " — ${record.errorMessage}" else ""
+                    Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)) {
+                        BasicText(text = "[$time] $statusText$stepsInfo$errorInfo", style = TextStyle(fontSize = 12.sp, color = OnSurfaceVariant))
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                }
+                if (executionHistory.isEmpty()) {
+                    BasicText(text = "Запусков ещё не было.", style = TextStyle(fontSize = 12.sp, color = OnSurfaceVariant))
+                }
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Button(onClick = onEdit) {
+                    Text(text = "Редактировать")
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(onClick = onRun) {
+                    Text(text = "Запуск")
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(onClick = { onRunInBackground(script.id) }) {
+                    Text(text = "Запустить в фоне")
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun ScriptListScreen(
+        scripts: List<ScriptDefinition>,
+        onScriptSelected: (ScriptDefinition) -> Unit,
+        onDemoRun: (ScriptDefinition) -> Unit,
+        onRunInBackground: (String) -> Unit,
+        onEdit: (ScriptDefinition) -> Unit,
+    ) {
+        var inputText by remember { mutableStateOf("") }
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            BasicText(text = "AI Automation Hub", style = TextStyle(fontSize = 24.sp, color = OnSurface))
+            Spacer(modifier = Modifier.height(24.dp))
+            BasicText(text = "Детерминированное выполнение сценариев без ИИ и сервера", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+            Spacer(modifier = Modifier.height(24.dp))
+            BasicText(text = "Сохранённые сценарии", style = TextStyle(fontSize = 18.sp, color = PrimaryColor))
+            BasicTextField(
+                value = inputText,
+                onValueChange = { inputText = it },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Column(modifier = Modifier.fillMaxWidth()) {
+                ScriptListScreenContent(
+                    scripts = scripts.filter { script ->
+                        inputText.isEmpty() || script.name.lowercase().contains(inputText.lowercase())
+                    },
+                    onScriptSelected = { script ->
+                        selectedScript = script
+                        selectedScriptId = script.id
+                        val (hist, lines) = loadExecutionHistory(repository, script.id)
+                        executionHistory = hist
+                        executionLog = lines
+                        screen = Screen.Detail
+                    },
+                    onDemoRun = { script ->
+                        selectedScript = script
+                        selectedScriptId = script.id
+                        val (hist, lines) = loadExecutionHistory(repository, script.id)
+                        executionHistory = hist
+                        executionLog = lines
+                        screen = Screen.Detail
+                        runCurrentScript()
+                    },
+                    onRunInBackground = { scriptId ->
+                        runScriptInBackground(scriptId)
+                    },
+                    onEdit = { script ->
+                        selectedScript = script
+                        selectedScriptId = script.id
+                        editorScript = script
+                        editorScriptName = script.name
+                        showEditor = true
+                        screen = Screen.Editor
+                    },
+                )
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(onClick = { editorScript = null; showEditor = true; screen = Screen.Editor }) {
+                    Text(text = "Новый сценарий", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Button(onClick = { screen = Screen.Schedules }) {
+                    Text(text = "Расписания")
+                }
+                Button(onClick = { showTemplatePicker = true }) {
+                    Text(text = "Шаблоны")
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun ScheduleEditorDialog(
+        initialSchedule: ScriptSchedule?,
+        availableScripts: List<ScriptDefinition>,
+        onSave: (ScriptSchedule) -> Unit,
+        onCancel: () -> Unit,
+    ) {
+        var schedule by remember {
+            mutableStateOf(
+                initialSchedule ?: ScriptSchedule(
+                    id = java.util.UUID.randomUUID().toString(),
+                    scriptId = availableScripts.firstOrNull()?.id ?: "",
+                    triggerType = ScheduleTriggerType.INTERVAL,
+                    intervalMs = MIN_INTERVAL_MS,
+                    triggerTime = null,
+                    enabled = true,
+                    createdAt = System.currentTimeMillis(),
+                    updatedAt = System.currentTimeMillis()
+                )
+            )
+        }
+        var intervalText by remember { mutableStateOf(schedule.intervalMs?.let { (it / 60000).toString() } ?: "") }
+        var triggerTimeText by remember { mutableStateOf(schedule.triggerTime ?: "") }
+        var enabled by remember { mutableStateOf(schedule.enabled) }
+        var validationError by remember { mutableStateOf<String?>(null) }
+
+        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            BasicText(text = if (initialSchedule == null) "Новое расписание" else "Редактирование расписания", style = TextStyle(fontSize = 24.sp, color = OnSurface))
+            Spacer(modifier = Modifier.height(8.dp))
+            BasicText(text = "Сценарий:", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+            var selectedScriptId by remember { mutableStateOf(schedule.scriptId) }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                availableScripts.forEach { script ->
+                    Row(modifier = Modifier.clickable { selectedScriptId = script.id }) {
+                        RadioButton(
+                            selected = selectedScriptId == script.id,
+                            onClick = { selectedScriptId = script.id }
+                        )
+                        Text(text = script.name, style = TextStyle(fontSize = 14.sp, color = OnSurface))
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            BasicText(text = "Тип триггера:", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+            var triggerType by remember { mutableStateOf(schedule.triggerType) }
+            Row(modifier = Modifier.fillMaxWidth()) {
+                RadioButton(
+                    selected = triggerType == ScheduleTriggerType.INTERVAL,
+                    onClick = { triggerType = ScheduleTriggerType.INTERVAL }
+                )
+                Text(text = "Интервал", style = TextStyle(fontSize = 14.sp, color = OnSurface))
+                Spacer(modifier = Modifier.width(16.dp))
+                RadioButton(
+                    selected = triggerType == ScheduleTriggerType.DAILY,
+                    onClick = { triggerType = ScheduleTriggerType.DAILY }
+                )
+                Text(text = "Ежедневно", style = TextStyle(fontSize = 14.sp, color = OnSurface))
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            if (triggerType == ScheduleTriggerType.INTERVAL) {
+                BasicText(text = "Интервал (минуты, минимум 15):", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+                BasicTextField(
+                    value = intervalText,
+                    onValueChange = { intervalText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                BasicText(text = "Время (ЧЧ:ММ):", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+                BasicTextField(
+                    value = triggerTimeText,
+                    onValueChange = { triggerTimeText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            var enabledCheckbox by remember { mutableStateOf(schedule.enabled) }
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Checkbox(
+                    checked = enabledCheckbox,
+                    onCheckedChange = { enabledCheckbox = it }
+                )
+                Text(text = "Включено", style = TextStyle(fontSize = 14.sp, color = OnSurface))
+            }
+            validationError?.let { error ->
+                BasicText(text = error, style = TextStyle(fontSize = 12.sp, color = ErrorColor))
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { onCancel() }) {
+                    Text(text = "Отмена")
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(onClick = {
+                    validationError = null
+                    try {
+                        val scriptId = selectedScriptId
+                        val intervalMs = if (triggerType == ScheduleTriggerType.INTERVAL) {
+                            intervalText.toLongOrNull()?.let { it * 60000 }
+                        } else null
+                        val triggerTime = if (triggerType == ScheduleTriggerType.DAILY) {
+                            triggerTimeText
+                        } else null
+                        val newSchedule = ScriptSchedule(
+                            id = schedule.id,
+                            scriptId = scriptId,
+                            triggerType = triggerType,
+                            intervalMs = intervalMs,
+                            triggerTime = triggerTime,
+                            enabled = enabledCheckbox,
+                            createdAt = schedule.createdAt,
+                            updatedAt = System.currentTimeMillis()
+                        )
+                        ScriptSchedule.validate(newSchedule)
+                        onSave(newSchedule)
+                        showScheduleEditor = false
+                    } catch (e: Exception) {
+                        validationError = e.message ?: "Некорректные данные"
+                    }
+                }) {
+                    Text(text = "Сохранить")
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun ScheduleDeleteConfirmationDialog(
+        schedule: ScriptSchedule?,
+        onConfirm: () -> Unit,
+        onCancel: () -> Unit,
+    ) {
+        if (schedule == null) return
+        Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp)
+                    .background(CardBackground)
+                    .clip(RoundedCornerShape(12.dp)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                BasicText(text = "Удалить расписание?", style = TextStyle(fontSize = 18.sp, color = OnSurface))
+                Spacer(modifier = Modifier.height(8.dp))
+                BasicText(text = "Расписание для сценария: ${schedule.scriptId}", style = TextStyle(fontSize = 16.sp, color = OnSurfaceVariant))
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Button(onClick = {
+                        onConfirm()
+                    }) {
+                        Text(text = "Удалить")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = {
+                        onCancel()
+                    }) {
+                        Text(text = "Отмена")
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun ScheduleListScreen(
+        onScriptSelected: (ScriptDefinition) -> Unit,
+        onBack: () -> Unit,
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            BasicText(text = "Расписания", style = TextStyle(fontSize = 24.sp, color = OnSurface))
+            Spacer(modifier = Modifier.height(8.dp))
+            BasicText(text = "Настройте автоматический запуск сценариев по расписанию", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+            Spacer(modifier = Modifier.height(24.dp))
+            if (schedules.isEmpty()) {
+                BasicText(text = "Расписаний пока нет.", style = TextStyle(fontSize = 16.sp, color = OnSurfaceVariant))
+            } else {
+                BasicText(text = "Ваши расписания:", style = TextStyle(fontSize = 16.sp, color = OnSurfaceVariant))
+                Spacer(modifier = Modifier.height(8.dp))
+                LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                    items(schedules) { schedule ->
+                        val script = repository.getScript(schedule.scriptId)
+                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                Text(text = script?.name ?: schedule.scriptId, style = TextStyle(fontSize = 16.sp, color = OnSurface))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                if (schedule.enabled) {
+                                    BasicText(text = "● Активно", style = TextStyle(fontSize = 12.sp, color = Color(0xFF4CAF50)))
+                                } else {
+                                    BasicText(text = "● Отключено", style = TextStyle(fontSize = 12.sp, color = Color(0xFF9E9E9E)))
+                                }
+                            }
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                when (schedule.triggerType) {
+                                    ScheduleTriggerType.INTERVAL -> {
+                                        Text(text = "Интервал: ${schedule.intervalMs?.let { it / 60000 }} мин", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+                                    }
+                                    ScheduleTriggerType.DAILY -> {
+                                        Text(text = "Ежедневно в ${schedule.triggerTime}", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(16.dp))
+                                Text(text = "ID: ${schedule.id}", style = TextStyle(fontSize = 12.sp, color = OnSurfaceVariant))
+                            }
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                Button(onClick = {
+                                    scheduleToEdit = schedule
+                                    showScheduleEditor = true
+                                }) {
+                                    Text(text = "Редактировать")
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Button(onClick = {
+                                    setScheduleEnabled(schedule.id, !schedule.enabled, scheduleRepository, schedules, workManager, MIN_INTERVAL_MS, repository)
+                                }) {
+                                    Text(text = if (schedule.enabled) "Отключить" else "Включить")
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Button(onClick = {
+                                    scheduleToDelete = schedule
+                                    showScheduleDeleteConfirmation = true
+                                }) {
+                                    Text(text = "Удалить")
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE0E0E0)))
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Button(onClick = {
+                    val scripts = repository.listScripts()
+                    if (scripts.isEmpty()) {
+                        // Показываем сообщение, что нужно создать сценарий сначала
+                    } else {
+                        showScheduleEditor = true
+                    }
+                }) {
+                    Text(text = "Создать расписание")
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(onClick = onBack) {
+                    Text(text = "Назад")
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun TemplatePickerDialog(
+        onSelect: (com.minis.aiautomationhub.template.ScenarioTemplate) -> Unit,
+        onCancel: () -> Unit,
+    ) {
+        val templates = com.minis.aiautomationhub.template.BuiltinTemplates.all
+        // LazyColumn as the root scrollable container - no parent verticalScroll
+        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            BasicText(text = "Шаблоны сценариев", style = TextStyle(fontSize = 24.sp, color = OnSurface))
+            Spacer(modifier = Modifier.height(8.dp))
+            BasicText(text = "Выберите шаблон, чтобы создать из него новый сценарий", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+            Spacer(modifier = Modifier.height(16.dp))
+            if (templates.isEmpty()) {
+                BasicText(text = "Каталог шаблонов пока пуст.", style = TextStyle(fontSize = 16.sp, color = OnSurfaceVariant))
+            } else {
+                // LazyColumn as the root scrollable container - no parent verticalScroll
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().weight(1f),
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(templates) { t ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(t) }
+                                .padding(16.dp)
+                                .background(CardBackground, RoundedCornerShape(12.dp))
+                        ) {
+                            Text(text = t.name, style = TextStyle(fontSize = 18.sp, color = PrimaryColor))
+                            Spacer(modifier = Modifier.height(4.dp))
+                            BasicText(text = t.description, style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+                            Spacer(modifier = Modifier.height(4.dp))
+                            BasicText(text = "Назначение: ${t.purpose}", style = TextStyle(fontSize = 12.sp, color = OnSurfaceVariant))
+                            BasicText(text = "Пример: ${t.example}", style = TextStyle(fontSize = 12.sp, color = OnSurfaceVariant))
+                            BasicText(text = "Параметры: ${t.parameters.joinToString { it.name + " (" + it.type + ")" }}", style = TextStyle(fontSize = 12.sp, color = OnSurfaceVariant))
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(onClick = onCancel) { Text(text = "Отмена") }
+        }
+    }
+
+    @Composable
+    fun TemplateFormDialog(
+        template: com.minis.aiautomationhub.template.ScenarioTemplate,
+        onSave: (ScriptDefinition) -> Unit,
+        onCancel: () -> Unit,
+    ) {
+        var nameText by remember { mutableStateOf(template.name) }
+        // Use individual mutableStateOf for each parameter to ensure proper recomposition
+        val paramValues = remember { mutableStateOf(mutableMapOf<String, String>()) }
+        var preview by remember { mutableStateOf<String?>(null) }
+        var error by remember { mutableStateOf<String?>(null) }
+
+        Column(modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())) {
+            BasicText(
+                text = "Новый сценарий из шаблона: ${template.name}",
+                style = TextStyle(fontSize = 20.sp, color = OnSurface),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            BasicText(text = template.description, style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+            Spacer(modifier = Modifier.height(12.dp))
+            BasicText(text = "Название сценария:", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+            BasicTextField(value = nameText, onValueChange = { nameText = it }, modifier = Modifier.fillMaxWidth())
+            Spacer(modifier = Modifier.height(12.dp))
+            template.parameters.forEach { p ->
+                BasicText(text = "${p.name} (${p.type}${if (p.required) ", обязателен" else ""}) — ${p.description}", style = TextStyle(fontSize = 13.sp, color = OnSurfaceVariant))
+                // Use individual mutableStateOf for each parameter to ensure proper recomposition
+                val paramValue by remember { mutableStateOf<String>("") }
+                BasicTextField(
+                    value = paramValue,
+                    onValueChange = { newValue ->
+                        // Update the shared map AND the individual state
+                        paramValues.value = paramValues.value.toMutableMap().also { it[p.name] = newValue }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                // Keep the shared map in sync for validation
+                LaunchedEffect(paramValue) {
+                    paramValues.value = paramValues.value.toMutableMap().also { it[p.name] = paramValue }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+            }
+            error?.let { BasicText(text = it, style = TextStyle(fontSize = 13.sp, color = ErrorColor)) }
+            Spacer(modifier = Modifier.height(8.dp))
+            preview?.let {
+                BasicText(text = "Предпросмотр JSON:", style = TextStyle(fontSize = 13.sp, color = OnSurfaceVariant))
+                BasicText(text = it, style = TextStyle(fontSize = 11.sp, color = OnSurfaceVariant), modifier = Modifier.fillMaxWidth().background(Color(0xFFF0F0F0)).padding(8.dp))
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onCancel) { Text(text = "Отмена") }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(onClick = {
+                    error = null
+                    preview = null
+                    try {
+                        val params = com.minis.aiautomationhub.template.TemplateRenderer.validateParameters(template, paramValues.value.toMap())
+                        preview = com.minis.aiautomationhub.template.TemplateRenderer.previewJson(template, params, nameText)
+                    } catch (e: Exception) {
+                        error = e.message
+                    }
+                }) { Text(text = "Предпросмотр") }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(onClick = {
+                    error = null
+                    try {
+                        val params = com.minis.aiautomationhub.template.TemplateRenderer.validateParameters(template, paramValues.value.toMap())
+                        val def = com.minis.aiautomationhub.template.TemplateRenderer.render(template, params, nameText)
+                        onSave(def)
+                    } catch (e: Exception) {
+                        error = e.message
+                    }
+                }) { Text(text = "Сохранить") }
+            }
+        }
+    }
+
+    when (screen) {
+        Screen.List -> ScriptListScreen(
+            scripts = scripts,
+            onScriptSelected = { script ->
+                selectedScript = script
+                selectedScriptId = script.id
+                val (hist, lines) = loadExecutionHistory(repository, script.id)
+                executionHistory = hist
+                executionLog = lines
+                screen = Screen.Detail
+            },
+            onDemoRun = { script ->
+                selectedScript = script
+                selectedScriptId = script.id
+                val (hist, lines) = loadExecutionHistory(repository, script.id)
+                executionHistory = hist
+                executionLog = lines
+                screen = Screen.Detail
+                runCurrentScript()
+            },
+            onRunInBackground = { scriptId ->
+                runScriptInBackground(scriptId)
+            },
+            onEdit = { script ->
+                selectedScript = script
+                selectedScriptId = script.id
+                editorScript = script
+                editorScriptName = script.name
+                showEditor = true
+                screen = Screen.Editor
+            },
+        )
+        Screen.Detail -> ScriptDetailScreen(
+            script = selectedScript ?: firstDemoScript(),
+            onRun = {
+                runCurrentScript()
+            },
+            onRunInBackground = { scriptId ->
+                runScriptInBackground(scriptId)
+            },
+            onEdit = {
+                editorScript = selectedScript
+                editorScriptName = selectedScript?.name ?: ""
+                showEditor = true
+                screen = Screen.Editor
+            },
+            onCancel = {
+                cancelCurrentScript()
+            },
+            isRunning = isRunning,
+            currentStatus = currentStatus,
+            executionHistory = executionHistory,
+            backgroundWorkState = selectedScriptId?.let { workInfoStates[it] },
+            onBack = {
+                runJob?.cancel()
+                activeEngine?.cancel()
+                screen = Screen.List
+            },
+        )
+        Screen.Editor -> ScriptEditorScreen(
+            initialScript = editorScript,
+            onSave = ::saveNewScript,
+            onCancel = {
+                runJob?.cancel()
+                activeEngine?.cancel()
+                screen = Screen.List
+                showEditor = false
+                editorScript = null
+            },
+        )
+        Screen.Schedules -> ScheduleListScreen(
+            onScriptSelected = { script ->
+                selectedScript = script
+                selectedScriptId = script.id
+                val (hist, lines) = loadExecutionHistory(repository, script.id)
+                executionHistory = hist
+                executionLog = lines
+                screen = Screen.Detail
+            },
+            onBack = {
+                screen = Screen.List
+            },
+        )
+        else -> {}
+    }
+
+    if (showDeleteConfirmation) {
+        DeleteConfirmationDialog(
+            script = scriptToDelete,
+            onConfirm = {
+                scriptToDelete?.let { deleteScript(it) }
+                showDeleteConfirmation = false
+                scriptToDelete = null
+            },
+            onCancel = {
+                showDeleteConfirmation = false
+                scriptToDelete = null
+            },
+        )
+    }
+
+    if (showScheduleEditor) {
+        ScheduleEditorDialog(
+            initialSchedule = scheduleToEdit,
+            availableScripts = scripts,
+            onSave = { schedule ->
+                createSchedule(schedule, scheduleRepository, schedules, workManager, MIN_INTERVAL_MS, repository)
+                showScheduleEditor = false
+                scheduleToEdit = null
+            },
+            onCancel = {
+                showScheduleEditor = false
+                scheduleToEdit = null
+            },
+        )
+    }
+
+    if (showScheduleDeleteConfirmation) {
+        ScheduleDeleteConfirmationDialog(
+            schedule = scheduleToDelete,
+            onConfirm = {
+                scheduleToDelete?.let { deleteSchedule(it, scheduleRepository, schedules, workManager) }
+                showScheduleDeleteConfirmation = false
+                scheduleToDelete = null
+            },
+            onCancel = {
+                showScheduleDeleteConfirmation = false
+                scheduleToDelete = null
+            },
+        )
+    }
+
+    if (showTemplatePicker) {
+        TemplatePickerDialog(
+            onSelect = { t ->
+                selectedTemplate = t
+                showTemplatePicker = false
+                showTemplateForm = true
+            },
+            onCancel = { showTemplatePicker = false },
+        )
+    }
+
+    if (showTemplateForm && selectedTemplate != null) {
+        TemplateFormDialog(
+            template = selectedTemplate!!,
+            onSave = { def ->
+                // Сохраняем через существующий репозиторий; новый id уже сгенерирован рендером
+                if (repository.saveScript(def)) {
+                    scripts.removeAll { it.id == def.id }
+                    scripts.add(def)
+                    selectedScript = def
+                    selectedScriptId = def.id
+                    val (hist, lines) = loadExecutionHistory(repository, def.id)
+                    executionHistory = hist
+                    executionLog = lines
+                    screen = Screen.Detail
+                }
+                showTemplateForm = false
+                selectedTemplate = null
+            },
+            onCancel = {
+                // Отмена без сохранения — существующие сценарии не тронуты
+                showTemplateForm = false
+                selectedTemplate = null
+            },
+        )
+    }
+}
+/** Создаёт канал уведомлений (Android 8.0+ требует канал для любого уведомления). */
+fun createNotificationChannel(
+    context: Context,
+    channelId: String,
+    channelName: String,
+    importance: Int
+) {
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+        val channel = android.app.NotificationChannel(channelId, channelName, importance)
+        channel.description = "Уведомления о выполнении сценариев AI Automation Hub"
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        notificationManager.createNotificationChannel(channel)
+    }
+}
+
+/** Показывает уведомление о результате выполнения сценария. */
+fun showExecutionNotification(
+    context: Context,
+    scriptName: String,
+    status: ScriptStatus,
+    errorMessage: String?
+) {
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+        if (ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+    }
+    val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+    val title = when (status) {
+        ScriptStatus.COMPLETED -> "Сценарий выполнен: $scriptName"
+        ScriptStatus.FAILED -> "Ошибка сценария: $scriptName"
+        ScriptStatus.CANCELLED -> "Сценарий отменён: $scriptName"
+        else -> "Сценарий: $scriptName"
+    }
+    val text = when {
+        errorMessage != null -> errorMessage
+        status == ScriptStatus.COMPLETED -> "Успешно завершён"
+        else -> ""
+    }
+    val builder = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
+        .setSmallIcon(android.R.drawable.ic_dialog_info)
+        .setContentTitle(title)
+        .setContentText(text)
+        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        .setAutoCancel(true)
+        .setWhen(System.currentTimeMillis())
+    notificationManager.notify(scriptName.hashCode(), builder.build())
+}
+
+/** Восстанавливает все включённые расписания в WorkManager при старте приложения. */
+fun restoreSchedules(
+    schedules: MutableList<ScriptSchedule>,
+    scheduleRepository: ScriptSchedulerRepository,
+    scriptRepository: ScriptRepository,
+    workManager: WorkManager
+) {
+    val enabledSchedules = schedules.filter { it.enabled }
+    for (schedule in enabledSchedules) {
+        enqueueScheduleWork(schedule, scriptRepository, workManager, MIN_INTERVAL_MS)
+    }
+}
+
+/** Ставит задачу расписания в WorkManager (PeriodicWorkRequest). */
+fun enqueueScheduleWork(
+    schedule: ScriptSchedule,
+    scriptRepository: ScriptRepository,
+    workManager: WorkManager,
+    minIntervalMs: Long
+) {
+    val script = scriptRepository.getScript(schedule.scriptId)
+    if (script == null) return
+
+    val ownerId = UUID.randomUUID().toString()
+    val inputData = Data.Builder()
+        .putString(ScriptRunnerWorker.KEY_SCRIPT_ID, schedule.scriptId)
+        .putString(ScriptRunnerWorker.KEY_OWNER_ID, ownerId)
+        .build()
+
+    val request = when (schedule.triggerType) {
+        ScheduleTriggerType.INTERVAL -> {
+            val intervalMs = schedule.intervalMs ?: minIntervalMs
+            PeriodicWorkRequest.Builder(
+                ScriptRunnerWorker::class.java,
+                intervalMs,
+                JavaTimeUnit.MILLISECONDS
+            )
+                .setInputData(inputData)
+                .build()
+        }
+        ScheduleTriggerType.DAILY -> {
+            val triggerTime = schedule.triggerTime ?: "00:00"
+            val initialDelayMs = calculateInitialDelayMs(triggerTime)
+            PeriodicWorkRequest.Builder(
+                ScriptRunnerWorker::class.java,
+                24L,
+                JavaTimeUnit.HOURS
+            )
+                .setInitialDelay(initialDelayMs, JavaTimeUnit.MILLISECONDS)
+                .setInputData(inputData)
+                .build()
+        }
+        else -> return
+    }
+
+    workManager.enqueueUniquePeriodicWork(
+        uniqueScheduleWorkName(schedule.id),
+        ExistingPeriodicWorkPolicy.REPLACE,
+        request
+    )
+}
+
+/** Вычисляет задержку до следующего времени triggerTime в мс. */
+fun calculateInitialDelayMs(triggerTime: String): Long {
+    val parts = triggerTime.split(":")
+    val hour = parts[0].toInt()
+    val minute = parts[1].toInt()
+    val now = java.util.Calendar.getInstance()
+    val target = java.util.Calendar.getInstance()
+    target.set(java.util.Calendar.HOUR_OF_DAY, hour)
+    target.set(java.util.Calendar.MINUTE, minute)
+    target.set(java.util.Calendar.SECOND, 0)
+    target.set(java.util.Calendar.MILLISECOND, 0)
+    if (target.timeInMillis <= now.timeInMillis) {
+        target.add(java.util.Calendar.DAY_OF_YEAR, 1)
+    }
+    return target.timeInMillis - now.timeInMillis
+}
+
+/** Отменяет задачу расписания в WorkManager. */
+fun cancelScheduleWork(scheduleId: String, workManager: WorkManager) {
+    workManager.cancelUniqueWork(uniqueScheduleWorkName(scheduleId))
+}
+
+/** Загружает расписания из репозитория. */
+fun loadSchedules(schedules: MutableList<ScriptSchedule>, scheduleRepository: ScriptSchedulerRepository) {
+    val loaded = scheduleRepository.listSchedules()
+    schedules.clear()
+    schedules.addAll(loaded)
+}
+
+/** Создаёт расписание и ставит задачу в WorkManager. */
+fun createSchedule(
+    schedule: ScriptSchedule,
+    scheduleRepository: ScriptSchedulerRepository,
+    schedules: MutableList<ScriptSchedule>,
+    workManager: WorkManager,
+    minIntervalMs: Long,
+    scriptRepository: ScriptRepository
+) {
+    val id = scheduleRepository.createSchedule(schedule)
+    if (id != null && schedule.enabled) {
+        val saved = scheduleRepository.getSchedule(id)
+        if (saved != null) {
+            schedules.add(saved)
+            enqueueScheduleWork(saved, scriptRepository, workManager, minIntervalMs)
+        }
+    }
+}
+
+/** Обновляет расписание и пересоздаёт задачу в WorkManager. */
+fun updateSchedule(
+    schedule: ScriptSchedule,
+    scheduleRepository: ScriptSchedulerRepository,
+    schedules: MutableList<ScriptSchedule>,
+    workManager: WorkManager,
+    minIntervalMs: Long,
+    scriptRepository: ScriptRepository
+) {
+    val success = scheduleRepository.updateSchedule(schedule)
+    if (success) {
+        cancelScheduleWork(schedule.id, workManager)
+        if (schedule.enabled) {
+            val saved = scheduleRepository.getSchedule(schedule.id)
+            if (saved != null) {
+                enqueueScheduleWork(saved, scriptRepository, workManager, minIntervalMs)
+            }
+        }
+        val index = schedules.indexOfFirst { it.id == schedule.id }
+        if (index >= 0) {
+            schedules[index] = scheduleRepository.getSchedule(schedule.id) ?: schedule
+        }
+    }
+}
+
+/** Включает/выключает расписание и соответствующую задачу WorkManager. */
+fun setScheduleEnabled(
+    id: String,
+    enabled: Boolean,
+    scheduleRepository: ScriptSchedulerRepository,
+    schedules: MutableList<ScriptSchedule>,
+    workManager: WorkManager,
+    minIntervalMs: Long,
+    scriptRepository: ScriptRepository
+) {
+    val schedule = scheduleRepository.getSchedule(id)
+    if (schedule == null) return
+    val updated = schedule.copy(enabled = enabled, updatedAt = System.currentTimeMillis())
+    val success = scheduleRepository.setEnabled(id, enabled, updated.updatedAt)
+    if (success) {
+        if (enabled) {
+            enqueueScheduleWork(updated, scriptRepository, workManager, minIntervalMs)
+        } else {
+            cancelScheduleWork(id, workManager)
+        }
+        val index = schedules.indexOfFirst { it.id == id }
+        if (index >= 0) {
+            schedules[index] = scheduleRepository.getSchedule(id) ?: updated
+        }
+    }
+}
+
+/** Удаляет расписание и отменяет задачу WorkManager. */
+fun deleteSchedule(
+    schedule: ScriptSchedule,
+    scheduleRepository: ScriptSchedulerRepository,
+    schedules: MutableList<ScriptSchedule>,
+    workManager: WorkManager
+) {
+    cancelScheduleWork(schedule.id, workManager)
+    scheduleRepository.deleteSchedule(schedule.id)
+    schedules.removeAll { it.id == schedule.id }
+}
+
+/** Удаляет все расписания для сценария. */
+fun deleteSchedulesForScript(
+    scriptId: String,
+    scheduleRepository: ScriptSchedulerRepository,
+    schedules: MutableList<ScriptSchedule>,
+    workManager: WorkManager
+) {
+    val schedulesForScript = schedules.filter { it.scriptId == scriptId }
+    for (schedule in schedulesForScript) {
+        cancelScheduleWork(schedule.id, workManager)
+    }
+    scheduleRepository.deleteSchedulesForScript(scriptId)
+    schedules.removeAll { it.scriptId == scriptId }
+}
+
+/** Возвращает расписания для конкретного сценария. */
+fun getSchedulesForScript(scriptId: String, schedules: MutableList<ScriptSchedule>): List<ScriptSchedule> {
+    return schedules.filter { it.scriptId == scriptId }
+}

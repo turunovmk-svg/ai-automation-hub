@@ -1,0 +1,239 @@
+package com.minis.aiautomationhub.script
+
+import android.content.Context
+import android.util.Log
+import androidx.work.CoroutineWorker
+import androidx.work.Data
+import androidx.work.WorkerParameters
+import com.minis.aiautomationhub.android.AndroidScriptHost
+import com.minis.aiautomationhub.android.AndroidSecretStore
+import com.minis.aiautomationhub.script.LOCK_HEARTBEAT_INTERVAL_MS
+import com.minis.aiautomationhub.script.LOCK_TTL_MS
+import java.util.UUID
+
+/**
+ * Локальный детерминированный исполнитель JSON-сценариев на базе WorkManager.
+ *
+ * Входные данные:
+ *   - "scriptId" (String) — идентификатор сценария для выполнения.
+ *   - "ownerId" (String) — уникальный идентификатор владельца запуска (для блокировки),
+ *     передаётся UI при постановке задачи в WorkManager.
+ *
+ * Результат:
+ *   - Result.success() — сценарий выполнен успешно И запись в истории сохранена.
+ *   - Result.failure() — сценарий не найден, невалиден, содержит неподдерживаемые
+ *     шаги (user-confirmation, launch-app), выполнение завершилось ошибкой,
+ *     либо выполнение успешно, но запись в историю сохранить не удалось,
+ *     либо блокировка выполнения не получена/потеряна (сценарий уже запущен),
+ *     либо не передан ownerId.
+ *   - Result.retry() — не используется на этом этапе.
+ *
+ * Координация запусков:
+ *   Перед выполнением сценария Worker продлевает существующую блокировку
+ *   через ScriptRepository.renewScriptLock() с ownerId из входных данных.
+ *   Если блокировка не принадлежит этому ownerId или истекла, Worker
+ *   возвращает failure(SCRIPT_ALREADY_RUNNING) и не начинает выполнение.
+ *   Во время выполнения запускается heartbeat, который периодически продлевает
+ *   блокировку. Если продление не удалось (блокировка перехвачена или истекла),
+ *   выполнение останавливается при ближайшей безопасной точке.
+ *   Блокировка освобождается в finally после завершения, ошибки или отмены.
+ */
+class ScriptRunnerWorker internal constructor(
+    context: Context,
+    workerParams: WorkerParameters,
+    private val scriptRepository: ScriptRepository =
+        ScriptRepository.getInstance(context.applicationContext)
+) : CoroutineWorker(context, workerParams) {
+
+    constructor(context: Context, workerParams: WorkerParameters) : this(
+        context,
+        workerParams,
+        ScriptRepository.getInstance(context.applicationContext)
+    ) { }
+
+    override suspend fun doWork(): Result {
+        val scriptId = inputData.getString(KEY_SCRIPT_ID)
+        if (scriptId.isNullOrBlank()) {
+            return failure(REASON_MISSING_SCRIPT_ID)
+        }
+
+        val ownerId = inputData.getString(KEY_OWNER_ID)
+        if (ownerId.isNullOrBlank()) {
+            Log.w("ScriptRunnerWorker", "Owner ID is null or blank. ScriptId: $scriptId")
+            return failure(REASON_MISSING_OWNER_ID)
+        }
+
+        // Валидируем scénario и неподдерживаемые шаги ДО подтверждения владения,
+        // чтобы не удерживать блокировку без необходимости.
+        val script = scriptRepository.getScript(scriptId)
+            ?: return failure(REASON_SCRIPT_NOT_FOUND)
+
+        val unsupportedStep = script.steps.firstOrNull { step ->
+            when (step) {
+                is ScriptStep.UserConfirmation -> true
+                is ScriptStep.LaunchApp -> true
+                else -> false
+            }
+        }
+
+        if (unsupportedStep != null) {
+            return failure(REASON_UNSUPPORTED_STEP)
+        }
+
+        // Захватываем блокировку (перехватываем истёкшую, если процесс падал).
+        // НЕ используем renewScriptLock: он не может создать новую блокировку,
+        // только продлить существующую. После краша процесса истекает TTL,
+        // и Worker не смог бы запустить сценарий.
+        if (!scriptRepository.acquireScriptLock(scriptId, ownerId, LOCK_TTL_MS)) {
+            return failure(REASON_SCRIPT_ALREADY_RUNNING)
+        }
+
+        // Запускаем heartbeat для продления lease во время выполнения.
+        val heartbeat = LockHeartbeat(
+            renewLock = { scriptId, ownerId, ttlMs -> scriptRepository.renewScriptLock(scriptId, ownerId, ttlMs) },
+            scriptId = scriptId,
+            ownerId = ownerId,
+            ttlMs = LOCK_TTL_MS,
+            intervalMs = LOCK_HEARTBEAT_INTERVAL_MS,
+        )
+        heartbeat.start()
+
+        try {
+            // Проверяем владение перед началом выполнения шагов.
+            if (!scriptRepository.isScriptLockOwner(scriptId, ownerId)) {
+                return failure(REASON_SCRIPT_ALREADY_RUNNING)
+            }
+
+            val startedAt = System.currentTimeMillis()
+            val result = ScriptEngine(
+                stepExecutor = StepExecutor(
+                    ExecutionContext(),
+                    host = AndroidScriptHost(
+                        applicationContext,
+                        AndroidSecretStore(applicationContext)
+                    )
+                ),
+                lockCheck = { heartbeat.isValid },
+            ).runSync(script)
+            val finishedAt = System.currentTimeMillis()
+
+            // Сохраняем запись о выполнении в историю.
+            val historyPersisted = try {
+                scriptRepository.saveExecutionRecord(
+                    ScriptRepository.ExecutionRecord(
+                        id = startedAt,
+                        scriptId = script.id,
+                        startedAt = startedAt,
+                        finishedAt = finishedAt,
+                        status = result.status,
+                        stepsCompleted = result.completedStepIndex + 1,
+                        errorMessage = result.errorMessage
+                    )
+                )
+            } catch (e: Exception) {
+                false
+            }
+
+            if (!historyPersisted) {
+                return failure(REASON_HISTORY_NOT_PERSISTED)
+            }
+
+            return when (result.status) {
+                ScriptStatus.COMPLETED -> Result.success()
+                ScriptStatus.CANCELLED -> failure(REASON_CANCELLED)
+                ScriptStatus.FAILED -> failure(REASON_SCRIPT_FAILED)
+                else -> failure(REASON_SCRIPT_FAILED)
+            }
+        } finally {
+            heartbeat.stop()
+            // Освобождаем блокировку только своим ownerId.
+            scriptRepository.releaseScriptLock(scriptId, ownerId)
+        }
+    }
+
+    private fun failure(reason: String): Result =
+        Result.failure(Data.Builder().putString(KEY_FAILURE_REASON, reason).build())
+
+    companion object {
+        const val KEY_SCRIPT_ID = "scriptId"
+        const val KEY_OWNER_ID = "ownerId"
+        const val KEY_FAILURE_REASON = "failureReason"
+
+        const val REASON_MISSING_SCRIPT_ID = "MISSING_SCRIPT_ID"
+        const val REASON_MISSING_OWNER_ID = "MISSING_OWNER_ID"
+        const val REASON_SCRIPT_NOT_FOUND = "SCRIPT_NOT_FOUND"
+        const val REASON_UNSUPPORTED_STEP = "UNSUPPORTED_STEP"
+        const val REASON_SCRIPT_ALREADY_RUNNING = "SCRIPT_ALREADY_RUNNING"
+        const val REASON_SCRIPT_FAILED = "SCRIPT_FAILED"
+        const val REASON_CANCELLED = "CANCELLED"
+        const val REASON_HISTORY_NOT_PERSISTED = "HISTORY_NOT_PERSISTED"
+
+        /**
+         * Создаёт экземпляр Worker с переданным [ScriptRepository].
+         * Предназначен для внедрения тестового репозитория через пользовательскую WorkerFactory.
+         * В production коде используется конструктор по умолчанию с ScriptRepository.getInstance().
+         */
+        @JvmStatic
+        fun createWithRepository(
+            context: Context,
+            workerParams: WorkerParameters,
+            scriptRepository: ScriptRepository
+        ): ScriptRunnerWorker {
+            return ScriptRunnerWorker(context, workerParams, scriptRepository)
+        }
+    }
+}
+
+/**
+ * Периодически продлевает SQLite-lease блокировки сценария.
+ * Запускается в отдельном daemon-потоке, не блокирует главный поток Android.
+ * Если продление не удалось (блокировка перехвачена другим владельцем или истекла),
+ * isValid возвращает false и выполнение сценария должно остановиться.
+ */
+class LockHeartbeat(
+    private val renewLock: (scriptId: String, ownerId: String, ttlMs: Long) -> Boolean,
+    private val scriptId: String,
+    private val ownerId: String,
+    private val ttlMs: Long,
+    private val intervalMs: Long,
+) {
+    private val _isValid = java.util.concurrent.atomic.AtomicBoolean(true)
+    private var _thread: Thread? = null
+
+    val isValid: Boolean
+        get() = _isValid.get()
+
+    fun start() {
+        _isValid.set(true)
+        _thread = Thread {
+            var running = true
+            while (running && _isValid.get()) {
+                try {
+                    Thread.sleep(intervalMs)
+                } catch (e: InterruptedException) {
+                    _isValid.set(false)
+                    running = false
+                }
+                if (running && _isValid.get()) {
+                    // Продлеваем lease только если мы всё ещё владелец и блокировка не истекла.
+                    running = renewLock(scriptId, ownerId, ttlMs)
+                    if (!running) {
+                        _isValid.set(false)
+                    }
+                }
+            }
+        }
+        _thread?.let { t ->
+            t.name = "script-lock-heartbeat-$scriptId"
+            t.isDaemon = true
+            t.start()
+        }
+    }
+
+    fun stop() {
+        _isValid.set(false)
+        val t = _thread
+        t?.interrupt()
+        _thread = null
+    }
+}

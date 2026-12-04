@@ -1,0 +1,192 @@
+package com.minis.aiautomationhub.template
+
+import com.minis.aiautomationhub.script.ScriptStep
+import com.minis.aiautomationhub.script.ScriptValue
+import org.junit.Assert.*
+import org.junit.Test
+
+class TemplateRendererTest {
+
+    private val template = BuiltinTemplates.findById("variable-notification")!!
+
+    // 1. Корректная подстановка параметров с сохранением типов
+    @Test
+    fun renderPreservesTypes() {
+        val params = mapOf(
+            "varName" to ScriptValue.Str("count"),
+            "value" to ScriptValue.Num(5.0),
+            "title" to ScriptValue.Str("Готово"),
+            "message" to ScriptValue.Str("Счётчик = 5")
+        )
+        val def = TemplateRenderer.render(template, params, "Мой сценарий")
+        assertEquals("Мой сценарий", def.name)
+        assertTrue(def.id.startsWith("tpl-variable-notification-"))
+        assertEquals(2, def.steps.size)
+
+        val sv = def.steps[0] as ScriptStep.SetVariable
+        assertEquals("count", sv.key)
+        assertEquals(ScriptValue.Num(5.0), sv.value) // тип number сохранён
+
+        val notif = def.steps[1] as ScriptStep.Notification
+        assertEquals("Готово", notif.title)
+        assertEquals("Счётчик = 5", notif.message)
+    }
+
+    // 2. Новый ID — шаблон не изменяется
+    @Test
+    fun renderGeneratesNewIdAndDoesNotMutateTemplate() {
+        val params = mapOf(
+            "varName" to ScriptValue.Str("x"),
+            "value" to ScriptValue.Num(1.0),
+            "title" to ScriptValue.Str("t"),
+            "message" to ScriptValue.Str("m")
+        )
+        val originalSteps = template.steps.toList()
+        val d1 = TemplateRenderer.render(template, params, "A")
+        val d2 = TemplateRenderer.render(template, params, "B")
+        assertNotEquals(d1.id, d2.id)
+        assertEquals(originalSteps, template.steps) // шаблон не изменился
+        // плейсхолдеры в шаблоне остались нетронутыми
+        val sv = template.steps[0] as ScriptStep.SetVariable
+        assertEquals("{{varName}}", sv.key)
+    }
+
+    // 3. Экранирование специальных символов — строка подставляется как данные, не как JSON
+    @Test
+    fun specialCharactersAreEscapedAsData() {
+        val params = mapOf(
+            "varName" to ScriptValue.Str("v"),
+            "value" to ScriptValue.Num(0.0),
+            "title" to ScriptValue.Str("Кавычки \" и } скобка { и \\ бэкслэш"),
+            "message" to ScriptValue.Str("line1\nline2 {{notAParam}}")
+        )
+        val def = TemplateRenderer.render(template, params, "T")
+        val notif = def.steps[1] as ScriptStep.Notification
+        assertEquals("Кавычки \" и } скобка { и \\ бэкслэш", notif.title)
+        // неизвестный плейсхолдер остаётся как есть
+        assertEquals("line1\nline2 {{notAParam}}", notif.message)
+        // сериализация должна дать валидный JSON (без инъекции)
+        val json = com.minis.aiautomationhub.script.ScriptJsonParser.serialize(def)
+        val reparsed = com.minis.aiautomationhub.script.ScriptJsonParser.parse(json)
+        assertEquals(notif.title, (reparsed.steps[1] as ScriptStep.Notification).title)
+    }
+
+    // 4. Частичная подстановка в строке -> строка
+    @Test
+    fun partialPlaceholderBecomesString() {
+        val t = BuiltinTemplates.findById("conditional-check")!!
+        val params = mapOf(
+            "varName" to ScriptValue.Str("score"),
+            "threshold" to ScriptValue.Num(50.0)
+        )
+        val def = TemplateRenderer.render(t, params, "Check")
+        val cond = def.steps[1] as ScriptStep.Condition
+        // onTrue сообщение содержит встроенный плейсхолдер -> строка
+        val notifTrue = cond.onTrue[0] as ScriptStep.Notification
+        assertEquals("score >= 50.0", notifTrue.message)
+    }
+
+    // 5. Delay sentinel заменяется числовым параметром
+    @Test
+    fun delaySentinelReplacedByMsParam() {
+        val t = BuiltinTemplates.findById("delay")!!
+        val params = mapOf("ms" to ScriptValue.Num(5000.0))
+        val def = TemplateRenderer.render(t, params, "Wait")
+        val d = def.steps[0] as ScriptStep.Delay
+        assertEquals(5000L, d.ms)
+    }
+
+    // 6. Обязательный параметр не заполнен -> ошибка
+    @Test
+    fun missingRequiredParamThrows() {
+        try {
+            TemplateRenderer.validateParameters(template, mapOf("varName" to "x"))
+            fail("Expected IllegalArgumentException")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("value"))
+        }
+    }
+
+    // 7. Неверный тип числа -> ошибка
+    @Test
+    fun invalidNumberThrows() {
+        try {
+            TemplateRenderer.validateParameters(template, mapOf(
+                "varName" to "x", "value" to "abc",
+                "title" to "t", "message" to "m"
+            ))
+            fail("Expected IllegalArgumentException")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("числом"))
+        }
+    }
+
+    // 8. Неизвестный параметр -> ошибка (опечатка не молчит)
+    @Test
+    fun unknownParamThrows() {
+        try {
+            TemplateRenderer.validateParameters(template, mapOf(
+                "varName" to "x", "value" to "1",
+                "title" to "t", "message" to "m", "extra" to "z"
+            ))
+            fail("Expected IllegalArgumentException")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("Неизвестный параметр"))
+        }
+    }
+
+    // 9. Выход за границы числа -> ошибка
+    @Test
+    fun outOfRangeNumberThrows() {
+        val t = BuiltinTemplates.findById("delay")!!
+        try {
+            TemplateRenderer.validateParameters(t, mapOf("ms" to "999999"))
+            fail("Expected IllegalArgumentException")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("больше максимума"))
+        }
+    }
+
+    // 10. Предпросмотр не сохраняет и даёт валидный JSON
+    @Test
+    fun previewProducesValidJsonWithoutSaving() {
+        val params = mapOf(
+            "varName" to ScriptValue.Str("x"),
+            "value" to ScriptValue.Num(2.0),
+            "title" to ScriptValue.Str("t"),
+            "message" to ScriptValue.Str("m")
+        )
+        val json = TemplateRenderer.previewJson(template, params, "Preview")
+        val parsed = com.minis.aiautomationhub.script.ScriptJsonParser.parse(json)
+        assertEquals("Preview", parsed.name)
+        assertEquals(2, parsed.steps.size)
+    }
+
+    // 11. Пустое имя сценария -> ошибка
+    @Test
+    fun blankNameThrows() {
+        val params = mapOf(
+            "varName" to ScriptValue.Str("x"), "value" to ScriptValue.Num(1.0),
+            "title" to ScriptValue.Str("t"), "message" to ScriptValue.Str("m")
+        )
+        try {
+            TemplateRenderer.render(template, params, "   ")
+            fail("Expected IllegalArgumentException")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("пустым"))
+        }
+    }
+
+    // 12. Boolean параметр
+    @Test
+    fun booleanParamValidation() {
+        val spec = TemplateParameter("flag", TemplateParameter.TYPE_BOOLEAN, "флаг")
+        val t = ScenarioTemplate(
+            id = "t", name = "t", description = "d", purpose = "p", example = "e",
+            parameters = listOf(spec),
+            steps = listOf(ScriptStep.SetVariable("f", ScriptValue.Str("{{flag}}")))
+        )
+        val params = TemplateRenderer.validateParameters(t, mapOf("flag" to "true"))
+        assertEquals(ScriptValue.Bool(true), params["flag"])
+    }
+}

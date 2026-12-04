@@ -1,0 +1,591 @@
+package com.minis.aiautomationhub.script
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import android.database.sqlite.SQLiteException
+import android.util.Log
+
+internal const val DATABASE_NAME = "ai_automation_hub.db"
+internal const val DATABASE_VERSION = 4
+
+internal const val TABLE_SCRIPTS = "scripts"
+internal const val TABLE_EXECUTION_HISTORY = "execution_history"
+internal const val TABLE_SCRIPT_SCHEDULES = "script_schedules"
+internal const val TABLE_SCRIPT_LOCKS = "script_locks"
+
+internal const val COLUMN_SCHEDULE_ID = "id"
+internal const val COLUMN_SCHEDULE_SCRIPT_ID = "script_id"
+internal const val COLUMN_SCHEDULE_TRIGGER_TYPE = "trigger_type"
+internal const val COLUMN_SCHEDULE_INTERVAL_MS = "interval_ms"
+internal const val COLUMN_SCHEDULE_TRIGGER_TIME = "trigger_time"
+internal const val COLUMN_SCHEDULE_ENABLED = "enabled"
+internal const val COLUMN_SCHEDULE_CREATED_AT = "created_at"
+internal const val COLUMN_SCHEDULE_UPDATED_AT = "updated_at"
+
+internal const val COLUMN_LOCK_SCRIPT_ID = "script_id"
+internal const val COLUMN_LOCK_OWNER_ID = "owner_id"
+internal const val COLUMN_LOCK_ACQUIRED_AT = "acquired_at"
+internal const val COLUMN_LOCK_EXPIRES_AT = "expires_at"
+
+// TTL for script execution locks: 5 minutes. After a process crash,
+// stale locks expire automatically and can be safely re-acquired.
+internal const val LOCK_TTL_MS = 300_000L
+
+// Heartbeat interval for lease renewal: substantially less than TTL (1 minute).
+internal const val LOCK_HEARTBEAT_INTERVAL_MS = 60_000L
+
+internal const val COLUMN_SCRIPT_ID = "id"
+private const val COLUMN_SCRIPT_NAME = "name"
+private const val COLUMN_SCRIPT_VERSION = "version"
+private const val COLUMN_SCRIPT_JSON = "json"
+private const val COLUMN_SCRIPT_CREATED_AT = "created_at"
+
+private const val COLUMN_HISTORY_ID = "id"
+private const val COLUMN_HISTORY_SCRIPT_ID = "script_id"
+private const val COLUMN_HISTORY_STARTED_AT = "started_at"
+private const val COLUMN_HISTORY_FINISHED_AT = "finished_at"
+private const val COLUMN_HISTORY_STATUS = "status"
+private const val COLUMN_HISTORY_STEPS_COMPLETED = "steps_completed"
+private const val COLUMN_HISTORY_ERROR_MESSAGE = "error_message"
+
+private const val MAX_HISTORY_RECORDS = 1000
+
+/**
+ * Локальное хранилище сценариев и истории выполнений.
+ * Использует SQLiteOpenHelper (встроено в Android, нет новых зависимостей).
+ *
+ * ВАЖНО: SQLiteDatabase из SQLiteOpenHelper НЕ закрывается вручную —
+ * соединение управляется пулом SQLiteOpenHelper и живёт всё время жизни процесса.
+ * Закрываем только Cursor. Закрытие базы через .use{} приводило к
+ * "connection pool has been closed" при повторных чтениях (дефект 95D-2C).
+ *
+ * Не хранит пароли, cookies, токены или другие секреты.
+ */
+class ScriptRepository internal constructor(
+    private val openHelper: ScriptDatabaseHelper
+) {
+
+    companion object {
+        @Volatile private var instance: ScriptRepository? = null
+
+        fun getInstance(context: Context): ScriptRepository {
+            return instance ?: synchronized(this) {
+                instance ?: ScriptRepository(ScriptDatabaseHelper(context.applicationContext)).also {
+                    instance = it
+                }
+            }
+        }
+    }
+
+    /**
+     * Сохраняет сценарий (создаёт или обновляет).
+     * Возвращает true при успехе.
+     */
+    fun saveScript(script: ScriptDefinition): Boolean {
+        // Не закрываем db — пул управляется SQLiteOpenHelper
+        val db = openHelper.writableDatabase
+        return try {
+            db.beginTransaction()
+            try {
+                val values = ContentValues()
+                values.put(COLUMN_SCRIPT_ID, script.id)
+                values.put(COLUMN_SCRIPT_NAME, script.name)
+                values.put(COLUMN_SCRIPT_VERSION, script.version)
+                values.put(COLUMN_SCRIPT_JSON, ScriptJsonParser.serialize(script))
+                values.put(COLUMN_SCRIPT_CREATED_AT, System.currentTimeMillis())
+
+                db.insertWithOnConflict(TABLE_SCRIPTS, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+                db.setTransactionSuccessful()
+                true
+            } finally {
+                db.endTransaction()
+            }
+        } catch (e: SQLiteException) {
+            Log.e("ScriptRepository", "Failed to save script", e)
+            false
+        }
+    }
+
+    /**
+     * Получает сценарий по id. null — если не найден или JSON повреждён.
+     */
+    fun getScript(scriptId: String): ScriptDefinition? {
+        val db = openHelper.readableDatabase
+        return try {
+            val cursor = db.query(
+                TABLE_SCRIPTS,
+                arrayOf(COLUMN_SCRIPT_ID, COLUMN_SCRIPT_NAME, COLUMN_SCRIPT_VERSION, COLUMN_SCRIPT_JSON),
+                "$COLUMN_SCRIPT_ID = ?",
+                arrayOf(scriptId),
+                null, null, null
+            )
+            try {
+                if (cursor.moveToFirst()) {
+                    val json = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_SCRIPT_JSON))
+                    try {
+                        return ScriptJsonParser.parse(json)
+                    } catch (e: Exception) {
+                        Log.e("ScriptRepository", "Corrupted script JSON for id=$scriptId", e)
+                        null
+                    }
+                } else null
+            } finally {
+                cursor.close()
+            }
+        } catch (e: SQLiteException) {
+            Log.e("ScriptRepository", "Failed to get script", e)
+            null
+        }
+    }
+
+    /**
+     * Возвращает список всех сохранённых сценариев с полным содержимым.
+     */
+    fun listScripts(): List<ScriptDefinition> {
+        val db = openHelper.readableDatabase
+        return try {
+            val cursor = db.query(
+                TABLE_SCRIPTS,
+                arrayOf(COLUMN_SCRIPT_ID, COLUMN_SCRIPT_NAME, COLUMN_SCRIPT_VERSION, COLUMN_SCRIPT_JSON, COLUMN_SCRIPT_CREATED_AT),
+                null, null, null, null,
+                "$COLUMN_SCRIPT_CREATED_AT DESC"
+            )
+            try {
+                val results = mutableListOf<ScriptDefinition>()
+                while (cursor.moveToNext()) {
+                    val json = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_SCRIPT_JSON))
+                    results.add(ScriptJsonParser.parse(json))
+                }
+                results
+            } finally {
+                cursor.close()
+            }
+        } catch (e: SQLiteException) {
+            Log.e("ScriptRepository", "Failed to list scripts", e)
+            emptyList()
+        }
+    }
+
+    /**
+     * Удаляет сценарий по id вместе с историей.
+     */
+    fun deleteScript(scriptId: String): Boolean {
+        val db = openHelper.writableDatabase
+        return try {
+            db.beginTransaction()
+            try {
+                db.delete(TABLE_EXECUTION_HISTORY, "$COLUMN_HISTORY_SCRIPT_ID = ?", arrayOf(scriptId))
+                // Расписания удаляем вручную (FK не включены по умолчанию в Android SQLite)
+                db.delete(TABLE_SCRIPT_SCHEDULES, "$COLUMN_SCHEDULE_SCRIPT_ID = ?", arrayOf(scriptId))
+                // Освобождаем блокировку, если сценарий удаляется во время выполнения
+                db.delete(TABLE_SCRIPT_LOCKS, "$COLUMN_LOCK_SCRIPT_ID = ?", arrayOf(scriptId))
+                val rows = db.delete(TABLE_SCRIPTS, "$COLUMN_SCRIPT_ID = ?", arrayOf(scriptId))
+                db.setTransactionSuccessful()
+                rows > 0
+            } finally {
+                db.endTransaction()
+            }
+        } catch (e: SQLiteException) {
+            Log.e("ScriptRepository", "Failed to delete script", e)
+            false
+        }
+    }
+
+    /**
+     * Сохраняет запись истории выполнения.
+     */
+    fun saveExecutionRecord(record: ExecutionRecord): Boolean {
+        val db = openHelper.writableDatabase
+        return try {
+            db.beginTransaction()
+            try {
+                val values = ContentValues()
+                values.put(COLUMN_HISTORY_SCRIPT_ID, record.scriptId)
+                values.put(COLUMN_HISTORY_STARTED_AT, record.startedAt)
+                values.put(COLUMN_HISTORY_FINISHED_AT, record.finishedAt)
+                values.put(COLUMN_HISTORY_STATUS, record.status.name)
+                values.put(COLUMN_HISTORY_STEPS_COMPLETED, record.stepsCompleted)
+                values.put(COLUMN_HISTORY_ERROR_MESSAGE, record.errorMessage)
+
+                db.insert(TABLE_EXECUTION_HISTORY, null, values)
+                trimHistory(db)
+                db.setTransactionSuccessful()
+                true
+            } finally {
+                db.endTransaction()
+            }
+        } catch (e: SQLiteException) {
+            Log.e("ScriptRepository", "Failed to save execution record", e)
+            false
+        }
+    }
+
+    /**
+     * Атомарно пытается получить блокировку выполнения сценария.
+     * Блокировка хранится в SQLite с уникальным ограничением на script_id (PRIMARY KEY),
+     * что гарантирует отсутствие окна гонки между проверкой и захватом.
+     *
+     * @param scriptId идентификатор сценария
+     * @param ownerId уникальный идентификатор владельца (запуска). Только владелец может освободить блокировку.
+     * @param ttlMs время жизни блокировки в мс. После истечения блокировка считается просроченной
+     *              и может быть безопасно перехвачена другим запуском (защита от зависания после краша процесса).
+     * @return true если блокировка получена, false если сценарий уже заблокирован другим активным запуском.
+     */
+    fun acquireScriptLock(scriptId: String, ownerId: String, ttlMs: Long): Boolean {
+        val db = openHelper.writableDatabase
+        return try {
+            db.beginTransaction()
+            val now = System.currentTimeMillis()
+            val expiresAt = now + ttlMs
+
+            // Проверяем существующую блокировку в рамках одной транзакции — нет окна гонки.
+            val cursor = db.query(
+                TABLE_SCRIPT_LOCKS,
+                arrayOf(COLUMN_LOCK_OWNER_ID, COLUMN_LOCK_EXPIRES_AT),
+                "$COLUMN_LOCK_SCRIPT_ID = ?",
+                arrayOf(scriptId),
+                null, null, null
+            )
+            try {
+                if (cursor.moveToFirst()) {
+                    val existingExpiresAt = cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_LOCK_EXPIRES_AT))
+                    if (existingExpiresAt >= now) {
+                        // Блокировка существует и не просрочена — не можем получить.
+                        false
+                    } else {
+                        // Блокировка просрочена (краш процесса) — перехватываем её.
+                        val values = ContentValues()
+                        values.put(COLUMN_LOCK_OWNER_ID, ownerId)
+                        values.put(COLUMN_LOCK_ACQUIRED_AT, now)
+                        values.put(COLUMN_LOCK_EXPIRES_AT, expiresAt)
+                        db.update(TABLE_SCRIPT_LOCKS, values, "$COLUMN_LOCK_SCRIPT_ID = ?", arrayOf(scriptId))
+                        db.setTransactionSuccessful()
+                        true
+                    }
+                } else {
+                    // Нет существующей блокировки — вставляем новую.
+                    val values = ContentValues()
+                    values.put(COLUMN_LOCK_SCRIPT_ID, scriptId)
+                    values.put(COLUMN_LOCK_OWNER_ID, ownerId)
+                    values.put(COLUMN_LOCK_ACQUIRED_AT, now)
+                    values.put(COLUMN_LOCK_EXPIRES_AT, expiresAt)
+                    db.insert(TABLE_SCRIPT_LOCKS, null, values)
+                    db.setTransactionSuccessful()
+                    true
+                }
+            } finally {
+                cursor.close()
+            }
+        } catch (e: SQLiteException) {
+            Log.e("ScriptRepository", "Failed to acquire script lock for id=$scriptId", e)
+            false
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /**
+     * Освобождает блокировку сценария. Только владелец (проверка по ownerId) может освободить.
+     * Возвращает true если блокировка была освобождена, false если не найдена или владелец не совпадает.
+     */
+    fun releaseScriptLock(scriptId: String, ownerId: String): Boolean {
+        val db = openHelper.writableDatabase
+        return try {
+            db.beginTransaction()
+            val rows = db.delete(
+                TABLE_SCRIPT_LOCKS,
+                "$COLUMN_LOCK_SCRIPT_ID = ? AND $COLUMN_LOCK_OWNER_ID = ?",
+                arrayOf(scriptId, ownerId)
+            )
+            db.setTransactionSuccessful()
+            rows > 0
+        } catch (e: SQLiteException) {
+            Log.e("ScriptRepository", "Failed to release script lock for id=$scriptId", e)
+            false
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /**
+     * Продлевает срок жизни блокировки выполнения сценария.
+     * Продление возможно только если блокировка существует, принадлежит указанному ownerId
+     * и ещё не истекла. Атомарно обновляет expires_at.
+     *
+     * @param scriptId идентификатор сценария
+     * @param ownerId идентификатор владельца, который запрашивает продление
+     * @param ttlMs новое время жизни блокировки от текущего момента
+     * @return true если продление успешно, false если блокировки нет, владелец не совпадает или она уже истекла
+     */
+    fun renewScriptLock(scriptId: String, ownerId: String, ttlMs: Long): Boolean {
+        val db = openHelper.writableDatabase
+        return try {
+            db.beginTransaction()
+            val now = System.currentTimeMillis()
+            val expiresAt = now + ttlMs
+
+            val cursor = db.query(
+                TABLE_SCRIPT_LOCKS,
+                arrayOf(COLUMN_LOCK_OWNER_ID, COLUMN_LOCK_EXPIRES_AT),
+                "$COLUMN_LOCK_SCRIPT_ID = ? AND $COLUMN_LOCK_OWNER_ID = ?",
+                arrayOf(scriptId, ownerId),
+                null, null, null
+            )
+            try {
+                if (!cursor.moveToFirst()) {
+                    // Нет блокировки с таким ownerId
+                    false
+                } else {
+                    val existingExpiresAt = cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_LOCK_EXPIRES_AT))
+                    if (existingExpiresAt < now) {
+                        // Блокировка уже истекла — не продляем
+                        false
+                    } else {
+                        // Атомарно продлеваем expires_at
+                        val values = ContentValues()
+                        values.put(COLUMN_LOCK_EXPIRES_AT, expiresAt)
+                        db.update(TABLE_SCRIPT_LOCKS, values, "$COLUMN_LOCK_SCRIPT_ID = ?", arrayOf(scriptId))
+                        db.setTransactionSuccessful()
+                        true
+                    }
+                }
+            } finally {
+                cursor.close()
+            }
+        } catch (e: SQLiteException) {
+            Log.e("ScriptRepository", "Failed to renew script lock for id=$scriptId ownerId=$ownerId", e)
+            false
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /**
+     * Проверяет, принадлежит ли текущая блокировка сценария указанному ownerId и не истекла ли она.
+     * Не 변경яет состояние блокировки.
+     */
+    fun isScriptLockOwner(scriptId: String, ownerId: String): Boolean {
+        val db = openHelper.readableDatabase
+        return try {
+            val cursor = db.query(
+                TABLE_SCRIPT_LOCKS,
+                arrayOf(COLUMN_LOCK_OWNER_ID, COLUMN_LOCK_EXPIRES_AT),
+                "$COLUMN_LOCK_SCRIPT_ID = ? AND $COLUMN_LOCK_OWNER_ID = ?",
+                arrayOf(scriptId, ownerId),
+                null, null, null
+            )
+            try {
+                if (!cursor.moveToFirst()) {
+                    false
+                } else {
+                    val existingExpiresAt = cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_LOCK_EXPIRES_AT))
+                    existingExpiresAt >= System.currentTimeMillis()
+                }
+            } finally {
+                cursor.close()
+            }
+        } catch (e: SQLiteException) {
+            Log.e("ScriptRepository", "Failed to check script lock owner for id=$scriptId", e)
+            false
+        }
+    }
+
+    /**
+     * Возвращает историю выполнения для сценария.
+     */
+    fun getExecutionHistory(scriptId: String, limit: Int = 50): List<ExecutionRecord> {
+        val db = openHelper.readableDatabase
+        return try {
+            val cursor = db.query(
+                TABLE_EXECUTION_HISTORY,
+                arrayOf(COLUMN_HISTORY_ID, COLUMN_HISTORY_SCRIPT_ID, COLUMN_HISTORY_STARTED_AT,
+                    COLUMN_HISTORY_FINISHED_AT, COLUMN_HISTORY_STATUS, COLUMN_HISTORY_STEPS_COMPLETED,
+                    COLUMN_HISTORY_ERROR_MESSAGE),
+                "$COLUMN_HISTORY_SCRIPT_ID = ?",
+                arrayOf(scriptId),
+                null, null,
+                "$COLUMN_HISTORY_STARTED_AT DESC",
+                limit.toString()
+            )
+            try {
+                val results = mutableListOf<ExecutionRecord>()
+                while (cursor.moveToNext()) {
+                    val rawStatus = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_HISTORY_STATUS))
+                    val status = try {
+                        ScriptStatus.valueOf(rawStatus)
+                    } catch (e: IllegalArgumentException) {
+                        Log.e("ScriptRepository", "Unknown status in history: $rawStatus", e)
+                        ScriptStatus.FAILED
+                    }
+                    results.add(ExecutionRecord(
+                        id = cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_HISTORY_ID)),
+                        scriptId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_HISTORY_SCRIPT_ID)),
+                        startedAt = cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_HISTORY_STARTED_AT)),
+                        finishedAt = cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_HISTORY_FINISHED_AT)),
+                        status = status,
+                        stepsCompleted = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_HISTORY_STEPS_COMPLETED)),
+                        errorMessage = if (cursor.isNull(cursor.getColumnIndexOrThrow(COLUMN_HISTORY_ERROR_MESSAGE))) null else
+                            cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_HISTORY_ERROR_MESSAGE))
+                    ))
+                }
+                results
+            } finally {
+                cursor.close()
+            }
+        } catch (e: SQLiteException) {
+            Log.e("ScriptRepository", "Failed to get execution history", e)
+            emptyList()
+        }
+    }
+
+    /**
+     * Возвращает последнюю запись выполнения для сценария.
+     */
+    fun getLastExecution(scriptId: String): ExecutionRecord? {
+        return getExecutionHistory(scriptId, limit = 1).firstOrNull()
+    }
+
+    private fun trimHistory(db: SQLiteDatabase) {
+        try {
+            val countCursor = db.rawQuery("SELECT COUNT(*) FROM $TABLE_EXECUTION_HISTORY", null)
+            try {
+                if (countCursor.moveToFirst() && countCursor.getLong(0) > MAX_HISTORY_RECORDS) {
+                    val excess = countCursor.getLong(0) - MAX_HISTORY_RECORDS
+                    db.delete(
+                        TABLE_EXECUTION_HISTORY,
+                        "$COLUMN_HISTORY_ID IN (SELECT $COLUMN_HISTORY_ID FROM $TABLE_EXECUTION_HISTORY ORDER BY $COLUMN_HISTORY_STARTED_AT ASC LIMIT ?)",
+                        arrayOf(excess.toString())
+                    )
+                }
+            } finally {
+                countCursor.close()
+            }
+        } catch (e: SQLiteException) {
+            Log.w("ScriptRepository", "Failed to trim history", e)
+        }
+    }
+
+    /**
+     * Очищает все данные (для тестов).
+     */
+    fun clearAll(): Boolean {
+        val db = openHelper.writableDatabase
+        return try {
+            db.beginTransaction()
+            try {
+                db.delete(TABLE_EXECUTION_HISTORY, null, null)
+                db.delete(TABLE_SCRIPTS, null, null)
+                db.setTransactionSuccessful()
+                true
+            } finally {
+                db.endTransaction()
+            }
+        } catch (e: SQLiteException) {
+            Log.e("ScriptRepository", "Failed to clear all", e)
+            false
+        }
+    }
+
+    /** Краткая информация о сценарии для списка. */
+    data class ScriptSummary(
+        val id: String,
+        val name: String,
+        val version: Int,
+        val createdAt: Long
+    )
+
+    /** Запись истории выполнения. */
+    data class ExecutionRecord(
+        val id: Long,
+        val scriptId: String,
+        val startedAt: Long,
+        val finishedAt: Long,
+        val status: ScriptStatus,
+        val stepsCompleted: Int,
+        val errorMessage: String?
+    )
+}
+
+internal class ScriptDatabaseHelper(
+    context: Context,
+    dbName: String = DATABASE_NAME
+) : SQLiteOpenHelper(context, dbName, null, DATABASE_VERSION) {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS $TABLE_SCRIPTS (
+                $COLUMN_SCRIPT_ID TEXT PRIMARY KEY,
+                $COLUMN_SCRIPT_NAME TEXT NOT NULL,
+                $COLUMN_SCRIPT_VERSION INTEGER NOT NULL,
+                $COLUMN_SCRIPT_JSON TEXT NOT NULL,
+                $COLUMN_SCRIPT_CREATED_AT INTEGER NOT NULL
+            )
+        """.trimIndent())
+
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS $TABLE_EXECUTION_HISTORY (
+                $COLUMN_HISTORY_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                $COLUMN_HISTORY_SCRIPT_ID TEXT NOT NULL,
+                $COLUMN_HISTORY_STARTED_AT INTEGER NOT NULL,
+                $COLUMN_HISTORY_FINISHED_AT INTEGER NOT NULL,
+                $COLUMN_HISTORY_STATUS TEXT NOT NULL,
+                $COLUMN_HISTORY_STEPS_COMPLETED INTEGER NOT NULL DEFAULT 0,
+                $COLUMN_HISTORY_ERROR_MESSAGE TEXT,
+                FOREIGN KEY ($COLUMN_HISTORY_SCRIPT_ID) REFERENCES $TABLE_SCRIPTS($COLUMN_SCRIPT_ID) ON DELETE CASCADE
+            )
+        """.trimIndent())
+
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_history_script_id ON $TABLE_EXECUTION_HISTORY($COLUMN_HISTORY_SCRIPT_ID)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_history_started_at ON $TABLE_EXECUTION_HISTORY($COLUMN_HISTORY_STARTED_AT DESC)")
+
+        createSchedulesTable(db)
+        createScriptLocksTable(db)
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            // v1 -> v2: добавляем таблицу расписаний, существующие данные не трогаем
+            createSchedulesTable(db)
+        }
+        if (oldVersion < 3) {
+            // v2 -> v3: добавляем таблицу блокировок сценариев для координации запусков
+            createScriptLocksTable(db)
+        }
+        if (oldVersion < 4) {
+            // v3 -> v4: гарантируем существование таблицы блокировок сценариев (исправление дефекта 95D-T11)
+            createScriptLocksTable(db)
+        }
+    }
+
+    private fun createScriptLocksTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS $TABLE_SCRIPT_LOCKS (
+                $COLUMN_LOCK_SCRIPT_ID TEXT PRIMARY KEY,
+                $COLUMN_LOCK_OWNER_ID TEXT NOT NULL,
+                $COLUMN_LOCK_ACQUIRED_AT INTEGER NOT NULL,
+                $COLUMN_LOCK_EXPIRES_AT INTEGER NOT NULL
+            )
+        """.trimIndent())
+    }
+
+    private fun createSchedulesTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS $TABLE_SCRIPT_SCHEDULES (
+                $COLUMN_SCHEDULE_ID TEXT PRIMARY KEY,
+                $COLUMN_SCHEDULE_SCRIPT_ID TEXT NOT NULL,
+                $COLUMN_SCHEDULE_TRIGGER_TYPE TEXT NOT NULL,
+                $COLUMN_SCHEDULE_INTERVAL_MS INTEGER,
+                $COLUMN_SCHEDULE_TRIGGER_TIME TEXT,
+                $COLUMN_SCHEDULE_ENABLED INTEGER NOT NULL DEFAULT 1,
+                $COLUMN_SCHEDULE_CREATED_AT INTEGER NOT NULL,
+                $COLUMN_SCHEDULE_UPDATED_AT INTEGER NOT NULL,
+                FOREIGN KEY ($COLUMN_SCHEDULE_SCRIPT_ID) REFERENCES $TABLE_SCRIPTS($COLUMN_SCRIPT_ID) ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_schedules_script_id ON $TABLE_SCRIPT_SCHEDULES($COLUMN_SCHEDULE_SCRIPT_ID)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_schedules_enabled ON $TABLE_SCRIPT_SCHEDULES($COLUMN_SCHEDULE_ENABLED)")
+    }
+}

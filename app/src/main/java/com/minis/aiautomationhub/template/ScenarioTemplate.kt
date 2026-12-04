@@ -1,0 +1,152 @@
+package com.minis.aiautomationhub.template
+
+import com.minis.aiautomationhub.script.ScriptStep
+import com.minis.aiautomationhub.script.ScriptValue
+
+/**
+ * Параметр шаблона сценария.
+ *
+ * @property name имя параметра (используется в плейсхолдерах {{name}})
+ * @property type тип значения: "string" | "number" | "boolean"
+ * @property description человекочитаемое описание
+ * @property required обязателен ли параметр
+ * @property default значение по умолчанию (null если нет)
+ * @property minLength минимальная длина для строк
+ * @property maxLength максимальная длина для строк
+ * @property minValue минимум для чисел
+ * @property maxValue максимум для чисел
+ */
+data class TemplateParameter(
+    val name: String,
+    val type: String,
+    val description: String,
+    val required: Boolean = true,
+    val default: ScriptValue? = null,
+    val minLength: Int = 0,
+    val maxLength: Int = 10_000,
+    val minValue: Double? = null,
+    val maxValue: Double? = null
+) {
+    companion object {
+        const val TYPE_STRING = "string"
+        const val TYPE_NUMBER = "number"
+        const val TYPE_BOOLEAN = "boolean"
+
+        private val NAME_PATTERN = Regex("^[a-zA-Z_][a-zA-Z0-9_]*$")
+
+        fun validateSpec(param: TemplateParameter) {
+            require(param.name.isNotBlank()) { "Template parameter name must not be blank" }
+            require(NAME_PATTERN.matches(param.name)) {
+                "Template parameter name must match [a-zA-Z_][a-zA-Z0-9_]*: ${param.name}"
+            }
+            require(param.type in setOf(TYPE_STRING, TYPE_NUMBER, TYPE_BOOLEAN)) {
+                "Unsupported parameter type: ${param.type}"
+            }
+            require(param.maxLength >= param.minLength) { "maxLength must be >= minLength" }
+            if (param.minValue != null && param.maxValue != null) {
+                require(param.minValue <= param.maxValue) { "minValue must be <= maxValue" }
+            }
+        }
+    }
+}
+
+/**
+ * Шаблон сценария из встроенного каталога.
+ *
+ * Шаги содержат плейсхолдеры вида {{param}} в строковых значениях.
+ * При рендере плейсхолдер, занимающий всё значение, заменяется с сохранением типа параметра;
+ * встроенный в строку плейсхолдер заменяется текстовым представлением.
+ *
+ * @property id уникальный идентификатор шаблона
+ * @property name название
+ * @property description краткое описание
+ * @property purpose назначение / когда применять
+ * @property example пример использования
+ * @property parameters список параметров
+ * @property steps шаблон шагов с плейсхолдерами
+ */
+data class ScenarioTemplate(
+    val id: String,
+    val name: String,
+    val description: String,
+    val purpose: String,
+    val example: String,
+    val parameters: List<TemplateParameter>,
+    val steps: List<ScriptStep>
+) {
+    init {
+        require(id.isNotBlank()) { "Template id must not be blank" }
+        require(name.isNotBlank()) { "Template name must not be blank" }
+        parameters.forEach { TemplateParameter.validateSpec(it) }
+        // Проверяем отсутствие дублей имён параметров
+        val names = parameters.map { it.name }
+        require(names.size == names.toSet().size) { "Duplicate parameter names in template $id" }
+    }
+}
+
+/**
+ * Встроенный каталог шаблонов.
+ * Содержит только шаблоны, структура которых поддерживается текущими моделями и исполнителем
+ * (ScriptStep + ScriptEngine). Никаких HTTP/интеграций — их нет в исполнителе.
+ */
+object BuiltinTemplates {
+
+    private fun strPlaceholder(param: String): ScriptValue = ScriptValue.Str("{{${param}}}")
+
+    val all: List<ScenarioTemplate> = listOf(
+        ScenarioTemplate(
+            id = "variable-notification",
+            name = "Переменная + Уведомление",
+            description = "Устанавливает переменную и показывает уведомление с результатом.",
+            purpose = "Быстро зафиксировать значение и известить пользователя о нём.",
+            example = "varName=count, value=5, title=Готово, message=Счётчик = 5",
+            parameters = listOf(
+                TemplateParameter("varName", TemplateParameter.TYPE_STRING, "Имя переменной", minLength = 1, maxLength = 64),
+                TemplateParameter("value", TemplateParameter.TYPE_NUMBER, "Числовое значение переменной", minValue = -1e9, maxValue = 1e9),
+                TemplateParameter("title", TemplateParameter.TYPE_STRING, "Заголовок уведомления", minLength = 1, maxLength = 200),
+                TemplateParameter("message", TemplateParameter.TYPE_STRING, "Текст уведомления", minLength = 1, maxLength = 1000)
+            ),
+            steps = listOf(
+                ScriptStep.SetVariable(key = "{{varName}}", value = strPlaceholder("value")),
+                ScriptStep.Notification(title = "{{title}}", message = "{{message}}")
+            )
+        ),
+        ScenarioTemplate(
+            id = "delay",
+            name = "Задержка",
+            description = "Выполняет паузу заданной длительности (до 60 секунд).",
+            purpose = "Разделить действия во времени, например между уведомлениями.",
+            example = "ms=5000 (5 секунд)",
+            parameters = listOf(
+                TemplateParameter("ms", TemplateParameter.TYPE_NUMBER, "Длительность задержки в миллисекундах (0..60000)", minValue = 0.0, maxValue = 60000.0)
+            ),
+            steps = listOf(
+                // ms = -1 — маркер- sentinel: при рендере заменяется числовым параметром "ms"
+                ScriptStep.Delay(ms = TemplateRenderer.DELAY_PARAM_SENTINEL)
+            )
+        ),
+        ScenarioTemplate(
+            id = "conditional-check",
+            name = "Проверка условия",
+            description = "Сравнивает переменную с порогом и уведомляет о результате (да/нет).",
+            purpose = "Простая проверка значения с разным уведомлением на успех/ошибку.",
+            example = "varName=score, threshold=50",
+            parameters = listOf(
+                TemplateParameter("varName", TemplateParameter.TYPE_STRING, "Имя числовой переменной для проверки", minLength = 1, maxLength = 64),
+                TemplateParameter("threshold", TemplateParameter.TYPE_NUMBER, "Пороговое значение", minValue = -1e9, maxValue = 1e9)
+            ),
+            steps = listOf(
+                ScriptStep.SetVariable(key = "{{varName}}", value = strPlaceholder("threshold")),
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("{{varName}}"),
+                    operator = ">=",
+                    right = strPlaceholder("threshold"),
+                    onTrue = listOf(ScriptStep.Notification(title = "OK", message = "{{varName}} >= {{threshold}}")),
+                    onFalse = listOf(ScriptStep.Notification(title = "FAIL", message = "{{varName}} < {{threshold}}"))
+                )
+            )
+        )
+    )
+
+    fun findById(id: String): ScenarioTemplate? = all.firstOrNull { it.id == id }
+}
