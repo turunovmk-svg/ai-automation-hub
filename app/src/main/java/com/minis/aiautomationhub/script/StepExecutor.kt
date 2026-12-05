@@ -220,7 +220,9 @@ class StepExecutor(
             } else {
                 StepResult(
                     success = true,
-                    logMessage = "HTTP ${step.method} ${redactUrl(resolvedUrl)} -> ${result.statusCode}"
+                    // Логируем шаблон URL, а не резолвнутый: в резолвнутом могут быть
+                    // значения секретов (например, токен в пути), их нельзя раскрывать.
+                    logMessage = "HTTP ${step.method} ${step.url} -> ${result.statusCode}"
                 )
             }
         }
@@ -228,13 +230,6 @@ class StepExecutor(
             success = false,
             errorMessage = result.errorMessage ?: "HTTP request failed with status ${result.statusCode}"
         )
-    }
-
-    /**
-     * Скрывает possible credentials/path чувствительную часть URL в логах.
-     */
-    private fun redactUrl(url: String): String {
-        return url.replaceFirst("\\?.*$", "?...")
     }
 
     private fun unsupportedLoopStep(): StepResult {

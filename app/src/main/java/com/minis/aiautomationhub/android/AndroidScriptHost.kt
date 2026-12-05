@@ -7,17 +7,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import com.minis.aiautomationhub.script.HttpEngine
 import com.minis.aiautomationhub.script.HttpRequestSpec
 import com.minis.aiautomationhub.script.HttpResult
 import com.minis.aiautomationhub.script.HostResult
 import com.minis.aiautomationhub.script.ScriptHost
 import com.minis.aiautomationhub.script.SecretStore
-import com.minis.aiautomationhub.script.UrlGuard
-import java.io.ByteArrayOutputStream
-import java.net.HttpURLConnection
-import java.net.InetAddress
-import java.net.URI
-import java.net.URL
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -88,95 +83,14 @@ class AndroidScriptHost(
 
     override fun resolveSecret(name: String): String? = secrets.get(name)
 
+    /**
+     * HTTP выполняется через [HttpEngine] с дефолтной SSRF-проверкой
+     * (блокировка приватных адресов после DNS и после каждого редиректа,
+     * лимит размера ответа, таймауты, маскирование URL в ошибках).
+     */
+    private val httpEngine = HttpEngine()
+
     override fun executeHttp(request: HttpRequestSpec): HttpResult {
-        var currentUrl = appendQuery(request.url, request.query)
-        var redirects = 0
-
-        while (true) {
-            val syntax = UrlGuard.checkSyntax(currentUrl)
-            if (!syntax.valid) {
-                return HttpResult(false, 0, "", syntax.error)
-            }
-
-            // DNS-резолвинг + проверка всех адресов на приватность (SSRF).
-            val addresses = try {
-                InetAddress.getAllByName(syntax.host)
-            } catch (e: Exception) {
-                return HttpResult(false, 0, "", "DNS resolution failed for ${syntax.host}: ${e.message}")
-            }.toList()
-            UrlGuard.checkResolvedAddresses(syntax.host!!, addresses)?.let { error ->
-                return HttpResult(false, 0, "", error)
-            }
-
-            try {
-                val connection = URL(currentUrl).openConnection() as HttpURLConnection
-                connection.requestMethod = request.method
-                connection.connectTimeout = request.timeoutMs.toInt()
-                connection.readTimeout = request.timeoutMs.toInt()
-                connection.instanceFollowRedirects = false
-                request.headers.forEach { (key, value) ->
-                    connection.setRequestProperty(key, value)
-                }
-                if (request.body != null) {
-                    connection.doOutput = true
-                    if (request.headers.keys.none { it.equals("Content-Type", ignoreCase = true) }) {
-                        connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                    }
-                    connection.outputStream.use { it.write(request.body.toByteArray(Charsets.UTF_8)) }
-                }
-
-                val code = connection.responseCode
-                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                val body = stream?.use { readLimited(it, MAX_RESPONSE_BYTES) } ?: ""
-                connection.disconnect()
-
-                if (code in 301..303 || code == 307 || code == 308) {
-                    val location = connection.getHeaderField("Location")
-                    if (location == null) {
-                        return HttpResult(true, code, body)
-                    }
-                    if (++redirects > MAX_REDIRECTS) {
-                        return HttpResult(false, code, body, "Too many redirects (max $MAX_REDIRECTS)")
-                    }
-                    // Каждый редирект проходит повторную SSRF-проверку на следующей итерации цикла.
-                    currentUrl = URI(currentUrl).resolve(location).toString()
-                    continue
-                }
-
-                return HttpResult(success = true, statusCode = code, body = body)
-            } catch (e: Exception) {
-                return HttpResult(false, 0, "", "Network error: ${e.message}")
-            }
-        }
-    }
-
-    private fun appendQuery(url: String, query: Map<String, String>): String {
-        if (query.isEmpty()) return url
-        val sb = StringBuilder(url)
-        sb.append(if (url.contains('?')) '&' else '?')
-        query.forEach { (k, v) ->
-            sb.append(java.net.URLEncoder.encode(k, "UTF-8"))
-            sb.append('=')
-            sb.append(java.net.URLEncoder.encode(v, "UTF-8"))
-            sb.append('&')
-        }
-        return sb.removeSuffix("&").toString()
-    }
-
-    private fun readLimited(stream: java.io.InputStream, maxBytes: Int): String {
-        val out = ByteArrayOutputStream()
-        val buffer = ByteArray(8192)
-        var total = 0
-        while (true) {
-            val read = stream.read(buffer)
-            if (read == -1) break
-            if (total + read > maxBytes) {
-                out.write(buffer, 0, maxBytes - total)
-                break
-            }
-            out.write(buffer, 0, read)
-            total += read
-        }
-        return out.toString("UTF-8")
+        return httpEngine.execute(request)
     }
 }
