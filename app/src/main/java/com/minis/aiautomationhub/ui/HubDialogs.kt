@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.minis.aiautomationhub.script.EventTriggerType
 import com.minis.aiautomationhub.script.ScriptDefinition
 
 private val DialogCardBackground = Color(0xFFFFFFFF)
@@ -208,6 +209,74 @@ fun ImportDialog(
             Spacer(modifier = Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.Center) {
                 Button(onClick = onImport) { Text(text = "Импортировать") }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(onClick = onCancel) { Text(text = "Отмена") }
+            }
+        }
+    }
+}
+
+/**
+ * Диалог создания событийного триггера: сценарий + тип события + (для событий
+ * пакетов) имя пакета. BOOT_COMPLETED восстанавливает триггеры после перезагрузки.
+ */
+@Composable
+fun EventTriggerDialog(
+    scripts: List<ScriptDefinition>,
+    selectedScriptId: String?,
+    onScriptChange: (String) -> Unit,
+    selectedType: EventTriggerType,
+    onTypeChange: (EventTriggerType) -> Unit,
+    packageFilter: String,
+    onPackageChange: (String) -> Unit,
+    error: String?,
+    onSave: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(DialogCardBackground)
+                .clip(RoundedCornerShape(12.dp))
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            BasicText(text = "Событийный триггер", style = TextStyle(fontSize = 18.sp, color = DialogOnSurface))
+            Spacer(modifier = Modifier.height(8.dp))
+            BasicText(text = "Сценарий:", style = TextStyle(fontSize = 13.sp, color = DialogOnSurfaceVariant))
+            scripts.forEach { script ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material.RadioButton(
+                        selected = script.id == selectedScriptId,
+                        onClick = { onScriptChange(script.id) }
+                    )
+                    BasicText(text = script.name, style = TextStyle(fontSize = 14.sp, color = DialogOnSurface))
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            BasicText(text = "Событие:", style = TextStyle(fontSize = 13.sp, color = DialogOnSurfaceVariant))
+            EventTriggerType.values().forEach { type ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material.RadioButton(
+                        selected = type == selectedType,
+                        onClick = { onTypeChange(type) }
+                    )
+                    BasicText(text = type.label, style = TextStyle(fontSize = 14.sp, color = DialogOnSurface))
+                }
+            }
+            if (selectedType != EventTriggerType.BOOT_COMPLETED) {
+                Spacer(modifier = Modifier.height(8.dp))
+                BasicText(text = "Имя пакета (например, com.example.app):", style = TextStyle(fontSize = 13.sp, color = DialogOnSurfaceVariant))
+                BasicTextField(value = packageFilter, onValueChange = onPackageChange, modifier = Modifier.fillMaxWidth())
+            }
+            error?.let {
+                Spacer(modifier = Modifier.height(8.dp))
+                BasicText(text = it, style = TextStyle(fontSize = 13.sp, color = DialogErrorColor))
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.Center) {
+                Button(onClick = onSave) { Text(text = "Сохранить") }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(onClick = onCancel) { Text(text = "Отмена") }
             }

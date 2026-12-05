@@ -174,7 +174,7 @@ class ScriptBackgroundRunContractTest {
     }
 
     @Test
-    fun `first unsupported background step detects UserConfirmation`() {
+    fun `top-level user-confirmation is supported in background via pending confirmation`() {
         val script = ScriptDefinition(
             id = "test",
             name = "Test",
@@ -184,40 +184,43 @@ class ScriptBackgroundRunContractTest {
                 ScriptStep.UserConfirmation(prompt = "proceed?", onConfirm = emptyList(), onCancel = emptyList()),
             ),
         )
+        // Новый контракт: верхнеуровневое подтверждение в фоне НЕ отклоняется —
+        // Worker приостанавливает выполнение (WAITING_CONFIRMATION) и сохраняет pending-запись.
+        assertNull(firstUnsupportedBackgroundStep(script))
+    }
+
+    @Test
+    fun `launch-app is supported in background via AndroidScriptHost`() {
+        val script = ScriptDefinition(
+            id = "test",
+            name = "Test",
+            version = 1,
+            steps = listOf(
+                ScriptStep.LaunchApp(packageName = "com.example.app"),
+            ),
+        )
+        assertNull(firstUnsupportedBackgroundStep(script))
+    }
+
+    @Test
+    fun `nested user-confirmation inside condition branch is detected as unsupported in background`() {
+        val script = ScriptDefinition(
+            id = "test",
+            name = "Test",
+            version = 1,
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("{{x}}"),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = listOf(ScriptStep.UserConfirmation(prompt = "proceed?", onConfirm = emptyList(), onCancel = emptyList())),
+                    onFalse = emptyList()
+                ),
+            ),
+        )
         val unsupported = firstUnsupportedBackgroundStep(script)
         assertNotNull(unsupported)
         assertTrue(unsupported is ScriptStep.UserConfirmation)
-    }
-
-    @Test
-    fun `first unsupported background step detects LaunchApp`() {
-        val script = ScriptDefinition(
-            id = "test",
-            name = "Test",
-            version = 1,
-            steps = listOf(
-                ScriptStep.LaunchApp(packageName = "com.example.app"),
-            ),
-        )
-        val unsupported = firstUnsupportedBackgroundStep(script)
-        assertNotNull(unsupported)
-        assertTrue(unsupported is ScriptStep.LaunchApp)
-    }
-
-    @Test
-    fun `first unsupported background step returns first unsupported step`() {
-        val script = ScriptDefinition(
-            id = "test",
-            name = "Test",
-            version = 1,
-            steps = listOf(
-                ScriptStep.LaunchApp(packageName = "com.example.app"),
-                ScriptStep.UserConfirmation(prompt = "proceed?", onConfirm = emptyList(), onCancel = emptyList()),
-            ),
-        )
-        val unsupported = firstUnsupportedBackgroundStep(script)
-        assertNotNull(unsupported)
-        assertTrue(unsupported is ScriptStep.LaunchApp)
     }
 
     @Test

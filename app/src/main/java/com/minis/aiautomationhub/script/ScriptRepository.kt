@@ -9,12 +9,14 @@ import android.database.sqlite.SQLiteException
 import android.util.Log
 
 internal const val DATABASE_NAME = "ai_automation_hub.db"
-internal const val DATABASE_VERSION = 4
+internal const val DATABASE_VERSION = 5
 
 internal const val TABLE_SCRIPTS = "scripts"
 internal const val TABLE_EXECUTION_HISTORY = "execution_history"
 internal const val TABLE_SCRIPT_SCHEDULES = "script_schedules"
 internal const val TABLE_SCRIPT_LOCKS = "script_locks"
+internal const val TABLE_EVENT_TRIGGERS = "script_event_triggers"
+internal const val TABLE_PENDING_CONFIRMATIONS = "pending_confirmations"
 
 internal const val COLUMN_SCHEDULE_ID = "id"
 internal const val COLUMN_SCHEDULE_SCRIPT_ID = "script_id"
@@ -471,6 +473,140 @@ class ScriptRepository internal constructor(
     /**
      * Очищает все данные (для тестов).
      */
+    // ---------- Событийные триггеры ----------
+
+    fun createEventTrigger(trigger: EventTrigger): Boolean {
+        val db = openHelper.writableDatabase
+        return try {
+            val values = ContentValues()
+            values.put("id", trigger.id)
+            values.put("script_id", trigger.scriptId)
+            values.put("event_type", trigger.type.wireValue)
+            values.put("package_filter", trigger.packageFilter)
+            values.put("enabled", if (trigger.enabled) 1 else 0)
+            values.put("created_at", trigger.createdAt)
+            db.insertWithOnConflict(TABLE_EVENT_TRIGGERS, null, values, SQLiteDatabase.CONFLICT_REPLACE) >= 0
+        } catch (e: SQLiteException) {
+            Log.e("ScriptRepository", "Failed to create event trigger", e)
+            false
+        }
+    }
+
+    fun listEventTriggers(): List<EventTrigger> {
+        val db = openHelper.readableDatabase
+        return try {
+            val cursor = db.query(TABLE_EVENT_TRIGGERS, null, null, null, null, null, "created_at DESC")
+            try {
+                val result = mutableListOf<EventTrigger>()
+                while (cursor.moveToNext()) {
+                    result.add(
+                        EventTrigger(
+                            id = cursor.getString(cursor.getColumnIndexOrThrow("id")),
+                            scriptId = cursor.getString(cursor.getColumnIndexOrThrow("script_id")),
+                            type = EventTriggerType.fromWire(cursor.getString(cursor.getColumnIndexOrThrow("event_type")))
+                                ?: EventTriggerType.BOOT_COMPLETED,
+                            packageFilter = cursor.getString(cursor.getColumnIndexOrThrow("package_filter")).ifBlank { null },
+                            enabled = cursor.getInt(cursor.getColumnIndexOrThrow("enabled")) == 1,
+                            createdAt = cursor.getLong(cursor.getColumnIndexOrThrow("created_at"))
+                        )
+                    )
+                }
+                result
+            } finally {
+                cursor.close()
+            }
+        } catch (e: SQLiteException) {
+            Log.e("ScriptRepository", "Failed to list event triggers", e)
+            emptyList()
+        }
+    }
+
+    /** Все включённые триггеры, подходящие под событие. */
+    fun eventTriggersMatching(event: TriggerEvent): List<EventTrigger> {
+        return listEventTriggers().filter { it.matches(event) }
+    }
+
+    fun deleteEventTrigger(id: String): Boolean {
+        val db = openHelper.writableDatabase
+        return try {
+            db.delete(TABLE_EVENT_TRIGGERS, "id = ?", arrayOf(id)) > 0
+        } catch (e: SQLiteException) {
+            false
+        }
+    }
+
+    fun setEventTriggerEnabled(id: String, enabled: Boolean): Boolean {
+        val db = openHelper.writableDatabase
+        return try {
+            val values = ContentValues()
+            values.put("enabled", if (enabled) 1 else 0)
+            db.update(TABLE_EVENT_TRIGGERS, values, "id = ?", arrayOf(id)) > 0
+        } catch (e: SQLiteException) {
+            false
+        }
+    }
+
+    // ---------- Ожидающие подтверждения ----------
+
+    fun savePendingConfirmation(confirmation: PendingConfirmation): Boolean {
+        val db = openHelper.writableDatabase
+        return try {
+            val values = ContentValues()
+            values.put("id", confirmation.id)
+            values.put("script_id", confirmation.scriptId)
+            values.put("owner_id", confirmation.ownerId)
+            values.put("prompt", confirmation.prompt)
+            values.put("created_at", confirmation.createdAt)
+            values.put("status", confirmation.status)
+            db.insertWithOnConflict(TABLE_PENDING_CONFIRMATIONS, null, values, SQLiteDatabase.CONFLICT_REPLACE) >= 0
+        } catch (e: SQLiteException) {
+            Log.e("ScriptRepository", "Failed to save pending confirmation", e)
+            false
+        }
+    }
+
+    fun listPendingConfirmations(): List<PendingConfirmation> {
+        val db = openHelper.readableDatabase
+        return try {
+            val cursor = db.query(
+                TABLE_PENDING_CONFIRMATIONS, null,
+                "status = ?", arrayOf(PendingConfirmation.STATUS_PENDING),
+                null, null, "created_at DESC"
+            )
+            try {
+                val result = mutableListOf<PendingConfirmation>()
+                while (cursor.moveToNext()) {
+                    result.add(
+                        PendingConfirmation(
+                            id = cursor.getString(cursor.getColumnIndexOrThrow("id")),
+                            scriptId = cursor.getString(cursor.getColumnIndexOrThrow("script_id")),
+                            ownerId = cursor.getString(cursor.getColumnIndexOrThrow("owner_id")),
+                            prompt = cursor.getString(cursor.getColumnIndexOrThrow("prompt")),
+                            createdAt = cursor.getLong(cursor.getColumnIndexOrThrow("created_at")),
+                            status = cursor.getString(cursor.getColumnIndexOrThrow("status"))
+                        )
+                    )
+                }
+                result
+            } finally {
+                cursor.close()
+            }
+        } catch (e: SQLiteException) {
+            emptyList()
+        }
+    }
+
+    fun resolvePendingConfirmation(id: String, approved: Boolean): Boolean {
+        val db = openHelper.writableDatabase
+        return try {
+            val values = ContentValues()
+            values.put("status", if (approved) PendingConfirmation.STATUS_APPROVED else PendingConfirmation.STATUS_CANCELLED)
+            db.update(TABLE_PENDING_CONFIRMATIONS, values, "id = ?", arrayOf(id)) > 0
+        } catch (e: SQLiteException) {
+            false
+        }
+    }
+
     fun clearAll(): Boolean {
         val db = openHelper.writableDatabase
         return try {
@@ -543,6 +679,8 @@ internal class ScriptDatabaseHelper(
 
         createSchedulesTable(db)
         createScriptLocksTable(db)
+        createEventTriggersTable(db)
+        createPendingConfirmationsTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -557,6 +695,11 @@ internal class ScriptDatabaseHelper(
         if (oldVersion < 4) {
             // v3 -> v4: гарантируем существование таблицы блокировок сценариев (исправление дефекта 95D-T11)
             createScriptLocksTable(db)
+        }
+        if (oldVersion < 5) {
+            // v4 -> v5: событийные триггеры и ожидающие подтверждения; данные не трогаем
+            createEventTriggersTable(db)
+            createPendingConfirmationsTable(db)
         }
     }
 
@@ -587,5 +730,36 @@ internal class ScriptDatabaseHelper(
         """.trimIndent())
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_schedules_script_id ON $TABLE_SCRIPT_SCHEDULES($COLUMN_SCHEDULE_SCRIPT_ID)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_schedules_enabled ON $TABLE_SCRIPT_SCHEDULES($COLUMN_SCHEDULE_ENABLED)")
+    }
+
+    private fun createEventTriggersTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS $TABLE_EVENT_TRIGGERS (
+                id TEXT PRIMARY KEY,
+                script_id TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                package_filter TEXT,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                created_at INTEGER NOT NULL,
+                FOREIGN KEY (script_id) REFERENCES $TABLE_SCRIPTS($COLUMN_SCRIPT_ID) ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_event_triggers_script_id ON $TABLE_EVENT_TRIGGERS(script_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_event_triggers_enabled ON $TABLE_EVENT_TRIGGERS(enabled)")
+    }
+
+    private fun createPendingConfirmationsTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS $TABLE_PENDING_CONFIRMATIONS (
+                id TEXT PRIMARY KEY,
+                script_id TEXT NOT NULL,
+                owner_id TEXT NOT NULL,
+                prompt TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                FOREIGN KEY (script_id) REFERENCES $TABLE_SCRIPTS($COLUMN_SCRIPT_ID) ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_pending_conf_status ON $TABLE_PENDING_CONFIRMATIONS(status)")
     }
 }

@@ -108,15 +108,45 @@ fun uniqueWorkName(scriptId: String): String = "script-background-$scriptId"
 /** Уникальное имя работы для расписания сценария. */
 fun uniqueScheduleWorkName(scheduleId: String): String = "schedule-$scheduleId"
 
-/** Проверяет, есть ли в сценарии шаги, не поддерживаемые фоновым запуском. */
-fun firstUnsupportedBackgroundStep(script: ScriptDefinition): ScriptStep? =
-    script.steps.firstOrNull { step ->
+/**
+ * Проверяет, есть ли в сценарии шаги, не поддерживаемые фоновым запуском.
+ *
+ * Новая политика: верхнеуровневый user-confirmation в фоне ПОДДЕРЖИВАЕТСЯ —
+ * Worker приостанавливает выполнение со статусом WAITING_CONFIRMATION и
+ * сохраняет ожидающее подтверждение; launch-app выполняется через AndroidScriptHost.
+ * Неподдерживаемы только user-confirmation ВНУТРИ веток (runSync не имеет UI для них).
+ */
+fun firstUnsupportedBackgroundStep(script: ScriptDefinition): ScriptStep? {
+    for (step in script.steps) {
         when (step) {
-            is ScriptStep.UserConfirmation -> true
-            is ScriptStep.LaunchApp -> true
-            else -> false
+            is ScriptStep.UserConfirmation -> { /* top-level: supported via pending confirmation */ }
+            is ScriptStep.Condition -> {
+                findNestedConfirmation(step.onTrue)?.let { return it }
+                findNestedConfirmation(step.onFalse)?.let { return it }
+            }
+            is ScriptStep.Loop -> findNestedConfirmation(step.body)?.let { return it }
+            is ScriptStep.ForEach -> findNestedConfirmation(step.body)?.let { return it }
+            else -> {}
         }
     }
+    return null
+}
+
+private fun findNestedConfirmation(steps: List<ScriptStep>): ScriptStep? {
+    for (step in steps) {
+        when (step) {
+            is ScriptStep.UserConfirmation -> return step
+            is ScriptStep.Condition -> {
+                findNestedConfirmation(step.onTrue)?.let { return it }
+                findNestedConfirmation(step.onFalse)?.let { return it }
+            }
+            is ScriptStep.Loop -> findNestedConfirmation(step.body)?.let { return it }
+            is ScriptStep.ForEach -> findNestedConfirmation(step.body)?.let { return it }
+            else -> {}
+        }
+    }
+    return null
+}
 
 /** Рендерит шаг сценария в читаемую строку для UI. */
 fun renderStep(step: ScriptStep): String = when (step) {
@@ -225,6 +255,49 @@ fun AIAutomationHubApp(context: Context) {
     /** Выбранное расписание для редактирования. */
     var scheduleToEdit by remember { mutableStateOf<ScriptSchedule?>(null) }
     var showScheduleEditor by remember { mutableStateOf(false) }
+
+    /** Событийные триггеры и ожидающие подтверждения. */
+    val eventTriggers = remember { mutableStateListOf<EventTrigger>() }
+    val pendingConfirmations = remember { mutableStateListOf<PendingConfirmation>() }
+    var showTriggerDialog by remember { mutableStateOf(false) }
+    var triggerScriptId by remember { mutableStateOf<String?>(null) }
+    var triggerType by remember { mutableStateOf(EventTriggerType.BOOT_COMPLETED) }
+    var triggerPackage by remember { mutableStateOf("") }
+    var triggerError by remember { mutableStateOf<String?>(null) }
+
+    fun refreshEventTriggers() {
+        eventTriggers.clear()
+        eventTriggers.addAll(repository.listEventTriggers())
+    }
+
+    fun refreshPendingConfirmations() {
+        pendingConfirmations.clear()
+        pendingConfirmations.addAll(repository.listPendingConfirmations())
+    }
+
+    fun createEventTrigger() {
+        try {
+            EventTrigger.validatePackageFilter(triggerPackage.trim().ifBlank { null })
+            val scriptId = triggerScriptId ?: throw IllegalArgumentException("Выберите сценарий")
+            val trigger = EventTrigger(
+                id = UUID.randomUUID().toString(),
+                scriptId = scriptId,
+                type = triggerType,
+                packageFilter = triggerPackage.trim().ifBlank { null }
+            )
+            if (repository.createEventTrigger(trigger)) {
+                refreshEventTriggers()
+                showTriggerDialog = false
+                triggerError = null
+            } else {
+                triggerError = "Не удалось сохранить триггер"
+            }
+        } catch (e: Exception) {
+            triggerError = e.message
+        }
+    }
+
+
 
     /** Состояние диалога подтверждения удаления расписания. */
     var scheduleToDelete by remember { mutableStateOf<ScriptSchedule?>(null) }
@@ -410,6 +483,8 @@ fun AIAutomationHubApp(context: Context) {
         createNotificationChannel(context, NOTIFICATION_CHANNEL_ID, NOTIFICATION_CHANNEL_NAME, NOTIFICATION_IMPORTANCE)
         loadSchedules(schedules, scheduleRepository)
         restoreSchedules(schedules, scheduleRepository, repository, workManager)
+        refreshEventTriggers()
+        refreshPendingConfirmations()
     }
 
     /** Обработка кнопки BACK на уровне Activity для навигации между экранами. */
@@ -641,6 +716,27 @@ fun AIAutomationHubApp(context: Context) {
                 }
             }
         }
+    }
+
+    /** Подтверждение: помечаем и запускаем сценарий в UI (там есть диалог подтверждения). */
+    fun approvePending(pc: PendingConfirmation) {
+        repository.resolvePendingConfirmation(pc.id, approved = true)
+        pendingConfirmations.remove(pc)
+        val script = repository.getScript(pc.scriptId)
+        if (script != null) {
+            selectedScript = script
+            selectedScriptId = script.id
+            val (hist, lines) = loadExecutionHistory(repository, script.id)
+            executionHistory = hist
+            executionLog = lines
+            screen = Screen.Detail
+            runCurrentScript()
+        }
+    }
+
+    fun cancelPending(pc: PendingConfirmation) {
+        repository.resolvePendingConfirmation(pc.id, approved = false)
+        pendingConfirmations.remove(pc)
     }
 
     fun cancelCurrentScript() {
@@ -994,6 +1090,25 @@ fun AIAutomationHubApp(context: Context) {
             BasicText(text = "Детерминированное выполнение сценариев без ИИ и сервера", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
             Spacer(modifier = Modifier.height(24.dp))
             BasicText(text = "Сохранённые сценарии", style = TextStyle(fontSize = 18.sp, color = PrimaryColor))
+            if (pendingConfirmations.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                pendingConfirmations.forEach { pc ->
+                    val scriptName = repository.getScript(pc.scriptId)?.name ?: pc.scriptId
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(Color(0xFFFFF3E0))
+                            .padding(12.dp)
+                    ) {
+                        BasicText(text = "Ожидает подтверждения: $scriptName", style = TextStyle(fontSize = 14.sp, color = OnSurface))
+                        BasicText(text = pc.prompt, style = TextStyle(fontSize = 13.sp, color = OnSurfaceVariant))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { approvePending(pc) }) { Text("Подтвердить") }
+                            Button(onClick = { cancelPending(pc) }) { Text("Отклонить") }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+            }
             BasicTextField(
                 value = inputText,
                 onValueChange = { inputText = it },
@@ -1327,16 +1442,69 @@ fun AIAutomationHubApp(context: Context) {
                 }
             }
             Spacer(modifier = Modifier.height(24.dp))
+
+            // ---- Событийные триггеры ----
+            BasicText(text = "Событийные триггеры", style = TextStyle(fontSize = 18.sp, color = PrimaryColor))
+            Spacer(modifier = Modifier.height(8.dp))
+            if (eventTriggers.isEmpty()) {
+                BasicText(text = "Событийных триггеров пока нет.", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp)) {
+                    items(eventTriggers) { trigger ->
+                        val scriptName = repository.getScript(trigger.scriptId)?.name ?: trigger.scriptId
+                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                BasicText(
+                                    text = "${trigger.type.label} → $scriptName" +
+                                        (trigger.packageFilter?.let { " ($it)" } ?: ""),
+                                    style = TextStyle(fontSize = 14.sp, color = OnSurface),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (trigger.enabled) {
+                                    BasicText(text = "● Активен", style = TextStyle(fontSize = 12.sp, color = Color(0xFF4CAF50)))
+                                } else {
+                                    BasicText(text = "● Отключён", style = TextStyle(fontSize = 12.sp, color = Color(0xFF9E9E9E)))
+                                }
+                            }
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                Button(onClick = {
+                                    repository.setEventTriggerEnabled(trigger.id, !trigger.enabled)
+                                    refreshEventTriggers()
+                                }) { Text(text = if (trigger.enabled) "Отключить" else "Включить") }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Button(onClick = {
+                                    repository.deleteEventTrigger(trigger.id)
+                                    refreshEventTriggers()
+                                }) { Text(text = "Удалить") }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 Button(onClick = {
-                    val scripts = repository.listScripts()
                     if (scripts.isEmpty()) {
-                        // Показываем сообщение, что нужно создать сценарий сначала
+                        importStatus = "Сначала создайте хотя бы один сценарий"
                     } else {
                         showScheduleEditor = true
                     }
                 }) {
                     Text(text = "Создать расписание")
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(onClick = {
+                    if (scripts.isEmpty()) {
+                        importStatus = "Сначала создайте хотя бы один сценарий"
+                    } else {
+                        triggerScriptId = scripts.first().id
+                        triggerType = EventTriggerType.BOOT_COMPLETED
+                        triggerPackage = ""
+                        triggerError = null
+                        showTriggerDialog = true
+                    }
+                }) {
+                    Text(text = "Событийный триггер")
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(onClick = onBack) {
@@ -1751,6 +1919,21 @@ fun AIAutomationHubApp(context: Context) {
             onNameChange = { aiPreviewName = it },
             onSave = { saveAiPreview() },
             onCancel = { aiPreview = null },
+        )
+    }
+
+    if (showTriggerDialog) {
+        EventTriggerDialog(
+            scripts = scripts,
+            selectedScriptId = triggerScriptId,
+            onScriptChange = { triggerScriptId = it },
+            selectedType = triggerType,
+            onTypeChange = { triggerType = it },
+            packageFilter = triggerPackage,
+            onPackageChange = { triggerPackage = it },
+            error = triggerError,
+            onSave = { createEventTrigger() },
+            onCancel = { showTriggerDialog = false },
         )
     }
 }

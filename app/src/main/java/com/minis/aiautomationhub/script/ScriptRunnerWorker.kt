@@ -105,16 +105,30 @@ class ScriptRunnerWorker internal constructor(
             }
 
             val startedAt = System.currentTimeMillis()
+            val host = AndroidScriptHost(
+                applicationContext,
+                AndroidSecretStore(applicationContext)
+            )
             val result = ScriptEngine(
-                stepExecutor = StepExecutor(
-                    ExecutionContext(),
-                    host = AndroidScriptHost(
-                        applicationContext,
-                        AndroidSecretStore(applicationContext)
-                    )
-                ),
+                stepExecutor = StepExecutor(ExecutionContext(), host = host),
                 lockCheck = { heartbeat.isValid },
-            ).runSync(script)
+            ).runSync(script) { prompt ->
+                // Шаг user-confirmation в фоне: сохраняем ожидающее подтверждение
+                // (оно переживёт перезапуск приложения) и показываем уведомление.
+                // Продолжение — из UI после возврата пользователя.
+                val pending = PendingConfirmation(
+                    id = UUID.randomUUID().toString(),
+                    scriptId = script.id,
+                    ownerId = ownerId,
+                    prompt = prompt,
+                    createdAt = System.currentTimeMillis()
+                )
+                scriptRepository.savePendingConfirmation(pending)
+                host.postNotification(
+                    "Требуется подтверждение",
+                    "${script.name}: $prompt"
+                )
+            }
             val finishedAt = System.currentTimeMillis()
 
             // Сохраняем запись о выполнении в историю.
@@ -140,6 +154,9 @@ class ScriptRunnerWorker internal constructor(
 
             return when (result.status) {
                 ScriptStatus.COMPLETED -> Result.success()
+                // Выполнение корректно приостановлено на подтверждении: работа
+                // завершена успешно, запись WAITING_CONFIRMATION уже в истории.
+                ScriptStatus.WAITING_CONFIRMATION -> Result.success()
                 ScriptStatus.CANCELLED -> failure(REASON_CANCELLED)
                 ScriptStatus.FAILED -> failure(REASON_SCRIPT_FAILED)
                 else -> failure(REASON_SCRIPT_FAILED)

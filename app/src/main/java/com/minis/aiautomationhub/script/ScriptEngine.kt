@@ -50,9 +50,17 @@ class ScriptEngine(
     /**
      * Синхронно выполняет сценарий (блокирующий вызов).
      * Предназначен для вызова из фонового потока (тесты, сервисы).
-     * Не вызывает UserConfirmationHandler — шаги user-confirmation завершаются ошибкой.
+     *
+     * Шаги user-confirmation:
+     *  - без [onConfirmationRequired] завершаются ошибкой (старое поведение);
+     *  - с [onConfirmationRequired] вызывается обработчик, а выполнение
+     *    приостанавливается со статусом [ScriptStatus.WAITING_CONFIRMATION] —
+     *    например, Worker сохраняет ожидающее подтверждение в БД.
      */
-    fun runSync(script: ScriptDefinition): ScriptExecutionResult {
+    fun runSync(
+        script: ScriptDefinition,
+        onConfirmationRequired: ((prompt: String) -> Unit)? = null
+    ): ScriptExecutionResult {
         validateScript(script)
         stepExecutor.resetContext()
         isCancelled = false
@@ -118,13 +126,26 @@ class ScriptEngine(
                         }
                     }
                     is ScriptStep.UserConfirmation -> {
-                        result = ScriptExecutionResult(
-                            status = ScriptStatus.FAILED,
-                            completedStepIndex = currentStepIndex - 1,
-                            errorMessage = "User confirmation requires UI (not supported in runSync)",
-                            executionLog = log.toList(),
-                            finalVariables = stepExecutor.context.snapshot()
-                        )
+                        if (onConfirmationRequired != null) {
+                            // Фоновое выполнение: фиксируем ожидание подтверждения
+                            // и приостанавливаем сценарий со статусом WAITING_CONFIRMATION.
+                            onConfirmationRequired(step.prompt)
+                            result = ScriptExecutionResult(
+                                status = ScriptStatus.WAITING_CONFIRMATION,
+                                completedStepIndex = currentStepIndex - 1,
+                                errorMessage = null,
+                                executionLog = log.toList(),
+                                finalVariables = stepExecutor.context.snapshot()
+                            )
+                        } else {
+                            result = ScriptExecutionResult(
+                                status = ScriptStatus.FAILED,
+                                completedStepIndex = currentStepIndex - 1,
+                                errorMessage = "User confirmation requires UI (not supported in runSync)",
+                                executionLog = log.toList(),
+                                finalVariables = stepExecutor.context.snapshot()
+                            )
+                        }
                         break
                     }
                     is ScriptStep.Loop -> {
