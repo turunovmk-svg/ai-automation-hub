@@ -8,7 +8,7 @@
 | Требование | Статус | Доказательство |
 |---|---|---|
 | Детерминированное выполнение без AI | VERIFIED_IMPLEMENTED | 249 JVM-тестов; ядро не зависит от сети/AI |
-| Визуальный редактор (в т.ч. вложенный) | VERIFIED_IMPLEMENTED | StepTreeEditor рекурсивный; round-trip тест исполняет идентично |
+| Визуальный редактор (в т.ч. вложенный) | VERIFIED_IMPLEMENTED | StepTreeEditor рекурсивный + графовый вид (WorkflowGraph/GraphEditorView, единая каноническая модель), валидация графа перед сохранением; round-trip тест исполняет идентично; WorkflowGraphTest/OpsTest (11 тестов). PARTIAL-оговорка: нет свободного canvas с pan/zoom/drag-drop — граф идёт списком узлов с соединениями (пригодно для экрана телефона) |
 | Text→workflow с превью | VERIFIED_IMPLEMENTED | AiProviderTest (mock-сервер): успех/ошибки/валидация/согласие |
 | Последовательности, условия, циклы, переменные | VERIFIED_IMPLEMENTED | ScriptEngineTest, CheckpointResumeTest |
 | Тайм-ауты, отмена, повторы, ошибки | VERIFIED_IMPLEMENTED | HttpEngine (timeout/cancel/limit), ScriptCancellationTest |
@@ -60,3 +60,9 @@
 | Онбординг, пустое состояние, демо-сценарий | VERIFIED_IMPLEMENTED (код) |
 | Переполнение/обрезка, большие JSON | VERIFIED_IMPLEMENTED (код) — ellipsis, скролл; рендеринг NOT_VERIFIED |
 | Скриншот/UI-тесты рендеринга | NOT_VERIFIED — нет эмулятора; lint не является визуальным тестом |
+
+## Обновление PRODUCT-COMPLETION-105
+
+- Backend lease: **VERIFIED_IMPLEMENTED** — единый контракт `claimRun(runId, leaseToken, now, leaseUntil)`; tsc 0 ошибок; heartbeat реализован (5/5), terminal-guard (8/8), лимит тела 413; тесты 102/137 → 322/350. Остаток 28 — WIP-фичи владельца (task74 cooldown, publisher at-least-once, idempotency fault-injection, recovery edge cases).
+- Графовый редактор: VERIFIED_IMPLEMENTED (см. выше), рендеринг на устройстве — NOT_VERIFIED.
+- CI: workflow_dispatch run 47516454296 SUCCESS на ci/android-quality-gate@a3f49df; проверка feature-ветки HEAD 32ea991 требует push (запрошено разрешение).
