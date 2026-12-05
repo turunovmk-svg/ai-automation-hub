@@ -75,6 +75,114 @@ class PendingConfirmationEngineTest {
         }
     }
 
+    private class CountingHost : ScriptHost {
+        val notifications = mutableListOf<String>()
+        override fun postNotification(title: String, message: String): HostResult {
+            notifications.add("$title:$message")
+            return HostResult(true, "ok")
+        }
+        override fun launchApp(packageName: String): HostResult = HostResult(false, "no")
+        override fun executeHttp(request: HttpRequestSpec): HttpResult = HttpResult(true, 200, "{}")
+        override fun resolveSecret(name: String): String? = null
+    }
+
+    @Test
+    fun `nested confirmation in condition branch pauses in background and resumes with autoConfirm`() {
+        val store = InMemoryCheckpointStore()
+        val script = ScriptDefinition(
+            id = "nested-conf",
+            name = "Nested",
+            version = 1,
+            steps = listOf(
+                ScriptStep.SetVariable("x", ScriptValue.Num(1.0)),
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("{{x}}"),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = listOf(
+                        ScriptStep.UserConfirmation(
+                            "ok?",
+                            onConfirm = listOf(ScriptStep.Notification("nested-ok", "done")),
+                            onCancel = emptyList()
+                        )
+                    ),
+                    onFalse = emptyList()
+                ),
+                ScriptStep.Notification("tail", "end")
+            )
+        )
+
+        // Фоновый запуск: пауза на вложенном подтверждении
+        val prompts = mutableListOf<String>()
+        val host1 = CountingHost()
+        val r1 = ScriptEngine(stepExecutor = StepExecutor(ExecutionContext(), host = host1))
+            .runSync(script, onConfirmationRequired = { prompts.add(it) }, checkpointStore = store, runId = "run-n1")
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, r1.status)
+        assertEquals(listOf("ok?"), prompts)
+        assertTrue(host1.notifications.isEmpty()) // ветка onTrue ещё не выполнялась
+
+        // Resume с чекпоинта: вложенное подтверждение одобрено автоматически
+        val cp = store.load("run-n1")!!
+        assertEquals(1, cp.nextStepIndex)
+        val host2 = CountingHost()
+        val r2 = ScriptEngine(stepExecutor = StepExecutor(ExecutionContext(), host = host2))
+            .runSync(
+                script = script,
+                checkpointStore = store,
+                runId = "run-n1",
+                startIndex = cp.nextStepIndex,
+                initialVariables = cp.variables,
+                autoConfirm = true
+            )
+        assertEquals(ScriptStatus.COMPLETED, r2.status)
+        assertEquals(listOf("nested-ok:done", "tail:end"), host2.notifications)
+        assertNull(store.load("run-n1"))
+    }
+
+    @Test
+    fun `nested confirmation inside loop pauses and resumes for every iteration`() {
+        val store = InMemoryCheckpointStore()
+        val script = ScriptDefinition(
+            id = "loop-conf",
+            name = "LoopConf",
+            version = 1,
+            steps = listOf(
+                ScriptStep.SetVariable("items", ScriptValue.Str("[1,2]")),
+                ScriptStep.ForEach(
+                    "items", "item",
+                    listOf(
+                        ScriptStep.UserConfirmation(
+                            "item {{item}}?",
+                            onConfirm = listOf(ScriptStep.Notification("approved", "{{item}}")),
+                            onCancel = emptyList()
+                        )
+                    )
+                )
+            )
+        )
+
+        val prompts = mutableListOf<String>()
+        val r1 = ScriptEngine(stepExecutor = StepExecutor(ExecutionContext(), host = CountingHost()))
+            .runSync(script, onConfirmationRequired = { prompts.add(it) }, checkpointStore = store, runId = "run-n2")
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, r1.status)
+        assertEquals(listOf("item 1?"), prompts)
+
+        val cp = store.load("run-n2")!!
+        val host2 = CountingHost()
+        val r2 = ScriptEngine(stepExecutor = StepExecutor(ExecutionContext(), host = host2))
+            .runSync(
+                script = script,
+                checkpointStore = store,
+                runId = "run-n2",
+                startIndex = cp.nextStepIndex,
+                initialVariables = cp.variables,
+                autoConfirm = true
+            )
+        assertEquals(ScriptStatus.COMPLETED, r2.status)
+        // Обе итерации подтверждены автоматически
+        assertEquals(listOf("approved:1", "approved:2"), host2.notifications)
+    }
+
     @Test
     fun `pending confirmation model validation`() {
         val pc = PendingConfirmation("id1", "s1", "owner1", "Точно?", 123L)

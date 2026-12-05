@@ -111,40 +111,12 @@ fun uniqueScheduleWorkName(scheduleId: String): String = "schedule-$scheduleId"
 /**
  * Проверяет, есть ли в сценарии шаги, не поддерживаемые фоновым запуском.
  *
- * Новая политика: верхнеуровневый user-confirmation в фоне ПОДДЕРЖИВАЕТСЯ —
- * Worker приостанавливает выполнение со статусом WAITING_CONFIRMATION и
- * сохраняет ожидающее подтверждение; launch-app выполняется через AndroidScriptHost.
- * Неподдерживаемы только user-confirmation ВНУТРИ веток (runSync не имеет UI для них).
+ * Текущая политика: все шаги поддерживаются в фоне. user-confirmation (в том числе
+ * вложенный в ветки/циклы) приостанавливает выполнение со статусом
+ * WAITING_CONFIRMATION и сохраняется как pending-запись; продолжение — из UI
+ * с чекпоинта (autoConfirm). launch-app выполняется через AndroidScriptHost.
  */
 fun firstUnsupportedBackgroundStep(script: ScriptDefinition): ScriptStep? {
-    for (step in script.steps) {
-        when (step) {
-            is ScriptStep.UserConfirmation -> { /* top-level: supported via pending confirmation */ }
-            is ScriptStep.Condition -> {
-                findNestedConfirmation(step.onTrue)?.let { return it }
-                findNestedConfirmation(step.onFalse)?.let { return it }
-            }
-            is ScriptStep.Loop -> findNestedConfirmation(step.body)?.let { return it }
-            is ScriptStep.ForEach -> findNestedConfirmation(step.body)?.let { return it }
-            else -> {}
-        }
-    }
-    return null
-}
-
-private fun findNestedConfirmation(steps: List<ScriptStep>): ScriptStep? {
-    for (step in steps) {
-        when (step) {
-            is ScriptStep.UserConfirmation -> return step
-            is ScriptStep.Condition -> {
-                findNestedConfirmation(step.onTrue)?.let { return it }
-                findNestedConfirmation(step.onFalse)?.let { return it }
-            }
-            is ScriptStep.Loop -> findNestedConfirmation(step.body)?.let { return it }
-            is ScriptStep.ForEach -> findNestedConfirmation(step.body)?.let { return it }
-            else -> {}
-        }
-    }
     return null
 }
 

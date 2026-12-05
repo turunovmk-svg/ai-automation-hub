@@ -203,7 +203,7 @@ class ScriptBackgroundRunContractTest {
     }
 
     @Test
-    fun `nested user-confirmation inside condition branch is detected as unsupported in background`() {
+    fun `nested user-confirmation inside condition branch is supported in background (pauses as WAITING_CONFIRMATION)`() {
         val script = ScriptDefinition(
             id = "test",
             name = "Test",
@@ -218,9 +218,9 @@ class ScriptBackgroundRunContractTest {
                 ),
             ),
         )
-        val unsupported = firstUnsupportedBackgroundStep(script)
-        assertNotNull(unsupported)
-        assertTrue(unsupported is ScriptStep.UserConfirmation)
+        // Вложенное подтверждение в фоне теперь не отклоняется: runSync ставит выполнение
+        // на паузу (WAITING_CONFIRMATION), а resume с autoConfirm его одобряет.
+        assertNull(firstUnsupportedBackgroundStep(script))
     }
 
     @Test

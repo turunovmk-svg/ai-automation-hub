@@ -137,15 +137,21 @@ class ScriptEngine(
                         }
                         val branch = if (evalResult.booleanValue == true) step.onTrue else step.onFalse
                         log.add("Condition -> ${if (evalResult.booleanValue == true) "onTrue" else "onFalse"} (${branch.size} steps)")
-                        val branchResult = executeBranch(branch, log)
+                        val branchResult = executeBranch(branch, log, autoConfirm)
                         if (!branchResult.success) {
-                            result = ScriptExecutionResult(
-                                status = ScriptStatus.FAILED,
-                                completedStepIndex = currentStepIndex,
-                                errorMessage = branchResult.errorMessage,
-                                executionLog = log.toList(),
-                                finalVariables = stepExecutor.context.snapshot()
-                            )
+                            val nestedPrompt = nestedConfirmationPrompt(branchResult.errorMessage)
+                            if (nestedPrompt != null && onConfirmationRequired != null) {
+                                onConfirmationRequired(nestedPrompt)
+                                result = waitingResult(nestedPrompt, currentStepIndex - 1, log)
+                            } else {
+                                result = ScriptExecutionResult(
+                                    status = ScriptStatus.FAILED,
+                                    completedStepIndex = currentStepIndex,
+                                    errorMessage = branchResult.errorMessage,
+                                    executionLog = log.toList(),
+                                    finalVariables = stepExecutor.context.snapshot()
+                                )
+                            }
                             break
                         }
                     }
@@ -169,7 +175,7 @@ class ScriptEngine(
                             if (onConfirmationRequired != null) {
                                 // Фоновое выполнение: фиксируем ожидание подтверждения
                                 // и приостанавливаем сценарий со статусом WAITING_CONFIRMATION.
-                                onConfirmationRequired(step.prompt)
+                                onConfirmationRequired(stepExecutor.resolve(step.prompt) ?: step.prompt)
                                 result = ScriptExecutionResult(
                                     status = ScriptStatus.WAITING_CONFIRMATION,
                                     completedStepIndex = currentStepIndex - 1,
@@ -191,29 +197,41 @@ class ScriptEngine(
                     }
                     is ScriptStep.Loop -> {
                         log.add("Loop: ${step.count} iterations")
-                        val loopResult = executeLoopSync(step, log)
+                        val loopResult = executeLoopSync(step, log, autoConfirm)
                         if (!loopResult.success) {
-                            result = ScriptExecutionResult(
-                                status = if (isCancelled) ScriptStatus.CANCELLED else ScriptStatus.FAILED,
-                                completedStepIndex = currentStepIndex,
-                                errorMessage = loopResult.errorMessage,
-                                executionLog = log.toList(),
-                                finalVariables = stepExecutor.context.snapshot()
-                            )
+                            val nestedPrompt = nestedConfirmationPrompt(loopResult.errorMessage)
+                            if (nestedPrompt != null && onConfirmationRequired != null && !isCancelled) {
+                                onConfirmationRequired(nestedPrompt)
+                                result = waitingResult(nestedPrompt, currentStepIndex - 1, log)
+                            } else {
+                                result = ScriptExecutionResult(
+                                    status = if (isCancelled) ScriptStatus.CANCELLED else ScriptStatus.FAILED,
+                                    completedStepIndex = currentStepIndex,
+                                    errorMessage = loopResult.errorMessage,
+                                    executionLog = log.toList(),
+                                    finalVariables = stepExecutor.context.snapshot()
+                                )
+                            }
                             break
                         }
                     }
                     is ScriptStep.ForEach -> {
                         log.add("ForEach over ${step.listVariable}")
-                        val feResult = executeForEachSync(step, log)
+                        val feResult = executeForEachSync(step, log, autoConfirm)
                         if (!feResult.success) {
-                            result = ScriptExecutionResult(
-                                status = if (isCancelled) ScriptStatus.CANCELLED else ScriptStatus.FAILED,
-                                completedStepIndex = currentStepIndex,
-                                errorMessage = feResult.errorMessage,
-                                executionLog = log.toList(),
-                                finalVariables = stepExecutor.context.snapshot()
-                            )
+                            val nestedPrompt = nestedConfirmationPrompt(feResult.errorMessage)
+                            if (nestedPrompt != null && onConfirmationRequired != null && !isCancelled) {
+                                onConfirmationRequired(nestedPrompt)
+                                result = waitingResult(nestedPrompt, currentStepIndex - 1, log)
+                            } else {
+                                result = ScriptExecutionResult(
+                                    status = if (isCancelled) ScriptStatus.CANCELLED else ScriptStatus.FAILED,
+                                    completedStepIndex = currentStepIndex,
+                                    errorMessage = feResult.errorMessage,
+                                    executionLog = log.toList(),
+                                    finalVariables = stepExecutor.context.snapshot()
+                                )
+                            }
                             break
                         }
                     }
@@ -572,7 +590,8 @@ class ScriptEngine(
 
     private fun executeBranch(
         steps: List<ScriptStep>,
-        log: MutableList<String>
+        log: MutableList<String>,
+        autoConfirm: Boolean = false
     ): StepBranchResult {
         var branchIndex = 0
         while (branchIndex < steps.size) {
@@ -604,7 +623,7 @@ class ScriptEngine(
                     }
                     val subBranch = if (evalResult.booleanValue == true) step.onTrue else step.onFalse
                     log.add("  Condition -> ${if (evalResult.booleanValue == true) "onTrue" else "onFalse"} (${subBranch.size} steps)")
-                    val subResult = executeBranch(subBranch, log)
+                    val subResult = executeBranch(subBranch, log, autoConfirm)
                     if (!subResult.success) {
                         return StepBranchResult(false, subResult.errorMessage, branchIndex)
                     }
@@ -617,7 +636,19 @@ class ScriptEngine(
                     stepResult.logMessage?.let { log.add("  ${stepResult.logMessage}") }
                 }
                 is ScriptStep.UserConfirmation -> {
-                    return StepBranchResult(false, "User confirmation not supported in nested branch", branchIndex)
+                    if (autoConfirm) {
+                        // Resume: вложенное подтверждение одобрено заранее — выполняем onConfirm.
+                        log.add("  Auto-confirmed (resumed, nested): ${step.prompt}")
+                        val confirmResult = executeBranch(step.onConfirm, log, autoConfirm = true)
+                        if (!confirmResult.success) {
+                            return StepBranchResult(false, confirmResult.errorMessage, branchIndex)
+                        }
+                    } else {
+                        // Сентинел: runSync превратит в WAITING_CONFIRMATION при фоновом выполнении.
+                        // Промпт резолвим, чтобы пользователю показывался итоговый текст.
+                        val resolvedPrompt = stepExecutor.resolve(step.prompt) ?: step.prompt
+                        return StepBranchResult(false, NESTED_CONFIRMATION_PREFIX + resolvedPrompt, branchIndex)
+                    }
                 }
                 is ScriptStep.HttpRequest -> {
                     val stepResult = stepExecutor.execute(step)
@@ -635,14 +666,14 @@ class ScriptEngine(
                 }
                 is ScriptStep.Loop -> {
                     log.add("  Loop: ${step.count} iterations")
-                    val loopResult = executeLoopSync(step, log)
+                    val loopResult = executeLoopSync(step, log, autoConfirm)
                     if (!loopResult.success) {
                         return StepBranchResult(false, loopResult.errorMessage, branchIndex)
                     }
                 }
                 is ScriptStep.ForEach -> {
                     log.add("  ForEach over ${step.listVariable}")
-                    val feResult = executeForEachSync(step, log)
+                    val feResult = executeForEachSync(step, log, autoConfirm)
                     if (!feResult.success) {
                         return StepBranchResult(false, feResult.errorMessage, branchIndex)
                     }
@@ -765,6 +796,25 @@ class ScriptEngine(
         return StepBranchResult(true, null, branchIndex)
     }
 
+    /** Если ошибка — сентинел вложенного подтверждения, возвращает текст промпта. */
+    private fun nestedConfirmationPrompt(errorMessage: String?): String? {
+        if (errorMessage != null && errorMessage.startsWith(NESTED_CONFIRMATION_PREFIX)) {
+            return errorMessage.removePrefix(NESTED_CONFIRMATION_PREFIX)
+        }
+        return null
+    }
+
+    /** Результат паузы на подтверждении (WAITING_CONFIRMATION). */
+    private fun waitingResult(prompt: String, completedIndex: Int, log: List<String>): ScriptExecutionResult {
+        return ScriptExecutionResult(
+            status = ScriptStatus.WAITING_CONFIRMATION,
+            completedStepIndex = completedIndex,
+            errorMessage = null,
+            executionLog = log.toList(),
+            finalVariables = stepExecutor.context.snapshot()
+        )
+    }
+
     private fun validateScript(script: ScriptDefinition) {
         if (script.id.isBlank()) {
             throw IllegalArgumentException("Script id cannot be blank")
@@ -807,7 +857,11 @@ class ScriptEngine(
         }
     }
 
-    private fun executeLoopSync(step: ScriptStep.Loop, log: MutableList<String>): StepBranchResult {
+    private fun executeLoopSync(
+        step: ScriptStep.Loop,
+        log: MutableList<String>,
+        autoConfirm: Boolean = false
+    ): StepBranchResult {
         if (step.count > MAX_LOOP_ITERATIONS) {
             return StepBranchResult(false, "Loop count exceeds maximum of $MAX_LOOP_ITERATIONS", 0)
         }
@@ -837,8 +891,12 @@ class ScriptEngine(
         return StepBranchResult(true, null, step.count)
     }
 
-    private fun executeForEachSync(step: ScriptStep.ForEach, log: MutableList<String>): StepBranchResult {
-        return executeForEach(step, log) { body, l -> executeBranch(body, l) }
+    private fun executeForEachSync(
+        step: ScriptStep.ForEach,
+        log: MutableList<String>,
+        autoConfirm: Boolean = false
+    ): StepBranchResult {
+        return executeForEach(step, log) { body, l -> executeBranch(body, l, autoConfirm) }
     }
 
     private fun executeForEachAsync(
@@ -885,5 +943,7 @@ class ScriptEngine(
 
     private companion object {
         const val MAX_LOOP_ITERATIONS = 1000
+        /** Сентинел: вложенное подтверждение внутри ветки/цикла при фоновом выполнении. */
+        const val NESTED_CONFIRMATION_PREFIX = "NESTED_CONFIRMATION_REQUIRED: "
     }
 }
