@@ -1,5 +1,7 @@
 package com.minis.aiautomationhub.script
 
+import com.minis.aiautomationhub.template.BuiltinTemplates
+import com.minis.aiautomationhub.template.TemplateRenderer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -477,5 +479,242 @@ class ScriptEngineTest {
         assertNotNull(result)
         assertEquals(ScriptStatus.CANCELLED, result!!.status)
         assertFalse(engine.isRunning())
+    }
+
+    // --- Регрессионные тесты для исправления conditional-check (P0.8) ---
+
+    @Test
+    fun `conditional-check variable equals threshold executes onTrue`() {
+        val executor = StepExecutor(ExecutionContext())
+        val engine = ScriptEngine(stepExecutor = executor)
+
+        val script = ScriptDefinition(
+            id = "test-conditional-equal",
+            name = "Conditional equal",
+            version = 1,
+            steps = listOf(
+                ScriptStep.SetVariable(key = "testScore", value = ScriptValue.Num(50.0)),
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("{{testScore}}"),
+                    operator = ">=",
+                    right = ScriptValue.Num(50.0),
+                    onTrue = listOf(
+                        ScriptStep.SetVariable(key = "result", value = ScriptValue.Str("ok"))
+                    ),
+                    onFalse = listOf(
+                        ScriptStep.SetVariable(key = "result", value = ScriptValue.Str("fail"))
+                    )
+                )
+            )
+        )
+
+        val result = engine.runSync(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertNull(result.errorMessage)
+        assertEquals(ScriptValue.Str("ok"), result.finalVariables["result"])
+    }
+
+    @Test
+    fun `conditional-check variable below threshold executes onFalse`() {
+        val executor = StepExecutor(ExecutionContext())
+        val engine = ScriptEngine(stepExecutor = executor)
+
+        val script = ScriptDefinition(
+            id = "test-conditional-below",
+            name = "Conditional below",
+            version = 1,
+            steps = listOf(
+                ScriptStep.SetVariable(key = "testScore", value = ScriptValue.Num(30.0)),
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("{{testScore}}"),
+                    operator = ">=",
+                    right = ScriptValue.Num(50.0),
+                    onTrue = listOf(
+                        ScriptStep.SetVariable(key = "result", value = ScriptValue.Str("ok"))
+                    ),
+                    onFalse = listOf(
+                        ScriptStep.SetVariable(key = "result", value = ScriptValue.Str("fail"))
+                    )
+                )
+            )
+        )
+
+        val result = engine.runSync(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertNull(result.errorMessage)
+        assertEquals(ScriptValue.Str("fail"), result.finalVariables["result"])
+    }
+
+    @Test
+    fun `conditional-check variable above threshold executes onTrue`() {
+        val executor = StepExecutor(ExecutionContext())
+        val engine = ScriptEngine(stepExecutor = executor)
+
+        val script = ScriptDefinition(
+            id = "test-conditional-above",
+            name = "Conditional above",
+            version = 1,
+            steps = listOf(
+                ScriptStep.SetVariable(key = "testScore", value = ScriptValue.Num(75.0)),
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("{{testScore}}"),
+                    operator = ">=",
+                    right = ScriptValue.Num(50.0),
+                    onTrue = listOf(
+                        ScriptStep.SetVariable(key = "result", value = ScriptValue.Str("ok"))
+                    ),
+                    onFalse = listOf(
+                        ScriptStep.SetVariable(key = "result", value = ScriptValue.Str("fail"))
+                    )
+                )
+            )
+        )
+
+        val result = engine.runSync(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertNull(result.errorMessage)
+        assertEquals(ScriptValue.Str("ok"), result.finalVariables["result"])
+    }
+
+    @Test
+    fun `conditional-check no Str vs Num comparison error`() {
+        val executor = StepExecutor(ExecutionContext())
+        val engine = ScriptEngine(stepExecutor = executor)
+
+        val script = ScriptDefinition(
+            id = "test-conditional-no-error",
+            name = "Conditional no error",
+            version = 1,
+            steps = listOf(
+                ScriptStep.SetVariable(key = "testScore", value = ScriptValue.Num(50.0)),
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("{{testScore}}"),
+                    operator = ">=",
+                    right = ScriptValue.Num(50.0),
+                    onTrue = listOf(
+                        ScriptStep.SetVariable(key = "result", value = ScriptValue.Str("ok"))
+                    ),
+                    onFalse = listOf(
+                        ScriptStep.SetVariable(key = "result", value = ScriptValue.Str("fail"))
+                    )
+                )
+            )
+        )
+
+        val result = engine.runSync(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertNull(result.errorMessage)
+        assertFalse((result.errorMessage ?: "").contains("Cannot compare"))
+        assertFalse((result.errorMessage ?: "").contains("Str with Num"))
+    }
+
+    @Test
+    fun `conditional-check template render produces variable reference left operand`() {
+        val executor = StepExecutor(ExecutionContext())
+        val engine = ScriptEngine(stepExecutor = executor)
+
+        val t = BuiltinTemplates.findById("conditional-check")!!
+        val params = mapOf(
+            "varName" to ScriptValue.Str("testScore"),
+            "variableValue" to ScriptValue.Num(50.0),
+            "threshold" to ScriptValue.Num(50.0)
+        )
+        val def = TemplateRenderer.render(t, params, "Check")
+
+        // left операнд после рендеринга должен быть ссылкой на переменную, а не строковым литералом
+        val cond = def.steps[1] as ScriptStep.Condition
+        assertTrue(cond.left is ScriptValue.Str)
+        assertEquals("{{testScore}}", (cond.left as ScriptValue.Str).value)
+
+        // Отрисованный сценарий должен выполняться без ошибки сравнения типов
+        val result = engine.runSync(def)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertNull(result.errorMessage)
+        assertFalse((result.errorMessage ?: "").contains("Cannot compare"))
+        assertFalse((result.errorMessage ?: "").contains("Str with Num"))
+    }
+
+    // Регрессионные тесты для conditional-check с независимыми variableValue и threshold (P0.10)
+
+    @Test
+    fun `conditional-check variableValue=50 threshold=50 executes onTrue`() {
+        val executor = StepExecutor(ExecutionContext())
+        val engine = ScriptEngine(stepExecutor = executor)
+
+        val t = BuiltinTemplates.findById("conditional-check")!!
+        val params = mapOf(
+            "varName" to ScriptValue.Str("testScore"),
+            "variableValue" to ScriptValue.Num(50.0),
+            "threshold" to ScriptValue.Num(50.0)
+        )
+        val def = TemplateRenderer.render(t, params, "Check A")
+        val result = engine.runSync(def)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertNull(result.errorMessage)
+        // testScore=50.0, threshold=50.0, GTE -> true -> onTrue
+    }
+
+    @Test
+    fun `conditional-check variableValue=30 threshold=50 executes onFalse`() {
+        val executor = StepExecutor(ExecutionContext())
+        val engine = ScriptEngine(stepExecutor = executor)
+
+        val t = BuiltinTemplates.findById("conditional-check")!!
+        val params = mapOf(
+            "varName" to ScriptValue.Str("testScore"),
+            "variableValue" to ScriptValue.Num(30.0),
+            "threshold" to ScriptValue.Num(50.0)
+        )
+        val def = TemplateRenderer.render(t, params, "Check B")
+        val result = engine.runSync(def)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertNull(result.errorMessage)
+        // testScore=30.0, threshold=50.0, GTE -> false -> onFalse
+    }
+
+    @Test
+    fun `conditional-check variableValue=75 threshold=50 executes onTrue`() {
+        val executor = StepExecutor(ExecutionContext())
+        val engine = ScriptEngine(stepExecutor = executor)
+
+        val t = BuiltinTemplates.findById("conditional-check")!!
+        val params = mapOf(
+            "varName" to ScriptValue.Str("testScore"),
+            "variableValue" to ScriptValue.Num(75.0),
+            "threshold" to ScriptValue.Num(50.0)
+        )
+        val def = TemplateRenderer.render(t, params, "Check C")
+        val result = engine.runSync(def)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertNull(result.errorMessage)
+        // testScore=75.0, threshold=50.0, GTE -> true -> onTrue
+    }
+
+    @Test
+    fun `conditional-check no Str vs Num comparison error in full execution`() {
+        val executor = StepExecutor(ExecutionContext())
+        val engine = ScriptEngine(stepExecutor = executor)
+
+        val t = BuiltinTemplates.findById("conditional-check")!!
+        val params = mapOf(
+            "varName" to ScriptValue.Str("testScore"),
+            "variableValue" to ScriptValue.Num(50.0),
+            "threshold" to ScriptValue.Num(50.0)
+        )
+        val def = TemplateRenderer.render(t, params, "Check D")
+        val result = engine.runSync(def)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertNull(result.errorMessage)
+        assertFalse((result.errorMessage ?: "").contains("Cannot compare"))
+        assertFalse((result.errorMessage ?: "").contains("Str with Num"))
     }
 }

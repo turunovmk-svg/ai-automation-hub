@@ -3,6 +3,7 @@ package com.minis.aiautomationhub.script
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -163,5 +164,61 @@ class ExpressionEvaluatorTest {
 
         assertTrue(result.success)
         assertTrue(result.booleanValue == true)
+    }
+
+    // 12. conditional-check: переменная равна порогу (GTE) -> true (ветка onTrue)
+    @Test
+    fun conditionalCheckEqualToThresholdGteTrue() {
+        val context = ExecutionContext()
+        context.put("testScore", ScriptValue.Num(50.0))
+        val evaluator = ExpressionEvaluator()
+
+        val result = evaluator.evaluate("{{testScore}} >= 50", context)
+
+        assertTrue(result.success)
+        assertNull(result.errorMessage)
+        assertTrue(result.booleanValue == true)
+    }
+
+    // 13. conditional-check: переменная ниже порога (GTE) -> false (ветка onFalse)
+    @Test
+    fun conditionalCheckBelowThresholdGteFalse() {
+        val context = ExecutionContext()
+        context.put("testScore", ScriptValue.Num(30.0))
+        val evaluator = ExpressionEvaluator()
+
+        val result = evaluator.evaluate("{{testScore}} >= 50", context)
+
+        assertTrue(result.success)
+        assertNull(result.errorMessage)
+        assertTrue(result.booleanValue == false)
+    }
+
+    // 14. conditional-check: переменная выше порога (GTE) -> true (ветка onTrue)
+    @Test
+    fun conditionalCheckAboveThresholdGteTrue() {
+        val context = ExecutionContext()
+        context.put("testScore", ScriptValue.Num(75.0))
+        val evaluator = ExpressionEvaluator()
+
+        val result = evaluator.evaluate("{{testScore}} >= 50", context)
+
+        assertTrue(result.success)
+        assertNull(result.errorMessage)
+        assertTrue(result.booleanValue == true)
+    }
+
+    // 15. conditional-check: отсутствие ошибки "Cannot compare Str with Num using GTE"
+    @Test
+    fun conditionalCheckNoStrNumComparisonError() {
+        val context = ExecutionContext()
+        context.put("testScore", ScriptValue.Num(50.0))
+        val evaluator = ExpressionEvaluator()
+
+        val result = evaluator.evaluate("{{testScore}} >= 50", context)
+
+        assertTrue(result.success)
+        assertFalse((result.errorMessage ?: "").contains("Cannot compare"))
+        assertFalse((result.errorMessage ?: "").contains("Str with Num"))
     }
 }

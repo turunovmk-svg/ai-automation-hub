@@ -189,4 +189,88 @@ class TemplateRendererTest {
         val params = TemplateRenderer.validateParameters(t, mapOf("flag" to "true"))
         assertEquals(ScriptValue.Bool(true), params["flag"])
     }
+
+    // 13. conditional-check: левый операнд — ссылка на переменную, а не строковый литерал
+    @Test
+    fun conditionalCheckLeftOperandIsVariableReference() {
+        val t = BuiltinTemplates.findById("conditional-check")!!
+        val params = mapOf(
+            "varName" to ScriptValue.Str("testScore"),
+            "threshold" to ScriptValue.Num(50.0)
+        )
+        val def = TemplateRenderer.render(t, params, "Check")
+        val cond = def.steps[1] as ScriptStep.Condition
+        // left должен быть Str("{{testScore}}") — ссылка на переменную, а не Str("testScore") — литерал
+        assertTrue(cond.left is ScriptValue.Str)
+        val leftStr = (cond.left as ScriptValue.Str).value
+        assertEquals("{{testScore}}", leftStr)
+        // right должен быть числом 50.0
+        assertTrue(cond.right is ScriptValue.Num)
+        assertEquals(50.0, (cond.right as ScriptValue.Num).value, 0.001)
+    }
+
+    // 14. conditional-check: JSON превью содержит ссылку на переменную (тип string со значением {{testScore}})
+    @Test
+    fun conditionalCheckPreviewContainsVariableReference() {
+        val t = BuiltinTemplates.findById("conditional-check")!!
+        val params = mapOf(
+            "varName" to ScriptValue.Str("testScore"),
+            "variableValue" to ScriptValue.Num(30.0),
+            "threshold" to ScriptValue.Num(50.0)
+        )
+        val json = TemplateRenderer.previewJson(t, params, "Check")
+        // левый операнд должен иметь тип string со значением {{testScore}} (ссылка на переменную)
+        assertTrue(json.contains("\"type\":\"string\",\"value\":\"{{testScore}}\""))
+        // не должен содержать строковый литерал "testScore" без фигурных скобок в left
+        assertFalse(json.contains("\"left\":{\"type\":\"string\",\"value\":\"testScore\"}"))
+    }
+
+    // 15. conditional-check: variableValue и threshold независимые параметры
+    @Test
+    fun conditionalCheckIndependentParameters() {
+        val t = BuiltinTemplates.findById("conditional-check")!!
+        // переменная testScore = 30, порог = 50 (независимые значения)
+        val params = mapOf(
+            "varName" to ScriptValue.Str("testScore"),
+            "variableValue" to ScriptValue.Num(30.0),
+            "threshold" to ScriptValue.Num(50.0)
+        )
+        val def = TemplateRenderer.render(t, params, "Check")
+        val cond = def.steps[1] as ScriptStep.Condition
+        // left — ссылка на переменную
+        assertTrue(cond.left is ScriptValue.Str)
+        assertEquals("{{testScore}}", (cond.left as ScriptValue.Str).value)
+        // right — числовой порог 50.0
+        assertTrue(cond.right is ScriptValue.Num)
+        assertEquals(50.0, (cond.right as ScriptValue.Num).value, 0.001)
+        // SetVariable устанавливает testScore = 30.0 (из variableValue)
+        val sv = def.steps[0] as ScriptStep.SetVariable
+        assertEquals("testScore", sv.key)
+        assertTrue(sv.value is ScriptValue.Num)
+        assertEquals(30.0, (sv.value as ScriptValue.Num).value, 0.001)
+    }
+
+    // 16. variable-notification и delay не сломались (регрессия)
+    @Test
+    fun otherTemplatesUnchanged() {
+        val tn = BuiltinTemplates.findById("variable-notification")!!
+        val pn = mapOf(
+            "varName" to ScriptValue.Str("count"),
+            "value" to ScriptValue.Num(5.0),
+            "title" to ScriptValue.Str("Готово"),
+            "message" to ScriptValue.Str("Счётчик = 5")
+        )
+        val dn = TemplateRenderer.render(tn, pn, "VN")
+        assertEquals(2, dn.steps.size)
+        val sv = dn.steps[0] as ScriptStep.SetVariable
+        assertEquals("count", sv.key)
+        assertEquals(ScriptValue.Num(5.0), sv.value)
+
+        val td = BuiltinTemplates.findById("delay")!!
+        val pd = mapOf("ms" to ScriptValue.Num(5000.0))
+        val dd = TemplateRenderer.render(td, pd, "Delay")
+        assertEquals(1, dd.steps.size)
+        val dstep = dd.steps[0] as ScriptStep.Delay
+        assertEquals(5000L, dstep.ms)
+    }
 }
