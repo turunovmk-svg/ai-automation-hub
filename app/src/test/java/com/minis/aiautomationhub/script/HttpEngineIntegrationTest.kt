@@ -6,12 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.net.InetSocketAddress
-import java.net.ServerSocket
-import java.net.Socket
-import java.nio.charset.StandardCharsets
 
 /**
  * Интеграционные тесты [HttpEngine] против локального mock HTTP-сервера
@@ -22,101 +17,8 @@ import java.nio.charset.StandardCharsets
  */
 class HttpEngineIntegrationTest {
 
-    /**
-     * Минимальный HTTP/1.1 сервер: маршруты path -> (status, headers, body).
-     */
-    private class MockServer {
-        val server = ServerSocket()
-        @Volatile var running = true
-        val routes = mutableMapOf<String, Triple<Int, Map<String, String>, String>>()
-        val requests = mutableListOf<String>()
-        lateinit var thread: Thread
 
-        val port: Int get() = server.localPort
-
-        fun start() {
-            server.bind(InetSocketAddress("127.0.0.1", 0))
-            thread = Thread {
-                while (running) {
-                    val client = try {
-                        server.accept()
-                    } catch (e: Exception) {
-                        break
-                    }
-                    handle(client)
-                }
-            }
-            thread.isDaemon = true
-            thread.start()
-        }
-
-        private fun handle(client: Socket) {
-            try {
-                val reader = BufferedReader(InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8))
-                val requestLine = reader.readLine() ?: return
-                requests.add(requestLine)
-                val parts = requestLine.split(" ")
-                val path = parts.getOrNull(1) ?: "/"
-                val headers = mutableMapOf<String, String>()
-                var line = reader.readLine()
-                var contentLength = 0
-                while (line != null && line.isNotEmpty()) {
-                    val idx = line.indexOf(':')
-                    if (idx > 0) {
-                        val name = line.substring(0, idx).trim()
-                        val value = line.substring(idx + 1).trim()
-                        headers[name.lowercase()] = value
-                        if (name.equals("Content-Length", ignoreCase = true)) {
-                            contentLength = value.toIntOrNull() ?: 0
-                        }
-                    }
-                    line = reader.readLine()
-                }
-                val body = if (contentLength > 0) {
-                    val buf = CharArray(contentLength)
-                    var read = 0
-                    while (read < contentLength) {
-                        val r = reader.read(buf, read, contentLength - read)
-                        if (r == -1) break
-                        read += r
-                    }
-                    String(buf)
-                } else ""
-
-                val route = routes[path] ?: Triple(404, emptyMap(), "not found")
-                val status = route.first
-                val respHeaders = route.second
-                val respBody = route.third.toByteArray(StandardCharsets.UTF_8)
-                val out = client.getOutputStream()
-                val sb = StringBuilder("HTTP/1.1 $status ${reason(status)}\r\n")
-                sb.append("Content-Length: ${respBody.size}\r\n")
-                sb.append("Connection: close\r\n")
-                respHeaders.forEach { (k, v) -> sb.append("$k: $v\r\n") }
-                sb.append("\r\n")
-                out.write(sb.toString().toByteArray(StandardCharsets.UTF_8))
-                out.write(respBody)
-                out.flush()
-            } catch (e: Exception) {
-                // ignore
-            } finally {
-                try { client.close() } catch (_: Exception) {}
-            }
-        }
-
-        private fun reason(status: Int): String = when (status) {
-            200 -> "OK"
-            302 -> "Found"
-            404 -> "Not Found"
-            else -> "Status"
-        }
-
-        fun stop() {
-            running = false
-            try { server.close() } catch (_: Exception) {}
-        }
-    }
-
-    private lateinit var mock: MockServer
+    private lateinit var mock: MockHttpServer
 
     /** DNS-резолвер-заглушка: любой хост резолвится в 127.0.0.1 (без сети). */
     private val fakeDns: (String) -> List<java.net.InetAddress> = {
@@ -131,7 +33,7 @@ class HttpEngineIntegrationTest {
 
     @Before
     fun setUp() {
-        mock = MockServer()
+        mock = MockHttpServer()
         mock.routes["/get"] = Triple(200, emptyMap(), "hello-get")
         mock.routes["/echo"] = Triple(200, emptyMap(), "ECHO")
         mock.routes["/redirect"] = Triple(302, mapOf("Location" to "/get"), "")
@@ -183,8 +85,8 @@ class HttpEngineIntegrationTest {
         )
         assertTrue(result.errorMessage ?: "", result.success)
         // Сервер видит метод, query и заголовок
-        val requestLine = mock.requests.first()
-        assertTrue(requestLine.startsWith("POST /echo?q=1"))
+        val req = mock.requests.first()
+        assertTrue("${req.method} ${req.path}".startsWith("POST /echo?q=1"))
     }
 
     @Test

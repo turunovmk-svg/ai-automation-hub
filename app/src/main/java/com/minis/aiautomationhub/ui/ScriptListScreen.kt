@@ -312,8 +312,80 @@ fun AIAutomationHubApp(context: Context) {
         return clip.getItemAt(0).coerceToText(context).toString()
     }
 
-    /** Scope для корутин запуска сценария — отменяется при уходе с экрана. */
+    /** Scope для корутин (запуск сценариев, AI-генерация) — отменяется при уходе с экрана. */
     val coroutineScope = rememberCoroutineScope()
+
+    /** Настройки и состояние AI-генерации (настройки хранятся в SharedPreferences). */
+    val aiPrefs = remember { context.getSharedPreferences("ai_settings", Context.MODE_PRIVATE) }
+    var showAiDialog by remember { mutableStateOf(false) }
+    var aiDescription by remember { mutableStateOf("") }
+    var aiEndpoint by remember { mutableStateOf(aiPrefs.getString("endpoint", "https://api.openai.com/v1") ?: "") }
+    var aiModel by remember { mutableStateOf(aiPrefs.getString("model", "gpt-4o-mini") ?: "") }
+    var aiSecretName by remember { mutableStateOf(aiPrefs.getString("secretName", "aiApiKey") ?: "") }
+    var aiConsent by remember { mutableStateOf(false) }
+    var aiBusy by remember { mutableStateOf(false) }
+    var aiError by remember { mutableStateOf<String?>(null) }
+    var aiPreview by remember { mutableStateOf<ScriptDefinition?>(null) }
+    var aiPreviewJson by remember { mutableStateOf("") }
+    var aiPreviewName by remember { mutableStateOf("") }
+
+    /** Запускает AI-генерацию в фоновом потоке; результат — в превью-диалог. */
+    fun generateWithAi() {
+        aiBusy = true
+        aiError = null
+        aiPrefs.edit()
+            .putString("endpoint", aiEndpoint.trim())
+            .putString("model", aiModel.trim())
+            .putString("secretName", aiSecretName.trim())
+            .apply()
+        coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val provider = com.minis.aiautomationhub.ai.HttpAiProvider(
+                baseUrl = aiEndpoint.trim(),
+                model = aiModel.trim(),
+                apiKeySecretName = aiSecretName.trim(),
+                secretStore = secretStore
+            )
+            val result = provider.generate(aiDescription, scripts.map { it.id }.toSet())
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                aiBusy = false
+                when (result) {
+                    is com.minis.aiautomationhub.ai.AiResult.Success -> {
+                        aiPreview = result.script
+                        aiPreviewName = result.script.name
+                        aiPreviewJson = ScriptJsonParser.serialize(result.script)
+                        showAiDialog = false
+                    }
+                    is com.minis.aiautomationhub.ai.AiResult.Error -> {
+                        aiError = result.message
+                    }
+                }
+            }
+        }
+    }
+
+    /** Сохраняет отредактированный в превью сценарий в хранилище. */
+    fun saveAiPreview() {
+        try {
+            val parsed = ScriptJsonParser.parse(aiPreviewJson)
+            val toSave = parsed.copy(
+                id = aiPreview?.id ?: parsed.id,
+                name = aiPreviewName.trim().ifBlank { parsed.name }
+            )
+            if (repository.saveScript(toSave)) {
+                scripts.removeAll { it.id == toSave.id }
+                scripts.add(0, toSave)
+                selectedScript = toSave
+                selectedScriptId = toSave.id
+                val (hist, lines) = loadExecutionHistory(repository, toSave.id)
+                executionHistory = hist
+                executionLog = lines
+                aiPreview = null
+                screen = Screen.Detail
+            }
+        } catch (e: Exception) {
+            aiError = "Некорректный JSON: ${e.message}"
+        }
+    }
 
     /** Текущая задача выполнения сценария — для отмены при уходе с экрана. */
     var runJob by remember { mutableStateOf<Job?>(null) }
@@ -1009,6 +1081,12 @@ fun AIAutomationHubApp(context: Context) {
                 }) {
                     Text(text = "Секреты")
                 }
+                Button(onClick = {
+                    aiError = null
+                    showAiDialog = true
+                }) {
+                    Text(text = "✨ AI")
+                }
             }
             importStatus?.let { status ->
                 Spacer(modifier = Modifier.height(4.dp))
@@ -1641,6 +1719,38 @@ fun AIAutomationHubApp(context: Context) {
                 }
             },
             onCancel = { showImportDialog = false },
+        )
+    }
+
+    if (showAiDialog) {
+        AiGenerateDialog(
+            description = aiDescription,
+            endpoint = aiEndpoint,
+            model = aiModel,
+            secretName = aiSecretName,
+            consent = aiConsent,
+            busy = aiBusy,
+            error = aiError,
+            onDescriptionChange = { aiDescription = it },
+            onEndpointChange = { aiEndpoint = it },
+            onModelChange = { aiModel = it },
+            onSecretNameChange = { aiSecretName = it },
+            onConsentChange = { aiConsent = it },
+            onGenerate = { generateWithAi() },
+            onCancel = { showAiDialog = false },
+        )
+    }
+
+    if (aiPreview != null) {
+        AiPreviewDialog(
+            script = aiPreview!!,
+            jsonText = aiPreviewJson,
+            nameText = aiPreviewName,
+            error = aiError,
+            onJsonChange = { aiPreviewJson = it },
+            onNameChange = { aiPreviewName = it },
+            onSave = { saveAiPreview() },
+            onCancel = { aiPreview = null },
         )
     }
 }
