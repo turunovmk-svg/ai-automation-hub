@@ -652,47 +652,10 @@ fun AIAutomationHubApp(context: Context) {
 
             parsedSteps?.let { steps ->
                 BasicText(text = "Шаги (порядок выполнения, ${steps.size}):", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
-                Column(modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
-                    steps.forEachIndexed { index, step ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            BasicText(
-                                text = "${index + 1}. ${renderStep(step)}",
-                                style = TextStyle(fontSize = 13.sp, color = OnSurface),
-                                modifier = Modifier.weight(1f)
-                            )
-                            Button(onClick = {
-                                if (index > 0) applySteps(steps.toMutableList().apply { add(index - 1, removeAt(index)) })
-                            }, enabled = index > 0) { Text("↑") }
-                            Button(onClick = {
-                                if (index < steps.size - 1) applySteps(steps.toMutableList().apply { add(index + 1, removeAt(index)) })
-                            }, enabled = index < steps.size - 1) { Text("↓") }
-                            Button(onClick = {
-                                applySteps(steps.toMutableList().apply { removeAt(index) })
-                            }) { Text("✕") }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                BasicText(text = "Добавить шаг:", style = TextStyle(fontSize = 13.sp, color = OnSurfaceVariant))
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Button(onClick = { applySteps(steps + ScriptStep.SetVariable("var1", ScriptValue.Str("value"))) }) { Text("Переменная", maxLines = 1) }
-                        Button(onClick = { applySteps(steps + ScriptStep.Delay(1000)) }) { Text("Задержка", maxLines = 1) }
-                        Button(onClick = { applySteps(steps + ScriptStep.Notification("Заголовок", "Сообщение")) }) { Text("Уведомление", maxLines = 1) }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Button(onClick = { applySteps(steps + ScriptStep.HttpRequest(method = "GET", url = "https://api.example.com/", storeResponseAs = "response", storeStatusAs = "status")) }) { Text("HTTP", maxLines = 1) }
-                        Button(onClick = { applySteps(steps + ScriptStep.Condition(ScriptValue.Str("{{x}}"), "==", ScriptValue.Num(0.0), emptyList(), emptyList())) }) { Text("Условие", maxLines = 1) }
-                        Button(onClick = { applySteps(steps + ScriptStep.Loop(3, emptyList())) }) { Text("Цикл", maxLines = 1) }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Button(onClick = { applySteps(steps + ScriptStep.ForEach("items", "item", emptyList())) }) { Text("ForEach", maxLines = 1) }
-                        Button(onClick = { applySteps(steps + ScriptStep.LaunchApp("com.android.settings")) }) { Text("Запуск прил.", maxLines = 1) }
-                        Button(onClick = { applySteps(steps + ScriptStep.UserConfirmation("Продолжить?", emptyList(), emptyList())) }) { Text("Подтверждение", maxLines = 1) }
-                    }
+                Column(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    // Рекурсивный редактор: вложенные ветки condition/loop/foreach/confirmation
+                    // редактируются визуально на любом уровне, правки идут в исполняемый JSON.
+                    StepTreeEditor(steps = steps, onChange = { applySteps(it) })
                 }
                 Spacer(modifier = Modifier.height(8.dp))
             }
