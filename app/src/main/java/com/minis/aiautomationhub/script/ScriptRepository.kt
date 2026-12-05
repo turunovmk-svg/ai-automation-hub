@@ -9,7 +9,7 @@ import android.database.sqlite.SQLiteException
 import android.util.Log
 
 internal const val DATABASE_NAME = "ai_automation_hub.db"
-internal const val DATABASE_VERSION = 5
+internal const val DATABASE_VERSION = 6
 
 internal const val TABLE_SCRIPTS = "scripts"
 internal const val TABLE_EXECUTION_HISTORY = "execution_history"
@@ -17,6 +17,7 @@ internal const val TABLE_SCRIPT_SCHEDULES = "script_schedules"
 internal const val TABLE_SCRIPT_LOCKS = "script_locks"
 internal const val TABLE_EVENT_TRIGGERS = "script_event_triggers"
 internal const val TABLE_PENDING_CONFIRMATIONS = "pending_confirmations"
+internal const val TABLE_EXECUTION_CHECKPOINTS = "execution_checkpoints"
 
 internal const val COLUMN_SCHEDULE_ID = "id"
 internal const val COLUMN_SCHEDULE_SCRIPT_ID = "script_id"
@@ -127,11 +128,10 @@ class ScriptRepository internal constructor(
             try {
                 if (cursor.moveToFirst()) {
                     val json = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_SCRIPT_JSON))
-                    try {
-                        return ScriptJsonParser.parse(json)
-                    } catch (e: Exception) {
-                        Log.e("ScriptRepository", "Corrupted script JSON for id=$scriptId", e)
-                        null
+                    return ScriptJsonParser.parseScriptRowSafe(json).also { parsed ->
+                        if (parsed == null) {
+                            Log.e("ScriptRepository", "Corrupted script JSON for id=$scriptId — возвращаем null, сценарий пропускается")
+                        }
                     }
                 } else null
             } finally {
@@ -159,7 +159,13 @@ class ScriptRepository internal constructor(
                 val results = mutableListOf<ScriptDefinition>()
                 while (cursor.moveToNext()) {
                     val json = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_SCRIPT_JSON))
-                    results.add(ScriptJsonParser.parse(json))
+                    // Повреждённая запись пропускается, остальные сценарии не теряются
+                    val parsed = ScriptJsonParser.parseScriptRowSafe(json)
+                    if (parsed != null) {
+                        results.add(parsed)
+                    } else {
+                        Log.e("ScriptRepository", "Skipping corrupted script row")
+                    }
                 }
                 results
             } finally {
@@ -558,6 +564,7 @@ class ScriptRepository internal constructor(
             values.put("prompt", confirmation.prompt)
             values.put("created_at", confirmation.createdAt)
             values.put("status", confirmation.status)
+            values.put("run_id", confirmation.runId)
             db.insertWithOnConflict(TABLE_PENDING_CONFIRMATIONS, null, values, SQLiteDatabase.CONFLICT_REPLACE) >= 0
         } catch (e: SQLiteException) {
             Log.e("ScriptRepository", "Failed to save pending confirmation", e)
@@ -583,7 +590,12 @@ class ScriptRepository internal constructor(
                             ownerId = cursor.getString(cursor.getColumnIndexOrThrow("owner_id")),
                             prompt = cursor.getString(cursor.getColumnIndexOrThrow("prompt")),
                             createdAt = cursor.getLong(cursor.getColumnIndexOrThrow("created_at")),
-                            status = cursor.getString(cursor.getColumnIndexOrThrow("status"))
+                            status = cursor.getString(cursor.getColumnIndexOrThrow("status")),
+                            runId = try {
+                                cursor.getString(cursor.getColumnIndexOrThrow("run_id"))
+                            } catch (e: Exception) {
+                                ""
+                            }
                         )
                     )
                 }
@@ -604,6 +616,95 @@ class ScriptRepository internal constructor(
             db.update(TABLE_PENDING_CONFIRMATIONS, values, "id = ?", arrayOf(id)) > 0
         } catch (e: SQLiteException) {
             false
+        }
+    }
+
+    // ---------- Чекпоинты выполнения (resume) ----------
+
+    fun saveCheckpoint(checkpoint: ExecutionCheckpoint): Boolean {
+        val db = openHelper.writableDatabase
+        return try {
+            val values = ContentValues()
+            values.put("run_id", checkpoint.runId)
+            values.put("script_id", checkpoint.scriptId)
+            values.put("owner_id", checkpoint.ownerId)
+            values.put("next_step_index", checkpoint.nextStepIndex)
+            values.put("variables_json", ScriptJsonParser.serializeVariables(checkpoint.variables))
+            values.put("updated_at", checkpoint.updatedAt)
+            db.insertWithOnConflict(TABLE_EXECUTION_CHECKPOINTS, null, values, SQLiteDatabase.CONFLICT_REPLACE) >= 0
+        } catch (e: SQLiteException) {
+            Log.e("ScriptRepository", "Failed to save checkpoint", e)
+            false
+        }
+    }
+
+    fun loadCheckpoint(runId: String): ExecutionCheckpoint? {
+        val db = openHelper.readableDatabase
+        return try {
+            val cursor = db.query(
+                TABLE_EXECUTION_CHECKPOINTS, null,
+                "run_id = ?", arrayOf(runId), null, null, null
+            )
+            try {
+                if (cursor.moveToFirst()) {
+                    ExecutionCheckpoint(
+                        runId = cursor.getString(cursor.getColumnIndexOrThrow("run_id")),
+                        scriptId = cursor.getString(cursor.getColumnIndexOrThrow("script_id")),
+                        ownerId = cursor.getString(cursor.getColumnIndexOrThrow("owner_id")),
+                        nextStepIndex = cursor.getInt(cursor.getColumnIndexOrThrow("next_step_index")),
+                        variables = ScriptJsonParser.parseVariables(
+                            cursor.getString(cursor.getColumnIndexOrThrow("variables_json"))
+                        ),
+                        updatedAt = cursor.getLong(cursor.getColumnIndexOrThrow("updated_at"))
+                    )
+                } else null
+            } finally {
+                cursor.close()
+            }
+        } catch (e: Exception) {
+            Log.e("ScriptRepository", "Failed to load checkpoint", e)
+            null
+        }
+    }
+
+    fun deleteCheckpoint(runId: String): Boolean {
+        val db = openHelper.writableDatabase
+        return try {
+            db.delete(TABLE_EXECUTION_CHECKPOINTS, "run_id = ?", arrayOf(runId)) > 0
+        } catch (e: SQLiteException) {
+            false
+        }
+    }
+
+    fun listCheckpointsForScript(scriptId: String): List<ExecutionCheckpoint> {
+        val db = openHelper.readableDatabase
+        return try {
+            val cursor = db.query(
+                TABLE_EXECUTION_CHECKPOINTS, null,
+                "script_id = ?", arrayOf(scriptId), null, null, "updated_at DESC"
+            )
+            try {
+                val result = mutableListOf<ExecutionCheckpoint>()
+                while (cursor.moveToNext()) {
+                    result.add(
+                        ExecutionCheckpoint(
+                            runId = cursor.getString(cursor.getColumnIndexOrThrow("run_id")),
+                            scriptId = cursor.getString(cursor.getColumnIndexOrThrow("script_id")),
+                            ownerId = cursor.getString(cursor.getColumnIndexOrThrow("owner_id")),
+                            nextStepIndex = cursor.getInt(cursor.getColumnIndexOrThrow("next_step_index")),
+                            variables = ScriptJsonParser.parseVariables(
+                                cursor.getString(cursor.getColumnIndexOrThrow("variables_json"))
+                            ),
+                            updatedAt = cursor.getLong(cursor.getColumnIndexOrThrow("updated_at"))
+                        )
+                    )
+                }
+                result
+            } finally {
+                cursor.close()
+            }
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 
@@ -681,6 +782,7 @@ internal class ScriptDatabaseHelper(
         createScriptLocksTable(db)
         createEventTriggersTable(db)
         createPendingConfirmationsTable(db)
+        createExecutionCheckpointsTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -700,6 +802,15 @@ internal class ScriptDatabaseHelper(
             // v4 -> v5: событийные триггеры и ожидающие подтверждения; данные не трогаем
             createEventTriggersTable(db)
             createPendingConfirmationsTable(db)
+        }
+        if (oldVersion < 6) {
+            // v5 -> v6: чекпоинты выполнения + run_id у ожидающих подтверждений; данные не трогаем
+            createExecutionCheckpointsTable(db)
+            try {
+                db.execSQL("ALTER TABLE $TABLE_PENDING_CONFIRMATIONS ADD COLUMN run_id TEXT NOT NULL DEFAULT ''")
+            } catch (e: SQLiteException) {
+                // колонка уже есть (dev-базы) — ок
+            }
         }
     }
 
@@ -757,9 +868,25 @@ internal class ScriptDatabaseHelper(
                 prompt TEXT NOT NULL,
                 created_at INTEGER NOT NULL,
                 status TEXT NOT NULL DEFAULT 'pending',
+                run_id TEXT NOT NULL DEFAULT '',
                 FOREIGN KEY (script_id) REFERENCES $TABLE_SCRIPTS($COLUMN_SCRIPT_ID) ON DELETE CASCADE
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_pending_conf_status ON $TABLE_PENDING_CONFIRMATIONS(status)")
+    }
+
+    private fun createExecutionCheckpointsTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS $TABLE_EXECUTION_CHECKPOINTS (
+                run_id TEXT PRIMARY KEY,
+                script_id TEXT NOT NULL,
+                owner_id TEXT NOT NULL,
+                next_step_index INTEGER NOT NULL,
+                variables_json TEXT NOT NULL,
+                updated_at INTEGER NOT NULL,
+                FOREIGN KEY (script_id) REFERENCES $TABLE_SCRIPTS($COLUMN_SCRIPT_ID) ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_checkpoints_script_id ON $TABLE_EXECUTION_CHECKPOINTS(script_id)")
     }
 }

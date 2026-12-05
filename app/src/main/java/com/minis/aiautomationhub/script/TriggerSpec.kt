@@ -77,7 +77,9 @@ data class PendingConfirmation(
     val ownerId: String,
     val prompt: String,
     val createdAt: Long,
-    val status: String = STATUS_PENDING
+    val status: String = STATUS_PENDING,
+    /** Идентификатор run чекпоинта, с которого продолжать выполнение после подтверждения. */
+    val runId: String = ""
 ) {
     init {
         require(id.isNotBlank()) { "id must not be blank" }

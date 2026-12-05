@@ -109,26 +109,34 @@ class ScriptRunnerWorker internal constructor(
                 applicationContext,
                 AndroidSecretStore(applicationContext)
             )
+            val checkpointStore = SqliteCheckpointStore(scriptRepository)
+            val runId = ownerId // runId == ownerId: стабильный id для resume этого запуска
             val result = ScriptEngine(
                 stepExecutor = StepExecutor(ExecutionContext(), host = host),
                 lockCheck = { heartbeat.isValid },
-            ).runSync(script) { prompt ->
-                // Шаг user-confirmation в фоне: сохраняем ожидающее подтверждение
-                // (оно переживёт перезапуск приложения) и показываем уведомление.
-                // Продолжение — из UI после возврата пользователя.
-                val pending = PendingConfirmation(
-                    id = UUID.randomUUID().toString(),
-                    scriptId = script.id,
-                    ownerId = ownerId,
-                    prompt = prompt,
-                    createdAt = System.currentTimeMillis()
-                )
-                scriptRepository.savePendingConfirmation(pending)
-                host.postNotification(
-                    "Требуется подтверждение",
-                    "${script.name}: $prompt"
-                )
-            }
+            ).runSync(
+                script = script,
+                onConfirmationRequired = { prompt ->
+                    // Шаг user-confirmation в фоне: сохраняем ожидающее подтверждение
+                    // (оно переживёт перезапуск приложения) и показываем уведомление.
+                    // Продолжение — из UI: resume с чекпоинта (runId), без повтора шагов.
+                    val pending = PendingConfirmation(
+                        id = UUID.randomUUID().toString(),
+                        scriptId = script.id,
+                        ownerId = ownerId,
+                        prompt = prompt,
+                        createdAt = System.currentTimeMillis(),
+                        runId = runId
+                    )
+                    scriptRepository.savePendingConfirmation(pending)
+                    host.postNotification(
+                        "Требуется подтверждение",
+                        "${script.name}: $prompt"
+                    )
+                },
+                checkpointStore = checkpointStore,
+                runId = runId
+            )
             val finishedAt = System.currentTimeMillis()
 
             // Сохраняем запись о выполнении в историю.

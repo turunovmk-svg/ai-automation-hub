@@ -59,20 +59,44 @@ class ScriptEngine(
      */
     fun runSync(
         script: ScriptDefinition,
-        onConfirmationRequired: ((prompt: String) -> Unit)? = null
+        onConfirmationRequired: ((prompt: String) -> Unit)? = null,
+        checkpointStore: CheckpointStore? = null,
+        runId: String? = null,
+        startIndex: Int = 0,
+        initialVariables: Map<String, ScriptValue>? = null,
+        autoConfirm: Boolean = false
     ): ScriptExecutionResult {
         validateScript(script)
         stepExecutor.resetContext()
+        // Resume: восстанавливаем переменные из чекпоинта
+        if (initialVariables != null) {
+            for ((key, value) in initialVariables) {
+                stepExecutor.context.put(key, value)
+            }
+        }
         isCancelled = false
         isRunning = true
         currentResult = null
         val log = mutableListOf<String>()
 
         var result: ScriptExecutionResult? = null
-        var currentStepIndex = 0
+        var currentStepIndex = startIndex.coerceIn(0, script.steps.size)
 
         try {
             while (currentStepIndex < script.steps.size && result == null) {
+                // Чекпоинт перед каждым шагом верхнего уровня: при падении процесса
+                // или ожидании подтверждения выполнение продолжится с этого шага.
+                if (checkpointStore != null && runId != null) {
+                    checkpointStore.save(
+                        ExecutionCheckpoint(
+                            runId = runId,
+                            scriptId = script.id,
+                            ownerId = runId,
+                            nextStepIndex = currentStepIndex,
+                            variables = stepExecutor.context.snapshot()
+                        )
+                    )
+                }
                 if (isCancelled) {
                     result = ScriptExecutionResult(
                         status = ScriptStatus.CANCELLED,
@@ -126,27 +150,44 @@ class ScriptEngine(
                         }
                     }
                     is ScriptStep.UserConfirmation -> {
-                        if (onConfirmationRequired != null) {
-                            // Фоновое выполнение: фиксируем ожидание подтверждения
-                            // и приостанавливаем сценарий со статусом WAITING_CONFIRMATION.
-                            onConfirmationRequired(step.prompt)
-                            result = ScriptExecutionResult(
-                                status = ScriptStatus.WAITING_CONFIRMATION,
-                                completedStepIndex = currentStepIndex - 1,
-                                errorMessage = null,
-                                executionLog = log.toList(),
-                                finalVariables = stepExecutor.context.snapshot()
-                            )
+                        if (autoConfirm) {
+                            // Resume после подтверждения: выполняем ветку onConfirm
+                            // без повторного запроса пользователю, затем — к следующему шагу.
+                            log.add("Auto-confirmed (resumed): ${step.prompt}")
+                            val branchResult = executeBranch(step.onConfirm, log)
+                            if (!branchResult.success) {
+                                result = ScriptExecutionResult(
+                                    status = ScriptStatus.FAILED,
+                                    completedStepIndex = currentStepIndex,
+                                    errorMessage = branchResult.errorMessage,
+                                    executionLog = log.toList(),
+                                    finalVariables = stepExecutor.context.snapshot()
+                                )
+                                break
+                            }
                         } else {
-                            result = ScriptExecutionResult(
-                                status = ScriptStatus.FAILED,
-                                completedStepIndex = currentStepIndex - 1,
-                                errorMessage = "User confirmation requires UI (not supported in runSync)",
-                                executionLog = log.toList(),
-                                finalVariables = stepExecutor.context.snapshot()
-                            )
+                            if (onConfirmationRequired != null) {
+                                // Фоновое выполнение: фиксируем ожидание подтверждения
+                                // и приостанавливаем сценарий со статусом WAITING_CONFIRMATION.
+                                onConfirmationRequired(step.prompt)
+                                result = ScriptExecutionResult(
+                                    status = ScriptStatus.WAITING_CONFIRMATION,
+                                    completedStepIndex = currentStepIndex - 1,
+                                    errorMessage = null,
+                                    executionLog = log.toList(),
+                                    finalVariables = stepExecutor.context.snapshot()
+                                )
+                            } else {
+                                result = ScriptExecutionResult(
+                                    status = ScriptStatus.FAILED,
+                                    completedStepIndex = currentStepIndex - 1,
+                                    errorMessage = "User confirmation requires UI (not supported in runSync)",
+                                    executionLog = log.toList(),
+                                    finalVariables = stepExecutor.context.snapshot()
+                                )
+                            }
+                            break
                         }
-                        break
                     }
                     is ScriptStep.Loop -> {
                         log.add("Loop: ${step.count} iterations")
@@ -220,6 +261,13 @@ class ScriptEngine(
             )
         } finally {
             isRunning = false
+            // Run завершился (любым статусом, кроме WAITING_CONFIRMATION, где чекпоинт
+            // сохраняется намеренно): удаляем чекпоинт, чтобы не возобновлять завершённый run.
+            if (checkpointStore != null && runId != null &&
+                (result?.status ?: ScriptStatus.FAILED) != ScriptStatus.WAITING_CONFIRMATION
+            ) {
+                checkpointStore.delete(runId)
+            }
         }
 
         return result ?: ScriptExecutionResult(

@@ -718,7 +718,88 @@ fun AIAutomationHubApp(context: Context) {
         }
     }
 
-    /** Подтверждение: помечаем и запускаем сценарий в UI (там есть диалог подтверждения). */
+    /**
+     * Продолжает выполнение сценария с чекпоинта: выполняются только шаги,
+     * начиная с checkpoint.nextStepIndex, с восстановленными переменными.
+     * Подтверждения на пути автоматически считаются одобренными (autoConfirm).
+     */
+    fun resumeFromCheckpoint(script: ScriptDefinition, checkpoint: ExecutionCheckpoint) {
+        val runContext = ExecutionContext()
+        val runExecutor = StepExecutor(
+            runContext,
+            host = com.minis.aiautomationhub.android.AndroidScriptHost(
+                context,
+                com.minis.aiautomationhub.android.AndroidSecretStore(context)
+            )
+        )
+        val runEngine = ScriptEngine(stepExecutor = runExecutor)
+        activeEngine = runEngine
+
+        val resumeOwnerId = UUID.randomUUID().toString()
+        if (!repository.acquireScriptLock(script.id, resumeOwnerId, LOCK_TTL_MS)) {
+            isRunning = false
+            currentStatus = ScriptStatus.FAILED
+            executionLog = listOf("Ошибка: сценарий уже выполняется")
+            return
+        }
+
+        runJob?.cancel()
+        activeEngine?.cancel()
+        runJob = coroutineScope.launch(Dispatchers.Default) {
+            try {
+                withContext(Dispatchers.Main) {
+                    isRunning = true
+                    currentStatus = ScriptStatus.RUNNING
+                    executionLog = listOf("Продолжение с шага ${checkpoint.nextStepIndex + 1}: ${script.name}")
+                }
+                val checkpointStore = SqliteCheckpointStore(repository)
+                val result = runEngine.runSync(
+                    script = script,
+                    checkpointStore = checkpointStore,
+                    runId = checkpoint.runId,
+                    startIndex = checkpoint.nextStepIndex,
+                    initialVariables = checkpoint.variables,
+                    autoConfirm = true
+                )
+                withContext(Dispatchers.Main) {
+                    isRunning = false
+                    currentStatus = result.status
+                    val startedAt = System.currentTimeMillis()
+                    repository.saveExecutionRecord(
+                        ScriptRepository.ExecutionRecord(
+                            id = startedAt,
+                            scriptId = script.id,
+                            startedAt = startedAt,
+                            finishedAt = System.currentTimeMillis(),
+                            status = result.status,
+                            stepsCompleted = result.completedStepIndex + 1,
+                            errorMessage = result.errorMessage
+                        )
+                    )
+                    val (hist, lines) = loadExecutionHistory(repository, script.id)
+                    executionHistory = hist
+                    executionLog = lines
+                    activeEngine = null
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    isRunning = false
+                    currentStatus = ScriptStatus.FAILED
+                    executionLog = listOf("Ошибка продолжения: ${e.message}")
+                    activeEngine = null
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    repository.releaseScriptLock(script.id, resumeOwnerId)
+                    runJob = null
+                }
+            }
+        }
+    }
+
+    /** Подтверждение: продолжаем с чекпоинта (без повтора выполненных шагов); если чекпоинта нет — полный запуск. */
     fun approvePending(pc: PendingConfirmation) {
         repository.resolvePendingConfirmation(pc.id, approved = true)
         pendingConfirmations.remove(pc)
@@ -730,7 +811,12 @@ fun AIAutomationHubApp(context: Context) {
             executionHistory = hist
             executionLog = lines
             screen = Screen.Detail
-            runCurrentScript()
+            val checkpoint = pc.runId.ifBlank { null }?.let { repository.loadCheckpoint(it) }
+            if (checkpoint != null) {
+                resumeFromCheckpoint(script, checkpoint)
+            } else {
+                runCurrentScript()
+            }
         }
     }
 

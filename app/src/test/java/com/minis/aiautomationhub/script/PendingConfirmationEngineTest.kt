@@ -26,7 +26,7 @@ class PendingConfirmationEngineTest {
     fun `runSync with confirmation handler pauses with WAITING_CONFIRMATION`() {
         val prompts = mutableListOf<String>()
         val result = ScriptEngine(stepExecutor = StepExecutor(ExecutionContext()))
-            .runSync(scriptWithConfirmation()) { prompt -> prompts.add(prompt) }
+            .runSync(scriptWithConfirmation(), onConfirmationRequired = { prompt -> prompts.add(prompt) })
 
         assertEquals(ScriptStatus.WAITING_CONFIRMATION, result.status)
         assertEquals(listOf("Продолжить?"), prompts)

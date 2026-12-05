@@ -349,4 +349,39 @@ object ScriptJsonParser {
      * Добавляет метод toJsonString к ScriptDefinition.
      */
     fun ScriptDefinition.toJsonString(): String = serialize(this)
+
+    /**
+     * Сериализует карту переменных выполнения в JSON (для чекпоинтов).
+     */
+    fun serializeVariables(variables: Map<String, ScriptValue>): String {
+        val obj = JSONObject()
+        for ((key, value) in variables) {
+            obj.put(key, serializeValue(value))
+        }
+        return obj.toString()
+    }
+
+    /**
+     * Разбирает карту переменных из JSON чекпоинта.
+     */
+    fun parseVariables(json: String): Map<String, ScriptValue> {
+        val obj = JSONObject(json)
+        val result = linkedMapOf<String, ScriptValue>()
+        for (key in obj.keys()) {
+            result[key] = parseValue(obj.getJSONObject(key))
+        }
+        return result
+    }
+
+    /**
+     * Безопасный разбор одной строки сценария из БД: повреждённый JSON → null
+     * (а не исключение), чтобы одна битая запись не скрывала все остальные сценарии.
+     */
+    fun parseScriptRowSafe(json: String): ScriptDefinition? {
+        return try {
+            parse(json)
+        } catch (e: Exception) {
+            null
+        }
+    }
 }
