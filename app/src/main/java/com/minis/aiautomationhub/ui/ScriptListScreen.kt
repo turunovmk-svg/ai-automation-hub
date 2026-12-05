@@ -942,8 +942,8 @@ fun AIAutomationHubApp(context: Context) {
                 Column(modifier = Modifier.fillMaxWidth()
                     .background(CardBackground)
                     .padding(16.dp)) {
-                    BasicText(text = script.name, style = TextStyle(fontSize = 18.sp, color = OnSurface))
-                    BasicText(text = "ID: ${script.id}", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+                    BasicText(text = script.name, style = TextStyle(fontSize = 18.sp, color = OnSurface), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(text = "ID: ${script.id}", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     BasicText(text = "Количество шагов: ${script.steps.size}", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
                 }
                 Row(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
@@ -1073,13 +1073,22 @@ fun AIAutomationHubApp(context: Context) {
         onBack: () -> Unit,
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            BasicText(text = script.name, style = TextStyle(fontSize = 24.sp, color = OnSurface))
+            BasicText(text = script.name, style = TextStyle(fontSize = 24.sp, color = OnSurface), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(modifier = Modifier.height(8.dp))
-            BasicText(text = "ID: ${script.id}", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+            BasicText(text = "ID: ${script.id}", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(text = "Количество шагов: ${script.steps.size}", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
             Spacer(modifier = Modifier.height(24.dp))
             BasicText(text = "JSON сценария:", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
-            BasicText(text = ScriptJsonParser.serialize(script), style = TextStyle(fontSize = 12.sp, color = OnSurfaceVariant), modifier = Modifier.fillMaxWidth().height(300.dp).background(Color(0xFFF0F0F0)).padding(8.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(300.dp)
+                    .background(Color(0xFFF0F0F0))
+                    .padding(8.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                BasicText(text = ScriptJsonParser.serialize(script), style = TextStyle(fontSize = 12.sp, color = OnSurfaceVariant))
+            }
             Spacer(modifier = Modifier.height(24.dp))
             BasicText(text = "Шаги сценария:", style = TextStyle(fontSize = 16.sp, color = OnSurfaceVariant))
             LazyColumn(modifier = Modifier.fillMaxWidth()) {
@@ -2014,6 +2023,37 @@ fun AIAutomationHubApp(context: Context) {
             onSave = { createEventTrigger() },
             onCancel = { showTriggerDialog = false },
         )
+    }
+
+    if (showConfirmation) {
+        Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(CardBackground)
+                    .clip(RoundedCornerShape(12.dp))
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                BasicText(text = "Требуется подтверждение", style = TextStyle(fontSize = 18.sp, color = OnSurface))
+                Spacer(modifier = Modifier.height(8.dp))
+                BasicText(text = confirmationPrompt, style = TextStyle(fontSize = 15.sp, color = OnSurfaceVariant))
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.Center) {
+                    Button(onClick = {
+                        confirmationCallback?.invoke(true)
+                        confirmationCallback = null
+                        showConfirmation = false
+                    }) { Text(text = "Подтвердить") }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = {
+                        confirmationCallback?.invoke(false)
+                        confirmationCallback = null
+                        showConfirmation = false
+                    }) { Text(text = "Отклонить") }
+                }
+            }
+        }
     }
 }
 /** Создаёт канал уведомлений (Android 8.0+ требует канал для любого уведомления). */

@@ -184,6 +184,102 @@ class PendingConfirmationEngineTest {
     }
 
     @Test
+    fun `runSync with confirmationHandler blocks and runs onConfirm branch on approve`() {
+        val host = CountingHost()
+        val script = ScriptDefinition(
+            id = "fg",
+            name = "FG",
+            version = 1,
+            steps = listOf(
+                ScriptStep.UserConfirmation(
+                    "ok?",
+                    onConfirm = listOf(ScriptStep.Notification("yes", "approved")),
+                    onCancel = listOf(ScriptStep.Notification("no", "rejected"))
+                ),
+                ScriptStep.Notification("tail", "end")
+            )
+        )
+        val engine = ScriptEngine(
+            stepExecutor = StepExecutor(ExecutionContext(), host = host),
+            confirmationHandler = object : UserConfirmationHandler {
+                override fun requestConfirmation(prompt: String, callback: (Boolean) -> Unit) {
+                    callback(true) // пользователь нажал «Подтвердить»
+                }
+            }
+        )
+        val result = engine.runSync(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(listOf("yes:approved", "tail:end"), host.notifications)
+    }
+
+    @Test
+    fun `runSync with confirmationHandler runs onCancel branch on reject`() {
+        val host = CountingHost()
+        val script = ScriptDefinition(
+            id = "fg2",
+            name = "FG2",
+            version = 1,
+            steps = listOf(
+                ScriptStep.UserConfirmation(
+                    "ok?",
+                    onConfirm = listOf(ScriptStep.Notification("yes", "approved")),
+                    onCancel = listOf(ScriptStep.Notification("no", "rejected"))
+                )
+            )
+        )
+        val engine = ScriptEngine(
+            stepExecutor = StepExecutor(ExecutionContext(), host = host),
+            confirmationHandler = object : UserConfirmationHandler {
+                override fun requestConfirmation(prompt: String, callback: (Boolean) -> Unit) {
+                    callback(false) // пользователь нажал «Отклонить»
+                }
+            }
+        )
+        val result = engine.runSync(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(listOf("no:rejected"), host.notifications)
+    }
+
+    @Test
+    fun `nested confirmation in foreground blocks via handler too`() {
+        val host = CountingHost()
+        val script = ScriptDefinition(
+            id = "fg3",
+            name = "FG3",
+            version = 1,
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("{{x}}"),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = listOf(
+                        ScriptStep.UserConfirmation(
+                            "nested?",
+                            onConfirm = listOf(ScriptStep.Notification("nested-yes", "ok")),
+                            onCancel = emptyList()
+                        )
+                    ),
+                    onFalse = emptyList()
+                ),
+                ScriptStep.SetVariable("x", ScriptValue.Num(1.0))
+            )
+        )
+        // x ещё не задан на момент условия — положим до условия
+        val script2 = script.copy(steps = listOf(ScriptStep.SetVariable("x", ScriptValue.Num(1.0))) + script.steps)
+        val engine = ScriptEngine(
+            stepExecutor = StepExecutor(ExecutionContext(), host = host),
+            confirmationHandler = object : UserConfirmationHandler {
+                override fun requestConfirmation(prompt: String, callback: (Boolean) -> Unit) {
+                    callback(true)
+                }
+            }
+        )
+        val result = engine.runSync(script2)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(listOf("nested-yes:ok"), host.notifications)
+    }
+
+    @Test
     fun `pending confirmation model validation`() {
         val pc = PendingConfirmation("id1", "s1", "owner1", "Точно?", 123L)
         assertEquals(PendingConfirmation.STATUS_PENDING, pc.status)

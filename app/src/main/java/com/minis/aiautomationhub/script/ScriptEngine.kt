@@ -160,7 +160,39 @@ class ScriptEngine(
                             // Resume после подтверждения: выполняем ветку onConfirm
                             // без повторного запроса пользователю, затем — к следующему шагу.
                             log.add("Auto-confirmed (resumed): ${step.prompt}")
-                            val branchResult = executeBranch(step.onConfirm, log)
+                            val branchResult = executeBranch(step.onConfirm, log, autoConfirm = true)
+                            if (!branchResult.success) {
+                                result = ScriptExecutionResult(
+                                    status = ScriptStatus.FAILED,
+                                    completedStepIndex = currentStepIndex,
+                                    errorMessage = branchResult.errorMessage,
+                                    executionLog = log.toList(),
+                                    finalVariables = stepExecutor.context.snapshot()
+                                )
+                                break
+                            }
+                        } else if (confirmationHandler != null) {
+                            // Foreground: блокирующе ждём ответа пользователя в UI-диалоге.
+                            val prompt = stepExecutor.resolve(step.prompt) ?: step.prompt
+                            val confirmed = awaitConfirmation(prompt)
+                            if (isCancelled || confirmed == null) {
+                                result = ScriptExecutionResult(
+                                    status = if (isCancelled) ScriptStatus.CANCELLED else ScriptStatus.FAILED,
+                                    completedStepIndex = currentStepIndex - 1,
+                                    errorMessage = if (isCancelled) "Cancelled" else "User confirmation timed out",
+                                    executionLog = log.toList(),
+                                    finalVariables = stepExecutor.context.snapshot()
+                                )
+                                break
+                            }
+                            val branch = if (confirmed) {
+                                log.add("User confirmed: $prompt")
+                                step.onConfirm
+                            } else {
+                                log.add("User cancelled confirmation: $prompt")
+                                step.onCancel
+                            }
+                            val branchResult = executeBranch(branch, log, autoConfirm = false)
                             if (!branchResult.success) {
                                 result = ScriptExecutionResult(
                                     status = ScriptStatus.FAILED,
@@ -643,6 +675,24 @@ class ScriptEngine(
                         if (!confirmResult.success) {
                             return StepBranchResult(false, confirmResult.errorMessage, branchIndex)
                         }
+                    } else if (confirmationHandler != null) {
+                        // Foreground: блокирующий диалог даже для вложенного подтверждения.
+                        val resolvedPrompt = stepExecutor.resolve(step.prompt) ?: step.prompt
+                        val confirmed = awaitConfirmation(resolvedPrompt)
+                        if (confirmed == null) {
+                            return StepBranchResult(false, "User confirmation timed out", branchIndex)
+                        }
+                        val branch = if (confirmed) {
+                            log.add("  User confirmed: $resolvedPrompt")
+                            step.onConfirm
+                        } else {
+                            log.add("  User cancelled confirmation: $resolvedPrompt")
+                            step.onCancel
+                        }
+                        val r = executeBranch(branch, log, autoConfirm = false)
+                        if (!r.success) {
+                            return StepBranchResult(false, r.errorMessage, branchIndex)
+                        }
                     } else {
                         // Сентинел: runSync превратит в WAITING_CONFIRMATION при фоновом выполнении.
                         // Промпт резолвим, чтобы пользователю показывался итоговый текст.
@@ -813,6 +863,23 @@ class ScriptEngine(
             executionLog = log.toList(),
             finalVariables = stepExecutor.context.snapshot()
         )
+    }
+
+    /**
+     * Блокирующе ждёт ответа пользователя через confirmationHandler (до 300 с).
+     * Возвращает true/false, либо null при таймауте/отмене.
+     */
+    private fun awaitConfirmation(prompt: String): Boolean? {
+        val handler = confirmationHandler ?: return null
+        val latch = CountDownLatch(1)
+        var confirmed: Boolean? = null
+        handler.requestConfirmation(prompt) { c ->
+            confirmed = c
+            latch.countDown()
+        }
+        val waited = latch.await(300, TimeUnit.SECONDS)
+        if (isCancelled) return null
+        return if (waited) confirmed else null
     }
 
     private fun validateScript(script: ScriptDefinition) {
