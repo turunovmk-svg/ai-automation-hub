@@ -81,6 +81,17 @@ class AndroidScriptHost(
         }
     }
 
+    override fun openUrl(url: String): HostResult {
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            HostResult(true, "Opened URL in browser")
+        } catch (e: Exception) {
+            HostResult(false, "Open URL failed: ${e.message}")
+        }
+    }
+
     override fun resolveSecret(name: String): String? = secrets.get(name)
 
     /**

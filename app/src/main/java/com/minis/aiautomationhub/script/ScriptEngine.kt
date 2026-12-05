@@ -582,6 +582,19 @@ class ScriptEngine(
                     }
                     stepResult.logMessage?.let { log.add(it) }
                 }
+                is ScriptStep.OpenUrl -> {
+                    val stepResult = stepExecutor.execute(step)
+                    if (!stepResult.success) {
+                        return ScriptExecutionResult(
+                            status = ScriptStatus.FAILED,
+                            completedStepIndex = currentStepIndex - 1,
+                            errorMessage = stepResult.errorMessage,
+                            executionLog = log.toList(),
+                            finalVariables = stepExecutor.context.snapshot()
+                        )
+                    }
+                    stepResult.logMessage?.let { log.add(it) }
+                }
                 is ScriptStep.Loop -> {
                     log.add("Loop: ${step.count} iterations")
                     val loopResult = executeLoopAsync(step, log, handler)
@@ -714,6 +727,13 @@ class ScriptEngine(
                     }
                     stepResult.logMessage?.let { log.add("  ${stepResult.logMessage}") }
                 }
+                is ScriptStep.OpenUrl -> {
+                    val stepResult = stepExecutor.execute(step)
+                    if (!stepResult.success) {
+                        return StepBranchResult(false, stepResult.errorMessage, branchIndex)
+                    }
+                    stepResult.logMessage?.let { log.add("  ${stepResult.logMessage}") }
+                }
                 is ScriptStep.Loop -> {
                     log.add("  Loop: ${step.count} iterations")
                     val loopResult = executeLoopSync(step, log, autoConfirm)
@@ -820,6 +840,13 @@ class ScriptEngine(
                     stepResult.logMessage?.let { log.add("  ${stepResult.logMessage}") }
                 }
                 is ScriptStep.LaunchApp -> {
+                    val stepResult = stepExecutor.execute(step)
+                    if (!stepResult.success) {
+                        return StepBranchResult(false, stepResult.errorMessage, branchIndex)
+                    }
+                    stepResult.logMessage?.let { log.add("  ${stepResult.logMessage}") }
+                }
+                is ScriptStep.OpenUrl -> {
                     val stepResult = stepExecutor.execute(step)
                     if (!stepResult.success) {
                         return StepBranchResult(false, stepResult.errorMessage, branchIndex)

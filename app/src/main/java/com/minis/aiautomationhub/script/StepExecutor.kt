@@ -39,6 +39,7 @@ class StepExecutor(
             is ScriptStep.Notification -> executeNotification(step)
             is ScriptStep.UserConfirmation -> executeUserConfirmation(step)
             is ScriptStep.LaunchApp -> executeLaunchApp(step)
+            is ScriptStep.OpenUrl -> executeOpenUrl(step)
             is ScriptStep.HttpRequest -> executeHttp(step)
             is ScriptStep.Loop -> unsupportedLoopStep()
             is ScriptStep.ForEach -> unsupportedLoopStep()
@@ -162,6 +163,25 @@ class StepExecutor(
                 StepResult(success = false, errorMessage = outcome.message)
             } else {
                 StepResult(success = true, logMessage = "Launched ${step.packageName}")
+            }
+        }
+    }
+
+    private fun executeOpenUrl(step: ScriptStep.OpenUrl): StepResult {
+        if (step.url.isBlank()) {
+            return StepResult(success = false, errorMessage = "OpenUrl URL cannot be blank")
+        }
+        val resolvedUrl = resolveStrict(step.url)
+        // Безопасность: только http/https, без приватных адресов — как для HTTP-шага
+        val check = UrlGuard.checkSyntax(resolvedUrl)
+        if (!check.valid) {
+            return StepResult(success = false, errorMessage = check.error)
+        }
+        return host.openUrl(resolvedUrl).let { outcome ->
+            if (!outcome.success) {
+                StepResult(success = false, errorMessage = outcome.message)
+            } else {
+                StepResult(success = true, logMessage = "Opened URL (scheme=${check.scheme})")
             }
         }
     }

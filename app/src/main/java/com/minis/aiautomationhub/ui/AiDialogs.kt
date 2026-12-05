@@ -28,10 +28,10 @@ import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptJsonParser
 
-private val AiCardBg = Color(0xFFFFFFFF)
-private val AiOnSurface = Color(0xFF333333)
-private val AiVariant = Color(0xFF666666)
-private val AiError = Color(0xFFB00020)
+private val AiCardBg: Color @Composable get() = LocalHubColors.current.card
+private val AiOnSurface: Color @Composable get() = LocalHubColors.current.onSurface
+private val AiVariant: Color @Composable get() = LocalHubColors.current.onSurfaceVariant
+private val AiError: Color @Composable get() = LocalHubColors.current.error
 
 /**
  * Диалог генерации сценария из текста через AI-провайдера.

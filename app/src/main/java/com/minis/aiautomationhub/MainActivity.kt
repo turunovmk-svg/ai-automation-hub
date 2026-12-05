@@ -20,7 +20,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         requestNotificationPermissionIfNeeded()
         setContent {
-            AIAutomationHubApp(this)
+            com.minis.aiautomationhub.ui.HubTheme {
+                AIAutomationHubApp(this)
+            }
         }
     }
 

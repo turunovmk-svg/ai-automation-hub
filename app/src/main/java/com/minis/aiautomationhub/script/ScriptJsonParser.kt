@@ -106,6 +106,10 @@ object ScriptJsonParser {
                 val packageName = getStringField(obj, "packageName", required = true)
                 ScriptStep.LaunchApp(packageName = packageName)
             }
+            "open-url" -> {
+                val url = getStringField(obj, "url", required = true)
+                ScriptStep.OpenUrl(url = url)
+            }
             "http-request" -> {
                 val method = getStringField(obj, "method", required = true).uppercase()
                 if (method !in setOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD")) {
@@ -261,6 +265,10 @@ object ScriptJsonParser {
             is ScriptStep.LaunchApp -> {
                 obj.put("type", "launch-app")
                 obj.put("packageName", step.packageName)
+            }
+            is ScriptStep.OpenUrl -> {
+                obj.put("type", "open-url")
+                obj.put("url", step.url)
             }
             is ScriptStep.HttpRequest -> {
                 obj.put("type", "http-request")

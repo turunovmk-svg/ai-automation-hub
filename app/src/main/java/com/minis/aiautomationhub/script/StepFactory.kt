@@ -16,6 +16,7 @@ object StepFactory {
         "loop" to "Цикл",
         "foreach" to "ForEach",
         "launch-app" to "Запуск приложения",
+        "open-url" to "Открыть URL",
         "user-confirmation" to "Подтверждение"
     )
 
@@ -46,6 +47,7 @@ object StepFactory {
             "loop" -> ScriptStep.Loop(count = 3, body = emptyList())
             "foreach" -> ScriptStep.ForEach(listVariable = "items", itemVariable = "item", body = emptyList())
             "launch-app" -> ScriptStep.LaunchApp("com.android.settings")
+            "open-url" -> ScriptStep.OpenUrl("https://example.com")
             "user-confirmation" -> ScriptStep.UserConfirmation("Продолжить?", emptyList(), emptyList())
             else -> throw IllegalArgumentException("Unknown step type: $type")
         }

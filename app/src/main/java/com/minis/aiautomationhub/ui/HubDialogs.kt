@@ -28,10 +28,10 @@ import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.EventTriggerType
 import com.minis.aiautomationhub.script.ScriptDefinition
 
-private val DialogCardBackground = Color(0xFFFFFFFF)
-private val DialogOnSurface = Color(0xFF333333)
-private val DialogOnSurfaceVariant = Color(0xFF666666)
-private val DialogErrorColor = Color(0xFFB00020)
+private val DialogCardBackground: Color @Composable get() = LocalHubColors.current.card
+private val DialogOnSurface: Color @Composable get() = LocalHubColors.current.onSurface
+private val DialogOnSurfaceVariant: Color @Composable get() = LocalHubColors.current.onSurfaceVariant
+private val DialogErrorColor: Color @Composable get() = LocalHubColors.current.error
 
 /**
  * Экран управления секретами (API-ключи, токены).

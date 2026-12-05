@@ -138,6 +138,7 @@ object TemplateRenderer {
             onCancel = step.onCancel.map { substituteStep(it, params) }
         )
         is ScriptStep.LaunchApp -> step.copy(packageName = substitutePlainString(step.packageName, params))
+        is ScriptStep.OpenUrl -> step.copy(url = substitutePlainString(step.url, params))
         is ScriptStep.HttpRequest -> step.copy(
             method = step.method,
             url = substitutePlainString(step.url, params),

@@ -35,12 +35,12 @@ import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ScriptValueParser
 import com.minis.aiautomationhub.script.StepFactory
 
-private val EditorCardBackground = Color(0xFFFFFFFF)
-private val EditorOnSurface = Color(0xFF333333)
-private val EditorOnSurfaceVariant = Color(0xFF666666)
-private val EditorError = Color(0xFFB00020)
-private val EditorAccent = Color(0xFF6200EE)
-private val EditorIndentBg = Color(0xFFF7F5FB)
+private val EditorCardBackground: Color @Composable get() = LocalHubColors.current.card
+private val EditorOnSurface: Color @Composable get() = LocalHubColors.current.onSurface
+private val EditorOnSurfaceVariant: Color @Composable get() = LocalHubColors.current.onSurfaceVariant
+private val EditorError: Color @Composable get() = LocalHubColors.current.error
+private val EditorAccent: Color @Composable get() = LocalHubColors.current.primary
+private val EditorIndentBg: Color @Composable get() = LocalHubColors.current.indentBackground
 
 /**
  * Рекурсивный визуальный редактор списка шагов.
@@ -222,6 +222,7 @@ fun StepEditDialog(
                     Field("Текст (поддерживает {{переменная}})", fMessage) { fMessage = it }
                 }
                 is ScriptStep.LaunchApp -> Field("Имя пакета", fPkg) { fPkg = it }
+                is ScriptStep.OpenUrl -> Field("URL (поддерживает {{var}})", fUrl) { fUrl = it }
                 is ScriptStep.HttpRequest -> {
                     Field("Метод (GET/POST/PUT/PATCH/DELETE/HEAD)", fMethod) { fMethod = it }
                     Field("URL (поддерживает {{var}} и {{secret:имя}})", fUrl) { fUrl = it }
@@ -286,6 +287,7 @@ private fun stepTypeId(step: ScriptStep): String = when (step) {
     is ScriptStep.Delay -> "delay"
     is ScriptStep.Notification -> "notification"
     is ScriptStep.LaunchApp -> "launch-app"
+    is ScriptStep.OpenUrl -> "open-url"
     is ScriptStep.HttpRequest -> "http-request"
     is ScriptStep.Condition -> "condition"
     is ScriptStep.Loop -> "loop"
@@ -330,6 +332,10 @@ private fun buildStep(
         is ScriptStep.Delay -> ScriptStep.Delay(ms = longOf(fMs, "Задержка", 0, 60_000))
         is ScriptStep.Notification -> ScriptStep.Notification(title = fTitle.trim(), message = fMessage)
         is ScriptStep.LaunchApp -> ScriptStep.LaunchApp(packageName = fPkg.trim())
+        is ScriptStep.OpenUrl -> {
+            if (fUrl.isBlank()) throw IllegalArgumentException("URL не должен быть пустым")
+            ScriptStep.OpenUrl(url = fUrl.trim())
+        }
         is ScriptStep.HttpRequest -> {
             val method = fMethod.trim().uppercase()
             if (method !in setOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD")) {

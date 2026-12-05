@@ -80,14 +80,14 @@ import kotlinx.coroutines.delay
 import java.util.UUID
 import java.util.concurrent.TimeUnit as JavaTimeUnit
 
-private val AppBackground = Color(0xFFF5F5F5)
-private val CardBackground = Color(0xFFFFFFFF)
-private val PrimaryColor = Color(0xFF6200EE)
-private val OnPrimary = Color(0xFFFFFFFF)
-private val SurfaceVariant = Color(0xFFE0E0E0)
-private val OnSurface = Color(0xFF333333)
-private val OnSurfaceVariant = Color(0xFF666666)
-private val ErrorColor = Color(0xFFB00020)
+private val AppBackground: Color @Composable get() = LocalHubColors.current.background
+private val CardBackground: Color @Composable get() = LocalHubColors.current.card
+private val PrimaryColor: Color @Composable get() = LocalHubColors.current.primary
+private val OnPrimary: Color @Composable get() = LocalHubColors.current.onPrimary
+private val SurfaceVariant: Color @Composable get() = LocalHubColors.current.divider
+private val OnSurface: Color @Composable get() = LocalHubColors.current.onSurface
+private val OnSurfaceVariant: Color @Composable get() = LocalHubColors.current.onSurfaceVariant
+private val ErrorColor: Color @Composable get() = LocalHubColors.current.error
 
 /** Интервал защиты от повторных нажатий кнопки фонового запуска (5 секунд). */
 const val DEBOUNCE_MS = 5000L
@@ -128,6 +128,7 @@ fun renderStep(step: ScriptStep): String = when (step) {
     is ScriptStep.Notification -> "Notification: ${step.title}: ${step.message}"
     is ScriptStep.UserConfirmation -> "Confirmation: ${step.prompt}"
     is ScriptStep.LaunchApp -> "Launch app: ${step.packageName}"
+    is ScriptStep.OpenUrl -> "Open URL: ${step.url}"
     is ScriptStep.HttpRequest -> "HTTP ${step.method} ${step.url}"
     is ScriptStep.Loop -> "Loop ×${step.count}"
     is ScriptStep.ForEach -> "ForEach ${step.listVariable}"
@@ -302,6 +303,30 @@ fun AIAutomationHubApp(context: Context) {
     fun refreshSecrets() {
         secretNames.clear()
         secretNames.addAll(secretStore.names().sorted())
+    }
+
+    /** Создаёт демонстрационный сценарий (без внешних ключей) для первого знакомства с приложением. */
+    fun createDemoScript() {
+        val demo = ScriptDefinition(
+            id = "demo-${UUID.randomUUID().toString().take(6)}",
+            name = "Демо: уведомление с условием",
+            version = 1,
+            steps = listOf(
+                ScriptStep.SetVariable("score", ScriptValue.Num(42.0)),
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("{{score}}"),
+                    operator = ">=",
+                    right = ScriptValue.Num(30.0),
+                    onTrue = listOf(ScriptStep.Notification("Готово", "score = {{score}} — порог пройден")),
+                    onFalse = listOf(ScriptStep.Notification("Внимание", "score = {{score}} — ниже порога"))
+                ),
+                ScriptStep.OpenUrl("https://example.com")
+            )
+        )
+        if (repository.saveScript(demo)) {
+            scripts.removeAll { it.id == demo.id }
+            scripts.add(0, demo)
+        }
     }
 
     fun copyScript(script: ScriptDefinition) {
@@ -842,7 +867,7 @@ fun AIAutomationHubApp(context: Context) {
         // Сохраняем оригинальный id для редактирования существующего сценария
         val originalId = initialScript?.id
 
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().background(AppBackground)) {
             BasicText(text = if (initialScript == null) "Редактор сценария" else "Редактирование сценария", style = TextStyle(fontSize = 24.sp, color = OnSurface))
             Spacer(modifier = Modifier.height(8.dp))
             BasicText(text = "Название:", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
@@ -1026,7 +1051,7 @@ fun AIAutomationHubApp(context: Context) {
         onCancel: () -> Unit,
     ) {
         if (script == null) return
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().background(AppBackground)) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1083,7 +1108,7 @@ fun AIAutomationHubApp(context: Context) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(300.dp)
-                    .background(Color(0xFFF0F0F0))
+                    .background(LocalHubColors.current.codeBackground)
                     .padding(8.dp)
                     .verticalScroll(rememberScrollState())
             ) {
@@ -1172,7 +1197,7 @@ fun AIAutomationHubApp(context: Context) {
     ) {
         var inputText by remember { mutableStateOf("") }
 
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().background(AppBackground)) {
             BasicText(text = "AI Automation Hub", style = TextStyle(fontSize = 24.sp, color = OnSurface))
             Spacer(modifier = Modifier.height(24.dp))
             BasicText(text = "Детерминированное выполнение сценариев без ИИ и сервера", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
@@ -1184,7 +1209,7 @@ fun AIAutomationHubApp(context: Context) {
                     val scriptName = repository.getScript(pc.scriptId)?.name ?: pc.scriptId
                     Column(
                         modifier = Modifier.fillMaxWidth()
-                            .background(Color(0xFFFFF3E0))
+                            .background(LocalHubColors.current.bannerBackground)
                             .padding(12.dp)
                     ) {
                         BasicText(text = "Ожидает подтверждения: $scriptName", style = TextStyle(fontSize = 14.sp, color = OnSurface))
@@ -1204,6 +1229,28 @@ fun AIAutomationHubApp(context: Context) {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Column(modifier = Modifier.fillMaxWidth()) {
+                if (scripts.isEmpty()) {
+                    // Онбординг: пустое состояние с демо-сценарием (без API-ключей и сервера)
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(CardBackground)
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        BasicText(text = "Добро пожаловать в AI Automation Hub", style = TextStyle(fontSize = 20.sp, color = OnSurface))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        BasicText(
+                            text = "Создавайте и запускайте сценарии автоматизации прямо на телефоне — без обязательного AI и сервера. Начните с демо или создайте свой сценарий.",
+                            style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant)
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { createDemoScript() }) { Text(text = "Создать демо-сценарий") }
+                            Button(onClick = { editorScript = null; showEditor = true; screen = Screen.Editor }) { Text(text = "Новый сценарий") }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
                 ScriptListScreenContent(
                     scripts = scripts.filter { script ->
                         inputText.isEmpty() || script.name.lowercase().contains(inputText.lowercase())
@@ -1429,7 +1476,7 @@ fun AIAutomationHubApp(context: Context) {
         onCancel: () -> Unit,
     ) {
         if (schedule == null) return
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().background(AppBackground)) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1467,7 +1514,7 @@ fun AIAutomationHubApp(context: Context) {
         onScriptSelected: (ScriptDefinition) -> Unit,
         onBack: () -> Unit,
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().background(AppBackground)) {
             BasicText(text = "Расписания", style = TextStyle(fontSize = 24.sp, color = OnSurface))
             Spacer(modifier = Modifier.height(8.dp))
             BasicText(text = "Настройте автоматический запуск сценариев по расписанию", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
@@ -1485,9 +1532,9 @@ fun AIAutomationHubApp(context: Context) {
                                 Text(text = script?.name ?: schedule.scriptId, style = TextStyle(fontSize = 16.sp, color = OnSurface))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 if (schedule.enabled) {
-                                    BasicText(text = "● Активно", style = TextStyle(fontSize = 12.sp, color = Color(0xFF4CAF50)))
+                                    BasicText(text = "● Активно", style = TextStyle(fontSize = 12.sp, color = LocalHubColors.current.activeStatus))
                                 } else {
-                                    BasicText(text = "● Отключено", style = TextStyle(fontSize = 12.sp, color = Color(0xFF9E9E9E)))
+                                    BasicText(text = "● Отключено", style = TextStyle(fontSize = 12.sp, color = LocalHubColors.current.onSurfaceVariant))
                                 }
                             }
                             Row(modifier = Modifier.fillMaxWidth()) {
@@ -1524,7 +1571,7 @@ fun AIAutomationHubApp(context: Context) {
                                 }
                             }
                             Spacer(modifier = Modifier.height(8.dp))
-                            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE0E0E0)))
+                            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(LocalHubColors.current.divider))
                         }
                     }
                 }
@@ -1549,9 +1596,9 @@ fun AIAutomationHubApp(context: Context) {
                                     modifier = Modifier.weight(1f)
                                 )
                                 if (trigger.enabled) {
-                                    BasicText(text = "● Активен", style = TextStyle(fontSize = 12.sp, color = Color(0xFF4CAF50)))
+                                    BasicText(text = "● Активен", style = TextStyle(fontSize = 12.sp, color = LocalHubColors.current.activeStatus))
                                 } else {
-                                    BasicText(text = "● Отключён", style = TextStyle(fontSize = 12.sp, color = Color(0xFF9E9E9E)))
+                                    BasicText(text = "● Отключён", style = TextStyle(fontSize = 12.sp, color = LocalHubColors.current.onSurfaceVariant))
                                 }
                             }
                             Row(modifier = Modifier.fillMaxWidth()) {
@@ -1694,7 +1741,7 @@ fun AIAutomationHubApp(context: Context) {
             Spacer(modifier = Modifier.height(8.dp))
             preview?.let {
                 BasicText(text = "Предпросмотр JSON:", style = TextStyle(fontSize = 13.sp, color = OnSurfaceVariant))
-                BasicText(text = it, style = TextStyle(fontSize = 11.sp, color = OnSurfaceVariant), modifier = Modifier.fillMaxWidth().background(Color(0xFFF0F0F0)).padding(8.dp))
+                BasicText(text = it, style = TextStyle(fontSize = 11.sp, color = OnSurfaceVariant), modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.codeBackground).padding(8.dp))
             }
             Spacer(modifier = Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth()) {

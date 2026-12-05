@@ -38,6 +38,14 @@ sealed class ScriptStep {
     ) : ScriptStep()
 
     /**
+     * Открыть URL во внешнем браузере (или приложении по intent).
+     * Поддерживает подстановки {{var}} / {{secret:NAME}} в URL.
+     */
+    data class OpenUrl(
+        val url: String
+    ) : ScriptStep()
+
+    /**
      * HTTP-запрос к внешнему сервису.
      *
      * Поддерживает подстановку переменных (`{{name}}`) и секретов

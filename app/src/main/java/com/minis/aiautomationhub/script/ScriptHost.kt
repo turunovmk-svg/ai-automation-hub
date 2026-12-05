@@ -22,6 +22,12 @@ interface ScriptHost {
     fun launchApp(packageName: String): HostResult
 
     /**
+     * Открывает URL во внешнем браузере/системном обработчике.
+     */
+    fun openUrl(url: String): HostResult =
+        HostResult(false, "UNSUPPORTED_STEP: open-url requires Android context")
+
+    /**
      * Выполняет HTTP-запрос. Реализация обязана применять ограничения
      * безопасности (SSRF, таймаут, лимит размера ответа).
      */
@@ -113,6 +119,10 @@ object UnsupportedScriptHost : ScriptHost {
 
     override fun launchApp(packageName: String): HostResult {
         return HostResult(false, "UNSUPPORTED_STEP: launch-app requires Android context")
+    }
+
+    override fun openUrl(url: String): HostResult {
+        return HostResult(false, "UNSUPPORTED_STEP: open-url requires Android context")
     }
 
     override fun executeHttp(request: HttpRequestSpec): HttpResult {
