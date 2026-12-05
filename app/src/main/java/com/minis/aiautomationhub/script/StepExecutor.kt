@@ -123,7 +123,11 @@ class StepExecutor(
         if (step.title.isBlank()) {
             return StepResult(success = false, errorMessage = "Notification title cannot be blank")
         }
-        return host.postNotification(step.title, step.message).let { outcome ->
+        // Разрешаем подстановки переменных в заголовке и тексте; неразрешённые
+        // оставляем как есть (не падаем) — уведомление не должно ломать сценарий.
+        val title = resolve(step.title) ?: step.title
+        val message = resolve(step.message) ?: step.message
+        return host.postNotification(title, message).let { outcome ->
             if (!outcome.success) {
                 StepResult(success = false, errorMessage = outcome.message)
             } else {

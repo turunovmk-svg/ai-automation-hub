@@ -87,7 +87,7 @@ data class ScenarioTemplate(
 /**
  * Встроенный каталог шаблонов.
  * Содержит только шаблоны, структура которых поддерживается текущими моделями и исполнителем
- * (ScriptStep + ScriptEngine). Никаких HTTP/интеграций — их нет в исполнителе.
+ * (ScriptStep + ScriptEngine). HTTP-шаги и секреты поддерживаются исполнителем.
  */
 object BuiltinTemplates {
 
@@ -130,20 +130,51 @@ object BuiltinTemplates {
             name = "Проверка условия",
             description = "Сравнивает переменную с порогом и уведомляет о результате (да/нет).",
             purpose = "Простая проверка значения с разным уведомлением на успех/ошибку.",
-            example = "varName=score, threshold=50",
+            example = "varName=score, variableValue=50, threshold=50",
             parameters = listOf(
                 TemplateParameter("varName", TemplateParameter.TYPE_STRING, "Имя числовой переменной для проверки", minLength = 1, maxLength = 64),
+                TemplateParameter("variableValue", TemplateParameter.TYPE_NUMBER, "Значение числовой переменной", minValue = -1e9, maxValue = 1e9),
                 TemplateParameter("threshold", TemplateParameter.TYPE_NUMBER, "Пороговое значение", minValue = -1e9, maxValue = 1e9)
             ),
             steps = listOf(
-                ScriptStep.SetVariable(key = "{{varName}}", value = strPlaceholder("threshold")),
+                ScriptStep.SetVariable(key = "{{varName}}", value = strPlaceholder("variableValue")),
                 ScriptStep.Condition(
-                    left = ScriptValue.Str("{{varName}}"),
+                    // left — ссылка на переменную, имя которой хранится в параметре varName.
+                    // При рендере {{varName}} подставляется в строку, давая {{<имя>}},
+                    // что executeCondition/renderValue интерпретирует как ссылку на переменную.
+                    left = ScriptValue.Str("{{{{varName}}}}"),
                     operator = ">=",
                     right = strPlaceholder("threshold"),
                     onTrue = listOf(ScriptStep.Notification(title = "OK", message = "{{varName}} >= {{threshold}}")),
                     onFalse = listOf(ScriptStep.Notification(title = "FAIL", message = "{{varName}} < {{threshold}}"))
                 )
+            )
+        ),
+        ScenarioTemplate(
+            id = "telegram-notification",
+            name = "Уведомление в Telegram",
+            description = "Отправляет сообщение в Telegram Bot API. Токен бота читается из секрета telegramBotToken (экран «Секреты»), а не хранится в сценарии.",
+            purpose = "Доставлять результаты выполнения в чат Telegram. Требуется интернет и созданный бот.",
+            example = "chatId=123456789, message=Бэкап завершён",
+            parameters = listOf(
+                TemplateParameter("chatId", TemplateParameter.TYPE_STRING, "ID чата получателя (число или @channel)", minLength = 1, maxLength = 64),
+                TemplateParameter("message", TemplateParameter.TYPE_STRING, "Текст сообщения", minLength = 1, maxLength = 4000)
+            ),
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "POST",
+                    url = "https://api.telegram.org/bot{{secret:telegramBotToken}}/sendMessage",
+                    headers = mapOf("Content-Type" to "application/json"),
+                    body = "{\"chat_id\":\"{{chatId}}\",\"text\":\"{{message}}\"}",
+                    timeoutMs = 20_000,
+                    maxRetries = 2,
+                    retryDelayMs = 2_000,
+                    storeResponseAs = "telegramResponse",
+                    storeStatusAs = "telegramStatus",
+                    extract = mapOf("messageId" to "result.message_id"),
+                    failOnHttpError = true
+                ),
+                ScriptStep.Notification(title = "Telegram", message = "Сообщение отправлено")
             )
         )
     )

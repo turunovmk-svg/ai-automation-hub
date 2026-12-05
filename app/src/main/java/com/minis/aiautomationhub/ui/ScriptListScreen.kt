@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -98,7 +99,7 @@ const val NOTIFICATION_IMPORTANCE = android.app.NotificationManager.IMPORTANCE_D
 
 /** Экраны навигации внутри приложения. */
 enum class Screen {
-    List, Detail, Editor, Schedules
+    List, Detail, Editor, Schedules, Secrets
 }
 
 /** Уникальное имя работы для фонового запуска сценария. */
@@ -234,6 +235,83 @@ fun AIAutomationHubApp(context: Context) {
     var selectedTemplate by remember { mutableStateOf<com.minis.aiautomationhub.template.ScenarioTemplate?>(null) }
     var showTemplateForm by remember { mutableStateOf(false) }
 
+    /** Хранилище секретов (значения никогда не отображаются в UI). */
+    val secretStore = remember { com.minis.aiautomationhub.android.AndroidSecretStore(context) }
+    val secretNames = remember { mutableStateListOf<String>() }
+    var showSecretDialog by remember { mutableStateOf(false) }
+    var newSecretName by remember { mutableStateOf("") }
+    var newSecretValue by remember { mutableStateOf("") }
+    var secretError by remember { mutableStateOf<String?>(null) }
+    var secretToDelete by remember { mutableStateOf<String?>(null) }
+
+    /** Диалог переименования сценария. */
+    var scriptToRename by remember { mutableStateOf<ScriptDefinition?>(null) }
+    var renameText by remember { mutableStateOf("") }
+
+    /** Диалог импорта сценариев из буфера обмена. */
+    var showImportDialog by remember { mutableStateOf(false) }
+    var importText by remember { mutableStateOf("") }
+    var importError by remember { mutableStateOf<String?>(null) }
+    var importStatus by remember { mutableStateOf<String?>(null) }
+
+    fun refreshSecrets() {
+        secretNames.clear()
+        secretNames.addAll(secretStore.names().sorted())
+    }
+
+    fun copyScript(script: ScriptDefinition) {
+        val copy = script.copy(
+            id = "copy-${UUID.randomUUID().toString().take(8)}",
+            name = "${script.name} (копия)"
+        )
+        if (repository.saveScript(copy)) {
+            scripts.removeAll { it.id == copy.id }
+            scripts.add(0, copy)
+        }
+    }
+
+    fun renameScript(script: ScriptDefinition, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return
+        val renamed = script.copy(name = trimmed)
+        if (repository.saveScript(renamed)) {
+            scripts.removeAll { it.id == script.id }
+            scripts.add(renamed)
+            if (selectedScriptId == script.id) selectedScript = renamed
+        }
+    }
+
+    fun exportAllScripts(): String {
+        return ScriptTransfer.export(scripts)
+    }
+
+    fun importScripts(json: String): Int {
+        val parsed = ScriptTransfer.parse(json)
+        val existingIds = scripts.map { it.id }.toSet()
+        val prepared = ScriptTransfer.prepareForImport(parsed, existingIds)
+        var imported = 0
+        for (toSave in prepared) {
+            if (repository.saveScript(toSave)) {
+                scripts.removeAll { it.id == toSave.id }
+                scripts.add(0, toSave)
+                imported++
+            }
+        }
+        return imported
+    }
+
+    fun copyToClipboard(label: String, text: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+    }
+
+    fun readFromClipboard(): String {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val clip = clipboard.primaryClip
+        if (clip == null || clip.itemCount == 0) return ""
+        return clip.getItemAt(0).coerceToText(context).toString()
+    }
+
     /** Scope для корутин запуска сценария — отменяется при уходе с экрана. */
     val coroutineScope = rememberCoroutineScope()
 
@@ -277,6 +355,7 @@ fun AIAutomationHubApp(context: Context) {
                         editorScript = null
                     }
                     Screen.Schedules -> screen = Screen.List
+                    Screen.Secrets -> screen = Screen.List
                 }
             }
         }
@@ -553,6 +632,70 @@ fun AIAutomationHubApp(context: Context) {
                 onValueChange = { jsonText = it },
                 modifier = Modifier.fillMaxWidth().height(300.dp),
             )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // ---- Визуальный список шагов верхнего уровня ----
+            // Источник правды — jsonText; визуальные правки пересериализуются в JSON.
+            val parsedSteps = try {
+                if (jsonText.isBlank()) null else ScriptJsonParser.parse(jsonText).steps
+            } catch (e: Exception) {
+                null
+            }
+
+            fun applySteps(newSteps: List<ScriptStep>) {
+                val id = originalId ?: nameText.trim().ifBlank { "script" }.replace(" ", "_")
+                val name = nameText.trim().ifBlank { "Новый сценарий" }
+                jsonText = ScriptJsonParser.serialize(
+                    ScriptDefinition(id = id, name = name, version = 1, steps = newSteps)
+                )
+            }
+
+            parsedSteps?.let { steps ->
+                BasicText(text = "Шаги (порядок выполнения, ${steps.size}):", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+                Column(modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+                    steps.forEachIndexed { index, step ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            BasicText(
+                                text = "${index + 1}. ${renderStep(step)}",
+                                style = TextStyle(fontSize = 13.sp, color = OnSurface),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(onClick = {
+                                if (index > 0) applySteps(steps.toMutableList().apply { add(index - 1, removeAt(index)) })
+                            }, enabled = index > 0) { Text("↑") }
+                            Button(onClick = {
+                                if (index < steps.size - 1) applySteps(steps.toMutableList().apply { add(index + 1, removeAt(index)) })
+                            }, enabled = index < steps.size - 1) { Text("↓") }
+                            Button(onClick = {
+                                applySteps(steps.toMutableList().apply { removeAt(index) })
+                            }) { Text("✕") }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                BasicText(text = "Добавить шаг:", style = TextStyle(fontSize = 13.sp, color = OnSurfaceVariant))
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(onClick = { applySteps(steps + ScriptStep.SetVariable("var1", ScriptValue.Str("value"))) }) { Text("Переменная", maxLines = 1) }
+                        Button(onClick = { applySteps(steps + ScriptStep.Delay(1000)) }) { Text("Задержка", maxLines = 1) }
+                        Button(onClick = { applySteps(steps + ScriptStep.Notification("Заголовок", "Сообщение")) }) { Text("Уведомление", maxLines = 1) }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(onClick = { applySteps(steps + ScriptStep.HttpRequest(method = "GET", url = "https://api.example.com/", storeResponseAs = "response", storeStatusAs = "status")) }) { Text("HTTP", maxLines = 1) }
+                        Button(onClick = { applySteps(steps + ScriptStep.Condition(ScriptValue.Str("{{x}}"), "==", ScriptValue.Num(0.0), emptyList(), emptyList())) }) { Text("Условие", maxLines = 1) }
+                        Button(onClick = { applySteps(steps + ScriptStep.Loop(3, emptyList())) }) { Text("Цикл", maxLines = 1) }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(onClick = { applySteps(steps + ScriptStep.ForEach("items", "item", emptyList())) }) { Text("ForEach", maxLines = 1) }
+                        Button(onClick = { applySteps(steps + ScriptStep.LaunchApp("com.android.settings")) }) { Text("Запуск прил.", maxLines = 1) }
+                        Button(onClick = { applySteps(steps + ScriptStep.UserConfirmation("Продолжить?", emptyList(), emptyList())) }) { Text("Подтверждение", maxLines = 1) }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
             validationError?.let { error ->
                 BasicText(text = error, style = TextStyle(fontSize = 14.sp, color = ErrorColor))
             }
@@ -600,6 +743,8 @@ fun AIAutomationHubApp(context: Context) {
         onRun: (ScriptDefinition) -> Unit,
         onRunInBackground: (String) -> Unit,
         onEdit: (ScriptDefinition) -> Unit,
+        onCopy: (ScriptDefinition) -> Unit = {},
+        onRename: (ScriptDefinition) -> Unit = {},
     ) {
         // Use a Box with clickable background for the card content area,
         // and place buttons outside the clickable area to avoid click interception
@@ -630,6 +775,14 @@ fun AIAutomationHubApp(context: Context) {
                     }) {
                         Text(text = "Запустить в фоне")
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = { onCopy(script) }) {
+                        Text(text = "Копировать")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = { onRename(script) }) {
+                        Text(text = "Переименовать")
+                    }
                 }
             }
             // Transparent clickable background for the card content area (above buttons)
@@ -651,6 +804,8 @@ fun AIAutomationHubApp(context: Context) {
         onDemoRun: (ScriptDefinition) -> Unit,
         onRunInBackground: (String) -> Unit,
         onEdit: (ScriptDefinition) -> Unit,
+        onCopy: (ScriptDefinition) -> Unit = {},
+        onRename: (ScriptDefinition) -> Unit = {},
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             for (script in scripts) {
@@ -668,6 +823,8 @@ fun AIAutomationHubApp(context: Context) {
                     onEdit = { script ->
                         onEdit(script)
                     },
+                    onCopy = onCopy,
+                    onRename = onRename,
                 )
             }
         }
@@ -841,6 +998,11 @@ fun AIAutomationHubApp(context: Context) {
                         showEditor = true
                         screen = Screen.Editor
                     },
+                    onCopy = { script -> copyScript(script) },
+                    onRename = { script ->
+                        scriptToRename = script
+                        renameText = script.name
+                    },
                 )
             }
             Spacer(modifier = Modifier.height(24.dp))
@@ -858,6 +1020,36 @@ fun AIAutomationHubApp(context: Context) {
                 Button(onClick = { showTemplatePicker = true }) {
                     Text(text = "Шаблоны")
                 }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(onClick = {
+                    copyToClipboard("AI Automation Hub export", exportAllScripts())
+                    importStatus = "Экспортировано сценариев: ${scripts.size} (JSON в буфере обмена)"
+                }) {
+                    Text(text = "Экспорт", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Button(onClick = {
+                    importText = readFromClipboard()
+                    importError = null
+                    showImportDialog = true
+                }) {
+                    Text(text = "Импорт")
+                }
+                Button(onClick = {
+                    refreshSecrets()
+                    screen = Screen.Secrets
+                }) {
+                    Text(text = "Секреты")
+                }
+            }
+            importStatus?.let { status ->
+                Spacer(modifier = Modifier.height(4.dp))
+                BasicText(text = status, style = TextStyle(fontSize = 12.sp, color = PrimaryColor))
             }
         }
     }
@@ -1319,6 +1511,17 @@ fun AIAutomationHubApp(context: Context) {
                 screen = Screen.List
             },
         )
+        Screen.Secrets -> SecretsScreen(
+            secretNames = secretNames,
+            onAdd = {
+                newSecretName = ""
+                newSecretValue = ""
+                secretError = null
+                showSecretDialog = true
+            },
+            onDelete = { name -> secretToDelete = name },
+            onBack = { screen = Screen.List },
+        )
         else -> {}
     }
 
@@ -1402,6 +1605,79 @@ fun AIAutomationHubApp(context: Context) {
                 showTemplateForm = false
                 selectedTemplate = null
             },
+        )
+    }
+
+    if (showSecretDialog) {
+        SecretAddDialog(
+            name = newSecretName,
+            value = newSecretValue,
+            error = secretError,
+            onNameChange = { newSecretName = it },
+            onValueChange = { newSecretValue = it },
+            onSave = {
+                val name = newSecretName.trim()
+                if (!Regex("^[a-zA-Z_][a-zA-Z0-9_]*$").matches(name)) {
+                    secretError = "Имя секрета: латиница, цифры и _, не начинается с цифры"
+                } else if (newSecretValue.isEmpty()) {
+                    secretError = "Значение не должно быть пустым"
+                } else {
+                    try {
+                        secretStore.put(name, newSecretValue)
+                        refreshSecrets()
+                        showSecretDialog = false
+                        newSecretValue = ""
+                        secretError = null
+                    } catch (e: Exception) {
+                        secretError = "Не удалось сохранить: ${e.message}"
+                    }
+                }
+            },
+            onCancel = { showSecretDialog = false },
+        )
+    }
+
+    if (secretToDelete != null) {
+        DeleteSecretDialog(
+            name = secretToDelete!!,
+            onConfirm = {
+                secretStore.delete(secretToDelete!!)
+                refreshSecrets()
+                secretToDelete = null
+            },
+            onCancel = { secretToDelete = null },
+        )
+    }
+
+    if (scriptToRename != null) {
+        RenameScriptDialog(
+            script = scriptToRename!!,
+            newName = renameText,
+            onNameChange = { renameText = it },
+            onSave = {
+                renameScript(scriptToRename!!, renameText)
+                scriptToRename = null
+            },
+            onCancel = { scriptToRename = null },
+        )
+    }
+
+    if (showImportDialog) {
+        ImportDialog(
+            text = importText,
+            error = importError,
+            onTextChange = { importText = it },
+            onImport = {
+                try {
+                    val count = importScripts(importText)
+                    importStatus = "Импортировано сценариев: $count"
+                    importError = null
+                    showImportDialog = false
+                } catch (e: Exception) {
+                    importError = "Некорректные данные: ${e.message}"
+                }
+            },
+            onCancel = { showImportDialog = false },
         )
     }
 }
