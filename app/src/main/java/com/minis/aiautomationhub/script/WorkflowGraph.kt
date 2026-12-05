@@ -131,6 +131,13 @@ object WorkflowGraphBuilder {
         is ScriptStep.UserConfirmation -> "confirm"
         is ScriptStep.LaunchApp -> "launch ${step.packageName}"
         is ScriptStep.OpenUrl -> "open-url"
+        is ScriptStep.BrowserOpen -> "browser open"
+        is ScriptStep.BrowserWait -> "browser wait ${step.selector ?: "load"}"
+        is ScriptStep.BrowserClick -> "browser click ${step.selector}"
+        is ScriptStep.BrowserType -> "browser type ${step.selector}"
+        is ScriptStep.BrowserExtractText -> "browser text→${step.storeAs}"
+        is ScriptStep.BrowserExists -> "browser?→${step.storeAs}"
+        is ScriptStep.BrowserClose -> "browser close"
         is ScriptStep.HttpRequest -> "http ${step.method}"
     }
 }

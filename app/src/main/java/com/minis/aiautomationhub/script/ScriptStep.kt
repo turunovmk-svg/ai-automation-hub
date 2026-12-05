@@ -45,6 +45,18 @@ sealed class ScriptStep {
         val url: String
     ) : ScriptStep()
 
+    /** Браузерная автоматизация (локальный WebView executor). */
+    data class BrowserOpen(val url: String, val timeoutMs: Long = 20_000) : ScriptStep()
+    /** Ждать загрузки (selector == null) или появления элемента. */
+    data class BrowserWait(val selector: String? = null, val timeoutMs: Long = 15_000) : ScriptStep()
+    data class BrowserClick(val selector: String) : ScriptStep()
+    data class BrowserType(val selector: String, val text: String) : ScriptStep()
+    /** Текст элемента → переменная. */
+    data class BrowserExtractText(val selector: String, val storeAs: String) : ScriptStep()
+    /** Наличие элемента → булева переменная. */
+    data class BrowserExists(val selector: String, val storeAs: String) : ScriptStep()
+    object BrowserClose : ScriptStep()
+
     /**
      * HTTP-запрос к внешнему сервису.
      *

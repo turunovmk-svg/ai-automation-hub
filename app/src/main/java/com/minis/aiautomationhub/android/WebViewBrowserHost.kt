@@ -1,0 +1,140 @@
+package com.minis.aiautomationhub.android
+
+import android.content.Context
+import android.os.Handler
+import android.os.HandlerThread
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import com.minis.aiautomationhub.script.BrowserHost
+import com.minis.aiautomationhub.script.BrowserSession
+import com.minis.aiautomationhub.script.HostResult
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * Локальный браузерный executor на Android WebView.
+ *
+ * WebView создаётся на отдельном потоке с Looper (требование WebView),
+ * все вызовы синхронизируются через Handler. TLS-проверка НЕ отключается,
+ * file:// и произвольные схемы блокируются UrlGuard на уровне шагов.
+ *
+ * Работает в foreground и в Worker (фон) в пределах ограничений Android:
+ * WebView в фоне может быть приостановлен системой — это документируется.
+ */
+class WebViewBrowserHost(private val context: Context) : BrowserHost {
+
+    override fun openSession(): BrowserSession? {
+        return try {
+            WebViewBrowserSession(context.applicationContext)
+        } catch (e: Exception) {
+            null
+        }
+    }
+}
+
+class WebViewBrowserSession(private val appContext: Context) : BrowserSession {
+
+    private val thread = HandlerThread("webview-browser").apply { start() }
+    private val handler = Handler(thread.looper)
+    @Volatile private var webView: WebView? = null
+    @Volatile private var destroyed = false
+
+    private fun <T> call(timeoutMs: Long, block: () -> T): T? {
+        val latch = CountDownLatch(1)
+        val result = arrayOfNulls<Any>(1)
+        handler.post {
+            try {
+                result[0] = block()
+            } catch (e: Exception) {
+                result[0] = e
+            } finally {
+                latch.countDown()
+            }
+        }
+        latch.await(timeoutMs + 5_000, TimeUnit.MILLISECONDS)
+        @Suppress("UNCHECKED_CAST")
+        val r = result[0]
+        if (r is Exception) throw r
+        @Suppress("UNCHECKED_CAST")
+        return r as T?
+    }
+
+    override fun open(url: String, timeoutMs: Long): HostResult {
+        if (destroyed) return HostResult(false, "Browser session already closed")
+        return try {
+            call(timeoutMs) {
+                val wv = WebView(appContext)
+                webView = wv
+                wv.settings.javaScriptEnabled = true
+                wv.settings.domStorageEnabled = true
+                // Безопасность: НЕ отключаем TLS; file:// не используется (UrlGuard блокирует схемы)
+                val latch = CountDownLatch(1)
+                var loadError: String? = null
+                wv.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        latch.countDown()
+                    }
+
+                    override fun onReceivedError(
+                        view: WebView?, request: android.webkit.WebResourceRequest?, error: android.webkit.WebResourceError?
+                    ) {
+                        if (request?.isForMainFrame == true) {
+                            loadError = error?.description?.toString()
+                            latch.countDown()
+                        }
+                    }
+                }
+                wv.loadUrl(url)
+                val ok = latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+                if (!ok) {
+                    HostResult(false, "Page load timed out after ${timeoutMs}ms")
+                } else if (loadError != null) {
+                    HostResult(false, "Page load error: $loadError")
+                } else {
+                    HostResult(true, "Page loaded")
+                }
+            } ?: HostResult(false, "Browser init failed")
+        } catch (e: Exception) {
+            HostResult(false, "Browser open failed: ${e.message}")
+        }
+    }
+
+    override fun eval(js: String, timeoutMs: Long): String? {
+        if (destroyed) return null
+        return try {
+            call(timeoutMs) {
+                val wv = webView ?: return@call null
+                val latch = CountDownLatch(1)
+                val result = arrayOfNulls<String>(1)
+                wv.evaluateJavascript(js) { value ->
+                    // evaluateJavascript возвращает JSON-quoted строку или "null"
+                    var v = value
+                    if (v != null && v.startsWith("\"") && v.endsWith("\"")) {
+                        v = v.substring(1, v.length - 1)
+                            .replace("\\\"", "\"").replace("\\\\", "\\").replace("\\n", "\n")
+                    }
+                    if (v == "null") v = null
+                    result[0] = v
+                    latch.countDown()
+                }
+                latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+                result[0]
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    override fun close() {
+        if (destroyed) return
+        destroyed = true
+        handler.post {
+            try {
+                webView?.destroy()
+            } catch (_: Exception) {
+            }
+            webView = null
+        }
+        thread.quitSafely()
+    }
+}

@@ -12,5 +12,7 @@ data class ScriptDefinition(
     val id: String,
     val name: String,
     val version: Int,
-    val steps: List<ScriptStep>
+    val steps: List<ScriptStep>,
+    /** Позиции узлов графового редактора по id узла (путь "0.t.1"). Опционально, обратно совместимо. */
+    val layout: Map<String, NodePos> = emptyMap()
 )

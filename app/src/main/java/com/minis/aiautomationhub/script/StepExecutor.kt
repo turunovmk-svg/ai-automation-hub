@@ -8,8 +8,15 @@ package com.minis.aiautomationhub.script
 class StepExecutor(
     val context: ExecutionContext,
     private val evaluator: ExpressionEvaluator = ExpressionEvaluator(),
-    private val host: ScriptHost = UnsupportedScriptHost
+    private val host: ScriptHost = UnsupportedScriptHost,
+    private val browserHost: BrowserHost = NoBrowserHost
 ) {
+    /** Текущая браузерная сессия (ленивая; закрывается на BrowserClose/reset). */
+    private var browserSession: BrowserSession? = null
+
+    private fun session(): BrowserSession? {
+        return browserSession ?: browserHost.openSession()?.also { browserSession = it }
+    }
 
     /**
      * Результат выполнения одного шага.
@@ -40,6 +47,13 @@ class StepExecutor(
             is ScriptStep.UserConfirmation -> executeUserConfirmation(step)
             is ScriptStep.LaunchApp -> executeLaunchApp(step)
             is ScriptStep.OpenUrl -> executeOpenUrl(step)
+            is ScriptStep.BrowserOpen -> executeBrowserOpen(step)
+            is ScriptStep.BrowserWait -> executeBrowserWait(step)
+            is ScriptStep.BrowserClick -> executeBrowserSimple(step.selector, BrowserJs.jsClick(resolveStrict(step.selector)), "Click")
+            is ScriptStep.BrowserType -> executeBrowserSimple(step.selector, BrowserJs.jsType(resolveStrict(step.selector), resolveStrict(step.text)), "Type")
+            is ScriptStep.BrowserExtractText -> executeBrowserExtractText(step)
+            is ScriptStep.BrowserExists -> executeBrowserExists(step)
+            is ScriptStep.BrowserClose -> executeBrowserClose()
             is ScriptStep.HttpRequest -> executeHttp(step)
             is ScriptStep.Loop -> unsupportedLoopStep()
             is ScriptStep.ForEach -> unsupportedLoopStep()
@@ -52,6 +66,8 @@ class StepExecutor(
      */
     fun resetContext() {
         context.clear()
+        browserSession?.close()
+        browserSession = null
     }
 
     /**
@@ -184,6 +200,74 @@ class StepExecutor(
                 StepResult(success = true, logMessage = "Opened URL (scheme=${check.scheme})")
             }
         }
+    }
+
+    private fun executeBrowserOpen(step: ScriptStep.BrowserOpen): StepResult {
+        val resolvedUrl = try {
+            resolveStrict(step.url)
+        } catch (e: PlaceholderResolver.ResolutionException) {
+            return StepResult(success = false, errorMessage = e.message)
+        }
+        // SSRF: только http/https (резолв и приватные адреса проверяет WebView/хост)
+        val check = UrlGuard.checkSyntax(resolvedUrl)
+        if (!check.valid) {
+            return StepResult(success = false, errorMessage = check.error)
+        }
+        val session = session() ?: return StepResult(false, "BROWSER_UNSUPPORTED: no WebView host configured")
+        return session.open(resolvedUrl, step.timeoutMs.coerceIn(1_000, 60_000)).let { outcome ->
+            if (outcome.success) StepResult(true, logMessage = "Browser opened (${check.scheme})")
+            else StepResult(false, outcome.message)
+        }
+    }
+
+    private fun executeBrowserWait(step: ScriptStep.BrowserWait): StepResult {
+        val session = session() ?: return StepResult(false, "BROWSER_UNSUPPORTED: no session")
+        val timeout = step.timeoutMs.coerceIn(1_000, 60_000)
+        val js = if (step.selector.isNullOrBlank()) BrowserJs.jsDocumentReady()
+        else BrowserJs.jsWaitSelector(resolveStrict(step.selector), timeout)
+        val result = session.eval(js, timeout + 5_000)
+        return if (result == "timeout") {
+            StepResult(false, "BrowserWait timed out after ${timeout}ms (selector=${step.selector ?: "load"})")
+        } else {
+            StepResult(true, logMessage = "BrowserWait ok (${step.selector ?: "load"})")
+        }
+    }
+
+    private fun executeBrowserSimple(selector: String, js: String, what: String): StepResult {
+        val session = session() ?: return StepResult(false, "BROWSER_UNSUPPORTED: no session")
+        val result = session.eval(js, 10_000)
+        return if (result == "ok" || result == "true") {
+            StepResult(true, logMessage = "Browser$what ok")
+        } else {
+            StepResult(false, "Browser$what failed: $result (selector=$selector)")
+        }
+    }
+
+    private fun executeBrowserExtractText(step: ScriptStep.BrowserExtractText): StepResult {
+        val session = session() ?: return StepResult(false, "BROWSER_UNSUPPORTED: no session")
+        val sel = resolveStrict(step.selector)
+        val result = session.eval(BrowserJs.jsText(sel), 10_000)
+        if (result == null) {
+            return StepResult(false, "BrowserExtractText: element not found ($sel)")
+        }
+        validateVariableName(step.storeAs)
+        context.put(step.storeAs, ScriptValue.Str(result))
+        return StepResult(true, logMessage = "BrowserExtractText -> ${step.storeAs} (${result.length} chars)")
+    }
+
+    private fun executeBrowserExists(step: ScriptStep.BrowserExists): StepResult {
+        val session = session() ?: return StepResult(false, "BROWSER_UNSUPPORTED: no session")
+        val sel = resolveStrict(step.selector)
+        val result = session.eval(BrowserJs.jsExists(sel), 10_000)
+        validateVariableName(step.storeAs)
+        context.put(step.storeAs, ScriptValue.Bool(result == "true"))
+        return StepResult(true, logMessage = "BrowserExists -> ${step.storeAs}=$result")
+    }
+
+    private fun executeBrowserClose(): StepResult {
+        browserSession?.close()
+        browserSession = null
+        return StepResult(true, logMessage = "Browser session closed")
     }
 
     private fun executeHttp(step: ScriptStep.HttpRequest): StepResult {

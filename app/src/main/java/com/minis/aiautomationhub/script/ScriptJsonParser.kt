@@ -52,7 +52,19 @@ object ScriptJsonParser {
             steps.add(step)
         }
 
-        return ScriptDefinition(id = id, name = name, version = version, steps = steps)
+        // Опциональный layout графового редактора (обратная совместимость: может отсутствовать)
+        val layout = mutableMapOf<String, NodePos>()
+        val layoutObj = obj.optJSONObject("layout")
+        if (layoutObj != null) {
+            for (key in layoutObj.keys()) {
+                val arr = layoutObj.optJSONArray(key) ?: continue
+                if (arr.length() == 2) {
+                    layout[key] = NodePos(arr.getDouble(0).toFloat(), arr.getDouble(1).toFloat())
+                }
+            }
+        }
+
+        return ScriptDefinition(id = id, name = name, version = version, steps = steps, layout = layout)
     }
 
     /**
@@ -68,6 +80,13 @@ object ScriptJsonParser {
             stepsArray.put(serializeStep(step))
         }
         obj.put("steps", stepsArray)
+        if (script.layout.isNotEmpty()) {
+            val layoutObj = JSONObject()
+            for ((nodeId, pos) in script.layout) {
+                layoutObj.put(nodeId, JSONArray().put(pos.x.toDouble()).put(pos.y.toDouble()))
+            }
+            obj.put("layout", layoutObj)
+        }
         return obj.toString()
     }
 
@@ -110,6 +129,34 @@ object ScriptJsonParser {
                 val url = getStringField(obj, "url", required = true)
                 ScriptStep.OpenUrl(url = url)
             }
+            "browser-open" -> {
+                val url = getStringField(obj, "url", required = true)
+                val timeoutMs = obj.optLong("timeoutMs", 20_000).coerceIn(1_000, 60_000)
+                ScriptStep.BrowserOpen(url = url, timeoutMs = timeoutMs)
+            }
+            "browser-wait" -> {
+                val selector = obj.optString("selector", "").ifBlank { null }
+                val timeoutMs = obj.optLong("timeoutMs", 15_000).coerceIn(1_000, 60_000)
+                ScriptStep.BrowserWait(selector = selector, timeoutMs = timeoutMs)
+            }
+            "browser-click" -> ScriptStep.BrowserClick(selector = getStringField(obj, "selector", required = true))
+            "browser-type" -> ScriptStep.BrowserType(
+                selector = getStringField(obj, "selector", required = true),
+                text = getStringField(obj, "text", required = true)
+            )
+            "browser-extract-text" -> {
+                val selector = getStringField(obj, "selector", required = true)
+                val storeAs = getStringField(obj, "storeAs", required = true)
+                validateVariableName(storeAs, index)
+                ScriptStep.BrowserExtractText(selector = selector, storeAs = storeAs)
+            }
+            "browser-exists" -> {
+                val selector = getStringField(obj, "selector", required = true)
+                val storeAs = getStringField(obj, "storeAs", required = true)
+                validateVariableName(storeAs, index)
+                ScriptStep.BrowserExists(selector = selector, storeAs = storeAs)
+            }
+            "browser-close" -> ScriptStep.BrowserClose
             "http-request" -> {
                 val method = getStringField(obj, "method", required = true).uppercase()
                 if (method !in setOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD")) {
@@ -270,6 +317,36 @@ object ScriptJsonParser {
                 obj.put("type", "open-url")
                 obj.put("url", step.url)
             }
+            is ScriptStep.BrowserOpen -> {
+                obj.put("type", "browser-open")
+                obj.put("url", step.url)
+                obj.put("timeoutMs", step.timeoutMs)
+            }
+            is ScriptStep.BrowserWait -> {
+                obj.put("type", "browser-wait")
+                if (step.selector != null) obj.put("selector", step.selector)
+                obj.put("timeoutMs", step.timeoutMs)
+            }
+            is ScriptStep.BrowserClick -> {
+                obj.put("type", "browser-click")
+                obj.put("selector", step.selector)
+            }
+            is ScriptStep.BrowserType -> {
+                obj.put("type", "browser-type")
+                obj.put("selector", step.selector)
+                obj.put("text", step.text)
+            }
+            is ScriptStep.BrowserExtractText -> {
+                obj.put("type", "browser-extract-text")
+                obj.put("selector", step.selector)
+                obj.put("storeAs", step.storeAs)
+            }
+            is ScriptStep.BrowserExists -> {
+                obj.put("type", "browser-exists")
+                obj.put("selector", step.selector)
+                obj.put("storeAs", step.storeAs)
+            }
+            is ScriptStep.BrowserClose -> obj.put("type", "browser-close")
             is ScriptStep.HttpRequest -> {
                 obj.put("type", "http-request")
                 obj.put("method", step.method)

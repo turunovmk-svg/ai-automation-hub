@@ -112,7 +112,7 @@ class ScriptRunnerWorker internal constructor(
             val checkpointStore = SqliteCheckpointStore(scriptRepository)
             val runId = ownerId // runId == ownerId: стабильный id для resume этого запуска
             val result = ScriptEngine(
-                stepExecutor = StepExecutor(ExecutionContext(), host = host),
+                stepExecutor = StepExecutor(ExecutionContext(), host = host, browserHost = com.minis.aiautomationhub.android.WebViewBrowserHost(applicationContext)),
                 lockCheck = { heartbeat.isValid },
             ).runSync(
                 script = script,

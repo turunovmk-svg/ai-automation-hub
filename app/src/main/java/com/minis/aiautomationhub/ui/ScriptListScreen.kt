@@ -129,6 +129,13 @@ fun renderStep(step: ScriptStep): String = when (step) {
     is ScriptStep.UserConfirmation -> "Confirmation: ${step.prompt}"
     is ScriptStep.LaunchApp -> "Launch app: ${step.packageName}"
     is ScriptStep.OpenUrl -> "Open URL: ${step.url}"
+    is ScriptStep.BrowserOpen -> "Browser open: ${step.url}"
+    is ScriptStep.BrowserWait -> "Browser wait ${step.selector ?: "load"}"
+    is ScriptStep.BrowserClick -> "Browser click ${step.selector}"
+    is ScriptStep.BrowserType -> "Browser type ${step.selector}"
+    is ScriptStep.BrowserExtractText -> "Browser text ${step.selector} → ${step.storeAs}"
+    is ScriptStep.BrowserExists -> "Browser exists ${step.selector} → ${step.storeAs}"
+    is ScriptStep.BrowserClose -> "Browser close"
     is ScriptStep.HttpRequest -> "HTTP ${step.method} ${step.url}"
     is ScriptStep.Loop -> "Loop ×${step.count}"
     is ScriptStep.ForEach -> "ForEach ${step.listVariable}"
@@ -613,7 +620,8 @@ fun AIAutomationHubApp(context: Context) {
             host = com.minis.aiautomationhub.android.AndroidScriptHost(
                 context,
                 com.minis.aiautomationhub.android.AndroidSecretStore(context)
-            )
+            ),
+            browserHost = com.minis.aiautomationhub.android.WebViewBrowserHost(context)
         )
         val runEngine = ScriptEngine(
             stepExecutor = runExecutor,
@@ -727,7 +735,8 @@ fun AIAutomationHubApp(context: Context) {
             host = com.minis.aiautomationhub.android.AndroidScriptHost(
                 context,
                 com.minis.aiautomationhub.android.AndroidSecretStore(context)
-            )
+            ),
+            browserHost = com.minis.aiautomationhub.android.WebViewBrowserHost(context)
         )
         val runEngine = ScriptEngine(stepExecutor = runExecutor)
         activeEngine = runEngine
@@ -863,6 +872,7 @@ fun AIAutomationHubApp(context: Context) {
     ) {
         var jsonText by remember { mutableStateOf(initialScript?.let { ScriptJsonParser.serialize(it) } ?: "") }
         var graphMode by remember { mutableStateOf(false) }
+        var layoutMap by remember { mutableStateOf(initialScript?.layout ?: emptyMap()) }
         var nameText by remember { mutableStateOf(initialScript?.name ?: "") }
         var validationError by remember { mutableStateOf<String?>(null) }
         // Сохраняем оригинальный id для редактирования существующего сценария
@@ -898,7 +908,7 @@ fun AIAutomationHubApp(context: Context) {
                 val id = originalId ?: nameText.trim().ifBlank { "script" }.replace(" ", "_")
                 val name = nameText.trim().ifBlank { "Новый сценарий" }
                 jsonText = ScriptJsonParser.serialize(
-                    ScriptDefinition(id = id, name = name, version = 1, steps = newSteps)
+                    ScriptDefinition(id = id, name = name, version = 1, steps = newSteps, layout = layoutMap)
                 )
             }
 
@@ -911,8 +921,21 @@ fun AIAutomationHubApp(context: Context) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Column(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                     if (graphMode) {
-                        // Графовый вид: одна каноническая модель (WorkflowGraph), валидация графа сверху.
-                        GraphEditorView(steps = steps, onChange = { applySteps(it) })
+                        // Канвас графа: pan/zoom, drag узлов, связи, undo/redo; layout — в модели сценария.
+                        val currentScript = ScriptDefinition(
+                            id = originalId ?: "draft",
+                            name = nameText.trim().ifBlank { "Новый сценарий" },
+                            version = 1,
+                            steps = steps,
+                            layout = layoutMap
+                        )
+                        GraphEditorView(
+                            script = currentScript,
+                            onScriptChange = { newScript ->
+                                layoutMap = newScript.layout
+                                applySteps(newScript.steps)
+                            }
+                        )
                     } else {
                         // Рекурсивный редактор: вложенные ветки condition/loop/foreach/confirmation
                         // редактируются визуально на любом уровне, правки идут в исполняемый JSON.

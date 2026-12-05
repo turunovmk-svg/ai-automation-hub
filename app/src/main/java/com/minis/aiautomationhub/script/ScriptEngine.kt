@@ -39,6 +39,12 @@ class ScriptEngine(
     }
 
     @Volatile private var isCancelled = false
+
+    /**
+     * Слушатель выполняемых шагов (для подсветки текущего узла в редакторе).
+     * Вызывается с (индекс, шаг) перед выполнением каждого шага (top-level и в ветках).
+     */
+    @Volatile var stepListener: ((Int, ScriptStep) -> Unit)? = null
     @Volatile private var currentResult: ScriptExecutionResult? = null
     @Volatile private var isRunning = false
 
@@ -122,6 +128,7 @@ class ScriptEngine(
                 }
 
                 val step = script.steps[currentStepIndex]
+                stepListener?.invoke(currentStepIndex, step)
                 when (step) {
                     is ScriptStep.Condition -> {
                         val evalResult = stepExecutor.evaluateCondition(step)
@@ -595,6 +602,21 @@ class ScriptEngine(
                     }
                     stepResult.logMessage?.let { log.add(it) }
                 }
+                is ScriptStep.BrowserOpen, is ScriptStep.BrowserWait, is ScriptStep.BrowserClick,
+                is ScriptStep.BrowserType, is ScriptStep.BrowserExtractText, is ScriptStep.BrowserExists,
+                is ScriptStep.BrowserClose -> {
+                    val stepResult = stepExecutor.execute(step)
+                    if (!stepResult.success) {
+                        return ScriptExecutionResult(
+                            status = ScriptStatus.FAILED,
+                            completedStepIndex = currentStepIndex - 1,
+                            errorMessage = stepResult.errorMessage,
+                            executionLog = log.toList(),
+                            finalVariables = stepExecutor.context.snapshot()
+                        )
+                    }
+                    stepResult.logMessage?.let { log.add(it) }
+                }
                 is ScriptStep.Loop -> {
                     log.add("Loop: ${step.count} iterations")
                     val loopResult = executeLoopAsync(step, log, handler)
@@ -644,6 +666,7 @@ class ScriptEngine(
                 return StepBranchResult(false, "Cancelled", branchIndex)
             }
             val step = steps[branchIndex]
+            stepListener?.invoke(branchIndex, step)
             log.add("  Branch step $branchIndex: ${step::class.simpleName}")
 
             when (step) {
@@ -734,6 +757,15 @@ class ScriptEngine(
                     }
                     stepResult.logMessage?.let { log.add("  ${stepResult.logMessage}") }
                 }
+                is ScriptStep.BrowserOpen, is ScriptStep.BrowserWait, is ScriptStep.BrowserClick,
+                is ScriptStep.BrowserType, is ScriptStep.BrowserExtractText, is ScriptStep.BrowserExists,
+                is ScriptStep.BrowserClose -> {
+                    val stepResult = stepExecutor.execute(step)
+                    if (!stepResult.success) {
+                        return StepBranchResult(false, stepResult.errorMessage, branchIndex)
+                    }
+                    stepResult.logMessage?.let { log.add("  ${stepResult.logMessage}") }
+                }
                 is ScriptStep.Loop -> {
                     log.add("  Loop: ${step.count} iterations")
                     val loopResult = executeLoopSync(step, log, autoConfirm)
@@ -765,6 +797,7 @@ class ScriptEngine(
                 return StepBranchResult(false, "Cancelled", branchIndex)
             }
             val step = steps[branchIndex]
+            stepListener?.invoke(branchIndex, step)
             log.add("  Branch step $branchIndex: ${step::class.simpleName}")
 
             when (step) {
@@ -847,6 +880,15 @@ class ScriptEngine(
                     stepResult.logMessage?.let { log.add("  ${stepResult.logMessage}") }
                 }
                 is ScriptStep.OpenUrl -> {
+                    val stepResult = stepExecutor.execute(step)
+                    if (!stepResult.success) {
+                        return StepBranchResult(false, stepResult.errorMessage, branchIndex)
+                    }
+                    stepResult.logMessage?.let { log.add("  ${stepResult.logMessage}") }
+                }
+                is ScriptStep.BrowserOpen, is ScriptStep.BrowserWait, is ScriptStep.BrowserClick,
+                is ScriptStep.BrowserType, is ScriptStep.BrowserExtractText, is ScriptStep.BrowserExists,
+                is ScriptStep.BrowserClose -> {
                     val stepResult = stepExecutor.execute(step)
                     if (!stepResult.success) {
                         return StepBranchResult(false, stepResult.errorMessage, branchIndex)

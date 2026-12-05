@@ -223,6 +223,28 @@ fun StepEditDialog(
                 }
                 is ScriptStep.LaunchApp -> Field("Имя пакета", fPkg) { fPkg = it }
                 is ScriptStep.OpenUrl -> Field("URL (поддерживает {{var}})", fUrl) { fUrl = it }
+                is ScriptStep.BrowserOpen -> {
+                    Field("URL страницы", fUrl) { fUrl = it }
+                    Field("Таймаут загрузки, мс", fTimeout) { fTimeout = it }
+                }
+                is ScriptStep.BrowserWait -> {
+                    Field("Селектор (пусто = ждать загрузки)", fHeaders) { fHeaders = it }
+                    Field("Таймаут, мс", fTimeout) { fTimeout = it }
+                }
+                is ScriptStep.BrowserClick -> Field("CSS-селектор", fUrl) { fUrl = it }
+                is ScriptStep.BrowserType -> {
+                    Field("CSS-селектор поля", fUrl) { fUrl = it }
+                    Field("Текст (поддерживает {{var}})", fBody) { fBody = it }
+                }
+                is ScriptStep.BrowserExtractText -> {
+                    Field("CSS-селектор", fUrl) { fUrl = it }
+                    Field("Сохранить в переменную", fStoreResp) { fStoreResp = it }
+                }
+                is ScriptStep.BrowserExists -> {
+                    Field("CSS-селектор", fUrl) { fUrl = it }
+                    Field("Сохранить (true/false) в переменную", fStoreStatus) { fStoreStatus = it }
+                }
+                is ScriptStep.BrowserClose -> {}
                 is ScriptStep.HttpRequest -> {
                     Field("Метод (GET/POST/PUT/PATCH/DELETE/HEAD)", fMethod) { fMethod = it }
                     Field("URL (поддерживает {{var}} и {{secret:имя}})", fUrl) { fUrl = it }
@@ -288,6 +310,13 @@ private fun stepTypeId(step: ScriptStep): String = when (step) {
     is ScriptStep.Notification -> "notification"
     is ScriptStep.LaunchApp -> "launch-app"
     is ScriptStep.OpenUrl -> "open-url"
+    is ScriptStep.BrowserOpen -> "browser-open"
+    is ScriptStep.BrowserWait -> "browser-wait"
+    is ScriptStep.BrowserClick -> "browser-click"
+    is ScriptStep.BrowserType -> "browser-type"
+    is ScriptStep.BrowserExtractText -> "browser-extract-text"
+    is ScriptStep.BrowserExists -> "browser-exists"
+    is ScriptStep.BrowserClose -> "browser-close"
     is ScriptStep.HttpRequest -> "http-request"
     is ScriptStep.Condition -> "condition"
     is ScriptStep.Loop -> "loop"
@@ -336,6 +365,17 @@ private fun buildStep(
             if (fUrl.isBlank()) throw IllegalArgumentException("URL не должен быть пустым")
             ScriptStep.OpenUrl(url = fUrl.trim())
         }
+        is ScriptStep.BrowserOpen -> {
+            if (fUrl.isBlank()) throw IllegalArgumentException("URL не должен быть пустым")
+            ScriptStep.BrowserOpen(url = fUrl.trim(), timeoutMs = longOf(fTimeout, "Таймаут", 1000, 60000))
+        }
+        is ScriptStep.BrowserWait -> ScriptStep.BrowserWait(
+            selector = fHeaders.ifBlank { null }, timeoutMs = longOf(fTimeout, "Таймаут", 1000, 60000))
+        is ScriptStep.BrowserClick -> ScriptStep.BrowserClick(selector = fUrl.trim())
+        is ScriptStep.BrowserType -> ScriptStep.BrowserType(selector = fUrl.trim(), text = fBody)
+        is ScriptStep.BrowserExtractText -> ScriptStep.BrowserExtractText(selector = fUrl.trim(), storeAs = variableName(fStoreResp, "переменной"))
+        is ScriptStep.BrowserExists -> ScriptStep.BrowserExists(selector = fUrl.trim(), storeAs = variableName(fStoreStatus, "переменной"))
+        is ScriptStep.BrowserClose -> ScriptStep.BrowserClose
         is ScriptStep.HttpRequest -> {
             val method = fMethod.trim().uppercase()
             if (method !in setOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD")) {

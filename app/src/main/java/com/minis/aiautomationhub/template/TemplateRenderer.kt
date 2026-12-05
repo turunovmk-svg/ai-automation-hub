@@ -139,6 +139,19 @@ object TemplateRenderer {
         )
         is ScriptStep.LaunchApp -> step.copy(packageName = substitutePlainString(step.packageName, params))
         is ScriptStep.OpenUrl -> step.copy(url = substitutePlainString(step.url, params))
+        is ScriptStep.BrowserOpen -> step.copy(
+            url = substitutePlainString(step.url, params), timeoutMs = step.timeoutMs)
+        is ScriptStep.BrowserWait -> step.copy(
+            selector = step.selector?.let { substitutePlainString(it, params) }, timeoutMs = step.timeoutMs)
+        is ScriptStep.BrowserClick -> step.copy(selector = substitutePlainString(step.selector, params))
+        is ScriptStep.BrowserType -> step.copy(
+            selector = substitutePlainString(step.selector, params),
+            text = substitutePlainString(step.text, params))
+        is ScriptStep.BrowserExtractText -> step.copy(
+            selector = substitutePlainString(step.selector, params), storeAs = step.storeAs)
+        is ScriptStep.BrowserExists -> step.copy(
+            selector = substitutePlainString(step.selector, params), storeAs = step.storeAs)
+        is ScriptStep.BrowserClose -> step
         is ScriptStep.HttpRequest -> step.copy(
             method = step.method,
             url = substitutePlainString(step.url, params),

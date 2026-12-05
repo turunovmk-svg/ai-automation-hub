@@ -17,6 +17,13 @@ object StepFactory {
         "foreach" to "ForEach",
         "launch-app" to "Запуск приложения",
         "open-url" to "Открыть URL",
+        "browser-open" to "Браузер: открыть",
+        "browser-wait" to "Браузер: ждать",
+        "browser-click" to "Браузер: клик",
+        "browser-type" to "Браузер: ввод",
+        "browser-extract-text" to "Браузер: текст",
+        "browser-exists" to "Браузер: проверить",
+        "browser-close" to "Браузер: закрыть",
         "user-confirmation" to "Подтверждение"
     )
 
@@ -48,6 +55,13 @@ object StepFactory {
             "foreach" -> ScriptStep.ForEach(listVariable = "items", itemVariable = "item", body = emptyList())
             "launch-app" -> ScriptStep.LaunchApp("com.android.settings")
             "open-url" -> ScriptStep.OpenUrl("https://example.com")
+            "browser-open" -> ScriptStep.BrowserOpen("https://example.com")
+            "browser-wait" -> ScriptStep.BrowserWait(selector = null)
+            "browser-click" -> ScriptStep.BrowserClick("button.submit")
+            "browser-type" -> ScriptStep.BrowserType("input#q", "hello")
+            "browser-extract-text" -> ScriptStep.BrowserExtractText("h1", "title")
+            "browser-exists" -> ScriptStep.BrowserExists("h1", "hasTitle")
+            "browser-close" -> ScriptStep.BrowserClose
             "user-confirmation" -> ScriptStep.UserConfirmation("Продолжить?", emptyList(), emptyList())
             else -> throw IllegalArgumentException("Unknown step type: $type")
         }
