@@ -862,6 +862,7 @@ fun AIAutomationHubApp(context: Context) {
         onCancel: () -> Unit,
     ) {
         var jsonText by remember { mutableStateOf(initialScript?.let { ScriptJsonParser.serialize(it) } ?: "") }
+        var graphMode by remember { mutableStateOf(false) }
         var nameText by remember { mutableStateOf(initialScript?.name ?: "") }
         var validationError by remember { mutableStateOf<String?>(null) }
         // Сохраняем оригинальный id для редактирования существующего сценария
@@ -903,10 +904,20 @@ fun AIAutomationHubApp(context: Context) {
 
             parsedSteps?.let { steps ->
                 BasicText(text = "Шаги (порядок выполнения, ${steps.size}):", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { graphMode = false }) { Text(text = "Список", maxLines = 1) }
+                    Button(onClick = { graphMode = true }) { Text(text = "Граф", maxLines = 1) }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
                 Column(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    // Рекурсивный редактор: вложенные ветки condition/loop/foreach/confirmation
-                    // редактируются визуально на любом уровне, правки идут в исполняемый JSON.
-                    StepTreeEditor(steps = steps, onChange = { applySteps(it) })
+                    if (graphMode) {
+                        // Графовый вид: одна каноническая модель (WorkflowGraph), валидация графа сверху.
+                        GraphEditorView(steps = steps, onChange = { applySteps(it) })
+                    } else {
+                        // Рекурсивный редактор: вложенные ветки condition/loop/foreach/confirmation
+                        // редактируются визуально на любом уровне, правки идут в исполняемый JSON.
+                        StepTreeEditor(steps = steps, onChange = { applySteps(it) })
+                    }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
             }
@@ -927,6 +938,12 @@ fun AIAutomationHubApp(context: Context) {
                     validationError = null
                     try {
                         val parsed = ScriptJsonParser.parse(jsonText)
+                        // Валидация графа до сохранения: недостижимые узлы, пустые ветки и т.п.
+                        val graphErrors = com.minis.aiautomationhub.script.WorkflowGraphBuilder.validate(parsed)
+                        if (graphErrors.isNotEmpty()) {
+                            validationError = "Ошибки графа: " + graphErrors.joinToString("; ")
+                            return@Button
+                        }
                         val script = ScriptDefinition(
                             id = originalId ?: nameText.trim().replace(" ", "_"),
                             name = nameText.trim(),
