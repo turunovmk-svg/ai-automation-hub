@@ -1144,6 +1144,27 @@ fun AIAutomationHubApp(context: Context) {
                 }
             }
             Spacer(modifier = Modifier.height(24.dp))
+            // Сохранённый прогресс выполнения (чекпоинты переживают перезапуск процесса)
+            val checkpoints = remember(script.id) { repository.listCheckpointsForScript(script.id) }
+            if (checkpoints.isNotEmpty()) {
+                BasicText(text = "Есть сохранённый прогресс выполнения:", style = TextStyle(fontSize = 14.sp, color = PrimaryColor))
+                checkpoints.forEach { cp ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        BasicText(
+                            text = "Запуск ${cp.runId.take(8)}… — продолжить с шага ${cp.nextStepIndex + 1}",
+                            style = TextStyle(fontSize = 13.sp, color = OnSurfaceVariant),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(onClick = { resumeFromCheckpoint(script, cp) }) {
+                            Text(text = "Продолжить")
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 Button(onClick = onEdit) {
                     Text(text = "Редактировать")
