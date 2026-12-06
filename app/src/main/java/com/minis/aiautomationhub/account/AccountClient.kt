@@ -75,7 +75,7 @@ class AccountClient(context: Context) {
                 .put("payload", record.payload)
                 .put("version", record.version.coerceAtLeast(1))
                 .put("updatedAt", java.time.Instant.ofEpochMilli(record.updatedAtMillis).toString())
-                .put("deleted", false))
+                .put("deleted", record.deleted))
         }
         val response = request(baseUrl, "/sync/push", JSONObject().put("records", array), tokenFor(baseUrl))
         return SyncPushResult(
@@ -237,7 +237,8 @@ data class SyncPayload(
     val name: String,
     val payload: String,
     val version: Int,
-    val updatedAtMillis: Long
+    val updatedAtMillis: Long,
+    val deleted: Boolean = false
 )
 
 data class RemoteSyncRecord(
