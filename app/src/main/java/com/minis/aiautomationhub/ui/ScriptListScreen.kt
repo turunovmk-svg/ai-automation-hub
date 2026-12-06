@@ -891,12 +891,10 @@ fun AIAutomationHubApp(
                     activeEngine = null
                 }
             } finally {
-                withContext(Dispatchers.Main) {
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
                     foregroundHeartbeat?.stop()
                     foregroundHeartbeat = null
                     repository.releaseScriptLock(script.id, foregroundOwnerId)
-                }
-                withContext(Dispatchers.Main) {
                     if (activeEngine === runEngine) activeEngine = null
                     if (!isRunning) runJob = null
                 }
@@ -1025,7 +1023,7 @@ fun AIAutomationHubApp(
                     activeEngine = null
                 }
             } finally {
-                withContext(Dispatchers.Main) {
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
                     resumeHeartbeat?.stop()
                     resumeHeartbeat = null
                     repository.releaseScriptLock(script.id, resumeOwnerId)
