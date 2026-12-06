@@ -379,6 +379,7 @@ fun StepEditDialog(
                 Button(onClick = onCancel) { Text(text = "Отмена") }
             }
         }
+        }
     }
 }
 
