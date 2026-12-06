@@ -78,7 +78,7 @@ fun SettingsScreen(
         item {
             PreferenceRow(
                 title = "Фоновые запуски",
-                subtitle = "Разрешить сценариям запускаться через WorkManager",
+                subtitle = "Разрешить ручной запуск сценариев в фоне через WorkManager",
                 icon = Icons.Default.PowerSettingsNew,
                 trailing = {
                     Switch(checked = backgroundRuns, onCheckedChange = {
@@ -91,7 +91,7 @@ fun SettingsScreen(
         item {
             PreferenceRow(
                 title = "Подтверждать удаление",
-                subtitle = "Сохраняемое предпочтение интерфейса",
+                subtitle = "Показывать подтверждение перед удалением сценария",
                 icon = Icons.Default.Delete,
                 trailing = {
                     Switch(checked = confirmDelete, onCheckedChange = {
@@ -104,7 +104,7 @@ fun SettingsScreen(
         item {
             PreferenceRow(
                 title = "Уведомления",
-                subtitle = "Сохраняемое предпочтение уведомлений",
+                subtitle = "Разрешить сценариям показывать системные уведомления",
                 icon = Icons.Default.Notifications,
                 trailing = {
                     Switch(checked = notifications, onCheckedChange = {
