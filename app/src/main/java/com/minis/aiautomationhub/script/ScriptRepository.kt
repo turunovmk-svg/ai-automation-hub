@@ -7,9 +7,10 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.database.sqlite.SQLiteException
 import android.util.Log
+import org.json.JSONArray
 
 internal const val DATABASE_NAME = "ai_automation_hub.db"
-internal const val DATABASE_VERSION = 7
+internal const val DATABASE_VERSION = 8
 
 internal const val TABLE_SCRIPTS = "scripts"
 internal const val TABLE_EXECUTION_HISTORY = "execution_history"
@@ -54,6 +55,7 @@ private const val COLUMN_HISTORY_FINISHED_AT = "finished_at"
 private const val COLUMN_HISTORY_STATUS = "status"
 private const val COLUMN_HISTORY_STEPS_COMPLETED = "steps_completed"
 private const val COLUMN_HISTORY_ERROR_MESSAGE = "error_message"
+private const val COLUMN_HISTORY_EXECUTION_LOG = "execution_log"
 
 private const val MAX_HISTORY_RECORDS = 1000
 
@@ -275,6 +277,7 @@ class ScriptRepository internal constructor(
                 values.put(COLUMN_HISTORY_STATUS, record.status.name)
                 values.put(COLUMN_HISTORY_STEPS_COMPLETED, record.stepsCompleted)
                 values.put(COLUMN_HISTORY_ERROR_MESSAGE, record.errorMessage)
+                values.put(COLUMN_HISTORY_EXECUTION_LOG, JSONArray(record.executionLog).toString())
 
                 // SQLiteDatabase.insert() returns -1 on constraint/insert failure without throwing.
                 // Do not report a successful history write unless the row was actually inserted.
@@ -521,7 +524,7 @@ class ScriptRepository internal constructor(
                 TABLE_EXECUTION_HISTORY,
                 arrayOf(COLUMN_HISTORY_ID, COLUMN_HISTORY_SCRIPT_ID, COLUMN_HISTORY_STARTED_AT,
                     COLUMN_HISTORY_FINISHED_AT, COLUMN_HISTORY_STATUS, COLUMN_HISTORY_STEPS_COMPLETED,
-                    COLUMN_HISTORY_ERROR_MESSAGE),
+                    COLUMN_HISTORY_ERROR_MESSAGE, COLUMN_HISTORY_EXECUTION_LOG),
                 "$COLUMN_HISTORY_SCRIPT_ID = ?",
                 arrayOf(scriptId),
                 null, null,
@@ -538,6 +541,13 @@ class ScriptRepository internal constructor(
                         Log.e("ScriptRepository", "Unknown status in history: $rawStatus", e)
                         ScriptStatus.FAILED
                     }
+                    val rawExecutionLog = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_HISTORY_EXECUTION_LOG))
+                    val executionLog = try {
+                        val array = JSONArray(rawExecutionLog ?: "[]")
+                        List(array.length()) { index -> array.optString(index) }
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
                     results.add(ExecutionRecord(
                         id = cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_HISTORY_ID)),
                         scriptId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_HISTORY_SCRIPT_ID)),
@@ -546,7 +556,8 @@ class ScriptRepository internal constructor(
                         status = status,
                         stepsCompleted = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_HISTORY_STEPS_COMPLETED)),
                         errorMessage = if (cursor.isNull(cursor.getColumnIndexOrThrow(COLUMN_HISTORY_ERROR_MESSAGE))) null else
-                            cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_HISTORY_ERROR_MESSAGE))
+                            cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_HISTORY_ERROR_MESSAGE)),
+                        executionLog = executionLog
                     ))
                 }
                 results
@@ -885,7 +896,8 @@ class ScriptRepository internal constructor(
         val finishedAt: Long,
         val status: ScriptStatus,
         val stepsCompleted: Int,
-        val errorMessage: String?
+        val errorMessage: String?,
+        val executionLog: List<String> = emptyList()
     )
 }
 
@@ -914,6 +926,7 @@ internal class ScriptDatabaseHelper(
                 $COLUMN_HISTORY_STATUS TEXT NOT NULL,
                 $COLUMN_HISTORY_STEPS_COMPLETED INTEGER NOT NULL DEFAULT 0,
                 $COLUMN_HISTORY_ERROR_MESSAGE TEXT,
+                $COLUMN_HISTORY_EXECUTION_LOG TEXT NOT NULL DEFAULT '[]',
                 FOREIGN KEY ($COLUMN_HISTORY_SCRIPT_ID) REFERENCES $TABLE_SCRIPTS($COLUMN_SCRIPT_ID) ON DELETE CASCADE
             )
         """.trimIndent())
@@ -958,6 +971,14 @@ internal class ScriptDatabaseHelper(
         }
         if (oldVersion < 7) {
             createSyncTombstonesTable(db)
+        }
+        if (oldVersion < 8) {
+            // v7 -> v8: persist per-step logs without discarding existing history.
+            try {
+                db.execSQL("ALTER TABLE $TABLE_EXECUTION_HISTORY ADD COLUMN $COLUMN_HISTORY_EXECUTION_LOG TEXT NOT NULL DEFAULT '[]'")
+            } catch (e: SQLiteException) {
+                // Some development databases may already contain the column.
+            }
         }
     }
 
