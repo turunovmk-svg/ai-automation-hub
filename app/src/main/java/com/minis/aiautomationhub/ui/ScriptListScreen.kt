@@ -1400,17 +1400,23 @@ fun AIAutomationHubApp(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                Button(onClick = onEdit) {
-                    Text(text = "Редактировать")
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(modifier = Modifier.fillMaxWidth(), onClick = onEdit) {
+                    Text(text = "Редактировать сценарий")
                 }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(onClick = onRun) {
-                    Text(text = "Запуск")
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(onClick = { onRunInBackground(script.id) }) {
-                    Text(text = "Запустить в фоне")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(modifier = Modifier.weight(1f), onClick = onRun) {
+                        Text(text = "Запуск", maxLines = 1)
+                    }
+                    Button(modifier = Modifier.weight(1f), onClick = { onRunInBackground(script.id) }) {
+                        Text(text = "В фоне", maxLines = 1)
+                    }
                 }
             }
         }
@@ -1613,7 +1619,11 @@ fun AIAutomationHubApp(
         var enabled by remember { mutableStateOf(schedule.enabled) }
         var validationError by remember { mutableStateOf<String?>(null) }
 
-        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Column(
+            modifier = Modifier.fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+        ) {
             BasicText(text = if (initialSchedule == null) "Новое расписание" else "Редактирование расписания", style = TextStyle(fontSize = 24.sp, color = OnSurface))
             Spacer(modifier = Modifier.height(8.dp))
             BasicText(text = "Сценарий:", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
@@ -1756,7 +1766,12 @@ fun AIAutomationHubApp(
         onScriptSelected: (ScriptDefinition) -> Unit,
         onBack: () -> Unit,
     ) {
-        Column(modifier = Modifier.fillMaxSize().background(AppBackground)) {
+        Column(
+            modifier = Modifier.fillMaxSize()
+                .background(AppBackground)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+        ) {
             BasicText(text = "Расписания", style = TextStyle(fontSize = 24.sp, color = OnSurface))
             Spacer(modifier = Modifier.height(8.dp))
             BasicText(text = "Настройте автоматический запуск сценариев по расписанию", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
@@ -1766,8 +1781,8 @@ fun AIAutomationHubApp(
             } else {
                 BasicText(text = "Ваши расписания:", style = TextStyle(fontSize = 16.sp, color = OnSurfaceVariant))
                 Spacer(modifier = Modifier.height(8.dp))
-                LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                    items(schedules) { schedule ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    schedules.forEach { schedule ->
                         val script = repository.getScript(schedule.scriptId)
                         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                             Row(modifier = Modifier.fillMaxWidth()) {
@@ -1826,8 +1841,8 @@ fun AIAutomationHubApp(
             if (eventTriggers.isEmpty()) {
                 BasicText(text = "Событийных триггеров пока нет.", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
             } else {
-                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp)) {
-                    items(eventTriggers) { trigger ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    eventTriggers.forEach { trigger ->
                         val scriptName = repository.getScript(trigger.scriptId)?.name ?: trigger.scriptId
                         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1859,32 +1874,35 @@ fun AIAutomationHubApp(
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                Button(onClick = {
-                    if (scripts.isEmpty()) {
-                        importStatus = "Сначала создайте хотя бы один сценарий"
-                    } else {
-                        showScheduleEditor = true
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        if (scripts.isEmpty()) {
+                            importStatus = "Сначала создайте хотя бы один сценарий"
+                        } else {
+                            showScheduleEditor = true
+                        }
                     }
-                }) {
-                    Text(text = "Создать расписание")
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(onClick = {
-                    if (scripts.isEmpty()) {
-                        importStatus = "Сначала создайте хотя бы один сценарий"
-                    } else {
-                        triggerScriptId = scripts.first().id
-                        triggerType = EventTriggerType.BOOT_COMPLETED
-                        triggerPackage = ""
-                        triggerError = null
-                        showTriggerDialog = true
+                ) { Text(text = "Создать расписание") }
+                Button(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        if (scripts.isEmpty()) {
+                            importStatus = "Сначала создайте хотя бы один сценарий"
+                        } else {
+                            triggerScriptId = scripts.first().id
+                            triggerType = EventTriggerType.BOOT_COMPLETED
+                            triggerPackage = ""
+                            triggerError = null
+                            showTriggerDialog = true
+                        }
                     }
-                }) {
-                    Text(text = "Событийный триггер")
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(onClick = onBack) {
+                ) { Text(text = "Добавить событийный триггер") }
+                Button(modifier = Modifier.fillMaxWidth(), onClick = onBack) {
                     Text(text = "Назад")
                 }
             }
