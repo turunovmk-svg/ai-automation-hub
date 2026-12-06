@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.lifecycle.Observer
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -75,7 +76,7 @@ fun HomeScreen(
         mutableStateOf(emptyList<ScriptRepository.ExecutionRecord>())
     }
     var scheduledCount by remember { mutableStateOf(0) }
-    LaunchedEffect(repository) {
+    suspend fun refreshDashboard() {
         val snapshot = withContext(Dispatchers.IO) {
             val loadedScripts = repository.listScripts()
             val loadedHistory = loadedScripts.flatMap { script ->
@@ -89,8 +90,14 @@ fun HomeScreen(
         executionHistory = snapshot.second
         scheduledCount = snapshot.third
     }
-    var activeBackgroundCount by remember { mutableStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(repository, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            refreshDashboard()
+            kotlinx.coroutines.awaitCancellation()
+        }
+    }
+    var activeBackgroundCount by remember { mutableStateOf(0) }
     DisposableEffect(context, lifecycleOwner) {
         val liveData = WorkManager.getInstance(context).getWorkInfosByTagLiveData(BACKGROUND_WORK_TAG)
         val observer = Observer<List<WorkInfo>> { infos ->
