@@ -34,6 +34,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.account.AccountApiException
 import com.minis.aiautomationhub.account.AccountClient
+import com.minis.aiautomationhub.account.SyncPayload
+import com.minis.aiautomationhub.script.ScriptRepository
+import com.minis.aiautomationhub.script.ScriptJsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,7 +66,7 @@ fun AccountScreen(
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var signedInEmail by remember { mutableStateOf<String?>(null) }
-    var syncMessage by remember { mutableStateOf("Синхронизация сценариев ещё не подключена.") }
+    var syncMessage by remember { mutableStateOf("Сценарии можно синхронизировать после входа и настройки backend.") }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -183,11 +186,64 @@ fun AccountScreen(
                 }
                 Text(syncMessage, style = typography.bodyMedium, color = colors.onSurfaceVariant)
                 OutlinedButton(
-                    enabled = false,
-                    onClick = { onSyncClick() }
-                ) { Text("Синхронизация — следующий этап") }
+                    enabled = !busy && client.canUseSession(serverUrl),
+                    onClick = {
+                        busy = true
+                        syncMessage = "Синхронизация выполняется…"
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                try {
+                                    val repository = ScriptRepository.getInstance(context)
+                                    val local = repository.getScriptsForSync()
+                                    require(local.size <= 500) {
+                                        "Сейчас за один проход поддерживается до 500 сценариев. Ваши локальные сценарии сохранены."
+                                    }
+                                    val push = client.pushSyncRecords(
+                                        serverUrl,
+                                        local.map { record ->
+                                            SyncPayload(record.id, record.name, record.payload, record.version,
+                                                record.updatedAtMillis)
+                                        }
+                                    )
+                                    val remote = client.pullSyncRecords(serverUrl)
+                                    var imported = 0
+                                    var deleted = 0
+                                    var skipped = 0
+                                    val localById = local.associateBy { it.id }
+                                    for (record in remote) {
+                                        if (record.scenarioId.isBlank()) { skipped++; continue }
+                                        val remoteTime = try {
+                                            java.time.Instant.parse(record.updatedAt).toEpochMilli()
+                                        } catch (_: Exception) { skipped++; continue }
+                                        val localTime = localById[record.scenarioId]?.updatedAtMillis ?: Long.MIN_VALUE
+                                        if (remoteTime <= localTime) continue
+                                        if (record.deleted) {
+                                            if (repository.deleteScript(record.scenarioId)) deleted++
+                                            continue
+                                        }
+                                        try {
+                                            val script = ScriptJsonParser.parse(record.payload)
+                                            if (script.id != record.scenarioId) {
+                                                skipped++
+                                                continue
+                                            }
+                                            if (repository.saveSyncedScript(script, remoteTime)) imported++ else skipped++
+                                        } catch (_: Exception) {
+                                            skipped++
+                                        }
+                                    }
+                                    "Синхронизация завершена: отправлено ${push.accepted.size}, получено ${imported}, удалено ${deleted}, конфликтов/ошибок ${push.rejected.size + skipped}."
+                                } catch (e: Exception) {
+                                    "Синхронизация не выполнена: ${e.message ?: "проверьте подключение и сервер"}"
+                                }
+                            }
+                            syncMessage = result
+                            busy = false
+                        }
+                    }
+                ) { Text(if (busy) "Синхронизация…" else "Синхронизировать сценарии") }
                 Text(
-                    "Синхронизацию пока не включаю: перед объединением данных нужно реализовать и протестировать сопоставление локальных сценариев с серверными записями, удалениями и конфликтами. Это защищает от потери локальных сценариев.",
+                    "Передаются только определения сценариев. История запусков, локальные секреты, токены и расписания не выгружаются. Серверные удаления применяются только если их метка времени новее локальной.",
                     style = typography.bodySmall, color = colors.onSurfaceVariant
                 )
             }
