@@ -538,7 +538,7 @@ class ScriptRepository internal constructor(
                 "$COLUMN_HISTORY_SCRIPT_ID = ?",
                 arrayOf(scriptId),
                 null, null,
-                "$COLUMN_HISTORY_STARTED_AT DESC",
+                "$COLUMN_HISTORY_STARTED_AT DESC, $COLUMN_HISTORY_ID DESC",
                 limit.toString()
             )
             try {
