@@ -135,24 +135,13 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                     HubScreenRoute.Integrations -> IntegrationsScreen(context = context)
                     HubScreenRoute.Settings -> SettingsScreen(
                         context = context,
-                        onLocalAiClick = {
-                            try {
-                                activity.startActivity(
-                                    android.content.Intent().setClassName(
-                                        activity,
-                                        "com.minis.llama.diagnostic.MainActivity"
-                                    )
-                                )
-                            } catch (error: Exception) {
-                                android.widget.Toast.makeText(
-                                    activity,
-                                    "Не удалось открыть локальную диагностику: ${error.message}",
-                                    android.widget.Toast.LENGTH_LONG
-                                ).show()
-                            }
-                        },
+                        onLocalAiClick = { selectedRoute = HubScreenRoute.LocalAi },
                         onAccountClick = { selectedRoute = HubScreenRoute.Account },
                         onThemeChange = { themeMode.value = if (it) ThemeMode.Dark else ThemeMode.Light }
+                    )
+                    HubScreenRoute.LocalAi -> LocalAiScreen(
+                        context = context,
+                        onBack = { selectedRoute = HubScreenRoute.Settings }
                     )
                     HubScreenRoute.Account -> AccountScreen(
                         onLoginClick = {},
