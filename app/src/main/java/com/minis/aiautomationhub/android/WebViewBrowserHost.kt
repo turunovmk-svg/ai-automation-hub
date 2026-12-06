@@ -8,6 +8,7 @@ import android.webkit.WebViewClient
 import com.minis.aiautomationhub.script.BrowserHost
 import com.minis.aiautomationhub.script.BrowserSession
 import com.minis.aiautomationhub.script.HostResult
+import com.minis.aiautomationhub.script.UrlGuard
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -74,6 +75,20 @@ class WebViewBrowserSession(private val appContext: Context) : BrowserSession {
                 wv.settings.domStorageEnabled = true
                 // TLS verification remains enabled; URL schemes are validated by the step executor.
                 wv.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView?,
+                        request: android.webkit.WebResourceRequest?
+                    ): Boolean {
+                        val target = request?.url?.toString() ?: return true
+                        val check = UrlGuard.checkSyntax(target)
+                        if (!check.valid) {
+                            loadError.set(check.error ?: "Navigation blocked by URL policy")
+                            loadLatch.countDown()
+                            return true
+                        }
+                        return false
+                    }
+
                     override fun onPageFinished(view: WebView?, url: String?) {
                         loadLatch.countDown()
                     }
