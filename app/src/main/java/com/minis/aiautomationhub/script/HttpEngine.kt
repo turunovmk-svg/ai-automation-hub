@@ -53,6 +53,7 @@ class HttpEngine(
                 return HttpResult(false, 0, "", error)
             }
 
+            var client: OkHttpClient? = null
             try {
                 // The resolver is scoped to this request/redirect and returns exactly
                 // the addresses inspected above. OkHttp still uses the URL hostname
@@ -65,7 +66,7 @@ class HttpEngine(
                         return addresses
                     }
                 }
-                val client = OkHttpClient.Builder()
+                val activeClient = OkHttpClient.Builder()
                     .dns(pinnedDns)
                     .followRedirects(false)
                     .followSslRedirects(false)
@@ -74,6 +75,7 @@ class HttpEngine(
                     .writeTimeout(request.timeoutMs.toLong(), TimeUnit.MILLISECONDS)
                     .callTimeout(request.timeoutMs.toLong(), TimeUnit.MILLISECONDS)
                     .build()
+                client = activeClient
 
                 val builder = Request.Builder().url(currentUrl)
                 request.headers.forEach { (key, value) -> builder.header(key, value) }
@@ -94,15 +96,13 @@ class HttpEngine(
                 val builtRequest = builder.method(method, body)
                     .header("Content-Type", contentTypeHeader)
                     .build()
-                val response = client.newCall(builtRequest).execute()
+                val response = activeClient.newCall(builtRequest).execute()
                 val code = response.code
                 val location = response.header("Location")
                 val responseBody = try {
                     response.body?.byteStream()?.use { readLimited(it, maxResponseBytes) } ?: ""
                 } finally {
                     response.close()
-                    client.connectionPool.evictAll()
-                    client.dispatcher.executorService.shutdown()
                 }
 
                 if (code in 301..303 || code == 307 || code == 308) {
@@ -120,6 +120,10 @@ class HttpEngine(
                 return HttpResult(false, 0, "", e.message ?: "Response too large")
             } catch (e: Exception) {
                 return HttpResult(false, 0, "", sanitize("Network request failed", currentUrl, e))
+            } finally {
+                // Release resources even when execute() fails before a Response exists.
+                client?.connectionPool?.evictAll()
+                client?.dispatcher?.executorService?.shutdown()
             }
         }
     }
