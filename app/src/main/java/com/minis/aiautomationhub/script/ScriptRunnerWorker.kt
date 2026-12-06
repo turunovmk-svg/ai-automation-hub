@@ -260,7 +260,11 @@ class LockHeartbeat(
                 }
                 if (running && _isValid.get()) {
                     // Продлеваем lease только если мы всё ещё владелец и блокировка не истекла.
-                    running = renewLock(scriptId, ownerId, ttlMs)
+                    running = try {
+                        renewLock(scriptId, ownerId, ttlMs)
+                    } catch (_: Exception) {
+                        false
+                    }
                     if (!running) {
                         _isValid.set(false)
                     }
