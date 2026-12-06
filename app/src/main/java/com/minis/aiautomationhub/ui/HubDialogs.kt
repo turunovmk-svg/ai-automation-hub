@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.EventTriggerType
@@ -118,11 +119,30 @@ fun SecretAddDialog(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            BasicText(text = "Новый секрет", style = TextStyle(fontSize = 18.sp, color = DialogOnSurface))
+            BasicText(text = "Новый секрет", style = TextStyle(fontSize = 18.sp, color = DialogOnSurface, fontWeight = FontWeight.SemiBold))
+            Spacer(modifier = Modifier.height(12.dp))
+            BasicText(text = "Имя секрета", style = TextStyle(fontSize = 12.sp, color = DialogOnSurfaceVariant))
+            BasicTextField(
+                value = name,
+                onValueChange = onNameChange,
+                modifier = Modifier.fillMaxWidth()
+                    .background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp))
+                    .padding(10.dp),
+                textStyle = TextStyle(fontSize = 14.sp, color = DialogOnSurface),
+                singleLine = true
+            )
             Spacer(modifier = Modifier.height(8.dp))
-            BasicTextField(value = name, onValueChange = onNameChange, modifier = Modifier.fillMaxWidth())
-            Spacer(modifier = Modifier.height(8.dp))
-            BasicTextField(value = value, onValueChange = onValueChange, modifier = Modifier.fillMaxWidth())
+            BasicText(text = "Значение секрета", style = TextStyle(fontSize = 12.sp, color = DialogOnSurfaceVariant))
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.fillMaxWidth()
+                    .background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp))
+                    .padding(10.dp),
+                textStyle = TextStyle(fontSize = 14.sp, color = DialogOnSurface),
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation()
+            )
             error?.let {
                 Spacer(modifier = Modifier.height(8.dp))
                 BasicText(text = it, style = TextStyle(fontSize = 13.sp, color = DialogErrorColor))
@@ -186,7 +206,16 @@ fun RenameScriptDialog(
             Spacer(modifier = Modifier.height(4.dp))
             BasicText(text = "ID: ${script.id}", style = TextStyle(fontSize = 13.sp, color = DialogOnSurfaceVariant))
             Spacer(modifier = Modifier.height(8.dp))
-            BasicTextField(value = newName, onValueChange = onNameChange, modifier = Modifier.fillMaxWidth())
+            BasicText(text = "Новое название", style = TextStyle(fontSize = 12.sp, color = DialogOnSurfaceVariant))
+            BasicTextField(
+                value = newName,
+                onValueChange = onNameChange,
+                modifier = Modifier.fillMaxWidth()
+                    .background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp))
+                    .padding(10.dp),
+                textStyle = TextStyle(fontSize = 14.sp, color = DialogOnSurface),
+                singleLine = true
+            )
             Spacer(modifier = Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.Center) {
                 Button(onClick = onSave) { Text(text = "Сохранить") }
@@ -224,7 +253,15 @@ fun ImportDialog(
                 style = TextStyle(fontSize = 13.sp, color = DialogOnSurfaceVariant)
             )
             Spacer(modifier = Modifier.height(8.dp))
-            BasicTextField(value = text, onValueChange = onTextChange, modifier = Modifier.fillMaxWidth().height(200.dp))
+            BasicTextField(
+                value = text,
+                onValueChange = onTextChange,
+                modifier = Modifier.fillMaxWidth()
+                    .height(200.dp)
+                    .background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp))
+                    .padding(10.dp),
+                textStyle = TextStyle(fontSize = 13.sp, color = DialogOnSurface)
+            )
             error?.let {
                 Spacer(modifier = Modifier.height(8.dp))
                 BasicText(text = it, style = TextStyle(fontSize = 13.sp, color = DialogErrorColor))
@@ -293,7 +330,15 @@ fun EventTriggerDialog(
             if (selectedType != EventTriggerType.BOOT_COMPLETED) {
                 Spacer(modifier = Modifier.height(8.dp))
                 BasicText(text = "Имя пакета (например, com.example.app):", style = TextStyle(fontSize = 13.sp, color = DialogOnSurfaceVariant))
-                BasicTextField(value = packageFilter, onValueChange = onPackageChange, modifier = Modifier.fillMaxWidth())
+                BasicTextField(
+                    value = packageFilter,
+                    onValueChange = onPackageChange,
+                    modifier = Modifier.fillMaxWidth()
+                        .background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp))
+                        .padding(10.dp),
+                    textStyle = TextStyle(fontSize = 14.sp, color = DialogOnSurface),
+                    singleLine = true
+                )
             }
             error?.let {
                 Spacer(modifier = Modifier.height(8.dp))
