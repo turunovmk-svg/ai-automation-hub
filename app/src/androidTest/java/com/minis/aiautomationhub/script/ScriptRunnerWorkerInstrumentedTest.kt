@@ -4,6 +4,10 @@ import android.content.Context
 import com.minis.aiautomationhub.script.StepExecutor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.Data
+import androidx.work.ListenableWorker
+import androidx.work.testing.TestListenableWorkerBuilder
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -48,6 +52,36 @@ class ScriptRunnerWorkerInstrumentedTest {
         return engine.runSync(script)
     }
 
+    @Test
+    fun `disabled background setting rejects queued work and releases its lease`() = runBlocking {
+        val script = ScriptDefinition(
+            id = "background-disabled-test",
+            name = "Background disabled",
+            version = 1,
+            steps = listOf(ScriptStep.SetVariable(key = "x", value = ScriptValue.Num(1.0)))
+        )
+        assertTrue(repository.saveScript(script))
+        val ownerId = "background-disabled-owner"
+        assertTrue(repository.acquireScriptLock(script.id, ownerId, LOCK_TTL_MS))
+        val settings = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+        settings.edit().putBoolean("background_runs", false).commit()
+        try {
+            val worker = TestListenableWorkerBuilder<ScriptRunnerWorker>(context)
+                .setInputData(Data.Builder().putString(ScriptRunnerWorker.KEY_SCRIPT_ID, script.id)
+                    .putString(ScriptRunnerWorker.KEY_OWNER_ID, ownerId).build())
+                .build()
+            val result = worker.doWork()
+            assertTrue(result is ListenableWorker.Result.Failure)
+            assertEquals(
+                ScriptRunnerWorker.REASON_BACKGROUND_RUNS_DISABLED,
+                result.outputData.getString(ScriptRunnerWorker.KEY_FAILURE_REASON)
+            )
+            assertFalse(repository.isScriptLockOwner(script.id, ownerId))
+        } finally {
+            settings.edit().putBoolean("background_runs", true).commit()
+            repository.releaseScriptLock(script.id, ownerId)
+        }
+    }
     @Test
     fun `missing_scriptId_is_rejected`() {
         // ScriptEngine.runSync doesn't take scriptId - it takes ScriptDefinition
