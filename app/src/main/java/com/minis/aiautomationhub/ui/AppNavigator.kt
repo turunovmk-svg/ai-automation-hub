@@ -127,7 +127,7 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                     HubScreenRoute.History -> HistoryScreen(
                         context = context
                     )
-                    HubScreenRoute.Integrations -> IntegrationsScreen()
+                    HubScreenRoute.Integrations -> IntegrationsScreen(context = context)
                     HubScreenRoute.Settings -> SettingsScreen(
                         context = context,
                         onAccountClick = { selectedRoute = HubScreenRoute.Account },
