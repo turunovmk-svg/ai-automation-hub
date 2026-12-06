@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         requestNotificationPermissionIfNeeded()
         setContent {
-            AIAutomationHubApp(context = this)
+            AIAutomationHubApp(activity = this)
         }
     }
 
