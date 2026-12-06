@@ -33,7 +33,8 @@ import androidx.compose.ui.unit.dp
 fun SettingsScreen(
     context: Context,
     onAccountClick: () -> Unit = {},
-    onThemeChange: (Boolean) -> Unit = {}
+    onThemeChange: (Boolean) -> Unit = {},
+    onLocalAiClick: () -> Unit = {}
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -112,6 +113,15 @@ fun SettingsScreen(
                         prefs.edit().putBoolean("notifications_enabled", it).apply()
                     })
                 }
+            )
+        }
+        item { SectionHeader("Локальный ИИ") }
+        item {
+            PreferenceRow(
+                title = "Локальная модель llama.cpp",
+                subtitle = "Выбрать GGUF-модель и открыть диагностику в этом приложении",
+                icon = Icons.Default.Settings,
+                onClick = onLocalAiClick
             )
         }
         item { SectionHeader("Аккаунт и данные") }
