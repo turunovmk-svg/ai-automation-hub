@@ -35,13 +35,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/**
- * Нижняя навигация приложения AI Automation Hub.
- *
- * Разделы: Главная, Сценарии, Шаблоны, История, Интеграции,
- * Настройки, Аккаунт. Для мобильного экрана помещаем 5 наиболее часто
- * используемых, остальные — в меню «Ещё».
- */
 enum class HubScreenRoute(
     val label: String,
     val icon: ImageVector
@@ -61,7 +54,6 @@ fun BottomNavigationBar(
     onRouteSelected: (HubScreenRoute) -> Unit,
 ) {
     val colors = hubColors()
-    // Показываем первые 5 разделов + «Ещё» для остальных
     val visible = HubScreenRoute.values().take(5)
 
     Surface(
@@ -89,7 +81,6 @@ fun BottomNavigationBar(
                     onClick = { onRouteSelected(route) }
                 )
             }
-            // Кнопка «Ещё» открывает скрытые разделы (настройки, аккаунт)
             NavigationItem(
                 route = HubScreenRoute.Settings,
                 selected = selectedRoute == HubScreenRoute.Settings,
@@ -134,6 +125,5 @@ private fun NavigationItem(
     }
 }
 
-// Вспомогательный стиль caption (если нет в типографике)
 private fun TextStyle.caption: TextStyle =
     TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Normal)
