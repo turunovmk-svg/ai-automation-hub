@@ -131,8 +131,11 @@ fun StepTreeEditor(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     row.forEach { (type, label) ->
-                        Button(onClick = { onChange(steps + StepFactory.create(type)) }) {
-                            Text(text = label, maxLines = 1, style = TextStyle(fontSize = 12.sp))
+                        Button(
+                            modifier = Modifier.weight(1f),
+                            onClick = { onChange(steps + StepFactory.create(type)) }
+                        ) {
+                            Text(text = label, maxLines = 2, style = TextStyle(fontSize = 11.sp))
                         }
                     }
                 }
@@ -151,19 +154,37 @@ private fun StepRow(
     onMoveDown: () -> Unit,
     onDelete: () -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        BasicText(
-            text = "${index + 1}. ${renderStep(step)}",
-            style = TextStyle(fontSize = 13.sp, color = EditorOnSurface),
-            modifier = Modifier.weight(1f)
-        )
-        Button(onClick = onEdit) { Text("✎", style = TextStyle(fontSize = 12.sp)) }
-        Button(onClick = onMoveUp, enabled = index > 0) { Text("↑", style = TextStyle(fontSize = 12.sp)) }
-        Button(onClick = onMoveDown, enabled = index < total - 1) { Text("↓", style = TextStyle(fontSize = 12.sp)) }
-        Button(onClick = onDelete) { Text("✕", style = TextStyle(fontSize = 12.sp)) }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BasicText(
+                text = "${index + 1}. ${renderStep(step)}",
+                style = TextStyle(fontSize = 13.sp, color = EditorOnSurface),
+                modifier = Modifier.weight(1f)
+            )
+            Button(onClick = onEdit) {
+                Text("Изм.", style = TextStyle(fontSize = 12.sp))
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Button(modifier = Modifier.weight(1f), onClick = onMoveUp, enabled = index > 0) {
+                Text("↑ Вверх", maxLines = 1, style = TextStyle(fontSize = 12.sp))
+            }
+            Button(modifier = Modifier.weight(1f), onClick = onMoveDown, enabled = index < total - 1) {
+                Text("↓ Вниз", maxLines = 1, style = TextStyle(fontSize = 12.sp))
+            }
+            Button(modifier = Modifier.weight(1f), onClick = onDelete) {
+                Text("Удалить", maxLines = 1, style = TextStyle(fontSize = 12.sp))
+            }
+        }
     }
 }
 

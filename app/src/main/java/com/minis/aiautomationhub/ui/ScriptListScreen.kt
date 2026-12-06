@@ -649,6 +649,12 @@ fun AIAutomationHubApp(
     }
 
     fun runCurrentScript() {
+        // Keep foreground execution single-flight. The UI can be tapped repeatedly,
+        // so guard synchronously before constructing an engine or acquiring a lock.
+        if (isRunning) {
+            Toast.makeText(context, "Сценарий уже выполняется", Toast.LENGTH_SHORT).show()
+            return
+        }
         val script = selectedScript ?: firstDemoScript()
         val effectiveScript = if (selectedScript != null) {
             repository.getScript(script.id) ?: script
@@ -682,8 +688,6 @@ fun AIAutomationHubApp(
                 }
             }
         )
-        activeEngine = runEngine
-
         if (repository.getScript(script.id) == null) {
             repository.saveScript(script)
             scripts.add(script)
@@ -700,32 +704,31 @@ fun AIAutomationHubApp(
             return
         }
 
-        runJob?.cancel()
-        activeEngine?.cancel()
+        // Mark the run active before dispatching to the background thread, preventing
+        // rapid repeated taps from starting a second foreground engine.
+        isRunning = true
+        currentStatus = ScriptStatus.RUNNING
+        executionLog = listOf("Запуск: ${script.name}")
+        activeEngine = runEngine
+        val runStartedAt = System.currentTimeMillis()
         runJob = coroutineScope.launch(Dispatchers.Default) {
             try {
-                withContext(Dispatchers.Main) {
-                    isRunning = true
-                    currentStatus = ScriptStatus.RUNNING
-                    executionLog = listOf("Запуск: ${script.name}")
-                }
-
                 val result = runEngine.runSync(script)
 
                 withContext(Dispatchers.Main) {
                     isRunning = false
                     currentStatus = result.status
-                    // Сохраняем запись в историю выполнения (постоянное хранилище).
-                    val startedAt = System.currentTimeMillis()
+                    // Keep the actual start and finish times, and avoid millisecond ID collisions.
                     val finishedAt = System.currentTimeMillis()
+                    val recordId = finishedAt * 1000L + (System.nanoTime() % 1000L)
                     repository.saveExecutionRecord(
                         ScriptRepository.ExecutionRecord(
-                            id = startedAt,
+                            id = recordId,
                             scriptId = script.id,
-                            startedAt = startedAt,
+                            startedAt = runStartedAt,
                             finishedAt = finishedAt,
                             status = result.status,
-                            stepsCompleted = result.completedStepIndex + 1,
+                            stepsCompleted = (result.completedStepIndex + 1).coerceAtLeast(0),
                             errorMessage = result.errorMessage
                         )
                     )
@@ -735,19 +738,40 @@ fun AIAutomationHubApp(
                     activeEngine = null
                 }
             } catch (e: CancellationException) {
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
+                    val finishedAt = System.currentTimeMillis()
+                    val recordId = finishedAt * 1000L + (System.nanoTime() % 1000L)
+                    repository.saveExecutionRecord(
+                        ScriptRepository.ExecutionRecord(
+                            id = recordId,
+                            scriptId = script.id,
+                            startedAt = runStartedAt,
+                            finishedAt = finishedAt,
+                            status = ScriptStatus.CANCELLED,
+                            stepsCompleted = 0,
+                            errorMessage = "Выполнение отменено"
+                        )
+                    )
+                    val (hist, lines) = loadExecutionHistory(repository, script.id)
+                    executionHistory = hist
+                    executionLog = lines
+                    currentStatus = ScriptStatus.CANCELLED
+                    isRunning = false
+                    activeEngine = null
+                }
                 throw e
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     isRunning = false
                     currentStatus = ScriptStatus.FAILED
                     // Сохраняем запись о неудачном запуске в историю.
-                    val startedAt = System.currentTimeMillis()
                     val finishedAt = System.currentTimeMillis()
+                    val recordId = finishedAt * 1000L + (System.nanoTime() % 1000L)
                     repository.saveExecutionRecord(
                         ScriptRepository.ExecutionRecord(
-                            id = startedAt,
+                            id = recordId,
                             scriptId = script.id,
-                            startedAt = startedAt,
+                            startedAt = runStartedAt,
                             finishedAt = finishedAt,
                             status = ScriptStatus.FAILED,
                             stepsCompleted = 0,
@@ -764,7 +788,10 @@ fun AIAutomationHubApp(
                     repository.releaseScriptLock(script.id, foregroundOwnerId)
                 }
                 withContext(Dispatchers.Main) {
-                    runJob = null
+                    if (activeEngine === runEngine) {
+                        activeEngine = null
+                        runJob = null
+                    }
                 }
             }
         }
@@ -1046,59 +1073,83 @@ fun AIAutomationHubApp(
         onCopy: (ScriptDefinition) -> Unit = {},
         onRename: (ScriptDefinition) -> Unit = {},
     ) {
-        // Use a Box with clickable background for the card content area,
-        // and place buttons outside the clickable area to avoid click interception
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Column {
-                Column(modifier = Modifier.fillMaxWidth()
-                    .background(CardBackground)
-                    .padding(16.dp)) {
-                    BasicText(text = script.name, style = TextStyle(fontSize = 18.sp, color = OnSurface), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BasicText(text = "ID: ${script.id}", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BasicText(text = "Количество шагов: ${script.steps.size}", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
-                }
-                Row(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                    Button(onClick = {
-                        val settings = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
-                        if (settings.getBoolean("confirm_delete", true)) {
-                            scriptToDelete = script
-                            showDeleteConfirmation = true
-                        } else {
-                            deleteScript(script)
-                        }
-                    }) {
-                        Text(text = "Удалить")
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = {
-                        onRun(script)
-                    }) {
-                        Text(text = "Запуск")
-                    }
-                    Button(onClick = {
-                        onRunInBackground(script.id)
-                    }) {
-                        Text(text = "Запустить в фоне")
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = { onCopy(script) }) {
-                        Text(text = "Копировать")
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = { onRename(script) }) {
-                        Text(text = "Переименовать")
-                    }
-                }
-            }
-            // Transparent clickable background for the card content area (above buttons)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(120.dp) // Cover the content area above buttons
-                    .background(Color.Transparent)
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .padding(vertical = 6.dp)
+                .background(CardBackground, RoundedCornerShape(16.dp))
+                .border(1.dp, LocalHubColors.current.outlineVariant, RoundedCornerShape(16.dp))
+        ) {
+            // Only the summary opens details; action controls remain independently clickable.
+            Column(
+                modifier = Modifier.fillMaxWidth()
                     .clickable { onScriptClick(script) }
                     .padding(16.dp)
-            )
+            ) {
+                BasicText(
+                    text = script.name,
+                    style = TextStyle(fontSize = 18.sp, color = OnSurface),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                BasicText(
+                    text = "ID: ${script.id}",
+                    style = TextStyle(fontSize = 12.sp, color = OnSurfaceVariant),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                BasicText(
+                    text = "Шагов: ${script.steps.size}",
+                    style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant)
+                )
+                BasicText(
+                    text = "Нажмите, чтобы открыть сценарий",
+                    style = TextStyle(fontSize = 12.sp, color = OnSurfaceVariant)
+                )
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            val settings = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+                            if (settings.getBoolean("confirm_delete", true)) {
+                                scriptToDelete = script
+                                showDeleteConfirmation = true
+                            } else {
+                                deleteScript(script)
+                            }
+                        }
+                    ) { Text("Удалить", maxLines = 1) }
+                    Button(
+                        modifier = Modifier.weight(1f),
+                        onClick = { onRun(script) }
+                    ) { Text("Запуск", maxLines = 1) }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        modifier = Modifier.weight(1f),
+                        onClick = { onRunInBackground(script.id) }
+                    ) { Text("В фоне", maxLines = 1) }
+                    Button(
+                        modifier = Modifier.weight(1f),
+                        onClick = { onCopy(script) }
+                    ) { Text("Копия", maxLines = 1) }
+                    Button(
+                        modifier = Modifier.weight(1f),
+                        onClick = { onRename(script) }
+                    ) { Text("Имя", maxLines = 1) }
+                }
+            }
         }
     }
 
