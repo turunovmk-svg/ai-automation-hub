@@ -1693,7 +1693,7 @@ fun AIAutomationHubApp(context: Context) {
         onSelect: (com.minis.aiautomationhub.template.ScenarioTemplate) -> Unit,
         onCancel: () -> Unit,
     ) {
-        val templates = com.minis.aiautomationhub.template.BuiltinTemplates.all
+        val templates = com.minis.aiautomationhub.template.BuiltinTemplates.all()
         // LazyColumn as the root scrollable container - no parent verticalScroll
         Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             BasicText(text = "Шаблоны сценариев", style = TextStyle(fontSize = 24.sp, color = OnSurface))

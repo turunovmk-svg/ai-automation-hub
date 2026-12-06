@@ -34,6 +34,7 @@ import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ScriptValueParser
 import com.minis.aiautomationhub.script.StepFactory
+import com.minis.aiautomationhub.ui.LocalHubColors
 
 private val EditorCardBackground: Color @Composable get() = LocalHubColors.current.card
 private val EditorOnSurface: Color @Composable get() = LocalHubColors.current.onSurface

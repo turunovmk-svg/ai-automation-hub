@@ -8,7 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import com.minis.aiautomationhub.ui.AIAutomationHubApp
+import com.minis.aiautomationhub.ui.AppNavigator
 
 class MainActivity : ComponentActivity() {
 
@@ -20,9 +20,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         requestNotificationPermissionIfNeeded()
         setContent {
-            com.minis.aiautomationhub.ui.HubTheme {
-                AIAutomationHubApp(this)
-            }
+            AppNavigator(this)
         }
     }
 

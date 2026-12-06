@@ -22,7 +22,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.Button
+import androidx.compose.material.Icon
 import androidx.compose.material.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.filled.Undo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -105,7 +112,7 @@ fun GraphEditorView(
     }
     val textMeasurer = rememberTextMeasurer()
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxSize()) {
         if (validationErrors.isNotEmpty()) {
             Column(
                 modifier = Modifier.fillMaxWidth()
@@ -119,15 +126,25 @@ fun GraphEditorView(
             Spacer(modifier = Modifier.height(4.dp))
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Button(onClick = { history.undo()?.let { onScriptChange(it) } }, enabled = history.canUndo) { Text("↶", style = TextStyle(fontSize = 12.sp)) }
-            Button(onClick = { history.redo()?.let { onScriptChange(it) } }, enabled = history.canRedo) { Text("↷", style = TextStyle(fontSize = 12.sp)) }
+            Button(onClick = { history.undo()?.let { onScriptChange(it) } }, enabled = history.canUndo) {
+                Icon(imageVector = Icons.Default.Undo, contentDescription = "Отменить", modifier = androidx.compose.foundation.layout.Size(20.dp))
+            }
+            Button(onClick = { history.redo()?.let { onScriptChange(it) } }, enabled = history.canRedo) {
+                Icon(imageVector = Icons.Default.Redo, contentDescription = "Повторить", modifier = androidx.compose.foundation.layout.Size(20.dp))
+            }
             Button(onClick = { scale = (scale * 1.2f).coerceAtMost(3f) }) { Text("+", style = TextStyle(fontSize = 12.sp)) }
             Button(onClick = { scale = (scale / 1.2f).coerceAtLeast(0.3f) }) { Text("−", style = TextStyle(fontSize = 12.sp)) }
             Button(onClick = { showAdd = true }) { Text("+ Узел", style = TextStyle(fontSize = 12.sp)) }
             if (selectedNodeId != null) {
-                Button(onClick = { WorkflowGraphOps.removeNode(steps, selectedNodeId!!)?.let { applySteps(it) }; selectedNodeId = null }) { Text("✕", style = TextStyle(fontSize = 12.sp)) }
-                Button(onClick = { WorkflowGraphOps.duplicateNode(steps, selectedNodeId!!)?.let { applySteps(it) } }) { Text("⧉", style = TextStyle(fontSize = 12.sp)) }
-                Button(onClick = { showEdit = true }) { Text("✎", style = TextStyle(fontSize = 12.sp)) }
+                Button(onClick = { WorkflowGraphOps.removeNode(steps, selectedNodeId!!)?.let { applySteps(it) }; selectedNodeId = null }) {
+                    Icon(imageVector = Icons.Default.Close, contentDescription = "Удалить", modifier = androidx.compose.foundation.layout.Size(20.dp))
+                }
+                Button(onClick = { WorkflowGraphOps.duplicateNode(steps, selectedNodeId!!)?.let { applySteps(it) } }) {
+                    Icon(imageVector = Icons.Default.ContentCopy, contentDescription = "Дублировать", modifier = androidx.compose.foundation.layout.Size(20.dp))
+                }
+                Button(onClick = { showEdit = true }) {
+                    Icon(imageVector = Icons.Default.Edit, contentDescription = "Редактировать", modifier = androidx.compose.foundation.layout.Size(20.dp))
+                }
             }
         }
         if (showAdd) {
@@ -146,7 +163,7 @@ fun GraphEditorView(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(420.dp)
+                .weight(1f)
                 .background(LocalHubColors.current.codeBackground)
                 .transformable(transformState)
         ) {

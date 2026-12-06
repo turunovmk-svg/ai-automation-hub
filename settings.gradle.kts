@@ -2,18 +2,15 @@ pluginManagement {
     repositories {
         google()
         mavenCentral()
-        gradlePluginPortal()
     }
 }
 
 dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
         mavenCentral()
     }
 }
 
-rootProject.name = "aiautomationhub"
+rootProject.name = "ai-automation-hug-reconstruction"
 include(":app")
-include(":llama-diagnostic")

@@ -30,6 +30,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_1_8
     }
 
+    composeOptions {
+        kotlinCompilerExtensionVersion = "1.5.8"
+    }
+
     kotlinOptions {
         jvmTarget = "1.8"
     }
@@ -52,25 +56,16 @@ dependencies {
     implementation("androidx.compose.ui:ui:1.6.4")
     implementation("androidx.compose.foundation:foundation:1.6.4")
     implementation("androidx.compose.material:material:1.6.4")
+    implementation("androidx.compose.material:material-icons-extended:1.6.4")
+    implementation("androidx.compose.material3:material3:1.2.0")
+        
+    implementation("androidx.work:work-runtime-ktx:2.9.0")
 
     testImplementation("junit:junit:4.13.2")
     // org.json доступен в Android SDK без зависимости, но для JVM unit-тестов требуется явная библиотека
     testImplementation("org.json:json:20231013")
 
-    // WorkManager для локального выполнения сценариев
-    implementation("androidx.work:work-runtime-ktx:2.9.0")
-
-    // WorkManager для локального выполнения сценариев
-
-    // WorkManager для локального выполнения сценариев
-
-    // WorkManager для локального выполнения сценариев
-
-    // Инструментальные тесты (реальный SQLite на устройстве/эмуляторе).
-    // Обоснование: JVM-тесты не могут проверить android.database.sqlite.SQLiteOpenHelper —
-    // android.jar в unit-тестах содержит только заглушки ("Method not mocked").
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test:runner:1.5.2")
-    // work-testing: TestListenableWorkerBuilder для прямого запуска Worker в тестах
     androidTestImplementation("androidx.work:work-testing:2.9.0")
 }
