@@ -10,6 +10,7 @@ import com.minis.aiautomationhub.script.BrowserSession
 import com.minis.aiautomationhub.script.HostResult
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Локальный браузерный executor на Android WebView.
@@ -61,39 +62,50 @@ class WebViewBrowserSession(private val appContext: Context) : BrowserSession {
 
     override fun open(url: String, timeoutMs: Long): HostResult {
         if (destroyed) return HostResult(false, "Browser session already closed")
+        val loadLatch = CountDownLatch(1)
+        val loadError = AtomicReference<String?>(null)
         return try {
-            call(timeoutMs) {
+            // Create and start WebView on its Looper thread, but never wait for
+            // page callbacks from that same thread: doing so deadlocks WebView.
+            val started = call(5_000) {
                 val wv = WebView(appContext)
                 webView = wv
                 wv.settings.javaScriptEnabled = true
                 wv.settings.domStorageEnabled = true
-                // Безопасность: НЕ отключаем TLS; file:// не используется (UrlGuard блокирует схемы)
-                val latch = CountDownLatch(1)
-                var loadError: String? = null
+                // TLS verification remains enabled; URL schemes are validated by the step executor.
                 wv.webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView?, url: String?) {
-                        latch.countDown()
+                        loadLatch.countDown()
                     }
 
                     override fun onReceivedError(
-                        view: WebView?, request: android.webkit.WebResourceRequest?, error: android.webkit.WebResourceError?
+                        view: WebView?,
+                        request: android.webkit.WebResourceRequest?,
+                        error: android.webkit.WebResourceError?
                     ) {
                         if (request?.isForMainFrame == true) {
-                            loadError = error?.description?.toString()
-                            latch.countDown()
+                            loadError.set(error?.description?.toString())
+                            loadLatch.countDown()
                         }
                     }
                 }
                 wv.loadUrl(url)
-                val ok = latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+                true
+            } ?: false
+            if (!started) {
+                HostResult(false, "Browser initialization timed out")
+            } else {
+                // Wait on the caller thread, leaving the WebView Looper free to
+                // deliver onPageFinished/onReceivedError callbacks.
+                val ok = loadLatch.await(timeoutMs, TimeUnit.MILLISECONDS)
                 if (!ok) {
                     HostResult(false, "Page load timed out after ${timeoutMs}ms")
-                } else if (loadError != null) {
-                    HostResult(false, "Page load error: $loadError")
                 } else {
-                    HostResult(true, "Page loaded")
+                    val error = loadError.get()
+                    if (error != null) HostResult(false, "Page load error: $error")
+                    else HostResult(true, "Page loaded")
                 }
-            } ?: HostResult(false, "Browser init failed")
+            }
         } catch (e: Exception) {
             HostResult(false, "Browser open failed: ${e.message}")
         }
