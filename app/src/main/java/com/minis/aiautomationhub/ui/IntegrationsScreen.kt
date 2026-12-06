@@ -60,8 +60,8 @@ import androidx.compose.ui.unit.dp
  * - ошибки и способ их исправить
  * - отключение и удаление секрета
  *
- * API-ключи и секреты НЕ выводятся в интерфейсе, логах или экспорте.
- * Хранятся в зашифрованном виде (Android Keystore).
+ * Текущая версия — каталог-заготовка: реальные подключения, тест соединения
+ * и защищённое сохранение ключей ещё не реализованы. Не вводите реальные секреты.
  */
 @Composable
 fun IntegrationsScreen(
@@ -82,7 +82,7 @@ fun IntegrationsScreen(
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
         )
         Text(
-            text = "Подключите внешние сервисы для использования в сценариях. Секреты хранятся в зашифрованном виде.",
+            text = "Это пока каталог доступных направлений. Реальные подключения и защищённое хранение ключей ещё не подключены.",
             style = typography.bodyMedium,
             color = colors.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)
