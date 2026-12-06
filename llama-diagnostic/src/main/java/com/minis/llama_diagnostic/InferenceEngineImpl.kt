@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 
-internal class InferenceEngineImpl private constructor(
+class InferenceEngineImpl private constructor(
     private val context: Context
 ) : InferenceEngine {
 
@@ -18,7 +18,7 @@ internal class InferenceEngineImpl private constructor(
         @Volatile
         private var instance: InferenceEngine? = null
 
-        internal fun getInstance(context: Context): InferenceEngine {
+        fun getInstance(context: Context): InferenceEngine {
             return instance ?: synchronized(this) {
                 instance ?: InferenceEngineImpl(context.applicationContext).also { instance = it }
             }
@@ -115,6 +115,9 @@ internal class InferenceEngineImpl private constructor(
     override fun shutdown() {
         _cancelGeneration = true
         nativeShutdown()
+        synchronized(Companion) {
+            if (instance === this) instance = null
+        }
         Log.i(TAG, "Engine shut down")
     }
 
