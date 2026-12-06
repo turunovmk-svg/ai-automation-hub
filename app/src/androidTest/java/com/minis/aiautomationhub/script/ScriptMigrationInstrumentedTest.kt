@@ -343,7 +343,7 @@ class ScriptMigrationInstrumentedTest {
             oldDb.execSQL(
                 "INSERT INTO execution_history(script_id, started_at, finished_at, status, steps_completed, error_message) VALUES('legacy-script', 100, 200, 'COMPLETED', 1, NULL)"
             )
-            oldDb.version = 7
+            oldDb.setVersion(7)
         } finally {
             oldDb.close()
         }
