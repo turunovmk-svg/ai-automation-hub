@@ -47,14 +47,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.integration.IntegrationCredentials
 import com.minis.aiautomationhub.integration.IntegrationSecretStore
+import com.minis.aiautomationhub.script.HttpEngine
+import com.minis.aiautomationhub.script.HttpRequestSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.json.JSONObject
 import java.net.URI
-import java.util.concurrent.TimeUnit
 
 private data class IntegrationDefinition(
     val id: String,
@@ -352,13 +351,6 @@ fun IntegrationsScreen(context: Context) {
 }
 
 private suspend fun testIntegration(id: String, credentials: IntegrationCredentials): String = withContext(Dispatchers.IO) {
-    val client = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .callTimeout(12, TimeUnit.SECONDS)
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .build()
     try {
         val request = when (id) {
             "ai_provider" -> {
@@ -367,41 +359,43 @@ private suspend fun testIntegration(id: String, credentials: IntegrationCredenti
                     uri.userInfo == null && uri.rawQuery == null && uri.rawFragment == null) {
                     "Укажите корректный HTTPS endpoint."
                 }
-                Request.Builder()
-                    .url(credentials.endpoint.trim().trimEnd('/') + "/models")
-                    .header("Accept", "application/json")
-                    .header("Authorization", "Bearer ${credentials.secret}")
-                    .get()
-                    .build()
+                HttpRequestSpec(
+                    method = "GET",
+                    url = credentials.endpoint.trim().trimEnd('/') + "/models",
+                    headers = mapOf(
+                        "Accept" to "application/json",
+                        "Authorization" to "Bearer ${credentials.secret}"
+                    ),
+                    timeoutMs = 10_000
+                )
             }
             "telegram" -> {
                 require(credentials.secret.isNotBlank() && !credentials.secret.any { it.isWhitespace() } &&
                     !credentials.secret.contains('/') && !credentials.secret.contains('?') && !credentials.secret.contains('#')) {
                     "Токен Telegram имеет некорректный формат."
                 }
-                Request.Builder()
-                    .url("https://api.telegram.org/bot${credentials.secret}/getMe")
-                    .header("Accept", "application/json")
-                    .get()
-                    .build()
+                HttpRequestSpec(
+                    method = "GET",
+                    url = "https://api.telegram.org/bot${credentials.secret}/getMe",
+                    headers = mapOf("Accept" to "application/json"),
+                    timeoutMs = 10_000
+                )
             }
             else -> return@withContext "Ошибка: проверка для этого сервиса не поддерживается."
         }
-        client.newCall(request).execute().use { response ->
-            val raw = response.body?.string().orEmpty().take(128 * 1024)
-            if (!response.isSuccessful) {
-                return@withContext "Ошибка: сервер вернул HTTP ${response.code}. Проверьте адрес, ключ и права доступа."
-            }
-            if (id == "telegram") {
-                val ok = try { JSONObject(raw).optBoolean("ok", false) } catch (_: Exception) { false }
-                if (!ok) return@withContext "Ошибка: Telegram не подтвердил токен."
-            } else {
-                try { JSONObject(raw) } catch (_: Exception) {
-                    return@withContext "Ошибка: endpoint вернул не JSON-ответ."
-                }
-            }
-            "Подключение успешно · HTTP ${response.code}"
+        val response = HttpEngine().execute(request)
+        if (!response.success || response.statusCode !in 200..299) {
+            return@withContext "Ошибка: соединение не подтверждено (HTTP ${response.statusCode}). Проверьте endpoint, ключ и доступ."
         }
+        if (id == "telegram") {
+            val ok = try { JSONObject(response.body).optBoolean("ok", false) } catch (_: Exception) { false }
+            if (!ok) return@withContext "Ошибка: Telegram не подтвердил токен."
+        } else {
+            try { JSONObject(response.body) } catch (_: Exception) {
+                return@withContext "Ошибка: endpoint вернул не JSON-ответ."
+            }
+        }
+        "Подключение успешно · HTTP ${response.statusCode}"
     } catch (e: Exception) {
         val message = e.message.orEmpty()
         if (message.startsWith("Укажите") || message.startsWith("Токен")) {
