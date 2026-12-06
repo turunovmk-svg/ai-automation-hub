@@ -294,12 +294,9 @@ fun IntegrationsScreen(context: Context) {
                                             editingId = "twitter"
                                         }) { Text("Изменить Client ID") }
                                     }
-                                    TextButton(onClick = {
-                                        if (item.id == "twitter") XOAuthClient(context).disconnect()
-                                        store.clear(item.id)
-                                        statuses.remove(item.id)
-                                        refreshKey++
-                                    }) { Text("Отключить", color = colors.error) }
+                                    TextButton(onClick = { disconnectId = item.id }) {
+                                        Text("Отключить", color = colors.error)
+                                    }
                                 }
                             } else {
                                 TextButton(onClick = {
@@ -417,6 +414,7 @@ fun IntegrationsScreen(context: Context) {
             confirmButton = {
                 Button(
                     onClick = {
+                        if (id == "twitter") XOAuthClient(context).disconnect()
                         store.clear(id)
                         statuses.remove(id)
                         refreshKey++
