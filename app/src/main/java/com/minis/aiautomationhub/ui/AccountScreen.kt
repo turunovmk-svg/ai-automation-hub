@@ -65,7 +65,9 @@ fun AccountScreen(
     var registerMode by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    var signedInEmail by remember { mutableStateOf<String?>(null) }
+    var signedInEmail by remember(serverUrl) {
+        mutableStateOf(prefs.getString("userEmail", null)?.takeIf { client.canUseSession(serverUrl) })
+    }
     var syncMessage by remember { mutableStateOf("Сценарии можно синхронизировать после входа и настройки backend.") }
 
     Column(
