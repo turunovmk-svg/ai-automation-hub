@@ -43,6 +43,11 @@ fun SettingsScreen(
     val prefs = remember(context) {
         context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
     }
+    val appVersion = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "неизвестна"
+    }
     val systemDarkTheme = isSystemInDarkTheme()
     var themeMode by remember {
         mutableStateOf(
@@ -162,7 +167,7 @@ fun SettingsScreen(
         item {
             PreferenceRow(
                 title = "О приложении",
-                subtitle = "AI Automation Hub · локальное выполнение сценариев",
+                subtitle = "AI Automation Hub · версия $appVersion · локальное выполнение сценариев",
                 icon = Icons.Default.Info
             )
         }
