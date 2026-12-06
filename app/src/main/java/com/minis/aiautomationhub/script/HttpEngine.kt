@@ -160,8 +160,6 @@ class HttpEngine(
         return out.toString("UTF-8")
     }
 
-    private fun String.toMediaTypeOrNullSafe(): okhttp3.MediaType? =
-        try { toMediaType() } catch (_: IllegalArgumentException) { null }
 
     private class ResponseTooLargeException(maxBytes: Int) :
         IOException("Response exceeds maximum size of $maxBytes bytes")
