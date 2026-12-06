@@ -308,7 +308,10 @@ private fun SyncRow(item: SyncItem) {
         },
         colors = androidx.compose.material3.ListItemDefaults.colors(
             containerColor = colors.surface,
-            contentColor = colors.onSurface
+            headlineColor = colors.onSurface,
+            supportingColor = colors.onSurfaceVariant,
+            leadingIconColor = colors.primary,
+            trailingIconColor = colors.onSurfaceVariant
         )
     )
 }
