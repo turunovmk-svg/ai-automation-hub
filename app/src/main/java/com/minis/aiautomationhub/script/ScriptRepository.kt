@@ -996,10 +996,22 @@ internal class ScriptDatabaseHelper(
         }
         if (oldVersion < 8) {
             // v7 -> v8: persist per-step logs without discarding existing history.
-            try {
+            val columns = db.rawQuery("PRAGMA table_info($TABLE_EXECUTION_HISTORY)", null)
+            val hasExecutionLog = try {
+                val nameIndex = columns.getColumnIndexOrThrow("name")
+                var found = false
+                while (columns.moveToNext()) {
+                    if (columns.getString(nameIndex) == COLUMN_HISTORY_EXECUTION_LOG) {
+                        found = true
+                        break
+                    }
+                }
+                found
+            } finally {
+                columns.close()
+            }
+            if (!hasExecutionLog) {
                 db.execSQL("ALTER TABLE $TABLE_EXECUTION_HISTORY ADD COLUMN $COLUMN_HISTORY_EXECUTION_LOG TEXT NOT NULL DEFAULT '[]'")
-            } catch (e: SQLiteException) {
-                // Some development databases may already contain the column.
             }
         }
     }
