@@ -52,12 +52,9 @@ import androidx.compose.ui.unit.dp
  * Показывает статус входа, состояние синхронизации, позволяет выйти
  * и повторить синхронизацию. Данные сохраняются в SharedPreferences.
  *
- * Backend уже реализует регистрацию, вход, сессию и синхронизацию
- * (миграция 008, эндпоинты /auth и /sync endpoints). Клиентская интеграция
- * использует эти эндпоинты через HTTP-клиент.
- *
- * Токены и секреты не хранятся в открытом виде — они сохраняются
- * в Android Secret Store (Keystore) через AndroidSecretStore.
+ * ВАЖНО: клиентская авторизация и серверная синхронизация пока не реализованы.
+ * Экран должен явно сообщать об этом и не имитировать активную сессию.
+ * Не хранить состояние входа как подтверждение реальной авторизации.
  */
 @Composable
 fun AccountScreen(
@@ -70,7 +67,8 @@ fun AccountScreen(
 
     // --- Состояние аккаунта с сохранением в SharedPreferences ---
     val prefs = context.getSharedPreferences("ai_automation_hub_account", android.content.Context.MODE_PRIVATE)
-    var isLoggedIn by remember { mutableStateOf(prefs.getBoolean("isLoggedIn", false)) }
+    // Do not trust a persisted boolean as proof of a real authenticated session.
+    var isLoggedIn by remember { mutableStateOf(false) }
     val userEmail by remember { mutableStateOf(prefs.getString("userEmail", null)) }
     var isSyncing by remember { mutableStateOf(false) }
     var syncError by remember { mutableStateOf<String?>(null) }
@@ -87,7 +85,7 @@ fun AccountScreen(
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
         )
         Text(
-            text = "Синхронизация сценариев между устройствами через зашифрованное соединение",
+            text = "Сценарии пока хранятся только на этом устройстве. Вход и облачная синхронизация ещё не подключены,",
             style = typography.bodyMedium,
             color = colors.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)
@@ -252,9 +250,8 @@ fun AccountScreen(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                 )
                 Text(
-                    text = "Сценарии хранятся локально на устройстве. При включённой синхронизации " +
-                        "передача на сервер станет доступна после настройки backend API и авторизации. " +
-                        "Секреты (API-ключи) никогда не передаются в открытом виде.",
+                    text = "Сценарии сейчас хранятся локально. Серверная авторизация и синхронизация ещё не подключены. " +
+                        "Не считайте локальный статус входа подтверждением аккаунта на сервере.",
                     style = typography.bodySmall,
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth()
