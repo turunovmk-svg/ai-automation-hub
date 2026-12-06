@@ -223,6 +223,22 @@ class ScriptBackgroundRunContractTest {
     }
 
     @Test
+    fun `nested launch-app inside loop is rejected in background`() {
+        val script = ScriptDefinition(
+            id = "nested-launch",
+            name = "Nested launch",
+            version = 1,
+            steps = listOf(
+                ScriptStep.Loop(
+                    count = 2,
+                    body = listOf(ScriptStep.LaunchApp(packageName = "com.example.app"))
+                )
+            )
+        )
+        assertNotNull(firstUnsupportedBackgroundStep(script))
+    }
+
+    @Test
     fun `first unsupported background step returns null for empty steps`() {
         val script = ScriptDefinition(
             id = "test",
