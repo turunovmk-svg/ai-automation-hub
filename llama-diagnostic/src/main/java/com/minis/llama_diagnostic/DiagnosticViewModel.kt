@@ -80,6 +80,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     var isGenerating = false
     var isModelLoaded = false
     var generationLog = ""
+    @Volatile var chatResponse = ""
     var exportReport = ""
     var modelCopyActive = false
 
@@ -298,6 +299,56 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
                 appendLog("Diagnostic complete: ${tokens.size} tokens")
             } catch (e: Exception) {
                 appendLog("Diagnostic error: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * Runs one private on-device chat turn on the same serial executor as model
+     * operations. Callers may include previous turns in [prompt].
+     */
+    fun generateChat(prompt: String) {
+        if (prompt.isBlank()) {
+            chatResponse = "Введите сообщение."
+            postUi { uiCallback?.invoke() }
+            return
+        }
+        bg {
+            chatResponse = ""
+            try {
+                val prepare = engine.prepareContext()
+                if (prepare != 0) {
+                    chatResponse = "Не удалось подготовить контекст модели (код $prepare)."
+                    return@bg
+                }
+                val system = engine.processSystemPrompt(
+                    "Ты — полезный русскоязычный помощник. Отвечай ясно и по делу. " +
+                        "Работай локально; не утверждай, что выполнил действия на устройстве, если это не подтверждено."
+                )
+                if (system != 0) {
+                    chatResponse = "Не удалось задать системную инструкцию (код $system)."
+                    return@bg
+                }
+                val accepted = engine.processUserPrompt(prompt.take(12_000), 512)
+                if (accepted <= 0) {
+                    chatResponse = "Модель не приняла сообщение (код $accepted)."
+                    return@bg
+                }
+                val output = StringBuilder()
+                var token = engine.generateNextToken()
+                while (token != null && !isShuttingDown && output.length < 24_000) {
+                    output.append(token)
+                    token = engine.generateNextToken()
+                }
+                chatResponse = output.toString().trim().ifBlank {
+                    "Модель не вернула текст. Проверьте модель и контекст."
+                }
+                parseMetrics(engine.getMetrics())
+                pssKb = engine.getPssKb()
+                appendLog("Local chat turn completed (${output.length} characters)")
+            } catch (e: Exception) {
+                chatResponse = "Ошибка локального чата: ${e.message ?: e.javaClass.simpleName}"
+                appendLog(chatResponse)
             }
         }
     }

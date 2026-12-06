@@ -34,6 +34,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,6 +58,7 @@ fun LocalAiScreen(context: Context, onBack: () -> Unit) {
     val app = context.applicationContext as Application
     val viewModel = remember(app) { DiagnosticViewModel(app) }
     var revision by remember { mutableStateOf(0) }
+    var chatPrompt by remember { mutableStateOf("") }
     DisposableEffect(viewModel) {
         viewModel.setUiCallback { revision++ }
         onDispose { viewModel.shutdown() }
@@ -69,7 +71,8 @@ fun LocalAiScreen(context: Context, onBack: () -> Unit) {
             busy = viewModel.isBusy,
             loaded = viewModel.isModelLoaded,
             metrics = "Загрузка: ${viewModel.loadTimeMs.toLong()} мс · Первый токен: ${viewModel.ttftMs.toLong()} мс · Токены: ${viewModel.tokensGenerated} · Скорость: ${"%.2f".format(viewModel.speedTps)} ток/с · PSS: ${viewModel.pssKb} КБ",
-            log = viewModel.generationLog
+            log = viewModel.generationLog,
+            chatResponse = viewModel.chatResponse
         )
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -165,6 +168,47 @@ fun LocalAiScreen(context: Context, onBack: () -> Unit) {
         }
 
         Card(colors = CardDefaults.cardColors(containerColor = colors.surface), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Локальный чат", style = typography.titleMedium, color = colors.onSurface)
+                Text(
+                    "Сообщение и ответ обрабатываются на устройстве. Для начала выберите модель, нажмите «Загрузить» и «Подготовить».",
+                    style = typography.bodySmall, color = colors.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = chatPrompt,
+                    onValueChange = { chatPrompt = it.take(12_000) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Сообщение помощнику") },
+                    minLines = 2,
+                    maxLines = 6,
+                    enabled = !snapshot.busy
+                )
+                Button(
+                    onClick = { viewModel.generateChat(chatPrompt) },
+                    enabled = !snapshot.busy && chatPrompt.isNotBlank() && snapshot.modelPath.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                    Text("  Отправить локально")
+                }
+                if (snapshot.chatResponse.isNotBlank()) {
+                    Surface(
+                        color = colors.surfaceVariant,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            snapshot.chatResponse,
+                            style = typography.bodyMedium,
+                            color = colors.onSurface,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = colors.surface), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Производительность", style = typography.titleMedium, color = colors.onSurface)
                 Text(snapshot.metrics, style = typography.bodySmall, color = colors.onSurfaceVariant)
@@ -201,5 +245,6 @@ private data class LocalAiSnapshot(
     val busy: Boolean,
     val loaded: Boolean,
     val metrics: String,
-    val log: String
+    val log: String,
+    val chatResponse: String
 )
