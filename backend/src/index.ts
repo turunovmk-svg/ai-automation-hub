@@ -873,6 +873,13 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
 
     // --- Удалённый браузер (P1) ---
     if (path === '/browser/sessions' && (method === 'POST' || method === 'GET')) {
+      if (method === 'POST' && (
+        !env.BROWSER_RUNNER_URL ||
+        !env.BROWSER_RUNNER_TOKEN ||
+        env.BROWSER_RUNNER_TOKEN.length < 32
+      )) {
+        return errorResponse('RUNNER_NOT_CONFIGURED', 'Browser runner HTTPS URL and strong token must be configured on the server', 503, false)
+      }
       return handleBrowserSessionsCollection(request, {
         accountStorage: storages.accountStorage,
         sessionStorage: storages.browserSessionStorage,
