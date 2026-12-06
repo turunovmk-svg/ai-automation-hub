@@ -87,7 +87,13 @@ class ScriptRepository internal constructor(
      * Сохраняет сценарий (создаёт или обновляет).
      * Возвращает true при успехе.
      */
-    fun saveScript(script: ScriptDefinition): Boolean {
+    fun saveScript(script: ScriptDefinition): Boolean = saveScriptAt(script, System.currentTimeMillis())
+
+    /** Сохраняет синхронизированный сценарий, сохраняя серверную метку времени для LWW. */
+    fun saveSyncedScript(script: ScriptDefinition, updatedAtMillis: Long): Boolean =
+        saveScriptAt(script, updatedAtMillis.coerceAtLeast(0L))
+
+    private fun saveScriptAt(script: ScriptDefinition, createdAtMillis: Long): Boolean {
         // Не закрываем db — пул управляется SQLiteOpenHelper
         val db = openHelper.writableDatabase
         return try {
@@ -98,7 +104,7 @@ class ScriptRepository internal constructor(
                 values.put(COLUMN_SCRIPT_NAME, script.name)
                 values.put(COLUMN_SCRIPT_VERSION, script.version)
                 values.put(COLUMN_SCRIPT_JSON, ScriptJsonParser.serialize(script))
-                values.put(COLUMN_SCRIPT_CREATED_AT, System.currentTimeMillis())
+                values.put(COLUMN_SCRIPT_CREATED_AT, createdAtMillis)
 
                 db.insertWithOnConflict(TABLE_SCRIPTS, null, values, SQLiteDatabase.CONFLICT_REPLACE)
                 db.setTransactionSuccessful()
@@ -110,6 +116,28 @@ class ScriptRepository internal constructor(
             Log.e("ScriptRepository", "Failed to save script", e)
             false
         }
+    }
+
+    /** Сценарии с серверной меткой последнего локального изменения для синхронизации. */
+    fun getScriptsForSync(): List<ScriptSyncRecord> {
+        val db = openHelper.readableDatabase
+        val result = mutableListOf<ScriptSyncRecord>()
+        val cursor = db.query(
+            TABLE_SCRIPTS,
+            arrayOf(COLUMN_SCRIPT_ID, COLUMN_SCRIPT_NAME, COLUMN_SCRIPT_VERSION, COLUMN_SCRIPT_JSON, COLUMN_SCRIPT_CREATED_AT),
+            null, null, null, null, "$COLUMN_SCRIPT_CREATED_AT ASC"
+        )
+        cursor.use {
+            while (it.moveToNext()) {
+                val id = it.getString(it.getColumnIndexOrThrow(COLUMN_SCRIPT_ID))
+                val name = it.getString(it.getColumnIndexOrThrow(COLUMN_SCRIPT_NAME))
+                val version = it.getInt(it.getColumnIndexOrThrow(COLUMN_SCRIPT_VERSION))
+                val json = it.getString(it.getColumnIndexOrThrow(COLUMN_SCRIPT_JSON))
+                val updatedAt = it.getLong(it.getColumnIndexOrThrow(COLUMN_SCRIPT_CREATED_AT))
+                result.add(ScriptSyncRecord(id, name, version, json, updatedAt))
+            }
+        }
+        return result
     }
 
     /**
@@ -914,3 +942,12 @@ internal class ScriptDatabaseHelper(
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_checkpoints_script_id ON $TABLE_EXECUTION_CHECKPOINTS(script_id)")
     }
 }
+
+/** Sync projection excludes execution history, schedules and local secrets. */
+data class ScriptSyncRecord(
+    val id: String,
+    val name: String,
+    val version: Int,
+    val payload: String,
+    val updatedAtMillis: Long
+)
