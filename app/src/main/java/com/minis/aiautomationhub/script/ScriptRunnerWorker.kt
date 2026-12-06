@@ -165,8 +165,9 @@ class ScriptRunnerWorker internal constructor(
                         startedAt = startedAt,
                         finishedAt = finishedAt,
                         status = result.status,
-                        stepsCompleted = result.completedStepIndex + 1,
-                        errorMessage = result.errorMessage
+                        stepsCompleted = (result.completedStepIndex + 1).coerceAtLeast(0),
+                        errorMessage = result.errorMessage,
+                        executionLog = result.executionLog
                     )
                 )
             } catch (e: Exception) {
