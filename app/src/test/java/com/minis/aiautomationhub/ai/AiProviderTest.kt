@@ -28,7 +28,7 @@ class AiProviderTest {
             val uri = java.net.URI(url)
             if (uri.host == "127.0.0.1") UrlGuard.UrlCheck(true, null, uri.scheme, uri.host, if (uri.port > 0) uri.port else 80)
             else UrlGuard.checkSyntax(url)
-        })
+        }, allowInsecureLoopbackCredentials = true)
 
     private val workflowJson = """
         {"id":"ai-draft","name":"Уведомление","version":1,"steps":[

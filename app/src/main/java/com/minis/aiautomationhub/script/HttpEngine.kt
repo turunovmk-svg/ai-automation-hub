@@ -30,7 +30,9 @@ class HttpEngine(
     },
     private val maxResponseBytes: Int = 2 * 1024 * 1024,
     private val maxRedirects: Int = 3,
-    private val syntaxChecker: (String) -> UrlGuard.UrlCheck = { url -> UrlGuard.checkSyntax(url) }
+    private val syntaxChecker: (String) -> UrlGuard.UrlCheck = { url -> UrlGuard.checkSyntax(url) },
+    /** Explicit opt-in for local tests only; disabled for all app/default callers. */
+    private val allowInsecureLoopbackCredentials: Boolean = false
 ) {
 
     fun execute(request: HttpRequestSpec, isCancelled: () -> Boolean = { false }): HttpResult {
@@ -63,10 +65,7 @@ class HttpEngine(
                     it.equals("Cookie2", true)
                 }.forEach { activeHeaders.remove(it) }
             }
-            if (!currentUrl.startsWith("https://", ignoreCase = true) &&
-                activeHeaders.keys.any { it.equals("Authorization", true) || it.equals("Cookie", true) || it.equals("Proxy-Authorization", true) }) {
-                return HttpResult(false, 0, "", "Refusing to send credentials over non-HTTPS")
-            }
+
             previousOrigin = parsedOrigin
             val addresses = try {
                 dnsResolver(host)
@@ -75,6 +74,11 @@ class HttpEngine(
             }
             addressChecker(host, addresses)?.let { error ->
                 return HttpResult(false, 0, "", error)
+            }
+            if (!currentUrl.startsWith("https://", ignoreCase = true) &&
+                activeHeaders.keys.any { it.equals("Authorization", true) || it.equals("Cookie", true) || it.equals("Proxy-Authorization", true) } &&
+                !(allowInsecureLoopbackCredentials && addresses.isNotEmpty() && addresses.all { it.isLoopbackAddress })) {
+                return HttpResult(false, 0, "", "Refusing to send credentials over non-HTTPS")
             }
 
             var client: OkHttpClient? = null
