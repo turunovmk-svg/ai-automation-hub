@@ -875,7 +875,9 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       return handleBrowserSessionsCollection(request, {
         accountStorage: storages.accountStorage,
         sessionStorage: storages.browserSessionStorage,
-        runnerClient: new FetchBrowserRunnerClient(),
+        runnerClient: new FetchBrowserRunnerClient(env.BROWSER_RUNNER_TOKEN),
+        configuredRunnerUrl: env.BROWSER_RUNNER_URL,
+        requireConfiguredRunner: true,
       })
     }
     const browserSessionMatch = path.match(/^\/browser\/sessions\/([^/]+)$/)
@@ -883,7 +885,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
       return handleBrowserSessionItem(request, browserSessionMatch[1], {
         accountStorage: storages.accountStorage,
         sessionStorage: storages.browserSessionStorage,
-        runnerClient: new FetchBrowserRunnerClient(),
+        runnerClient: new FetchBrowserRunnerClient(env.BROWSER_RUNNER_TOKEN),
       })
     }
 
