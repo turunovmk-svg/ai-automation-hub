@@ -343,7 +343,7 @@ fun AIAutomationHubApp(
 
     fun refreshSecrets() {
         secretNames.clear()
-        secretNames.addAll(secretStore.names().sorted())
+        secretNames.addAll(secretStore.names().filterNot { it.startsWith("integration_") }.sorted())
     }
 
     /** Создаёт демонстрационный сценарий (без внешних ключей) для первого знакомства с приложением. */
