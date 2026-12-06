@@ -185,20 +185,25 @@ fun attemptDebounce(
  */
 fun loadExecutionHistory(repository: ScriptRepository, scriptId: String): Pair<List<ScriptRepository.ExecutionRecord>, List<String>> {
     val history = repository.getExecutionHistory(scriptId)
-    val displayLines = history.map { record ->
-        val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
-            .format(java.util.Date(record.startedAt))
-        val statusText = when (record.status) {
-            ScriptStatus.COMPLETED -> "COMPLETED"
-            ScriptStatus.FAILED -> "FAILED"
-            ScriptStatus.CANCELLED -> "CANCELLED"
-            ScriptStatus.RUNNING -> "RUNNING"
-            ScriptStatus.QUEUED -> "QUEUED"
-            ScriptStatus.WAITING_CONFIRMATION -> "WAITING"
+    val latestStepLog = history.firstOrNull()?.executionLog?.filter { it.isNotBlank() }.orEmpty()
+    val displayLines = if (latestStepLog.isNotEmpty()) {
+        latestStepLog
+    } else {
+        history.map { record ->
+            val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
+                .format(java.util.Date(record.startedAt))
+            val statusText = when (record.status) {
+                ScriptStatus.COMPLETED -> "COMPLETED"
+                ScriptStatus.FAILED -> "FAILED"
+                ScriptStatus.CANCELLED -> "CANCELLED"
+                ScriptStatus.RUNNING -> "RUNNING"
+                ScriptStatus.QUEUED -> "QUEUED"
+                ScriptStatus.WAITING_CONFIRMATION -> "WAITING"
+            }
+            val stepsInfo = if (record.stepsCompleted > 0) " (${record.stepsCompleted} шагов)" else ""
+            val errorInfo = if (record.errorMessage != null) " — ${record.errorMessage}" else ""
+            "[$time] ${statusText}${stepsInfo}${errorInfo}"
         }
-        val stepsInfo = if (record.stepsCompleted > 0) " (${record.stepsCompleted} шагов)" else ""
-        val errorInfo = if (record.errorMessage != null) " — ${record.errorMessage}" else ""
-        "[$time] ${statusText}${stepsInfo}${errorInfo}"
     }
     return history to displayLines
 }
@@ -1395,6 +1400,7 @@ fun AIAutomationHubApp(
     @Composable
     fun ScriptDetailScreen(
         script: ScriptDefinition,
+        executionLog: List<String>,
         onRun: () -> Unit,
         onRunInBackground: (String) -> Unit,
         onEdit: () -> Unit,
@@ -1406,6 +1412,7 @@ fun AIAutomationHubApp(
         onBack: () -> Unit,
     ) {
         var showJson by remember(script.id) { mutableStateOf(false) }
+        var showRunLog by remember(script.id) { mutableStateOf(false) }
         Column(
             modifier = Modifier.fillMaxSize()
                 .verticalScroll(rememberScrollState())
@@ -1491,6 +1498,40 @@ fun AIAutomationHubApp(
                 }
             }
             Spacer(modifier = Modifier.height(24.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BasicText(
+                    text = "Лог последнего запуска",
+                    style = TextStyle(fontSize = 16.sp, color = OnSurfaceVariant),
+                    modifier = Modifier.weight(1f)
+                )
+                Button(onClick = { showRunLog = !showRunLog }) {
+                    Text(if (showRunLog) "Скрыть" else "Показать")
+                }
+            }
+            if (showRunLog) {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(max = 220.dp)
+                        .background(LocalHubColors.current.codeBackground, RoundedCornerShape(12.dp))
+                        .padding(12.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    if (executionLog.isEmpty()) {
+                        BasicText(text = "Запусков пока нет.", style = TextStyle(fontSize = 13.sp, color = OnSurfaceVariant))
+                    } else {
+                        executionLog.forEachIndexed { index, line ->
+                            BasicText(
+                                text = "${index + 1}. $line",
+                                style = TextStyle(fontSize = 12.sp, color = OnSurfaceVariant)
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
             BasicText(text = "История выполнения (${executionHistory.size}):", style = TextStyle(fontSize = 16.sp, color = OnSurfaceVariant))
             Column(
                 modifier = Modifier.fillMaxWidth()
@@ -2244,6 +2285,7 @@ fun AIAutomationHubApp(
         )
         Screen.Detail -> ScriptDetailScreen(
             script = selectedScript ?: firstDemoScript(),
+            executionLog = executionLog,
             onRun = {
                 runCurrentScript()
             },
