@@ -2508,8 +2508,8 @@ fun AIAutomationHubApp(
             name = newSecretName,
             value = newSecretValue,
             error = secretError,
-            onNameChange = { newSecretName = it },
-            onValueChange = { newSecretValue = it },
+            onNameChange = { newSecretName = it; secretError = null },
+            onValueChange = { newSecretValue = it; secretError = null },
             onSave = {
                 val name = newSecretName.trim()
                 if (!Regex("^[a-zA-Z_][a-zA-Z0-9_]*$").matches(name)) {
