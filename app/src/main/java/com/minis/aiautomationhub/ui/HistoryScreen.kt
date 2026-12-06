@@ -211,7 +211,7 @@ private fun FilterChip(
                 color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
             )
         },
-        colors = androidx.compose.material3.FilterChipDefaults.colors(
+        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
             containerColor = Color.Transparent,
             selectedContainerColor = colors.primaryContainer,
             labelColor = colors.onSurfaceVariant,
