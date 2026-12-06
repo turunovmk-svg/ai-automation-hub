@@ -1,60 +1,47 @@
 package com.minis.aiautomationhub.ui
 
-import androidx.compose.runtime.setValue
-
-import androidx.compose.material.icons.filled.*
-
-import androidx.compose.ui.text.font.FontWeight
-
-import androidx.compose.foundation.layout.*
-
 import android.content.Context
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.Button
-import androidx.compose.material.Card
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.minis.aiautomationhub.account.AccountApiException
+import com.minis.aiautomationhub.account.AccountClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * Экран аккаунта и синхронизации (P0: пункт 9 OVERHAUL-108).
- *
- * Показывает статус входа, состояние синхронизации, позволяет выйти
- * и повторить синхронизацию. Данные сохраняются в SharedPreferences.
- *
- * ВАЖНО: клиентская авторизация и серверная синхронизация пока не реализованы.
- * Экран должен явно сообщать об этом и не имитировать активную сессию.
- * Не хранить состояние входа как подтверждение реальной авторизации.
+ * Account screen with real HTTPS register/login/logout requests.
+ * Sync stays explicitly unavailable until the local SQLite records have a tested
+ * export/import and conflict-reconciliation path.
  */
 @Composable
 fun AccountScreen(
@@ -64,237 +51,147 @@ fun AccountScreen(
 ) {
     val colors = hubColors()
     val typography = hubTypography()
-
-    // --- Состояние аккаунта с сохранением в SharedPreferences ---
-    val prefs = context.getSharedPreferences("ai_automation_hub_account", android.content.Context.MODE_PRIVATE)
-    // Do not trust a persisted boolean as proof of a real authenticated session.
-    var isLoggedIn by remember { mutableStateOf(false) }
-    val userEmail by remember { mutableStateOf(prefs.getString("userEmail", null)) }
-    var isSyncing by remember { mutableStateOf(false) }
-    var syncError by remember { mutableStateOf<String?>(null) }
-    var lastSync by remember { mutableStateOf(prefs.getString("lastSync", null)) }
+    val prefs = remember(context) {
+        context.getSharedPreferences("ai_automation_hub_account", Context.MODE_PRIVATE)
+    }
+    val client = remember(context) { AccountClient(context) }
+    val scope = rememberCoroutineScope()
+    var serverUrl by remember { mutableStateOf(prefs.getString("server_url", "") ?: "") }
+    var email by remember { mutableStateOf(prefs.getString("userEmail", "") ?: "") }
+    var password by remember { mutableStateOf("") }
+    var registerMode by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var signedInEmail by remember { mutableStateOf<String?>(null) }
+    var syncMessage by remember { mutableStateOf("Синхронизация сценариев ещё не подключена.") }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp)
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Заголовок раздела
+        Text("Аккаунт и синхронизация", style = typography.headlineSmall, color = colors.onSurface)
         Text(
-            text = "Аккаунт и синхронизация",
-            style = typography.headlineSmall,
-            color = colors.onSurface,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-        )
-        Text(
-            text = "Сценарии пока хранятся только на этом устройстве. Вход и облачная синхронизация ещё не подключены.",
-            style = typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)
+            "Аккаунт подключается только к явно указанному HTTPS-серверу. Без настроенного и развёрнутого backend облачные функции не работают.",
+            style = typography.bodyMedium, color = colors.onSurfaceVariant
         )
 
-        // Карточка аккаунта
-        Surface(
-            color = colors.surface,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp)
-            ) {
-                if (isLoggedIn) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Адрес backend", style = typography.titleMedium, color = colors.onSurface)
+                OutlinedTextField(
+                    value = serverUrl,
+                    onValueChange = { serverUrl = it; message = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("https://ваш-сервер.example") },
+                    singleLine = true,
+                    enabled = !busy
+                )
+                Text(
+                    "Адрес сохраняется на устройстве. Разрешён только HTTPS; не указывайте токены или пароли в URL.",
+                    style = typography.bodySmall, color = colors.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it; message = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Email") },
+                    singleLine = true,
+                    enabled = !busy
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it; message = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Пароль (минимум 8 символов)") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    enabled = !busy
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        enabled = !busy && serverUrl.isNotBlank() && email.isNotBlank() && password.length >= 8,
+                        onClick = {
+                            prefs.edit().putString("server_url", serverUrl.trim().trimEnd('/')).apply()
+                            busy = true
+                            message = null
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    try {
+                                        if (registerMode) {
+                                            val registeredEmail = client.register(serverUrl, email, password)
+                                            "Регистрация прошла успешно для $registeredEmail. Теперь переключитесь на «Вход» и войдите."
+                                        } else {
+                                            val session = client.login(serverUrl, email, password)
+                                            prefs.edit().putString("userEmail", session.user.email).apply()
+                                            signedInEmail = session.user.email
+                                            password = ""
+                                            "Вход выполнен. Сессия сохранена в зашифрованном виде."
+                                        }
+                                    } catch (e: Exception) {
+                                        e.message ?: "Не удалось выполнить запрос."
+                                    }
+                                }
+                                message = result
+                                busy = false
+                            }
+                        }
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = null,
-                            tint = colors.primary,
-                            modifier = Modifier.size(40.dp)
-                        )
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(12.dp))
-                        Column(
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = userEmail ?: "Пользователь",
-                                style = typography.titleMedium,
-                                color = colors.onSurface
-                            )
-                            Text(
-                                text = "Вход активен",
-                                style = typography.bodySmall,
-                                color = colors.onSurfaceVariant
-                            )
-                        }
-                        Button(onClick = {
-                            // Выход — очистка состояния
-                            prefs.edit().putBoolean("isLoggedIn", false).putString("userEmail", null).apply()
-                            isLoggedIn = false
-                        }) {
-                            Text(text = "Выйти")
-                        }
+                        if (busy) CircularProgressIndicator()
+                        else Text(if (registerMode) "Зарегистрироваться" else "Войти")
                     }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = null,
-                            tint = colors.onSurfaceVariant,
-                            modifier = Modifier.size(40.dp)
-                        )
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(12.dp))
-                        Column(
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = "Не выполнен вход",
-                                style = typography.titleMedium,
-                                color = colors.onSurface
-                            )
-                            Text(
-                                text = "Серверный аккаунт пока недоступен",
-                                style = typography.bodySmall,
-                                color = colors.onSurfaceVariant
-                            )
-                        }
-                        Button(onClick = { syncError = "Авторизация пока не подключена к backend." }, enabled = false) {
-                            Text(text = "Недоступно")
-                        }
-                    }
+                    OutlinedButton(
+                        enabled = !busy,
+                        onClick = { registerMode = !registerMode; message = null }
+                    ) { Text(if (registerMode) "Ко входу" else "Регистрация") }
                 }
+                if (busy) Text("Связываемся с сервером…", style = typography.bodySmall, color = colors.onSurfaceVariant)
+                message?.let { Text(it, style = typography.bodyMedium, color = colors.onSurface) }
             }
         }
 
-        // Синхронизация
-        Text(
-            text = "Синхронизация",
-            style = typography.titleMedium,
-            color = colors.onSurface,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-        )
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
-        ) {
-            items(
-                items = listOf(
-                    SyncItem("Последняя синхронизация", lastSync ?: "Никогда", Icons.Default.CloudSync),
-                    SyncItem("Статус", if (syncError != null) "Не выполнено" else "Не выполнялась", if (syncError != null) Icons.Default.Error else Icons.Default.CloudSync)
-                ),
-                key = { it.title }
-            ) { item ->
-                SyncRow(item)
-            }
-        }
-
-        if (syncError != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Error,
-                    contentDescription = null,
-                    tint = colors.error,
-                    modifier = Modifier.size(20.dp)
-                )
-                androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.Person, contentDescription = null, tint = colors.primary)
+                    Text("Состояние аккаунта", style = typography.titleMedium, color = colors.onSurface)
+                }
                 Text(
-                    text = syncError.orEmpty(),
-                    style = typography.bodySmall.copy(color = colors.error)
+                    signedInEmail?.let { "Вход выполнен: $it" }
+                        ?: "Вход в текущем запуске не подтверждён. Сохранённый токен хранится зашифрованно в Android Keystore.",
+                    style = typography.bodyMedium, color = colors.onSurfaceVariant
                 )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
-        ) {
-            Button(
-                onClick = { syncError = "Синхронизация пока не подключена к backend API." },
-                enabled = false
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Text(text = "Синхронизация недоступна")
-            }
-            TextButton(onClick = { syncError = "Сведения о сервере и синхронизации пока не настроены." }) {
-                Text(text = "Подробнее")
-            }
-        }
-
-        // Информация о локальных данных
-        Surface(
-            color = colors.surfaceVariant,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(8.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp)
-            ) {
+                OutlinedButton(
+                    enabled = !busy && client.isSignedInLocally() && serverUrl.startsWith("https://"),
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                try { client.logout(serverUrl); "Выход выполнен." }
+                                catch (e: Exception) { e.message ?: "Ошибка выхода." }
+                            }
+                            signedInEmail = null
+                            prefs.edit().remove("userEmail").apply()
+                            message = result
+                            busy = false
+                        }
+                    }
+                ) { Text("Выйти из аккаунта") }
+                HorizontalDivider()
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.CloudSync, contentDescription = null, tint = colors.primary)
+                    Text("Синхронизация сценариев", style = typography.titleMedium, color = colors.onSurface)
+                }
+                Text(syncMessage, style = typography.bodyMedium, color = colors.onSurfaceVariant)
+                OutlinedButton(
+                    enabled = false,
+                    onClick = { onSyncClick() }
+                ) { Text("Синхронизация — следующий этап") }
                 Text(
-                    text = "Хранение данных",
-                    style = typography.titleSmall,
-                    color = colors.primary,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                )
-                Text(
-                    text = "Сценарии сейчас хранятся локально. Серверная авторизация и синхронизация ещё не подключены. " +
-                        "Не считайте локальный статус входа подтверждением аккаунта на сервере.",
-                    style = typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
+                    "Синхронизацию пока не включаю: перед объединением данных нужно реализовать и протестировать сопоставление локальных сценариев с серверными записями, удалениями и конфликтами. Это защищает от потери локальных сценариев.",
+                    style = typography.bodySmall, color = colors.onSurfaceVariant
                 )
             }
         }
+        Spacer(Modifier.height(8.dp))
     }
-}
-
-private data class SyncItem(
-    val title: String,
-    val value: String,
-    val icon: ImageVector
-)
-
-@Composable
-private fun SyncRow(item: SyncItem) {
-    val colors = hubColors()
-    val typography = hubTypography()
-    ListItem(
-        modifier = Modifier.fillMaxWidth(),
-        leadingContent = {
-            Icon(
-                imageVector = item.icon,
-                contentDescription = null,
-                tint = colors.primary,
-                modifier = androidx.compose.ui.Modifier.size(24.dp)
-            )
-        },
-        headlineContent = {
-            Text(text = item.title, style = typography.bodyMedium, color = colors.onSurface)
-        },
-        supportingContent = {
-            Text(text = item.value, style = typography.bodySmall, color = colors.onSurfaceVariant)
-        },
-        trailingContent = {
-            Icon(
-                imageVector = Icons.Default.ArrowForward,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = androidx.compose.ui.Modifier.size(20.dp)
-            )
-        },
-        colors = androidx.compose.material3.ListItemDefaults.colors(
-            containerColor = colors.surface,
-            headlineColor = colors.onSurface,
-            supportingColor = colors.onSurfaceVariant,
-            leadingIconColor = colors.primary,
-            trailingIconColor = colors.onSurfaceVariant
-        )
-    )
 }
