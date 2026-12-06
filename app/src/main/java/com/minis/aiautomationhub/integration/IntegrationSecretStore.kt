@@ -42,6 +42,14 @@ class IntegrationSecretStore(context: Context) {
         validateId(id)
         secrets.delete(endpointName(id))
         secrets.delete(secretName(id))
+        if (id == "ai_provider") {
+            // Keep the legacy AI settings in sync with the encrypted vault. Otherwise
+            // the previous endpoint remains active after the user disconnects the provider.
+            aiPrefs.edit()
+                .remove("endpoint")
+                .remove("secretName")
+                .apply()
+        }
     }
 
     private fun secretName(id: String): String = when (id) {
