@@ -51,6 +51,7 @@ import {
   handleBrowserSessionItem,
   handleBrowserSessionsCollection,
   FetchBrowserRunnerClient,
+  D1BrowserSessionStorage,
   type BrowserSessionStorage,
 } from './workflow/browser.js'
 import { InMemoryBrowserSessionStorage } from './workflow/browser.js'
@@ -95,7 +96,7 @@ function resolveStorages(env: Env): Storages {
       workflowStorage: new D1WorkflowStorage(db),
       runStorage: new D1RunStorage(db),
       accountStorage: new D1AccountStorage(db),
-      browserSessionStorage: new InMemoryBrowserSessionStorage(),
+      browserSessionStorage: new D1BrowserSessionStorage(db),
     }
   }
   return memoryStorages
