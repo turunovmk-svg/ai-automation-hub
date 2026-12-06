@@ -572,13 +572,32 @@ fun AIAutomationHubApp(
                     it.state == WorkInfo.State.ENQUEUED ||
                         it.state == WorkInfo.State.RUNNING ||
                         it.state == WorkInfo.State.BLOCKED
-                } ?: infos.firstOrNull()
-                if (active == null) {
-                    workInfoStates.remove(scriptId)
-                    backgroundWorkState = null
-                } else {
+                }
+                if (active != null) {
                     workInfoStates[scriptId] = active
                     backgroundWorkState = active
+                } else {
+                    // Terminal WorkInfo is not the durable source of execution details;
+                    // refresh the SQLite history after the worker has finished.
+                    workInfoStates.remove(scriptId)
+                    backgroundWorkState = null
+                    val fallbackStatus = when (infos.lastOrNull()?.state) {
+                        WorkInfo.State.SUCCEEDED -> ScriptStatus.COMPLETED
+                        WorkInfo.State.FAILED -> ScriptStatus.FAILED
+                        WorkInfo.State.CANCELLED -> ScriptStatus.CANCELLED
+                        else -> null
+                    }
+                    coroutineScope.launch(Dispatchers.IO) {
+                        val (history, lines) = loadExecutionHistory(repository, scriptId)
+                        val resolvedStatus = history.firstOrNull()?.status ?: fallbackStatus
+                        withContext(Dispatchers.Main) {
+                            if (selectedScriptId == scriptId && screen == Screen.Detail) {
+                                executionHistory = history
+                                executionLog = lines
+                                if (resolvedStatus != null) currentStatus = resolvedStatus
+                            }
+                        }
+                    }
                 }
             }
             workInfoLiveData.observe(lifecycleOwner, observer)
