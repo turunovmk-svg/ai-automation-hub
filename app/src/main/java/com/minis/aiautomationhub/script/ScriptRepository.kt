@@ -803,6 +803,15 @@ class ScriptRepository internal constructor(
         return try {
             db.beginTransaction()
             try {
+                // Clear dependent runtime state as well as scripts/history. Otherwise
+                // tests or a full reset can leave stale leases, schedules, triggers,
+                // pending confirmations, and checkpoints behind.
+                db.delete(TABLE_SCRIPT_SCHEDULES, null, null)
+                db.delete(TABLE_SCRIPT_LOCKS, null, null)
+                db.delete(TABLE_EVENT_TRIGGERS, null, null)
+                db.delete(TABLE_PENDING_CONFIRMATIONS, null, null)
+                db.delete(TABLE_EXECUTION_CHECKPOINTS, null, null)
+                db.delete(TABLE_SCRIPT_SYNC_TOMBSTONES, null, null)
                 db.delete(TABLE_EXECUTION_HISTORY, null, null)
                 db.delete(TABLE_SCRIPTS, null, null)
                 db.setTransactionSuccessful()
