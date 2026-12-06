@@ -101,6 +101,13 @@ private val integrationDefinitions = listOf(
         configurable = true
     ),
     IntegrationDefinition(
+        id = "tiktok",
+        name = "TikTok Open API",
+        description = "Проверка access token и базового профиля",
+        details = "Требуется зарегистрированное приложение TikTok и access token со scope user.info.basic. Токен хранится в Android Keystore и доступен как {{secret:integration_tiktok_secret}}. OAuth и обновление истёкшего токена выполняются отдельно; встроенный client_secret в APK не хранится.",
+        configurable = true
+    ),
+    IntegrationDefinition(
         id = "http_api",
         name = "HTTP API",
         description = "Веб-запросы из сценариев",
@@ -337,6 +344,7 @@ fun IntegrationsScreen(context: Context) {
                                 "telegram" -> "Токен Telegram Bot из BotFather."
                                 "discord" -> "Bot Token из Discord Developer Portal. Не используйте токен пользовательского аккаунта."
                                 "slack" -> "Bot User OAuth Token приложения Slack (обычно начинается с xoxb-)."
+                                "tiktok" -> "TikTok Open API access token со scope user.info.basic. Истёкший токен нужно обновить отдельно."
                                 else -> "Access token приложения Mastodon с разрешением write:statuses при необходимости публикации."
                             },
                             style = typography.bodySmall,
@@ -346,7 +354,7 @@ fun IntegrationsScreen(context: Context) {
                     OutlinedTextField(
                         value = secret,
                         onValueChange = { secret = it; dialogError = null },
-                        label = { Text(when (id) { "telegram" -> "Токен бота"; "discord" -> "Discord Bot Token"; "slack" -> "Slack Bot Token"; "mastodon" -> "Mastodon access token"; "twitter" -> "X OAuth Client ID"; else -> "API-ключ" }) },
+                        label = { Text(when (id) { "telegram" -> "Токен бота"; "discord" -> "Discord Bot Token"; "slack" -> "Slack Bot Token"; "mastodon" -> "Mastodon access token"; "tiktok" -> "TikTok access token"; "twitter" -> "X OAuth Client ID"; else -> "API-ключ" }) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
@@ -473,6 +481,18 @@ private suspend fun testIntegration(id: String, credentials: IntegrationCredenti
                     timeoutMs = 10_000
                 )
             }
+            "tiktok" -> {
+                require(credentials.secret.isNotBlank() && !credentials.secret.any { it.isWhitespace() }) {
+                    "Введите TikTok access token."
+                }
+                HttpRequestSpec(
+                    method = "GET",
+                    url = "https://open.tiktokapis.com/v2/user/info/?fields=open_id",
+                    headers = mapOf("Accept" to "application/json", "Authorization" to "Bearer ${credentials.secret}"),
+                    body = null,
+                    timeoutMs = 10_000
+                )
+            }
             "mastodon" -> {
                 val uri = URI(credentials.endpoint.trim().trimEnd('/'))
                 require(uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() &&
@@ -515,6 +535,9 @@ private suspend fun testIntegration(id: String, credentials: IntegrationCredenti
         when (id) {
             "telegram" -> if (!parsed.optBoolean("ok", false)) return@withContext "Ошибка: Telegram не подтвердил токен."
             "slack" -> if (!parsed.optBoolean("ok", false)) return@withContext "Ошибка: Slack не подтвердил токен."
+            "tiktok" -> if (parsed.optJSONObject("error")?.optString("code") != "ok") {
+                return@withContext "Ошибка: TikTok не подтвердил токен или отсутствует scope user.info.basic."
+            }
             else -> Unit
         }
         "Подключение успешно · HTTP ${response.statusCode}"
