@@ -1203,11 +1203,14 @@ fun AIAutomationHubApp(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            fun applySteps(newSteps: List<ScriptStep>) {
+            fun applySteps(
+                newSteps: List<ScriptStep>,
+                newLayout: Map<String, com.minis.aiautomationhub.script.NodePos> = layoutMap
+            ) {
                 val id = originalId ?: nameText.trim().ifBlank { "script" }.replace(" ", "_")
                 val name = nameText.trim().ifBlank { "Новый сценарий" }
                 jsonText = ScriptJsonParser.serialize(
-                    ScriptDefinition(id = id, name = name, version = 1, steps = newSteps, layout = layoutMap)
+                    ScriptDefinition(id = id, name = name, version = 1, steps = newSteps, layout = newLayout)
                 )
             }
 
@@ -1232,7 +1235,9 @@ fun AIAutomationHubApp(
                             script = currentScript,
                             onScriptChange = { newScript ->
                                 layoutMap = newScript.layout
-                                applySteps(newScript.steps)
+                                // Pass the new layout directly: Compose state updates are deferred,
+                                // so applySteps(newScript.steps) could serialize the previous layout.
+                                applySteps(newScript.steps, newScript.layout)
                             }
                         )
                     } else {
