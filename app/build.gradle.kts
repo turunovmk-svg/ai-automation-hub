@@ -51,6 +51,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":llama-diagnostic"))
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("androidx.activity:activity-compose:1.9.0")
     implementation("androidx.compose.ui:ui:1.6.4")
