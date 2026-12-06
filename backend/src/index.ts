@@ -39,9 +39,12 @@ import {
 
 // In-memory idempotency store (local dev only; production uses D1/KV)
 const idempotencyStore = new Map<string, { workflowId: string; status: string }>()
+const idempotencyStoreSet = (key: string, value: { workflowId: string; status: string }) =>
+  idempotencyStore.set(key, value)
 
 // In-memory workflow executions (local dev only; production uses D1)
 const workflowExecutions = new Map<string, any>()
+const workflowExecutionsSet = (key: string, value: any) => workflowExecutions.set(key, value)
 
 // Зависимости запроса: реализации хранилищ workflow и запусков.
 export interface Storages {
@@ -587,10 +590,76 @@ export default {
   },
 } satisfies ExportedHandler<Env>
 
+// --- API-аутентификация (Stage №80) ---
+// Bearer-токен из секрета Worker API_TOKEN. Сравнение — по SHA-256 дайджестам,
+// constant-time (XOR-аккумулятор), чтобы не было timing-утечки и небезопасных
+// преобразований токена. Секрет никогда не логируется и не попадает в ответы.
+
+/** true, если запрошенный маршрут публичный (не требует auth). */
+function isPublicRoute(path: string, method: string): boolean {
+  return path === '/health' && method === 'GET'
+}
+
+/** Constant-time сравнение двух строк через SHA-256 дайджесты. */
+async function safeTokenEquals(a: string, b: string): Promise<boolean> {
+  try {
+    const enc = new TextEncoder()
+    const ha = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(a)))
+    const hb = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(b)))
+    let diff = 0
+    for (let i = 0; i < ha.length; i++) diff |= ha[i] ^ hb[i]
+    return diff === 0
+  } catch {
+    // Web Crypto / не-строковые значения — fail-safe: не совпадает.
+    return false
+  }
+}
+
+/**
+ * Политика доступа:
+ * - GET /health — публичный (не раскрывает внутренние детали окружения).
+ * - Все остальные маршруты требуют `Authorization: Bearer <API_TOKEN>`.
+ * - Если API_TOKEN задан — токен обязан совпасть (иначе 401).
+ * - Если API_TOKEN НЕ задан — fail-closed (401), КРОМЕ явно документированного
+ *   local-dev режима: ENVIRONMENT === 'development' (или не задан — дефолт тестов)
+ *   и секрет отсутствует. В production (ENVIRONMENT != 'development') без секрета
+ *   все защищённые маршруты закрыты — никакого молчаливого open-режима.
+ */
+async function checkApiAuth(request: Request, env: Env): Promise<Response | null> {
+  const url = new URL(request.url)
+  if (isPublicRoute(url.pathname, request.method)) return null
+
+  const configured = env.API_TOKEN
+  const devMode = (env.ENVIRONMENT ?? 'development') === 'development'
+  if (!configured) {
+    if (devMode) return null // документированный local-dev режим без секрета
+    return errorResponse('UNAUTHORIZED', 'Unauthorized', 401)
+  }
+
+  const header = request.headers.get('authorization') ?? ''
+  const match = header.match(/^Bearer\s+(.+)$/i)
+  if (!match) {
+    return errorResponse('UNAUTHORIZED', 'Unauthorized', 401)
+  }
+  const provided = match[1].trim()
+  if (provided === '') {
+    return errorResponse('UNAUTHORIZED', 'Unauthorized', 401)
+  }
+  if (!(await safeTokenEquals(provided, configured))) {
+    return errorResponse('UNAUTHORIZED', 'Unauthorized', 401)
+  }
+  return null
+}
+
 async function handleRequest(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
     const path = url.pathname
     const method = request.method
+
+    // Центральная проверка auth ДО маршрутизации: обход через альтернативные
+    // пути (/workflows/test/runs и т.п.) невозможен.
+    const authError = await checkApiAuth(request, env)
+    if (authError) return authError
     // Выбор хранилищ на каждый запрос по env (без глобального кэширования выбора)
     const storages = resolveStorages(env)
 
@@ -642,7 +711,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
 
         // Record idempotency
         if (idempotencyKey) {
-          idempotencyStore.set(idempotencyKey, {
+          idempotencyStoreSet(idempotencyKey, {
             workflowId,
             status: 'triggered',
           })
@@ -658,7 +727,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         }
 
         // Store initial execution state
-        workflowExecutions.set(workflowId, {
+        workflowExecutionsSet(workflowId, {
           id: workflowId,
           input: body.input,
           status: 'triggered',

@@ -967,11 +967,10 @@ fun AIAutomationHubApp(context: Context) {
                             validationError = "Ошибки графа: " + graphErrors.joinToString("; ")
                             return@Button
                         }
-                        val script = ScriptDefinition(
-                            id = originalId ?: nameText.trim().replace(" ", "_"),
-                            name = nameText.trim(),
-                            version = 1,
-                            steps = parsed.steps,
+                        val script = com.minis.aiautomationhub.script.assembleSavedScript(
+                            originalId = originalId,
+                            name = nameText,
+                            parsed = parsed
                         )
                         if (onSave(script)) {
                             editorScriptName = ""

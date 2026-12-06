@@ -5,6 +5,7 @@ import type {
 
 interface __BaseEnv_Env {
   DB: D1Database
+  API_TOKEN?: string // wrangler secret (не в [vars])
   ENVIRONMENT: 'development'
   LOG_LEVEL: 'info'
   TEST_WORKFLOW: Workflow<

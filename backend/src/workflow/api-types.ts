@@ -100,9 +100,35 @@ export async function readJsonBody(
     }
   }
 
+  // Читаем как текст и применяем лимит к ФАКТИЧЕСКОМУ размеру:
+  // content-length может отсутствовать (chunked), тогда проверка выше не сработает.
+  let text: string
+  try {
+    text = await request.text()
+  } catch {
+    return {
+      error: errorResponse(
+        'INVALID_JSON',
+        'Request body could not be read',
+        400,
+        false,
+      ),
+    }
+  }
+  if (text.length > maxSize) {
+    return {
+      error: errorResponse(
+        'REQUEST_TOO_LARGE',
+        `Request body exceeds ${maxSize} bytes limit`,
+        413,
+        false,
+      ),
+    }
+  }
+
   let body: unknown
   try {
-    body = await request.json()
+    body = JSON.parse(text)
   } catch {
     return {
       error: errorResponse(

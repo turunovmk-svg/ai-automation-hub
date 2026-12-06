@@ -157,6 +157,8 @@ export class D1RunStorage implements RunStorage {
     workflowVersion: number;
     workflowDefinitionSnapshot?: WorkflowDefinition;
     input?: unknown;
+    attempt?: number;
+    maxAttempts?: number;
   }): Promise<WorkflowRun> {
     const id = `run_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
     const now = new Date().toISOString();
@@ -167,10 +169,10 @@ export class D1RunStorage implements RunStorage {
     const inputJson = runData.input !== undefined ? JSON.stringify(runData.input) : null;
 
     await this.db.prepare(
-      `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at, attempt, max_attempts)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now)
+      .bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now, runData.attempt ?? 0, runData.maxAttempts ?? 5)
       .run();
 
     return {
@@ -383,7 +385,8 @@ export class D1RunStorage implements RunStorage {
            lease_token = ?,
            lease_until = ?,
            attempt = attempt + 1,
-           started_at = ?,
+           started_at = COALESCE(started_at, ?),
+           last_recovery_at = NULL,
            finished_at = NULL
        WHERE id = ?
          AND (
@@ -394,24 +397,25 @@ export class D1RunStorage implements RunStorage {
     ).bind(leaseToken, leaseUntil, now, runId, now).run();
 
     if ((result.meta?.changes ?? 0) === 0) {
-      // Если исчерпаны попытки, помечаем run как failed
-      const existing = await this.getById(runId)
-      if (existing && existing.attempt! >= (existing.maxAttempts ?? 5)) {
-        await this.db.prepare(
-          `UPDATE workflow_runs SET status = 'failed' WHERE id = ?`
-        ).bind(runId).run()
-      }
+      // Исчерпание попыток: переводим в failed ОДНИМ атомарным guarded UPDATE —
+      // только нетерминальный run (queued/running) с attempt >= max_attempts.
+      // Терминальные статусы (completed/failed/cancelled) не перезаписываются.
+      await this.db.prepare(
+        `UPDATE workflow_runs SET status = 'failed'
+         WHERE id = ? AND status IN ('queued', 'running') AND attempt >= max_attempts`
+      ).bind(runId).run();
       return { ok: false };
     }
 
     return this.getById(runId).then(run => run ? { ok: true, run } : { ok: false });
   }
 
-  async completeRun(runId: string, leaseToken: string, status: WorkflowStatus, output?: unknown, error?: ErrorInfo): Promise<boolean> {
+  async completeRun(runId: string, leaseToken: string, now: string, status: WorkflowStatus, output?: unknown, error?: ErrorInfo): Promise<boolean> {
     // Условное сохранение результата только если:
     // - run существует,
     // - статус 'running',
-    // - lease_token совпадает с переданным.
+    // - lease_token совпадает с переданным,
+    // - аренда ещё действует: lease_until >= now (строгая семантика аренды).
     const result = await this.db.prepare(
       `UPDATE workflow_runs
        SET status = ?,
@@ -420,22 +424,131 @@ export class D1RunStorage implements RunStorage {
            finished_at = ?
        WHERE id = ?
          AND status = 'running'
-         AND lease_token = ?`
+         AND lease_token = ?
+         AND lease_until IS NOT NULL
+         AND lease_until >= ?`
     ).bind(
       status,
       output !== undefined ? JSON.stringify(output) : null,
       error !== undefined ? JSON.stringify(error) : null,
-      new Date().toISOString(),
+      now,
       runId,
-      leaseToken
+      leaseToken,
+      now
     ).run();
+
+    return (result.meta?.changes ?? 0) > 0;
+  }
+
+  async renewLease(runId: string, leaseToken: string, now: string, ttlMs: number): Promise<boolean> {
+    // Атомарное продление: один guarded UPDATE. Условия — status='running',
+    // lease_token совпадает, аренда ещё не истекла (lease_until >= now).
+    // Терминальные run и чужой токен не затрагиваются.
+    const leaseUntil = new Date(new Date(now).getTime() + ttlMs).toISOString();
+    const result = await this.db.prepare(
+      `UPDATE workflow_runs
+       SET lease_until = ?
+       WHERE id = ?
+         AND status = 'running'
+         AND lease_token = ?
+         AND lease_until IS NOT NULL
+         AND lease_until >= ?`
+    ).bind(leaseUntil, runId, leaseToken, now).run();
+
+    return (result.meta?.changes ?? 0) > 0;
+  }
+
+  async listExpiredLeaseRuns(now: string, limit: number): Promise<WorkflowRun[]> {
+    const result = await this.db.prepare(
+      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at, lease_token, lease_until, last_recovery_at, COALESCE(attempt, 0) as attempt, COALESCE(max_attempts, 5) as max_attempts
+       FROM workflow_runs
+       WHERE status = 'running' AND lease_until IS NOT NULL AND lease_until < ?
+       ORDER BY lease_until ASC
+       LIMIT ?`
+    ).bind(now, limit).all();
+
+    return (result.results as Array<Record<string, unknown>>).map((r) => ({
+      id: r.id as string,
+      workflowId: r.workflow_id as string,
+      workflowVersion: r.workflow_version as number,
+      workflowDefinitionSnapshot: r.workflow_definition_snapshot
+        ? JSON.parse(r.workflow_definition_snapshot as string)
+        : undefined,
+      status: r.status as WorkflowStatus,
+      input: r.input ? JSON.parse(r.input as string) : undefined,
+      output: r.output ? JSON.parse(r.output as string) : undefined,
+      error: r.error ? JSON.parse(r.error as string) : undefined,
+      createdAt: r.created_at as string,
+      startedAt: (r.started_at as string | null) ?? undefined,
+      finishedAt: (r.finished_at as string | null) ?? undefined,
+      leaseToken: (r.lease_token as string | null) ?? undefined,
+      leaseUntil: (r.lease_until as string | null) ?? undefined,
+      lastRecoveryAt: (r.last_recovery_at as string | null) ?? undefined,
+      attempt: r.attempt as number,
+      maxAttempts: r.max_attempts as number,
+      steps: [],
+    }));
+  }
+
+  async failExpiredRunIfExhausted(runId: string, now: string): Promise<boolean> {
+    // Один guarded UPDATE: только running + истёкшая аренда + исчерпаны попытки.
+    const result = await this.db.prepare(
+      `UPDATE workflow_runs SET status = 'failed', finished_at = ?
+       WHERE id = ? AND status = 'running' AND lease_until IS NOT NULL
+         AND lease_until < ? AND attempt >= max_attempts`
+    ).bind(now, runId, now).run();
+
+    return (result.meta?.changes ?? 0) > 0;
+  }
+
+  async createOutboxRecordIfAbsent(dedupeKey: string, runId: string, payload: unknown): Promise<boolean> {
+    // INSERT ... ON CONFLICT(dedupe_key) DO NOTHING — идемпотентно по ключу.
+    const id = `box_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
+    const now = new Date().toISOString();
+    const result = await this.db.prepare(
+      `INSERT INTO outbox (id, run_id, payload, published, created_at, publish_attempts, dedupe_key)
+       VALUES (?, ?, ?, 0, ?, 0, ?)
+       ON CONFLICT(dedupe_key) DO NOTHING`
+    ).bind(id, runId, JSON.stringify(payload), now, dedupeKey).run();
+
+    return (result.meta?.changes ?? 0) > 0;
+  }
+
+  async markRecoveryAt(runId: string, now: string, olderThan?: string): Promise<boolean> {
+    // Отметка ставится только один раз (last_recovery_at IS NULL) — это
+    // взаимное исключение между конкурентными recovery-сканерами.
+    // Если передан olderThan — отметка обновляется и когда она устарела
+    // (истёкло окно cooldown), открывая новое окно.
+    // Терминальные run не трогаем.
+    const sql = olderThan === undefined
+      ? `UPDATE workflow_runs SET last_recovery_at = ?
+         WHERE id = ? AND last_recovery_at IS NULL
+           AND status IN ('queued', 'running')`
+      : `UPDATE workflow_runs SET last_recovery_at = ?
+         WHERE id = ? AND (last_recovery_at IS NULL OR last_recovery_at <= ?)
+           AND status IN ('queued', 'running')`;
+    const result = olderThan === undefined
+      ? await this.db.prepare(sql).bind(now, runId).run()
+      : await this.db.prepare(sql).bind(now, runId, olderThan).run();
+
+    return (result.meta?.changes ?? 0) > 0;
+  }
+
+  async clearRecoveryAt(runId: string, markedAt: string): Promise<boolean> {
+    // Компенсация: снимаем ТОЛЬКО свою отметку (last_recovery_at = markedAt).
+    // Если между mark и сбоем произошёл новый claim (last_recovery_at = NULL),
+    // условие не совпадает → чужая отметка не затрагивается.
+    const result = await this.db.prepare(
+      `UPDATE workflow_runs SET last_recovery_at = NULL
+       WHERE id = ? AND last_recovery_at = ?`
+    ).bind(runId, markedAt).run();
 
     return (result.meta?.changes ?? 0) > 0;
   }
 
   async getById(id: string): Promise<WorkflowRun | undefined> {
     const result = await this.db.prepare(
-      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at FROM workflow_runs WHERE id = ?`
+      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at, lease_token, lease_until, last_recovery_at, COALESCE(attempt, 0) as attempt, COALESCE(max_attempts, 5) as max_attempts FROM workflow_runs WHERE id = ?`
     ).bind(id).first();
 
     if (!result) return undefined;
@@ -456,6 +569,9 @@ export class D1RunStorage implements RunStorage {
       createdAt: result.created_at as string,
       startedAt: result.started_at as string | undefined,
       finishedAt: result.finished_at as string | undefined,
+      leaseToken: result.lease_token as string | undefined,
+      leaseUntil: result.lease_until as string | undefined,
+      lastRecoveryAt: (result.last_recovery_at as string | null) ?? undefined,
       attempt: result.attempt as number,
       maxAttempts: result.max_attempts as number,
       steps,
@@ -464,7 +580,7 @@ export class D1RunStorage implements RunStorage {
 
   async listByWorkflow(workflowId: string): Promise<WorkflowRun[]> {
     const result = await this.db.prepare(
-      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at FROM workflow_runs WHERE workflow_id = ? ORDER BY created_at DESC`
+      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at, lease_token, lease_until, COALESCE(attempt, 0) as attempt, COALESCE(max_attempts, 5) as max_attempts FROM workflow_runs WHERE workflow_id = ? ORDER BY created_at DESC`
     ).bind(workflowId).all();
 
     const runs: WorkflowRun[] = (result.results as Array<{
@@ -479,6 +595,9 @@ export class D1RunStorage implements RunStorage {
       created_at: string;
       started_at: string | null;
       finished_at: string | null;
+      lease_token: string | null;
+      lease_until: string | null;
+      last_recovery_at: string | null;
       attempt: number;
       max_attempts: number;
     }>).map(r => ({
@@ -495,6 +614,8 @@ export class D1RunStorage implements RunStorage {
       createdAt: r.created_at,
       startedAt: r.started_at as string | undefined,
       finishedAt: r.finished_at as string | undefined,
+      leaseToken: r.lease_token ?? undefined,
+      leaseUntil: r.lease_until ?? undefined,
       attempt: r.attempt,
       maxAttempts: r.max_attempts,
       steps: [],
@@ -511,6 +632,19 @@ export class D1RunStorage implements RunStorage {
     const existing = await this.getById(id);
     if (!existing) return undefined;
 
+    // Terminal guard (уровень приложения): у терминального run нельзя МЕНЯТЬ результат.
+    // Re-assert тех же значений допустим (replay идемпотентности).
+    const TERMINAL = new Set(['completed', 'failed', 'cancelled']);
+    if (TERMINAL.has(existing.status)) {
+      const changesTerminalState = ['status', 'output', 'error', 'finishedAt'].some((f) => {
+        const incoming = (updates as Record<string, unknown>)[f];
+        if (incoming === undefined) return false;
+        const current = (existing as unknown as Record<string, unknown>)[f];
+        return JSON.stringify(incoming) !== JSON.stringify(current);
+      });
+      if (changesTerminalState) return undefined;
+    }
+
     const updatesToApply: Record<string, unknown> = {};
     if (updates.status !== undefined) updatesToApply.status = updates.status;
     if (updates.output !== undefined) updatesToApply.output = JSON.stringify(updates.output);
@@ -526,10 +660,22 @@ export class D1RunStorage implements RunStorage {
     const statements: Array<ReturnType<typeof this.db.prepare>> = [];
 
     const keys = Object.keys(updatesToApply);
+    let guardedRunUpdate = false;
+    let runUpdateIndex = -1;
     if (keys.length > 0) {
+      runUpdateIndex = statements.length;
+      // Terminal guard на уровне SQL: если обновляем защищённые поля — только для нетерминального run.
+      const touchesGuarded = keys.some((k) => k === 'status' || k === 'output' || k === 'error' || k === 'finished_at');
+      // SQL-guard нужен только для защиты от гонки (run стал терминальным после getById).
+      // Если на чтении run уже терминальный и значения не меняются — re-assert допустим.
+      const applySqlGuard = touchesGuarded && !TERMINAL.has(existing.status);
+      if (applySqlGuard) guardedRunUpdate = true;
+      const where = applySqlGuard
+        ? `WHERE id = ? AND status NOT IN ('completed', 'failed', 'cancelled')`
+        : `WHERE id = ?`;
       statements.push(
         this.db.prepare(
-          `UPDATE workflow_runs SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ?`
+          `UPDATE workflow_runs SET ${keys.map(k => `${k} = ?`).join(', ')} ${where}`
         ).bind(...Object.values(updatesToApply), id)
       );
     }
@@ -562,8 +708,29 @@ export class D1RunStorage implements RunStorage {
     }
 
     // Выполняем все операции атомарно через batch()
+    let batchResult: any = undefined;
     if (statements.length > 0) {
-      await this.db.batch(statements);
+      batchResult = await this.db.batch(statements);
+    }
+
+    // Terminal-guard: если run стал терминальным между чтением и UPDATE
+    // (гонка), SQL-guard не дал UPDATE примениться → операция отклонена.
+    if (guardedRunUpdate && runUpdateIndex >= 0) {
+      const changes = batchResult?.results?.[runUpdateIndex]?.meta?.changes;
+      if (typeof changes === 'number') {
+        if (changes === 0) {
+          return undefined;
+        }
+      } else {
+        // Адаптер не отдаёт meta — определяем результат по фактическому чтению:
+        // если run терминальный и его статус отличается от запрошенного,
+        // обновление не применилось (гонка проиграна).
+        const current = await this.getById(id);
+        if (current && TERMINAL.has(current.status) && current.status !== updates.status) {
+          return undefined;
+        }
+        return current;
+      }
     }
 
     return this.getById(id);
