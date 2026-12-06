@@ -2512,12 +2512,18 @@ fun AIAutomationHubApp(
     }
 
     if (showConfirmation) {
-        Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = {
+                confirmationCallback?.invoke(false)
+                confirmationCallback = null
+                showConfirmation = false
+            }
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(CardBackground)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
