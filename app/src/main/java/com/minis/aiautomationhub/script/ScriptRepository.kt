@@ -310,9 +310,24 @@ class ScriptRepository internal constructor(
             )
             try {
                 if (cursor.moveToFirst()) {
+                    val existingOwnerId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_LOCK_OWNER_ID))
                     val existingExpiresAt = cursor.getLong(cursor.getColumnIndexOrThrow(COLUMN_LOCK_EXPIRES_AT))
-                    if (existingExpiresAt >= now) {
-                        // Блокировка существует и не просрочена — не можем получить.
+                    if (existingExpiresAt >= now && existingOwnerId == ownerId) {
+                        // UI уже захватил lease перед enqueue. Worker получает тот же
+                        // ownerId и должен подтвердить/продлить собственную блокировку,
+                        // а не отклонять запуск как конкурирующий.
+                        val values = ContentValues()
+                        values.put(COLUMN_LOCK_EXPIRES_AT, expiresAt)
+                        db.update(
+                            TABLE_SCRIPT_LOCKS,
+                            values,
+                            "$COLUMN_LOCK_SCRIPT_ID = ? AND $COLUMN_LOCK_OWNER_ID = ?",
+                            arrayOf(scriptId, ownerId)
+                        )
+                        db.setTransactionSuccessful()
+                        true
+                    } else if (existingExpiresAt >= now) {
+                        // Активная блокировка принадлежит другому запуску.
                         false
                     } else {
                         // Блокировка просрочена (краш процесса) — перехватываем её.
