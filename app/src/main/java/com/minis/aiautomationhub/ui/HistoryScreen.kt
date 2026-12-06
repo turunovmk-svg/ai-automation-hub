@@ -79,6 +79,7 @@ fun HistoryScreen(
         val snapshot = withContext(Dispatchers.IO) {
             val scripts = repository.listScripts()
             val records = scripts.flatMap { script -> repository.getExecutionHistory(script.id) }
+                .sortedByDescending { it.startedAt }
             scripts.associate { script -> script.id to script.name } to records
         }
         scriptNames = snapshot.first
