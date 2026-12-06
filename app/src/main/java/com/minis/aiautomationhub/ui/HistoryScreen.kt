@@ -198,19 +198,22 @@ private fun FilterChip(
     val colors = hubColors()
     val typography = hubTypography()
     androidx.compose.material3.FilterChip(
-        onClick = onClick,
         selected = selected,
+        onClick = onClick,
+        label = {
+            Text(
+                text = label,
+                style = typography.labelMedium,
+                color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
+            )
+        },
         colors = androidx.compose.material3.FilterChipDefaults.colors(
-            containerColor = if (selected) colors.primaryContainer else Color.Unspecified,
-            selectedContainerColor = colors.primaryContainer
+            containerColor = Color.Transparent,
+            selectedContainerColor = colors.primaryContainer,
+            labelColor = colors.onSurfaceVariant,
+            selectedLabelColor = colors.onPrimaryContainer
         )
-    ) {
-        Text(
-            text = label,
-            style = typography.labelMedium,
-            color = if (selected) colors.primaryContainer else colors.onSurfaceVariant
-        )
-    }
+    )
 }
 
 @Composable
@@ -244,7 +247,7 @@ private fun HistoryItem(
         },
         headlineContent = {
             Text(
-                text = record.scriptName,
+                text = "Сценарий ${record.scriptId}",
                 style = typography.bodyMedium,
                 color = colors.onSurface,
                 maxLines = 1
@@ -255,7 +258,7 @@ private fun HistoryItem(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "${record.startedAt} · ${record.durationMs} мс",
+                    text = "${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(record.startedAt))} · ${((record.finishedAt - record.startedAt).coerceAtLeast(0L))} мс",
                     style = typography.bodySmall,
                     color = colors.onSurfaceVariant
                 )
@@ -301,6 +304,7 @@ private fun EmptyState(
     color: Color
 ) {
     val typography = hubTypography()
+    val colors = hubColors()
     Surface(
         color = colors.surfaceVariant,
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -311,7 +315,7 @@ private fun EmptyState(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
-                imageVector = icon(Icons.Default),
+                imageVector = icon,
                 contentDescription = null,
                 tint = color,
                 modifier = Modifier.size(48.dp)
