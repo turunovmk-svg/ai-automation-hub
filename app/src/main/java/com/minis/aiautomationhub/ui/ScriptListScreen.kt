@@ -462,16 +462,28 @@ fun AIAutomationHubApp(
         aiPrefs.edit().putString("providerMode", aiProviderMode).apply()
         aiGenerationJob = coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val existingIds = scripts.map { it.id }.toSet()
-            val result = if (aiProviderMode == "local") {
-                com.minis.aiautomationhub.ai.LocalLlamaWorkflowProvider(context)
-                    .generate(aiDescription, existingIds)
-            } else {
-                com.minis.aiautomationhub.ai.HttpAiProvider(
-                    baseUrl = aiEndpoint.trim(),
-                    model = aiModel.trim(),
-                    apiKeySecretName = aiSecretName.trim(),
-                    secretStore = secretStore
-                ).generate(aiDescription, existingIds)
+            val result = try {
+                if (aiProviderMode == "local") {
+                    com.minis.aiautomationhub.ai.LocalLlamaWorkflowProvider(context)
+                        .generate(aiDescription, existingIds)
+                } else {
+                    com.minis.aiautomationhub.ai.HttpAiProvider(
+                        baseUrl = aiEndpoint.trim(),
+                        model = aiModel.trim(),
+                        apiKeySecretName = aiSecretName.trim(),
+                        secretStore = secretStore
+                    ).generate(aiDescription, existingIds)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                com.minis.aiautomationhub.ai.AiResult.Error(
+                    e.message ?: "Не удалось выполнить генерацию сценария."
+                )
+            } catch (e: LinkageError) {
+                com.minis.aiautomationhub.ai.AiResult.Error(
+                    "Движок локальной модели недоступен: ${e.message ?: "ошибка загрузки библиотеки"}"
+                )
             }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 aiBusy = false
