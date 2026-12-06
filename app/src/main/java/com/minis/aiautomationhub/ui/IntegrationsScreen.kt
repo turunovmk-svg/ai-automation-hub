@@ -1,5 +1,17 @@
 package com.minis.aiautomationhub.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+
+import androidx.compose.runtime.setValue
+
+import androidx.compose.material.icons.filled.*
+
+import androidx.compose.ui.text.font.FontWeight
+
+import androidx.compose.ui.graphics.vector.ImageVector
+
+import androidx.compose.foundation.layout.*
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -117,7 +129,7 @@ fun IntegrationsScreen(
                         text = "Безопасность",
                         style = typography.labelLarge.copy(
                             color = colors.onWarning,
-                            fontWeight = androidx.compose.ui.text.FontWeight.Bold
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
                         )
                     )
                 }
@@ -140,7 +152,7 @@ private data class Integration(
     val name: String,
     val subtitle: String,
     val status: IntegrationStatus,
-    val icon: androidx.compose.material.icons.Icons.Default.() -> androidx.compose.ui.graphics.ImageVector,
+    val icon: ImageVector,
     val error: String? = null,
     val requiresAuth: Boolean = true
 )
@@ -261,7 +273,7 @@ private fun IntegrationItem(
                             IntegrationStatus.Error -> colors.error
                             IntegrationStatus.Disconnected -> colors.onSurfaceVariant
                         },
-                        fontWeight = androidx.compose.ui.text.FontWeight.Bold
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
                     )
                 )
                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(8.dp))
