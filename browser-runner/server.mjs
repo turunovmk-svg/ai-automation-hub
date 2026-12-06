@@ -78,6 +78,7 @@ async function getSession(id, create = false) {
   let session = sessions.get(id);
   if (session && Date.now() - session.lastUsed > SESSION_TTL_MS) {
     await session.context.close().catch(() => {});
+    await session.browser.close().catch(() => {});
     sessions.delete(id);
     session = undefined;
   }
