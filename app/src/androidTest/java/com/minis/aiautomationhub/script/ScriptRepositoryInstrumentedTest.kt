@@ -96,7 +96,8 @@ class ScriptRepositoryInstrumentedTest {
                 finishedAt = 2000L,
                 status = ScriptStatus.COMPLETED,
                 stepsCompleted = 2,
-                errorMessage = null
+                errorMessage = null,
+                executionLog = listOf("Запуск", "set-variable: a = 1", "Завершено")
             )
         )
         assertTrue(saved)
@@ -107,6 +108,7 @@ class ScriptRepositoryInstrumentedTest {
         assertEquals(1000L, history[0].startedAt)
         assertEquals(2000L, history[0].finishedAt)
         assertNull(history[0].errorMessage)
+        assertEquals(listOf("Запуск", "set-variable: a = 1", "Завершено"), history[0].executionLog)
     }
 
     @Test
