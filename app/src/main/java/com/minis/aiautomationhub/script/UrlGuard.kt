@@ -136,10 +136,20 @@ object UrlGuard {
                     val v4 = ByteArray(4) { bytes[12 + it] }
                     return isBlockedIpv4(v4)
                 }
-                // Unique local (fc00::/7) и link-local (fe80::/10) уже покрыты
-                // isLinkLocalAddress, но unique local проверяем явно.
+                // Unique local (fc00::/7).
                 if ((bytes[0].toInt() and 0xFE) == 0xFC) return true
-                // Неуказанный адрес :: 
+                // Documentation prefix 2001:db8::/32 must never be a public target.
+                if (bytes[0] == 0x20.toByte() && bytes[1] == 0x01.toByte() &&
+                    bytes[2] == 0x0D.toByte() && bytes[3] == 0xB8.toByte()
+                ) return true
+                // IPv4-compatible IPv6 literals (::a.b.c.d), except the unspecified
+                // and loopback forms handled above, must inherit the IPv4 policy.
+                val firstTwelveZero = (0 until 12).all { bytes[it].toInt() == 0 }
+                if (firstTwelveZero) {
+                    val v4 = ByteArray(4) { bytes[12 + it] }
+                    return isBlockedIpv4(v4)
+                }
+                // Unspecified address ::.
                 var allZero = true
                 for (b in bytes) if (b.toInt() != 0) { allZero = false; break }
                 if (allZero) return true
@@ -162,7 +172,10 @@ object UrlGuard {
         // 100.64.0.0/10 — carrier-grade NAT
         if (first == 100 && second in 64..127) return true
         // 192.0.0.0/24 — IETF protocol assignments
-        if (first == 192 && second == 0 && v[2] == 0) return true
+        // 192.0.2.0/24 — documentation (TEST-NET-1)
+        if (first == 192 && second == 0 && (v[2] == 0 || v[2] == 2)) return true
+        // 192.88.99.0/24 — deprecated 6to4 relay anycast
+        if (first == 192 && second == 88 && v[2] == 99) return true
         // 198.18.0.0/15 — benchmarking
         if (first == 198 && (second == 18 || second == 19)) return true
         // 198.51.100.0/24, 203.0.113.0/24 — documentation
