@@ -114,12 +114,14 @@ class WebViewBrowserSession(private val appContext: Context) : BrowserSession {
     override fun eval(js: String, timeoutMs: Long): String? {
         if (destroyed) return null
         return try {
-            call(timeoutMs) {
-                val wv = webView ?: return@call null
-                val latch = CountDownLatch(1)
-                val result = arrayOfNulls<String>(1)
+            val result = arrayOfNulls<String>(1)
+            val resultLatch = CountDownLatch(1)
+            // Schedule JavaScript evaluation on the WebView Looper, but wait
+            // for its callback on the caller thread. Waiting inside call()
+            // would block the Looper that must deliver this callback.
+            val scheduled = call(5_000) {
+                val wv = webView ?: return@call false
                 wv.evaluateJavascript(js) { value ->
-                    // evaluateJavascript возвращает JSON-quoted строку или "null"
                     var v = value
                     if (v != null && v.startsWith("\"") && v.endsWith("\"")) {
                         v = v.substring(1, v.length - 1)
@@ -127,11 +129,13 @@ class WebViewBrowserSession(private val appContext: Context) : BrowserSession {
                     }
                     if (v == "null") v = null
                     result[0] = v
-                    latch.countDown()
+                    resultLatch.countDown()
                 }
-                latch.await(timeoutMs, TimeUnit.MILLISECONDS)
-                result[0]
-            }
+                true
+            } ?: false
+            if (!scheduled) return null
+            if (!resultLatch.await(timeoutMs, TimeUnit.MILLISECONDS)) return null
+            result[0]
         } catch (e: Exception) {
             null
         }
