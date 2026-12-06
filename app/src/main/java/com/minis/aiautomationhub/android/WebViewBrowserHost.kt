@@ -4,7 +4,10 @@ import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
 import android.webkit.WebView
+import android.webkit.WebResourceResponse
 import android.webkit.WebViewClient
+import java.io.ByteArrayInputStream
+import java.net.InetAddress
 import com.minis.aiautomationhub.script.BrowserHost
 import com.minis.aiautomationhub.script.BrowserSession
 import com.minis.aiautomationhub.script.HostResult
@@ -63,6 +66,8 @@ class WebViewBrowserSession(private val appContext: Context) : BrowserSession {
 
     override fun open(url: String, timeoutMs: Long): HostResult {
         if (destroyed) return HostResult(false, "Browser session already closed")
+        val initialCheck = checkNetworkTarget(url)
+        if (initialCheck != null) return HostResult(false, initialCheck)
         val loadLatch = CountDownLatch(1)
         val loadError = AtomicReference<String?>(null)
         return try {
@@ -80,13 +85,24 @@ class WebViewBrowserSession(private val appContext: Context) : BrowserSession {
                         request: android.webkit.WebResourceRequest?
                     ): Boolean {
                         val target = request?.url?.toString() ?: return true
-                        val check = UrlGuard.checkSyntax(target)
-                        if (!check.valid) {
-                            loadError.set(check.error ?: "Navigation blocked by URL policy")
+                        val error = checkNetworkTarget(target)
+                        if (error != null) {
+                            loadError.set(error)
                             loadLatch.countDown()
                             return true
                         }
                         return false
+                    }
+
+                    // Apply the same URL and resolved-address policy to subresources
+                    // (scripts, images, frames, XHR/fetch where WebView interception applies),
+                    // not only top-level navigations.
+                    override fun shouldInterceptRequest(
+                        view: WebView?,
+                        request: android.webkit.WebResourceRequest?
+                    ): WebResourceResponse? {
+                        val target = request?.url?.toString() ?: return blockedResponse()
+                        return if (checkNetworkTarget(target) != null) blockedResponse() else null
                     }
 
                     override fun onPageFinished(view: WebView?, url: String?) {
@@ -125,6 +141,33 @@ class WebViewBrowserSession(private val appContext: Context) : BrowserSession {
             HostResult(false, "Browser open failed: ${e.message}")
         }
     }
+
+    /**
+     * Defense-in-depth check for every URL WebView is about to load. Unlike HttpEngine,
+     * WebView does not expose a supported per-request DNS pinning hook, so this reduces
+     * SSRF exposure but cannot fully eliminate DNS-rebinding TOCTOU risk.
+     */
+    private fun checkNetworkTarget(url: String): String? {
+        val syntax = UrlGuard.checkSyntax(url)
+        if (!syntax.valid) return syntax.error ?: "Navigation blocked by URL policy"
+        val host = syntax.host ?: return "URL host is missing"
+        val addresses = try {
+            InetAddress.getAllByName(host).toList()
+        } catch (_: Exception) {
+            return "Browser target host could not be resolved"
+        }
+        return UrlGuard.checkResolvedAddresses(host, addresses)
+    }
+
+    private fun blockedResponse(): WebResourceResponse =
+        WebResourceResponse(
+            "text/plain",
+            "UTF-8",
+            403,
+            "Blocked by URL policy",
+            mapOf("Cache-Control" to "no-store"),
+            ByteArrayInputStream("Blocked by URL policy".toByteArray(Charsets.UTF_8))
+        )
 
     override fun eval(js: String, timeoutMs: Long): String? {
         if (destroyed) return null
