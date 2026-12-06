@@ -37,6 +37,10 @@ class AndroidScriptHost(
     private val notificationId = AtomicInteger(1000)
 
     override fun postNotification(title: String, message: String): HostResult {
+        val settings = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+        if (!settings.getBoolean("notifications_enabled", true)) {
+            return HostResult(true, "Notification skipped: notifications are disabled in Settings")
+        }
         return try {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
