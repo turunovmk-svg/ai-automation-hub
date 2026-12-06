@@ -79,14 +79,20 @@ class HttpEngine(
                 val builder = Request.Builder().url(currentUrl)
                 request.headers.forEach { (key, value) -> builder.header(key, value) }
                 val method = request.method.uppercase()
-                val hasContentType = request.headers.keys.any { it.equals("Content-Type", ignoreCase = true) }
-                val contentType = request.headers.entries.firstOrNull {
+                // Preserve the exact caller-supplied Content-Type header. OkHttp's
+                // RequestBody media type is also set, but should not silently change
+                // the wire-level header expected by API contracts.
+                val contentTypeHeader = request.headers.entries.firstOrNull {
                     it.key.equals("Content-Type", ignoreCase = true)
-                }?.value?.toMediaTypeOrNullSafe()
+                }?.value ?: "application/json"
+                val contentType = contentTypeHeader.toMediaTypeOrNullSafe()
                     ?: "application/json".toMediaType()
                 val body = request.body?.toRequestBody(contentType)
                     ?: if (method in METHODS_REQUIRING_BODY) ByteArray(0).toRequestBody(contentType) else null
-                val response = client.newCall(builder.method(method, body).build()).execute()
+                val builtRequest = builder.method(method, body)
+                    .header("Content-Type", contentTypeHeader)
+                    .build()
+                val response = client.newCall(builtRequest).execute()
                 val code = response.code
                 val location = response.header("Location")
                 val responseBody = try {
