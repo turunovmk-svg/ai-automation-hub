@@ -8,8 +8,8 @@ interface __BaseEnv_Env {
   API_TOKEN?: string // wrangler secret (не в [vars])
   BROWSER_RUNNER_URL?: string
   BROWSER_RUNNER_TOKEN?: string
-  ENVIRONMENT: 'development'
-  LOG_LEVEL: 'info'
+  ENVIRONMENT: string
+  LOG_LEVEL: string
   TEST_WORKFLOW: Workflow<
     Parameters<import('./src/index').TestWorkflow['run']>[0]['payload']
   >
