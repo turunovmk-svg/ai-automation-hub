@@ -53,27 +53,29 @@ class AccountClient(context: Context) {
         if (token.isBlank()) throw AccountApiException("Сервер не вернул токен сессии.")
         val user = AccountUser(userJson.optString("id"), userJson.optString("email"), userJson.optString("createdAt"))
         val session = AccountSession(token, user, response.optString("expiresAt"))
-        saveSession(session)
+        saveSession(session, baseUrl)
         return session
     }
 
     fun currentUser(baseUrl: String): AccountUser {
-        val token = loadToken() ?: throw AccountApiException("Выполните вход.")
-        val data = request(baseUrl, "/auth/me", null, token)
+        val token = tokenFor(baseUrl) ?: throw AccountApiException("Выполните вход на этом сервере.")
+        val data = request(baseUrl, "/auth/me", null, tokenFor(baseUrl))
         val user = data.optJSONObject("user") ?: throw AccountApiException("Сервер вернул некорректный ответ.")
         return AccountUser(user.optString("id"), user.optString("email"), user.optString("createdAt"))
     }
 
     fun logout(baseUrl: String) {
-        val token = loadToken()
+        val token = tokenFor(baseUrl)
         try {
             if (token != null) request(baseUrl, "/auth/logout", null, token)
         } finally {
-            prefs.edit().remove("session_iv").remove("session_ciphertext").apply()
+            clearSession()
         }
     }
 
     fun isSignedInLocally(): Boolean = loadToken() != null
+
+    fun canUseSession(baseUrl: String): Boolean = tokenFor(baseUrl) != null
 
     private fun request(baseUrl: String, path: String, body: JSONObject?, token: String?): JSONObject {
         val normalized = baseUrl.trim().trimEnd('/')
@@ -86,7 +88,13 @@ class AccountClient(context: Context) {
         }
         val builder = Request.Builder().url(normalized + path).header("Accept", "application/json")
         if (token != null) builder.header("Authorization", "Bearer $token")
-        if (body != null) builder.post(body.toString().toRequestBody(jsonMediaType))\n        else if (path == "/auth/logout") builder.post(ByteArray(0).toRequestBody(jsonMediaType))\n        else builder.get()
+        if (body != null) {
+            builder.post(body.toString().toRequestBody(jsonMediaType))
+        } else if (path == "/auth/logout") {
+            builder.post(ByteArray(0).toRequestBody(jsonMediaType))
+        } else {
+            builder.get()
+        }
         val response = try { http.newCall(builder.build()).execute() } catch (_: Exception) {
             throw AccountApiException("Не удалось связаться с сервером. Проверьте адрес и подключение.")
         }
@@ -103,7 +111,7 @@ class AccountClient(context: Context) {
         }
     }
 
-    private fun saveSession(session: AccountSession) {
+    private fun saveSession(session: AccountSession, baseUrl: String) {
         val ivAndCipher = encrypt(session.token.toByteArray(Charsets.UTF_8))
         val ivSize = 12
         val iv = ivAndCipher.copyOfRange(0, ivSize)
@@ -113,7 +121,29 @@ class AccountClient(context: Context) {
             .putString("session_ciphertext", Base64.encodeToString(cipherText, Base64.NO_WRAP))
             .putString("user_email", session.user.email)
             .putString("session_expires_at", session.expiresAt)
+            .putString("session_origin", originKey(baseUrl))
             .apply()
+    }
+
+    private fun tokenFor(baseUrl: String): String? {
+        val requestedOrigin = try { originKey(baseUrl) } catch (_: Exception) { return null }
+        if (prefs.getString("session_origin", null) != requestedOrigin) return null
+        return loadToken()
+    }
+
+    private fun originKey(baseUrl: String): String {
+        val uri = java.net.URI(baseUrl.trim().trimEnd('/'))
+        if (!uri.scheme.equals("https", true) || uri.host.isNullOrBlank() || uri.userInfo != null ||
+            uri.rawQuery != null || uri.rawFragment != null) {
+            throw AccountApiException("Для аккаунта разрешён только корректный HTTPS-адрес без логина, пароля, query и fragment.")
+        }
+        val port = if (uri.port == -1 || uri.port == 443) "" else ":${uri.port}"
+        return "https://${uri.host.lowercase()}$port"
+    }
+
+    private fun clearSession() {
+        prefs.edit().remove("session_iv").remove("session_ciphertext")
+            .remove("session_origin").remove("user_email").remove("session_expires_at").apply()
     }
 
     private fun loadToken(): String? {
