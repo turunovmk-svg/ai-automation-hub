@@ -1,0 +1,38 @@
+# App passport implementation tracker
+
+This checklist is tied to the product passport concept (dashboard, agents, browser, local AI, multitasking, privacy, integrations, settings and Android support). Statuses describe repository evidence only; unverified features must not be presented as working.
+
+## Status key
+- **Implemented (source evidence)** — implementation is present; still requires the final build/device acceptance test.
+- **Partial** — only part of the passport behavior is present.
+- **Missing** — no matching implementation was found in the current app source tree.
+- **Needs verification** — source exists but runtime behavior or full contract has not been proven.
+
+## Passport feature matrix
+
+| Passport requirement | Current evidence | Status | Remaining work |
+|---|---|---|---|
+| Main dashboard and quick access | `HomeScreen.kt`, workflow counts/history/schedule summary | Partial | Audit all cards/actions and empty/error states; add agents and browser entry points. |
+| AI Agents: All / Active / My, Web Agent, Analyst, Assistant, Developer, New Agent | No dedicated agent screen/model in app UI tree | Missing | Add persistent agent profiles, useful actions, safe execution binding and lifecycle. |
+| Authenticated browser, tabs and persistent sessions | `WebViewBrowserHost.kt`, `BrowserSession.kt`, browser steps | Partial | Verify cookie/session persistence, tab management, login handoff, isolation and recovery on device. |
+| Local llama.cpp offline chat | GGUF selection/diagnostics in `LocalAiScreen.kt`; local text-to-workflow provider | Partial | Add conversational chat UI/history and connect it to the loaded native inference engine. |
+| Split-screen browser + AI | No split workspace found | Missing | Implement a usable adaptive two-pane workspace, respecting Android window size and memory. |
+| Voice input | Voice recognition button added to text-to-workflow dialog in commit `e65c35c7` | Implemented in source; build pending | Test speech-recognition availability, cancellation, language fallback and permissions on device. |
+| Files/documents | Model file picker and JSON scenario transfer logic | Partial | Add user-facing scenario import/export flow and document context for AI; validate size/type/errors. |
+| GitHub integration | No GitHub client/screen found in app source | Missing | Add secure token handling, repository/issue/PR actions and explicit confirmation for writes. |
+| Scheduled automation | Scheduler repository and WorkManager scheduling code | Implemented in source; runtime pending | Verify reboot, rescheduling, duplicate prevention, battery restrictions and run history on device. |
+| Privacy and secret protection | Android Keystore secret stores, explicit remote-AI consent, URL guard | Partial | Audit all integration paths, redact logs, isolate browser sessions and document permissions. |
+| Settings: model, language, theme, About/version | Local model screen, Russian UI, theme modes added, installed version displayed | Partial | Add language preference only with real resource localization; complete model/runtime settings and About details. |
+| Android 7+ compatibility | Gradle app minSdk is 26 | Missing relative to passport | Evaluate dependencies/native ABI before lowering minSdk; do not claim Android 7 support yet. |
+| Offline mode | Local engine and deterministic workflow engine | Partial | Ensure core actions work offline and clearly label steps requiring network. |
+| Battery efficiency | WorkManager and background execution guards | Partial | Profile model memory/thermal load and background scheduling on the target phone. |
+| Core deterministic workflows | Typed steps, validation, graph editor, templates, history, transfer, checkpoints | Implemented in source; end-to-end pending | Expand acceptance tests for retries, failure paths, import/export and recovery. |
+| Telegram/X/TikTok and other social integrations | Integration screen contains several credential checks; X OAuth client exists | Partial | Verify each API contract, refresh flows, publishing scopes, rate limits and end-to-end execution. |
+| Remote browser jobs runner | `backend/` and `browser-runner/` source exists | Partial | Verify free deployment path, auth between Worker/runner, queue consumer, SSRF boundaries and end-to-end job lifecycle. |
+
+## Acceptance gate before release
+1. Re-read this matrix against the latest branch; mark a requirement complete only with source and test evidence.
+2. Compile app and tests on the free GitLab CI runner after the product changes are ready; GitHub Actions is not used.
+3. Run unit tests, Android test compilation, lint, debug APK assembly and inspect APK contents.
+4. Install only after explicit user authorization; the user will perform device acceptance testing.
+5. Record unresolved platform limitations rather than disguising them as completed features.
