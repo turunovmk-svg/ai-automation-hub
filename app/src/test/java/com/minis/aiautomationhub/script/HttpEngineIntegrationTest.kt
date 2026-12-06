@@ -202,6 +202,16 @@ class HttpEngineIntegrationTest {
     }
 
     @Test
+    fun `credentials are never sent over plain HTTP`() {
+        val result = permissiveEngine.execute(
+            spec(path = "/get", headers = mapOf("Authorization" to "Bearer test-secret"))
+        )
+        assertFalse(result.success)
+        assertEquals("Refusing to send credentials over non-HTTPS", result.errorMessage)
+        assertTrue("No request should reach the server", mock.requests.isEmpty())
+    }
+
+    @Test
     fun `default guard blocks loopback (SSRF)`() {
         // Дефолтный addressChecker (UrlGuard), но DNS подменён — чтобы не зависеть от сети.
         val defaultEngine = HttpEngine(dnsResolver = fakeDns)
