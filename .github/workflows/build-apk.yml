@@ -191,8 +191,6 @@ jobs:
             :app:lintDebug
 
       - name: Build Debug APK
-        env:
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
         run: |
           ./gradlew assembleDebug --no-daemon \
             -Dorg.gradle.filewatching.enabled=false \
