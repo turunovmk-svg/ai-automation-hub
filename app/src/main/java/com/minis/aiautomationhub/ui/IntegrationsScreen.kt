@@ -225,7 +225,7 @@ private fun IntegrationItem(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = integration.icon(Icons.Default),
+                        imageVector = integration.icon,
                         contentDescription = null,
                         tint = when (integration.status) {
                             IntegrationStatus.Connected -> colors.completedStatus
