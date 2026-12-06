@@ -269,7 +269,13 @@ class ScriptRepository internal constructor(
                 values.put(COLUMN_HISTORY_STEPS_COMPLETED, record.stepsCompleted)
                 values.put(COLUMN_HISTORY_ERROR_MESSAGE, record.errorMessage)
 
-                db.insert(TABLE_EXECUTION_HISTORY, null, values)
+                // SQLiteDatabase.insert() returns -1 on constraint/insert failure without throwing.
+                // Do not report a successful history write unless the row was actually inserted.
+                val insertedId = db.insert(TABLE_EXECUTION_HISTORY, null, values)
+                if (insertedId == -1L) {
+                    Log.e("ScriptRepository", "Execution history insert returned -1 for scriptId=${record.scriptId}")
+                    return false
+                }
                 trimHistory(db)
                 db.setTransactionSuccessful()
                 true
