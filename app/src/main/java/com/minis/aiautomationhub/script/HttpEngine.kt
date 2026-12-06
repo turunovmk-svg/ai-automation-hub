@@ -35,6 +35,8 @@ class HttpEngine(
 
     fun execute(request: HttpRequestSpec, isCancelled: () -> Boolean = { false }): HttpResult {
         var currentUrl = appendQuery(request.url, request.query)
+        val activeHeaders = request.headers.toMutableMap()
+        var previousOrigin: String? = null
         var redirects = 0
 
         while (true) {
@@ -44,6 +46,28 @@ class HttpEngine(
             if (!syntax.valid) return HttpResult(false, 0, "", syntax.error)
 
             val host = syntax.host!!
+            val parsedOrigin = try {
+                val uri = URI(currentUrl)
+                val scheme = uri.scheme?.lowercase().orEmpty()
+                val normalizedPort = if (uri.port == -1) if (scheme == "https") 443 else 80 else uri.port
+                require(scheme == "http" || scheme == "https")
+                "$scheme://${uri.host.lowercase()}:$normalizedPort"
+            } catch (_: Exception) {
+                return HttpResult(false, 0, "", "Invalid URL origin")
+            }
+            if (previousOrigin != null && previousOrigin != parsedOrigin) {
+                activeHeaders.keys.toList().filter {
+                    it.equals("Authorization", true) ||
+                    it.equals("Proxy-Authorization", true) ||
+                    it.equals("Cookie", true) ||
+                    it.equals("Cookie2", true)
+                }.forEach { activeHeaders.remove(it) }
+            }
+            if (!currentUrl.startsWith("https://", ignoreCase = true) &&
+                activeHeaders.keys.any { it.equals("Authorization", true) || it.equals("Cookie", true) || it.equals("Proxy-Authorization", true) }) {
+                return HttpResult(false, 0, "", "Refusing to send credentials over non-HTTPS")
+            }
+            previousOrigin = parsedOrigin
             val addresses = try {
                 dnsResolver(host)
             } catch (e: Exception) {
@@ -78,7 +102,7 @@ class HttpEngine(
                 client = activeClient
 
                 val builder = Request.Builder().url(currentUrl)
-                request.headers.forEach { (key, value) -> builder.header(key, value) }
+                activeHeaders.forEach { (key, value) -> builder.header(key, value) }
                 val method = request.method.uppercase()
                 // Preserve the exact caller-supplied Content-Type header. OkHttp's
                 // RequestBody media type is also set, but should not silently change
@@ -110,7 +134,15 @@ class HttpEngine(
                     if (++redirects > maxRedirects) {
                         return HttpResult(false, code, responseBody, "Too many redirects (max $maxRedirects)")
                     }
-                    currentUrl = URI(currentUrl).resolve(location).toString()
+                    val nextUrl = try { URI(currentUrl).resolve(location).toString() } catch (_: Exception) {
+                        return HttpResult(false, code, responseBody, "Invalid redirect URL")
+                    }
+                    val currentScheme = URI(currentUrl).scheme?.lowercase()
+                    val nextScheme = URI(nextUrl).scheme?.lowercase()
+                    if (currentScheme == "https" && nextScheme != "https") {
+                        return HttpResult(false, code, responseBody, "Refusing HTTPS-to-HTTP redirect")
+                    }
+                    currentUrl = nextUrl
                     continue
                 }
 
