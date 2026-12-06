@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.*
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -95,12 +96,18 @@ fun AiGenerateDialog(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Column(modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = providerMode == "local", onClick = { onProviderModeChange("local") }, enabled = !busy)
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { onProviderModeChange("local") },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected = providerMode == "local", onClick = null, enabled = !busy)
                     BasicText(text = "Локально на телефоне", style = TextStyle(fontSize = 13.sp, color = AiOnSurface))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = providerMode == "http", onClick = { onProviderModeChange("http") }, enabled = !busy)
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { onProviderModeChange("http") },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected = providerMode == "http", onClick = null, enabled = !busy)
                     BasicText(text = "Через API", style = TextStyle(fontSize = 13.sp, color = AiOnSurface))
                 }
             }
@@ -131,8 +138,11 @@ fun AiGenerateDialog(
                 BasicText(text = "Имя секрета с API-ключом (экран «Секреты»):", style = TextStyle(fontSize = 12.sp, color = AiVariant))
                 BasicTextField(value = secretName, onValueChange = onSecretNameChange, modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface), singleLine = true, enabled = !busy)
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = consent, onCheckedChange = onConsentChange, enabled = !busy)
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { onConsentChange(!consent) },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = consent, onCheckedChange = null, enabled = !busy)
                     BasicText(
                         text = "Разрешаю отправить это описание AI-провайдеру",
                         style = TextStyle(fontSize = 13.sp, color = AiOnSurface)
