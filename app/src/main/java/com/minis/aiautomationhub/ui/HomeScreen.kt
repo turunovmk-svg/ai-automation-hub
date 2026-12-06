@@ -66,9 +66,24 @@ fun HomeScreen(
     val colors = hubColors()
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
-    val scripts by remember { mutableStateOf(repository.listScripts()) }
-    val executionHistory = remember(scripts) {
-        scripts.flatMap { script -> repository.getExecutionHistory(script.id) }
+    var scripts by remember { mutableStateOf(emptyList<ScriptDefinition>()) }
+    var executionHistory by remember {
+        mutableStateOf(emptyList<ScriptRepository.ExecutionRecord>())
+    }
+    var scheduledCount by remember { mutableStateOf(0) }
+    LaunchedEffect(repository) {
+        val snapshot = withContext(Dispatchers.IO) {
+            val loadedScripts = repository.listScripts()
+            val loadedHistory = loadedScripts.flatMap { script ->
+                repository.getExecutionHistory(script.id)
+            }
+            val enabledSchedules = com.minis.aiautomationhub.script.ScriptSchedulerRepository
+                .getInstance(context).listSchedules().count { it.enabled }
+            Triple(loadedScripts, loadedHistory, enabledSchedules)
+        }
+        scripts = snapshot.first
+        executionHistory = snapshot.second
+        scheduledCount = snapshot.third
     }
     var activeBackgroundCount by remember { mutableStateOf(0) }
     LaunchedEffect(scripts) {
@@ -87,8 +102,6 @@ fun HomeScreen(
             }
         }
     }
-    val scheduledCount = com.minis.aiautomationhub.script.ScriptSchedulerRepository
-        .getInstance(context).listSchedules().count { it.enabled }
     val errorCount = executionHistory.count { it.status == ScriptStatus.FAILED }
 
     Column(
