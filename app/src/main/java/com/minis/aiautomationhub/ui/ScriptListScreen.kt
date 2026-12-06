@@ -1400,6 +1400,7 @@ fun AIAutomationHubApp(
         backgroundWorkState: WorkInfo?,
         onBack: () -> Unit,
     ) {
+        var showJson by remember(script.id) { mutableStateOf(false) }
         Column(
             modifier = Modifier.fillMaxSize()
                 .verticalScroll(rememberScrollState())
@@ -1445,19 +1446,32 @@ fun AIAutomationHubApp(
                     modifier = Modifier.padding(12.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            BasicText(text = "JSON сценария:", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(300.dp)
-                    .background(LocalHubColors.current.codeBackground)
-                    .padding(8.dp)
-                    .verticalScroll(rememberScrollState())
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                BasicText(text = ScriptJsonParser.serialize(script), style = TextStyle(fontSize = 12.sp, color = OnSurfaceVariant))
+                BasicText(
+                    text = "Исходный JSON",
+                    style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant),
+                    modifier = Modifier.weight(1f)
+                )
+                Button(onClick = { showJson = !showJson }) {
+                    Text(if (showJson) "Скрыть" else "Показать")
+                }
             }
-            Spacer(modifier = Modifier.height(24.dp))
+            if (showJson) {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(max = 260.dp)
+                        .background(LocalHubColors.current.codeBackground, RoundedCornerShape(12.dp))
+                        .padding(12.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    BasicText(text = ScriptJsonParser.serialize(script), style = TextStyle(fontSize = 12.sp, color = OnSurfaceVariant))
+                }
+            }
+            Spacer(modifier = Modifier.height(20.dp))
             BasicText(text = "Шаги сценария:", style = TextStyle(fontSize = 16.sp, color = OnSurfaceVariant))
             Column(modifier = Modifier.fillMaxWidth()) {
                 script.steps.forEachIndexed { index, step ->
