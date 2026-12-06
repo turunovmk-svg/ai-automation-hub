@@ -449,6 +449,30 @@ class ScriptRepository internal constructor(
         }
     }
 
+    /** Удаляет одну запись истории, не затрагивая сам сценарий. */
+    fun deleteExecutionHistoryEntry(historyId: Long): Boolean {
+        return try {
+            openHelper.writableDatabase.delete(
+                TABLE_EXECUTION_HISTORY,
+                "$COLUMN_HISTORY_ID = ?",
+                arrayOf(historyId.toString())
+            ) > 0
+        } catch (e: SQLiteException) {
+            Log.e("ScriptRepository", "Failed to delete execution history entry", e)
+            false
+        }
+    }
+
+    /** Очищает только историю запусков; определения сценариев сохраняются. */
+    fun clearAllExecutionHistory(): Boolean {
+        return try {
+            openHelper.writableDatabase.delete(TABLE_EXECUTION_HISTORY, null, null) >= 0
+        } catch (e: SQLiteException) {
+            Log.e("ScriptRepository", "Failed to clear execution history", e)
+            false
+        }
+    }
+
     /**
      * Возвращает последнюю запись выполнения для сценария.
      */
