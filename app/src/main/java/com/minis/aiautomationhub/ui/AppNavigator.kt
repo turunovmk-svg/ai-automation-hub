@@ -47,13 +47,12 @@ import androidx.compose.ui.unit.dp
 fun AIAutomationHubApp(activity: ComponentActivity) {
     val context: Context = activity.applicationContext
     val themeMode = rememberThemeMode()
-    val colors = hubColors()
-
     var selectedRoute by remember { mutableStateOf(HubScreenRoute.Home) }
 
     HubTheme(
         themeMode = themeMode,
     ) {
+        val colors = hubColors()
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = colors.background,
