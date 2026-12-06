@@ -1675,15 +1675,29 @@ fun AIAutomationHubApp(
                 BasicText(text = "Интервал (минуты, минимум 15):", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
                 BasicTextField(
                     value = intervalText,
-                    onValueChange = { intervalText = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    onValueChange = { intervalText = it.filter(Char::isDigit).take(7) },
+                    modifier = Modifier.fillMaxWidth()
+                        .background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    textStyle = TextStyle(fontSize = 16.sp, color = OnSurface),
+                    singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                    )
                 )
             } else {
                 BasicText(text = "Время (ЧЧ:ММ):", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
                 BasicTextField(
                     value = triggerTimeText,
-                    onValueChange = { triggerTimeText = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    onValueChange = { triggerTimeText = it.take(5) },
+                    modifier = Modifier.fillMaxWidth()
+                        .background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    textStyle = TextStyle(fontSize = 16.sp, color = OnSurface),
+                    singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Ascii
+                    )
                 )
             }
             var enabledCheckbox by remember { mutableStateOf(schedule.enabled) }
@@ -1821,27 +1835,31 @@ fun AIAutomationHubApp(
                                 Spacer(modifier = Modifier.width(16.dp))
                                 Text(text = "ID: ${schedule.id}", style = TextStyle(fontSize = 12.sp, color = OnSurfaceVariant))
                             }
-                            Row(modifier = Modifier.fillMaxWidth()) {
-                                Button(onClick = {
-                                    scheduleToEdit = schedule
-                                    showScheduleEditor = true
-                                }) {
-                                    Text(text = "Редактировать")
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Button(onClick = {
-                                    setScheduleEnabled(schedule.id, !schedule.enabled, scheduleRepository, schedules, workManager, MIN_INTERVAL_MS, repository)
-                                }) {
-                                    Text(text = if (schedule.enabled) "Отключить" else "Включить")
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Button(onClick = {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        scheduleToEdit = schedule
+                                        showScheduleEditor = true
+                                    }
+                                ) { Text(text = "Изменить", maxLines = 1) }
+                                Button(
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        setScheduleEnabled(schedule.id, !schedule.enabled, scheduleRepository, schedules, workManager, MIN_INTERVAL_MS, repository)
+                                    }
+                                ) { Text(text = if (schedule.enabled) "Отключить" else "Включить", maxLines = 1) }
+                            }
+                            Button(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
                                     scheduleToDelete = schedule
                                     showScheduleDeleteConfirmation = true
-                                }) {
-                                    Text(text = "Удалить")
                                 }
-                            }
+                            ) { Text(text = "Удалить расписание") }
                             Spacer(modifier = Modifier.height(8.dp))
                             Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(LocalHubColors.current.divider))
                         }
@@ -1873,16 +1891,24 @@ fun AIAutomationHubApp(
                                     BasicText(text = "● Отключён", style = TextStyle(fontSize = 12.sp, color = LocalHubColors.current.onSurfaceVariant))
                                 }
                             }
-                            Row(modifier = Modifier.fillMaxWidth()) {
-                                Button(onClick = {
-                                    repository.setEventTriggerEnabled(trigger.id, !trigger.enabled)
-                                    refreshEventTriggers()
-                                }) { Text(text = if (trigger.enabled) "Отключить" else "Включить") }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Button(onClick = {
-                                    repository.deleteEventTrigger(trigger.id)
-                                    refreshEventTriggers()
-                                }) { Text(text = "Удалить") }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        repository.setEventTriggerEnabled(trigger.id, !trigger.enabled)
+                                        refreshEventTriggers()
+                                    }
+                                ) { Text(text = if (trigger.enabled) "Отключить" else "Включить", maxLines = 1) }
+                                Button(
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        repository.deleteEventTrigger(trigger.id)
+                                        refreshEventTriggers()
+                                    }
+                                ) { Text(text = "Удалить", maxLines = 1) }
                             }
                         }
                     }
