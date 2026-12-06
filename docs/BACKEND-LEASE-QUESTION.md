@@ -1,4 +1,10 @@
-# Backend: вопрос по контракту lease API (PRODUCT-COMPLETION-103, п. 7)
+# Backend: контракт lease API — РЕШЕНО (PRODUCT-COMPLETION-104, Этап A)
+
+Решение принято по доказательствам: **абсолютный контракт** `claimRun(runId, leaseToken, now, leaseUntil)`.
+
+Доказательства: обе реализации (InMemory, D1) и doc-комментарий интерфейса уже использовали абсолютное время; 47 вызовов в lease-тестах против 12 вызовов ttlMs; единственный production-вызов (executor) переведён на now+leaseUntil от leaseTtlMs.
+
+Изменения: интерфейс RunStorage, вызов в executor.ts, 16 вызовов в тестах (3-arg → 4-arg), плюс исправления по пути: tsc 22→0 (API_TOKEN в Env, idempotencyStoreSet/workflowExecutionsSet, дубли в engine.ts, модуль queue-message.ts создан, finishedAt=now вместо Date.now(), D1 create учитывает attempt/maxAttempts), тестовый адаптер (exec, alias, динамические миграции, seed wf-1/wf_1), миграция 007 (last_recovery_at).```
 
 ## Факты (найдено в коде и тестах)
 

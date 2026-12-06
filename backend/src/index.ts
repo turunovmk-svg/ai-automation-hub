@@ -36,6 +36,17 @@ import {
   readJsonBody,
   isJsonContentType,
 } from './workflow/api-types.js'
+import {
+  AccountError,
+  D1AccountStorage,
+  InMemoryAccountStorage,
+  extractBearer,
+  loginUser,
+  registerUser,
+  requireSession,
+  type AccountStorage,
+  type SyncRecord,
+} from './workflow/accounts.js'
 
 // In-memory idempotency store (local dev only; production uses D1/KV)
 const idempotencyStore = new Map<string, { workflowId: string; status: string }>()
@@ -50,6 +61,8 @@ const workflowExecutionsSet = (key: string, value: any) => workflowExecutions.se
 export interface Storages {
   workflowStorage: WorkflowStorage
   runStorage: RunStorage
+  /** Аккаунты, сессии и синхронизируемые сценарии (P0.3). */
+  accountStorage: AccountStorage
 }
 
 // Единое in-memory состояние для локального/тестового режима (env без DB).
@@ -58,6 +71,7 @@ export interface Storages {
 const memoryStorages: Storages = {
   workflowStorage: new InMemoryWorkflowStorage(),
   runStorage: new InMemoryRunStorage(),
+  accountStorage: new InMemoryAccountStorage(),
 }
 
 // Выбор хранилищ определяется env каждого запроса (без кэширования по первому env):
@@ -70,6 +84,7 @@ function resolveStorages(env: Env): Storages {
     return {
       workflowStorage: new D1WorkflowStorage(db),
       runStorage: new D1RunStorage(db),
+      accountStorage: new D1AccountStorage(db),
     }
   }
   return memoryStorages
@@ -600,6 +615,19 @@ function isPublicRoute(path: string, method: string): boolean {
   return path === '/health' && method === 'GET'
 }
 
+/**
+ * Маршруты аккаунтов и синхронизации используют СОБСТВЕННУЮ авторизацию
+ * (сессионный токен пользователя), а не сервисный API_TOKEN: клиент
+ * хранит токен сессии, выданный при входе. Поэтому они исключены из
+ * централизованной проверки API_TOKEN и защищаются внутри обработчиков.
+ */
+function isAccountRoute(path: string, method: string): boolean {
+  if (method === 'POST' && (path === '/auth/register' || path === '/auth/login' || path === '/auth/logout')) return true
+  if (method === 'GET' && (path === '/auth/me' || path === '/sync/pull')) return true
+  if (method === 'POST' && path === '/sync/push') return true
+  return false
+}
+
 /** Constant-time сравнение двух строк через SHA-256 дайджесты. */
 async function safeTokenEquals(a: string, b: string): Promise<boolean> {
   try {
@@ -628,6 +656,8 @@ async function safeTokenEquals(a: string, b: string): Promise<boolean> {
 async function checkApiAuth(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url)
   if (isPublicRoute(url.pathname, request.method)) return null
+  // Аккаунтные маршруты имеют собственную сессионную авторизацию.
+  if (isAccountRoute(url.pathname, request.method)) return null
 
   const configured = env.API_TOKEN
   const devMode = (env.ENVIRONMENT ?? 'development') === 'development'
@@ -651,6 +681,142 @@ async function checkApiAuth(request: Request, env: Env): Promise<Response | null
   return null
 }
 
+// --- Аккаунты и синхронизация (P0.3) ---
+
+/** Единый маппинг ошибок аккаунтного слоя в API-ответ. */
+function accountErrorResponse(e: unknown): Response {
+  if (e instanceof AccountError) {
+    return errorResponse(e.code, e.message, e.status, false)
+  }
+  return errorResponse('INTERNAL_ERROR', 'Внутренняя ошибка', 500, true)
+}
+
+/** Разбор JSON-тела с проверкой content-type и лимита размера. */
+async function readJsonStrict(request: Request): Promise<unknown | Response> {
+  if (!isJsonContentType(request)) {
+    return errorResponse('INVALID_CONTENT_TYPE', 'Content-Type must be application/json', 415, false)
+  }
+  const parsed = await readJsonBody(request)
+  if ('error' in parsed) return parsed.error
+  return parsed.data
+}
+
+async function handleAuthRegister(request: Request, storages: Storages): Promise<Response> {
+  try {
+    const body = (await readJsonStrict(request)) as { email?: string; password?: string } | Response
+    if (body instanceof Response) return body
+    const user = await registerUser(
+      storages.accountStorage,
+      String(body?.email ?? ''),
+      String(body?.password ?? '')
+    )
+    return successResponse({ user }, 201)
+  } catch (e) {
+    return accountErrorResponse(e)
+  }
+}
+
+async function handleAuthLogin(request: Request, storages: Storages): Promise<Response> {
+  try {
+    const body = (await readJsonStrict(request)) as { email?: string; password?: string } | Response
+    if (body instanceof Response) return body
+    const session = await loginUser(
+      storages.accountStorage,
+      String(body?.email ?? ''),
+      String(body?.password ?? '')
+    )
+    return successResponse({
+      token: session.token,
+      expiresAt: session.expiresAt,
+      user: session.user,
+    })
+  } catch (e) {
+    return accountErrorResponse(e)
+  }
+}
+
+async function handleAuthMe(request: Request, storages: Storages): Promise<Response> {
+  try {
+    const token = extractBearer(request.headers.get('authorization'))
+    const user = await requireSession(storages.accountStorage, token)
+    return successResponse({ user })
+  } catch (e) {
+    return accountErrorResponse(e)
+  }
+}
+
+async function handleAuthLogout(request: Request, storages: Storages): Promise<Response> {
+  try {
+    const token = extractBearer(request.headers.get('authorization'))
+    await requireSession(storages.accountStorage, token)
+    if (token) await storages.accountStorage.deleteSession(token)
+    return successResponse({ ok: true })
+  } catch (e) {
+    return accountErrorResponse(e)
+  }
+}
+
+/** Валидация одной входящей записи синхронизации. */
+function parseSyncRecord(raw: unknown): SyncRecord {
+  const r = raw as Record<string, unknown>
+  const recordDeleted = r?.deleted === true || r?.deleted === 1
+  const scenarioId = String(r?.scenarioId ?? '').trim()
+  if (!scenarioId) throw new AccountError('VALIDATION_ERROR', 'scenarioId обязателен', 400)
+  const payload = String(r?.payload ?? '')
+  if (!recordDeleted && (!payload || payload.length > 256 * 1024)) {
+    throw new AccountError('VALIDATION_ERROR', 'payload отсутствует или слишком велик', 400)
+  }
+  const updatedAt = String(r?.updatedAt ?? '')
+  if (!updatedAt || Number.isNaN(new Date(updatedAt).getTime())) {
+    throw new AccountError('VALIDATION_ERROR', 'updatedAt должен быть корректной ISO-датой', 400)
+  }
+  const versionRaw = Number(r?.version ?? 1)
+  const version = Number.isFinite(versionRaw) && versionRaw > 0 ? Math.floor(versionRaw) : 1
+  return {
+    scenarioId,
+    name: String(r?.name ?? scenarioId).slice(0, 200),
+    payload,
+    version,
+    updatedAt: new Date(updatedAt).toISOString(),
+    deleted: r?.deleted === true || r?.deleted === 1,
+  }
+}
+
+async function handleSyncPush(request: Request, storages: Storages): Promise<Response> {
+  try {
+    const token = extractBearer(request.headers.get('authorization'))
+    const user = await requireSession(storages.accountStorage, token)
+    const body = (await readJsonStrict(request)) as { records?: unknown[] } | Response
+    if (body instanceof Response) return body
+    const rawRecords = Array.isArray(body?.records) ? body.records : []
+    if (rawRecords.length > 500) {
+      throw new AccountError('VALIDATION_ERROR', 'Не более 500 записей за один push', 400)
+    }
+    const accepted: string[] = []
+    const rejected: string[] = []
+    for (const raw of rawRecords) {
+      const record = parseSyncRecord(raw)
+      const ok = await storages.accountStorage.upsertSyncRecord(user.id, record)
+      if (ok) accepted.push(record.scenarioId)
+      else rejected.push(record.scenarioId)
+    }
+    return successResponse({ accepted, rejected, serverTime: new Date().toISOString() })
+  } catch (e) {
+    return accountErrorResponse(e)
+  }
+}
+
+async function handleSyncPull(request: Request, storages: Storages): Promise<Response> {
+  try {
+    const token = extractBearer(request.headers.get('authorization'))
+    const user = await requireSession(storages.accountStorage, token)
+    const records = await storages.accountStorage.listSyncRecords(user.id)
+    return successResponse({ records, serverTime: new Date().toISOString() })
+  } catch (e) {
+    return accountErrorResponse(e)
+  }
+}
+
 async function handleRequest(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
     const path = url.pathname
@@ -671,6 +837,26 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         version: '1.0.0-prototype',
       }
       return Response.json(health)
+    }
+
+    // --- Аккаунты и синхронизация (P0.3) ---
+    if (path === '/auth/register' && method === 'POST') {
+      return handleAuthRegister(request, storages)
+    }
+    if (path === '/auth/login' && method === 'POST') {
+      return handleAuthLogin(request, storages)
+    }
+    if (path === '/auth/me' && method === 'GET') {
+      return handleAuthMe(request, storages)
+    }
+    if (path === '/auth/logout' && method === 'POST') {
+      return handleAuthLogout(request, storages)
+    }
+    if (path === '/sync/push' && method === 'POST') {
+      return handleSyncPush(request, storages)
+    }
+    if (path === '/sync/pull' && method === 'GET') {
+      return handleSyncPull(request, storages)
     }
 
     // Workflows collection: GET /workflows, POST /workflows
