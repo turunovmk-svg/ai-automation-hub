@@ -1314,12 +1314,12 @@ fun AIAutomationHubApp(
                     Button(
                         modifier = Modifier.weight(1f),
                         onClick = { onCopy(script) }
-                    ) { Text("Копия", maxLines = 1) }
-                    Button(
-                        modifier = Modifier.weight(1f),
-                        onClick = { onRename(script) }
-                    ) { Text("Имя", maxLines = 1) }
+                    ) { Text("Копировать", maxLines = 1) }
                 }
+                Button(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { onRename(script) }
+                ) { Text("Переименовать сценарий", maxLines = 1) }
             }
         }
     }
