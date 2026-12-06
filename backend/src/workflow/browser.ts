@@ -135,6 +135,61 @@ export interface BrowserSessionStorage {
   deleteByUser(userId: string): Promise<void>
 }
 
+/** Durable browser-session metadata backed by Cloudflare D1. */
+export class D1BrowserSessionStorage implements BrowserSessionStorage {
+  constructor(private readonly db: D1Database) {}
+
+  async create(userId: string, runnerUrl: string): Promise<RemoteBrowserSession> {
+    const session: RemoteBrowserSession = {
+      id: `bs_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`,
+      userId,
+      runnerUrl,
+      status: 'created',
+      createdAt: new Date().toISOString(),
+    }
+    await this.db.prepare(
+      'INSERT INTO browser_sessions (id, user_id, runner_url, status, url, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+    ).bind(session.id, userId, runnerUrl, session.status, null, session.createdAt).run()
+    return session
+  }
+
+  async getById(userId: string, id: string): Promise<RemoteBrowserSession | undefined> {
+    const row = await this.db.prepare(
+      'SELECT id, user_id, runner_url, status, url, created_at FROM browser_sessions WHERE id = ? AND user_id = ? LIMIT 1'
+    ).bind(id, userId).first<{
+      id: string; user_id: string; runner_url: string; status: 'created' | 'opened' | 'closed';
+      url: string | null; created_at: string
+    }>()
+    if (!row) return undefined
+    return { id: row.id, userId: row.user_id, runnerUrl: row.runner_url, status: row.status,
+      ...(row.url ? { url: row.url } : {}), createdAt: row.created_at }
+  }
+
+  async listByUser(userId: string): Promise<RemoteBrowserSession[]> {
+    const result = await this.db.prepare(
+      'SELECT id, user_id, runner_url, status, url, created_at FROM browser_sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 100'
+    ).bind(userId).all<{
+      id: string; user_id: string; runner_url: string; status: 'created' | 'opened' | 'closed';
+      url: string | null; created_at: string
+    }>()
+    return (result.results ?? []).map(row => ({
+      id: row.id, userId: row.user_id, runnerUrl: row.runner_url, status: row.status,
+      ...(row.url ? { url: row.url } : {}), createdAt: row.created_at
+    }))
+  }
+
+  async close(userId: string, id: string): Promise<boolean> {
+    const result = await this.db.prepare(
+      "UPDATE browser_sessions SET status = 'closed' WHERE id = ? AND user_id = ?"
+    ).bind(id, userId).run()
+    return (result.meta?.changes ?? 0) > 0
+  }
+
+  async deleteByUser(userId: string): Promise<void> {
+    await this.db.prepare('DELETE FROM browser_sessions WHERE user_id = ?').bind(userId).run()
+  }
+}
+
 export class InMemoryBrowserSessionStorage implements BrowserSessionStorage {
   private sessions = new Map<string, RemoteBrowserSession>()
 
