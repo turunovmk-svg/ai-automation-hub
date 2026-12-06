@@ -279,12 +279,13 @@ class ScriptRepository internal constructor(
                 values.put(COLUMN_HISTORY_STATUS, record.status.name)
                 values.put(COLUMN_HISTORY_STEPS_COMPLETED, record.stepsCompleted)
                 values.put(COLUMN_HISTORY_ERROR_MESSAGE, record.errorMessage)
+                val truncatedLog = record.executionLog.size > MAX_EXECUTION_LOG_LINES
                 val boundedLog = record.executionLog
-                    .takeLast(MAX_EXECUTION_LOG_LINES)
+                    .takeLast(if (truncatedLog) MAX_EXECUTION_LOG_LINES - 1 else MAX_EXECUTION_LOG_LINES)
                     .map { line -> line.take(MAX_EXECUTION_LOG_LINE_CHARS) }
                     .toMutableList()
-                if (record.executionLog.size > MAX_EXECUTION_LOG_LINES) {
-                    boundedLog.add(0, "Лог сокращён: показаны последние $MAX_EXECUTION_LOG_LINES строк.")
+                if (truncatedLog) {
+                    boundedLog.add(0, "Лог сокращён: показаны последние ${MAX_EXECUTION_LOG_LINES - 1} строк.")
                 }
                 values.put(COLUMN_HISTORY_EXECUTION_LOG, JSONArray(boundedLog).toString())
 
