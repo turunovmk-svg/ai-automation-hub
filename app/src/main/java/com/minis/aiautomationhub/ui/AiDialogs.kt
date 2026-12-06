@@ -114,15 +114,18 @@ fun AiGenerateDialog(
                 value = description,
                 onValueChange = onDescriptionChange,
                 modifier = Modifier.fillMaxWidth().height(120.dp)
+                    .background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp))
+                    .padding(10.dp),
+                textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface)
             )
             Spacer(modifier = Modifier.height(8.dp))
             if (providerMode == "http") {
                 BasicText(text = "Endpoint провайдера (OpenAI-совместимый):", style = TextStyle(fontSize = 12.sp, color = AiVariant))
-                BasicTextField(value = endpoint, onValueChange = onEndpointChange, modifier = Modifier.fillMaxWidth())
+                BasicTextField(value = endpoint, onValueChange = onEndpointChange, modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface), singleLine = true)
                 BasicText(text = "Модель:", style = TextStyle(fontSize = 12.sp, color = AiVariant))
-                BasicTextField(value = model, onValueChange = onModelChange, modifier = Modifier.fillMaxWidth())
+                BasicTextField(value = model, onValueChange = onModelChange, modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface), singleLine = true)
                 BasicText(text = "Имя секрета с API-ключом (экран «Секреты»):", style = TextStyle(fontSize = 12.sp, color = AiVariant))
-                BasicTextField(value = secretName, onValueChange = onSecretNameChange, modifier = Modifier.fillMaxWidth())
+                BasicTextField(value = secretName, onValueChange = onSecretNameChange, modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface), singleLine = true)
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = consent, onCheckedChange = onConsentChange)
@@ -177,10 +180,10 @@ fun AiPreviewDialog(
             BasicText(text = "Предпросмотр сгенерированного сценария", style = TextStyle(fontSize = 18.sp, color = AiOnSurface))
             Spacer(modifier = Modifier.height(8.dp))
             BasicText(text = "Название:", style = TextStyle(fontSize = 13.sp, color = AiVariant))
-            BasicTextField(value = nameText, onValueChange = onNameChange, modifier = Modifier.fillMaxWidth())
+            BasicTextField(value = nameText, onValueChange = onNameChange, modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface), singleLine = true)
             Spacer(modifier = Modifier.height(8.dp))
             BasicText(text = "JSON (можно редактировать перед сохранением):", style = TextStyle(fontSize = 13.sp, color = AiVariant))
-            BasicTextField(value = jsonText, onValueChange = onJsonChange, modifier = Modifier.fillMaxWidth().height(220.dp))
+            BasicTextField(value = jsonText, onValueChange = onJsonChange, modifier = Modifier.fillMaxWidth().height(220.dp).background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = TextStyle(fontSize = 12.sp, color = AiOnSurface))
             error?.let {
                 Spacer(modifier = Modifier.height(8.dp))
                 BasicText(text = it, style = TextStyle(fontSize = 13.sp, color = AiError))
