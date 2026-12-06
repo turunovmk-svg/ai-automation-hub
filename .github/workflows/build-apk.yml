@@ -30,6 +30,9 @@ jobs:
         working-directory: ./backend
         run: npm ci
 
+      - name: Validate browser runner JavaScript syntax
+        run: node --check browser-runner/server.mjs
+
       - name: Run TypeScript type-check
         working-directory: ./backend
         run: npm run type-check
