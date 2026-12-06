@@ -420,43 +420,45 @@ private fun ClearHistoryDialog(
 ) {
     val colors = hubColors()
     val typography = hubTypography()
-    Surface(
-        color = colors.surface,
-        modifier = Modifier.fillMaxWidth().padding(24.dp),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+    androidx.compose.ui.window.Dialog(onDismissRequest = onCancel) {
+        Surface(
+            color = colors.surface,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp)
         ) {
-            Text(
-                text = "Очистить всю историю?",
-                style = typography.titleMedium,
-                color = colors.onSurface
-            )
-            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Все записи запусков будут удалены безвозвратно. Это действие нельзя отменить.",
-                style = typography.bodySmall,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth()
-            )
-            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
+            Column(
+                modifier = Modifier.padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                TextButton(onClick = onCancel) {
-                    Text(text = "Отмена")
-                }
-                Button(
-                    onClick = onConfirm,
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = colors.error,
-                        contentColor = colors.onError
-                    )
+                Text(
+                    text = "Очистить всю историю?",
+                    style = typography.titleMedium,
+                    color = colors.onSurface
+                )
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Все записи запусков будут удалены безвозвратно. Это действие нельзя отменить.",
+                    style = typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
                 ) {
-                    Text(text = "Удалить всё")
+                    TextButton(onClick = onCancel) {
+                        Text(text = "Отмена")
+                    }
+                    Button(
+                        onClick = onConfirm,
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = colors.error,
+                            contentColor = colors.onError
+                        )
+                    ) {
+                        Text(text = "Удалить всё")
+                    }
                 }
             }
         }
