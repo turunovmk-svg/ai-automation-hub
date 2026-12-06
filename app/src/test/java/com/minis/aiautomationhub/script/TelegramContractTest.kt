@@ -25,7 +25,11 @@ class TelegramContractTest {
 
     /** Хост, направляющий HTTP в локальный mock-сервер (SSRF-checker снят только для теста). */
     private fun hostWith(secrets: Map<String, String>): ScriptHost {
-        val engine = HttpEngine(addressChecker = { _, _ -> null }, dnsResolver = fakeDns)
+        val engine = HttpEngine(addressChecker = { _, _ -> null }, dnsResolver = fakeDns, syntaxChecker = { url ->
+            val uri = java.net.URI(url)
+            if (uri.host == "127.0.0.1") UrlGuard.UrlCheck(true, null, uri.scheme, uri.host, if (uri.port > 0) uri.port else 80)
+            else UrlGuard.checkSyntax(url)
+        })
         val store = InMemorySecretStore(secrets)
         return object : ScriptHost {
             override fun postNotification(title: String, message: String): HostResult = HostResult(true, "ok")

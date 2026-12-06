@@ -329,8 +329,8 @@ class HttpAndLoopStepsTest {
     @Test
     fun `url guard rejects local hosts and embedded credentials`() {
         assertFalse(UrlGuard.checkSyntax("http://localhost:8080/").valid)
-        // IP-литерал проходит синтаксическую проверку и блокируется на этапе DNS-резолвинга
-        assertTrue(UrlGuard.checkSyntax("http://127.0.0.1/").valid)
+        // Приватный IP-литерал блокируется до DNS/соединения.
+        assertFalse(UrlGuard.checkSyntax("http://127.0.0.1/").valid)
         assertFalse(UrlGuard.checkSyntax("http://user:pass@example.com/").valid)
         assertFalse(UrlGuard.checkSyntax("http://printer.local/").valid)
         assertFalse(UrlGuard.checkSyntax("").valid)

@@ -30,7 +30,8 @@ class HttpEngine(
         InetAddress.getAllByName(host).toList()
     },
     private val maxResponseBytes: Int = 2 * 1024 * 1024,
-    private val maxRedirects: Int = 3
+    private val maxRedirects: Int = 3,
+    private val syntaxChecker: (String) -> UrlGuard.UrlCheck = { url -> UrlGuard.checkSyntax(url) }
 ) {
 
     /**
@@ -46,7 +47,7 @@ class HttpEngine(
                 return HttpResult(false, 0, "", "Request cancelled")
             }
 
-            val syntax = UrlGuard.checkSyntax(currentUrl)
+            val syntax = syntaxChecker(currentUrl)
             if (!syntax.valid) {
                 return HttpResult(false, 0, "", syntax.error)
             }

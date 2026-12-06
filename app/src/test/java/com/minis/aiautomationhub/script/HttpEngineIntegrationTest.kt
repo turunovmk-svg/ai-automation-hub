@@ -28,7 +28,12 @@ class HttpEngineIntegrationTest {
     /** Движок, которому разрешён loopback (только для mock-сервера). */
     private val permissiveEngine = HttpEngine(
         addressChecker = { _, _ -> null },
-        dnsResolver = fakeDns
+        dnsResolver = fakeDns,
+        syntaxChecker = { url ->
+            val uri = java.net.URI(url)
+            if (uri.host == "127.0.0.1") UrlGuard.UrlCheck(true, null, uri.scheme, uri.host, if (uri.port > 0) uri.port else 80)
+            else UrlGuard.checkSyntax(url)
+        }
     )
 
     @Before

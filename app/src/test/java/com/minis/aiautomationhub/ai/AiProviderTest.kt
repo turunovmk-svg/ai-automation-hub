@@ -23,7 +23,11 @@ class AiProviderTest {
     private lateinit var server: MockHttpServer
 
     private val fakeDns: (String) -> List<InetAddress> = { listOf(InetAddress.getByName("127.0.0.1")) }
-    private val permissiveEngine = HttpEngine(addressChecker = { _, _ -> null }, dnsResolver = fakeDns)
+    private val permissiveEngine = HttpEngine(addressChecker = { _, _ -> null }, dnsResolver = fakeDns, syntaxChecker = { url ->
+            val uri = java.net.URI(url)
+            if (uri.host == "127.0.0.1") UrlGuard.UrlCheck(true, null, uri.scheme, uri.host, if (uri.port > 0) uri.port else 80)
+            else UrlGuard.checkSyntax(url)
+        })
 
     private val workflowJson = """
         {"id":"ai-draft","name":"Уведомление","version":1,"steps":[
