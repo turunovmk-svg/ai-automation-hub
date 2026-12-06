@@ -32,15 +32,16 @@ class LocalLlamaWorkflowProvider(
 
         var engine: InferenceEngine? = null
         return try {
-            engine = InferenceEngineImpl.getInstance(context.applicationContext)
-            engine.loadModel(modelPath)
+            val activeEngine = InferenceEngineImpl.getInstance(context.applicationContext)
+            engine = activeEngine
+            activeEngine.loadModel(modelPath)
 
-            val prepareResult = engine.prepareContext()
+            val prepareResult = activeEngine.prepareContext()
             if (prepareResult != 0) {
                 return AiResult.Error("Не удалось подготовить локальную модель (код $prepareResult).")
             }
 
-            val systemResult = engine.processSystemPrompt(HttpAiProvider.SYSTEM_PROMPT)
+            val systemResult = activeEngine.processSystemPrompt(HttpAiProvider.SYSTEM_PROMPT)
             if (systemResult != 0) {
                 return AiResult.Error("Локальная модель не смогла обработать системную инструкцию (код $systemResult).")
             }
@@ -51,16 +52,16 @@ class LocalLlamaWorkflowProvider(
                 Описание пользователя:
                 $description
             """.trimIndent()
-            val promptResult = engine.processUserPrompt(userPrompt, maxTokens.coerceIn(64, 1024))
+            val promptResult = activeEngine.processUserPrompt(userPrompt, maxTokens.coerceIn(64, 1024))
             if (promptResult <= 0) {
                 return AiResult.Error("Локальная модель не смогла обработать описание (код $promptResult).")
             }
 
             val output = StringBuilder()
-            var token = engine.generateNextToken()
+            var token = activeEngine.generateNextToken()
             while (token != null && output.length < MAX_OUTPUT_CHARS) {
                 output.append(token)
-                token = engine.generateNextToken()
+                token = activeEngine.generateNextToken()
             }
             if (output.isBlank()) {
                 return AiResult.Error("Локальная модель не вернула текст. Попробуйте другую GGUF-модель.")
