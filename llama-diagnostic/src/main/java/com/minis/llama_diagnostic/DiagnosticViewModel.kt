@@ -381,6 +381,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
         if (isShuttingDown) return
         isShuttingDown = true
         cancelGeneration()
+        uiCallback = null
         appendLog("Shutting down diagnostic engine...")
         bgExecutor.shutdown()
         // Do not destroy native llama state while the single worker may still be
