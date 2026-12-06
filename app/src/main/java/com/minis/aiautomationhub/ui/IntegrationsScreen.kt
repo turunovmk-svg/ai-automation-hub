@@ -79,6 +79,27 @@ private val integrationDefinitions = listOf(
         configurable = true
     ),
     IntegrationDefinition(
+        id = "discord",
+        name = "Discord Bot",
+        description = "Проверка Discord-бота",
+        details = "Токен хранится локально в зашифрованном виде. Проверка выполняется через официальный endpoint /users/@me; публикация сообщений добавляется как действие сценария.",
+        configurable = true
+    ),
+    IntegrationDefinition(
+        id = "slack",
+        name = "Slack Bot",
+        description = "Проверка Slack-приложения",
+        details = "Проверка токена через auth.test. Для публикации в канал используйте разрешения chat:write и HTTP-действие сценария.",
+        configurable = true
+    ),
+    IntegrationDefinition(
+        id = "mastodon",
+        name = "Mastodon",
+        description = "Доступ к выбранному серверу",
+        details = "Укажите адрес своего Mastodon-инстанса и access token. Проверка выполняется через verify_credentials.",
+        configurable = true
+    ),
+    IntegrationDefinition(
         id = "http_api",
         name = "HTTP API",
         description = "Веб-запросы из сценариев",
@@ -88,8 +109,8 @@ private val integrationDefinitions = listOf(
     IntegrationDefinition(
         id = "twitter",
         name = "X (Twitter)",
-        description = "Публикация и чтение данных",
-        details = "Подключение требует отдельной реализации OAuth и разрешений API.",
+        description = "OAuth 2.0 PKCE",
+        details = "Для полноценного входа нужен Client ID приложения X и зарегистрированный callback. OAuth-подключение ещё не включено в этой версии.",
         configurable = false
     )
 )
@@ -172,7 +193,8 @@ fun IntegrationsScreen(context: Context) {
                                 Icon(
                                     imageVector = when (item.id) {
                                         "ai_provider" -> Icons.Default.AutoAwesome
-                                        "telegram" -> Icons.Default.Send
+                                        "telegram", "slack" -> Icons.Default.Send
+                                        "discord", "mastodon" -> Icons.Default.Link
                                         "http_api" -> Icons.Default.Extension
                                         else -> Icons.Default.Link
                                     },
@@ -218,7 +240,7 @@ fun IntegrationsScreen(context: Context) {
                                 Button(
                                     onClick = {
                                         val saved = store.load(item.id)
-                                        endpoint = saved?.endpoint ?: if (item.id == "ai_provider") "https://api.openai.com/v1" else ""
+                                        endpoint = saved?.endpoint ?: when (item.id) { "ai_provider" -> "https://api.openai.com/v1"; "mastodon" -> "https://mastodon.social"; else -> "" }
                                         secret = saved?.secret.orEmpty()
                                         dialogError = null
                                         editingId = item.id
@@ -270,19 +292,24 @@ fun IntegrationsScreen(context: Context) {
             title = { Text("Настроить: ${definition.name}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (id == "ai_provider") {
+                    if (id == "ai_provider" || id == "mastodon") {
                         OutlinedTextField(
                             value = endpoint,
                             onValueChange = { endpoint = it; dialogError = null },
-                            label = { Text("HTTPS endpoint") },
-                            placeholder = { Text("https://api.openai.com/v1") },
+                            label = { Text(if (id == "mastodon") "HTTPS адрес Mastodon-сервера" else "HTTPS endpoint") },
+                            placeholder = { Text(if (id == "mastodon") "https://mastodon.social" else "https://api.openai.com/v1") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
                         Text(
-                            "Создайте бота через официальный BotFather и используйте токен только в доверенной среде.",
+                            when (id) {
+                                "telegram" -> "Токен Telegram Bot из BotFather."
+                                "discord" -> "Bot Token из Discord Developer Portal. Не используйте токен пользовательского аккаунта."
+                                "slack" -> "Bot User OAuth Token приложения Slack (обычно начинается с xoxb-)."
+                                else -> "Access token приложения Mastodon с разрешением write:statuses при необходимости публикации."
+                            },
                             style = typography.bodySmall,
                             color = colors.onSurfaceVariant
                         )
@@ -290,7 +317,7 @@ fun IntegrationsScreen(context: Context) {
                     OutlinedTextField(
                         value = secret,
                         onValueChange = { secret = it; dialogError = null },
-                        label = { Text(if (id == "telegram") "Токен бота" else "API-ключ") },
+                        label = { Text(when (id) { "telegram" -> "Токен бота"; "discord" -> "Discord Bot Token"; "slack" -> "Slack Bot Token"; "mastodon" -> "Mastodon access token"; else -> "API-ключ" }) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
@@ -310,7 +337,7 @@ fun IntegrationsScreen(context: Context) {
                     val trimmedSecret = secret.trim()
                     try {
                         require(trimmedSecret.isNotBlank()) { "Введите секрет." }
-                        if (id == "ai_provider") {
+                        if (id == "ai_provider" || id == "mastodon") {
                             val uri = URI(endpoint.trim().trimEnd('/'))
                             require(uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() &&
                                 uri.userInfo == null && uri.rawQuery == null && uri.rawFragment == null) {
@@ -394,6 +421,45 @@ private suspend fun testIntegration(id: String, credentials: IntegrationCredenti
                     timeoutMs = 10_000
                 )
             }
+            "discord" -> {
+                require(credentials.secret.isNotBlank() && !credentials.secret.any { it.isWhitespace() }) {
+                    "Введите корректный Discord Bot Token."
+                }
+                HttpRequestSpec(
+                    method = "GET",
+                    url = "https://discord.com/api/v10/users/@me",
+                    headers = mapOf("Accept" to "application/json", "Authorization" to "Bot ${credentials.secret}"),
+                    body = null,
+                    timeoutMs = 10_000
+                )
+            }
+            "slack" -> {
+                require(credentials.secret.startsWith("xoxb-")) { "Используйте Slack Bot User OAuth Token (xoxb-)." }
+                HttpRequestSpec(
+                    method = "GET",
+                    url = "https://slack.com/api/auth.test",
+                    headers = mapOf("Accept" to "application/json", "Authorization" to "Bearer ${credentials.secret}"),
+                    body = null,
+                    timeoutMs = 10_000
+                )
+            }
+            "mastodon" -> {
+                val uri = URI(credentials.endpoint.trim().trimEnd('/'))
+                require(uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() &&
+                    uri.userInfo == null && uri.rawQuery == null && uri.rawFragment == null) {
+                    "Укажите корректный HTTPS-адрес Mastodon-сервера."
+                }
+                require(credentials.secret.isNotBlank() && !credentials.secret.any { it.isWhitespace() }) {
+                    "Введите Mastodon access token."
+                }
+                HttpRequestSpec(
+                    method = "GET",
+                    url = credentials.endpoint.trim().trimEnd('/') + "/api/v1/accounts/verify_credentials",
+                    headers = mapOf("Accept" to "application/json", "Authorization" to "Bearer ${credentials.secret}"),
+                    body = null,
+                    timeoutMs = 10_000
+                )
+            }
             "telegram" -> {
                 require(credentials.secret.isNotBlank() && !credentials.secret.any { it.isWhitespace() } &&
                     !credentials.secret.contains('/') && !credentials.secret.contains('?') && !credentials.secret.contains('#')) {
@@ -413,13 +479,13 @@ private suspend fun testIntegration(id: String, credentials: IntegrationCredenti
         if (!response.success || response.statusCode !in 200..299) {
             return@withContext "Ошибка: соединение не подтверждено (HTTP ${response.statusCode}). Проверьте endpoint, ключ и доступ."
         }
-        if (id == "telegram") {
-            val ok = try { JSONObject(response.body).optBoolean("ok", false) } catch (_: Exception) { false }
-            if (!ok) return@withContext "Ошибка: Telegram не подтвердил токен."
-        } else {
-            try { JSONObject(response.body) } catch (_: Exception) {
-                return@withContext "Ошибка: endpoint вернул не JSON-ответ."
-            }
+        val parsed = try { JSONObject(response.body) } catch (_: Exception) {
+            return@withContext "Ошибка: endpoint вернул не JSON-ответ."
+        }
+        when (id) {
+            "telegram" -> if (!parsed.optBoolean("ok", false)) return@withContext "Ошибка: Telegram не подтвердил токен."
+            "slack" -> if (!parsed.optBoolean("ok", false)) return@withContext "Ошибка: Slack не подтвердил токен."
+            else -> Unit
         }
         "Подключение успешно · HTTP ${response.statusCode}"
     } catch (e: Exception) {
