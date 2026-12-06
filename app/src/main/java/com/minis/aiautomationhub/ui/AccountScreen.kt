@@ -155,16 +155,13 @@ fun AccountScreen(
                                 color = colors.onSurface
                             )
                             Text(
-                                text = "Войдите, чтобы синхронизировать сценарии",
+                                text = "Серверный аккаунт пока недоступен",
                                 style = typography.bodySmall,
                                 color = colors.onSurfaceVariant
                             )
                         }
-                        Button(onClick = {
-                            onLoginClick()
-                            syncError = "Авторизация пока не подключена к backend. Настройте адрес сервера перед входом."
-                        }) {
-                            Text(text = "Войти")
+                        Button(onClick = { syncError = "Авторизация пока не подключена к backend." }, enabled = false) {
+                            Text(text = "Недоступно")
                         }
                     }
                 }
@@ -216,18 +213,15 @@ fun AccountScreen(
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
         ) {
             Button(
-                onClick = {
-                    onSyncClick()
-                    isSyncing = false
-                    syncError = "Синхронизация не выполнена: подключение к backend API ещё не настроено."
-                }
+                onClick = { syncError = "Синхронизация пока не подключена к backend API." },
+                enabled = false
             ) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp)
                 )
-                Text(text = "Синхронизировать сейчас")
+                Text(text = "Синхронизация недоступна")
             }
             TextButton(onClick = { syncError = "Сведения о сервере и синхронизации пока не настроены." }) {
                 Text(text = "Подробнее")
