@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.Card
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -147,7 +148,7 @@ fun IntegrationsScreen(
     }
 }
 
-private data class Integration(
+data class Integration(
     val id: String,
     val name: String,
     val subtitle: String,
