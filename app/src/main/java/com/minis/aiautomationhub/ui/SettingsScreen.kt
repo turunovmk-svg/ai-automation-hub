@@ -1,5 +1,17 @@
 package com.minis.aiautomationhub.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+
+import androidx.compose.runtime.setValue
+
+import androidx.compose.material.icons.filled.*
+
+import androidx.compose.ui.text.font.FontWeight
+
+import androidx.compose.ui.graphics.vector.ImageVector
+
+import androidx.compose.foundation.layout.*
+
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
@@ -315,7 +327,7 @@ private fun SectionTitle(text: String) {
         text = text,
         style = typography.titleMedium.copy(
             color = colors.primary,
-            fontWeight = androidx.compose.ui.text.FontWeight.Bold
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
         ),
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)
     )
@@ -325,7 +337,7 @@ private fun SectionTitle(text: String) {
 private fun SettingsRow(
     title: String,
     subtitle: String,
-    icon: androidx.compose.material.icons.Icons.Default.() -> androidx.compose.ui.graphics.ImageVector,
+    icon: ImageVector,
     trailing: @Composable () -> Unit = {},
     onClick: () -> Unit = {}
 ) {
