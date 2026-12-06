@@ -2,16 +2,11 @@ package com.minis.aiautomationhub.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
@@ -19,13 +14,13 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Send
-import androidx.compose.material.Button
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
-import androidx.compose.material.ListItem
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,8 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageVector
-import androidx.compose.ui.text.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
@@ -104,7 +97,7 @@ fun IntegrationsScreen(
         Surface(
             color = colors.warningContainer,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(8.dp)
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
         ) {
             Column(
                 modifier = Modifier.padding(16.dp)
@@ -124,7 +117,7 @@ fun IntegrationsScreen(
                         text = "Безопасность",
                         style = typography.labelLarge.copy(
                             color = colors.onWarning,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = androidx.compose.ui.text.FontWeight.Bold
                         )
                     )
                 }
@@ -204,7 +197,10 @@ private fun IntegrationItem(
 
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        shape = RoundedCornerShape(12.dp)
+        shape = RoundedCornerShape(12.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(
+            containerColor = colors.surface
+        )
     ) {
         androidx.compose.foundation.layout.Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -250,7 +246,7 @@ private fun IntegrationItem(
             }
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
             ) {
                 // Статус
                 Text(
@@ -265,18 +261,19 @@ private fun IntegrationItem(
                             IntegrationStatus.Error -> colors.error
                             IntegrationStatus.Disconnected -> colors.onSurfaceVariant
                         },
-                        fontWeight = FontWeight.Bold
+                        fontWeight = androidx.compose.ui.text.FontWeight.Bold
                     )
                 )
                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
                 ) {
                     if (integration.status == IntegrationStatus.Connected) {
                         TextButton(
                             onClick = { onTestConnection(integration) },
-                            colors = androidx.compose.material.ButtonDefaults.textButtonColors(
+                            colors = androidx.compose.material3.TextButtonDefaults.textButtonColors(
+                                containerColor = Color.Unspecified,
                                 contentColor = colors.primary
                             )
                         ) {
@@ -284,7 +281,8 @@ private fun IntegrationItem(
                         }
                         TextButton(
                             onClick = { onDisconnect(integration) },
-                            colors = androidx.compose.material.ButtonDefaults.textButtonColors(
+                            colors = androidx.compose.material3.TextButtonDefaults.textButtonColors(
+                                containerColor = Color.Unspecified,
                                 contentColor = colors.error
                             )
                         ) {
@@ -293,7 +291,8 @@ private fun IntegrationItem(
                     } else {
                         Button(
                             onClick = { onConfigure(integration) },
-                            colors = androidx.compose.material.ButtonDefaults.buttonColors(
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = colors.primary,
                                 contentColor = colors.onPrimary
                             )
                         ) {

@@ -16,25 +16,22 @@ import androidx.compose.material.Card
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.ListItem
-import androidx.compose.material.Switch
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -128,16 +125,11 @@ fun AccountScreen(
                                 color = colors.onSurfaceVariant
                             )
                         }
-                        TextButton(onClick = {
+                        Button(onClick = {
                             // Выход — очистка состояния
                             prefs.edit().putBoolean("isLoggedIn", false).putString("userEmail", null).apply()
                         }) {
-                            Text(
-                                text = "Выйти",
-                                style = androidx.compose.material.TextButtonDefaults.textButtonColors(
-                                    contentColor = colors.error
-                                )
-                            )
+                            Text(text = "Выйти")
                         }
                     }
                 } else {

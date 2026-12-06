@@ -2,14 +2,19 @@ package com.minis.aiautomationhub.ui
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 
 /**
  * Корневой навигационный компонент приложения AI Automation Hub.
@@ -47,7 +52,7 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                 )
             }
         ) { innerPadding ->
-            androidx.compose.foundation.layout.Column(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
@@ -93,9 +98,9 @@ private fun ScreenPlaceholder(
 ) {
     val colors = hubColors()
     val typography = hubTypography()
-    androidx.compose.foundation.layout.Column(
+    Column(
         modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
     ) {
         androidx.compose.material3.Icon(

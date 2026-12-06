@@ -29,10 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
-import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.template.BuiltinTemplates
 import com.minis.aiautomationhub.template.ScenarioTemplate
-import com.minis.aiautomationhub.template.TemplateRenderer
 import java.util.UUID
 
 @Composable
@@ -67,16 +65,17 @@ fun TemplatesScreen(
         ) {
             items(
                 items = BuiltinTemplates.all(),
-                key = { it.id }
+                key = { template -> template.id }
             ) { template ->
                 TemplateCard(
                     template = template,
                     onSelect = { onTemplateSelected(template) },
                     onCreate = {
-                        val script = TemplateRenderer.render(
-                            template = template,
-                            params = emptyMap<String, ScriptValue>(),
-                            newName = "Новый сценарий из ${template.name}"
+                        val script = ScriptDefinition(
+                            id = "tpl-${template.id}-${UUID.randomUUID().toString().take(8)}",
+                            name = "Новый сценарий из ${template.name}",
+                            version = 1,
+                            steps = template.steps
                         )
                         repository.saveScript(script)
                         onCreateFromTemplate(script)

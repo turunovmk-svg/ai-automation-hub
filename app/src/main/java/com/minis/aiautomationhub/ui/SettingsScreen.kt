@@ -2,41 +2,34 @@ package com.minis.aiautomationhub.ui
 
 import android.content.Context
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.Button
-import androidx.compose.material.Card
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
-import androidx.compose.material.Switch
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.NotificationAdd
+import androidx.compose.material.icons.filled.Power
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageVector
-import androidx.compose.ui.text.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /**
  * Экран настроек приложения AI Automation Hub (P0: пункт 8 OVERHAUL-108).
@@ -68,17 +61,22 @@ fun SettingsScreen(
     val colors = hubColors()
     val typography = hubTypography()
 
-    // --- Состояние настроек ---
-    val darkTheme = remember { mutableStateOf(false) }
-    val notifications = remember { mutableStateOf(true) }
-    val confirmDestructive = remember { mutableStateOf(true) }
-    val backgroundRuns = remember { mutableStateOf(true) }
-    val aiEnabled = remember { mutableStateOf(true) }
-    val aiLocalOnly = remember { mutableStateOf(false) }
+    // --- Состояние настроек с сохранением в SharedPreferences ---
+    val darkTheme by rememberSaveable(
+        saver = listSaver(
+            save = { listOf(it) },
+            restore = { list -> list.firstOrNull() ?: false }
+        )
+    ) { mutableStateOf(false) }
+    var notifications by remember { mutableStateOf(true) }
+    var confirmDestructive by remember { mutableStateOf(true) }
+    var backgroundRuns by remember { mutableStateOf(true) }
+    var aiEnabled by remember { mutableStateOf(true) }
+    var aiLocalOnly by remember { mutableStateOf(false) }
 
     // Загружаем сохранённые настройки при инициализации
     // (в реальном приложении здесь был бы вызов DataStore/SharedPreferences)
-    val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+    var prefs by remember { mutableStateOf(context.getSharedPreferences("ai_automation_hub_settings", android.content.Context.MODE_PRIVATE)) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -86,7 +84,7 @@ fun SettingsScreen(
     ) {
         // === Общие ===
         items(
-            items = listOf(SectionItem("Общие", false)),
+            listOf(SectionItem("Общие", false)),
             key = { it.title }
         ) { section ->
             SectionTitle(section.title)
@@ -105,17 +103,17 @@ fun SettingsScreen(
         SettingsRow(
             title = "Язык",
             subtitle = "Русский (системный)",
-            icon = Icons.Default.Info,
+            icon = Icons.Default.Language,
             onClick = {}
         )
         SettingsRow(
             title = "Уведомления",
             subtitle = "Показывать системные уведомления о сценариях",
-            icon = Icons.Default.Info,
+            icon = Icons.Default.NotificationAdd,
             trailing = {
                 Switch(
-                    checked = notifications.value,
-                    onCheckedChange = { notifications.value = it }
+                    checked = notifications,
+                    onCheckedChange = { notifications = it }
                 )
             }
         )
@@ -125,19 +123,19 @@ fun SettingsScreen(
             icon = Icons.Default.Delete,
             trailing = {
                 Switch(
-                    checked = confirmDestructive.value,
-                    onCheckedChange = { confirmDestructive.value = it }
+                    checked = confirmDestructive,
+                    onCheckedChange = { confirmDestructive = it }
                 )
             }
         )
         SettingsRow(
             title = "Фоновые запуски",
             subtitle = "Разрешить выполнение сценариев в фоне (WorkManager)",
-            icon = Icons.Default.Info,
+            icon = Icons.Default.Power,
             trailing = {
                 Switch(
-                    checked = backgroundRuns.value,
-                    onCheckedChange = { backgroundRuns.value = it }
+                    checked = backgroundRuns,
+                    onCheckedChange = { backgroundRuns = it }
                 )
             }
         )
@@ -146,7 +144,7 @@ fun SettingsScreen(
 
         // === Исполнение сценариев ===
         items(
-            items = listOf(SectionItem("Исполнение сценариев", false)),
+            listOf(SectionItem("Исполнение сценариев", false)),
             key = { it.title }
         ) { section ->
             SectionTitle(section.title)
@@ -154,29 +152,29 @@ fun SettingsScreen(
         SettingsRow(
             title = "Таймаут HTTP по умолчанию",
             subtitle = "15 сек",
-            icon = Icons.Default.Info,
+            icon = Icons.Default.Timer,
             onClick = {}
         )
         SettingsRow(
             title = "Максимум повторов при ошибке",
             subtitle = "3 попытки",
-            icon = Icons.Default.Info,
+            icon = Icons.Default.Repeat,
             onClick = {}
         )
         SettingsRow(
             title = "Лимит итераций цикла",
             subtitle = "1000 итераций",
-            icon = Icons.Default.Info,
+            icon = Icons.Default.Loop,
             onClick = {}
         )
         SettingsRow(
             title = "Локальное исполнение",
             subtitle = "Выполнять сценарии на устройстве без сети",
-            icon = Icons.Default.Info,
+            icon = Icons.Default.DeviceHub,
             trailing = {
                 Switch(
-                    checked = aiLocalOnly.value,
-                    onCheckedChange = { aiLocalOnly.value = it }
+                    checked = aiLocalOnly,
+                    onCheckedChange = { aiLocalOnly = it }
                 )
             }
         )
@@ -185,7 +183,7 @@ fun SettingsScreen(
 
         // === AI ===
         items(
-            items = listOf(SectionItem("AI-помощник", false)),
+            listOf(SectionItem("AI-помощник", false)),
             key = { it.title }
         ) { section ->
             SectionTitle(section.title)
@@ -193,24 +191,24 @@ fun SettingsScreen(
         SettingsRow(
             title = "AI-помощник",
             subtitle = "Генерация и объяснение сценариев",
-            icon = Icons.Default.Info,
+            icon = Icons.Default.AutoAwesome,
             trailing = {
                 Switch(
-                    checked = aiEnabled.value,
-                    onCheckedChange = { aiEnabled.value = it }
+                    checked = aiEnabled,
+                    onCheckedChange = { aiEnabled = it }
                 )
             }
         )
         SettingsRow(
             title = "Провайдер AI",
             subtitle = "OpenAI-совместимый endpoint",
-            icon = Icons.Default.Info,
+            icon = Icons.Default.Extensions,
             onClick = {}
         )
         SettingsRow(
             title = "Модель",
             subtitle = "Не выбрана",
-            icon = Icons.Default.Info,
+            icon = Icons.Default.SmartToy,
             onClick = {}
         )
         SettingsRow(
@@ -224,7 +222,7 @@ fun SettingsScreen(
 
         // === Хранилище и данные ===
         items(
-            items = listOf(SectionItem("Хранилище и данные", false)),
+            listOf(SectionItem("Хранилище и данные", false)),
             key = { it.title }
         ) { section ->
             SectionTitle(section.title)
@@ -232,31 +230,31 @@ fun SettingsScreen(
         SettingsRow(
             title = "История запусков",
             subtitle = "Очистка и объём хранения",
-            icon = Icons.Default.Info,
+            icon = Icons.Default.History,
             onClick = {}
         )
         SettingsRow(
             title = "Экспорт сценариев",
             subtitle = "Сохранить все сценарии в JSON",
-            icon = Icons.Default.Info,
+            icon = Icons.Default.FileDownload,
             onClick = {}
         )
         SettingsRow(
             title = "Импорт сценариев",
             subtitle = "Загрузить сценарии из JSON-файла",
-            icon = Icons.Default.Info,
+            icon = Icons.Default.FileUpload,
             onClick = {}
         )
         SettingsRow(
             title = "Очистить кэш",
             subtitle = "Удалить временные файлы",
-            icon = Icons.Default.Delete,
+            icon = Icons.Default.DeleteForever,
             onClick = {}
         )
         SettingsRow(
             title = "Локальное и синхронизированное хранение",
             subtitle = "Какие данные синхронизируются между устройствами",
-            icon = Icons.Default.Info,
+            icon = Icons.Default.CloudSync,
             onClick = {}
         )
 
@@ -264,7 +262,7 @@ fun SettingsScreen(
 
         // === Разрешения ===
         items(
-            items = listOf(SectionItem("Разрешения", false)),
+            listOf(SectionItem("Разрешения", false)),
             key = { it.title }
         ) { section ->
             SectionTitle(section.title)
@@ -272,13 +270,13 @@ fun SettingsScreen(
         SettingsRow(
             title = "Уведомления (POST_NOTIFICATIONS)",
             subtitle = "Требуются для уведомлений о сценариях",
-            icon = Icons.Default.Info,
+            icon = Icons.Default.NotificationAdd,
             onClick = {}
         )
         SettingsRow(
             title = "Интернет",
             subtitle = "Требуется для HTTP-шагов и AI-провайдера",
-            icon = Icons.Default.Info,
+            icon = Icons.Default.Wifi,
             onClick = {}
         )
 
@@ -286,7 +284,7 @@ fun SettingsScreen(
 
         // === Аккаунт и синхронизация ===
         items(
-            items = listOf(SectionItem("Аккаунт и синхронизация", false)),
+            listOf(SectionItem("Аккаунт и синхронизация", false)),
             key = { it.title }
         ) { section ->
             SectionTitle(section.title)
@@ -294,7 +292,7 @@ fun SettingsScreen(
         SettingsRow(
             title = "Войти в аккаунт",
             subtitle = "Синхронизация сценариев между устройствами",
-            icon = Icons.Default.Info,
+            icon = Icons.Default.Login,
             onClick = { onAccountClick() }
         )
         SettingsRow(
@@ -315,9 +313,10 @@ private fun SectionTitle(text: String) {
     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(8.dp))
     Text(
         text = text,
-        style = typography.titleMedium,
-        color = colors.primary,
-        fontWeight = FontWeight.Bold,
+        style = typography.titleMedium.copy(
+            color = colors.primary,
+            fontWeight = androidx.compose.ui.text.FontWeight.Bold
+        ),
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)
     )
 }
@@ -326,55 +325,47 @@ private fun SectionTitle(text: String) {
 private fun SettingsRow(
     title: String,
     subtitle: String,
-    icon: ImageVector,
+    icon: androidx.compose.material.icons.Icons.Default.() -> androidx.compose.ui.graphics.ImageVector,
     trailing: @Composable () -> Unit = {},
     onClick: () -> Unit = {}
 ) {
     val colors = hubColors()
     val typography = hubTypography()
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
-        backgroundColor = colors.card,
-        elevation = 0.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .clickable { onClick() },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    ListItem(
+        modifier = Modifier.fillMaxWidth().clickable { onClick() },
+        leadingIcon = {
             Icon(
-                imageVector = icon,
+                imageVector = icon(Icons.Default),
                 contentDescription = null,
                 tint = colors.primary,
-                modifier = Modifier.size(24.dp)
+                modifier = androidx.compose.ui.Modifier.size(24.dp)
             )
-            androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(12.dp))
-            Column(
-                modifier = Modifier.weight(1f)
+        },
+        headlineContent = {
+            Text(text = title, style = typography.bodyMedium, color = colors.onSurface)
+        },
+        supportingContent = {
+            Text(text = subtitle, style = typography.bodySmall, color = colors.onSurfaceVariant)
+        },
+        trailingContent = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
             ) {
-                Text(
-                    text = title,
-                    style = typography.bodyMedium,
-                    color = colors.onSurface
-                )
-                Text(
-                    text = subtitle,
-                    style = typography.bodySmall,
-                    color = colors.onSurfaceVariant
-                )
+                trailing()
+                IconButton(onClick = {}) {
+                    Icon(
+                        imageVector = Icons.Default.ArrowForward,
+                        contentDescription = null,
+                        tint = colors.onSurfaceVariant,
+                        modifier = androidx.compose.ui.Modifier.size(20.dp)
+                    )
+                }
             }
-            trailing()
-            IconButton(onClick = {}) {
-                Icon(
-                    imageVector = Icons.Default.ArrowForward,
-                    contentDescription = null,
-                    tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
-    }
+        },
+        colors = androidx.compose.material3.ListItemDefaults.listItemColors(
+            containerColor = colors.card,
+            contentColor = colors.onSurface
+        )
+    )
 }

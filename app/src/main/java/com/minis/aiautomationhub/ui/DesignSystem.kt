@@ -170,8 +170,7 @@ data class HubTypography(
     val bodySmall: TextStyle,
     val labelLarge: TextStyle,
     val labelMedium: TextStyle,
-    val labelSmall: TextStyle,
-    val caption: TextStyle
+    val labelSmall: TextStyle
 )
 
 fun HubTextStyle(
@@ -202,8 +201,7 @@ val LightHubTypography = HubTypography(
     bodySmall = HubTextStyle(12, FontWeight.Normal, lineHeight = 16),
     labelLarge = HubTextStyle(14, FontWeight.Medium, lineHeight = 20),
     labelMedium = HubTextStyle(12, FontWeight.Medium, lineHeight = 16),
-    labelSmall = HubTextStyle(11, FontWeight.Medium, lineHeight = 16),
-    caption = HubTextStyle(10, FontWeight.Normal, lineHeight = 14)
+    labelSmall = HubTextStyle(11, FontWeight.Medium, lineHeight = 16)
 )
 
 val DarkHubTypography = LightHubTypography
