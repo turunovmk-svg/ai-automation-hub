@@ -14,14 +14,16 @@ data class IntegrationCredentials(
  * are encrypted by AndroidSecretStore; values are never written to logs.
  */
 class IntegrationSecretStore(context: Context) {
-    private val secrets = AndroidSecretStore(context.applicationContext)
+    private val appContext = context.applicationContext
+    private val secrets = AndroidSecretStore(appContext)
+    private val aiPrefs = appContext.getSharedPreferences("ai_settings", Context.MODE_PRIVATE)
 
     fun isConfigured(id: String): Boolean = load(id)?.secret?.isNotBlank() == true
 
     fun load(id: String): IntegrationCredentials? {
         validateId(id)
         val secret = secrets.get(secretName(id))?.takeIf { it.isNotBlank() } ?: return null
-        val endpoint = secrets.get(endpointName(id)).orEmpty()
+        val endpoint = if (id == "ai_provider") aiPrefs.getString("endpoint", null) ?: secrets.get(endpointName(id)).orEmpty() else secrets.get(endpointName(id)).orEmpty()
         return IntegrationCredentials(endpoint = endpoint, secret = secret)
     }
 
@@ -30,6 +32,7 @@ class IntegrationSecretStore(context: Context) {
         require(credentials.secret.isNotBlank()) { "Секрет не может быть пустым." }
         secrets.put(endpointName(id), credentials.endpoint)
         secrets.put(secretName(id), credentials.secret)
+        if (id == "ai_provider") aiPrefs.edit().putString("endpoint", credentials.endpoint).apply()
     }
 
     fun clear(id: String) {
