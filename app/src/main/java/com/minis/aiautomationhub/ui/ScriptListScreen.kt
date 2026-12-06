@@ -119,15 +119,11 @@ fun uniqueWorkName(scriptId: String): String = "script-background-$scriptId"
 fun uniqueScheduleWorkName(scheduleId: String): String = "schedule-$scheduleId"
 
 /**
- * Проверяет, есть ли в сценарии шаги, не поддерживаемые фоновым запуском.
- *
- * Текущая политика: все шаги поддерживаются в фоне. user-confirmation (в том числе
- * вложенный в ветки/циклы) приостанавливает выполнение со статусом
- * WAITING_CONFIRMATION и сохраняется как pending-запись; продолжение — из UI
- * с чекпоинта (autoConfirm). launch-app выполняется через AndroidScriptHost.
+ * Проверяет поддержку фонового запуска тем же рекурсивным правилом, что и Worker.
+ * Подтверждения пока требуют безопасной модели продолжения, а LaunchApp — foreground.
  */
 fun firstUnsupportedBackgroundStep(script: ScriptDefinition): ScriptStep? {
-    return null
+    return findUnsupportedBackgroundStep(script.steps)
 }
 
 /** Рендерит шаг сценария в читаемую строку для UI. */
