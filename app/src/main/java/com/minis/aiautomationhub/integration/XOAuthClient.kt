@@ -107,7 +107,7 @@ class XOAuthClient(context: Context) {
         val current = vault.get(KEY_ACCESS_TOKEN)
         val expiresAt = vault.get(KEY_EXPIRES_AT)?.toLongOrNull() ?: 0L
         if (!current.isNullOrBlank() && expiresAt > System.currentTimeMillis() + 60_000L) return current
-        val refresh = vault.get(KEY_REFRESH_TOKEN) ?: return current
+        val refresh = vault.get(KEY_REFRESH_TOKEN) ?: return null
         val clientId = vault.get(KEY_CLIENT_ID) ?: return null
         val body = FormBody.Builder()
             .add("grant_type", "refresh_token")
