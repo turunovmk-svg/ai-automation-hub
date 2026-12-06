@@ -35,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.script.ScriptRepository.ExecutionRecord
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Экран истории запусков сценариев (P0: пункт 14 OVERHAUL-108).
@@ -67,8 +70,18 @@ fun HistoryScreen(
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
 
-    // Загружаем реальную историю из репозитория
-    var history by remember { mutableStateOf(repository.listScripts().flatMap { script -> repository.getExecutionHistory(script.id) }) }
+    // Load the potentially large history snapshot away from the UI thread.
+    var history by remember { mutableStateOf(emptyList<ExecutionRecord>()) }
+    var scriptNames by remember { mutableStateOf(emptyMap<String, String>()) }
+    LaunchedEffect(repository) {
+        val snapshot = withContext(Dispatchers.IO) {
+            val scripts = repository.listScripts()
+            val records = scripts.flatMap { script -> repository.getExecutionHistory(script.id) }
+            scripts.associate { script -> script.id to script.name } to records
+        }
+        scriptNames = snapshot.first
+        history = snapshot.second
+    }
 
     var filter by remember { mutableStateOf<HistoryFilter>(HistoryFilter.All) }
     var showClearDialog by remember { mutableStateOf(false) }
@@ -149,7 +162,7 @@ fun HistoryScreen(
                 ) { record ->
                     HistoryItem(
                         record = record,
-                        scriptName = repository.getScript(record.scriptId)?.name ?: record.scriptId,
+                        scriptName = scriptNames[record.scriptId] ?: record.scriptId,
                         onClick = { onScriptClick(record.scriptId) },
                         onDelete = {
                             if (repository.deleteExecutionHistoryEntry(record.id)) {
