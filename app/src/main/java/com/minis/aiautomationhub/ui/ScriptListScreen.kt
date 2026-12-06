@@ -720,8 +720,10 @@ fun AIAutomationHubApp(
             ),
             browserHost = com.minis.aiautomationhub.android.WebViewBrowserHost(context)
         )
+        var foregroundHeartbeat: LockHeartbeat? = null
         val runEngine = ScriptEngine(
             stepExecutor = runExecutor,
+            lockCheck = { foregroundHeartbeat?.isValid == true },
             confirmationHandler = object : UserConfirmationHandler {
                 override fun requestConfirmation(prompt: String, callback: (Boolean) -> Unit) {
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -747,6 +749,16 @@ fun AIAutomationHubApp(
             executionLog = listOf("Ошибка: сценарий уже выполняется")
             return
         }
+
+        // Renew the lease during long foreground runs; without a heartbeat, a run
+        // longer than LOCK_TTL_MS could be mistaken for a crashed process.
+        foregroundHeartbeat = LockHeartbeat(
+            renewLock = { id, owner, ttl -> repository.renewScriptLock(id, owner, ttl) },
+            scriptId = script.id,
+            ownerId = foregroundOwnerId,
+            ttlMs = LOCK_TTL_MS,
+            intervalMs = LOCK_HEARTBEAT_INTERVAL_MS
+        ).also { it.start() }
 
         // Mark the run active before dispatching to the background thread, preventing
         // rapid repeated taps from starting a second foreground engine.
@@ -829,6 +841,8 @@ fun AIAutomationHubApp(
                 }
             } finally {
                 withContext(Dispatchers.Main) {
+                    foregroundHeartbeat?.stop()
+                    foregroundHeartbeat = null
                     repository.releaseScriptLock(script.id, foregroundOwnerId)
                 }
                 withContext(Dispatchers.Main) {
@@ -858,7 +872,11 @@ fun AIAutomationHubApp(
             ),
             browserHost = com.minis.aiautomationhub.android.WebViewBrowserHost(context)
         )
-        val runEngine = ScriptEngine(stepExecutor = runExecutor)
+        var resumeHeartbeat: LockHeartbeat? = null
+        val runEngine = ScriptEngine(
+            stepExecutor = runExecutor,
+            lockCheck = { resumeHeartbeat?.isValid == true }
+        )
 
         val resumeOwnerId = UUID.randomUUID().toString()
         if (!repository.acquireScriptLock(script.id, resumeOwnerId, LOCK_TTL_MS)) {
@@ -867,6 +885,13 @@ fun AIAutomationHubApp(
             return
         }
 
+        resumeHeartbeat = LockHeartbeat(
+            renewLock = { id, owner, ttl -> repository.renewScriptLock(id, owner, ttl) },
+            scriptId = script.id,
+            ownerId = resumeOwnerId,
+            ttlMs = LOCK_TTL_MS,
+            intervalMs = LOCK_HEARTBEAT_INTERVAL_MS
+        ).also { it.start() }
         isRunning = true
         currentStatus = ScriptStatus.RUNNING
         executionLog = listOf("Продолжение с шага ${checkpoint.nextStepIndex + 1}: ${script.name}")
@@ -948,6 +973,8 @@ fun AIAutomationHubApp(
                 }
             } finally {
                 withContext(Dispatchers.Main) {
+                    resumeHeartbeat?.stop()
+                    resumeHeartbeat = null
                     repository.releaseScriptLock(script.id, resumeOwnerId)
                     if (activeEngine === runEngine) activeEngine = null
                     if (!isRunning) runJob = null
