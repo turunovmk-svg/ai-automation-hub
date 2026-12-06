@@ -1354,13 +1354,13 @@ fun AIAutomationHubApp(
         onCancel: () -> Unit,
     ) {
         if (script == null) return
-        Column(modifier = Modifier.fillMaxSize().background(AppBackground)) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = onCancel) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(24.dp)
                     .background(CardBackground)
-                    .clip(RoundedCornerShape(12.dp)),
+                    .clip(RoundedCornerShape(16.dp)),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 BasicText(text = "Удалить сценарий?", style = TextStyle(fontSize = 18.sp, color = OnSurface))
@@ -1755,8 +1755,10 @@ fun AIAutomationHubApp(
         var enabled by remember { mutableStateOf(schedule.enabled) }
         var validationError by remember { mutableStateOf<String?>(null) }
 
+        androidx.compose.ui.window.Dialog(onDismissRequest = onCancel) {
         Column(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxWidth()
+                .heightIn(max = 600.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
@@ -1869,6 +1871,7 @@ fun AIAutomationHubApp(
                 }
             }
         }
+        }
     }
 
     @Composable
@@ -1878,13 +1881,13 @@ fun AIAutomationHubApp(
         onCancel: () -> Unit,
     ) {
         if (schedule == null) return
-        Column(modifier = Modifier.fillMaxSize().background(AppBackground)) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = onCancel) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(24.dp)
                     .background(CardBackground)
-                    .clip(RoundedCornerShape(12.dp)),
+                    .clip(RoundedCornerShape(16.dp)),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 BasicText(text = "Удалить расписание?", style = TextStyle(fontSize = 18.sp, color = OnSurface))
@@ -2077,8 +2080,9 @@ fun AIAutomationHubApp(
         onCancel: () -> Unit,
     ) {
         val templates = com.minis.aiautomationhub.template.BuiltinTemplates.all
-        // LazyColumn as the root scrollable container - no parent verticalScroll
-        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        // Keep the template chooser modal and bounded on compact screens.
+        androidx.compose.ui.window.Dialog(onDismissRequest = onCancel) {
+        Column(modifier = Modifier.fillMaxWidth().heightIn(max = 600.dp).padding(16.dp)) {
             BasicText(text = "Шаблоны сценариев", style = TextStyle(fontSize = 24.sp, color = OnSurface))
             Spacer(modifier = Modifier.height(8.dp))
             BasicText(text = "Выберите шаблон, чтобы создать из него новый сценарий", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
@@ -2114,6 +2118,7 @@ fun AIAutomationHubApp(
             Spacer(modifier = Modifier.height(16.dp))
             Button(onClick = onCancel) { Text(text = "Отмена") }
         }
+        }
     }
 
     @Composable
@@ -2122,13 +2127,20 @@ fun AIAutomationHubApp(
         onSave: (ScriptDefinition) -> Unit,
         onCancel: () -> Unit,
     ) {
-        var nameText by remember { mutableStateOf(template.name) }
-        // Use individual mutableStateOf for each parameter to ensure proper recomposition
-        val paramValues = remember { mutableStateOf(mutableMapOf<String, String>()) }
-        var preview by remember { mutableStateOf<String?>(null) }
-        var error by remember { mutableStateOf<String?>(null) }
+        var nameText by remember(template.id) { mutableStateOf(template.name) }
+        val paramValues = remember(template.id) {
+            mutableStateOf(template.parameters.associate { it.name to "" }.toMutableMap())
+        }
+        var preview by remember(template.id) { mutableStateOf<String?>(null) }
+        var error by remember(template.id) { mutableStateOf<String?>(null) }
 
-        Column(modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = onCancel) {
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .heightIn(max = 600.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+        ) {
             BasicText(
                 text = "Новый сценарий из шаблона: ${template.name}",
                 style = TextStyle(fontSize = 20.sp, color = OnSurface),
@@ -2143,20 +2155,18 @@ fun AIAutomationHubApp(
             Spacer(modifier = Modifier.height(12.dp))
             template.parameters.forEach { p ->
                 BasicText(text = "${p.name} (${p.type}${if (p.required) ", обязателен" else ""}) — ${p.description}", style = TextStyle(fontSize = 13.sp, color = OnSurfaceVariant))
-                // Use individual mutableStateOf for each parameter to ensure proper recomposition
-                val paramValue by remember { mutableStateOf<String>("") }
+                var paramValue by remember(template.id, p.name) { mutableStateOf("") }
                 BasicTextField(
                     value = paramValue,
                     onValueChange = { newValue ->
-                        // Update the shared map AND the individual state
+                        paramValue = newValue
                         paramValues.value = paramValues.value.toMutableMap().also { it[p.name] = newValue }
                     },
                     modifier = Modifier.fillMaxWidth()
+                        .background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp))
+                        .padding(10.dp),
+                    textStyle = TextStyle(fontSize = 14.sp, color = OnSurface)
                 )
-                // Keep the shared map in sync for validation
-                LaunchedEffect(paramValue) {
-                    paramValues.value = paramValues.value.toMutableMap().also { it[p.name] = paramValue }
-                }
                 Spacer(modifier = Modifier.height(4.dp))
             }
             error?.let { BasicText(text = it, style = TextStyle(fontSize = 13.sp, color = ErrorColor)) }
@@ -2191,6 +2201,7 @@ fun AIAutomationHubApp(
                     }
                 }) { Text(text = "Сохранить") }
             }
+        }
         }
     }
 
