@@ -207,7 +207,11 @@ fun loadExecutionHistory(repository: ScriptRepository, scriptId: String): Pair<L
 }
 
 @Composable
-fun AIAutomationHubApp(context: Context) {
+fun AIAutomationHubApp(
+    context: Context,
+    startCreateSignal: Int = 0,
+    initialScriptId: String? = null,
+) {
     val repository = ScriptRepository.getInstance(context)
     val workManager = WorkManager.getInstance(context)
     var screen by remember { mutableStateOf(Screen.List) }
@@ -237,6 +241,26 @@ fun AIAutomationHubApp(context: Context) {
     var showDeleteConfirmation by remember { mutableStateOf(false) }
 
     /** Репозиторий расписаний. */
+    LaunchedEffect(startCreateSignal) {
+        if (startCreateSignal > 0) {
+            editorScript = null
+            editorScriptName = ""
+            showEditor = true
+            screen = Screen.Editor
+        }
+    }
+
+    LaunchedEffect(initialScriptId) {
+        val id = initialScriptId?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        val script = repository.getScript(id) ?: return@LaunchedEffect
+        selectedScript = script
+        selectedScriptId = script.id
+        val (history, lines) = loadExecutionHistory(repository, script.id)
+        executionHistory = history
+        executionLog = lines
+        screen = Screen.Detail
+    }
+
     val scheduleRepository = ScriptSchedulerRepository.getInstance(context)
 
     /** Список расписаний. */
