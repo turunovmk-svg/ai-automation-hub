@@ -125,6 +125,33 @@ class ScriptLockInstrumentedTest {
     }
 
     @Test
+    fun testAcquireScriptLockRejectsInvalidLeaseArguments() {
+        assertFalse(repository.acquireScriptLock("", newOwnerId(), LOCK_TTL_MS))
+        assertFalse(repository.acquireScriptLock("script-invalid-ttl", "", LOCK_TTL_MS))
+        assertFalse(repository.acquireScriptLock("script-invalid-ttl", newOwnerId(), 0L))
+        assertFalse(repository.acquireScriptLock("script-invalid-ttl", newOwnerId(), -1L))
+        assertFalse(repository.acquireScriptLock("script-invalid-ttl", newOwnerId(), Long.MAX_VALUE))
+        assertFalse(repository.isScriptLockOwner("script-invalid-ttl", newOwnerId()))
+    }
+
+    @Test
+    fun testRenewScriptLockRequiresValidLeaseAndMatchingOwner() {
+        val scriptId = "script-renew-lock"
+        val ownerId = newOwnerId()
+        val otherOwner = newOwnerId()
+        assertTrue(repository.acquireScriptLock(scriptId, ownerId, LOCK_TTL_MS))
+        try {
+            assertTrue(repository.renewScriptLock(scriptId, ownerId, LOCK_TTL_MS))
+            assertFalse(repository.renewScriptLock(scriptId, otherOwner, LOCK_TTL_MS))
+            assertFalse(repository.renewScriptLock(scriptId, ownerId, 0L))
+            assertFalse(repository.renewScriptLock(scriptId, ownerId, Long.MAX_VALUE))
+            assertTrue(repository.isScriptLockOwner(scriptId, ownerId))
+        } finally {
+            repository.releaseScriptLock(scriptId, ownerId)
+        }
+    }
+
+    @Test
     fun testWorkerConstantsExist() {
         // Проверяем, что константы определены (компиляционная проверка)
         assertEquals("scriptId", ScriptRunnerWorker.KEY_SCRIPT_ID)
