@@ -233,7 +233,7 @@ private fun HistoryItem(
 
     ListItem(
         modifier = Modifier.fillMaxWidth().clickable { onClick() },
-        leadingIcon = {
+        leadingContent = {
             Icon(
                 imageVector = when (record.status) {
                     ScriptStatus.COMPLETED -> Icons.Default.CheckCircle
