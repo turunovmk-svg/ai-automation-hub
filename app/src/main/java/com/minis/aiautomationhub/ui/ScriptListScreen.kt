@@ -452,25 +452,30 @@ fun AIAutomationHubApp(
 
     /** Запускает AI-генерацию в фоновом потоке; результат — в превью-диалог. */
     fun generateWithAi() {
+        val requestDescription = aiDescription
+        val requestEndpoint = aiEndpoint.trim()
+        val requestModel = aiModel.trim()
+        val requestSecretName = aiSecretName.trim()
+        val requestProviderMode = aiProviderMode
+        val existingIds = scripts.map { it.id }.toSet()
         aiBusy = true
         aiError = null
         aiPrefs.edit()
-            .putString("endpoint", aiEndpoint.trim())
-            .putString("model", aiModel.trim())
-            .putString("secretName", aiSecretName.trim())
+            .putString("endpoint", requestEndpoint)
+            .putString("model", requestModel)
+            .putString("secretName", requestSecretName)
+            .putString("providerMode", requestProviderMode)
             .apply()
-        aiPrefs.edit().putString("providerMode", aiProviderMode).apply()
         aiGenerationJob = coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            val existingIds = scripts.map { it.id }.toSet()
             val result = try {
-                if (aiProviderMode == "local") {
+                if (requestProviderMode == "local") {
                     com.minis.aiautomationhub.ai.LocalLlamaWorkflowProvider(context)
-                        .generate(aiDescription, existingIds)
+                        .generate(requestDescription, existingIds)
                 } else {
                     com.minis.aiautomationhub.ai.HttpAiProvider(
-                        baseUrl = aiEndpoint.trim(),
-                        model = aiModel.trim(),
-                        apiKeySecretName = aiSecretName.trim(),
+                        baseUrl = requestEndpoint,
+                        model = requestModel,
+                        apiKeySecretName = requestSecretName,
                         secretStore = secretStore
                     ).generate(aiDescription, existingIds)
                 }
