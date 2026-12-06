@@ -1,5 +1,12 @@
 package com.minis.aiautomationhub.ui
 
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+
 import androidx.compose.runtime.saveable.rememberSaveable
 
 import androidx.compose.runtime.setValue
@@ -74,6 +81,20 @@ fun AiGenerateDialog(
     onGenerate: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val voiceInputLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val spokenText = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                .orEmpty()
+            if (spokenText.isNotBlank()) onDescriptionChange(
+                listOf(description.trim(), spokenText).filter { it.isNotBlank() }.joinToString(" ")
+            )
+        }
+    }
     androidx.compose.ui.window.Dialog(onDismissRequest = onCancel) {
         Column(
             modifier = Modifier
@@ -119,7 +140,28 @@ fun AiGenerateDialog(
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
-            BasicText(text = "Описание:", style = TextStyle(fontSize = 13.sp, color = AiVariant))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                BasicText(text = "Описание:", style = TextStyle(fontSize = 13.sp, color = AiVariant))
+                Button(
+                    onClick = {
+                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+                            putExtra(RecognizerIntent.EXTRA_PROMPT, "Продиктуйте сценарий автоматизации")
+                        }
+                        try {
+                            voiceInputLauncher.launch(intent)
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            Toast.makeText(context, "На устройстве нет доступного распознавания речи", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    enabled = !busy
+                ) { Text("🎙 Диктовать") }
+            }
             BasicTextField(
                 value = description,
                 onValueChange = onDescriptionChange,
