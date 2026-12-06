@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.*
 
 import android.content.Context
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -89,17 +91,19 @@ fun HistoryScreen(
 
         // Фильтр по статусу
         Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Фильтр:",
+                text = "Фильтр",
                 style = typography.labelMedium,
                 color = colors.onSurfaceVariant
             )
             androidx.compose.foundation.layout.Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 FilterChip(
                     label = "Все",
@@ -145,6 +149,7 @@ fun HistoryScreen(
                 ) { record ->
                     HistoryItem(
                         record = record,
+                        scriptName = repository.getScript(record.scriptId)?.name ?: record.scriptId,
                         onClick = { onScriptClick(record.scriptId) },
                         onDelete = {
                             if (repository.deleteExecutionHistoryEntry(record.id)) {
@@ -223,6 +228,7 @@ private fun FilterChip(
 @Composable
 private fun HistoryItem(
     record: ExecutionRecord,
+    scriptName: String,
     onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -251,7 +257,7 @@ private fun HistoryItem(
         },
         headlineContent = {
             Text(
-                text = "Сценарий ${record.scriptId}",
+                text = scriptName,
                 style = typography.bodyMedium,
                 color = colors.onSurface,
                 maxLines = 1
