@@ -67,12 +67,12 @@ fun BrowserScreen(context: Context, onBack: () -> Unit) {
         webView?.goBack()
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(webView) {
+        val ownedWebView = webView
         onDispose {
             CookieManager.getInstance().flush()
-            webView?.stopLoading()
-            webView?.destroy()
-            webView = null
+            ownedWebView?.stopLoading()
+            ownedWebView?.destroy()
         }
     }
 
