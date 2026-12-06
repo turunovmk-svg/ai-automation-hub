@@ -54,9 +54,12 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
         context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
     }
     LaunchedEffect(settingsPrefs) {
-        if (settingsPrefs.contains("dark_theme")) {
-            themeMode.value = if (settingsPrefs.getBoolean("dark_theme", false)) ThemeMode.Dark else ThemeMode.Light
-        }
+        val savedMode = settingsPrefs.getString("theme_mode", null)
+        themeMode.value = savedMode?.let {
+            runCatching { ThemeMode.valueOf(it) }.getOrNull()
+        } ?: if (settingsPrefs.contains("dark_theme")) {
+            if (settingsPrefs.getBoolean("dark_theme", false)) ThemeMode.Dark else ThemeMode.Light
+        } else ThemeMode.System
     }
     var selectedRoute by remember { mutableStateOf(HubScreenRoute.Home) }
     var createRequestId by remember { mutableStateOf(0) }
@@ -145,7 +148,7 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                         context = context,
                         onLocalAiClick = { selectedRoute = HubScreenRoute.LocalAi },
                         onAccountClick = { selectedRoute = HubScreenRoute.Account },
-                        onThemeChange = { themeMode.value = if (it) ThemeMode.Dark else ThemeMode.Light }
+                        onThemeChange = { themeMode.value = it }
                     )
                     HubScreenRoute.LocalAi -> LocalAiScreen(
                         context = context,

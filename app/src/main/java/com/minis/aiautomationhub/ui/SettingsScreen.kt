@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,7 +35,7 @@ import androidx.compose.ui.unit.dp
 fun SettingsScreen(
     context: Context,
     onAccountClick: () -> Unit = {},
-    onThemeChange: (Boolean) -> Unit = {},
+    onThemeChange: (ThemeMode) -> Unit = {},
     onLocalAiClick: () -> Unit = {}
 ) {
     val colors = hubColors()
@@ -43,7 +44,14 @@ fun SettingsScreen(
         context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
     }
     val systemDarkTheme = isSystemInDarkTheme()
-    var darkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", systemDarkTheme)) }
+    var themeMode by remember {
+        mutableStateOf(
+            prefs.getString("theme_mode", null)?.let {
+                runCatching { ThemeMode.valueOf(it) }.getOrNull()
+            } ?: if (!prefs.contains("dark_theme")) ThemeMode.System
+                else if (prefs.getBoolean("dark_theme", systemDarkTheme)) ThemeMode.Dark else ThemeMode.Light
+        )
+    }
     var notifications by remember { mutableStateOf(prefs.getBoolean("notifications_enabled", true)) }
     var confirmDelete by remember { mutableStateOf(prefs.getBoolean("confirm_delete", true)) }
     var backgroundRuns by remember { mutableStateOf(prefs.getBoolean("background_runs", true)) }
@@ -65,15 +73,31 @@ fun SettingsScreen(
         item { SectionHeader("Внешний вид") }
         item {
             PreferenceRow(
-                title = "Тёмная тема",
-                subtitle = "Применить тёмное оформление",
+                title = "Тема приложения",
+                subtitle = "Системная, светлая или тёмная",
                 icon = Icons.Default.DarkMode,
                 trailing = {
-                    Switch(checked = darkTheme, onCheckedChange = {
-                        darkTheme = it
-                        prefs.edit().putBoolean("dark_theme", it).apply()
-                        onThemeChange(it)
-                    })
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        listOf(
+                            ThemeMode.System to "Авто",
+                            ThemeMode.Light to "Свет",
+                            ThemeMode.Dark to "Тёмн."
+                        ).forEach { (mode, label) ->
+                            TextButton(
+                                onClick = {
+                                    themeMode = mode
+                                    prefs.edit().putString("theme_mode", mode.name).apply()
+                                    if (mode == ThemeMode.System) {
+                                        prefs.edit().remove("dark_theme").apply()
+                                    } else {
+                                        prefs.edit().putBoolean("dark_theme", mode == ThemeMode.Dark).apply()
+                                    }
+                                    onThemeChange(mode)
+                                },
+                                enabled = themeMode != mode
+                            ) { Text(label, style = typography.labelSmall) }
+                        }
+                    }
                 }
             )
         }
