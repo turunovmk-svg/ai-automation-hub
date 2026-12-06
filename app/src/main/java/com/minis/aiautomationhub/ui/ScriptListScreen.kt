@@ -1029,8 +1029,13 @@ fun AIAutomationHubApp(context: Context) {
                 }
                 Row(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                     Button(onClick = {
-                        scriptToDelete = script
-                        showDeleteConfirmation = true
+                        val settings = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+                        if (settings.getBoolean("confirm_delete", true)) {
+                            scriptToDelete = script
+                            showDeleteConfirmation = true
+                        } else {
+                            deleteScript(script)
+                        }
                     }) {
                         Text(text = "Удалить")
                     }
