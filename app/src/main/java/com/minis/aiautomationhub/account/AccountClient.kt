@@ -27,7 +27,7 @@ data class AccountSession(val token: String, val user: AccountUser, val expiresA
  * Session tokens are encrypted with an Android Keystore AES-GCM key before persistence.
  */
 class AccountClient(context: Context) {
-    companion object { const val MAX_RESPONSE_BYTES = 512 * 1024 }
+
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("ai_automation_hub_account_secure", Context.MODE_PRIVATE)
     private val http = OkHttpClient.Builder()
@@ -247,6 +247,7 @@ class AccountClient(context: Context) {
     }
 
     companion object {
+        const val MAX_RESPONSE_BYTES = 512 * 1024
         private const val KEY_ALIAS = "ai_automation_hub_account_session_v1"
     }
 }
