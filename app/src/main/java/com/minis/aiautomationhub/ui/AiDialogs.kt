@@ -94,12 +94,15 @@ fun AiGenerateDialog(
                 style = TextStyle(fontSize = 12.sp, color = AiVariant)
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = providerMode == "local", onClick = { onProviderModeChange("local") })
-                BasicText(text = "Локально на телефоне", style = TextStyle(fontSize = 13.sp, color = AiOnSurface))
-                Spacer(modifier = Modifier.width(12.dp))
-                RadioButton(selected = providerMode == "http", onClick = { onProviderModeChange("http") })
-                BasicText(text = "Через API", style = TextStyle(fontSize = 13.sp, color = AiOnSurface))
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = providerMode == "local", onClick = { onProviderModeChange("local") })
+                    BasicText(text = "Локально на телефоне", style = TextStyle(fontSize = 13.sp, color = AiOnSurface))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = providerMode == "http", onClick = { onProviderModeChange("http") })
+                    BasicText(text = "Через API", style = TextStyle(fontSize = 13.sp, color = AiOnSurface))
+                }
             }
             if (providerMode == "local") {
                 BasicText(
