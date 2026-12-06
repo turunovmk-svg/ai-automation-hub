@@ -215,8 +215,14 @@ fun AccountScreen(
                                         val remoteTime = try {
                                             java.time.Instant.parse(record.updatedAt).toEpochMilli()
                                         } catch (_: Exception) { skipped++; continue }
-                                        val localTime = localById[record.scenarioId]?.updatedAtMillis ?: Long.MIN_VALUE
-                                        if (remoteTime <= localTime) continue
+                                        val localRecord = localById[record.scenarioId]
+                                        val localTime = localRecord?.updatedAtMillis ?: Long.MIN_VALUE
+                                        val localVersion = localRecord?.version ?: 0
+                                        // Timestamps can collide at millisecond precision. Use the
+                                        // monotonic record version as a deterministic tie-breaker.
+                                        if (remoteTime < localTime ||
+                                            (remoteTime == localTime && record.version <= localVersion)
+                                        ) continue
                                         if (record.deleted) {
                                             if (repository.deleteSyncedScript(record.scenarioId, remoteTime)) deleted++
                                             continue
