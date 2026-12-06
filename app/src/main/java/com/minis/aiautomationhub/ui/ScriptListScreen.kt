@@ -2222,30 +2222,50 @@ fun AIAutomationHubApp(
                 BasicText(text = it, style = TextStyle(fontSize = 11.sp, color = OnSurfaceVariant), modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.codeBackground).padding(8.dp))
             }
             Spacer(modifier = Modifier.height(12.dp))
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Button(onClick = onCancel) { Text(text = "Отмена") }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(onClick = {
-                    error = null
-                    preview = null
-                    try {
-                        val params = com.minis.aiautomationhub.template.TemplateRenderer.validateParameters(template, paramValues.value.toMap())
-                        preview = com.minis.aiautomationhub.template.TemplateRenderer.previewJson(template, params, nameText)
-                    } catch (e: Exception) {
-                        error = e.message
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        error = null
+                        preview = null
+                        if (nameText.isBlank()) {
+                            error = "Введите название сценария."
+                        } else {
+                            try {
+                                val params = com.minis.aiautomationhub.template.TemplateRenderer.validateParameters(template, paramValues.value.toMap())
+                                preview = com.minis.aiautomationhub.template.TemplateRenderer.previewJson(template, params, nameText)
+                            } catch (e: Exception) {
+                                error = e.message
+                            }
+                        }
                     }
-                }) { Text(text = "Предпросмотр") }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(onClick = {
-                    error = null
-                    try {
-                        val params = com.minis.aiautomationhub.template.TemplateRenderer.validateParameters(template, paramValues.value.toMap())
-                        val def = com.minis.aiautomationhub.template.TemplateRenderer.render(template, params, nameText)
-                        onSave(def)
-                    } catch (e: Exception) {
-                        error = e.message
-                    }
-                }) { Text(text = "Сохранить") }
+                ) { Text(text = "Предпросмотр JSON") }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(modifier = Modifier.weight(1f), onClick = onCancel) { Text(text = "Отмена") }
+                    Button(
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            error = null
+                            if (nameText.isBlank()) {
+                                error = "Введите название сценария."
+                            } else {
+                                try {
+                                    val params = com.minis.aiautomationhub.template.TemplateRenderer.validateParameters(template, paramValues.value.toMap())
+                                    val def = com.minis.aiautomationhub.template.TemplateRenderer.render(template, params, nameText)
+                                    onSave(def)
+                                } catch (e: Exception) {
+                                    error = e.message
+                                }
+                            }
+                        }
+                    ) { Text(text = "Сохранить") }
+                }
             }
         }
         }
