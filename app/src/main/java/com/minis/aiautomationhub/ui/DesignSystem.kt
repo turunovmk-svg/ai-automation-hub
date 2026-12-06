@@ -49,32 +49,32 @@ data class HubColors(
 )
 
 val LightHubColors = HubColors(
-    background = Color(0xFFF8F7FA), surface = Color(0xFFFFFFFF), surfaceVariant = Color(0xFFF3F1F5),
+    background = Color(0xFFF6F5FB), surface = Color(0xFFFFFFFF), surfaceVariant = Color(0xFFEFEDF8),
     onSurface = Color(0xFF1C1B1F), onSurfaceVariant = Color(0xFF4F4D53), onSurfaceInverse = Color(0xFFF8F7FA),
-    primary = Color(0xFF7B2CBF), onPrimary = Color.White, primaryContainer = Color(0xFFEBDDFF), onPrimaryContainer = Color(0xFF3B0764),
-    secondary = Color(0xFF625B71), onSecondary = Color.White, tertiary = Color(0xFF6D577C), onTertiary = Color.White,
+    primary = Color(0xFF6840D8), onPrimary = Color.White, primaryContainer = Color(0xFFE8E0FF), onPrimaryContainer = Color(0xFF29145F),
+    secondary = Color(0xFF5065C9), onSecondary = Color.White, tertiary = Color(0xFF087F8C), onTertiary = Color.White,
     error = Color(0xFFBA1A1A), onError = Color.White, errorContainer = Color(0xFFF9DEDE),
     success = Color(0xFF2E7D32), onSuccess = Color.White, successContainer = Color(0xFFE8F5E9),
     warning = Color(0xFFF57C00), onWarning = Color.White, warningContainer = Color(0xFFFFF3E0),
     outline = Color(0xFF7F7C84), outlineVariant = Color(0xFFC4C1C9), scrim = Color(0x80000000),
-    activeStatus = Color(0xFF7B2CBF), completedStatus = Color(0xFF2E7D32), idleStatus = Color(0xFF9E9AA3),
-    bannerBackground = Color(0xFFFFF3E0), indicator = Color(0xFF7B2CBF),
+    activeStatus = Color(0xFF6840D8), completedStatus = Color(0xFF087F5B), idleStatus = Color(0xFF9E9AA3),
+    bannerBackground = Color(0xFFFFF2D8), indicator = Color(0xFF6840D8),
     card = Color.White, indentBackground = Color(0xFFF3F1F5), codeBackground = Color(0xFFF0EEF2),
     onErrorContainer = Color(0xFF410E0B)
 )
 
 val DarkHubColors = HubColors(
-    background = Color(0xFF121114), surface = Color(0xFF1C1B1F), surfaceVariant = Color(0xFF29282D),
-    onSurface = Color(0xFFE6E1E5), onSurfaceVariant = Color(0xFFCAC4D0), onSurfaceInverse = Color(0xFF343138),
-    primary = Color(0xFFD0BCFF), onPrimary = Color(0xFF381E72), primaryContainer = Color(0xFF4F378B), onPrimaryContainer = Color(0xFFEADDFF),
-    secondary = Color(0xFFB0A9B9), onSecondary = Color(0xFF343138), tertiary = Color(0xFFEDD6E6), onTertiary = Color(0xFF3E2259),
+    background = Color(0xFF0D0B14), surface = Color(0xFF171421), surfaceVariant = Color(0xFF242033),
+    onSurface = Color(0xFFF5F1FF), onSurfaceVariant = Color(0xFFB9B2CC), onSurfaceInverse = Color(0xFF242033),
+    primary = Color(0xFFB9A0FF), onPrimary = Color(0xFF201044), primaryContainer = Color(0xFF3C2A69), onPrimaryContainer = Color(0xFFE9DFFF),
+    secondary = Color(0xFF9FB3FF), onSecondary = Color(0xFF101B49), tertiary = Color(0xFF72E4DF), onTertiary = Color(0xFF063B3C),
     error = Color(0xFFFFB4AB), onError = Color(0xFF690005), errorContainer = Color(0xFF93000A),
-    success = Color(0xFF81C784), onSuccess = Color(0xFF1B311D), successContainer = Color(0xFF234322),
+    success = Color(0xFF7CE6B3), onSuccess = Color(0xFF063D2A), successContainer = Color(0xFF153B31),
     warning = Color(0xFFFFD18A), onWarning = Color(0xFF3A2800), warningContainer = Color(0xFF42310D),
-    outline = Color(0xFF938F99), outlineVariant = Color(0xFF49454F), scrim = Color(0x80000000),
+    outline = Color(0xFF958AAE), outlineVariant = Color(0xFF393348), scrim = Color(0x80000000),
     activeStatus = Color(0xFFD0BCFF), completedStatus = Color(0xFF81C784), idleStatus = Color(0xFF6E6971),
     bannerBackground = Color(0xFF3E2F23), indicator = Color(0xFFD0BCFF),
-    card = Color(0xFF1C1B1F), indentBackground = Color(0xFF252329), codeBackground = Color(0xFF18171B),
+    card = Color(0xFF171421), indentBackground = Color(0xFF242033), codeBackground = Color(0xFF100E18),
     onErrorContainer = Color(0xFFFFDAD6)
 )
 
