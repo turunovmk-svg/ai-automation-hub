@@ -145,6 +145,19 @@ jobs:
         run: |
           $HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;35.0.0"
 
+      - name: Install Android NDK r29 and CMake 3.31.6
+        run: |
+          $HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
+
+      - name: Download pinned llama.cpp source
+        run: |
+          mkdir -p "$HOME/llama.cpp"
+          wget -q https://github.com/ggml-org/llama.cpp/archive/refs/tags/v1.0.0.tar.gz -O "$HOME/llama.cpp/source.tar.gz"
+          tar -xzf "$HOME/llama.cpp/source.tar.gz" -C "$HOME/llama.cpp" --strip-components=1
+          rm "$HOME/llama.cpp/source.tar.gz"
+          test -f "$HOME/llama.cpp/common/common.cpp"
+          echo "LLAMA_CPP_DIR=$HOME/llama.cpp" >> "$GITHUB_ENV"
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
@@ -186,6 +199,56 @@ jobs:
           ./gradlew assembleDebug --no-daemon \
             -Dorg.gradle.filewatching.enabled=false \
             -Dorg.gradle.daemon=false
+
+      - name: Verify embedded llama native runtime
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -f "$APK"
+          unzip -l "$APK" | grep -E 'lib/arm64-v8a/libllama-diagnostic\.so
+      - name: Prepare APK artifact with build metadata
+        if: success()
+        id: apk-meta
+        env:
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          SHORT=${GITHUB_SHA:0:8}
+          mkdir -p build/apk-artifact
+          cp "$APK" "build/apk-artifact/ai-automation-hub-debug-${SHORT}.apk"
+          {
+            echo "artifact=ai-automation-hub-debug-${SHORT}.apk"
+            echo "sha256=${SHA}"
+            echo "commit=${GITHUB_SHA}"
+            echo "run_id=${GITHUB_RUN_ID}"
+            echo "run_url=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "workflow=${GITHUB_WORKFLOW}"
+            echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > build/apk-artifact/build-info.txt
+          echo "short_sha=${SHORT}" >> "$GITHUB_OUTPUT"
+          echo "apk_sha256=${SHA}" >> "$GITHUB_OUTPUT"
+          echo "APK_SHA256=${SHA}" >> "$GITHUB_ENV"
+
+      - name: Upload APK artifact (only after green gate)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-automation-hub-debug-${{ steps.apk-meta.outputs.short_sha }}
+          path: |
+            build/apk-artifact/ai-automation-hub-debug-*.apk
+            build/apk-artifact/build-info.txt
+          retention-days: 7
+
+      - name: Print build summary
+        if: success()
+        run: |
+          echo "APK SHA-256: ${{ env.APK_SHA256 }}"
+          echo "Commit: ${{ github.sha }}"
+          echo "Artifact: ai-automation-hub-debug-${{ steps.apk-meta.outputs.short_sha }}"
+
+          echo "Verified: single AI Automation Hub APK contains the arm64 llama.cpp runtime."
 
       - name: Prepare APK artifact with build metadata
         if: success()
