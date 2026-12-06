@@ -14,6 +14,7 @@ import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.Executors
 import kotlin.jvm.Volatile
 
@@ -368,11 +369,27 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     /// shutdown acquires g_state_mutex and completes once the current
     /// generateNextToken call (if any) finishes.
     fun shutdown() {
+        if (isShuttingDown) return
         isShuttingDown = true
         cancelGeneration()
         appendLog("Shutting down diagnostic engine...")
-        engine.shutdown()
         bgExecutor.shutdown()
-        uiCallback = null
+        // Do not destroy native llama state while the single worker may still be
+        // inside inference. Cancellation is requested first; native shutdown only
+        // follows a completed worker. If cancellation stalls, prefer process-level
+        // cleanup over racing native memory from two threads.
+        Thread({
+            try {
+                if (bgExecutor.awaitTermination(30, TimeUnit.SECONDS)) {
+                    engine.shutdown()
+                } else {
+                    appendLog("Inference did not stop in time; native shutdown deferred to process teardown")
+                }
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            } finally {
+                uiCallback = null
+            }
+        }, "llama-diagnostic-shutdown").apply { isDaemon = true }.start()
     }
 }
