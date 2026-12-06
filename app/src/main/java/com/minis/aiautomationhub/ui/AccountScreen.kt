@@ -23,7 +23,7 @@ import androidx.compose.material.Button
 import androidx.compose.material.Card
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
-import androidx.compose.material.ListItem
+import androidx.compose.material3.ListItem
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
@@ -306,7 +306,7 @@ private fun SyncRow(item: SyncItem) {
                 modifier = androidx.compose.ui.Modifier.size(20.dp)
             )
         },
-        colors = androidx.compose.material.ListItemDefaults.listItemColors(
+        colors = androidx.compose.material3.ListItemDefaults.colors(
             containerColor = colors.surface,
             contentColor = colors.onSurface
         )
