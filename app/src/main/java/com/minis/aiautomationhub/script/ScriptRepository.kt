@@ -107,7 +107,14 @@ class ScriptRepository internal constructor(
                 values.put(COLUMN_SCRIPT_JSON, ScriptJsonParser.serialize(script))
                 values.put(COLUMN_SCRIPT_CREATED_AT, createdAtMillis)
 
-                db.insertWithOnConflict(TABLE_SCRIPTS, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+                // SQLite insert APIs can report failure with -1 without throwing.
+                val insertedId = db.insertWithOnConflict(
+                    TABLE_SCRIPTS, null, values, SQLiteDatabase.CONFLICT_REPLACE
+                )
+                if (insertedId == -1L) {
+                    Log.e("ScriptRepository", "Script insert returned -1 for id=${script.id}")
+                    return false
+                }
                 db.delete(TABLE_SCRIPT_SYNC_TOMBSTONES, "script_id = ?", arrayOf(script.id))
                 db.setTransactionSuccessful()
                 true
