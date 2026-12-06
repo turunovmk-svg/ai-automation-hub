@@ -171,7 +171,7 @@ fun IntegrationsScreen(context: Context) {
                 Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
                     Text("Локальное защищённое хранилище", style = typography.titleSmall, color = colors.onPrimaryContainer)
                     Text(
-                        "Ключи AI и Telegram шифруются через Android Keystore и доступны движку через секреты сценариев. Используйте только доверенные HTTPS-адреса.",
+                        "Ключи и токены подключений хранятся в зашифрованном Android Keystore; сценарии получают к ним доступ только через явные secret-подстановки. Используйте доверенные HTTPS-адреса.",
                         style = typography.bodySmall,
                         color = colors.onPrimaryContainer
                     )
