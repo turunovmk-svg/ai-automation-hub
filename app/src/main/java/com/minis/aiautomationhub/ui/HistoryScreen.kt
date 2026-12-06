@@ -66,7 +66,7 @@ fun HistoryScreen(
     val repository = ScriptRepository.getInstance(context)
 
     // Загружаем реальную историю из репозитория
-    val history by remember { mutableStateOf(repository.listScripts().flatMap { script -> repository.getExecutionHistory(script.id) }) }
+    var history by remember { mutableStateOf(repository.listScripts().flatMap { script -> repository.getExecutionHistory(script.id) }) }
 
     var filter by remember { mutableStateOf<HistoryFilter>(HistoryFilter.All) }
     var showClearDialog by remember { mutableStateOf(false) }
@@ -147,7 +147,9 @@ fun HistoryScreen(
                         record = record,
                         onClick = { onScriptClick(record.scriptId) },
                         onDelete = {
-                            repository.deleteExecutionHistoryEntry(record.id) // удаляем сценарий и его историю
+                            if (repository.deleteExecutionHistoryEntry(record.id)) {
+                                history = history.filterNot { it.id == record.id }
+                            }
                         }
                     )
                 }
@@ -175,7 +177,9 @@ fun HistoryScreen(
         if (showClearDialog) {
             ClearHistoryDialog(
                 onConfirm = {
-                    repository.clearAllExecutionHistory()
+                    if (repository.clearAllExecutionHistory()) {
+                        history = emptyList()
+                    }
                     onClearAll()
                     showClearDialog = false
                 },
