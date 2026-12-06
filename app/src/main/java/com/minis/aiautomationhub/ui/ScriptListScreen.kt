@@ -2197,7 +2197,15 @@ fun AIAutomationHubApp(
             BasicText(text = template.description, style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
             Spacer(modifier = Modifier.height(12.dp))
             BasicText(text = "Название сценария:", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
-            BasicTextField(value = nameText, onValueChange = { nameText = it }, modifier = Modifier.fillMaxWidth())
+            BasicTextField(
+                value = nameText,
+                onValueChange = { nameText = it },
+                modifier = Modifier.fillMaxWidth()
+                    .background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp))
+                    .padding(10.dp),
+                textStyle = TextStyle(fontSize = 14.sp, color = OnSurface),
+                singleLine = true
+            )
             Spacer(modifier = Modifier.height(12.dp))
             template.parameters.forEach { p ->
                 BasicText(text = "${p.name} (${p.type}${if (p.required) ", обязателен" else ""}) — ${p.description}", style = TextStyle(fontSize = 13.sp, color = OnSurfaceVariant))
