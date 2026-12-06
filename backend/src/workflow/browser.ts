@@ -42,6 +42,12 @@ export interface BrowserRunnerClient {
 
 /** Реальный клиент runner'а через fetch с таймаутом. */
 export class FetchBrowserRunnerClient implements BrowserRunnerClient {
+  constructor(private readonly runnerToken?: string) {}
+
+  private authHeaders(): Record<string, string> {
+    if (!this.runnerToken || this.runnerToken.length < 32) throw new Error('Browser runner is not configured securely')
+    return { authorization: `Bearer ${this.runnerToken}` }
+  }
   private async fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -56,7 +62,7 @@ export class FetchBrowserRunnerClient implements BrowserRunnerClient {
   async createSession(runnerUrl: string, timeoutMs: number): Promise<string> {
     const res = await this.fetchWithTimeout(`${runnerUrl}/browser/sessions`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...this.authHeaders() },
       body: JSON.stringify({}),
     }, timeoutMs)
     if (!res.ok) throw new Error(`runner createSession: HTTP ${res.status}`)
@@ -67,7 +73,7 @@ export class FetchBrowserRunnerClient implements BrowserRunnerClient {
   async open(runnerUrl: string, sessionId: string, url: string, timeoutMs: number): Promise<void> {
     const res = await this.fetchWithTimeout(`${runnerUrl}/browser/sessions/${encodeURIComponent(sessionId)}/open`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...this.authHeaders() },
       body: JSON.stringify({ url }),
     }, timeoutMs)
     if (!res.ok) throw new Error(`runner open: HTTP ${res.status}`)
@@ -76,7 +82,7 @@ export class FetchBrowserRunnerClient implements BrowserRunnerClient {
   async eval(runnerUrl: string, sessionId: string, js: string, timeoutMs: number): Promise<string | null> {
     const res = await this.fetchWithTimeout(`${runnerUrl}/browser/sessions/${encodeURIComponent(sessionId)}/eval`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...this.authHeaders() },
       body: JSON.stringify({ js }),
     }, timeoutMs)
     if (!res.ok) throw new Error(`runner eval: HTTP ${res.status}`)
@@ -87,6 +93,7 @@ export class FetchBrowserRunnerClient implements BrowserRunnerClient {
   async close(runnerUrl: string, sessionId: string, timeoutMs: number): Promise<void> {
     await this.fetchWithTimeout(`${runnerUrl}/browser/sessions/${encodeURIComponent(sessionId)}`, {
       method: 'DELETE',
+      headers: this.authHeaders(),
     }, timeoutMs).catch(() => undefined) // close — best effort
   }
 }
@@ -190,7 +197,13 @@ async function readJsonStrict(request: Request): Promise<unknown | Response> {
 
 export async function handleBrowserSessionsCollection(
   request: Request,
-  deps: { accountStorage: AccountStorage; sessionStorage: BrowserSessionStorage; runnerClient: BrowserRunnerClient },
+  deps: {
+    accountStorage: AccountStorage
+    sessionStorage: BrowserSessionStorage
+    runnerClient: BrowserRunnerClient
+    configuredRunnerUrl?: string
+    requireConfiguredRunner?: boolean
+  },
 ): Promise<Response> {
   const { method } = request
   const token = extractBearer(request.headers.get('authorization'))
@@ -199,9 +212,16 @@ export async function handleBrowserSessionsCollection(
       const user = await requireSession(deps.accountStorage, token)
       const body = (await readJsonStrict(request)) as { runnerUrl?: string } | Response
       if (body instanceof Response) return body
-      const runnerUrl = String(body?.runnerUrl ?? '').trim()
-      if (!runnerUrl || !/^https?:\/\//i.test(runnerUrl)) {
-        throw new AccountError('VALIDATION_ERROR', 'runnerUrl обязателен (http/https)', 400)
+      const configured = String(deps.configuredRunnerUrl ?? '').trim()
+      if (deps.requireConfiguredRunner && !configured) {
+        throw new AccountError('RUNNER_NOT_CONFIGURED', 'Browser runner is not configured on the server', 503)
+      }
+      const runnerUrl = (configured || String(body?.runnerUrl ?? '')).trim().replace(/\/$/, '')
+      if (!runnerUrl || !/^https:\/\//i.test(runnerUrl)) {
+        throw new AccountError('VALIDATION_ERROR', 'Требуется настроенный HTTPS browser runner', 400)
+      }
+      if (configured && body?.runnerUrl && String(body.runnerUrl).trim().replace(/\/$/, '') !== runnerUrl) {
+        throw new AccountError('VALIDATION_ERROR', 'runnerUrl задаётся сервером и не может быть изменён клиентом', 400)
       }
       const guard = checkRunnerUrl(runnerUrl)
       if (!guard.valid) throw new AccountError('VALIDATION_ERROR', guard.error ?? 'Invalid URL', 400)
