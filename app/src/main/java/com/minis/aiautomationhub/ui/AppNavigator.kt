@@ -103,7 +103,11 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                         onHistoryClick = { selectedRoute = HubScreenRoute.History }
                     )
                     HubScreenRoute.Scenarios -> Column(modifier = Modifier.fillMaxSize()) {
-                        TextButton(onClick = { selectedRoute = HubScreenRoute.Home }) {
+                        TextButton(onClick = {
+                            createRequestId = 0
+                            pendingScriptId = null
+                            selectedRoute = HubScreenRoute.Home
+                        }) {
                             Text("← На главную")
                         }
                         androidx.compose.foundation.layout.Box(
