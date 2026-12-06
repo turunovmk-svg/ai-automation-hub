@@ -96,11 +96,11 @@ fun AiGenerateDialog(
             Spacer(modifier = Modifier.height(8.dp))
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = providerMode == "local", onClick = { onProviderModeChange("local") })
+                    RadioButton(selected = providerMode == "local", onClick = { onProviderModeChange("local") }, enabled = !busy)
                     BasicText(text = "Локально на телефоне", style = TextStyle(fontSize = 13.sp, color = AiOnSurface))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = providerMode == "http", onClick = { onProviderModeChange("http") })
+                    RadioButton(selected = providerMode == "http", onClick = { onProviderModeChange("http") }, enabled = !busy)
                     BasicText(text = "Через API", style = TextStyle(fontSize = 13.sp, color = AiOnSurface))
                 }
             }
@@ -119,19 +119,20 @@ fun AiGenerateDialog(
                 modifier = Modifier.fillMaxWidth().height(120.dp)
                     .background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp))
                     .padding(10.dp),
-                textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface)
+                textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface),
+                enabled = !busy
             )
             Spacer(modifier = Modifier.height(8.dp))
             if (providerMode == "http") {
                 BasicText(text = "Endpoint провайдера (OpenAI-совместимый):", style = TextStyle(fontSize = 12.sp, color = AiVariant))
-                BasicTextField(value = endpoint, onValueChange = onEndpointChange, modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface), singleLine = true)
+                BasicTextField(value = endpoint, onValueChange = onEndpointChange, modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface), singleLine = true, enabled = !busy)
                 BasicText(text = "Модель:", style = TextStyle(fontSize = 12.sp, color = AiVariant))
-                BasicTextField(value = model, onValueChange = onModelChange, modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface), singleLine = true)
+                BasicTextField(value = model, onValueChange = onModelChange, modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface), singleLine = true, enabled = !busy)
                 BasicText(text = "Имя секрета с API-ключом (экран «Секреты»):", style = TextStyle(fontSize = 12.sp, color = AiVariant))
-                BasicTextField(value = secretName, onValueChange = onSecretNameChange, modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface), singleLine = true)
+                BasicTextField(value = secretName, onValueChange = onSecretNameChange, modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface), singleLine = true, enabled = !busy)
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = consent, onCheckedChange = onConsentChange)
+                    Checkbox(checked = consent, onCheckedChange = onConsentChange, enabled = !busy)
                     BasicText(
                         text = "Разрешаю отправить это описание AI-провайдеру",
                         style = TextStyle(fontSize = 13.sp, color = AiOnSurface)
