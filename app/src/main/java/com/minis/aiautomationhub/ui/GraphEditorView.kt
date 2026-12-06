@@ -1,5 +1,15 @@
 package com.minis.aiautomationhub.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+
+import androidx.compose.material.icons.filled.*
+
+import androidx.compose.ui.text.font.FontWeight
+
+import androidx.compose.ui.graphics.vector.ImageVector
+
+import androidx.compose.foundation.layout.*
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -127,23 +137,23 @@ fun GraphEditorView(
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Button(onClick = { history.undo()?.let { onScriptChange(it) } }, enabled = history.canUndo) {
-                Icon(imageVector = Icons.Default.Undo, contentDescription = "Отменить", modifier = androidx.compose.foundation.layout.Size(20.dp))
+                Icon(imageVector = Icons.Default.Undo, contentDescription = "Отменить", modifier = Modifier.size(20.dp))
             }
             Button(onClick = { history.redo()?.let { onScriptChange(it) } }, enabled = history.canRedo) {
-                Icon(imageVector = Icons.Default.Redo, contentDescription = "Повторить", modifier = androidx.compose.foundation.layout.Size(20.dp))
+                Icon(imageVector = Icons.Default.Redo, contentDescription = "Повторить", modifier = Modifier.size(20.dp))
             }
             Button(onClick = { scale = (scale * 1.2f).coerceAtMost(3f) }) { Text("+", style = TextStyle(fontSize = 12.sp)) }
             Button(onClick = { scale = (scale / 1.2f).coerceAtLeast(0.3f) }) { Text("−", style = TextStyle(fontSize = 12.sp)) }
             Button(onClick = { showAdd = true }) { Text("+ Узел", style = TextStyle(fontSize = 12.sp)) }
             if (selectedNodeId != null) {
                 Button(onClick = { WorkflowGraphOps.removeNode(steps, selectedNodeId!!)?.let { applySteps(it) }; selectedNodeId = null }) {
-                    Icon(imageVector = Icons.Default.Close, contentDescription = "Удалить", modifier = androidx.compose.foundation.layout.Size(20.dp))
+                    Icon(imageVector = Icons.Default.Close, contentDescription = "Удалить", modifier = Modifier.size(20.dp))
                 }
                 Button(onClick = { WorkflowGraphOps.duplicateNode(steps, selectedNodeId!!)?.let { applySteps(it) } }) {
-                    Icon(imageVector = Icons.Default.ContentCopy, contentDescription = "Дублировать", modifier = androidx.compose.foundation.layout.Size(20.dp))
+                    Icon(imageVector = Icons.Default.ContentCopy, contentDescription = "Дублировать", modifier = Modifier.size(20.dp))
                 }
                 Button(onClick = { showEdit = true }) {
-                    Icon(imageVector = Icons.Default.Edit, contentDescription = "Редактировать", modifier = androidx.compose.foundation.layout.Size(20.dp))
+                    Icon(imageVector = Icons.Default.Edit, contentDescription = "Редактировать", modifier = Modifier.size(20.dp))
                 }
             }
         }
