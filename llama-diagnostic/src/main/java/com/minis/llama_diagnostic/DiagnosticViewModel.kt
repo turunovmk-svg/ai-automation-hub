@@ -85,6 +85,16 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     var engineState: InferenceEngine.EngineState = InferenceEngine.EngineState.Uninitialized
 
     init {
+        val savedPath = ctx.getSharedPreferences("llama_diagnostic_settings", android.content.Context.MODE_PRIVATE)
+            .getString("model_path", null)
+        if (!savedPath.isNullOrBlank()) {
+            val savedFile = File(savedPath)
+            if (savedFile.isFile && savedFile.canRead()) {
+                modelPath = savedFile.absolutePath
+                modelSizeBytes = savedFile.length()
+                appendLog("Restored selected model: ${savedFile.name}")
+            }
+        }
         refreshDeviceInfo()
     }
 
