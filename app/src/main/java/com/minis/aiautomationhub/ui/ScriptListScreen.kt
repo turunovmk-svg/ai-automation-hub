@@ -2401,6 +2401,9 @@ fun AIAutomationHubApp(
             executionHistory = executionHistory,
             backgroundWorkState = selectedScriptId?.let { workInfoStates[it] },
             onBack = {
+                confirmationCallback?.invoke(false)
+                confirmationCallback = null
+                showConfirmation = false
                 runJob?.cancel()
                 activeEngine?.cancel()
                 screen = Screen.List
