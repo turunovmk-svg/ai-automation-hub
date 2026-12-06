@@ -69,14 +69,14 @@ private val integrationDefinitions = listOf(
         id = "ai_provider",
         name = "AI-провайдер",
         description = "OpenAI-совместимый API",
-        details = "Сохранение ключа и проверка HTTPS endpoint через /models.",
+        details = "Ключ используется генератором сценариев из текста; endpoint сохраняется в настройках AI. Проверка через /models.",
         configurable = true
     ),
     IntegrationDefinition(
         id = "telegram",
         name = "Telegram Bot",
         description = "Подключение бота по токену",
-        details = "Проверка токена через Telegram getMe API.",
+        details = "Проверка токена через getMe API. В HTTP-шаге сценария используйте секрет {{secret:telegramBotToken}}.",
         configurable = true
     ),
     IntegrationDefinition(
@@ -142,7 +142,7 @@ fun IntegrationsScreen(context: Context) {
                 Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
                     Text("Локальное защищённое хранилище", style = typography.titleSmall, color = colors.onPrimaryContainer)
                     Text(
-                        "Ключи AI и Telegram шифруются через Android Keystore. Используйте только доверенные HTTPS-адреса.",
+                        "Ключи AI и Telegram шифруются через Android Keystore и доступны движку через секреты сценариев. Используйте только доверенные HTTPS-адреса.",
                         style = typography.bodySmall,
                         color = colors.onPrimaryContainer
                     )
