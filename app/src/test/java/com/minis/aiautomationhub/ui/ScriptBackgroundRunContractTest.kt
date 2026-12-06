@@ -174,7 +174,7 @@ class ScriptBackgroundRunContractTest {
     }
 
     @Test
-    fun `top-level user-confirmation is supported in background via pending confirmation`() {
+    fun `top-level user-confirmation is rejected in background until resume is safe`() {
         val script = ScriptDefinition(
             id = "test",
             name = "Test",
@@ -184,13 +184,13 @@ class ScriptBackgroundRunContractTest {
                 ScriptStep.UserConfirmation(prompt = "proceed?", onConfirm = emptyList(), onCancel = emptyList()),
             ),
         )
-        // Новый контракт: верхнеуровневое подтверждение в фоне НЕ отклоняется —
-        // Worker приостанавливает выполнение (WAITING_CONFIRMATION) и сохраняет pending-запись.
-        assertNull(firstUnsupportedBackgroundStep(script))
+        // Checkpoint хранит только индекс top-level шага; autoConfirm может одобрить
+        // и будущие запросы. До безопасного resume этот шаг должен быть отклонён.
+        assertNotNull(firstUnsupportedBackgroundStep(script))
     }
 
     @Test
-    fun `launch-app is supported in background via AndroidScriptHost`() {
+    fun `launch-app is rejected in background because it requires foreground`() {
         val script = ScriptDefinition(
             id = "test",
             name = "Test",
@@ -199,11 +199,11 @@ class ScriptBackgroundRunContractTest {
                 ScriptStep.LaunchApp(packageName = "com.example.app"),
             ),
         )
-        assertNull(firstUnsupportedBackgroundStep(script))
+        assertNotNull(firstUnsupportedBackgroundStep(script))
     }
 
     @Test
-    fun `nested user-confirmation inside condition branch is supported in background (pauses as WAITING_CONFIRMATION)`() {
+    fun `nested user-confirmation inside condition branch is rejected in background`() {
         val script = ScriptDefinition(
             id = "test",
             name = "Test",
@@ -218,9 +218,8 @@ class ScriptBackgroundRunContractTest {
                 ),
             ),
         )
-        // Вложенное подтверждение в фоне теперь не отклоняется: runSync ставит выполнение
-        // на паузу (WAITING_CONFIRMATION), а resume с autoConfirm его одобряет.
-        assertNull(firstUnsupportedBackgroundStep(script))
+        // Рекурсивная проверка не позволяет вложенному подтверждению обойти Worker guard.
+        assertNotNull(firstUnsupportedBackgroundStep(script))
     }
 
     @Test
