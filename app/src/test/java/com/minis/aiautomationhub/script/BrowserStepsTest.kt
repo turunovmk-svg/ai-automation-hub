@@ -145,6 +145,14 @@ class BrowserStepsTest {
     }
 
     @Test
+    fun `URL guard blocks private and loopback IP literals`() {
+        assertEquals(false, UrlGuard.checkSyntax("http://127.0.0.1/").valid)
+        assertEquals(false, UrlGuard.checkSyntax("http://192.168.1.10/").valid)
+        assertEquals(false, UrlGuard.checkSyntax("http://[::1]/").valid)
+        assertEquals(true, UrlGuard.checkSyntax("https://example.com/").valid)
+    }
+
+    @Test
     fun `click on missing element fails with selector in message`() {
         val session = FakeSession()
         session.evalResult = "not-found"
