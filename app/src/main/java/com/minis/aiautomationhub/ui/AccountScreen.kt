@@ -202,7 +202,7 @@ fun AccountScreen(
                                         serverUrl,
                                         local.map { record ->
                                             SyncPayload(record.id, record.name, record.payload, record.version,
-                                                record.updatedAtMillis)
+                                                record.updatedAtMillis, record.deleted)
                                         }
                                     )
                                     val remote = client.pullSyncRecords(serverUrl)
@@ -218,7 +218,7 @@ fun AccountScreen(
                                         val localTime = localById[record.scenarioId]?.updatedAtMillis ?: Long.MIN_VALUE
                                         if (remoteTime <= localTime) continue
                                         if (record.deleted) {
-                                            if (repository.deleteScript(record.scenarioId)) deleted++
+                                            if (repository.deleteSyncedScript(record.scenarioId, remoteTime)) deleted++
                                             continue
                                         }
                                         try {
