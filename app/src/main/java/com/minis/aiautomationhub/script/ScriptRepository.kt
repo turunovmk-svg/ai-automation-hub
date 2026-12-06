@@ -352,9 +352,16 @@ class ScriptRepository internal constructor(
                     values.put(COLUMN_LOCK_OWNER_ID, ownerId)
                     values.put(COLUMN_LOCK_ACQUIRED_AT, now)
                     values.put(COLUMN_LOCK_EXPIRES_AT, expiresAt)
-                    db.insert(TABLE_SCRIPT_LOCKS, null, values)
-                    db.setTransactionSuccessful()
-                    true
+                    // insert() can return -1 without throwing; never report a lock
+                    // acquired unless SQLite confirms the row was inserted.
+                    val insertedId = db.insert(TABLE_SCRIPT_LOCKS, null, values)
+                    if (insertedId == -1L) {
+                        Log.e("ScriptRepository", "Script lock insert returned -1 for id=$scriptId")
+                        false
+                    } else {
+                        db.setTransactionSuccessful()
+                        true
+                    }
                 }
             } finally {
                 cursor.close()
