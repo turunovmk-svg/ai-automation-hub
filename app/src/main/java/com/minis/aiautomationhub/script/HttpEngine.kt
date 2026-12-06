@@ -83,7 +83,7 @@ class HttpEngine(
                 val contentType = request.headers.entries.firstOrNull {
                     it.key.equals("Content-Type", ignoreCase = true)
                 }?.value?.toMediaTypeOrNullSafe()
-                    ?: "application/json; charset=utf-8".toMediaType()
+                    ?: "application/json".toMediaType()
                 val body = request.body?.toRequestBody(contentType)
                     ?: if (method in METHODS_REQUIRING_BODY) ByteArray(0).toRequestBody(contentType) else null
                 val response = client.newCall(builder.method(method, body).build()).execute()
