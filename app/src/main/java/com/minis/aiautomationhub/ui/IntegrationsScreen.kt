@@ -380,9 +380,17 @@ fun IntegrationsScreen(context: Context) {
                                 uri.userInfo == null && uri.rawQuery == null && uri.rawFragment == null) {
                                 "Укажите корректный HTTPS endpoint без логина, query и fragment."
                             }
-                        } else {
+                        } else if (id == "telegram") {
+                            // Telegram embeds the bot token in the URL path, so keep path delimiters out.
                             require(!trimmedSecret.contains('/') && !trimmedSecret.contains('?') &&
                                 !trimmedSecret.contains('#') && !trimmedSecret.any { it.isWhitespace() }) {
+                                "Токен Telegram содержит недопустимые символы."
+                            }
+                        } else {
+                            // Header-based bearer tokens may legitimately contain '/', but not URL query/fragment
+                            // delimiters or whitespace that could corrupt the Authorization header.
+                            require(!trimmedSecret.contains('?') && !trimmedSecret.contains('#') &&
+                                !trimmedSecret.any { it.isWhitespace() }) {
                                 "Токен содержит недопустимые символы."
                             }
                         }
