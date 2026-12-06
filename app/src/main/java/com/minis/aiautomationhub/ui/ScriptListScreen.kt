@@ -2266,7 +2266,7 @@ fun AIAutomationHubApp(
                             error = "Введите название сценария."
                         } else {
                             try {
-                                val params = com.minis.aiautomationhub.template.TemplateRenderer.validateParameters(template, paramValues.value.toMap())
+                                val params = com.minis.aiautomationhub.template.TemplateRenderer.validateParameters(template, paramValues.value.toMap().filterValues { it.isNotBlank() })
                                 preview = com.minis.aiautomationhub.template.TemplateRenderer.previewJson(template, params, nameText)
                             } catch (e: Exception) {
                                 error = e.message
@@ -2287,7 +2287,7 @@ fun AIAutomationHubApp(
                                 error = "Введите название сценария."
                             } else {
                                 try {
-                                    val params = com.minis.aiautomationhub.template.TemplateRenderer.validateParameters(template, paramValues.value.toMap())
+                                    val params = com.minis.aiautomationhub.template.TemplateRenderer.validateParameters(template, paramValues.value.toMap().filterValues { it.isNotBlank() })
                                     val def = com.minis.aiautomationhub.template.TemplateRenderer.render(template, params, nameText)
                                     onSave(def)
                                 } catch (e: Exception) {
