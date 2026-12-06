@@ -444,6 +444,7 @@ fun AIAutomationHubApp(
     var aiSecretName by remember { mutableStateOf(aiPrefs.getString("secretName", "aiApiKey") ?: "") }
     var aiConsent by remember { mutableStateOf(false) }
     var aiBusy by remember { mutableStateOf(false) }
+    var aiGenerationJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var aiError by remember { mutableStateOf<String?>(null) }
     var aiPreview by remember { mutableStateOf<ScriptDefinition?>(null) }
     var aiPreviewJson by remember { mutableStateOf("") }
@@ -459,7 +460,7 @@ fun AIAutomationHubApp(
             .putString("secretName", aiSecretName.trim())
             .apply()
         aiPrefs.edit().putString("providerMode", aiProviderMode).apply()
-        coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        aiGenerationJob = coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val existingIds = scripts.map { it.id }.toSet()
             val result = if (aiProviderMode == "local") {
                 com.minis.aiautomationhub.ai.LocalLlamaWorkflowProvider(context)
@@ -474,6 +475,7 @@ fun AIAutomationHubApp(
             }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 aiBusy = false
+                aiGenerationJob = null
                 when (result) {
                     is com.minis.aiautomationhub.ai.AiResult.Success -> {
                         aiPreview = result.script
@@ -2592,6 +2594,9 @@ fun AIAutomationHubApp(
             onConsentChange = { aiConsent = it },
             onGenerate = { generateWithAi() },
             onCancel = {
+                aiGenerationJob?.cancel()
+                aiGenerationJob = null
+                aiBusy = false
                 showAiDialog = false
                 aiConsent = false
             },
