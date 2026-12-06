@@ -21,6 +21,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,14 @@ import androidx.compose.ui.unit.dp
 fun AIAutomationHubApp(activity: ComponentActivity) {
     val context: Context = activity.applicationContext
     val themeMode = rememberThemeMode()
+    val settingsPrefs = remember(context) {
+        context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+    }
+    LaunchedEffect(settingsPrefs) {
+        if (settingsPrefs.contains("dark_theme")) {
+            themeMode.value = if (settingsPrefs.getBoolean("dark_theme", false)) ThemeMode.Dark else ThemeMode.Light
+        }
+    }
     var selectedRoute by remember { mutableStateOf(HubScreenRoute.Home) }
 
     HubTheme(
