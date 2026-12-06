@@ -82,21 +82,21 @@ private val integrationDefinitions = listOf(
         id = "discord",
         name = "Discord Bot",
         description = "Проверка Discord-бота",
-        details = "Токен хранится локально в зашифрованном виде. Проверка выполняется через официальный endpoint /users/@me; публикация сообщений добавляется как действие сценария.",
+        details = "Проверка через /users/@me. В HTTP-шаге сценария токен доступен как {{secret:integration_discord_secret}}.",
         configurable = true
     ),
     IntegrationDefinition(
         id = "slack",
         name = "Slack Bot",
         description = "Проверка Slack-приложения",
-        details = "Проверка токена через auth.test. Для публикации в канал используйте разрешения chat:write и HTTP-действие сценария.",
+        details = "Проверка через auth.test. Для публикации нужны chat:write; токен сценария: {{secret:integration_slack_secret}}.",
         configurable = true
     ),
     IntegrationDefinition(
         id = "mastodon",
         name = "Mastodon",
         description = "Доступ к выбранному серверу",
-        details = "Укажите адрес своего Mastodon-инстанса и access token. Проверка выполняется через verify_credentials.",
+        details = "Проверка через verify_credentials. Access token сценария: {{secret:integration_mastodon_secret}}; адрес инстанса хранится отдельно.",
         configurable = true
     ),
     IntegrationDefinition(
@@ -110,7 +110,7 @@ private val integrationDefinitions = listOf(
         id = "twitter",
         name = "X (Twitter)",
         description = "OAuth 2.0 Authorization Code + PKCE",
-        details = "Задайте Client ID приложения X. Callback: aiautomationhub://oauth/x. Зарегистрируйте этот callback в Developer Portal; секрет приложения в APK не нужен.",
+        details = "OAuth 2.0 PKCE. Callback: aiautomationhub://oauth/x. После авторизации access token хранится в Android Keystore и доступен как {{secret:twitter_oauth_access_token}}.",
         configurable = true
     )
 )
