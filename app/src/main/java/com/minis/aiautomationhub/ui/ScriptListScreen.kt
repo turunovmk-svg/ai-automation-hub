@@ -100,6 +100,9 @@ private val OnSurface: Color @Composable get() = LocalHubColors.current.onSurfac
 private val OnSurfaceVariant: Color @Composable get() = LocalHubColors.current.onSurfaceVariant
 private val ErrorColor: Color @Composable get() = LocalHubColors.current.error
 
+/** Tag for a single efficient query of all manually queued background runs. */
+const val BACKGROUND_WORK_TAG = "ai-automation-hub-background"
+
 /** Интервал защиты от повторных нажатий кнопки фонового запуска (5 секунд). */
 const val DEBOUNCE_MS = 5000L
 
@@ -680,6 +683,7 @@ fun AIAutomationHubApp(
                 .putString(ScriptRunnerWorker.KEY_SCRIPT_ID, scriptId)
                 .putString(ScriptRunnerWorker.KEY_OWNER_ID, ownerId)
                 .build())
+            .addTag(BACKGROUND_WORK_TAG)
             .build()
 
         try {
