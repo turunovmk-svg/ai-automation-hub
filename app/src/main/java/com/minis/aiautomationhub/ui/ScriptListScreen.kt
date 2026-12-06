@@ -580,6 +580,9 @@ fun AIAutomationHubApp(
         when (screen) {
             Screen.List -> Unit
             Screen.Detail -> {
+                confirmationCallback?.invoke(false)
+                confirmationCallback = null
+                showConfirmation = false
                 runJob?.cancel()
                 activeEngine?.cancel()
                 screen = Screen.List
