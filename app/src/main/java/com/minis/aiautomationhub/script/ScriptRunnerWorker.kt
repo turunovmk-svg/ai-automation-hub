@@ -77,13 +77,7 @@ class ScriptRunnerWorker internal constructor(
         // Until resume semantics guarantee that only the approved confirmation is
         // consumed (and later confirmations pause again), reject it in background.
         // LaunchApp also requires foreground activity/context.
-        val unsupportedStep = script.steps.firstOrNull { step ->
-            when (step) {
-                is ScriptStep.UserConfirmation -> true
-                is ScriptStep.LaunchApp -> true
-                else -> false
-            }
-        }
+        val unsupportedStep = findUnsupportedBackgroundStep(script.steps)
 
         if (unsupportedStep != null) {
             // These steps require foreground UI. Do not strand the lease acquired
