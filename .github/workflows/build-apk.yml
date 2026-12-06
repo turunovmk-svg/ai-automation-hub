@@ -170,8 +170,6 @@ jobs:
       # so the artifact upload only runs when the gate is green.
 
       - name: Compile main and test sources
-        env:
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
         run: |
           ./gradlew --no-daemon \
             -Dorg.gradle.filewatching.enabled=false \
@@ -179,8 +177,6 @@ jobs:
             :app:compileDebugKotlin :app:compileDebugUnitTestKotlin :app:compileDebugAndroidTestKotlin
 
       - name: Run JVM unit tests
-        env:
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
         run: |
           ./gradlew --no-daemon \
             -Dorg.gradle.filewatching.enabled=false \
@@ -188,8 +184,6 @@ jobs:
             :app:testDebugUnitTest
 
       - name: Run Android lint (lintDebug)
-        env:
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
         run: |
           ./gradlew --no-daemon \
             -Dorg.gradle.filewatching.enabled=false \
@@ -214,8 +208,6 @@ jobs:
       - name: Prepare APK artifact with build metadata
         if: success()
         id: apk-meta
-        env:
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
         run: |
           set -euo pipefail
           APK=app/build/outputs/apk/debug/app-debug.apk
