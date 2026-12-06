@@ -25,7 +25,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -284,7 +284,7 @@ fun HomeScreen(
                             Text("${script.steps.size} шагов · версия ${script.version}",
                                 color = colors.onSurfaceVariant, style = typography.bodySmall)
                         }
-                        Icon(Icons.Default.Schedule, contentDescription = null,
+                        Icon(Icons.Default.ChevronRight, contentDescription = null,
                             tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     }
                 }
