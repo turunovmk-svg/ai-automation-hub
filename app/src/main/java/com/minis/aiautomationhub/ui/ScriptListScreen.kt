@@ -1048,10 +1048,17 @@ fun AIAutomationHubApp(
 
             // ---- Визуальный список шагов верхнего уровня ----
             // Источник правды — jsonText; визуальные правки пересериализуются в JSON.
-            val parsedSteps = try {
-                if (jsonText.isBlank()) null else ScriptJsonParser.parse(jsonText).steps
-            } catch (e: Exception) {
-                null
+            val parseResult = runCatching {
+                if (jsonText.isBlank()) null else ScriptJsonParser.parse(jsonText)
+            }
+            val parsedSteps = parseResult.getOrNull()?.steps
+            val parseError = parseResult.exceptionOrNull()?.message
+            if (jsonText.isNotBlank() && parsedSteps == null) {
+                BasicText(
+                    text = "Не удалось разобрать JSON: ${parseError ?: "проверьте формат"}. Откройте режим JSON, чтобы исправить ошибку.",
+                    style = TextStyle(fontSize = 13.sp, color = ErrorColor)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
             }
 
             fun applySteps(newSteps: List<ScriptStep>) {
