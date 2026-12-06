@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -65,12 +66,13 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun IntegrationsScreen(
-    onTestConnection: (Integration) -> Unit = {},
-    onDisconnect: (Integration) -> Unit = {},
-    onConfigure: (Integration) -> Unit = {},
+    onTestConnection: ((Integration) -> Unit)? = null,
+    onDisconnect: ((Integration) -> Unit)? = null,
+    onConfigure: ((Integration) -> Unit)? = null,
 ) {
     val colors = hubColors()
     val typography = hubTypography()
+    var actionNotice by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp)
@@ -98,9 +100,18 @@ fun IntegrationsScreen(
             ) { integration ->
                 IntegrationItem(
                     integration = integration,
-                    onTestConnection = onTestConnection,
-                    onDisconnect = onDisconnect,
-                    onConfigure = onConfigure
+                    onTestConnection = { item ->
+                        if (onTestConnection != null) onTestConnection(item)
+                        else actionNotice = "Проверка соединения для «${item.name}» пока не реализована."
+                    },
+                    onDisconnect = { item ->
+                        if (onDisconnect != null) onDisconnect(item)
+                        else actionNotice = "Отключение «${item.name}» недоступно: реальное подключение ещё не реализовано."
+                    },
+                    onConfigure = { item ->
+                        if (onConfigure != null) onConfigure(item)
+                        else actionNotice = "Настройка «${item.name}» пока не реализована. Не вводите реальные API-ключи в этой версии."
+                    }
                 )
             }
         }
@@ -137,15 +148,25 @@ fun IntegrationsScreen(
                 }
                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "API-ключи и секреты никогда не отображаются в интерфейсе, не пишутся в логах " +
-                        "и не включаются в экспорт сценариев. Подключение к внешним сервисам требует " +
-                        "соответствующих разрешений и может быть ограничено политикой сервиса.",
+                    text = "Не вводите реальные API-ключи: защищённое хранилище и реальные подключения ещё не реализованы. " +
+                        "Передача данных внешним сервисам пока недоступна.",
                     style = typography.bodySmall,
                     color = colors.onWarning,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         }
+    }
+
+    if (actionNotice != null) {
+        AlertDialog(
+            onDismissRequest = { actionNotice = null },
+            title = { Text("Интеграция пока недоступна") },
+            text = { Text(actionNotice.orEmpty()) },
+            confirmButton = {
+                TextButton(onClick = { actionNotice = null }) { Text("Понятно") }
+            }
+        )
     }
 }
 
