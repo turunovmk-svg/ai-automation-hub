@@ -201,7 +201,8 @@ private fun TemplateCard(
             }
             androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
             Column(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.wrapContentWidth(),
+                horizontalAlignment = Alignment.End
             ) {
                 Text(
                     text = "${template.parameters.size} параметр(ов)",
