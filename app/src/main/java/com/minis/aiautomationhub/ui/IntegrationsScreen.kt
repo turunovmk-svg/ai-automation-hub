@@ -257,23 +257,34 @@ fun IntegrationsScreen(context: Context) {
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
                                 ) { Text(if (item.id == "twitter" && isConfigured) "Авторизовать X" else if (isConfigured) "Изменить" else "Настроить") }
-                                if (isConfigured && item.id != "twitter") {
+                                if (isConfigured) {
                                     TextButton(onClick = {
-                                        val credentials = store.load(item.id)
-                                        if (credentials == null) {
-                                            statuses[item.id] = "Ошибка: сохранённые данные недоступны."
-                                        } else {
+                                        if (item.id == "twitter") {
                                             busyId = item.id
                                             scope.launch {
-                                                statuses[item.id] = testIntegration(item.id, credentials)
+                                                statuses[item.id] = withContext(Dispatchers.IO) {
+                                                    try { XOAuthClient(context).verifyConnection() }
+                                                    catch (e: Exception) { "Ошибка: ${e.message ?: "проверка X не выполнена"}" }
+                                                }
                                                 busyId = null
+                                            }
+                                        } else {
+                                            val credentials = store.load(item.id)
+                                            if (credentials == null) {
+                                                statuses[item.id] = "Ошибка: сохранённые данные недоступны."
+                                            } else {
+                                                busyId = item.id
+                                                scope.launch {
+                                                    statuses[item.id] = testIntegration(item.id, credentials)
+                                                    busyId = null
+                                                }
                                             }
                                         }
                                     }, enabled = busyId == null) {
                                         if (busyId == item.id) {
                                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                         } else {
-                                            Text("Проверить")
+                                            Text(if (item.id == "twitter") "Проверить вход" else "Проверить")
                                         }
                                     }
                                     if (item.id == "twitter" && isConfigured) {
