@@ -1,5 +1,17 @@
 package com.minis.aiautomationhub.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+
+import androidx.compose.runtime.setValue
+
+import androidx.compose.material.icons.filled.*
+
+import androidx.compose.ui.text.font.FontWeight
+
+import androidx.compose.ui.graphics.vector.ImageVector
+
+import androidx.compose.foundation.layout.*
+
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,8 +22,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.GridCells
-import androidx.compose.foundation.lazy.LazyGrid
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -64,7 +76,7 @@ fun HomeScreen(
     val repository = ScriptRepository.getInstance(context)
 
     // Загружаем реальные сценарии из репозитория
-    val scripts by remember { mutableStateOf(repository.getScripts()) }
+    val scripts by remember { mutableStateOf(repository.listScripts()) }
 
     // Вычисляем статистику из реальных данных
     val activeCount = scripts.count { it.status == ScriptStatus.RUNNING }
@@ -167,7 +179,7 @@ fun HomeScreen(
                 actionLabel = "Создать сценарий"
             )
         } else {
-            LazyGrid(
+            LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
@@ -188,7 +200,7 @@ fun HomeScreen(
 
 @Composable
 private fun QuickActionCard(
-    icon: androidx.compose.material.icons.Icons.Default.() -> androidx.compose.ui.graphics.ImageVector,
+    icon: ImageVector,
     label: String,
     color: Color,
     onClick: () -> Unit
@@ -321,7 +333,7 @@ private fun RecentScriptCard(
 
 @Composable
 private fun EmptyState(
-    icon: androidx.compose.material.icons.Icons.Default.() -> androidx.compose.ui.graphics.ImageVector,
+    icon: ImageVector,
     title: String,
     subtitle: String,
     color: Color,
