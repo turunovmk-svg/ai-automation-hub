@@ -49,8 +49,6 @@ import kotlinx.coroutines.withContext
 @Composable
 fun AccountScreen(
     context: Context,
-    onLoginClick: () -> Unit = {},
-    onSyncClick: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
