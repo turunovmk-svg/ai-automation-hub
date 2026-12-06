@@ -947,6 +947,10 @@ fun AIAutomationHubApp(
     }
 
     fun saveNewScript(script: ScriptDefinition): Boolean {
+        // New names currently derive stable IDs. Never let a name collision silently
+        // replace another saved scenario through SQLite's CONFLICT_REPLACE behavior.
+        val existing = repository.getScript(script.id)
+        if (existing != null && editorScript?.id != script.id) return false
         if (!repository.saveScript(script)) return false
         scripts.removeAll { it.id == script.id }
         scripts.add(script)
@@ -988,7 +992,7 @@ fun AIAutomationHubApp(
         var showJsonEditor by rememberSaveable { mutableStateOf(false) }
         var graphMode by remember { mutableStateOf(false) }
         var layoutMap by remember { mutableStateOf(initialScript?.layout ?: emptyMap()) }
-        var nameText by remember { mutableStateOf(initialScript?.name ?: "") }
+        var nameText by remember { mutableStateOf(initialScript?.name ?: "Новая автоматизация") }
         var validationError by remember { mutableStateOf<String?>(null) }
         // Сохраняем оригинальный id для редактирования существующего сценария
         val originalId = initialScript?.id
@@ -1100,7 +1104,7 @@ fun AIAutomationHubApp(
                         ?: ScriptJsonParser.serialize(
                             ScriptDefinition(id = "draft", name = "Новый сценарий", version = 1, steps = emptyList())
                         )
-                    nameText = initialScript?.name ?: ""
+                    nameText = initialScript?.name ?: "Новая автоматизация"
                     validationError = null
                     onCancel()
                 }) {
@@ -1108,6 +1112,10 @@ fun AIAutomationHubApp(
                 }
                 Button(onClick = {
                     validationError = null
+                    if (nameText.isBlank()) {
+                        validationError = "Введите название сценария."
+                        return@Button
+                    }
                     try {
                         val parsed = ScriptJsonParser.parse(jsonText)
                         // Валидация графа до сохранения: недостижимые узлы, пустые ветки и т.п.
