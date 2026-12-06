@@ -102,8 +102,54 @@ class XOAuthClient(context: Context) {
 
     fun isConnected(): Boolean = !vault.get(KEY_ACCESS_TOKEN).isNullOrBlank()
 
+    /** Refreshes expired OAuth access tokens when X supplied a refresh token. */
+    fun accessToken(): String? {
+        val current = vault.get(KEY_ACCESS_TOKEN)
+        val expiresAt = vault.get(KEY_EXPIRES_AT)?.toLongOrNull() ?: 0L
+        if (!current.isNullOrBlank() && expiresAt > System.currentTimeMillis() + 60_000L) return current
+        val refresh = vault.get(KEY_REFRESH_TOKEN) ?: return current
+        val clientId = vault.get(KEY_CLIENT_ID) ?: return null
+        val body = FormBody.Builder()
+            .add("grant_type", "refresh_token")
+            .add("refresh_token", refresh)
+            .add("client_id", clientId)
+            .build()
+        val request = Request.Builder().url(TOKEN_ENDPOINT)
+            .header("Accept", "application/json").post(body).build()
+        http.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty().take(64 * 1024)
+            val json = try { JSONObject(raw) } catch (_: Exception) { return null }
+            if (!response.isSuccessful) return null
+            val token = json.optString("access_token").takeIf { it.isNotBlank() } ?: return null
+            vault.put(KEY_ACCESS_TOKEN, token)
+            json.optString("refresh_token").takeIf { it.isNotBlank() }?.let { vault.put(KEY_REFRESH_TOKEN, it) }
+            vault.put(KEY_EXPIRES_AT, (System.currentTimeMillis() + json.optLong("expires_in", 7200) * 1000L).toString())
+            return token
+        }
+    }
+
+    fun verifyConnection(): String {
+        val token = accessToken() ?: throw IllegalStateException("Сначала авторизуйте X через браузер.")
+        val request = Request.Builder().url("https://api.x.com/2/users/me?user.fields=username")
+            .header("Accept", "application/json")
+            .header("Authorization", "Bearer $token")
+            .get().build()
+        http.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty().take(64 * 1024)
+            val json = try { JSONObject(raw) } catch (_: Exception) {
+                throw IllegalStateException("X вернул некорректный ответ (HTTP ${response.code}).")
+            }
+            if (!response.isSuccessful) {
+                throw IllegalStateException("Проверка X не прошла (HTTP ${response.code}). Проверьте доступ приложения и срок токена.")
+            }
+            val user = json.optJSONObject("data")
+            val username = user?.optString("username").orEmpty()
+            return if (username.isNotBlank()) "Подключение успешно · @${username}" else "Подключение X успешно."
+        }
+    }
+
     fun disconnect() {
-        listOf(KEY_ACCESS_TOKEN, KEY_REFRESH_TOKEN, KEY_EXPIRES_AT, KEY_VERIFIER, KEY_STATE).forEach(vault::delete)
+        listOf(KEY_CLIENT_ID, KEY_ACCESS_TOKEN, KEY_REFRESH_TOKEN, KEY_EXPIRES_AT, KEY_VERIFIER, KEY_STATE).forEach(vault::delete)
     }
 
     private fun clearPending() {
