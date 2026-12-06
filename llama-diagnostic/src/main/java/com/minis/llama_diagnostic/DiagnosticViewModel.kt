@@ -146,6 +146,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
         val destFile = File(destDir, displayName)
         if (destFile.exists() && destFile.length() == size && size > 0) {
             modelPath = destFile.absolutePath
+            rememberModelPath(modelPath)
             modelSizeBytes = destFile.length()
             appendLog("Model already present: $modelPath (${destFile.length() / 1024 / 1024} MB)")
             input.close()
@@ -179,6 +180,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
                 throw IOException("Failed to rename temporary model file")
             }
             modelPath = destFile.absolutePath
+            rememberModelPath(modelPath)
             modelSizeBytes = destFile.length()
             appendLog("Model copied: $modelPath (${destFile.length() / 1024 / 1024} MB)")
             loadModel()
@@ -189,6 +191,11 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
             appendLog("Copy failed: ${e.message}")
             return false
         }
+    }
+
+    private fun rememberModelPath(path: String) {
+        ctx.getSharedPreferences("llama_diagnostic_settings", android.content.Context.MODE_PRIVATE)
+            .edit().putString("model_path", path).apply()
     }
 
     private fun getDisplayName(resolver: ContentResolver, uri: Uri): String? {
@@ -291,6 +298,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
             } else {
                 engine.unload()
                 modelPath = ""
+                ctx.getSharedPreferences("llama_diagnostic_settings", android.content.Context.MODE_PRIVATE).edit().remove("model_path").apply()
                 modelSizeBytes = 0
                 loadTimeMs = 0.0
                 ttftMs = -1.0
