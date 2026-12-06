@@ -119,6 +119,20 @@ function checkRunnerUrl(url: string): { valid: boolean; error?: string } {
   const host = (u2.hostname ?? '').toLowerCase()
   if (!host) return { valid: false, error: 'Host required' }
   if (BLOCKED_HOSTS.has(host)) return { valid: false, error: `Access to ${host} blocked` }
+  // Reject literal IPs that target loopback, RFC1918, link-local, shared or reserved IPv4 ranges.
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) {
+    const octets = host.split('.').map(Number)
+    if (octets.some(n => n < 0 || n > 255)) return { valid: false, error: 'Invalid IPv4 address' }
+    const [a, b, c] = octets
+    if (a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) ||
+        (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+        (a === 100 && b >= 64 && b <= 127) || a >= 224 ||
+        (a === 192 && b === 0 && c === 0) || (a === 198 && (b === 18 || b === 19))) {
+      return { valid: false, error: 'Private or reserved IP address blocked' }
+    }
+  }
+  // IPv6 literals are denied here until the runner's network policy can pin and audit them safely.
+  if (host.includes(':')) return { valid: false, error: 'IPv6 literal addresses are blocked' }
   for (const suf of BLOCKED_SUFFIXES) {
     if (host.endsWith(suf)) return { valid: false, error: `Access to ${host} blocked` }
   }
