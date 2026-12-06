@@ -85,7 +85,7 @@ fun AccountScreen(
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
         )
         Text(
-            text = "Сценарии пока хранятся только на этом устройстве. Вход и облачная синхронизация ещё не подключены,",
+            text = "Сценарии пока хранятся только на этом устройстве. Вход и облачная синхронизация ещё не подключены.",
             style = typography.bodyMedium,
             color = colors.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)
