@@ -109,9 +109,9 @@ private val integrationDefinitions = listOf(
     IntegrationDefinition(
         id = "twitter",
         name = "X (Twitter)",
-        description = "OAuth 2.0 PKCE",
-        details = "Для полноценного входа нужен Client ID приложения X и зарегистрированный callback. OAuth-подключение ещё не включено в этой версии.",
-        configurable = false
+        description = "OAuth 2.0 Authorization Code + PKCE",
+        details = "Задайте Client ID приложения X. Callback: aiautomationhub://oauth/x. Зарегистрируйте этот callback в Developer Portal; секрет приложения в APK не нужен.",
+        configurable = true
     )
 )
 
@@ -239,15 +239,25 @@ fun IntegrationsScreen(context: Context) {
                             if (item.configurable) {
                                 Button(
                                     onClick = {
-                                        val saved = store.load(item.id)
-                                        endpoint = saved?.endpoint ?: when (item.id) { "ai_provider" -> "https://api.openai.com/v1"; "mastodon" -> "https://mastodon.social"; else -> "" }
-                                        secret = saved?.secret.orEmpty()
-                                        dialogError = null
-                                        editingId = item.id
+                                        if (item.id == "twitter" && isConfigured) {
+                                            try {
+                                                val clientId = store.load("twitter")?.secret.orEmpty()
+                                                XOAuthClient(context).begin(clientId)
+                                                statuses["twitter"] = "Ожидание подтверждения в браузере…"
+                                            } catch (e: Exception) {
+                                                statuses["twitter"] = "Ошибка: ${e.message ?: "не удалось начать OAuth"}"
+                                            }
+                                        } else {
+                                            val saved = store.load(item.id)
+                                            endpoint = saved?.endpoint ?: when (item.id) { "ai_provider" -> "https://api.openai.com/v1"; "mastodon" -> "https://mastodon.social"; else -> "" }
+                                            secret = saved?.secret.orEmpty()
+                                            dialogError = null
+                                            editingId = item.id
+                                        }
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
-                                ) { Text(if (isConfigured) "Изменить" else "Настроить") }
-                                if (isConfigured) {
+                                ) { Text(if (item.id == "twitter" && isConfigured) "Авторизовать X" else if (isConfigured) "Изменить" else "Настроить") }
+                                if (isConfigured && item.id != "twitter") {
                                     TextButton(onClick = {
                                         val credentials = store.load(item.id)
                                         if (credentials == null) {
@@ -266,9 +276,19 @@ fun IntegrationsScreen(context: Context) {
                                             Text("Проверить")
                                         }
                                     }
-                                    TextButton(onClick = { disconnectId = item.id }) {
-                                        Text("Отключить", color = colors.error)
+                                    if (item.id == "twitter" && isConfigured) {
+                                        TextButton(onClick = {
+                                            secret = store.load("twitter")?.secret.orEmpty()
+                                            endpoint = ""
+                                            editingId = "twitter"
+                                        }) { Text("Изменить Client ID") }
                                     }
+                                    TextButton(onClick = {
+                                        if (item.id == "twitter") XOAuthClient(context).disconnect()
+                                        store.clear(item.id)
+                                        statuses.remove(item.id)
+                                        refreshKey++
+                                    }) { Text("Отключить", color = colors.error) }
                                 }
                             } else {
                                 TextButton(onClick = {
@@ -317,7 +337,7 @@ fun IntegrationsScreen(context: Context) {
                     OutlinedTextField(
                         value = secret,
                         onValueChange = { secret = it; dialogError = null },
-                        label = { Text(when (id) { "telegram" -> "Токен бота"; "discord" -> "Discord Bot Token"; "slack" -> "Slack Bot Token"; "mastodon" -> "Mastodon access token"; else -> "API-ключ" }) },
+                        label = { Text(when (id) { "telegram" -> "Токен бота"; "discord" -> "Discord Bot Token"; "slack" -> "Slack Bot Token"; "mastodon" -> "Mastodon access token"; "twitter" -> "X OAuth Client ID"; else -> "API-ключ" }) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
