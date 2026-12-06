@@ -161,7 +161,7 @@ fun AccountScreen(
                     style = typography.bodyMedium, color = colors.onSurfaceVariant
                 )
                 OutlinedButton(
-                    enabled = !busy && client.isSignedInLocally() && serverUrl.startsWith("https://"),
+                    enabled = !busy && client.canUseSession(serverUrl),
                     onClick = {
                         busy = true
                         scope.launch {
