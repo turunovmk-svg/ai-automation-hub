@@ -1314,8 +1314,12 @@ fun AIAutomationHubApp(
         backgroundWorkState: WorkInfo?,
         onBack: () -> Unit,
     ) {
-        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            BasicText(text = script.name, style = TextStyle(fontSize = 24.sp, color = OnSurface), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(
+            modifier = Modifier.fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+        ) {
+            BasicText(text = script.name, style = TextStyle(fontSize = 24.sp, color = OnSurface, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(modifier = Modifier.height(8.dp))
             BasicText(text = "ID: ${script.id}", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(text = "Количество шагов: ${script.steps.size}", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
@@ -1333,16 +1337,24 @@ fun AIAutomationHubApp(
             }
             Spacer(modifier = Modifier.height(24.dp))
             BasicText(text = "Шаги сценария:", style = TextStyle(fontSize = 16.sp, color = OnSurfaceVariant))
-            LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                items(script.steps) { step ->
-                    BasicText(text = renderStep(step), style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
-                    Spacer(modifier = Modifier.height(4.dp))
+            Column(modifier = Modifier.fillMaxWidth()) {
+                script.steps.forEachIndexed { index, step ->
+                    BasicText(
+                        text = "${index + 1}. ${renderStep(step)}",
+                        style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant)
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+                if (script.steps.isEmpty()) {
+                    BasicText(text = "Шагов пока нет. Нажмите «Редактировать», чтобы добавить первый шаг.", style = TextStyle(fontSize = 13.sp, color = OnSurfaceVariant))
                 }
             }
             Spacer(modifier = Modifier.height(24.dp))
             BasicText(text = "История выполнения (${executionHistory.size}):", style = TextStyle(fontSize = 16.sp, color = OnSurfaceVariant))
             Column(
-                modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState())
+                modifier = Modifier.fillMaxWidth()
+                    .heightIn(max = 180.dp)
+                    .verticalScroll(rememberScrollState())
             ) {
                 executionHistory.forEach { record ->
                     val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
@@ -1414,11 +1426,16 @@ fun AIAutomationHubApp(
     ) {
         var inputText by remember { mutableStateOf("") }
 
-        Column(modifier = Modifier.fillMaxSize().background(AppBackground)) {
-            BasicText(text = "AI Automation Hub", style = TextStyle(fontSize = 24.sp, color = OnSurface))
-            Spacer(modifier = Modifier.height(24.dp))
-            BasicText(text = "Детерминированное выполнение сценариев без ИИ и сервера", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
-            Spacer(modifier = Modifier.height(24.dp))
+        Column(
+            modifier = Modifier.fillMaxSize()
+                .background(AppBackground)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            BasicText(text = "AI Automation Hub", style = TextStyle(fontSize = 24.sp, color = OnSurface, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+            Spacer(modifier = Modifier.height(8.dp))
+            BasicText(text = "Автоматизация прямо на телефоне", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+            Spacer(modifier = Modifier.height(16.dp))
             BasicText(text = "Сохранённые сценарии", style = TextStyle(fontSize = 18.sp, color = PrimaryColor))
             if (pendingConfirmations.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -1439,12 +1456,20 @@ fun AIAutomationHubApp(
                     Spacer(modifier = Modifier.height(6.dp))
                 }
             }
+            BasicText(
+                text = "Поиск сценариев",
+                style = TextStyle(fontSize = 13.sp, color = OnSurfaceVariant)
+            )
             BasicTextField(
                 value = inputText,
                 onValueChange = { inputText = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
+                    .background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+                textStyle = TextStyle(fontSize = 16.sp, color = OnSurface),
+                singleLine = true
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (scripts.isEmpty()) {
                     // Онбординг: пустое состояние с демо-сценарием (без API-ключей и сервера)
