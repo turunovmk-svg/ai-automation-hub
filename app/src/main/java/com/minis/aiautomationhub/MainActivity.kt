@@ -1,5 +1,17 @@
 package com.minis.aiautomationhub
 
+import androidx.compose.runtime.saveable.rememberSaveable
+
+import androidx.compose.runtime.setValue
+
+import androidx.compose.material.icons.filled.*
+
+import androidx.compose.ui.text.font.FontWeight
+
+import androidx.compose.ui.graphics.vector.ImageVector
+
+import androidx.compose.foundation.layout.*
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -20,7 +32,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         requestNotificationPermissionIfNeeded()
         setContent {
-            AppNavigator(this)
+            AIAutomationHubApp(this)
         }
     }
 
