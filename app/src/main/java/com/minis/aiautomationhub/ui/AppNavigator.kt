@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,9 +71,21 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
             ) {
                 when (selectedRoute) {
                     HubScreenRoute.Home -> HomeScreen(
-                        context = context
+                        context = context,
+                        onCreateScript = { selectedRoute = HubScreenRoute.Scenarios },
+                        onTemplateClick = { selectedRoute = HubScreenRoute.Templates },
+                        onHistoryClick = { selectedRoute = HubScreenRoute.History }
                     )
-                    HubScreenRoute.Scenarios -> AIAutomationHubApp(context = context)
+                    HubScreenRoute.Scenarios -> Column(modifier = Modifier.fillMaxSize()) {
+                        TextButton(onClick = { selectedRoute = HubScreenRoute.Home }) {
+                            Text("← На главную")
+                        }
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier.fillMaxSize().weight(1f)
+                        ) {
+                            AIAutomationHubApp(context = context)
+                        }
+                    }
                     HubScreenRoute.Templates -> TemplatesScreen(
                         context = context,
                         onCreateFromTemplate = { script ->
