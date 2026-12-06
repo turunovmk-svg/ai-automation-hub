@@ -1,10 +1,8 @@
 name: Build Integrated AI Automation Hub APK
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  # The primary build-apk workflow already builds and verifies the integrated APK.
+  # Keep this expensive native rebuild available only for deliberate manual runs.
   workflow_dispatch:
 
 concurrency:
