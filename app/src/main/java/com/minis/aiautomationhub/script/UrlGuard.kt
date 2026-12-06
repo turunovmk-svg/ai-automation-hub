@@ -70,6 +70,22 @@ object UrlGuard {
             return UrlCheck(false, "URL must contain a host")
         }
         val lowerHost = host.lowercase()
+        // Reject private/reserved IP literals before a client (including WebView)
+        // can connect. DNS names still require connection-time address pinning;
+        // this check alone is not a complete DNS-rebinding defence.
+        val literalHost = lowerHost.removePrefix("[").removeSuffix("]")
+        val looksLikeIpLiteral = literalHost.contains(":") ||
+            literalHost.matches(Regex("""[0-9]{1,3}(\\.[0-9]{1,3}){3}"""))
+        if (looksLikeIpLiteral) {
+            val literalAddress = try {
+                InetAddress.getByName(literalHost)
+            } catch (_: Exception) {
+                return UrlCheck(false, "Invalid IP address literal", scheme, lowerHost)
+            }
+            if (isBlockedAddress(literalAddress)) {
+                return UrlCheck(false, "Access to private or reserved address is blocked", scheme, lowerHost)
+            }
+        }
         if (lowerHost in BLOCKED_HOSTNAMES) {
             return UrlCheck(false, "Access to local host '$host' is blocked")
         }
