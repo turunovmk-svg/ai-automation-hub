@@ -60,6 +60,8 @@ dependencies {
     implementation("androidx.compose.material3:material3:1.2.0")
         
     implementation("androidx.work:work-runtime-ktx:2.9.0")
+    // Custom DNS pinning keeps SSRF validation bound to the exact IP used by OkHttp.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     testImplementation("junit:junit:4.13.2")
     // org.json доступен в Android SDK без зависимости, но для JVM unit-тестов требуется явная библиотека
