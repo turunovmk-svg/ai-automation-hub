@@ -1,5 +1,15 @@
 package com.minis.aiautomationhub.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+
+import androidx.compose.material.icons.filled.*
+
+import androidx.compose.ui.text.font.FontWeight
+
+import androidx.compose.ui.graphics.vector.ImageVector
+
+import androidx.compose.foundation.layout.*
+
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
@@ -36,7 +46,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun AIAutomationHubApp(activity: ComponentActivity) {
     val context: Context = activity.applicationContext
-    val themeMode by rememberThemeMode()
+    val themeMode = rememberThemeMode()
     val colors = hubColors()
 
     var selectedRoute by remember { mutableStateOf(HubScreenRoute.Home) }
@@ -67,6 +77,7 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                         context = context
                     )
                     HubScreenRoute.Templates -> TemplatesScreen(
+                        context = context,
                         onCreateFromTemplate = { script ->
                             val repository = com.minis.aiautomationhub.script.ScriptRepository.getInstance(context)
                             repository.saveScript(script)
@@ -106,7 +117,7 @@ private fun ScreenPlaceholder(
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
     ) {
         androidx.compose.material3.Icon(
-            imageVector = route.icon(androidx.compose.material.icons.Icons.Default),
+            imageVector = route.icon,
             contentDescription = null,
             tint = colors.primary,
             modifier = Modifier.size(48.dp)
