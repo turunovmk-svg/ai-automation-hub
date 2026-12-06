@@ -90,7 +90,8 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                     HubScreenRoute.Integrations -> IntegrationsScreen()
                     HubScreenRoute.Settings -> SettingsScreen(
                         context = context,
-                        onAccountClick = { selectedRoute = HubScreenRoute.Account }
+                        onAccountClick = { selectedRoute = HubScreenRoute.Account },
+                        onThemeChange = { themeMode.value = if (it) ThemeMode.Dark else ThemeMode.Light }
                     )
                     HubScreenRoute.Account -> AccountScreen(
                         onLoginClick = {},
