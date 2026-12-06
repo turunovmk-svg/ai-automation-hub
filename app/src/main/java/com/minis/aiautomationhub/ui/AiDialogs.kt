@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.Button
 import androidx.compose.material.Checkbox
+import androidx.compose.material.RadioButton
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -57,6 +58,8 @@ fun AiGenerateDialog(
     endpoint: String,
     model: String,
     secretName: String,
+    providerMode: String,
+    localModelReady: Boolean,
     consent: Boolean,
     busy: Boolean,
     error: String?,
@@ -64,6 +67,7 @@ fun AiGenerateDialog(
     onEndpointChange: (String) -> Unit,
     onModelChange: (String) -> Unit,
     onSecretNameChange: (String) -> Unit,
+    onProviderModeChange: (String) -> Unit,
     onConsentChange: (Boolean) -> Unit,
     onGenerate: () -> Unit,
     onCancel: () -> Unit,
@@ -81,9 +85,27 @@ fun AiGenerateDialog(
             BasicText(text = "Создать сценарий из текста (AI)", style = TextStyle(fontSize = 18.sp, color = AiOnSurface))
             Spacer(modifier = Modifier.height(8.dp))
             BasicText(
-                text = "Опишите, что должен делать сценарий. Описание отправится выбранному AI-провайдеру только после вашего согласия. Секреты приложения провайдеру не передаются.",
+                text = if (providerMode == "local")
+                    "Локальная модель работает на телефоне. Описание и секреты не отправляются в сеть."
+                else
+                    "Описание отправится выбранному сетевому AI-провайдеру только после вашего согласия. Секреты приложения не передаются в промпте.",
                 style = TextStyle(fontSize = 12.sp, color = AiVariant)
             )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = providerMode == "local", onClick = { onProviderModeChange("local") })
+                BasicText(text = "Локально на телефоне", style = TextStyle(fontSize = 13.sp, color = AiOnSurface))
+                Spacer(modifier = Modifier.width(12.dp))
+                RadioButton(selected = providerMode == "http", onClick = { onProviderModeChange("http") })
+                BasicText(text = "Через API", style = TextStyle(fontSize = 13.sp, color = AiOnSurface))
+            }
+            if (providerMode == "local") {
+                BasicText(
+                    text = if (localModelReady) "GGUF-модель выбрана. Генерация может потребовать много памяти и времени."
+                    else "Модель ещё не выбрана. Откройте Настройки → Локальная модель llama.cpp.",
+                    style = TextStyle(fontSize = 12.sp, color = if (localModelReady) AiVariant else AiError)
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
             BasicText(text = "Описание:", style = TextStyle(fontSize = 13.sp, color = AiVariant))
             BasicTextField(
@@ -92,19 +114,21 @@ fun AiGenerateDialog(
                 modifier = Modifier.fillMaxWidth().height(120.dp)
             )
             Spacer(modifier = Modifier.height(8.dp))
-            BasicText(text = "Endpoint провайдера (OpenAI-совместимый):", style = TextStyle(fontSize = 12.sp, color = AiVariant))
-            BasicTextField(value = endpoint, onValueChange = onEndpointChange, modifier = Modifier.fillMaxWidth())
-            BasicText(text = "Модель:", style = TextStyle(fontSize = 12.sp, color = AiVariant))
-            BasicTextField(value = model, onValueChange = onModelChange, modifier = Modifier.fillMaxWidth())
-            BasicText(text = "Имя секрета с API-ключом (экран «Секреты»):", style = TextStyle(fontSize = 12.sp, color = AiVariant))
-            BasicTextField(value = secretName, onValueChange = onSecretNameChange, modifier = Modifier.fillMaxWidth())
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = consent, onCheckedChange = onConsentChange)
-                BasicText(
-                    text = "Разрешаю отправить это описание AI-провайдеру",
-                    style = TextStyle(fontSize = 13.sp, color = AiOnSurface)
-                )
+            if (providerMode == "http") {
+                BasicText(text = "Endpoint провайдера (OpenAI-совместимый):", style = TextStyle(fontSize = 12.sp, color = AiVariant))
+                BasicTextField(value = endpoint, onValueChange = onEndpointChange, modifier = Modifier.fillMaxWidth())
+                BasicText(text = "Модель:", style = TextStyle(fontSize = 12.sp, color = AiVariant))
+                BasicTextField(value = model, onValueChange = onModelChange, modifier = Modifier.fillMaxWidth())
+                BasicText(text = "Имя секрета с API-ключом (экран «Секреты»):", style = TextStyle(fontSize = 12.sp, color = AiVariant))
+                BasicTextField(value = secretName, onValueChange = onSecretNameChange, modifier = Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = consent, onCheckedChange = onConsentChange)
+                    BasicText(
+                        text = "Разрешаю отправить это описание AI-провайдеру",
+                        style = TextStyle(fontSize = 13.sp, color = AiOnSurface)
+                    )
+                }
             }
             error?.let {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -114,7 +138,7 @@ fun AiGenerateDialog(
             Row(horizontalArrangement = Arrangement.Center) {
                 Button(
                     onClick = onGenerate,
-                    enabled = !busy && consent && description.isNotBlank()
+                    enabled = !busy && description.isNotBlank() && (providerMode == "local" && localModelReady || providerMode == "http" && consent)
                 ) { Text(text = if (busy) "Генерация..." else "Сгенерировать") }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(onClick = onCancel) { Text(text = "Отмена") }
