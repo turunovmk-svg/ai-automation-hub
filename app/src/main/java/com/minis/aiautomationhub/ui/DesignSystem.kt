@@ -44,7 +44,8 @@ data class HubColors(
     val card: Color = surface,
     val indentBackground: Color = surfaceVariant,
     val codeBackground: Color = surfaceVariant,
-    val onErrorContainer: Color = onError
+    val onErrorContainer: Color = onError,
+    val divider: Color = outlineVariant
 )
 
 val LightHubColors = HubColors(
