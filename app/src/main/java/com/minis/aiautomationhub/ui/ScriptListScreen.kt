@@ -1109,7 +1109,7 @@ fun AIAutomationHubApp(
             mutableStateOf(
                 initialScript?.let { ScriptJsonParser.serialize(it) }
                     ?: ScriptJsonParser.serialize(
-                        ScriptDefinition(id = "draft", name = "Новый сценарий", version = 1, steps = emptyList())
+                        ScriptDefinition(id = "Новая_автоматизация", name = "Новая автоматизация", version = 1, steps = emptyList())
                     )
             )
         }
@@ -1233,7 +1233,7 @@ fun AIAutomationHubApp(
                 Button(onClick = {
                     jsonText = initialScript?.let { ScriptJsonParser.serialize(it) }
                         ?: ScriptJsonParser.serialize(
-                            ScriptDefinition(id = "draft", name = "Новый сценарий", version = 1, steps = emptyList())
+                            ScriptDefinition(id = "Новая_автоматизация", name = "Новая автоматизация", version = 1, steps = emptyList())
                         )
                     nameText = initialScript?.name ?: "Новая автоматизация"
                     validationError = null
