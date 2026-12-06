@@ -42,7 +42,8 @@ fun SettingsScreen(
     val prefs = remember(context) {
         context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
     }
-    var darkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", isSystemInDarkTheme())) }
+    val systemDarkTheme = isSystemInDarkTheme()
+    var darkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", systemDarkTheme)) }
     var notifications by remember { mutableStateOf(prefs.getBoolean("notifications_enabled", true)) }
     var confirmDelete by remember { mutableStateOf(prefs.getBoolean("confirm_delete", true)) }
     var backgroundRuns by remember { mutableStateOf(prefs.getBoolean("background_runs", true)) }

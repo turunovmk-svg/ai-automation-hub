@@ -248,7 +248,6 @@ fun AIAutomationHubApp(
             confirmationCallback?.invoke(false)
             confirmationCallback = null
             activeEngine?.cancel()
-            runJob?.cancel()
         }
     }
 
