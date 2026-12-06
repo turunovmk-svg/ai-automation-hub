@@ -324,6 +324,38 @@ class ScriptMigrationInstrumentedTest {
     }
 
     // Вспомогательный метод: создаёт базу версии 3 без script_locks
+    @Test
+    fun testMigrateV7ToV8AddsExecutionLogWithoutLosingHistory() {
+        val dbName = newDbName()
+        val oldDb = context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null)
+        try {
+            oldDb.execSQL("""
+                CREATE TABLE execution_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    script_id TEXT NOT NULL,
+                    started_at INTEGER NOT NULL,
+                    finished_at INTEGER NOT NULL,
+                    status TEXT NOT NULL,
+                    steps_completed INTEGER NOT NULL DEFAULT 0,
+                    error_message TEXT
+                )
+            """.trimIndent())
+            oldDb.execSQL(
+                "INSERT INTO execution_history(script_id, started_at, finished_at, status, steps_completed, error_message) VALUES('legacy-script', 100, 200, 'COMPLETED', 1, NULL)"
+            )
+            oldDb.version = 7
+        } finally {
+            oldDb.close()
+        }
+
+        val upgraded = ScriptRepository(ScriptDatabaseHelper(context, dbName))
+        val history = upgraded.getExecutionHistory("legacy-script")
+        assertEquals(1, history.size)
+        assertEquals(ScriptStatus.COMPLETED, history.single().status)
+        assertEquals(emptyList<String>(), history.single().executionLog)
+        context.deleteDatabase(dbName)
+    }
+
     private fun createV3Database(dbName: String) {
         val db = context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null)
         try {
