@@ -58,8 +58,8 @@ private const val COLUMN_HISTORY_ERROR_MESSAGE = "error_message"
 private const val COLUMN_HISTORY_EXECUTION_LOG = "execution_log"
 
 private const val MAX_HISTORY_RECORDS = 1000
-private const val MAX_EXECUTION_LOG_LINES = 100
-private const val MAX_EXECUTION_LOG_LINE_CHARS = 500
+private const val MAX_EXECUTION_LOG_LINES = 60
+private const val MAX_EXECUTION_LOG_LINE_CHARS = 300
 
 /**
  * Локальное хранилище сценариев и истории выполнений.
