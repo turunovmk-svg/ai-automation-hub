@@ -1004,7 +1004,7 @@ class ScriptEngine(
         for (i in 1..step.count) {
             if (isCancelled) return StepBranchResult(false, "Cancelled", i)
             log.add("  Loop iteration $i/${step.count}")
-            val r = executeBranch(step.body, log)
+            val r = executeBranch(step.body, log, autoConfirm)
             if (!r.success) return StepBranchResult(false, r.errorMessage, i)
         }
         return StepBranchResult(true, null, step.count)
