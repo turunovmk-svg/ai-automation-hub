@@ -280,7 +280,8 @@ private fun IntegrationItem(
                 )
             }
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.width(112.dp),
+                horizontalAlignment = Alignment.End,
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
             ) {
                 // Статус
