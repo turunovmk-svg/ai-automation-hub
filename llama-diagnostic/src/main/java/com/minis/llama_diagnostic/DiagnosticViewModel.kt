@@ -137,7 +137,16 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     private fun loadModelFromUri(uri: Uri): Boolean {
         val resolver = ctx.contentResolver
         val input = resolver.openInputStream(uri) ?: return false
-        val displayName = getDisplayName(resolver, uri) ?: "model.gguf"
+        val rawDisplayName = getDisplayName(resolver, uri) ?: "model.gguf"
+        // Treat provider-supplied document names as untrusted; never allow a path
+        // separator or traversal component to escape the app-private files directory.
+        val displayName = rawDisplayName
+            .substringAfterLast('/')
+            .substringAfterLast('\\\\')
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .take(120)
+            .takeIf { it.isNotBlank() && it != "." && it != ".." }
+            ?: "model.gguf"
         val destDir = ctx.filesDir
 
         val stat = StatFs(destDir.path)
