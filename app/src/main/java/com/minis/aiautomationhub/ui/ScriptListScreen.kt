@@ -713,7 +713,7 @@ fun AIAutomationHubApp(
         val runStartedAt = System.currentTimeMillis()
         runJob = coroutineScope.launch(Dispatchers.Default) {
             try {
-                val result = runEngine.runSync(script)
+                val result = runEngine.runSync(effectiveScript)
 
                 withContext(Dispatchers.Main) {
                     isRunning = false
@@ -801,6 +801,10 @@ fun AIAutomationHubApp(
      * Подтверждения на пути автоматически считаются одобренными (autoConfirm).
      */
     fun resumeFromCheckpoint(script: ScriptDefinition, checkpoint: ExecutionCheckpoint) {
+        if (isRunning) {
+            Toast.makeText(context, "Сценарий уже выполняется", Toast.LENGTH_SHORT).show()
+            return
+        }
         val runContext = ExecutionContext()
         val runExecutor = StepExecutor(
             runContext,
@@ -811,25 +815,21 @@ fun AIAutomationHubApp(
             browserHost = com.minis.aiautomationhub.android.WebViewBrowserHost(context)
         )
         val runEngine = ScriptEngine(stepExecutor = runExecutor)
-        activeEngine = runEngine
 
         val resumeOwnerId = UUID.randomUUID().toString()
         if (!repository.acquireScriptLock(script.id, resumeOwnerId, LOCK_TTL_MS)) {
-            isRunning = false
             currentStatus = ScriptStatus.FAILED
             executionLog = listOf("Ошибка: сценарий уже выполняется")
             return
         }
 
-        runJob?.cancel()
-        activeEngine?.cancel()
+        isRunning = true
+        currentStatus = ScriptStatus.RUNNING
+        executionLog = listOf("Продолжение с шага ${checkpoint.nextStepIndex + 1}: ${script.name}")
+        activeEngine = runEngine
+        val runStartedAt = System.currentTimeMillis()
         runJob = coroutineScope.launch(Dispatchers.Default) {
             try {
-                withContext(Dispatchers.Main) {
-                    isRunning = true
-                    currentStatus = ScriptStatus.RUNNING
-                    executionLog = listOf("Продолжение с шага ${checkpoint.nextStepIndex + 1}: ${script.name}")
-                }
                 val checkpointStore = SqliteCheckpointStore(repository)
                 val result = runEngine.runSync(
                     script = script,
@@ -842,15 +842,15 @@ fun AIAutomationHubApp(
                 withContext(Dispatchers.Main) {
                     isRunning = false
                     currentStatus = result.status
-                    val startedAt = System.currentTimeMillis()
+                    val finishedAt = System.currentTimeMillis()
                     repository.saveExecutionRecord(
                         ScriptRepository.ExecutionRecord(
-                            id = startedAt,
+                            id = finishedAt,
                             scriptId = script.id,
-                            startedAt = startedAt,
-                            finishedAt = System.currentTimeMillis(),
+                            startedAt = runStartedAt,
+                            finishedAt = finishedAt,
                             status = result.status,
-                            stepsCompleted = result.completedStepIndex + 1,
+                            stepsCompleted = (result.completedStepIndex + 1).coerceAtLeast(0),
                             errorMessage = result.errorMessage
                         )
                     )
@@ -860,18 +860,53 @@ fun AIAutomationHubApp(
                     activeEngine = null
                 }
             } catch (e: CancellationException) {
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
+                    val finishedAt = System.currentTimeMillis()
+                    repository.saveExecutionRecord(
+                        ScriptRepository.ExecutionRecord(
+                            id = finishedAt,
+                            scriptId = script.id,
+                            startedAt = runStartedAt,
+                            finishedAt = finishedAt,
+                            status = ScriptStatus.CANCELLED,
+                            stepsCompleted = 0,
+                            errorMessage = "Продолжение выполнения отменено"
+                        )
+                    )
+                    val (hist, lines) = loadExecutionHistory(repository, script.id)
+                    executionHistory = hist
+                    executionLog = lines
+                    currentStatus = ScriptStatus.CANCELLED
+                    isRunning = false
+                    activeEngine = null
+                }
                 throw e
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     isRunning = false
                     currentStatus = ScriptStatus.FAILED
+                    val finishedAt = System.currentTimeMillis()
+                    repository.saveExecutionRecord(
+                        ScriptRepository.ExecutionRecord(
+                            id = finishedAt,
+                            scriptId = script.id,
+                            startedAt = runStartedAt,
+                            finishedAt = finishedAt,
+                            status = ScriptStatus.FAILED,
+                            stepsCompleted = 0,
+                            errorMessage = e.message
+                        )
+                    )
+                    val (hist, lines) = loadExecutionHistory(repository, script.id)
+                    executionHistory = hist
                     executionLog = listOf("Ошибка продолжения: ${e.message}")
                     activeEngine = null
                 }
             } finally {
                 withContext(Dispatchers.Main) {
                     repository.releaseScriptLock(script.id, resumeOwnerId)
-                    runJob = null
+                    if (activeEngine === runEngine) activeEngine = null
+                    if (!isRunning) runJob = null
                 }
             }
         }
