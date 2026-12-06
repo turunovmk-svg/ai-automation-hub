@@ -11,6 +11,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.*
 
 import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -439,6 +442,38 @@ fun AIAutomationHubApp(
         val clip = clipboard.primaryClip
         if (clip == null || clip.itemCount == 0) return ""
         return clip.getItemAt(0).coerceToText(context).toString()
+    }
+
+    val exportFileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                    it.write(exportAllScripts())
+                } ?: throw IllegalStateException("Не удалось открыть файл для записи")
+                importStatus = "JSON-файл экспорта сохранён"
+                importError = null
+            } catch (e: Exception) {
+                importError = "Не удалось сохранить экспорт: ${e.message ?: "ошибка записи"}"
+            }
+        }
+    }
+    val importFileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val json = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                    it.readText()
+                } ?: throw IllegalStateException("Не удалось открыть выбранный файл")
+                val count = importScripts(json)
+                importStatus = "Импортировано сценариев: $count"
+                importError = null
+            } catch (e: Exception) {
+                importError = "Импорт не выполнен: ${e.message ?: "некорректный файл"}"
+            }
+        }
     }
 
     /** Scope для корутин (запуск сценариев, AI-генерация) — отменяется при уходе с экрана. */
@@ -1825,6 +1860,16 @@ fun AIAutomationHubApp(
                     showImportDialog = true
                 }) {
                     Text(text = "Импорт")
+                }
+                Button(onClick = {
+                    exportFileLauncher.launch("ai-automation-hub-export.json")
+                }) {
+                    Text(text = "JSON-файл")
+                }
+                Button(onClick = {
+                    importFileLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                }) {
+                    Text(text = "Импорт файла")
                 }
                 Button(onClick = {
                     refreshSecrets()
