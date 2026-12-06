@@ -307,10 +307,12 @@ class ScriptRepository internal constructor(
      * @return true если блокировка получена, false если сценарий уже заблокирован другим активным запуском.
      */
     fun acquireScriptLock(scriptId: String, ownerId: String, ttlMs: Long): Boolean {
+        if (scriptId.isBlank() || ownerId.isBlank() || ttlMs <= 0L) return false
         val db = openHelper.writableDatabase
         return try {
             db.beginTransaction()
             val now = System.currentTimeMillis()
+            if (ttlMs > Long.MAX_VALUE - now) return false
             val expiresAt = now + ttlMs
 
             // Проверяем существующую блокировку в рамках одной транзакции — нет окна гонки.
@@ -331,14 +333,19 @@ class ScriptRepository internal constructor(
                         // а не отклонять запуск как конкурирующий.
                         val values = ContentValues()
                         values.put(COLUMN_LOCK_EXPIRES_AT, expiresAt)
-                        db.update(
+                        val updated = db.update(
                             TABLE_SCRIPT_LOCKS,
                             values,
                             "$COLUMN_LOCK_SCRIPT_ID = ? AND $COLUMN_LOCK_OWNER_ID = ?",
                             arrayOf(scriptId, ownerId)
                         )
-                        db.setTransactionSuccessful()
-                        true
+                        if (updated == 1) {
+                            db.setTransactionSuccessful()
+                            true
+                        } else {
+                            Log.e("ScriptRepository", "Failed to renew existing lock for id=$scriptId")
+                            false
+                        }
                     } else if (existingExpiresAt >= now) {
                         // Активная блокировка принадлежит другому запуску.
                         false
@@ -348,9 +355,14 @@ class ScriptRepository internal constructor(
                         values.put(COLUMN_LOCK_OWNER_ID, ownerId)
                         values.put(COLUMN_LOCK_ACQUIRED_AT, now)
                         values.put(COLUMN_LOCK_EXPIRES_AT, expiresAt)
-                        db.update(TABLE_SCRIPT_LOCKS, values, "$COLUMN_LOCK_SCRIPT_ID = ?", arrayOf(scriptId))
-                        db.setTransactionSuccessful()
-                        true
+                        val updated = db.update(TABLE_SCRIPT_LOCKS, values, "$COLUMN_LOCK_SCRIPT_ID = ?", arrayOf(scriptId))
+                        if (updated == 1) {
+                            db.setTransactionSuccessful()
+                            true
+                        } else {
+                            Log.e("ScriptRepository", "Failed to take over expired lock for id=$scriptId")
+                            false
+                        }
                     }
                 } else {
                     // Нет существующей блокировки — вставляем новую.
@@ -415,10 +427,12 @@ class ScriptRepository internal constructor(
      * @return true если продление успешно, false если блокировки нет, владелец не совпадает или она уже истекла
      */
     fun renewScriptLock(scriptId: String, ownerId: String, ttlMs: Long): Boolean {
+        if (scriptId.isBlank() || ownerId.isBlank() || ttlMs <= 0L) return false
         val db = openHelper.writableDatabase
         return try {
             db.beginTransaction()
             val now = System.currentTimeMillis()
+            if (ttlMs > Long.MAX_VALUE - now) return false
             val expiresAt = now + ttlMs
 
             val cursor = db.query(
@@ -441,9 +455,19 @@ class ScriptRepository internal constructor(
                         // Атомарно продлеваем expires_at
                         val values = ContentValues()
                         values.put(COLUMN_LOCK_EXPIRES_AT, expiresAt)
-                        db.update(TABLE_SCRIPT_LOCKS, values, "$COLUMN_LOCK_SCRIPT_ID = ?", arrayOf(scriptId))
-                        db.setTransactionSuccessful()
-                        true
+                        val updated = db.update(
+                            TABLE_SCRIPT_LOCKS,
+                            values,
+                            "$COLUMN_LOCK_SCRIPT_ID = ? AND $COLUMN_LOCK_OWNER_ID = ?",
+                            arrayOf(scriptId, ownerId)
+                        )
+                        if (updated == 1) {
+                            db.setTransactionSuccessful()
+                            true
+                        } else {
+                            Log.e("ScriptRepository", "Failed to renew lock for id=$scriptId ownerId=$ownerId")
+                            false
+                        }
                     }
                 }
             } finally {
