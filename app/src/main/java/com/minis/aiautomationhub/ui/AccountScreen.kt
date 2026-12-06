@@ -284,7 +284,7 @@ private fun SyncRow(item: SyncItem) {
     val typography = hubTypography()
     ListItem(
         modifier = Modifier.fillMaxWidth(),
-        leadingIcon = {
+        leadingContent = {
             Icon(
                 imageVector = item.icon,
                 contentDescription = null,
