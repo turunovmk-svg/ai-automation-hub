@@ -145,6 +145,78 @@ class ScriptRepositoryInstrumentedTest {
     }
 
     @Test
+    fun clearAllRemovesRuntimeState() {
+        assertTrue(repository.saveScript(sampleScript()))
+        val db = helper.writableDatabase
+
+        db.insertOrThrow(TABLE_SCRIPT_SCHEDULES, null, ContentValues().apply {
+            put(COLUMN_SCHEDULE_ID, "schedule-1")
+            put(COLUMN_SCHEDULE_SCRIPT_ID, "script-1")
+            put(COLUMN_SCHEDULE_TRIGGER_TYPE, "interval")
+            put(COLUMN_SCHEDULE_INTERVAL_MS, 900_000L)
+            put(COLUMN_SCHEDULE_ENABLED, 1)
+            put(COLUMN_SCHEDULE_CREATED_AT, 1L)
+            put(COLUMN_SCHEDULE_UPDATED_AT, 1L)
+        })
+        db.insertOrThrow(TABLE_SCRIPT_LOCKS, null, ContentValues().apply {
+            put(COLUMN_LOCK_SCRIPT_ID, "script-1")
+            put(COLUMN_LOCK_OWNER_ID, "owner-1")
+            put(COLUMN_LOCK_ACQUIRED_AT, 1L)
+            put(COLUMN_LOCK_EXPIRES_AT, 300_001L)
+        })
+        db.insertOrThrow(TABLE_EVENT_TRIGGERS, null, ContentValues().apply {
+            put("id", "event-1")
+            put("script_id", "script-1")
+            put("event_type", "test")
+            put("enabled", 1)
+            put("created_at", 1L)
+        })
+        db.insertOrThrow(TABLE_PENDING_CONFIRMATIONS, null, ContentValues().apply {
+            put("id", "confirmation-1")
+            put("script_id", "script-1")
+            put("owner_id", "owner-1")
+            put("prompt", "Confirm")
+            put("created_at", 1L)
+            put("status", PendingConfirmation.STATUS_PENDING)
+            put("run_id", "run-1")
+        })
+        db.insertOrThrow(TABLE_EXECUTION_CHECKPOINTS, null, ContentValues().apply {
+            put("run_id", "run-1")
+            put("script_id", "script-1")
+            put("owner_id", "owner-1")
+            put("next_step_index", 0)
+            put("variables_json", "{}")
+            put("updated_at", 1L)
+        })
+        db.insertOrThrow(TABLE_SCRIPT_SYNC_TOMBSTONES, null, ContentValues().apply {
+            put("script_id", "deleted-script")
+            put("updated_at", 1L)
+        })
+        assertTrue(repository.saveExecutionRecord(
+            ScriptRepository.ExecutionRecord(1L, "script-1", 1L, 2L, ScriptStatus.COMPLETED, 2, null)
+        ))
+
+        assertTrue(repository.clearAll())
+
+        val tables = listOf(
+            TABLE_SCRIPTS,
+            TABLE_EXECUTION_HISTORY,
+            TABLE_SCRIPT_SCHEDULES,
+            TABLE_SCRIPT_LOCKS,
+            TABLE_EVENT_TRIGGERS,
+            TABLE_PENDING_CONFIRMATIONS,
+            TABLE_EXECUTION_CHECKPOINTS,
+            TABLE_SCRIPT_SYNC_TOMBSTONES
+        )
+        for (table in tables) {
+            db.query(table, arrayOf("COUNT(*) AS row_count"), null, null, null, null, null).use {
+                assertTrue("Expected $table to be empty", it.moveToFirst())
+                assertEquals("Expected $table to be empty", 0, it.getInt(0))
+            }
+        }
+    }
+
+    @Test
     fun historyIsLimitedToThousandRecords() {
         repository.saveScript(sampleScript())
         for (i in 1..1005) {
