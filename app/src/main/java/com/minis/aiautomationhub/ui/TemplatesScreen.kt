@@ -93,7 +93,11 @@ fun TemplatesScreen(
             ) { template ->
                 TemplateCard(
                     template = template,
-                    onSelect = { onTemplateSelected(template) },
+                    onSelect = {
+                        selectedTemplate = template
+                        parameterError = null
+                        onTemplateSelected(template)
+                    },
                     onCreate = {
                         selectedTemplate = template
                         parameterError = null
