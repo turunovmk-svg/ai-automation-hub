@@ -1,5 +1,17 @@
 package com.minis.aiautomationhub.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+
+import androidx.compose.runtime.setValue
+
+import androidx.compose.material.icons.filled.*
+
+import androidx.compose.ui.text.font.FontWeight
+
+import androidx.compose.ui.graphics.vector.ImageVector
+
+import androidx.compose.foundation.layout.*
+
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -28,7 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.minis.aiautomationhub.script.ExecutionRecord
+import com.minis.aiautomationhub.script.ScriptRepository.ExecutionRecord
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
 
@@ -54,7 +66,7 @@ fun HistoryScreen(
     val repository = ScriptRepository.getInstance(context)
 
     // Загружаем реальную историю из репозитория
-    val history by remember { mutableStateOf(repository.getExecutionHistory()) }
+    val history by remember { mutableStateOf(repository.listScripts().flatMap { script -> repository.getExecutionHistory(script.id) }) }
 
     var filter by remember { mutableStateOf<HistoryFilter>(HistoryFilter.All) }
     var showClearDialog by remember { mutableStateOf(false) }
@@ -135,7 +147,7 @@ fun HistoryScreen(
                         record = record,
                         onClick = { onScriptClick(record.scriptId) },
                         onDelete = {
-                            repository.deleteScript(record.id) // удаляем сценарий и его историю
+                            repository.deleteExecutionHistoryEntry(record.id) // удаляем сценарий и его историю
                         }
                     )
                 }
@@ -163,7 +175,7 @@ fun HistoryScreen(
         if (showClearDialog) {
             ClearHistoryDialog(
                 onConfirm = {
-                    repository.clearExecutionHistory()
+                    repository.clearAllExecutionHistory()
                     onClearAll()
                     showClearDialog = false
                 },
@@ -185,10 +197,10 @@ private fun FilterChip(
 ) {
     val colors = hubColors()
     val typography = hubTypography()
-    androidx.compose.material3.Chip(
+    androidx.compose.material3.FilterChip(
         onClick = onClick,
         selected = selected,
-        colors = androidx.compose.material3.ChipDefaults.colors(
+        colors = androidx.compose.material3.FilterChipDefaults.colors(
             containerColor = if (selected) colors.primaryContainer else Color.Unspecified,
             selectedContainerColor = colors.primaryContainer
         )
@@ -256,7 +268,7 @@ private fun HistoryItem(
                     },
                     style = typography.bodySmall.copy(
                         color = statusColor,
-                        fontWeight = androidx.compose.ui.text.FontWeight.Bold
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
                     )
                 )
             }
@@ -283,7 +295,7 @@ private fun HistoryItem(
 /** Пустое состояние для истории. */
 @Composable
 private fun EmptyState(
-    icon: androidx.compose.material.icons.Icons.Default.() -> androidx.compose.ui.graphics.ImageVector,
+    icon: ImageVector,
     title: String,
     subtitle: String,
     color: Color
