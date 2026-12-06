@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -79,9 +80,13 @@ fun HomeScreen(
     val scripts by remember { mutableStateOf(repository.listScripts()) }
 
     // Вычисляем статистику из реальных данных
-    val activeCount = scripts.count { it.status == ScriptStatus.RUNNING }
-    val scheduledCount = scripts.count { it.status == ScriptStatus.QUEUED }
-    val errorCount = scripts.count { it.status == ScriptStatus.FAILED }
+    val executionHistory = remember(scripts) {
+        scripts.flatMap { script -> repository.getExecutionHistory(script.id) }
+    }
+    val activeCount = executionHistory.count { it.status == ScriptStatus.RUNNING }
+    val scheduledCount = com.minis.aiautomationhub.script.ScriptSchedulerRepository
+        .getInstance(context).listSchedules().count { it.enabled }
+    val errorCount = executionHistory.count { it.status == ScriptStatus.FAILED }
 
     Column(
         modifier = Modifier
@@ -244,6 +249,7 @@ private fun RowScope.StatusCard(
     subtitle: String,
     color: Color
 ) {
+    val colors = hubColors()
     val typography = hubTypography()
     Card(
         modifier = Modifier
