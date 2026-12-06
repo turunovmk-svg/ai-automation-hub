@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -60,6 +61,13 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
     var selectedRoute by remember { mutableStateOf(HubScreenRoute.Home) }
     var createRequestId by remember { mutableStateOf(0) }
     var pendingScriptId by remember { mutableStateOf<String?>(null) }
+
+    BackHandler(enabled = selectedRoute != HubScreenRoute.Home) {
+        selectedRoute = when (selectedRoute) {
+            HubScreenRoute.LocalAi, HubScreenRoute.Account -> HubScreenRoute.Settings
+            else -> HubScreenRoute.Home
+        }
+    }
 
     HubTheme(
         themeMode = themeMode,
