@@ -1675,7 +1675,7 @@ fun AIAutomationHubApp(
                 BasicText(text = "Интервал (минуты, минимум 15):", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
                 BasicTextField(
                     value = intervalText,
-                    onValueChange = { intervalText = it.filter(Char::isDigit).take(7) },
+                    onValueChange = { intervalText = it.filter { it.isDigit() }.take(7) },
                     modifier = Modifier.fillMaxWidth()
                         .background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(12.dp))
                         .padding(12.dp),
