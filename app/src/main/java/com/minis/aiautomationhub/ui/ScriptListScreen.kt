@@ -238,6 +238,18 @@ fun AIAutomationHubApp(
     var activeEngine by remember { mutableStateOf<ScriptEngine?>(null) }
     val workInfoStates = remember { mutableStateMapOf<String, WorkInfo>() }
 
+    // If the scenarios route is removed (for example, by switching bottom tabs),
+    // release any foreground confirmation wait and cancel the local run. WorkManager
+    // jobs are independent and must continue in the background.
+    DisposableEffect(Unit) {
+        onDispose {
+            confirmationCallback?.invoke(false)
+            confirmationCallback = null
+            activeEngine?.cancel()
+            runJob?.cancel()
+        }
+    }
+
     /** Время последнего принятого запуска фонового сценария по scriptId (для debounce-защиты). */
     val lastEnqueueTimes = remember { mutableStateMapOf<String, Long>() }
 
