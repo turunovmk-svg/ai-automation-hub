@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -205,16 +206,59 @@ fun StepEditDialog(
     var fValue by remember(step) { mutableStateOf(ScriptValueParser.toValueText((step as? ScriptStep.SetVariable)?.value ?: ScriptValue.Str(""))) }
     var fMs by remember(step) { mutableStateOf(((step as? ScriptStep.Delay)?.ms ?: 1000L).toString()) }
     var fTitle by remember(step) { mutableStateOf((step as? ScriptStep.Notification)?.title ?: "") }
-    var fMessage by remember(step) { mutableStateOf((step as? ScriptStep.Notification)?.message ?: "") }
+    var fMessage by remember(step) {
+        mutableStateOf(when (step) {
+            is ScriptStep.Notification -> step.message
+            is ScriptStep.HttpRequest -> step.body.orEmpty()
+            is ScriptStep.BrowserType -> step.text
+            else -> ""
+        })
+    }
     var fPkg by remember(step) { mutableStateOf((step as? ScriptStep.LaunchApp)?.packageName ?: "") }
     var fMethod by remember(step) { mutableStateOf((step as? ScriptStep.HttpRequest)?.method ?: "GET") }
-    var fUrl by remember(step) { mutableStateOf((step as? ScriptStep.HttpRequest)?.url ?: "") }
-    var fHeaders by remember(step) { mutableStateOf(ScriptValueParser.toKeyValueLines((step as? ScriptStep.HttpRequest)?.headers ?: emptyMap())) }
-    var fBody by remember(step) { mutableStateOf((step as? ScriptStep.HttpRequest)?.body ?: "") }
-    var fTimeout by remember(step) { mutableStateOf(((step as? ScriptStep.HttpRequest)?.timeoutMs ?: 15000L).toString()) }
+    var fUrl by remember(step) {
+        mutableStateOf(when (step) {
+            is ScriptStep.HttpRequest -> step.url
+            is ScriptStep.OpenUrl -> step.url
+            is ScriptStep.BrowserOpen -> step.url
+            is ScriptStep.BrowserClick -> step.selector
+            is ScriptStep.BrowserType -> step.selector
+            is ScriptStep.BrowserExtractText -> step.selector
+            is ScriptStep.BrowserExists -> step.selector
+            else -> ""
+        })
+    }
+    var fHeaders by remember(step) {
+        mutableStateOf(when (step) {
+            is ScriptStep.HttpRequest -> ScriptValueParser.toKeyValueLines(step.headers)
+            is ScriptStep.BrowserWait -> step.selector.orEmpty()
+            else -> ""
+        })
+    }
+    var fBody by remember(step) { mutableStateOf((step as? ScriptStep.HttpRequest)?.body.orEmpty().ifBlank { (step as? ScriptStep.BrowserType)?.text.orEmpty() }) }
+    var fTimeout by remember(step) {
+        mutableStateOf((when (step) {
+            is ScriptStep.HttpRequest -> step.timeoutMs
+            is ScriptStep.BrowserOpen -> step.timeoutMs
+            is ScriptStep.BrowserWait -> step.timeoutMs
+            else -> 15000L
+        }).toString())
+    }
     var fRetries by remember(step) { mutableStateOf(((step as? ScriptStep.HttpRequest)?.maxRetries ?: 0).toString()) }
-    var fStoreResp by remember(step) { mutableStateOf((step as? ScriptStep.HttpRequest)?.storeResponseAs ?: "") }
-    var fStoreStatus by remember(step) { mutableStateOf((step as? ScriptStep.HttpRequest)?.storeStatusAs ?: "") }
+    var fStoreResp by remember(step) {
+        mutableStateOf(when (step) {
+            is ScriptStep.HttpRequest -> step.storeResponseAs.orEmpty()
+            is ScriptStep.BrowserExtractText -> step.storeAs
+            else -> ""
+        })
+    }
+    var fStoreStatus by remember(step) {
+        mutableStateOf(when (step) {
+            is ScriptStep.HttpRequest -> step.storeStatusAs.orEmpty()
+            is ScriptStep.BrowserExists -> step.storeAs
+            else -> ""
+        })
+    }
     var fExtract by remember(step) { mutableStateOf(ScriptValueParser.toNamePathLines((step as? ScriptStep.HttpRequest)?.extract ?: emptyMap())) }
     var fFailOnError by remember(step) { mutableStateOf((step as? ScriptStep.HttpRequest)?.failOnHttpError ?: true) }
     var fLeft by remember(step) { mutableStateOf(ScriptValueParser.toValueText((step as? ScriptStep.Condition)?.left ?: ScriptValue.Str("{{x}}"))) }
@@ -227,12 +271,14 @@ fun StepEditDialog(
 
     fun variableNameValid(name: String): Boolean = Regex("^[a-zA-Z_][a-zA-Z0-9_]*$").matches(name)
 
-    Column(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onCancel) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = 560.dp)
                 .background(EditorCardBackground)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -362,7 +408,11 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit) {
     BasicTextField(
         value = value,
         onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+        modifier = Modifier.fillMaxWidth()
+            .padding(vertical = 2.dp)
+            .background(LocalHubColors.current.codeBackground, RoundedCornerShape(8.dp))
+            .padding(10.dp),
+        textStyle = TextStyle(fontSize = 14.sp, color = EditorOnSurface)
     )
 }
 
