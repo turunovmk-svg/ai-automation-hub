@@ -82,6 +82,7 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                     HubScreenRoute.Home -> HomeScreen(
                         context = context,
                         onCreateScript = { selectedRoute = HubScreenRoute.Scenarios },
+                        onScriptClick = { selectedRoute = HubScreenRoute.Scenarios },
                         onTemplateClick = { selectedRoute = HubScreenRoute.Templates },
                         onHistoryClick = { selectedRoute = HubScreenRoute.History }
                     )
