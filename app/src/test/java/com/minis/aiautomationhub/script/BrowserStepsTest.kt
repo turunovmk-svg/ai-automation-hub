@@ -123,6 +123,28 @@ class BrowserStepsTest {
     }
 
     @Test
+    fun `browser wait polls selector until it appears`() {
+        val session = FakeSession()
+        session.evalQueue.add("false")
+        session.evalQueue.add("false")
+        session.evalQueue.add("true")
+        val script = ScriptDefinition(
+            id = "s", name = "n", version = 1,
+            steps = listOf(
+                ScriptStep.BrowserOpen("https://example.com"),
+                ScriptStep.BrowserWait("#ready", 2_000)
+            )
+        )
+
+        val result = engine(session).runSync(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(3, session.evals.size)
+        assertTrue(session.evals.all { it.contains("querySelector") })
+        assertTrue(session.evals.none { it.contains("Promise") })
+    }
+
+    @Test
     fun `click on missing element fails with selector in message`() {
         val session = FakeSession()
         session.evalResult = "not-found"
