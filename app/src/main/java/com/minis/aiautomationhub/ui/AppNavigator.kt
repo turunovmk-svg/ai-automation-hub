@@ -125,7 +125,12 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                         }
                     )
                     HubScreenRoute.History -> HistoryScreen(
-                        context = context
+                        context = context,
+                        onScriptClick = { scriptId ->
+                            createRequestId = 0
+                            pendingScriptId = scriptId
+                            selectedRoute = HubScreenRoute.Scenarios
+                        }
                     )
                     HubScreenRoute.Integrations -> IntegrationsScreen(context = context)
                     HubScreenRoute.Settings -> SettingsScreen(
