@@ -430,7 +430,7 @@ class MockStatement {
 
 
 
-    if (sql.startsWith('select id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at from workflow_runs where id')) {
+    if (sql.includes('from workflow_runs where id =')) {
 
 
 
@@ -450,7 +450,7 @@ class MockStatement {
 
 
 
-    if (sql.startsWith('select id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at from workflow_runs where workflow_id')) {
+    if (sql.includes('from workflow_runs where workflow_id =')) {
 
 
 

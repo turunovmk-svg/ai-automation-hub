@@ -18,3 +18,23 @@ database_id = ""
 
 [observability]
 enabled = true
+
+
+# Production is intentionally fail-closed. Replace the D1 ID after creating the
+# database, and configure BROWSER_RUNNER_URL before enabling browser sessions.
+[env.production]
+name = "ai-automation-hub-backend-production"
+
+[env.production.vars]
+ENVIRONMENT = "production"
+LOG_LEVEL = "info"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "ai-automation-hub-db"
+database_id = ""
+
+[[env.production.workflows]]
+binding = "TEST_WORKFLOW"
+name = "test-workflow"
+class_name = "TestWorkflow"

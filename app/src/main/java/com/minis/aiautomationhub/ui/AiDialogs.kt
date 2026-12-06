@@ -1,0 +1,193 @@
+package com.minis.aiautomationhub.ui
+
+import androidx.compose.runtime.saveable.rememberSaveable
+
+import androidx.compose.runtime.setValue
+
+import androidx.compose.material.icons.filled.*
+
+import androidx.compose.ui.text.font.FontWeight
+
+import androidx.compose.ui.graphics.vector.ImageVector
+
+import androidx.compose.foundation.layout.*
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.Button
+import androidx.compose.material.Checkbox
+import androidx.compose.material.RadioButton
+import androidx.compose.material.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.minis.aiautomationhub.script.ScriptDefinition
+import com.minis.aiautomationhub.script.ScriptJsonParser
+
+private val AiCardBg: Color @Composable get() = LocalHubColors.current.card
+private val AiOnSurface: Color @Composable get() = LocalHubColors.current.onSurface
+private val AiVariant: Color @Composable get() = LocalHubColors.current.onSurfaceVariant
+private val AiError: Color @Composable get() = LocalHubColors.current.error
+
+/**
+ * Диалог генерации сценария из текста через AI-провайдера.
+ *
+ * Требует явного согласия на отправку описания провайдеру. Без настроенного
+ * провайдера честно сообщает об ограничении — ручное создание всегда доступно.
+ */
+@Composable
+fun AiGenerateDialog(
+    description: String,
+    endpoint: String,
+    model: String,
+    secretName: String,
+    providerMode: String,
+    localModelReady: Boolean,
+    consent: Boolean,
+    busy: Boolean,
+    error: String?,
+    onDescriptionChange: (String) -> Unit,
+    onEndpointChange: (String) -> Unit,
+    onModelChange: (String) -> Unit,
+    onSecretNameChange: (String) -> Unit,
+    onProviderModeChange: (String) -> Unit,
+    onConsentChange: (Boolean) -> Unit,
+    onGenerate: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(AiCardBg)
+                .clip(RoundedCornerShape(12.dp))
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            BasicText(text = "Создать сценарий из текста (AI)", style = TextStyle(fontSize = 18.sp, color = AiOnSurface))
+            Spacer(modifier = Modifier.height(8.dp))
+            BasicText(
+                text = if (providerMode == "local")
+                    "Локальная модель работает на телефоне. Описание и секреты не отправляются в сеть."
+                else
+                    "Описание отправится выбранному сетевому AI-провайдеру только после вашего согласия. Секреты приложения не передаются в промпте.",
+                style = TextStyle(fontSize = 12.sp, color = AiVariant)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = providerMode == "local", onClick = { onProviderModeChange("local") })
+                BasicText(text = "Локально на телефоне", style = TextStyle(fontSize = 13.sp, color = AiOnSurface))
+                Spacer(modifier = Modifier.width(12.dp))
+                RadioButton(selected = providerMode == "http", onClick = { onProviderModeChange("http") })
+                BasicText(text = "Через API", style = TextStyle(fontSize = 13.sp, color = AiOnSurface))
+            }
+            if (providerMode == "local") {
+                BasicText(
+                    text = if (localModelReady) "GGUF-модель выбрана. Генерация может потребовать много памяти и времени."
+                    else "Модель ещё не выбрана. Откройте Настройки → Локальная модель llama.cpp.",
+                    style = TextStyle(fontSize = 12.sp, color = if (localModelReady) AiVariant else AiError)
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            BasicText(text = "Описание:", style = TextStyle(fontSize = 13.sp, color = AiVariant))
+            BasicTextField(
+                value = description,
+                onValueChange = onDescriptionChange,
+                modifier = Modifier.fillMaxWidth().height(120.dp)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            if (providerMode == "http") {
+                BasicText(text = "Endpoint провайдера (OpenAI-совместимый):", style = TextStyle(fontSize = 12.sp, color = AiVariant))
+                BasicTextField(value = endpoint, onValueChange = onEndpointChange, modifier = Modifier.fillMaxWidth())
+                BasicText(text = "Модель:", style = TextStyle(fontSize = 12.sp, color = AiVariant))
+                BasicTextField(value = model, onValueChange = onModelChange, modifier = Modifier.fillMaxWidth())
+                BasicText(text = "Имя секрета с API-ключом (экран «Секреты»):", style = TextStyle(fontSize = 12.sp, color = AiVariant))
+                BasicTextField(value = secretName, onValueChange = onSecretNameChange, modifier = Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = consent, onCheckedChange = onConsentChange)
+                    BasicText(
+                        text = "Разрешаю отправить это описание AI-провайдеру",
+                        style = TextStyle(fontSize = 13.sp, color = AiOnSurface)
+                    )
+                }
+            }
+            error?.let {
+                Spacer(modifier = Modifier.height(8.dp))
+                BasicText(text = it, style = TextStyle(fontSize = 13.sp, color = AiError))
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.Center) {
+                Button(
+                    onClick = onGenerate,
+                    enabled = !busy && description.isNotBlank() && (providerMode == "local" && localModelReady || providerMode == "http" && consent)
+                ) { Text(text = if (busy) "Генерация..." else "Сгенерировать") }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(onClick = onCancel) { Text(text = "Отмена") }
+            }
+        }
+    }
+}
+
+/**
+ * Предпросмотр сгенерированного сценария: JSON можно отредактировать перед сохранением.
+ */
+@Composable
+fun AiPreviewDialog(
+    script: ScriptDefinition,
+    jsonText: String,
+    nameText: String,
+    error: String?,
+    onJsonChange: (String) -> Unit,
+    onNameChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(AiCardBg)
+                .clip(RoundedCornerShape(12.dp))
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            BasicText(text = "Предпросмотр сгенерированного сценария", style = TextStyle(fontSize = 18.sp, color = AiOnSurface))
+            Spacer(modifier = Modifier.height(8.dp))
+            BasicText(text = "Название:", style = TextStyle(fontSize = 13.sp, color = AiVariant))
+            BasicTextField(value = nameText, onValueChange = onNameChange, modifier = Modifier.fillMaxWidth())
+            Spacer(modifier = Modifier.height(8.dp))
+            BasicText(text = "JSON (можно редактировать перед сохранением):", style = TextStyle(fontSize = 13.sp, color = AiVariant))
+            BasicTextField(value = jsonText, onValueChange = onJsonChange, modifier = Modifier.fillMaxWidth().height(220.dp))
+            error?.let {
+                Spacer(modifier = Modifier.height(8.dp))
+                BasicText(text = it, style = TextStyle(fontSize = 13.sp, color = AiError))
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.Center) {
+                Button(onClick = onSave) { Text(text = "Сохранить сценарий") }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(onClick = onCancel) { Text(text = "Отмена") }
+            }
+        }
+    }
+}

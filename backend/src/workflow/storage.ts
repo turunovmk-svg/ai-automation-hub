@@ -66,6 +66,8 @@ export interface RunStorage {
     workflowVersion: number
     workflowDefinitionSnapshot?: WorkflowDefinition
     input?: unknown
+    attempt?: number
+    maxAttempts?: number
   }): Promise<WorkflowRun>
 
   /** Получить запуск по ID или undefined, если не найден */
@@ -170,12 +172,77 @@ export interface RunStorage {
    * Сохраняет только если:
    * - run с таким id существует,
    * - статус run равен 'running',
-   * - lease_token совпадает с переданным.
+   * - lease_token совпадает с переданным,
+   * - аренда ещё действует: lease_until >= now (строгая семантика аренды).
    *
    * При успехе устанавливает статус, output/error, finished_at.
    * Возвращает true при успешном сохранении, false в противном случае.
    */
-  completeRun(runId: string, leaseToken: string, status: WorkflowStatus, output?: unknown, error?: ErrorInfo): Promise<boolean>
+  completeRun(runId: string, leaseToken: string, now: string, status: WorkflowStatus, output?: unknown, error?: ErrorInfo): Promise<boolean>
+
+  /**
+   * Атомарно продлить аренду run (heartbeat).
+   *
+   * Продление разрешено ТОЛЬКО если:
+   * - run существует,
+   * - статус 'running' (терминальные — нет),
+   * - lease_token совпадает с переданным,
+   * - аренда ещё НЕ истекла: lease_until >= now.
+   *
+   * При успехе устанавливает lease_until = now + ttlMs.
+   * Возвращает true при успешном продлении, false если владение потеряно
+   * (неверный токен, истёкшая аренда, терминальный статус, run не найден).
+   * Устаревший исполнитель после re-claim не может продлить аренду.
+   */
+  renewLease(runId: string, leaseToken: string, now: string, ttlMs: number): Promise<boolean>
+
+  /**
+   * Найти run со статусом 'running' и истёкшей арендой (lease_until < now).
+   * Ограничено limit. Используется recovery-сканером.
+   */
+  listExpiredLeaseRuns(now: string, limit: number): Promise<WorkflowRun[]>
+
+  /**
+   * Атомарно перевести run с истёкшей арендой в 'failed', если попытки
+   * исчерпаны (attempt >= max_attempts). Защищено: только status='running',
+   * lease_until < now. Терминальные run не трогает.
+   * Возвращает true, если run был переведён в failed.
+   */
+  failExpiredRunIfExhausted(runId: string, now: string): Promise<boolean>
+
+  /**
+   * Идемпотентно создать запись outbox по dedupe_key.
+   * Возвращает true, если запись создана; false, если запись с таким
+   * dedupe_key уже существует (INSERT ... ON CONFLICT DO NOTHING).
+   * Позволяет recovery не плодить дубли сообщений.
+   */
+  createOutboxRecordIfAbsent(dedupeKey: string, runId: string, payload: unknown): Promise<boolean>
+
+  /**
+   * Атомарно отметить run как поставленный в recovery (last_recovery_at = now).
+   *
+   * Отметка ставится, если она ещё не стояла (last_recovery_at IS NULL) —
+   * это даёт взаимное исключение между конкурентными recovery-сканерами:
+   * ровно один из них получает true и продолжает постановку сообщения.
+   *
+   * Если передан olderThan (ISO-метка "отметка считается устаревшей, если
+   * last_recovery_at <= olderThan"), отметка обновляется и в этом случае:
+   * так открывается новое окно после истечения cooldown.
+   *
+   * Возвращает true, если отметка установлена/обновлена этим вызовом.
+   */
+  markRecoveryAt(runId: string, now: string, olderThan?: string): Promise<boolean>
+
+  /**
+   * Компенсация: снять отметку recovery (last_recovery_at = NULL).
+   *
+   * Снимается ТОЛЬКО отметка, равная markedAt (условный UPDATE):
+   * если между отметкой и сбоем произошёл новый claim (он сбрасывает
+   * last_recovery_at в NULL), чужая отметка не затрагивается.
+   *
+   * Возвращает true, если отметка была снята.
+   */
+  clearRecoveryAt(runId: string, markedAt: string): Promise<boolean>
 }
 
 /** Запись идемпотентности: связь ключа с run и отпечатком запроса. */
@@ -192,6 +259,9 @@ export interface IdempotencyRecord {
  * Ограничение: все данные хранятся в памяти процесса и теряются при перезапуске.
  * Не претендует на долговременное хранение.
  */
+const TERMINAL_RUN_STATUSES: ReadonlySet<string> = new Set(['completed', 'failed', 'cancelled'])
+const GUARDED_UPDATE_FIELDS = ['status', 'output', 'error', 'finishedAt']
+
 export class InMemoryRunStorage implements RunStorage {
   private runs = new Map<string, WorkflowRun>()
   private idempotencyKeys = new Map<string, IdempotencyRecord>()
@@ -202,6 +272,8 @@ export class InMemoryRunStorage implements RunStorage {
     workflowVersion: number
     workflowDefinitionSnapshot?: WorkflowDefinition
     input?: unknown
+    attempt?: number
+    maxAttempts?: number
   }): Promise<WorkflowRun> {
     const run = this.buildRun(runData)
     this.runs.set(run.id, run)
@@ -258,6 +330,19 @@ export class InMemoryRunStorage implements RunStorage {
     const existing = this.runs.get(id)
     if (!existing) {
       return undefined
+    }
+    // Terminal guard: у терминального run нельзя МЕНЯТЬ результат (status/output/error/finishedAt).
+    // Повторная запись тех же значений (re-assert, например при replay идемпотентности) допустима.
+    if (TERMINAL_RUN_STATUSES.has(existing.status)) {
+      const changesTerminalState = GUARDED_UPDATE_FIELDS.some((f) => {
+        const incoming = (updates as Record<string, unknown>)[f]
+        if (incoming === undefined) return false
+        const current = (existing as unknown as Record<string, unknown>)[f]
+        return JSON.stringify(incoming) !== JSON.stringify(current)
+      })
+      if (changesTerminalState) {
+        return undefined
+      }
     }
     const updated: WorkflowRun = { ...existing, ...updates }
     this.runs.set(id, updated)
@@ -393,8 +478,12 @@ export class InMemoryRunStorage implements RunStorage {
       run.attempt! < (run.maxAttempts ?? 5)
 
     if (!canClaim) {
-      // Если исчерпаны попытки, помечаем run как failed
-      if (run.attempt! >= (run.maxAttempts ?? 5)) {
+      // Исчерпание попыток переводит в failed ТОЛЬКО нетерминальный run —
+      // completed/cancelled не перезаписываются.
+      if (
+        (run.status === 'queued' || run.status === 'running') &&
+        run.attempt! >= (run.maxAttempts ?? 5)
+      ) {
         run.status = 'failed'
         this.runs.set(runId, run)
       }
@@ -408,20 +497,30 @@ export class InMemoryRunStorage implements RunStorage {
       leaseUntil,
       attempt: (run.attempt ?? 0) + 1,
       startedAt: run.startedAt ?? now,
+      // Новое поколение аренды → прежняя отметка recovery больше не относится
+      // к этому run: окно cooldown обнуляется (как в D1: last_recovery_at = NULL).
+      lastRecoveryAt: undefined,
     }
 
     this.runs.set(runId, updated)
     return { ok: true, run: updated }
   }
 
-  async completeRun(runId: string, leaseToken: string, status: WorkflowStatus, output?: unknown, error?: ErrorInfo): Promise<boolean> {
+  async completeRun(runId: string, leaseToken: string, now: string, status: WorkflowStatus, output?: unknown, error?: ErrorInfo): Promise<boolean> {
     const run = this.runs.get(runId)
     if (!run) {
       return false
     }
 
-    // Проверяем: статус должен быть 'running', а lease_token должен совпадать
-    if (run.status !== 'running' || run.leaseToken !== leaseToken) {
+    // Строгая семантика аренды: завершить может только текущий владелец
+    // ДЕЙСТВУЮЩЕЙ аренды — статус 'running', совпадающий lease_token
+    // и lease_until >= now.
+    if (
+      run.status !== 'running' ||
+      run.leaseToken !== leaseToken ||
+      run.leaseUntil === undefined ||
+      run.leaseUntil < now
+    ) {
       return false
     }
 
@@ -430,10 +529,91 @@ export class InMemoryRunStorage implements RunStorage {
       status,
       output,
       error,
-      finishedAt: new Date().toISOString(),
+      finishedAt: now,
     }
 
     this.runs.set(runId, updated)
+    return true
+  }
+
+  async renewLease(runId: string, leaseToken: string, now: string, ttlMs: number): Promise<boolean> {
+    // Синхронная проверка-изменение без await между ними — атомарно в одном isolate.
+    const run = this.runs.get(runId)
+    if (!run) return false
+    if (
+      run.status !== 'running' ||
+      run.leaseToken !== leaseToken ||
+      run.leaseUntil === undefined ||
+      run.leaseUntil < now
+    ) {
+      return false
+    }
+    const leaseUntil = new Date(new Date(now).getTime() + ttlMs).toISOString()
+    this.runs.set(runId, { ...run, leaseUntil })
+    return true
+  }
+
+  async listExpiredLeaseRuns(now: string, limit: number): Promise<WorkflowRun[]> {
+    return Array.from(this.runs.values())
+      .filter((r) => r.status === 'running' && r.leaseUntil !== undefined && r.leaseUntil < now)
+      .slice(0, limit)
+  }
+
+  async failExpiredRunIfExhausted(runId: string, now: string): Promise<boolean> {
+    const run = this.runs.get(runId)
+    if (!run) return false
+    if (
+      run.status === 'running' &&
+      run.leaseUntil !== undefined &&
+      run.leaseUntil < now &&
+      run.attempt! >= (run.maxAttempts ?? 5)
+    ) {
+      this.runs.set(runId, { ...run, status: 'failed', finishedAt: now })
+      return true
+    }
+    return false
+  }
+
+  async createOutboxRecordIfAbsent(dedupeKey: string, runId: string, payload: unknown): Promise<boolean> {
+    for (const rec of this.outbox.values()) {
+      if ((rec as { dedupeKey?: string }).dedupeKey === dedupeKey) return false
+    }
+    const id = `box_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`
+    const record: OutboxRecord & { dedupeKey?: string } = {
+      id,
+      runId,
+      payload,
+      published: false,
+      createdAt: new Date().toISOString(),
+      publishAttempts: 0,
+      dedupeKey,
+    }
+    this.outbox.set(id, record)
+    return true
+  }
+
+  async markRecoveryAt(runId: string, now: string, olderThan?: string): Promise<boolean> {
+    const run = this.runs.get(runId)
+    if (!run) return false
+    if (run.lastRecoveryAt !== undefined) {
+      // Отметка уже стоит: обновляем её только если она успела устареть
+      // (истёкло окно cooldown). Иначе другой recovery выиграл гонку.
+      if (olderThan === undefined) return false
+      if (run.lastRecoveryAt > olderThan) return false
+    }
+    this.runs.set(runId, { ...run, lastRecoveryAt: now })
+    return true
+  }
+
+  async clearRecoveryAt(runId: string, markedAt: string): Promise<boolean> {
+    const run = this.runs.get(runId)
+    if (!run) return false
+    // Снимаем только СВОЮ отметку: если отметки нет или она принадлежит
+    // другому вызову (новое поколение аренды) — не трогаем.
+    if (run.lastRecoveryAt !== markedAt) return false
+    const { lastRecoveryAt, ...rest } = run
+    void lastRecoveryAt
+    this.runs.set(runId, rest as WorkflowRun)
     return true
   }
 }
@@ -499,3 +679,4 @@ export class InMemoryWorkflowStorage implements WorkflowStorage {
     return updated
   }
 }
+

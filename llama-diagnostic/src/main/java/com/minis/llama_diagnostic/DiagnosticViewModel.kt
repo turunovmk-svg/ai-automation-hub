@@ -14,6 +14,7 @@ import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.Executors
 import kotlin.jvm.Volatile
 
@@ -85,6 +86,16 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     var engineState: InferenceEngine.EngineState = InferenceEngine.EngineState.Uninitialized
 
     init {
+        val savedPath = ctx.getSharedPreferences("llama_diagnostic_settings", android.content.Context.MODE_PRIVATE)
+            .getString("model_path", null)
+        if (!savedPath.isNullOrBlank()) {
+            val savedFile = File(savedPath)
+            if (savedFile.isFile && savedFile.canRead()) {
+                modelPath = savedFile.absolutePath
+                modelSizeBytes = savedFile.length()
+                appendLog("Restored selected model: ${savedFile.name}")
+            }
+        }
         refreshDeviceInfo()
     }
 
@@ -126,7 +137,16 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     private fun loadModelFromUri(uri: Uri): Boolean {
         val resolver = ctx.contentResolver
         val input = resolver.openInputStream(uri) ?: return false
-        val displayName = getDisplayName(resolver, uri) ?: "model.gguf"
+        val rawDisplayName = getDisplayName(resolver, uri) ?: "model.gguf"
+        // Treat provider-supplied document names as untrusted; never allow a path
+        // separator or traversal component to escape the app-private files directory.
+        val displayName = rawDisplayName
+            .substringAfterLast('/')
+            .substringAfterLast(92.toChar())
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .take(120)
+            .takeIf { it.isNotBlank() && it != "." && it != ".." }
+            ?: "model.gguf"
         val destDir = ctx.filesDir
 
         val stat = StatFs(destDir.path)
@@ -146,6 +166,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
         val destFile = File(destDir, displayName)
         if (destFile.exists() && destFile.length() == size && size > 0) {
             modelPath = destFile.absolutePath
+            rememberModelPath(modelPath)
             modelSizeBytes = destFile.length()
             appendLog("Model already present: $modelPath (${destFile.length() / 1024 / 1024} MB)")
             input.close()
@@ -179,6 +200,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
                 throw IOException("Failed to rename temporary model file")
             }
             modelPath = destFile.absolutePath
+            rememberModelPath(modelPath)
             modelSizeBytes = destFile.length()
             appendLog("Model copied: $modelPath (${destFile.length() / 1024 / 1024} MB)")
             loadModel()
@@ -189,6 +211,11 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
             appendLog("Copy failed: ${e.message}")
             return false
         }
+    }
+
+    private fun rememberModelPath(path: String) {
+        ctx.getSharedPreferences("llama_diagnostic_settings", android.content.Context.MODE_PRIVATE)
+            .edit().putString("model_path", path).apply()
     }
 
     private fun getDisplayName(resolver: ContentResolver, uri: Uri): String? {
@@ -291,6 +318,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
             } else {
                 engine.unload()
                 modelPath = ""
+                ctx.getSharedPreferences("llama_diagnostic_settings", android.content.Context.MODE_PRIVATE).edit().remove("model_path").apply()
                 modelSizeBytes = 0
                 loadTimeMs = 0.0
                 ttftMs = -1.0
@@ -350,11 +378,28 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     /// shutdown acquires g_state_mutex and completes once the current
     /// generateNextToken call (if any) finishes.
     fun shutdown() {
+        if (isShuttingDown) return
         isShuttingDown = true
         cancelGeneration()
-        appendLog("Shutting down diagnostic engine...")
-        engine.shutdown()
-        bgExecutor.shutdown()
         uiCallback = null
+        appendLog("Shutting down diagnostic engine...")
+        bgExecutor.shutdown()
+        // Do not destroy native llama state while the single worker may still be
+        // inside inference. Cancellation is requested first; native shutdown only
+        // follows a completed worker. If cancellation stalls, prefer process-level
+        // cleanup over racing native memory from two threads.
+        Thread({
+            try {
+                if (bgExecutor.awaitTermination(30, TimeUnit.SECONDS)) {
+                    engine.shutdown()
+                } else {
+                    appendLog("Inference did not stop in time; native shutdown deferred to process teardown")
+                }
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            } finally {
+                uiCallback = null
+            }
+        }, "llama-diagnostic-shutdown").apply { isDaemon = true }.start()
     }
 }

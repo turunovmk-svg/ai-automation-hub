@@ -71,6 +71,8 @@ export interface WorkflowRun {
   leaseUntil?: string;
   attempt?: number;
   maxAttempts?: number;
+  /** Время последней постановки recovery-сообщения (миграция 007). NULL после claim. */
+  lastRecoveryAt?: string;
 }
 
 /** Запись outbox для публикации сообщения в Queue (подготовка к Этапу B) */
@@ -82,6 +84,8 @@ export interface OutboxRecord {
   createdAt: string
   publishedAt?: string
   publishAttempts: number
+  /** Идемпотентный ключ дедупликации (миграция 006). NULL для старых записей. */
+  dedupeKey?: string | null
 }
 
 export interface CreateWorkflowRequest {

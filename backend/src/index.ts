@@ -36,17 +36,43 @@ import {
   readJsonBody,
   isJsonContentType,
 } from './workflow/api-types.js'
+import {
+  AccountError,
+  D1AccountStorage,
+  InMemoryAccountStorage,
+  extractBearer,
+  loginUser,
+  registerUser,
+  requireSession,
+  type AccountStorage,
+  type SyncRecord,
+} from './workflow/accounts.js'
+import {
+  handleBrowserSessionItem,
+  handleBrowserSessionsCollection,
+  FetchBrowserRunnerClient,
+  D1BrowserSessionStorage,
+  type BrowserSessionStorage,
+} from './workflow/browser.js'
+import { InMemoryBrowserSessionStorage } from './workflow/browser.js'
 
 // In-memory idempotency store (local dev only; production uses D1/KV)
 const idempotencyStore = new Map<string, { workflowId: string; status: string }>()
+const idempotencyStoreSet = (key: string, value: { workflowId: string; status: string }) =>
+  idempotencyStore.set(key, value)
 
 // In-memory workflow executions (local dev only; production uses D1)
 const workflowExecutions = new Map<string, any>()
+const workflowExecutionsSet = (key: string, value: any) => workflowExecutions.set(key, value)
 
 // Зависимости запроса: реализации хранилищ workflow и запусков.
 export interface Storages {
   workflowStorage: WorkflowStorage
   runStorage: RunStorage
+  /** Аккаунты, сессии и синхронизируемые сценарии (P0.3). */
+  accountStorage: AccountStorage
+  /** Сессии удалённого браузера (P1). */
+  browserSessionStorage: BrowserSessionStorage
 }
 
 // Единое in-memory состояние для локального/тестового режима (env без DB).
@@ -55,6 +81,8 @@ export interface Storages {
 const memoryStorages: Storages = {
   workflowStorage: new InMemoryWorkflowStorage(),
   runStorage: new InMemoryRunStorage(),
+  accountStorage: new InMemoryAccountStorage(),
+  browserSessionStorage: new InMemoryBrowserSessionStorage(),
 }
 
 // Выбор хранилищ определяется env каждого запроса (без кэширования по первому env):
@@ -67,6 +95,8 @@ function resolveStorages(env: Env): Storages {
     return {
       workflowStorage: new D1WorkflowStorage(db),
       runStorage: new D1RunStorage(db),
+      accountStorage: new D1AccountStorage(db),
+      browserSessionStorage: new D1BrowserSessionStorage(db),
     }
   }
   return memoryStorages
@@ -587,10 +617,227 @@ export default {
   },
 } satisfies ExportedHandler<Env>
 
+// --- API-аутентификация (Stage №80) ---
+// Bearer-токен из секрета Worker API_TOKEN. Сравнение — по SHA-256 дайджестам,
+// constant-time (XOR-аккумулятор), чтобы не было timing-утечки и небезопасных
+// преобразований токена. Секрет никогда не логируется и не попадает в ответы.
+
+/** true, если запрошенный маршрут публичный (не требует auth). */
+function isPublicRoute(path: string, method: string): boolean {
+  return path === '/health' && method === 'GET'
+}
+
+/**
+ * Маршруты аккаунтов и синхронизации используют СОБСТВЕННУЮ авторизацию
+ * (сессионный токен пользователя), а не сервисный API_TOKEN: клиент
+ * хранит токен сессии, выданный при входе. Поэтому они исключены из
+ * централизованной проверки API_TOKEN и защищаются внутри обработчиков.
+ */
+function isAccountRoute(path: string, method: string): boolean {
+  if (method === 'POST' && (path === '/auth/register' || path === '/auth/login' || path === '/auth/logout')) return true
+  if (method === 'GET' && (path === '/auth/me' || path === '/sync/pull')) return true
+  if (method === 'POST' && path === '/sync/push') return true
+  return false
+}
+
+/** Constant-time сравнение двух строк через SHA-256 дайджесты. */
+async function safeTokenEquals(a: string, b: string): Promise<boolean> {
+  try {
+    const enc = new TextEncoder()
+    const ha = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(a)))
+    const hb = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(b)))
+    let diff = 0
+    for (let i = 0; i < ha.length; i++) diff |= ha[i] ^ hb[i]
+    return diff === 0
+  } catch {
+    // Web Crypto / не-строковые значения — fail-safe: не совпадает.
+    return false
+  }
+}
+
+/**
+ * Политика доступа:
+ * - GET /health — публичный (не раскрывает внутренние детали окружения).
+ * - Все остальные маршруты требуют `Authorization: Bearer <API_TOKEN>`.
+ * - Если API_TOKEN задан — токен обязан совпасть (иначе 401).
+ * - Если API_TOKEN НЕ задан — fail-closed (401), КРОМЕ явно документированного
+ *   local-dev режима: ENVIRONMENT === 'development' (или не задан — дефолт тестов)
+ *   и секрет отсутствует. В production (ENVIRONMENT != 'development') без секрета
+ *   все защищённые маршруты закрыты — никакого молчаливого open-режима.
+ */
+async function checkApiAuth(request: Request, env: Env): Promise<Response | null> {
+  const url = new URL(request.url)
+  if (isPublicRoute(url.pathname, request.method)) return null
+  // Аккаунтные маршруты имеют собственную сессионную авторизацию.
+  if (isAccountRoute(url.pathname, request.method)) return null
+
+  const configured = env.API_TOKEN
+  const devMode = (env.ENVIRONMENT ?? 'development') === 'development'
+  if (!configured) {
+    if (devMode) return null // документированный local-dev режим без секрета
+    return errorResponse('UNAUTHORIZED', 'Unauthorized', 401)
+  }
+
+  const header = request.headers.get('authorization') ?? ''
+  const match = header.match(/^Bearer\s+(.+)$/i)
+  if (!match) {
+    return errorResponse('UNAUTHORIZED', 'Unauthorized', 401)
+  }
+  const provided = match[1].trim()
+  if (provided === '') {
+    return errorResponse('UNAUTHORIZED', 'Unauthorized', 401)
+  }
+  if (!(await safeTokenEquals(provided, configured))) {
+    return errorResponse('UNAUTHORIZED', 'Unauthorized', 401)
+  }
+  return null
+}
+
+// --- Аккаунты и синхронизация (P0.3) ---
+
+/** Единый маппинг ошибок аккаунтного слоя в API-ответ. */
+function accountErrorResponse(e: unknown): Response {
+  if (e instanceof AccountError) {
+    return errorResponse(e.code, e.message, e.status, false)
+  }
+  return errorResponse('INTERNAL_ERROR', 'Внутренняя ошибка', 500, true)
+}
+
+/** Разбор JSON-тела с проверкой content-type и лимита размера. */
+async function readJsonStrict(request: Request): Promise<unknown | Response> {
+  if (!isJsonContentType(request)) {
+    return errorResponse('INVALID_CONTENT_TYPE', 'Content-Type must be application/json', 415, false)
+  }
+  const parsed = await readJsonBody(request)
+  if ('error' in parsed) return parsed.error
+  return parsed.data
+}
+
+async function handleAuthRegister(request: Request, storages: Storages): Promise<Response> {
+  try {
+    const body = (await readJsonStrict(request)) as { email?: string; password?: string } | Response
+    if (body instanceof Response) return body
+    const user = await registerUser(
+      storages.accountStorage,
+      String(body?.email ?? ''),
+      String(body?.password ?? '')
+    )
+    return successResponse({ user }, 201)
+  } catch (e) {
+    return accountErrorResponse(e)
+  }
+}
+
+async function handleAuthLogin(request: Request, storages: Storages): Promise<Response> {
+  try {
+    const body = (await readJsonStrict(request)) as { email?: string; password?: string } | Response
+    if (body instanceof Response) return body
+    const session = await loginUser(
+      storages.accountStorage,
+      String(body?.email ?? ''),
+      String(body?.password ?? '')
+    )
+    return successResponse({
+      token: session.token,
+      expiresAt: session.expiresAt,
+      user: session.user,
+    })
+  } catch (e) {
+    return accountErrorResponse(e)
+  }
+}
+
+async function handleAuthMe(request: Request, storages: Storages): Promise<Response> {
+  try {
+    const token = extractBearer(request.headers.get('authorization'))
+    const user = await requireSession(storages.accountStorage, token)
+    return successResponse({ user })
+  } catch (e) {
+    return accountErrorResponse(e)
+  }
+}
+
+async function handleAuthLogout(request: Request, storages: Storages): Promise<Response> {
+  try {
+    const token = extractBearer(request.headers.get('authorization'))
+    await requireSession(storages.accountStorage, token)
+    if (token) await storages.accountStorage.deleteSession(token)
+    return successResponse({ ok: true })
+  } catch (e) {
+    return accountErrorResponse(e)
+  }
+}
+
+/** Валидация одной входящей записи синхронизации. */
+function parseSyncRecord(raw: unknown): SyncRecord {
+  const r = raw as Record<string, unknown>
+  const recordDeleted = r?.deleted === true || r?.deleted === 1
+  const scenarioId = String(r?.scenarioId ?? '').trim()
+  if (!scenarioId) throw new AccountError('VALIDATION_ERROR', 'scenarioId обязателен', 400)
+  const payload = String(r?.payload ?? '')
+  if (!recordDeleted && (!payload || payload.length > 256 * 1024)) {
+    throw new AccountError('VALIDATION_ERROR', 'payload отсутствует или слишком велик', 400)
+  }
+  const updatedAt = String(r?.updatedAt ?? '')
+  if (!updatedAt || Number.isNaN(new Date(updatedAt).getTime())) {
+    throw new AccountError('VALIDATION_ERROR', 'updatedAt должен быть корректной ISO-датой', 400)
+  }
+  const versionRaw = Number(r?.version ?? 1)
+  const version = Number.isFinite(versionRaw) && versionRaw > 0 ? Math.floor(versionRaw) : 1
+  return {
+    scenarioId,
+    name: String(r?.name ?? scenarioId).slice(0, 200),
+    payload,
+    version,
+    updatedAt: new Date(updatedAt).toISOString(),
+    deleted: r?.deleted === true || r?.deleted === 1,
+  }
+}
+
+async function handleSyncPush(request: Request, storages: Storages): Promise<Response> {
+  try {
+    const token = extractBearer(request.headers.get('authorization'))
+    const user = await requireSession(storages.accountStorage, token)
+    const body = (await readJsonStrict(request)) as { records?: unknown[] } | Response
+    if (body instanceof Response) return body
+    const rawRecords = Array.isArray(body?.records) ? body.records : []
+    if (rawRecords.length > 500) {
+      throw new AccountError('VALIDATION_ERROR', 'Не более 500 записей за один push', 400)
+    }
+    const accepted: string[] = []
+    const rejected: string[] = []
+    for (const raw of rawRecords) {
+      const record = parseSyncRecord(raw)
+      const ok = await storages.accountStorage.upsertSyncRecord(user.id, record)
+      if (ok) accepted.push(record.scenarioId)
+      else rejected.push(record.scenarioId)
+    }
+    return successResponse({ accepted, rejected, serverTime: new Date().toISOString() })
+  } catch (e) {
+    return accountErrorResponse(e)
+  }
+}
+
+async function handleSyncPull(request: Request, storages: Storages): Promise<Response> {
+  try {
+    const token = extractBearer(request.headers.get('authorization'))
+    const user = await requireSession(storages.accountStorage, token)
+    const records = await storages.accountStorage.listSyncRecords(user.id)
+    return successResponse({ records, serverTime: new Date().toISOString() })
+  } catch (e) {
+    return accountErrorResponse(e)
+  }
+}
+
 async function handleRequest(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
     const path = url.pathname
     const method = request.method
+
+    // Центральная проверка auth ДО маршрутизации: обход через альтернативные
+    // пути (/workflows/test/runs и т.п.) невозможен.
+    const authError = await checkApiAuth(request, env)
+    if (authError) return authError
     // Выбор хранилищ на каждый запрос по env (без глобального кэширования выбора)
     const storages = resolveStorages(env)
 
@@ -602,6 +849,52 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         version: '1.0.0-prototype',
       }
       return Response.json(health)
+    }
+
+    // --- Аккаунты и синхронизация (P0.3) ---
+    if (path === '/auth/register' && method === 'POST') {
+      return handleAuthRegister(request, storages)
+    }
+    if (path === '/auth/login' && method === 'POST') {
+      return handleAuthLogin(request, storages)
+    }
+    if (path === '/auth/me' && method === 'GET') {
+      return handleAuthMe(request, storages)
+    }
+    if (path === '/auth/logout' && method === 'POST') {
+      return handleAuthLogout(request, storages)
+    }
+    if (path === '/sync/push' && method === 'POST') {
+      return handleSyncPush(request, storages)
+    }
+    if (path === '/sync/pull' && method === 'GET') {
+      return handleSyncPull(request, storages)
+    }
+
+    // --- Удалённый браузер (P1) ---
+    if (path === '/browser/sessions' && (method === 'POST' || method === 'GET')) {
+      if (method === 'POST' && (
+        !env.BROWSER_RUNNER_URL ||
+        !env.BROWSER_RUNNER_TOKEN ||
+        env.BROWSER_RUNNER_TOKEN.length < 32
+      )) {
+        return errorResponse('RUNNER_NOT_CONFIGURED', 'Browser runner HTTPS URL and strong token must be configured on the server', 503, false)
+      }
+      return handleBrowserSessionsCollection(request, {
+        accountStorage: storages.accountStorage,
+        sessionStorage: storages.browserSessionStorage,
+        runnerClient: new FetchBrowserRunnerClient(env.BROWSER_RUNNER_TOKEN),
+        configuredRunnerUrl: env.BROWSER_RUNNER_URL,
+        requireConfiguredRunner: true,
+      })
+    }
+    const browserSessionMatch = path.match(/^\/browser\/sessions\/([^/]+)(?:\/(?:open|eval))?$/)
+    if (browserSessionMatch && (method === 'POST' || method === 'DELETE')) {
+      return handleBrowserSessionItem(request, browserSessionMatch[1], {
+        accountStorage: storages.accountStorage,
+        sessionStorage: storages.browserSessionStorage,
+        runnerClient: new FetchBrowserRunnerClient(env.BROWSER_RUNNER_TOKEN),
+      })
     }
 
     // Workflows collection: GET /workflows, POST /workflows
@@ -642,7 +935,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
 
         // Record idempotency
         if (idempotencyKey) {
-          idempotencyStore.set(idempotencyKey, {
+          idempotencyStoreSet(idempotencyKey, {
             workflowId,
             status: 'triggered',
           })
@@ -658,7 +951,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         }
 
         // Store initial execution state
-        workflowExecutions.set(workflowId, {
+        workflowExecutionsSet(workflowId, {
           id: workflowId,
           input: body.input,
           status: 'triggered',

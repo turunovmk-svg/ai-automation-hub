@@ -1,5 +1,5 @@
 plugins {
-    id("com.android.application")
+    id("com.android.library")
     id("org.jetbrains.kotlin.android")
 }
 
@@ -41,11 +41,8 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.minis.llama.diagnostic"
-        minSdk = 33
+        minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
 
         ndk {
             // Target device: arm64 (Poco M5). One ABI keeps CI compile time short.
