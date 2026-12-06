@@ -1411,14 +1411,19 @@ fun AIAutomationHubApp(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp)
                     .background(CardBackground)
-                    .clip(RoundedCornerShape(16.dp)),
+                    .clip(RoundedCornerShape(16.dp))
+                    .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 BasicText(text = "Удалить сценарий?", style = TextStyle(fontSize = 18.sp, color = OnSurface))
                 Spacer(modifier = Modifier.height(8.dp))
                 BasicText(text = "${script.name}", style = TextStyle(fontSize = 16.sp, color = OnSurfaceVariant))
+                Spacer(modifier = Modifier.height(8.dp))
+                BasicText(
+                    text = "Также будут удалены история запусков, расписания и триггеры этого сценария. Отменить действие нельзя.",
+                    style = TextStyle(fontSize = 13.sp, color = OnSurfaceVariant)
+                )
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
