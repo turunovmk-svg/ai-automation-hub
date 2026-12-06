@@ -139,6 +139,28 @@ class ScriptCancellationTest {
     }
 
     @Test
+    fun `invalid async scenario fails before acquiring execution lock`() {
+        var acquireCalls = 0
+        var releaseCalls = 0
+        val engine = ScriptEngine(
+            stepExecutor = StepExecutor(ExecutionContext()),
+            acquireLock = { _, _, _ -> acquireCalls++; true },
+            releaseLock = { _, _ -> releaseCalls++; true }
+        )
+        val invalid = ScriptDefinition("invalid", "Invalid", 1, emptyList())
+        var result: ScriptExecutionResult? = null
+        engine.runAsync(invalid, object : UserConfirmationHandler {
+            override fun requestConfirmation(prompt: String, callback: (Boolean) -> Unit) = Unit
+        }) { result = it }
+
+        assertNotNull(result)
+        assertEquals(ScriptStatus.FAILED, result!!.status)
+        assertEquals(0, acquireCalls)
+        assertEquals(0, releaseCalls)
+        assertFalse(engine.isRunning())
+    }
+
+    @Test
     fun `cancel after completion does not change finished result`() {
         val engine = engine()
         val script = ScriptDefinition(

@@ -361,6 +361,18 @@ class ScriptEngine(
             return
         }
 
+        // Validate before acquiring the persistent lease; otherwise an invalid
+        // definition could throw after locking and leave the scenario blocked until TTL.
+        try {
+            validateScript(script)
+        } catch (e: Exception) {
+            callback(ScriptExecutionResult(
+                status = ScriptStatus.FAILED,
+                errorMessage = "Invalid scenario: ${e.message}"
+            ))
+            return
+        }
+
         val ownerId = UUID.randomUUID().toString()
         if (!(acquireLock?.invoke(script.id, ownerId, LOCK_TTL_MS) ?: false)) {
             callback(ScriptExecutionResult(
@@ -379,7 +391,6 @@ class ScriptEngine(
             return
         }
 
-        validateScript(script)
         isCancelled = false
         isRunning = true
 
