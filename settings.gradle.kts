@@ -12,5 +12,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ai-automation-hug-reconstruction"
-include(":app")
+rootProject.name = "ai-automation-hub"
+include(":app", ":llama-diagnostic")
