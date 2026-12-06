@@ -73,11 +73,16 @@ class ScriptRunnerWorker internal constructor(
             return failure(REASON_SCRIPT_NOT_FOUND)
         }
 
-        // UserConfirmation is supported in the background: the engine persists a
-        // checkpoint, posts a notification, and returns WAITING_CONFIRMATION.
-        // LaunchApp requires foreground activity/context and remains unsupported here.
+        // UserConfirmation resume currently replays from a top-level checkpoint.
+        // Until resume semantics guarantee that only the approved confirmation is
+        // consumed (and later confirmations pause again), reject it in background.
+        // LaunchApp also requires foreground activity/context.
         val unsupportedStep = script.steps.firstOrNull { step ->
-            step is ScriptStep.LaunchApp
+            when (step) {
+                is ScriptStep.UserConfirmation -> true
+                is ScriptStep.LaunchApp -> true
+                else -> false
+            }
         }
 
         if (unsupportedStep != null) {
