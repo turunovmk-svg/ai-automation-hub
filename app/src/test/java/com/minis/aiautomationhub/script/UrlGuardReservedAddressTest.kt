@@ -26,8 +26,6 @@ class UrlGuardReservedAddressTest {
     @Test
     fun `blocks IPv4 compatible IPv6 address when embedded IPv4 is private`() {
         val bytes = ByteArray(16)
-        bytes[10] = 0xFF.toByte()
-        bytes[11] = 0xFF.toByte()
         bytes[12] = 192.toByte()
         bytes[13] = 168.toByte()
         bytes[14] = 1
