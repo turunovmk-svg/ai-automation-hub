@@ -142,7 +142,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
         // separator or traversal component to escape the app-private files directory.
         val displayName = rawDisplayName
             .substringAfterLast('/')
-            .substringAfterLast('\\\\')
+            .substringAfterLast(92.toChar())
             .replace(Regex("[^A-Za-z0-9._-]"), "_")
             .take(120)
             .takeIf { it.isNotBlank() && it != "." && it != ".." }
