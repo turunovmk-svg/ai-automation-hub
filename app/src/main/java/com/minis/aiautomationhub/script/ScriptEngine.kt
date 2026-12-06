@@ -516,7 +516,7 @@ class ScriptEngine(
                         latch.countDown()
                     }
 
-                    val waited = latch.await(300, TimeUnit.SECONDS)
+                    val waited = awaitConfirmationSignal(latch)
                     val confirmed = confirmationResult
                     if (isCancelled) {
                         return ScriptExecutionResult(
@@ -843,7 +843,7 @@ class ScriptEngine(
                         latch.countDown()
                     }
 
-                    val waited = latch.await(300, TimeUnit.SECONDS)
+                    val waited = awaitConfirmationSignal(latch)
                     val confirmed = confirmationResult
                     if (isCancelled) {
                         return StepBranchResult(false, "Cancelled", branchIndex)
@@ -935,6 +935,21 @@ class ScriptEngine(
     }
 
     /**
+     * Ожидание подтверждения с короткими интервалами, чтобы cancel() не зависел
+     * от ответа UI и не блокировал поток на все 300 секунд.
+     */
+    private fun awaitConfirmationSignal(latch: CountDownLatch): Boolean {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(300)
+        while (!isCancelled) {
+            val remainingNanos = deadline - System.nanoTime()
+            if (remainingNanos <= 0L) return false
+            val waitNanos = minOf(remainingNanos, TimeUnit.MILLISECONDS.toNanos(100))
+            if (latch.await(waitNanos, TimeUnit.NANOSECONDS)) return true
+        }
+        return false
+    }
+
+    /**
      * Блокирующе ждёт ответа пользователя через confirmationHandler (до 300 с).
      * Возвращает true/false, либо null при таймауте/отмене.
      */
@@ -946,7 +961,7 @@ class ScriptEngine(
             confirmed = c
             latch.countDown()
         }
-        val waited = latch.await(300, TimeUnit.SECONDS)
+        val waited = awaitConfirmationSignal(latch)
         if (isCancelled) return null
         return if (waited) confirmed else null
     }

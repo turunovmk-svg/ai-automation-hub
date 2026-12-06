@@ -112,6 +112,33 @@ class ScriptCancellationTest {
     }
 
     @Test
+    fun `cancel while confirmation handler never responds exits promptly`() {
+        val engine = engine()
+        val script = ScriptDefinition(
+            id = "cancel-confirm-no-response",
+            name = "Cancel without confirmation response",
+            version = 1,
+            steps = listOf(ScriptStep.UserConfirmation("Ожидание", emptyList(), emptyList()))
+        )
+        val requested = CountDownLatch(1)
+        val done = CountDownLatch(1)
+        var result: ScriptExecutionResult? = null
+        val handler = object : UserConfirmationHandler {
+            override fun requestConfirmation(prompt: String, callback: (Boolean) -> Unit) {
+                requested.countDown()
+                // Deliberately do not invoke callback: cancellation must release the wait.
+            }
+        }
+        engine.runAsync(script, handler) { r -> result = r; done.countDown() }
+        assertTrue("Подтверждение должно быть запрошено", requested.await(2, TimeUnit.SECONDS))
+        engine.cancel()
+        assertTrue("Отмена не должна ждать таймаут подтверждения", done.await(2, TimeUnit.SECONDS))
+        assertNotNull(result)
+        assertEquals(ScriptStatus.CANCELLED, result!!.status)
+        assertFalse(engine.isRunning())
+    }
+
+    @Test
     fun `cancel after completion does not change finished result`() {
         val engine = engine()
         val script = ScriptDefinition(
