@@ -47,6 +47,13 @@ import {
   type AccountStorage,
   type SyncRecord,
 } from './workflow/accounts.js'
+import {
+  handleBrowserSessionItem,
+  handleBrowserSessionsCollection,
+  FetchBrowserRunnerClient,
+  type BrowserSessionStorage,
+} from './workflow/browser.js'
+import { InMemoryBrowserSessionStorage } from './workflow/browser.js'
 
 // In-memory idempotency store (local dev only; production uses D1/KV)
 const idempotencyStore = new Map<string, { workflowId: string; status: string }>()
@@ -63,6 +70,8 @@ export interface Storages {
   runStorage: RunStorage
   /** Аккаунты, сессии и синхронизируемые сценарии (P0.3). */
   accountStorage: AccountStorage
+  /** Сессии удалённого браузера (P1). */
+  browserSessionStorage: BrowserSessionStorage
 }
 
 // Единое in-memory состояние для локального/тестового режима (env без DB).
@@ -72,6 +81,7 @@ const memoryStorages: Storages = {
   workflowStorage: new InMemoryWorkflowStorage(),
   runStorage: new InMemoryRunStorage(),
   accountStorage: new InMemoryAccountStorage(),
+  browserSessionStorage: new InMemoryBrowserSessionStorage(),
 }
 
 // Выбор хранилищ определяется env каждого запроса (без кэширования по первому env):
@@ -85,6 +95,7 @@ function resolveStorages(env: Env): Storages {
       workflowStorage: new D1WorkflowStorage(db),
       runStorage: new D1RunStorage(db),
       accountStorage: new D1AccountStorage(db),
+      browserSessionStorage: new InMemoryBrowserSessionStorage(),
     }
   }
   return memoryStorages
@@ -857,6 +868,23 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     }
     if (path === '/sync/pull' && method === 'GET') {
       return handleSyncPull(request, storages)
+    }
+
+    // --- Удалённый браузер (P1) ---
+    if (path === '/browser/sessions' && (method === 'POST' || method === 'GET')) {
+      return handleBrowserSessionsCollection(request, {
+        accountStorage: storages.accountStorage,
+        sessionStorage: storages.browserSessionStorage,
+        runnerClient: new FetchBrowserRunnerClient(),
+      })
+    }
+    const browserSessionMatch = path.match(/^\/browser\/sessions\/([^/]+)$/)
+    if (browserSessionMatch && (method === 'POST' || method === 'DELETE')) {
+      return handleBrowserSessionItem(request, browserSessionMatch[1], {
+        accountStorage: storages.accountStorage,
+        sessionStorage: storages.browserSessionStorage,
+        runnerClient: new FetchBrowserRunnerClient(),
+      })
     }
 
     // Workflows collection: GET /workflows, POST /workflows
