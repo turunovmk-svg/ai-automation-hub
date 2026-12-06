@@ -199,7 +199,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun QuickActionCard(
+private fun RowScope.QuickActionCard(
     icon: ImageVector,
     label: String,
     color: Color,
@@ -221,7 +221,7 @@ private fun QuickActionCard(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
-                imageVector = icon(Icons.Default),
+                imageVector = icon,
                 contentDescription = null,
                 tint = color,
                 modifier = Modifier.size(32.dp)
@@ -238,7 +238,7 @@ private fun QuickActionCard(
 }
 
 @Composable
-private fun StatusCard(
+private fun RowScope.StatusCard(
     title: String,
     value: String,
     subtitle: String,
@@ -340,6 +340,7 @@ private fun EmptyState(
     onAction: () -> Unit,
     actionLabel: String
 ) {
+    val colors = hubColors()
     val typography = hubTypography()
     Surface(
         color = colors.surfaceVariant,
