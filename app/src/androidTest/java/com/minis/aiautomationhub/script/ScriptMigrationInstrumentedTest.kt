@@ -348,12 +348,17 @@ class ScriptMigrationInstrumentedTest {
             oldDb.close()
         }
 
-        val upgraded = ScriptRepository(ScriptDatabaseHelper(context, dbName))
-        val history = upgraded.getExecutionHistory("legacy-script")
-        assertEquals(1, history.size)
-        assertEquals(ScriptStatus.COMPLETED, history.single().status)
-        assertEquals(emptyList<String>(), history.single().executionLog)
-        context.deleteDatabase(dbName)
+        val upgradedHelper = ScriptDatabaseHelper(context, dbName)
+        try {
+            val upgraded = ScriptRepository(upgradedHelper)
+            val history = upgraded.getExecutionHistory("legacy-script")
+            assertEquals(1, history.size)
+            assertEquals(ScriptStatus.COMPLETED, history.single().status)
+            assertEquals(emptyList<String>(), history.single().executionLog)
+        } finally {
+            upgradedHelper.close()
+            context.deleteDatabase(dbName)
+        }
     }
 
     private fun createV3Database(dbName: String) {
