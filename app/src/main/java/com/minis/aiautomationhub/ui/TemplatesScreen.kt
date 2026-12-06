@@ -4,6 +4,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 
 import androidx.compose.runtime.setValue
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.*
 
 import androidx.compose.ui.text.font.FontWeight
@@ -178,49 +180,61 @@ private fun TemplateCard(
     val colors = hubColors()
     val typography = hubTypography()
 
-    Card(
+    androidx.compose.material3.Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onSelect() }
-            .padding(vertical = 4.dp),
-        shape = HubShape.card
+            .padding(vertical = 5.dp)
+            .clickable { onSelect() },
+        shape = RoundedCornerShape(20.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = colors.surface),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        androidx.compose.foundation.layout.Row(
+        Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Surface(
+                color = colors.primaryContainer,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.size(44.dp)
+            ) {
+                androidx.compose.material3.Icon(
+                    imageVector = Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    tint = colors.primary,
+                    modifier = Modifier.padding(11.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(
                     text = template.name,
                     style = typography.titleMedium,
                     color = colors.onSurface,
-                    maxLines = 1
+                    maxLines = 2
                 )
                 Text(
                     text = template.description,
                     style = typography.bodySmall,
                     color = colors.onSurfaceVariant,
-                    maxLines = 2
+                    maxLines = 3,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                Text(
+                    text = "${template.parameters.size} параметр(ов) · ${template.steps.size} шаг(ов)",
+                    style = typography.labelSmall,
+                    color = colors.primary,
+                    modifier = Modifier.padding(top = 8.dp)
                 )
             }
-            androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
-            Column(
-                modifier = Modifier.wrapContentWidth(),
-                horizontalAlignment = Alignment.End
-            ) {
-                Text(
-                    text = "${template.parameters.size} параметр(ов)",
-                    style = typography.bodySmall.copy(
-                        color = colors.onSurfaceVariant,
-                        fontSize = 10.sp
-                    )
+            androidx.compose.material3.Button(
+                onClick = onCreate,
+                shape = RoundedCornerShape(12.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary
                 )
-                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(4.dp))
-                Button(
-                    onClick = onCreate
-                ) {
-                    Text(text = "Создать", style = typography.labelLarge)
-                }
+            ) {
+                Text(text = "Создать", style = typography.labelLarge)
             }
         }
     }
