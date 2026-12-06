@@ -63,11 +63,7 @@ data class HubColors(
     val idleStatus: Color,
     // Вспомогательные
     val bannerBackground: Color,
-    val indicator: Color,
-    val card: Color,
-    val indentBackground: Color,
-    val divider: Color,
-    val codeBackground: Color
+    val indicator: Color
 )
 
 private val Purple600 = Color(0xFFB462F1)
@@ -118,11 +114,7 @@ val LightHubColors = HubColors(
     completedStatus = Color(0xFF2E7D32),
     idleStatus = Color(0xFF9E9AA3),
     bannerBackground = Color(0xFFFFF3E0),
-    indicator = Color(0xFFBC7AFF),
-    card = Color(0xFFFFFFFF),
-    indentBackground = Color(0xFFF7F5FB),
-    divider = Color(0xFFE0E0E0),
-    codeBackground = Color(0xFFF0F0F0)
+    indicator = Color(0xFFBC7AFF)
 )
 
 val DarkHubColors = HubColors(
@@ -156,11 +148,7 @@ val DarkHubColors = HubColors(
     completedStatus = Color(0xFF81C784),
     idleStatus = Color(0xFF6E6971),
     bannerBackground = Color(0xFF3E2F23),
-    indicator = Color(0xFFB462F1),
-    card = Color(0xFF1E1E1E),
-    indentBackground = Color(0xFF1A1626),
-    divider = Color(0xFF333333),
-    codeBackground = Color(0xFF252525)
+    indicator = Color(0xFFB462F1)
 )
 
 // =============================================================================
@@ -182,7 +170,8 @@ data class HubTypography(
     val bodySmall: TextStyle,
     val labelLarge: TextStyle,
     val labelMedium: TextStyle,
-    val labelSmall: TextStyle
+    val labelSmall: TextStyle,
+    val caption: TextStyle
 )
 
 fun HubTextStyle(
@@ -213,7 +202,8 @@ val LightHubTypography = HubTypography(
     bodySmall = HubTextStyle(12, FontWeight.Normal, lineHeight = 16),
     labelLarge = HubTextStyle(14, FontWeight.Medium, lineHeight = 20),
     labelMedium = HubTextStyle(12, FontWeight.Medium, lineHeight = 16),
-    labelSmall = HubTextStyle(11, FontWeight.Medium, lineHeight = 16)
+    labelSmall = HubTextStyle(11, FontWeight.Medium, lineHeight = 16),
+    caption = HubTextStyle(10, FontWeight.Normal, lineHeight = 14)
 )
 
 val DarkHubTypography = LightHubTypography

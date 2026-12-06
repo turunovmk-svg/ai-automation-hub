@@ -13,17 +13,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessAlarm
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material.Surface
+import androidx.compose.material.Text
+import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageVector
+import androidx.compose.ui.text.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -44,15 +44,15 @@ import androidx.compose.ui.unit.sp
  */
 enum class HubScreenRoute(
     val label: String,
-    val icon: androidx.compose.material.icons.Icons.Default.() -> androidx.compose.ui.graphics.ImageVector
+    val icon: ImageVector
 ) {
     Home("Главная", Icons.Default.Home),
     Scenarios("Сценарии", Icons.Default.Add),
-    Templates("Шаблоны", Icons.Default.AutoAwesome),
+    Templates("Шаблоны", Icons.Default.Info),
     History("История", Icons.Default.History),
-    Integrations("Интеграции", Icons.Default.Sync),
+    Integrations("Интеграции", Icons.Default.Info),
     Settings("Настройки", Icons.Default.Settings),
-    Account("Аккаунт", Icons.Default.AccountCircle)
+    Account("Аккаунт", Icons.Default.Info)
 }
 
 @Composable
@@ -95,7 +95,7 @@ fun BottomNavigationBar(
                 route = HubScreenRoute.Settings,
                 selected = selectedRoute == HubScreenRoute.Settings,
                 label = "Ещё",
-                icon = { Icons.Default.Settings },
+                icon = Icons.Default.Settings,
                 onClick = { onRouteSelected(HubScreenRoute.Settings) }
             )
         }
@@ -108,7 +108,7 @@ private fun NavigationItem(
     selected: Boolean,
     onClick: () -> Unit,
     label: String = route.label,
-    icon: androidx.compose.material.icons.Icons.Default.() -> androidx.compose.ui.graphics.ImageVector = route.icon
+    icon: ImageVector = route.icon
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -120,7 +120,7 @@ private fun NavigationItem(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
-            imageVector = icon(Icons.Default),
+            imageVector = icon,
             contentDescription = null,
             tint = if (selected) colors.primary else colors.onSurfaceVariant
         )

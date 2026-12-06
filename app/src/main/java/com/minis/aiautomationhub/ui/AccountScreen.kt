@@ -15,6 +15,7 @@ import androidx.compose.material.Button
 import androidx.compose.material.Card
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
+import androidx.compose.material.ListItem
 import androidx.compose.material.Switch
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
@@ -37,6 +38,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageVector
 import androidx.compose.ui.unit.dp
 
 /**
@@ -126,7 +128,7 @@ fun AccountScreen(
                                 color = colors.onSurfaceVariant
                             )
                         }
-                        Button(onClick = {
+                        TextButton(onClick = {
                             // Выход — очистка состояния
                             prefs.edit().putBoolean("isLoggedIn", false).putString("userEmail", null).apply()
                         }) {
@@ -134,7 +136,7 @@ fun AccountScreen(
                                 text = "Выйти",
                                 style = androidx.compose.material.TextButtonDefaults.textButtonColors(
                                     contentColor = colors.error
-                                ).toString()
+                                )
                             )
                         }
                     }
@@ -185,7 +187,7 @@ fun AccountScreen(
             items(
                 items = listOf(
                     SyncItem("Последняя синхронизация", lastSync ?: "Никогда", Icons.Default.CloudSync),
-                    SyncItem("Статус", if (syncError != null) "Ошибка" else "Успешно", if (syncError != null) Icons.Default.Error else Icons.Default.CheckCircle)
+                    SyncItem("Статус", if (syncError != null) "Ошибка" else "Успешно", if (syncError != null) Icons.Default.Error else Icons.Default.Info)
                 ),
                 key = { it.title }
             ) { item ->
@@ -273,18 +275,18 @@ fun AccountScreen(
 private data class SyncItem(
     val title: String,
     val value: String,
-    val icon: androidx.compose.material.icons.Icons.Default.() -> androidx.compose.ui.graphics.ImageVector
+    val icon: ImageVector
 )
 
 @Composable
 private fun SyncRow(item: SyncItem) {
     val colors = hubColors()
     val typography = hubTypography()
-    androidx.compose.material.ListItem(
+    ListItem(
         modifier = Modifier.fillMaxWidth(),
         leadingIcon = {
             Icon(
-                imageVector = item.icon(Icons.Default),
+                imageVector = item.icon,
                 contentDescription = null,
                 tint = colors.primary,
                 modifier = androidx.compose.ui.Modifier.size(24.dp)

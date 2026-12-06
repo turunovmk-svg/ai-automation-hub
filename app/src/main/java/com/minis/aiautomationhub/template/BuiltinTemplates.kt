@@ -178,7 +178,8 @@ object BuiltinTemplates {
 
     private fun parseValue(text: String): ScriptValue {
         return when {
-            text.toBooleanOrNull() != null -> ScriptValue.Bool(text.toBoolean())
+            text.equals("true", ignoreCase = true) || text.equals("false", ignoreCase = true) ->
+                ScriptValue.Bool(text.equals("true", ignoreCase = true))
             text.toIntOrNull() != null -> ScriptValue.Num(text.toInt().toDouble())
             text.toDoubleOrNull() != null -> ScriptValue.Num(text.toDouble())
             else -> ScriptValue.Str(text)

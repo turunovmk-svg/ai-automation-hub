@@ -1,0 +1,127 @@
+package com.minis.aiautomationhub.ui
+
+import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+
+/**
+ * Корневой навигационный компонент приложения AI Automation Hub.
+ *
+ * Объединяет:
+ * - HubTheme (светлая / тёмная / системная тема)
+ * - BottomNavigationBar (переключение между основными разделами)
+ * - Scaffold (основная структура экрана с contentArea)
+ *
+ * Экраны, уже реализованные (из кодовой базы до OVERHAUL-108):
+ * - Сценарии — полный список, редактор, граф, расписания, секреты (ScriptListScreen)
+ * - Настройки — полный экран настроек (SettingsScreen)
+ * - Аккаунт — вход, синхронизация, статус (AccountScreen)
+ *
+ * Остальные разделы — на этапе реализации (реальные экраны с данными).
+ */
+@Composable
+fun AIAutomationHubApp(activity: ComponentActivity) {
+    val context: Context = activity.applicationContext
+    val themeMode by rememberThemeMode()
+    val colors = hubColors()
+
+    var selectedRoute by remember { mutableStateOf(HubScreenRoute.Home) }
+
+    HubTheme(
+        themeMode = themeMode,
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = colors.background,
+            bottomBar = {
+                BottomNavigationBar(
+                    selectedRoute = selectedRoute,
+                    onRouteSelected = { selectedRoute = it }
+                )
+            }
+        ) { innerPadding ->
+            androidx.compose.foundation.layout.Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                when (selectedRoute) {
+                    HubScreenRoute.Home -> HomeScreen(
+                        context = context
+                    )
+                    HubScreenRoute.Scenarios -> ScriptListScreen(
+                        context = context
+                    )
+                    HubScreenRoute.Templates -> TemplatesScreen(
+                        onCreateFromTemplate = { script ->
+                            val repository = com.minis.aiautomationhub.script.ScriptRepository.getInstance(context)
+                            repository.saveScript(script)
+                            selectedRoute = HubScreenRoute.Scenarios
+                        }
+                    )
+                    HubScreenRoute.History -> HistoryScreen(
+                        context = context
+                    )
+                    HubScreenRoute.Integrations -> IntegrationsScreen()
+                    HubScreenRoute.Settings -> SettingsScreen(
+                        context = context,
+                        onAccountClick = { selectedRoute = HubScreenRoute.Account }
+                    )
+                    HubScreenRoute.Account -> AccountScreen(
+                        onLoginClick = {},
+                        onSyncClick = {},
+                        context = context
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Заглушка экрана (пока не реализован полноценный экран раздела). */
+@Composable
+private fun ScreenPlaceholder(
+    route: HubScreenRoute,
+    message: String
+) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    androidx.compose.foundation.layout.Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+    ) {
+        androidx.compose.material3.Icon(
+            imageVector = route.icon(androidx.compose.material.icons.Icons.Default),
+            contentDescription = null,
+            tint = colors.primary,
+            modifier = Modifier.size(48.dp)
+        )
+        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = route.label,
+            style = typography.headlineSmall,
+            color = colors.onSurface
+        )
+        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = message,
+            style = typography.bodyMedium,
+            color = colors.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun TemplatesScreenPlaceholder() = ScreenPlaceholder(HubScreenRoute.Templates, "Экран в разработке")
+@Composable
+private fun HistoryScreenPlaceholder() = ScreenPlaceholder(HubScreenRoute.History, "Экран в разработке")
+@Composable
+private fun IntegrationsScreenPlaceholder() = ScreenPlaceholder(HubScreenRoute.Integrations, "Экран в разработке")
