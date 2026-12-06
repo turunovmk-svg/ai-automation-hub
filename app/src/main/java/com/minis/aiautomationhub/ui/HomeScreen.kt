@@ -352,7 +352,7 @@ private fun EmptyState(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
-                imageVector = icon(Icons.Default),
+                imageVector = icon,
                 contentDescription = null,
                 tint = color,
                 modifier = Modifier.size(48.dp)
