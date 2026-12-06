@@ -288,7 +288,7 @@ private fun HistoryItem(
                 )
             }
         },
-        colors = androidx.compose.material3.ListItemDefaults.listItemColors(
+        colors = androidx.compose.material3.ListItemDefaults.colors(
             containerColor = colors.surface,
             contentColor = colors.onSurface
         )
@@ -366,7 +366,7 @@ private fun ClearHistoryDialog(
                 modifier = Modifier.fillMaxWidth()
             )
             androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
-            androidx.compose.material3.Row(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
             ) {
