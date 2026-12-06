@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import java.io.ByteArrayOutputStream
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -26,6 +27,7 @@ data class AccountSession(val token: String, val user: AccountUser, val expiresA
  * Session tokens are encrypted with an Android Keystore AES-GCM key before persistence.
  */
 class AccountClient(context: Context) {
+    companion object { const val MAX_RESPONSE_BYTES = 512 * 1024 }
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("ai_automation_hub_account_secure", Context.MODE_PRIVATE)
     private val http = OkHttpClient.Builder()
@@ -137,7 +139,27 @@ class AccountClient(context: Context) {
             throw AccountApiException("Не удалось связаться с сервером. Проверьте адрес и подключение.")
         }
         response.use { res ->
-            val raw = res.body?.string().orEmpty().take(512 * 1024)
+            val raw = try {
+                res.body?.byteStream()?.use { input ->
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > MAX_RESPONSE_BYTES) {
+                            throw AccountApiException("Ответ сервера превышает допустимый размер.")
+                        }
+                        output.write(buffer, 0, count)
+                    }
+                    output.toString(Charsets.UTF_8.name())
+                }.orEmpty()
+            } catch (e: AccountApiException) {
+                throw e
+            } catch (_: Exception) {
+                throw AccountApiException("Не удалось прочитать ответ сервера.")
+            }
             val parsed = try { JSONObject(raw) } catch (_: Exception) {
                 throw AccountApiException("Сервер вернул ответ в неизвестном формате (HTTP ${res.code}).")
             }
