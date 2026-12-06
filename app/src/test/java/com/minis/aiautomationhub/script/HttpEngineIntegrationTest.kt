@@ -122,7 +122,17 @@ class HttpEngineIntegrationTest {
 
     @Test
     fun `response size limit produces explicit error`() {
-        val engine = HttpEngine(addressChecker = { _, _ -> null }, maxResponseBytes = 100)
+        val engine = HttpEngine(
+            addressChecker = { _, _ -> null },
+            dnsResolver = fakeDns,
+            maxResponseBytes = 100,
+            syntaxChecker = { url ->
+                val uri = java.net.URI(url)
+                if (uri.host == "127.0.0.1") UrlGuard.UrlCheck(
+                    true, null, uri.scheme, uri.host, if (uri.port > 0) uri.port else 80
+                ) else UrlGuard.checkSyntax(url)
+            }
+        )
         val result = engine.execute(spec(path = "/big"))
         assertFalse(result.success)
         assertTrue(result.errorMessage!!.contains("exceeds maximum size"))
