@@ -72,7 +72,7 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                     HubScreenRoute.Home -> HomeScreen(
                         context = context
                     )
-                    HubScreenRoute.Scenarios -> ScreenPlaceholder(HubScreenRoute.Scenarios, "Редактор сценариев доступен в основном интерфейсе")
+                    HubScreenRoute.Scenarios -> AIAutomationHubApp(context = context)
                     HubScreenRoute.Templates -> TemplatesScreen(
                         context = context,
                         onCreateFromTemplate = { script ->
