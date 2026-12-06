@@ -223,13 +223,30 @@ class StepExecutor(
     private fun executeBrowserWait(step: ScriptStep.BrowserWait): StepResult {
         val session = session() ?: return StepResult(false, "BROWSER_UNSUPPORTED: no session")
         val timeout = step.timeoutMs.coerceIn(1_000, 60_000)
-        val js = if (step.selector.isNullOrBlank()) BrowserJs.jsDocumentReady()
-        else BrowserJs.jsWaitSelector(resolveStrict(step.selector), timeout)
-        val result = session.eval(js, timeout + 5_000)
-        return if (result == "timeout") {
-            StepResult(false, "BrowserWait timed out after ${timeout}ms (selector=${step.selector ?: "load"})")
-        } else {
-            StepResult(true, logMessage = "BrowserWait ok (${step.selector ?: "load"})")
+        val selector = step.selector?.let { resolveStrict(it) }?.takeIf { it.isNotBlank() }
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout.toLong())
+
+        // evaluateJavascript does not await a JavaScript Promise. Poll with
+        // short, independent evaluations instead of returning a Promise from
+        // jsWaitSelector (which WebView would report as null immediately).
+        while (true) {
+            val result = if (selector == null) {
+                session.eval(BrowserJs.jsDocumentReady(), 5_000)
+            } else {
+                session.eval(BrowserJs.jsExists(selector), 5_000)
+            }
+            if (result == "true") {
+                return StepResult(true, logMessage = "BrowserWait ok (${selector ?: \"load\"})")
+            }
+            if (System.nanoTime() >= deadline) {
+                return StepResult(false, "BrowserWait timed out after ${timeout}ms (selector=${selector ?: \"load\"})")
+            }
+            try {
+                Thread.sleep(100)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return StepResult(false, "BrowserWait interrupted")
+            }
         }
     }
 
