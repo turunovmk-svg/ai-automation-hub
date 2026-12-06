@@ -1,5 +1,17 @@
 package com.minis.aiautomationhub.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+
+import androidx.compose.runtime.setValue
+
+import androidx.compose.material.icons.filled.*
+
+import androidx.compose.ui.text.font.FontWeight
+
+import androidx.compose.ui.graphics.vector.ImageVector
+
+import androidx.compose.foundation.layout.*
+
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -64,7 +76,7 @@ fun TemplatesScreen(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
         ) {
             items(
-                items = BuiltinTemplates.all(),
+                items = BuiltinTemplates.all,
                 key = { template -> template.id }
             ) { template ->
                 TemplateCard(
