@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -123,8 +124,9 @@ private fun RowScope.NavigationItem(
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = null,
-            tint = if (selected) colors.primary else colors.onSurfaceVariant
+            contentDescription = label,
+            tint = if (selected) colors.primary else colors.onSurfaceVariant,
+            modifier = Modifier.size(22.dp)
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
@@ -132,7 +134,9 @@ private fun RowScope.NavigationItem(
             style = typography.caption.copy(
                 color = if (selected) colors.primary else colors.onSurfaceVariant
             ),
-            fontSize = 10.sp
+            fontSize = 9.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
