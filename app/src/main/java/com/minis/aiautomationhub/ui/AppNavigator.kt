@@ -151,11 +151,7 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                         context = context,
                         onBack = { selectedRoute = HubScreenRoute.Settings }
                     )
-                    HubScreenRoute.Account -> AccountScreen(
-                        onLoginClick = {},
-                        onSyncClick = {},
-                        context = context
-                    )
+                    HubScreenRoute.Account -> AccountScreen(context = context)
                 }
             }
         }
