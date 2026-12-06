@@ -9,6 +9,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import org.json.JSONArray
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -64,6 +65,43 @@ class AccountClient(context: Context) {
         return AccountUser(user.optString("id"), user.optString("email"), user.optString("createdAt"))
     }
 
+    /** Push timestamped script definitions. The caller never sends credentials or execution history. */
+    fun pushSyncRecords(baseUrl: String, records: List<SyncPayload>): SyncPushResult {
+        val array = JSONArray()
+        records.take(500).forEach { record ->
+            array.put(JSONObject()
+                .put("scenarioId", record.scenarioId)
+                .put("name", record.name)
+                .put("payload", record.payload)
+                .put("version", record.version.coerceAtLeast(1))
+                .put("updatedAt", java.time.Instant.ofEpochMilli(record.updatedAtMillis).toString())
+                .put("deleted", false))
+        }
+        val response = request(baseUrl, "/sync/push", JSONObject().put("records", array), tokenFor(baseUrl))
+        return SyncPushResult(
+            accepted = response.optJSONArray("accepted").toStringList(),
+            rejected = response.optJSONArray("rejected").toStringList()
+        )
+    }
+
+    fun pullSyncRecords(baseUrl: String): List<RemoteSyncRecord> {
+        val response = request(baseUrl, "/sync/pull", null, tokenFor(baseUrl))
+        val array = response.optJSONArray("records") ?: return emptyList()
+        return buildList {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                add(RemoteSyncRecord(
+                    scenarioId = item.optString("scenarioId"),
+                    name = item.optString("name"),
+                    payload = item.optString("payload"),
+                    version = item.optInt("version", 1),
+                    updatedAt = item.optString("updatedAt"),
+                    deleted = item.optBoolean("deleted", false)
+                ))
+            }
+        }
+    }
+
     fun logout(baseUrl: String) {
         val token = tokenFor(baseUrl)
         try {
@@ -109,6 +147,11 @@ class AccountClient(context: Context) {
             }
             return parsed.optJSONObject("data") ?: throw AccountApiException("Сервер вернул ответ без данных.")
         }
+    }
+
+    private fun JSONArray?.toStringList(): List<String> {
+        if (this == null) return emptyList()
+        return buildList { for (i in 0 until length()) add(optString(i)) }
     }
 
     private fun saveSession(session: AccountSession, baseUrl: String) {
@@ -187,3 +230,23 @@ class AccountClient(context: Context) {
 }
 
 class AccountApiException(message: String) : Exception(message)
+
+/** Local-only sync payload; never include API keys, schedules or execution logs. */
+data class SyncPayload(
+    val scenarioId: String,
+    val name: String,
+    val payload: String,
+    val version: Int,
+    val updatedAtMillis: Long
+)
+
+data class RemoteSyncRecord(
+    val scenarioId: String,
+    val name: String,
+    val payload: String,
+    val version: Int,
+    val updatedAt: String,
+    val deleted: Boolean
+)
+
+data class SyncPushResult(val accepted: List<String>, val rejected: List<String>)
