@@ -4,7 +4,6 @@ import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.MediaType.Companion.toMediaType
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.InetAddress
@@ -85,10 +84,13 @@ class HttpEngine(
                 val contentTypeHeader = request.headers.entries.firstOrNull {
                     it.key.equals("Content-Type", ignoreCase = true)
                 }?.value ?: "application/json"
-                val contentType = contentTypeHeader.toMediaTypeOrNullSafe()
-                    ?: "application/json".toMediaType()
-                val body = request.body?.toRequestBody(contentType)
-                    ?: if (method in METHODS_REQUIRING_BODY) ByteArray(0).toRequestBody(contentType) else null
+                // OkHttp's BridgeInterceptor replaces Content-Type with the
+                // RequestBody's media type. Use a body with no declared media type
+                // so the explicit contract header above remains byte-for-byte intact.
+                val body = request.body?.toRequestBody(null as okhttp3.MediaType?)
+                    ?: if (method in METHODS_REQUIRING_BODY) {
+                        ByteArray(0).toRequestBody(null as okhttp3.MediaType?)
+                    } else null
                 val builtRequest = builder.method(method, body)
                     .header("Content-Type", contentTypeHeader)
                     .build()
