@@ -58,6 +58,8 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
         }
     }
     var selectedRoute by remember { mutableStateOf(HubScreenRoute.Home) }
+    var createRequestId by remember { mutableStateOf(0) }
+    var pendingScriptId by remember { mutableStateOf<String?>(null) }
 
     HubTheme(
         themeMode = themeMode,
@@ -69,7 +71,13 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
             bottomBar = {
                 BottomNavigationBar(
                     selectedRoute = selectedRoute,
-                    onRouteSelected = { selectedRoute = it }
+                    onRouteSelected = {
+                        if (it != HubScreenRoute.Scenarios) {
+                            createRequestId = 0
+                            pendingScriptId = null
+                        }
+                        selectedRoute = it
+                    }
                 )
             }
         ) { innerPadding ->
@@ -81,8 +89,16 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                 when (selectedRoute) {
                     HubScreenRoute.Home -> HomeScreen(
                         context = context,
-                        onCreateScript = { selectedRoute = HubScreenRoute.Scenarios },
-                        onScriptClick = { selectedRoute = HubScreenRoute.Scenarios },
+                        onCreateScript = {
+                            pendingScriptId = null
+                            createRequestId += 1
+                            selectedRoute = HubScreenRoute.Scenarios
+                        },
+                        onScriptClick = { script ->
+                            createRequestId = 0
+                            pendingScriptId = script.id
+                            selectedRoute = HubScreenRoute.Scenarios
+                        },
                         onTemplateClick = { selectedRoute = HubScreenRoute.Templates },
                         onHistoryClick = { selectedRoute = HubScreenRoute.History }
                     )
@@ -93,7 +109,7 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                         androidx.compose.foundation.layout.Box(
                             modifier = Modifier.fillMaxSize().weight(1f)
                         ) {
-                            AIAutomationHubApp(context = context)
+                            AIAutomationHubApp(context = context, startCreateSignal = createRequestId, initialScriptId = pendingScriptId)
                         }
                     }
                     HubScreenRoute.Templates -> TemplatesScreen(
