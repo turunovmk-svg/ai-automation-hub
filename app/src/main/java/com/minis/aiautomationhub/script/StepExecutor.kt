@@ -239,10 +239,10 @@ class StepExecutor(
                 session.eval(BrowserJs.jsExists(selector), 5_000)
             }
             if (result == "true") {
-                return StepResult(true, logMessage = "BrowserWait ok (${selector ?: \"load\"})")
+                return StepResult(true, logMessage = "BrowserWait ok ($target)")
             }
             if (System.nanoTime() >= deadline) {
-                return StepResult(false, "BrowserWait timed out after ${timeout}ms (selector=${selector ?: \"load\"})")
+                return StepResult(false, "BrowserWait timed out after ${timeout}ms (selector=$target)")
             }
             try {
                 Thread.sleep(100)
