@@ -1,0 +1,57 @@
+stages:
+  - verify
+  - build
+
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "ci/gitlab-free-apk-build"'
+    - when: never
+
+android-quality-gate:
+  stage: verify
+  image: ubuntu:24.04
+  timeout: 60m
+  variables:
+    DEBIAN_FRONTEND: noninteractive
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+    ANDROID_SDK_ROOT: "$CI_PROJECT_DIR/.android-sdk"
+    ANDROID_HOME: "$CI_PROJECT_DIR/.android-sdk"
+  cache:
+    key: "android-gradle-v1"
+    paths:
+      - .gradle/caches/
+      - .gradle/wrapper/
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends openjdk-17-jdk wget unzip curl ca-certificates git build-essential python3
+    - java -version
+    - mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
+    - wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/android-tools.zip
+    - unzip -q /tmp/android-tools.zip -d "$ANDROID_SDK_ROOT/cmdline-tools/"
+    - mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+    - yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+    - "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;35.0.0" "ndk;29.0.13113456" "cmake;3.31.6"
+    - mkdir -p "$CI_PROJECT_DIR/.llama.cpp"
+    - wget -q https://github.com/ggml-org/llama.cpp/archive/refs/tags/v1.0.0.tar.gz -O /tmp/llama-source.tar.gz
+    - tar -xzf /tmp/llama-source.tar.gz -C "$CI_PROJECT_DIR/.llama.cpp" --strip-components=1
+    - test -f "$CI_PROJECT_DIR/.llama.cpp/common/common.cpp"
+    - export LLAMA_CPP_DIR="$CI_PROJECT_DIR/.llama.cpp"
+  script:
+    - chmod +x ./gradlew
+    - ./gradlew --no-daemon -Dorg.gradle.filewatching.enabled=false -Dorg.gradle.daemon=false :app:compileDebugKotlin :app:compileDebugUnitTestKotlin :app:compileDebugAndroidTestKotlin
+    - ./gradlew --no-daemon -Dorg.gradle.filewatching.enabled=false -Dorg.gradle.daemon=false :app:testDebugUnitTest
+    - ./gradlew --no-daemon -Dorg.gradle.filewatching.enabled=false -Dorg.gradle.daemon=false :app:lintDebug
+    - ./gradlew assembleDebug --no-daemon -Dorg.gradle.filewatching.enabled=false -Dorg.gradle.daemon=false
+    - test -f app/build/outputs/apk/debug/app-debug.apk
+    - unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'lib/arm64-v8a/libllama-diagnostic[.]so$'
+    - sha256sum app/build/outputs/apk/debug/app-debug.apk | tee build-info.txt
+    - echo "commit=$CI_COMMIT_SHA" >> build-info.txt
+    - echo "pipeline=$CI_PIPELINE_URL" >> build-info.txt
+    - echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> build-info.txt
+  artifacts:
+    name: "ai-automation-hub-debug-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - app/build/outputs/apk/debug/app-debug.apk
+      - build-info.txt
+    expire_in: 7 days
+    when: on_success
