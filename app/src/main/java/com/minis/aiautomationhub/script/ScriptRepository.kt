@@ -58,6 +58,8 @@ private const val COLUMN_HISTORY_ERROR_MESSAGE = "error_message"
 private const val COLUMN_HISTORY_EXECUTION_LOG = "execution_log"
 
 private const val MAX_HISTORY_RECORDS = 1000
+private const val MAX_EXECUTION_LOG_LINES = 100
+private const val MAX_EXECUTION_LOG_LINE_CHARS = 500
 
 /**
  * Локальное хранилище сценариев и истории выполнений.
@@ -277,7 +279,14 @@ class ScriptRepository internal constructor(
                 values.put(COLUMN_HISTORY_STATUS, record.status.name)
                 values.put(COLUMN_HISTORY_STEPS_COMPLETED, record.stepsCompleted)
                 values.put(COLUMN_HISTORY_ERROR_MESSAGE, record.errorMessage)
-                values.put(COLUMN_HISTORY_EXECUTION_LOG, JSONArray(record.executionLog).toString())
+                val boundedLog = record.executionLog
+                    .takeLast(MAX_EXECUTION_LOG_LINES)
+                    .map { line -> line.take(MAX_EXECUTION_LOG_LINE_CHARS) }
+                    .toMutableList()
+                if (record.executionLog.size > MAX_EXECUTION_LOG_LINES) {
+                    boundedLog.add(0, "Лог сокращён: показаны последние $MAX_EXECUTION_LOG_LINES строк.")
+                }
+                values.put(COLUMN_HISTORY_EXECUTION_LOG, JSONArray(boundedLog).toString())
 
                 // SQLiteDatabase.insert() returns -1 on constraint/insert failure without throwing.
                 // Do not report a successful history write unless the row was actually inserted.
