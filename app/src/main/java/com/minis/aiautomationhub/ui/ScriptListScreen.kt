@@ -785,7 +785,8 @@ fun AIAutomationHubApp(
                             finishedAt = finishedAt,
                             status = result.status,
                             stepsCompleted = (result.completedStepIndex + 1).coerceAtLeast(0),
-                            errorMessage = result.errorMessage
+                            errorMessage = result.errorMessage,
+                            executionLog = result.executionLog
                         )
                     )
                     val (hist, lines) = loadExecutionHistory(repository, script.id)
@@ -805,7 +806,8 @@ fun AIAutomationHubApp(
                             finishedAt = finishedAt,
                             status = ScriptStatus.CANCELLED,
                             stepsCompleted = 0,
-                            errorMessage = "Выполнение отменено"
+                            errorMessage = "Выполнение отменено",
+                            executionLog = listOf("Выполнение отменено")
                         )
                     )
                     val (hist, lines) = loadExecutionHistory(repository, script.id)
@@ -831,7 +833,8 @@ fun AIAutomationHubApp(
                             finishedAt = finishedAt,
                             status = ScriptStatus.FAILED,
                             stepsCompleted = 0,
-                            errorMessage = e.message
+                            errorMessage = e.message,
+                            executionLog = listOf("Ошибка выполнения: ${e.message ?: "неизвестная ошибка"}")
                         )
                     )
                     val (hist, lines) = loadExecutionHistory(repository, script.id)
@@ -939,7 +942,8 @@ fun AIAutomationHubApp(
                             finishedAt = finishedAt,
                             status = ScriptStatus.CANCELLED,
                             stepsCompleted = 0,
-                            errorMessage = "Продолжение выполнения отменено"
+                            errorMessage = "Продолжение выполнения отменено",
+                            executionLog = listOf("Продолжение выполнения отменено")
                         )
                     )
                     val (hist, lines) = loadExecutionHistory(repository, script.id)
@@ -963,7 +967,8 @@ fun AIAutomationHubApp(
                             finishedAt = finishedAt,
                             status = ScriptStatus.FAILED,
                             stepsCompleted = 0,
-                            errorMessage = e.message
+                            errorMessage = e.message,
+                            executionLog = listOf("Ошибка продолжения: ${e.message ?: "неизвестная ошибка"}")
                         )
                     )
                     val (hist, lines) = loadExecutionHistory(repository, script.id)
