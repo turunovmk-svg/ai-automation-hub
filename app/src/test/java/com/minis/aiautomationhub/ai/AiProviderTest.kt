@@ -5,6 +5,7 @@ import com.minis.aiautomationhub.script.InMemorySecretStore
 import com.minis.aiautomationhub.script.MockHttpServer
 import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.script.ScriptStep
+import com.minis.aiautomationhub.script.UrlGuard
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
