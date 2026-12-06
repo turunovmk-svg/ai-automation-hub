@@ -880,7 +880,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         requireConfiguredRunner: true,
       })
     }
-    const browserSessionMatch = path.match(/^\/browser\/sessions\/([^/]+)$/)
+    const browserSessionMatch = path.match(/^\/browser\/sessions\/([^/]+)(?:\/(?:open|eval))?$/)
     if (browserSessionMatch && (method === 'POST' || method === 'DELETE')) {
       return handleBrowserSessionItem(request, browserSessionMatch[1], {
         accountStorage: storages.accountStorage,
