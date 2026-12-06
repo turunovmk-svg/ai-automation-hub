@@ -158,7 +158,7 @@ private fun PreferenceRow(
     title: String,
     subtitle: String,
     icon: ImageVector,
-    trailing: @Composable () -> Unit = {},
+    trailing: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     onClick: (() -> Unit)? = null
 ) {
     val colors = hubColors()
