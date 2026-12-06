@@ -1,5 +1,7 @@
 package com.minis.aiautomationhub.script
 
+import java.util.concurrent.TimeUnit
+
 /**
  * Исполнение отдельных шагов сценария.
  * Все шаги с внешними побочными эффектами делегируются [host];
@@ -224,6 +226,7 @@ class StepExecutor(
         val session = session() ?: return StepResult(false, "BROWSER_UNSUPPORTED: no session")
         val timeout = step.timeoutMs.coerceIn(1_000, 60_000)
         val selector = step.selector?.let { resolveStrict(it) }?.takeIf { it.isNotBlank() }
+        val target = selector ?: "load"
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout.toLong())
 
         // evaluateJavascript does not await a JavaScript Promise. Poll with
