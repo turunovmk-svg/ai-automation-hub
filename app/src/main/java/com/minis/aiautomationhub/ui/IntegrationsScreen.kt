@@ -102,6 +102,7 @@ fun IntegrationsScreen(context: Context) {
     val scope = rememberCoroutineScope()
     var refreshKey by remember { mutableStateOf(0) }
     var editingId by remember { mutableStateOf<String?>(null) }
+    var disconnectId by remember { mutableStateOf<String?>(null) }
     var endpoint by remember { mutableStateOf("") }
     var secret by remember { mutableStateOf("") }
     var dialogError by remember { mutableStateOf<String?>(null) }
@@ -243,11 +244,9 @@ fun IntegrationsScreen(context: Context) {
                                             Text("Проверить")
                                         }
                                     }
-                                    TextButton(onClick = {
-                                        store.clear(item.id)
-                                        statuses.remove(item.id)
-                                        refreshKey++
-                                    }) { Text("Отключить", color = colors.error) }
+                                    TextButton(onClick = { disconnectId = item.id }) {
+                                        Text("Отключить", color = colors.error)
+                                    }
                                 }
                             } else {
                                 TextButton(onClick = {
@@ -346,6 +345,31 @@ fun IntegrationsScreen(context: Context) {
             title = { Text("Информация") },
             text = { Text(it) },
             confirmButton = { TextButton(onClick = { notice = null }) { Text("Понятно") } }
+        )
+    }
+
+    disconnectId?.let { id ->
+        val definition = integrationDefinitions.first { it.id == id }
+        AlertDialog(
+            onDismissRequest = { disconnectId = null },
+            title = { Text("Отключить ${definition.name}?") },
+            text = {
+                Text("Зашифрованные учётные данные будут удалены с этого устройства. Это не удаляет бота или ключ у самого провайдера.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        store.clear(id)
+                        statuses.remove(id)
+                        refreshKey++
+                        disconnectId = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError)
+                ) { Text("Удалить данные") }
+            },
+            dismissButton = {
+                TextButton(onClick = { disconnectId = null }) { Text("Отмена") }
+            }
         )
     }
 }
