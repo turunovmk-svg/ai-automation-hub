@@ -148,7 +148,7 @@ const server = http.createServer(async (req, res) => {
         // Executes only in the isolated page context, never in the Node.js process.
         return (0, eval)(source);
       }, js);
-      const text = typeof result === "string' ? result : JSON.stringify(result);
+      const text = typeof result === 'string' ? result : JSON.stringify(result);
       return send(res, 200, { result: text == null ? null : String(text).slice(0, 32000) });
     }
     return send(res, 405, { error: "Method not allowed" });
