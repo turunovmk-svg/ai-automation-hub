@@ -1382,7 +1382,43 @@ fun AIAutomationHubApp(
             Spacer(modifier = Modifier.height(8.dp))
             BasicText(text = "ID: ${script.id}", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(text = "Количество шагов: ${script.steps.size}", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
-            Spacer(modifier = Modifier.height(24.dp))
+            val backgroundStateText = when (backgroundWorkState?.state) {
+                WorkInfo.State.ENQUEUED -> "Фоновый запуск в очереди"
+                WorkInfo.State.RUNNING -> "Сценарий выполняется в фоне"
+                WorkInfo.State.BLOCKED -> "Фоновый запуск ожидает выполнения"
+                WorkInfo.State.SUCCEEDED -> "Последний фоновый запуск завершён"
+                WorkInfo.State.FAILED -> "Последний фоновый запуск завершился ошибкой"
+                WorkInfo.State.CANCELLED -> "Фоновый запуск отменён"
+                else -> null
+            }
+            val visibleStatus = when {
+                isRunning -> "Сценарий выполняется на устройстве"
+                backgroundStateText != null -> backgroundStateText
+                currentStatus == ScriptStatus.QUEUED -> "Фоновый запуск поставлен в очередь"
+                currentStatus == ScriptStatus.COMPLETED -> "Последний запуск завершён успешно"
+                currentStatus == ScriptStatus.FAILED -> "Последний запуск завершился ошибкой"
+                currentStatus == ScriptStatus.CANCELLED -> "Последний запуск отменён"
+                currentStatus == ScriptStatus.WAITING_CONFIRMATION -> "Ожидает подтверждения"
+                else -> "Готов к запуску"
+            }
+            val visibleStatusColor = when {
+                isRunning || backgroundWorkState?.state == WorkInfo.State.RUNNING -> LocalHubColors.current.activeStatus
+                currentStatus == ScriptStatus.FAILED || backgroundWorkState?.state == WorkInfo.State.FAILED -> LocalHubColors.current.error
+                currentStatus == ScriptStatus.COMPLETED || backgroundWorkState?.state == WorkInfo.State.SUCCEEDED -> LocalHubColors.current.completedStatus
+                else -> LocalHubColors.current.primary
+            }
+            androidx.compose.material.Surface(
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                color = visibleStatusColor.copy(alpha = 0.10f),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                BasicText(
+                    text = visibleStatus,
+                    style = TextStyle(fontSize = 14.sp, color = visibleStatusColor, fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
             BasicText(text = "JSON сценария:", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
             Column(
                 modifier = Modifier
@@ -1463,8 +1499,8 @@ fun AIAutomationHubApp(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(modifier = Modifier.fillMaxWidth(), onClick = onEdit) {
-                    Text(text = "Редактировать сценарий")
+                Button(modifier = Modifier.fillMaxWidth(), onClick = onEdit, enabled = !isRunning) {
+                    Text(text = if (isRunning) "Редактирование во время запуска недоступно" else "Редактировать сценарий")
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
