@@ -63,8 +63,19 @@ class ScriptRunnerWorker internal constructor(
             return failure(REASON_MISSING_OWNER_ID)
         }
 
-        // Валидируем scénario и неподдерживаемые шаги ДО подтверждения владения,
-        // чтобы не удерживать блокировку без необходимости.
+        // Respect the user-facing background execution setting. The UI may already
+        // have acquired a lease before enqueue, so release only this request's lease
+        // when the setting was disabled while the work was waiting in the queue.
+        val settings = applicationContext.getSharedPreferences(
+            "ai_automation_hub_settings",
+            Context.MODE_PRIVATE
+        )
+        if (!settings.getBoolean("background_runs", true)) {
+            scriptRepository.releaseScriptLock(scriptId, ownerId)
+            return failure(REASON_BACKGROUND_RUNS_DISABLED)
+        }
+
+        // Validate the script and unsupported steps before confirming ownership.
         val script = scriptRepository.getScript(scriptId)
         if (script == null) {
             // UI may have acquired the lease before enqueue. If the script was
@@ -192,6 +203,7 @@ class ScriptRunnerWorker internal constructor(
 
         const val REASON_MISSING_SCRIPT_ID = "MISSING_SCRIPT_ID"
         const val REASON_MISSING_OWNER_ID = "MISSING_OWNER_ID"
+        const val REASON_BACKGROUND_RUNS_DISABLED = "BACKGROUND_RUNS_DISABLED"
         const val REASON_SCRIPT_NOT_FOUND = "SCRIPT_NOT_FOUND"
         const val REASON_UNSUPPORTED_STEP = "UNSUPPORTED_STEP"
         const val REASON_SCRIPT_ALREADY_RUNNING = "SCRIPT_ALREADY_RUNNING"
