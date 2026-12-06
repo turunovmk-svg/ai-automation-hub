@@ -788,10 +788,8 @@ fun AIAutomationHubApp(
                     repository.releaseScriptLock(script.id, foregroundOwnerId)
                 }
                 withContext(Dispatchers.Main) {
-                    if (activeEngine === runEngine) {
-                        activeEngine = null
-                        runJob = null
-                    }
+                    if (activeEngine === runEngine) activeEngine = null
+                    if (!isRunning) runJob = null
                 }
             }
         }
@@ -944,7 +942,15 @@ fun AIAutomationHubApp(
         onSave: (ScriptDefinition) -> Boolean,
         onCancel: () -> Unit,
     ) {
-        var jsonText by remember { mutableStateOf(initialScript?.let { ScriptJsonParser.serialize(it) } ?: "") }
+        var jsonText by remember {
+            mutableStateOf(
+                initialScript?.let { ScriptJsonParser.serialize(it) }
+                    ?: ScriptJsonParser.serialize(
+                        ScriptDefinition(id = "draft", name = "Новый сценарий", version = 1, steps = emptyList())
+                    )
+            )
+        }
+        var showJsonEditor by rememberSaveable { mutableStateOf(false) }
         var graphMode by remember { mutableStateOf(false) }
         var layoutMap by remember { mutableStateOf(initialScript?.layout ?: emptyMap()) }
         var nameText by remember { mutableStateOf(initialScript?.name ?: "") }
@@ -952,23 +958,54 @@ fun AIAutomationHubApp(
         // Сохраняем оригинальный id для редактирования существующего сценария
         val originalId = initialScript?.id
 
-        Column(modifier = Modifier.fillMaxSize().background(AppBackground)) {
-            BasicText(text = if (initialScript == null) "Редактор сценария" else "Редактирование сценария", style = TextStyle(fontSize = 24.sp, color = OnSurface))
+        Column(
+            modifier = Modifier.fillMaxSize()
+                .background(AppBackground)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            BasicText(
+                text = if (initialScript == null) "Новая автоматизация" else "Редактирование сценария",
+                style = TextStyle(fontSize = 24.sp, color = OnSurface, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            )
             Spacer(modifier = Modifier.height(8.dp))
-            BasicText(text = "Название:", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
+            BasicText(text = "Название", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
             BasicTextField(
                 value = nameText,
                 onValueChange = { nameText = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
+                    .background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+                textStyle = TextStyle(fontSize = 16.sp, color = OnSurface)
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            BasicText(text = "JSON сценария:", style = TextStyle(fontSize = 14.sp, color = OnSurfaceVariant))
-            BasicTextField(
-                value = jsonText,
-                onValueChange = { jsonText = it },
-                modifier = Modifier.fillMaxWidth().height(300.dp),
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                BasicText(
+                    text = "Редактор шагов",
+                    style = TextStyle(fontSize = 16.sp, color = OnSurface, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                    modifier = Modifier.weight(1f)
+                )
+                Button(onClick = { showJsonEditor = !showJsonEditor }) {
+                    Text(if (showJsonEditor) "Скрыть JSON" else "JSON")
+                }
+            }
+            if (showJsonEditor) {
+                BasicText(
+                    text = "Дополнительный режим: исходный JSON сценария",
+                    style = TextStyle(fontSize = 13.sp, color = OnSurfaceVariant)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                BasicTextField(
+                    value = jsonText,
+                    onValueChange = { jsonText = it },
+                    modifier = Modifier.fillMaxWidth()
+                        .height(220.dp)
+                        .background(LocalHubColors.current.codeBackground, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    textStyle = TextStyle(fontSize = 13.sp, color = OnSurface)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
 
             // ---- Визуальный список шагов верхнего уровня ----
             // Источник правды — jsonText; визуальные правки пересериализуются в JSON.
@@ -1024,7 +1061,10 @@ fun AIAutomationHubApp(
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth()) {
                 Button(onClick = {
-                    jsonText = initialScript?.let { ScriptJsonParser.serialize(it) } ?: ""
+                    jsonText = initialScript?.let { ScriptJsonParser.serialize(it) }
+                        ?: ScriptJsonParser.serialize(
+                            ScriptDefinition(id = "draft", name = "Новый сценарий", version = 1, steps = emptyList())
+                        )
                     nameText = initialScript?.name ?: ""
                     validationError = null
                     onCancel()
