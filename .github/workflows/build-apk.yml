@@ -2,7 +2,7 @@ name: Build Debug APK and Test Backend
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/product-completion-100', 'fix/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
