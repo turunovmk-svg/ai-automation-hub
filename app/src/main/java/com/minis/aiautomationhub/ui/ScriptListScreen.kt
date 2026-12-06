@@ -477,7 +477,7 @@ fun AIAutomationHubApp(
                         model = requestModel,
                         apiKeySecretName = requestSecretName,
                         secretStore = secretStore
-                    ).generate(aiDescription, existingIds)
+                    ).generate(requestDescription, existingIds)
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
