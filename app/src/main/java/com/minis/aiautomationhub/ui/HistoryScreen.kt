@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.*
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -247,78 +249,126 @@ private fun HistoryItem(
 ) {
     val colors = hubColors()
     val typography = hubTypography()
+    var expanded by rememberSaveable(record.id) { mutableStateOf(false) }
     val statusColor = when (record.status) {
         ScriptStatus.COMPLETED -> colors.completedStatus
         ScriptStatus.FAILED -> colors.error
         ScriptStatus.RUNNING -> colors.activeStatus
+        ScriptStatus.QUEUED, ScriptStatus.WAITING_CONFIRMATION -> colors.primary
         else -> colors.idleStatus
     }
 
-    ListItem(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() },
-        leadingContent = {
-            Icon(
-                imageVector = when (record.status) {
-                    ScriptStatus.COMPLETED -> Icons.Default.CheckCircle
-                    ScriptStatus.FAILED -> Icons.Default.Error
-                    else -> Icons.Default.PlayCircleOutline
-                },
-                contentDescription = null,
-                tint = statusColor,
-                modifier = androidx.compose.ui.Modifier.size(24.dp)
-            )
-        },
-        headlineContent = {
-            Text(
-                text = scriptName,
-                style = typography.bodyMedium,
-                color = colors.onSurface,
-                maxLines = 1
-            )
-        },
-        supportingContent = {
-            androidx.compose.foundation.layout.Column(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(record.startedAt))} · ${((record.finishedAt - record.startedAt).coerceAtLeast(0L))} мс",
-                    style = typography.bodySmall,
-                    color = colors.onSurfaceVariant
-                )
-                Text(
-                    text = when (record.status) {
-                        ScriptStatus.COMPLETED -> "Успешно"
-                        ScriptStatus.FAILED -> "Ошибка выполнения"
-                        ScriptStatus.RUNNING -> "Выполняется"
-                        else -> "Неизвестный статус"
-                    },
-                    style = typography.bodySmall.copy(
-                        color = statusColor,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                    )
-                )
-            }
-        },
-        trailingContent = {
-            IconButton(
-                onClick = { onDelete() }
-            ) {
+    androidx.compose.foundation.layout.Column(modifier = Modifier.fillMaxWidth()) {
+        ListItem(
+            modifier = Modifier.fillMaxWidth().clickable { onClick() },
+            leadingContent = {
                 Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Удалить запись",
-                    tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+                    imageVector = when (record.status) {
+                        ScriptStatus.COMPLETED -> Icons.Default.CheckCircle
+                        ScriptStatus.FAILED -> Icons.Default.Error
+                        else -> Icons.Default.PlayCircleOutline
+                    },
+                    contentDescription = null,
+                    tint = statusColor,
+                    modifier = Modifier.size(24.dp)
                 )
-            }
-        },
-        colors = androidx.compose.material3.ListItemDefaults.colors(
-            containerColor = colors.surface,
-            headlineColor = colors.onSurface,
-            supportingColor = colors.onSurfaceVariant,
-            leadingIconColor = colors.primary,
-            trailingIconColor = colors.onSurfaceVariant
+            },
+            headlineContent = {
+                Text(
+                    text = scriptName,
+                    style = typography.bodyMedium,
+                    color = colors.onSurface,
+                    maxLines = 1
+                )
+            },
+            supportingContent = {
+                androidx.compose.foundation.layout.Column(modifier = Modifier.fillMaxWidth()) {
+                    val durationMs = (record.finishedAt - record.startedAt).coerceAtLeast(0L)
+                    val durationText = if (durationMs < 1000L) "$durationMs мс" else "%.1f с".format(durationMs / 1000.0)
+                    Text(
+                        text = "${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(record.startedAt))} · $durationText",
+                        style = typography.bodySmall,
+                        color = colors.onSurfaceVariant
+                    )
+                    Text(
+                        text = when (record.status) {
+                            ScriptStatus.COMPLETED -> "Успешно"
+                            ScriptStatus.FAILED -> "Ошибка выполнения"
+                            ScriptStatus.RUNNING -> "Выполняется"
+                            ScriptStatus.QUEUED -> "В очереди"
+                            ScriptStatus.CANCELLED -> "Отменено"
+                            ScriptStatus.WAITING_CONFIRMATION -> "Ожидает подтверждения"
+                        },
+                        style = typography.bodySmall.copy(
+                            color = statusColor,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                        )
+                    )
+                }
+            },
+            trailingContent = {
+                androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { expanded = !expanded }) {
+                        Icon(
+                            imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = if (expanded) "Скрыть лог" else "Показать лог",
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(onClick = onDelete) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Удалить запись",
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            },
+            colors = androidx.compose.material3.ListItemDefaults.colors(
+                containerColor = colors.surface,
+                headlineColor = colors.onSurface,
+                supportingColor = colors.onSurfaceVariant,
+                leadingIconColor = colors.primary,
+                trailingIconColor = colors.onSurfaceVariant
+            )
         )
-    )
+        if (expanded) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                color = colors.surfaceVariant,
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(max = 240.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(12.dp)
+                ) {
+                    if (record.executionLog.isEmpty()) {
+                        Text(
+                            text = "Подробный лог для этого запуска не сохранён.",
+                            style = typography.bodySmall,
+                            color = colors.onSurfaceVariant
+                        )
+                    } else {
+                        record.executionLog.forEachIndexed { index, line ->
+                            Text(
+                                text = "${index + 1}. $line",
+                                style = typography.bodySmall,
+                                color = colors.onSurfaceVariant
+                            )
+                        }
+                    }
+                    record.errorMessage?.takeIf { it.isNotBlank() }?.let { message ->
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(text = "Ошибка: $message", style = typography.bodySmall, color = colors.error)
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** Пустое состояние для истории. */
