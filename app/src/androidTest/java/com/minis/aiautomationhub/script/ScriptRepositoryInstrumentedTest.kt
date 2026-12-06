@@ -101,6 +101,10 @@ class ScriptRepositoryInstrumentedTest {
             )
         )
         assertTrue(saved)
+        // Saving an edited version must update the row in place, not REPLACE it and
+        // cascade-delete the execution history linked to the same script ID.
+        assertTrue(repository.saveScript(sampleScript().copy(name = "Renamed", version = 2)))
+        assertEquals("Renamed", repository.getScript("script-1")?.name)
         val history = repository.getExecutionHistory("script-1")
         assertEquals(1, history.size)
         assertEquals(ScriptStatus.COMPLETED, history[0].status)
