@@ -428,6 +428,10 @@ fun AIAutomationHubApp(
 
     /** Настройки и состояние AI-генерации (настройки хранятся в SharedPreferences). */
     val aiPrefs = remember { context.getSharedPreferences("ai_settings", Context.MODE_PRIVATE) }
+    var aiProviderMode by remember { mutableStateOf(aiPrefs.getString("providerMode", "http") ?: "http") }
+    val localModelPrefs = remember { context.getSharedPreferences("llama_diagnostic_settings", Context.MODE_PRIVATE) }
+    val localModelPath = localModelPrefs.getString("model_path", null)
+    val localModelReady = localModelPath?.let { java.io.File(it).isFile && java.io.File(it).canRead() } == true
     var showAiDialog by remember { mutableStateOf(false) }
     var aiDescription by remember { mutableStateOf("") }
     var aiEndpoint by remember { mutableStateOf(aiPrefs.getString("endpoint", "https://api.openai.com/v1") ?: "") }
@@ -449,14 +453,20 @@ fun AIAutomationHubApp(
             .putString("model", aiModel.trim())
             .putString("secretName", aiSecretName.trim())
             .apply()
+        aiPrefs.edit().putString("providerMode", aiProviderMode).apply()
         coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            val provider = com.minis.aiautomationhub.ai.HttpAiProvider(
-                baseUrl = aiEndpoint.trim(),
-                model = aiModel.trim(),
-                apiKeySecretName = aiSecretName.trim(),
-                secretStore = secretStore
-            )
-            val result = provider.generate(aiDescription, scripts.map { it.id }.toSet())
+            val existingIds = scripts.map { it.id }.toSet()
+            val result = if (aiProviderMode == "local") {
+                com.minis.aiautomationhub.ai.LocalLlamaWorkflowProvider(context)
+                    .generate(aiDescription, existingIds)
+            } else {
+                com.minis.aiautomationhub.ai.HttpAiProvider(
+                    baseUrl = aiEndpoint.trim(),
+                    model = aiModel.trim(),
+                    apiKeySecretName = aiSecretName.trim(),
+                    secretStore = secretStore
+                ).generate(aiDescription, existingIds)
+            }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 aiBusy = false
                 when (result) {
@@ -2116,6 +2126,8 @@ fun AIAutomationHubApp(
             endpoint = aiEndpoint,
             model = aiModel,
             secretName = aiSecretName,
+            providerMode = aiProviderMode,
+            localModelReady = localModelReady,
             consent = aiConsent,
             busy = aiBusy,
             error = aiError,
@@ -2123,6 +2135,10 @@ fun AIAutomationHubApp(
             onEndpointChange = { aiEndpoint = it },
             onModelChange = { aiModel = it },
             onSecretNameChange = { aiSecretName = it },
+            onProviderModeChange = {
+                aiProviderMode = it
+                aiPrefs.edit().putString("providerMode", it).apply()
+            },
             onConsentChange = { aiConsent = it },
             onGenerate = { generateWithAi() },
             onCancel = { showAiDialog = false },
