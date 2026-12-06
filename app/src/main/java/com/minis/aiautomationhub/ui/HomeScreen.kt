@@ -86,20 +86,18 @@ fun HomeScreen(
         scheduledCount = snapshot.third
     }
     var activeBackgroundCount by remember { mutableStateOf(0) }
-    LaunchedEffect(scripts) {
+    LaunchedEffect(Unit) {
         activeBackgroundCount = withContext(Dispatchers.IO) {
-            scripts.sumOf { script ->
-                runCatching {
-                    WorkManager.getInstance(context)
-                        .getWorkInfosForUniqueWork(uniqueWorkName(script.id))
-                        .get()
-                        .count { info ->
-                            info.state == WorkInfo.State.ENQUEUED ||
-                                info.state == WorkInfo.State.RUNNING ||
-                                info.state == WorkInfo.State.BLOCKED
-                        }
-                }.getOrDefault(0)
-            }
+            runCatching {
+                WorkManager.getInstance(context)
+                    .getWorkInfosByTag(BACKGROUND_WORK_TAG)
+                    .get()
+                    .count { info ->
+                        info.state == WorkInfo.State.ENQUEUED ||
+                            info.state == WorkInfo.State.RUNNING ||
+                            info.state == WorkInfo.State.BLOCKED
+                    }
+            }.getOrDefault(0)
         }
     }
     val errorCount = executionHistory.count { it.status == ScriptStatus.FAILED }
