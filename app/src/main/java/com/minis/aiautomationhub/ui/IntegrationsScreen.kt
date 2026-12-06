@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.minis.aiautomationhub.integration.XOAuthClient
 import com.minis.aiautomationhub.integration.IntegrationCredentials
 import com.minis.aiautomationhub.integration.IntegrationSecretStore
 import com.minis.aiautomationhub.script.HttpEngine
