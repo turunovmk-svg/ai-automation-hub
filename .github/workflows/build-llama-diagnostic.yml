@@ -1,4 +1,4 @@
-name: Build Llama Diagnostic Debug APK
+name: Build Integrated AI Automation Hub APK
 
 on:
   push:
@@ -60,19 +60,19 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build Llama Diagnostic Debug APK
+      - name: Build Integrated AI Automation Hub APK
         env:
           ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
           LLAMA_CPP_DIR: ${{ env.LLAMA_CPP_DIR }}
         run: |
-          ./gradlew :llama-diagnostic:assembleDebug --no-daemon \
+          ./gradlew :app:assembleDebug --no-daemon \
             -Dorg.gradle.filewatching.enabled=false \
             -Dorg.gradle.daemon=false \
             -Pllama.cpp.dir=${LLAMA_CPP_DIR}
 
       - name: Verify APK exists and check ABI
         run: |
-          APK_PATH="llama-diagnostic/build/outputs/apk/debug/llama-diagnostic-debug.apk"
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
           if [ ! -f "$APK_PATH" ]; then
             echo "ERROR: APK not found at $APK_PATH"
             exit 1
@@ -80,7 +80,7 @@ jobs:
           echo "APK found: $APK_PATH"
           echo "APK size: $(du -h "$APK_PATH" | cut -f1)"
           if ! unzip -l "$APK_PATH" | grep -q "lib/arm64-v8a/libllama-diagnostic.so"; then
-            echo "ERROR: libllama-diagnostic.so for arm64-v8a not found in APK"
+            echo "ERROR: embedded libllama-diagnostic.so for arm64-v8a not found in the single-app APK"
             unzip -l "$APK_PATH"
             exit 1
           fi
@@ -88,8 +88,8 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: llama-diagnostic-debug-apk
-          path: llama-diagnostic/build/outputs/apk/debug/llama-diagnostic-debug.apk
+          name: ai-automation-hub-integrated-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
 
       - name: Save build logs on failure
@@ -97,4 +97,4 @@ jobs:
         run: |
           echo "Build failed. Collecting logs..."
           find . -name "*.log" -type f 2>/dev/null | head -20 || true
-          cat llama-diagnostic/build/reports/*.html 2>/dev/null | head -100 || true
+          cat app/build/reports/*.html 2>/dev/null | head -100 || true
