@@ -101,7 +101,7 @@ fun BottomNavigationBar(
 }
 
 @Composable
-private fun NavigationItem(
+private fun RowScope.NavigationItem(
     route: HubScreenRoute,
     selected: Boolean,
     onClick: () -> Unit,
