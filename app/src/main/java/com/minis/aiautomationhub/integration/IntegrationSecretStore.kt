@@ -32,7 +32,10 @@ class IntegrationSecretStore(context: Context) {
         require(credentials.secret.isNotBlank()) { "Секрет не может быть пустым." }
         secrets.put(endpointName(id), credentials.endpoint)
         secrets.put(secretName(id), credentials.secret)
-        if (id == "ai_provider") aiPrefs.edit().putString("endpoint", credentials.endpoint).apply()
+        if (id == "ai_provider") aiPrefs.edit()
+            .putString("endpoint", credentials.endpoint)
+            .putString("secretName", "aiApiKey")
+            .apply()
     }
 
     fun clear(id: String) {
