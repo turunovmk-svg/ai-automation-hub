@@ -9,12 +9,13 @@ import android.database.sqlite.SQLiteException
 import android.util.Log
 
 internal const val DATABASE_NAME = "ai_automation_hub.db"
-internal const val DATABASE_VERSION = 6
+internal const val DATABASE_VERSION = 7
 
 internal const val TABLE_SCRIPTS = "scripts"
 internal const val TABLE_EXECUTION_HISTORY = "execution_history"
 internal const val TABLE_SCRIPT_SCHEDULES = "script_schedules"
 internal const val TABLE_SCRIPT_LOCKS = "script_locks"
+internal const val TABLE_SCRIPT_SYNC_TOMBSTONES = "script_sync_tombstones"
 internal const val TABLE_EVENT_TRIGGERS = "script_event_triggers"
 internal const val TABLE_PENDING_CONFIRMATIONS = "pending_confirmations"
 internal const val TABLE_EXECUTION_CHECKPOINTS = "execution_checkpoints"
@@ -107,6 +108,7 @@ class ScriptRepository internal constructor(
                 values.put(COLUMN_SCRIPT_CREATED_AT, createdAtMillis)
 
                 db.insertWithOnConflict(TABLE_SCRIPTS, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+                db.delete(TABLE_SCRIPT_SYNC_TOMBSTONES, "script_id = ?", arrayOf(script.id))
                 db.setTransactionSuccessful()
                 true
             } finally {
@@ -137,8 +139,24 @@ class ScriptRepository internal constructor(
                 result.add(ScriptSyncRecord(id, name, version, json, updatedAt))
             }
         }
+        val tombstones = db.query(
+            TABLE_SCRIPT_SYNC_TOMBSTONES,
+            arrayOf("script_id", "updated_at"),
+            null, null, null, null, "updated_at ASC"
+        )
+        tombstones.use {
+            while (it.moveToNext()) {
+                val id = it.getString(it.getColumnIndexOrThrow("script_id"))
+                val updatedAt = it.getLong(it.getColumnIndexOrThrow("updated_at"))
+                result.add(ScriptSyncRecord(id, id, 1, "", updatedAt, deleted = true))
+            }
+        }
         return result
     }
+
+    /** Применяет удаление из сервера и сохраняет tombstone, чтобы оно распространилось на другие устройства. */
+    fun deleteSyncedScript(scriptId: String, updatedAtMillis: Long): Boolean =
+        deleteScriptAt(scriptId, updatedAtMillis.coerceAtLeast(0L))
 
     /**
      * Получает сценарий по id. null — если не найден или JSON повреждён.
@@ -208,15 +226,20 @@ class ScriptRepository internal constructor(
     /**
      * Удаляет сценарий по id вместе с историей.
      */
-    fun deleteScript(scriptId: String): Boolean {
+    fun deleteScript(scriptId: String): Boolean = deleteScriptAt(scriptId, System.currentTimeMillis())
+
+    private fun deleteScriptAt(scriptId: String, tombstoneAtMillis: Long): Boolean {
         val db = openHelper.writableDatabase
         return try {
             db.beginTransaction()
             try {
+                val tombstone = ContentValues().apply {
+                    put("script_id", scriptId)
+                    put("updated_at", tombstoneAtMillis)
+                }
+                db.insertWithOnConflict(TABLE_SCRIPT_SYNC_TOMBSTONES, null, tombstone, SQLiteDatabase.CONFLICT_REPLACE)
                 db.delete(TABLE_EXECUTION_HISTORY, "$COLUMN_HISTORY_SCRIPT_ID = ?", arrayOf(scriptId))
-                // Расписания удаляем вручную (FK не включены по умолчанию в Android SQLite)
                 db.delete(TABLE_SCRIPT_SCHEDULES, "$COLUMN_SCHEDULE_SCRIPT_ID = ?", arrayOf(scriptId))
-                // Освобождаем блокировку, если сценарий удаляется во время выполнения
                 db.delete(TABLE_SCRIPT_LOCKS, "$COLUMN_LOCK_SCRIPT_ID = ?", arrayOf(scriptId))
                 val rows = db.delete(TABLE_SCRIPTS, "$COLUMN_SCRIPT_ID = ?", arrayOf(scriptId))
                 db.setTransactionSuccessful()
@@ -835,6 +858,7 @@ internal class ScriptDatabaseHelper(
         createEventTriggersTable(db)
         createPendingConfirmationsTable(db)
         createExecutionCheckpointsTable(db)
+        createSyncTombstonesTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -863,6 +887,9 @@ internal class ScriptDatabaseHelper(
             } catch (e: SQLiteException) {
                 // колонка уже есть (dev-базы) — ок
             }
+        }
+        if (oldVersion < 7) {
+            createSyncTombstonesTable(db)
         }
     }
 
@@ -927,6 +954,15 @@ internal class ScriptDatabaseHelper(
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_pending_conf_status ON $TABLE_PENDING_CONFIRMATIONS(status)")
     }
 
+    private fun createSyncTombstonesTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS $TABLE_SCRIPT_SYNC_TOMBSTONES (
+                script_id TEXT PRIMARY KEY,
+                updated_at INTEGER NOT NULL
+            )
+        """.trimIndent())
+    }
+
     private fun createExecutionCheckpointsTable(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE IF NOT EXISTS $TABLE_EXECUTION_CHECKPOINTS (
@@ -949,5 +985,6 @@ data class ScriptSyncRecord(
     val name: String,
     val version: Int,
     val payload: String,
-    val updatedAtMillis: Long
+    val updatedAtMillis: Long,
+    val deleted: Boolean = false
 )
