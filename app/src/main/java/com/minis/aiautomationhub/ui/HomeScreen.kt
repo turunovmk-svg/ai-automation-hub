@@ -34,9 +34,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,7 +70,23 @@ fun HomeScreen(
     val executionHistory = remember(scripts) {
         scripts.flatMap { script -> repository.getExecutionHistory(script.id) }
     }
-    val activeCount = executionHistory.count { it.status == ScriptStatus.RUNNING }
+    var activeBackgroundCount by remember { mutableStateOf(0) }
+    LaunchedEffect(scripts) {
+        activeBackgroundCount = withContext(Dispatchers.IO) {
+            scripts.sumOf { script ->
+                runCatching {
+                    WorkManager.getInstance(context)
+                        .getWorkInfosForUniqueWork(uniqueWorkName(script.id))
+                        .get()
+                        .count { info ->
+                            info.state == WorkInfo.State.ENQUEUED ||
+                                info.state == WorkInfo.State.RUNNING ||
+                                info.state == WorkInfo.State.BLOCKED
+                        }
+                }.getOrDefault(0)
+            }
+        }
+    }
     val scheduledCount = com.minis.aiautomationhub.script.ScriptSchedulerRepository
         .getInstance(context).listSchedules().count { it.enabled }
     val errorCount = executionHistory.count { it.status == ScriptStatus.FAILED }
@@ -144,7 +165,7 @@ fun HomeScreen(
             Text("Обзор системы", style = typography.titleLarge,
                 color = colors.onSurface, fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f))
-            Text("В РЕАЛЬНОМ ВРЕМЕНИ", color = colors.onSurfaceVariant,
+            Text("ЛОКАЛЬНАЯ СВОДКА", color = colors.onSurfaceVariant,
                 fontSize = 9.sp, letterSpacing = 0.5.sp)
         }
         Spacer(Modifier.height(12.dp))
@@ -171,12 +192,12 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Выполняются сейчас", color = colors.onSurface,
+                    Text("Фоновые задачи", color = colors.onSurface,
                         style = typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("Активные запуски сценариев", color = colors.onSurfaceVariant,
+                    Text("В очереди или выполняются", color = colors.onSurfaceVariant,
                         style = typography.bodySmall)
                 }
-                Text(activeCount.toString(), color = colors.primary, fontSize = 24.sp,
+                Text(activeBackgroundCount.toString(), color = colors.primary, fontSize = 24.sp,
                     fontWeight = FontWeight.Bold)
             }
         }
