@@ -104,13 +104,61 @@ class HttpEngineIntegrationTest {
 
     @Test
     fun `redirect target is re-checked by address checker`() {
-        // Checker блокирует имя localhost: редирект на него должен быть отклонён.
-        val engine = HttpEngine(addressChecker = { host, _ ->
-            if (host == "localhost") "Access to local host 'localhost' is blocked" else null
-        })
+        val resolvedHosts = mutableListOf<String>()
+        val engine = HttpEngine(
+            addressChecker = { host, _ ->
+                if (host == "localhost") "Access to local host 'localhost' is blocked" else null
+            },
+            dnsResolver = { host ->
+                resolvedHosts += host
+                fakeDns(host)
+            },
+            syntaxChecker = { url ->
+                val uri = java.net.URI(url)
+                if (uri.host == "127.0.0.1" || uri.host == "localhost") {
+                    UrlGuard.UrlCheck(true, null, uri.scheme, uri.host, if (uri.port > 0) uri.port else 80)
+                } else UrlGuard.checkSyntax(url)
+            }
+        )
         val result = engine.execute(spec(path = "/redirect-localhost"))
         assertFalse(result.success)
         assertTrue(result.errorMessage!!.contains("blocked"))
+        assertEquals(listOf("127.0.0.1", "localhost"), resolvedHosts)
+    }
+
+    @Test
+    fun `connects using only the already checked DNS addresses`() {
+        var resolutionCount = 0
+        val engine = HttpEngine(
+            addressChecker = { _, addresses ->
+                if (addresses.map { it.hostAddress } != listOf("127.0.0.1")) {
+                    "Unexpected address set"
+                } else null
+            },
+            dnsResolver = {
+                resolutionCount++
+                fakeDns(it)
+            },
+            syntaxChecker = { url ->
+                val uri = java.net.URI(url)
+                if (uri.host == "pinned.test") {
+                    UrlGuard.UrlCheck(true, null, uri.scheme, uri.host, if (uri.port > 0) uri.port else 80)
+                } else UrlGuard.checkSyntax(url)
+            }
+        )
+        val result = engine.execute(
+            HttpRequestSpec(
+                method = "GET",
+                url = "http://pinned.test:${mock.port}/get",
+                headers = emptyMap(),
+                body = null,
+                timeoutMs = 5000
+            )
+        )
+        assertTrue(result.errorMessage ?: "", result.success)
+        assertEquals(200, result.statusCode)
+        assertEquals("hello-get", result.body)
+        assertEquals("DNS must be resolved once for this request", 1, resolutionCount)
     }
 
     @Test
