@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.*
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -259,7 +260,7 @@ private fun IntegrationItem(
             }
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
             ) {
                 // Статус
                 Text(
@@ -285,19 +286,11 @@ private fun IntegrationItem(
                     if (integration.status == IntegrationStatus.Connected) {
                         TextButton(
                             onClick = { onTestConnection(integration) },
-                            colors = androidx.compose.material3.TextButtonDefaults.textButtonColors(
-                                containerColor = Color.Unspecified,
-                                contentColor = colors.primary
-                            )
                         ) {
                             Text(text = "Проверить")
                         }
                         TextButton(
                             onClick = { onDisconnect(integration) },
-                            colors = androidx.compose.material3.TextButtonDefaults.textButtonColors(
-                                containerColor = Color.Unspecified,
-                                contentColor = colors.error
-                            )
                         ) {
                             Text(text = "Отключить")
                         }
