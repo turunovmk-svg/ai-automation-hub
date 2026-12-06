@@ -147,7 +147,7 @@ fun TemplatesScreen(
             confirmButton = {
                 Material3TextButton(onClick = {
                     try {
-                        val values = TemplateRenderer.validateParameters(template, parameterValues.toMap())
+                        val values = TemplateRenderer.validateParameters(template, parameterValues.toMap().filterValues { it.isNotBlank() })
                         val script = TemplateRenderer.render(
                             template = template,
                             params = values,
