@@ -86,7 +86,7 @@ class AccountClient(context: Context) {
         }
         val builder = Request.Builder().url(normalized + path).header("Accept", "application/json")
         if (token != null) builder.header("Authorization", "Bearer $token")
-        if (body != null) builder.post(body.toString().toRequestBody(jsonMediaType)) else builder.get()
+        if (body != null) builder.post(body.toString().toRequestBody(jsonMediaType))\n        else if (path == "/auth/logout") builder.post(ByteArray(0).toRequestBody(jsonMediaType))\n        else builder.get()
         val response = try { http.newCall(builder.build()).execute() } catch (_: Exception) {
             throw AccountApiException("Не удалось связаться с сервером. Проверьте адрес и подключение.")
         }
