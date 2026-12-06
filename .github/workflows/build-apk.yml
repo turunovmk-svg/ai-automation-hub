@@ -1,8 +1,10 @@
 name: Build Debug APK and Test Backend
 
 on:
+  # PRs already validate fix/** branches. Avoid launching a duplicate run on every
+  # push to a branch that also has an open PR; keep push CI for long-lived branches.
   push:
-    branches: [main, 'feature/product-completion-100', 'fix/**']
+    branches: [main, 'feature/product-completion-100']
   pull_request:
     branches: [main]
   workflow_dispatch:
