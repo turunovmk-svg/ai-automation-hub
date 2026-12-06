@@ -101,3 +101,29 @@ sealed class ScriptStep {
         val body: List<ScriptStep>
     ) : ScriptStep()
 }
+
+
+/**
+ * Возвращает первый шаг, который нельзя безопасно выполнять в фоне.
+ *
+ * Подтверждения пока запрещены в фоновых сценариях: сохранённый чекпоинт
+ * хранит только индекс верхнеуровневого шага, поэтому возобновление ветки/цикла
+ * может повторить уже выполненные действия. LaunchApp также требует foreground.
+ * Обход рекурсивный, чтобы вложенный шаг не обходил проверку Worker/UI.
+ */
+fun findUnsupportedBackgroundStep(steps: List<ScriptStep>): ScriptStep? {
+    for (step in steps) {
+        when (step) {
+            is ScriptStep.UserConfirmation,
+            is ScriptStep.LaunchApp -> return step
+            is ScriptStep.Condition -> {
+                findUnsupportedBackgroundStep(step.onTrue)?.let { return it }
+                findUnsupportedBackgroundStep(step.onFalse)?.let { return it }
+            }
+            is ScriptStep.Loop -> findUnsupportedBackgroundStep(step.body)?.let { return it }
+            is ScriptStep.ForEach -> findUnsupportedBackgroundStep(step.body)?.let { return it }
+            else -> Unit
+        }
+    }
+    return null
+}
