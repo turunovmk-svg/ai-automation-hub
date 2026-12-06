@@ -133,5 +133,3 @@ private fun RowScope.NavigationItem(
     }
 }
 
-private fun TextStyle.caption: TextStyle =
-    TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Normal)
