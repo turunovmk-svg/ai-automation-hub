@@ -162,7 +162,10 @@ fun AccountScreen(
                                 color = colors.onSurfaceVariant
                             )
                         }
-                        Button(onClick = onLoginClick) {
+                        Button(onClick = {
+                            onLoginClick()
+                            syncError = "Авторизация пока не подключена к backend. Настройте адрес сервера перед входом."
+                        }) {
                             Text(text = "Войти")
                         }
                     }
@@ -183,7 +186,7 @@ fun AccountScreen(
             items(
                 items = listOf(
                     SyncItem("Последняя синхронизация", lastSync ?: "Никогда", Icons.Default.CloudSync),
-                    SyncItem("Статус", if (syncError != null) "Ошибка" else "Успешно", if (syncError != null) Icons.Default.Error else Icons.Default.Info)
+                    SyncItem("Статус", if (syncError != null) "Не выполнено" else "Не выполнялась", if (syncError != null) Icons.Default.Error else Icons.Default.CloudSync)
                 ),
                 key = { it.title }
             ) { item ->
@@ -216,26 +219,19 @@ fun AccountScreen(
         ) {
             Button(
                 onClick = {
-                    isSyncing = true
-                    // Имитация синхронизации (в продакшене — вызов backend API)
-                    // В реальном приложении здесь был бы вызов /sync/push и /sync/pull
+                    onSyncClick()
+                    isSyncing = false
+                    syncError = "Синхронизация не выполнена: подключение к backend API ещё не настроено."
                 }
             ) {
-                if (isSyncing) {
-                    androidx.compose.foundation.layout.Box(
-                        modifier = Modifier.size(20.dp)
-                    ) {
-                    }
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
                 Text(text = "Синхронизировать сейчас")
             }
-            TextButton(onClick = {}) {
+            TextButton(onClick = { syncError = "Сведения о сервере и синхронизации пока не настроены." }) {
                 Text(text = "Подробнее")
             }
         }
@@ -257,7 +253,7 @@ fun AccountScreen(
                 )
                 Text(
                     text = "Сценарии хранятся локально на устройстве. При включённой синхронизации " +
-                        "они передаются на зашифрованный сервер и доступны на других устройствах. " +
+                        "передача на сервер станет доступна после настройки backend API и авторизации. " +
                         "Секреты (API-ключи) никогда не передаются в открытом виде.",
                     style = typography.bodySmall,
                     color = colors.onSurfaceVariant,
