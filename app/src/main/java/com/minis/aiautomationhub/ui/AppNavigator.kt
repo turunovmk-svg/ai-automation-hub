@@ -111,7 +111,8 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                             selectedRoute = HubScreenRoute.Scenarios
                         },
                         onTemplateClick = { selectedRoute = HubScreenRoute.Templates },
-                        onHistoryClick = { selectedRoute = HubScreenRoute.History }
+                        onHistoryClick = { selectedRoute = HubScreenRoute.History },
+                        onBrowserClick = { selectedRoute = HubScreenRoute.Browser }
                     )
                     HubScreenRoute.Scenarios -> Column(modifier = Modifier.fillMaxSize()) {
                         TextButton(onClick = {
@@ -144,6 +145,10 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                         }
                     )
                     HubScreenRoute.Integrations -> IntegrationsScreen(context = context)
+                    HubScreenRoute.Browser -> BrowserScreen(
+                        context = activity,
+                        onBack = { selectedRoute = HubScreenRoute.Home }
+                    )
                     HubScreenRoute.Settings -> SettingsScreen(
                         context = context,
                         onLocalAiClick = { selectedRoute = HubScreenRoute.LocalAi },

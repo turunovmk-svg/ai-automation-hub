@@ -53,6 +53,7 @@ enum class HubScreenRoute(
     Templates("Шаблоны", Icons.Default.AutoAwesome),
     History("История", Icons.Default.History),
     Integrations("Интеграции", Icons.Default.Link),
+    Browser("Браузер", Icons.Default.Language),
     Settings("Настройки", Icons.Default.Settings),
     LocalAi("Локальный ИИ", Icons.Default.AutoAwesome),
     Account("Аккаунт", Icons.Default.Person)

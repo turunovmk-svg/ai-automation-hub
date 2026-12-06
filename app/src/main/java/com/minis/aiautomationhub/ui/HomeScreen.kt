@@ -67,6 +67,7 @@ fun HomeScreen(
     onScriptClick: (ScriptDefinition) -> Unit = {},
     onTemplateClick: () -> Unit = {},
     onHistoryClick: () -> Unit = {},
+    onBrowserClick: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -235,6 +236,13 @@ fun HomeScreen(
                 Modifier.weight(1f), onTemplateClick)
             ShortcutCard("История", "Запуски и ошибки", Icons.Default.History, colors.tertiary,
                 Modifier.weight(1f), onHistoryClick)
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            ShortcutCard("Браузер", "Сайты и авторизация", Icons.Default.Language, colors.secondary,
+                Modifier.weight(1f), onBrowserClick)
+            ShortcutCard("Сценарии", "Редактор автоматизаций", Icons.Default.PlayArrow, colors.primary,
+                Modifier.weight(1f), onCreateScript)
         }
 
         Spacer(Modifier.height(26.dp))
