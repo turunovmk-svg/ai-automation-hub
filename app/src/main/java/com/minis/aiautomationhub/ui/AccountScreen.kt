@@ -70,12 +70,7 @@ fun AccountScreen(
 
     // --- Состояние аккаунта с сохранением в SharedPreferences ---
     val prefs = context.getSharedPreferences("ai_automation_hub_account", android.content.Context.MODE_PRIVATE)
-    val isLoggedIn by rememberSaveable(
-        saver = listSaver(
-            save = { listOf(it) },
-            restore = { list -> list.firstOrNull() ?: false }
-        )
-    ) { mutableStateOf(prefs.getBoolean("isLoggedIn", false)) }
+    var isLoggedIn by remember { mutableStateOf(prefs.getBoolean("isLoggedIn", false)) }
     val userEmail by remember { mutableStateOf(prefs.getString("userEmail", null)) }
     var isSyncing by remember { mutableStateOf(false) }
     var syncError by remember { mutableStateOf<String?>(null) }
@@ -136,6 +131,7 @@ fun AccountScreen(
                         Button(onClick = {
                             // Выход — очистка состояния
                             prefs.edit().putBoolean("isLoggedIn", false).putString("userEmail", null).apply()
+                            isLoggedIn = false
                         }) {
                             Text(text = "Выйти")
                         }
@@ -208,7 +204,7 @@ fun AccountScreen(
                 )
                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = syncError,
+                    text = syncError.orEmpty(),
                     style = typography.bodySmall.copy(color = colors.error)
                 )
             }
