@@ -530,6 +530,13 @@ fun AIAutomationHubApp(context: Context) {
     }
 
     fun runScriptInBackground(scriptId: String) {
+        val settings = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+        if (!settings.getBoolean("background_runs", true)) {
+            isRunning = false
+            currentStatus = ScriptStatus.FAILED
+            executionLog = listOf("Фоновые запуски отключены в Настройках.")
+            return
+        }
         val script = repository.getScript(scriptId)
         if (script == null) {
             isRunning = false
