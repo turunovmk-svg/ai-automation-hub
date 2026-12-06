@@ -68,6 +68,8 @@ object WorkflowGraphOps {
 
     /** Удалить узел по id. Возвращает новый список (без узла) или null, если id корневой и список станет пустым — тогда возвращает null (нельзя удалить последний). */
     fun removeNode(steps: List<ScriptStep>, id: String): List<ScriptStep>? {
+        // A workflow must always retain at least one root step.
+        if (!id.contains('.') && steps.size <= 1) return null
         return updateAt(steps, id) { list, index -> list.toMutableList().apply { removeAt(index) } }
     }
 
@@ -100,6 +102,10 @@ object WorkflowGraphOps {
         id: String,
         op: (list: List<ScriptStep>, index: Int) -> List<ScriptStep>
     ): List<ScriptStep>? {
+        // Validate the complete path before constructing a modified tree. Previously,
+        // an invalid branch could return a copied but unchanged root list, making the
+        // editor believe that an operation succeeded.
+        if (findNode(steps, id) == null) return null
         val path = parseId(id)
         if (path.isEmpty()) return null
         val last = path.last()

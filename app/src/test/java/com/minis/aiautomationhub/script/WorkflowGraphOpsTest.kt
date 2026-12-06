@@ -70,6 +70,21 @@ class WorkflowGraphOpsTest {
     }
 
     @Test
+    fun `invalid nested path never returns a false successful edit`() {
+        val steps = sample()
+        assertNull(WorkflowGraphOps.removeNode(steps, "1.unknown.0"))
+        assertNull(WorkflowGraphOps.duplicateNode(steps, "1.unknown.0"))
+        assertNull(WorkflowGraphOps.moveNode(steps, "1.unknown.0", 1))
+        assertNull(WorkflowGraphOps.replaceNode(steps, "1.unknown.0", ScriptStep.Delay(10)))
+        assertEquals(steps, sample())
+    }
+
+    @Test
+    fun `cannot remove the final root step`() {
+        assertNull(WorkflowGraphOps.removeNode(listOf(ScriptStep.Delay(1)), "0"))
+    }
+
+    @Test
     fun `ops produce graph-consistent results`() {
         val steps = sample()
         val after = WorkflowGraphOps.duplicateNode(WorkflowGraphOps.removeNode(steps, "1.f.0")!!, "0")!!
