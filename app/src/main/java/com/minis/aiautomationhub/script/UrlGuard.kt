@@ -75,7 +75,7 @@ object UrlGuard {
         // this check alone is not a complete DNS-rebinding defence.
         val literalHost = lowerHost.removePrefix("[").removeSuffix("]")
         val looksLikeIpLiteral = literalHost.contains(":") ||
-            literalHost.matches(Regex("""[0-9]{1,3}(\\.[0-9]{1,3}){3}"""))
+            literalHost.matches(Regex("""[0-9]{1,3}(\.[0-9]{1,3}){3}"""))
         if (looksLikeIpLiteral) {
             val literalAddress = try {
                 InetAddress.getByName(literalHost)
