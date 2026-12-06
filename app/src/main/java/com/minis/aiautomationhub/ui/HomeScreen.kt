@@ -34,12 +34,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.lifecycle.Observer
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
@@ -86,19 +89,18 @@ fun HomeScreen(
         scheduledCount = snapshot.third
     }
     var activeBackgroundCount by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) {
-        activeBackgroundCount = withContext(Dispatchers.IO) {
-            runCatching {
-                WorkManager.getInstance(context)
-                    .getWorkInfosByTag(BACKGROUND_WORK_TAG)
-                    .get()
-                    .count { info ->
-                        info.state == WorkInfo.State.ENQUEUED ||
-                            info.state == WorkInfo.State.RUNNING ||
-                            info.state == WorkInfo.State.BLOCKED
-                    }
-            }.getOrDefault(0)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(context, lifecycleOwner) {
+        val liveData = WorkManager.getInstance(context).getWorkInfosByTagLiveData(BACKGROUND_WORK_TAG)
+        val observer = Observer<List<WorkInfo>> { infos ->
+            activeBackgroundCount = infos.count { info ->
+                info.state == WorkInfo.State.ENQUEUED ||
+                    info.state == WorkInfo.State.RUNNING ||
+                    info.state == WorkInfo.State.BLOCKED
+            }
         }
+        liveData.observe(lifecycleOwner, observer)
+        onDispose { liveData.removeObserver(observer) }
     }
     val errorCount = executionHistory.count { it.status == ScriptStatus.FAILED }
 
