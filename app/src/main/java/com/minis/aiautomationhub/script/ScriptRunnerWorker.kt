@@ -66,7 +66,12 @@ class ScriptRunnerWorker internal constructor(
         // Валидируем scénario и неподдерживаемые шаги ДО подтверждения владения,
         // чтобы не удерживать блокировку без необходимости.
         val script = scriptRepository.getScript(scriptId)
-            ?: return failure(REASON_SCRIPT_NOT_FOUND)
+        if (script == null) {
+            // UI may have acquired the lease before enqueue. If the script was
+            // deleted before Worker started, release only this request's lease.
+            scriptRepository.releaseScriptLock(scriptId, ownerId)
+            return failure(REASON_SCRIPT_NOT_FOUND)
+        }
 
         val unsupportedStep = script.steps.firstOrNull { step ->
             when (step) {
@@ -77,6 +82,9 @@ class ScriptRunnerWorker internal constructor(
         }
 
         if (unsupportedStep != null) {
+            // These steps require foreground UI. Do not strand the lease acquired
+            // by the enqueueing UI when rejecting this background request.
+            scriptRepository.releaseScriptLock(scriptId, ownerId)
             return failure(REASON_UNSUPPORTED_STEP)
         }
 
