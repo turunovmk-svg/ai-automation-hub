@@ -49,11 +49,11 @@ enum class HubScreenRoute(
 ) {
     Home("Главная", Icons.Default.Home),
     Scenarios("Сценарии", Icons.Default.Add),
-    Templates("Шаблоны", Icons.Default.Info),
+    Templates("Шаблоны", Icons.Default.AutoAwesome),
     History("История", Icons.Default.History),
-    Integrations("Интеграции", Icons.Default.Info),
+    Integrations("Интеграции", Icons.Default.Link),
     Settings("Настройки", Icons.Default.Settings),
-    Account("Аккаунт", Icons.Default.Info)
+    Account("Аккаунт", Icons.Default.Person)
 }
 
 @Composable
@@ -113,6 +113,9 @@ private fun RowScope.NavigationItem(
     Column(
         modifier = Modifier
             .weight(1f)
+            .padding(horizontal = 3.dp, vertical = 4.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(15.dp))
+            .background(if (selected) colors.primary.copy(alpha = 0.13f) else Color.Transparent)
             .clickable { onClick() }
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
