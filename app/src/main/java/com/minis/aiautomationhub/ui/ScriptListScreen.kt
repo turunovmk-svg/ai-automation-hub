@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -531,47 +532,72 @@ fun AIAutomationHubApp(
         refreshPendingConfirmations()
     }
 
-    /** Обработка кнопки BACK на уровне Activity для навигации между экранами. */
-    DisposableEffect(Unit) {
-        val callback = object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                when (screen) {
-                    Screen.List -> {} // Остаёмся на главном экране
-                    Screen.Detail -> screen = Screen.List
-                    Screen.Editor -> {
-                        runJob?.cancel()
-                        activeEngine?.cancel()
-                        screen = Screen.List
-                        showEditor = false
-                        editorScript = null
-                    }
-                    Screen.Schedules -> screen = Screen.List
-                    Screen.Secrets -> screen = Screen.List
+    // Compose BackHandler is lifecycle-aware; the previous code checked the
+    // CompositionLocal object instead of its current owner, so the callback was never registered.
+    BackHandler(enabled = screen != Screen.List) {
+        when (screen) {
+            Screen.List -> Unit
+            Screen.Detail -> {
+                runJob?.cancel()
+                activeEngine?.cancel()
+                screen = Screen.List
+            }
+            Screen.Editor -> {
+                screen = Screen.List
+                showEditor = false
+                editorScript = null
+            }
+            Screen.Schedules -> screen = Screen.List
+            Screen.Secrets -> screen = Screen.List
+        }
+    }
+
+    // Observe the selected scenario's unique WorkManager chain so background status
+    // is reflected in the detail screen instead of remaining permanently null.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(selectedScriptId, screen, lifecycleOwner) {
+        val scriptId = selectedScriptId
+        if (screen != Screen.Detail || scriptId.isNullOrBlank()) {
+            backgroundWorkState = null
+            onDispose { }
+        } else {
+            val workInfoLiveData = workManager.getWorkInfosForUniqueWorkLiveData(uniqueWorkName(scriptId))
+            val observer = androidx.lifecycle.Observer<List<WorkInfo>> { infos ->
+                val active = infos.firstOrNull {
+                    it.state == WorkInfo.State.ENQUEUED ||
+                        it.state == WorkInfo.State.RUNNING ||
+                        it.state == WorkInfo.State.BLOCKED
+                } ?: infos.firstOrNull()
+                if (active == null) {
+                    workInfoStates.remove(scriptId)
+                    backgroundWorkState = null
+                } else {
+                    workInfoStates[scriptId] = active
+                    backgroundWorkState = active
                 }
             }
-        }
-        val lifecycleOwner = LocalLifecycleOwner
-        if (lifecycleOwner is ComponentActivity) {
-            lifecycleOwner.onBackPressedDispatcher.addCallback(callback)
-        }
-        onDispose {
-            callback.remove()
+            workInfoLiveData.observe(lifecycleOwner, observer)
+            onDispose { workInfoLiveData.removeObserver(observer) }
         }
     }
 
     fun runScriptInBackground(scriptId: String) {
         val settings = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
         if (!settings.getBoolean("background_runs", true)) {
-            isRunning = false
-            currentStatus = ScriptStatus.FAILED
-            executionLog = listOf("Фоновые запуски отключены в Настройках.")
+            if (!isRunning) {
+                currentStatus = ScriptStatus.FAILED
+                executionLog = listOf("Фоновые запуски отключены в Настройках.")
+            }
+            Toast.makeText(context, "Фоновые запуски отключены в Настройках.", Toast.LENGTH_SHORT).show()
             return
         }
         val script = repository.getScript(scriptId)
         if (script == null) {
-            isRunning = false
-            currentStatus = ScriptStatus.FAILED
-            executionLog = listOf("Ошибка: сценарий не найден в базе (id=$scriptId)")
+            if (!isRunning) {
+                currentStatus = ScriptStatus.FAILED
+                executionLog = listOf("Ошибка: сценарий не найден в базе (id=$scriptId)")
+            }
+            Toast.makeText(context, "Сценарий не найден в базе.", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -580,9 +606,11 @@ fun AIAutomationHubApp(
         // который Worker сразу отклонит с UNSUPPORTED_STEP.
         val unsupported = firstUnsupportedBackgroundStep(script)
         if (unsupported != null) {
-            isRunning = false
-            currentStatus = ScriptStatus.FAILED
-            executionLog = listOf("Ошибка: фоновый запуск не поддерживает шаг ${unsupported::class.simpleName}")
+            if (!isRunning) {
+                currentStatus = ScriptStatus.FAILED
+                executionLog = listOf("Ошибка: фоновый запуск не поддерживает шаг ${unsupported::class.simpleName}")
+            }
+            Toast.makeText(context, "Фоновый запуск не поддерживает этот тип шага.", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -590,9 +618,11 @@ fun AIAutomationHubApp(
         val now = System.currentTimeMillis()
         val recordedTime = attemptDebounce(scriptId, lastEnqueueTimes, now, DEBOUNCE_MS)
         if (recordedTime == null) {
-            isRunning = false
-            currentStatus = ScriptStatus.FAILED
-            executionLog = listOf("Ошибка: повторный запуск слишком быстро (debounce)")
+            if (!isRunning) {
+                currentStatus = ScriptStatus.FAILED
+                executionLog = listOf("Ошибка: повторный запуск слишком быстро (debounce)")
+            }
+            Toast.makeText(context, "Повторный запуск слишком быстрый. Подождите несколько секунд.", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -613,9 +643,11 @@ fun AIAutomationHubApp(
                     lastEnqueueTimes.remove(scriptId)
                 }
             }
-            isRunning = false
-            currentStatus = ScriptStatus.FAILED
-            executionLog = listOf("Ошибка: сценарий уже выполняется")
+            if (!isRunning) {
+                currentStatus = ScriptStatus.FAILED
+                executionLog = listOf("Ошибка: сценарий уже выполняется")
+            }
+            Toast.makeText(context, "Этот сценарий уже выполняется.", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -628,6 +660,16 @@ fun AIAutomationHubApp(
 
         try {
             workManager.enqueueUniqueWork(uniqueWorkName(scriptId), ExistingWorkPolicy.KEEP, request)
+            if (!isRunning) {
+                selectedScript = script
+                selectedScriptId = script.id
+                val (hist, lines) = loadExecutionHistory(repository, script.id)
+                executionHistory = hist
+                executionLog = listOf("Фоновый запуск поставлен в очередь")
+                currentStatus = ScriptStatus.QUEUED
+                screen = Screen.Detail
+            }
+            Toast.makeText(context, "Фоновый запуск поставлен в очередь", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
             // Enqueue не удался до постановки задачи — освобождаем capturENную блокировку.
             // Worker не стартовал, его finally не выполнится.
@@ -641,9 +683,11 @@ fun AIAutomationHubApp(
                 }
             }
 
-            isRunning = false
-            currentStatus = ScriptStatus.FAILED
-            executionLog = listOf("Ошибка: не удалось поставить задачу в фоновую очередь")
+            if (!isRunning) {
+                currentStatus = ScriptStatus.FAILED
+                executionLog = listOf("Ошибка: не удалось поставить задачу в фоновую очередь")
+            }
+            Toast.makeText(context, "Не удалось поставить сценарий в фоновую очередь", Toast.LENGTH_LONG).show()
             return
         }
     }
