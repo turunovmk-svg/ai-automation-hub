@@ -58,11 +58,13 @@ class HttpEngine(
                 // The resolver is scoped to this request/redirect and returns exactly
                 // the addresses inspected above. OkHttp still uses the URL hostname
                 // for Host and TLS identity verification.
-                val pinnedDns = Dns { requestedHost ->
-                    if (!requestedHost.equals(host, ignoreCase = true)) {
-                        throw UnknownHostException("Unexpected hostname requested")
+                val pinnedDns = object : Dns {
+                    override fun lookup(requestedHost: String): List<InetAddress> {
+                        if (!requestedHost.equals(host, ignoreCase = true)) {
+                            throw UnknownHostException("Unexpected hostname requested")
+                        }
+                        return addresses
                     }
-                    addresses
                 }
                 val client = OkHttpClient.Builder()
                     .dns(pinnedDns)
