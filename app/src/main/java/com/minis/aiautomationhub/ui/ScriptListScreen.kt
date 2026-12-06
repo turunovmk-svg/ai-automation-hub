@@ -236,6 +236,7 @@ fun AIAutomationHubApp(
     var showConfirmation by remember { mutableStateOf(false) }
     var confirmationCallback by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
     var activeEngine by remember { mutableStateOf<ScriptEngine?>(null) }
+    var screenAlive by remember { mutableStateOf(true) }
     val workInfoStates = remember { mutableStateMapOf<String, WorkInfo>() }
 
     // If the scenarios route is removed (for example, by switching bottom tabs),
@@ -243,6 +244,7 @@ fun AIAutomationHubApp(
     // jobs are independent and must continue in the background.
     DisposableEffect(Unit) {
         onDispose {
+            screenAlive = false
             confirmationCallback?.invoke(false)
             confirmationCallback = null
             activeEngine?.cancel()
@@ -787,9 +789,13 @@ fun AIAutomationHubApp(
             confirmationHandler = object : UserConfirmationHandler {
                 override fun requestConfirmation(prompt: String, callback: (Boolean) -> Unit) {
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
-                        confirmationPrompt = prompt
-                        showConfirmation = true
-                        confirmationCallback = callback
+                        if (!screenAlive) {
+                            callback(false)
+                        } else {
+                            confirmationPrompt = prompt
+                            showConfirmation = true
+                            confirmationCallback = callback
+                        }
                     }
                 }
             }
