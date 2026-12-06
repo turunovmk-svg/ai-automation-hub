@@ -480,6 +480,7 @@ fun AIAutomationHubApp(
                         aiPreviewName = result.script.name
                         aiPreviewJson = ScriptJsonParser.serialize(result.script)
                         showAiDialog = false
+                        aiConsent = false
                     }
                     is com.minis.aiautomationhub.ai.AiResult.Error -> {
                         aiError = result.message
@@ -2501,6 +2502,7 @@ fun AIAutomationHubApp(
                         secretStore.put(name, newSecretValue)
                         refreshSecrets()
                         showSecretDialog = false
+                        newSecretName = ""
                         newSecretValue = ""
                         secretError = null
                     } catch (e: Exception) {
@@ -2508,7 +2510,12 @@ fun AIAutomationHubApp(
                     }
                 }
             },
-            onCancel = { showSecretDialog = false },
+            onCancel = {
+                showSecretDialog = false
+                newSecretName = ""
+                newSecretValue = ""
+                secretError = null
+            },
         )
     }
 
@@ -2567,17 +2574,27 @@ fun AIAutomationHubApp(
             consent = aiConsent,
             busy = aiBusy,
             error = aiError,
-            onDescriptionChange = { aiDescription = it },
-            onEndpointChange = { aiEndpoint = it },
+            onDescriptionChange = {
+                aiDescription = it
+                aiConsent = false
+            },
+            onEndpointChange = {
+                aiEndpoint = it
+                aiConsent = false
+            },
             onModelChange = { aiModel = it },
             onSecretNameChange = { aiSecretName = it },
             onProviderModeChange = {
                 aiProviderMode = it
+                aiConsent = false
                 aiPrefs.edit().putString("providerMode", it).apply()
             },
             onConsentChange = { aiConsent = it },
             onGenerate = { generateWithAi() },
-            onCancel = { showAiDialog = false },
+            onCancel = {
+                showAiDialog = false
+                aiConsent = false
+            },
         )
     }
 
