@@ -390,6 +390,7 @@ private suspend fun testIntegration(id: String, credentials: IntegrationCredenti
                         "Accept" to "application/json",
                         "Authorization" to "Bearer ${credentials.secret}"
                     ),
+                    body = null,
                     timeoutMs = 10_000
                 )
             }
@@ -402,6 +403,7 @@ private suspend fun testIntegration(id: String, credentials: IntegrationCredenti
                     method = "GET",
                     url = "https://api.telegram.org/bot${credentials.secret}/getMe",
                     headers = mapOf("Accept" to "application/json"),
+                    body = null,
                     timeoutMs = 10_000
                 )
             }
