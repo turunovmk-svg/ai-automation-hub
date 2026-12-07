@@ -77,7 +77,8 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     var tokensGenerated = 0
     var speedTps = 0.0
     var pssKb = "N/A"
-    var isGenerating = false
+    @Volatile var isGenerating = false
+        private set
     @Volatile var isModelLoaded = false
         private set
     @Volatile var isContextPrepared = false
@@ -85,7 +86,8 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     var generationLog = ""
     @Volatile var chatResponse = ""
     var exportReport = ""
-    var modelCopyActive = false
+    @Volatile var modelCopyActive = false
+        private set
 
     @Volatile var engineState: InferenceEngine.EngineState = InferenceEngine.EngineState.Uninitialized
         private set
@@ -318,6 +320,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
                 appendLog("Load a model and prepare the context before generation")
                 return@bg
             }
+            isGenerating = true
             engineState = InferenceEngine.EngineState.Processing
             try {
                 val sysResult = engine.processSystemPrompt(InferenceEngine.FIXED_SYSTEM_PROMPT)
@@ -353,6 +356,9 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
                 appendLog("Diagnostic complete: ${tokens.size} tokens")
             } catch (e: Exception) {
                 appendLog("Diagnostic error: ${e.message}")
+            } finally {
+                isGenerating = false
+                if (isModelLoaded && !isShuttingDown) engineState = InferenceEngine.EngineState.ModelReady
             }
         }
     }
@@ -374,6 +380,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
         }
         bg {
             chatResponse = ""
+            isGenerating = true
             try {
                 val prepare = engine.prepareContext()
                 if (prepare != 0) {
@@ -409,6 +416,9 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
             } catch (e: Exception) {
                 chatResponse = "Ошибка локального чата: ${e.message ?: e.javaClass.simpleName}"
                 appendLog(chatResponse)
+            } finally {
+                isGenerating = false
+                if (isModelLoaded && !isShuttingDown) engineState = InferenceEngine.EngineState.ModelReady
             }
         }
     }

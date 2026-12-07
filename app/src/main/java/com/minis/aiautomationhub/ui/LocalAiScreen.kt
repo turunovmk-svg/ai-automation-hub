@@ -81,6 +81,8 @@ fun LocalAiScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
             busy = viewModel.isBusy,
             loaded = viewModel.isModelLoaded,
             contextPrepared = viewModel.isContextPrepared,
+            copyingModel = viewModel.modelCopyActive,
+            generating = viewModel.isGenerating,
             metrics = "Загрузка: ${viewModel.loadTimeMs.toLong()} мс · Первый токен: ${viewModel.ttftMs.toLong()} мс · Токены: ${viewModel.tokensGenerated} · Скорость: ${"%.2f".format(viewModel.speedTps)} ток/с · PSS: ${viewModel.pssKb} КБ",
             log = viewModel.generationLog,
             chatResponse = viewModel.chatResponse
@@ -184,9 +186,16 @@ fun LocalAiScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                         Icon(Icons.Default.PlayArrow, contentDescription = null)
                         Text("  Тест генерации")
                     }
-                    OutlinedButton(onClick = { viewModel.cancelGeneration() }, enabled = snapshot.busy, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(
+                        onClick = {
+                            if (snapshot.copyingModel) viewModel.cancelModelLoading()
+                            else viewModel.cancelGeneration()
+                        },
+                        enabled = snapshot.copyingModel || snapshot.generating,
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Icon(Icons.Default.Stop, contentDescription = null)
-                        Text("  Отмена")
+                        Text(if (snapshot.copyingModel) "  Отмена копирования" else "  Отмена генерации")
                     }
                 }
                 OutlinedButton(onClick = { viewModel.unloadModel() }, enabled = !snapshot.busy && snapshot.modelPath.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
@@ -292,6 +301,8 @@ private data class LocalAiSnapshot(
     val busy: Boolean,
     val loaded: Boolean,
     val contextPrepared: Boolean,
+    val copyingModel: Boolean,
+    val generating: Boolean,
     val metrics: String,
     val log: String,
     val chatResponse: String
