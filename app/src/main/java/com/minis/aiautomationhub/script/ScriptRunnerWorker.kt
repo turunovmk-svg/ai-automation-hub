@@ -63,6 +63,16 @@ class ScriptRunnerWorker internal constructor(
             return failure(REASON_MISSING_OWNER_ID)
         }
 
+        // Resolve the script before policy checks so rejected requests can still
+        // leave a visible FAILED history entry when the script exists.
+        val script = scriptRepository.getScript(scriptId)
+        if (script == null) {
+            // UI may have acquired the lease before Worker started. If the script was
+            // deleted before Worker started, release only this request's lease.
+            scriptRepository.releaseScriptLock(scriptId, ownerId)
+            return failure(REASON_SCRIPT_NOT_FOUND)
+        }
+
         // Respect the user-facing background execution setting. The UI may already
         // have acquired a lease before enqueue, so release only this request's lease
         // when the setting was disabled while the work was waiting in the queue.
@@ -72,16 +82,10 @@ class ScriptRunnerWorker internal constructor(
         )
         if (!settings.getBoolean("background_runs", true)) {
             scriptRepository.releaseScriptLock(scriptId, ownerId)
+            if (!recordRejectedRun(script, REASON_BACKGROUND_RUNS_DISABLED)) {
+                return failure(REASON_HISTORY_NOT_PERSISTED)
+            }
             return failure(REASON_BACKGROUND_RUNS_DISABLED)
-        }
-
-        // Validate the script and unsupported steps before confirming ownership.
-        val script = scriptRepository.getScript(scriptId)
-        if (script == null) {
-            // UI may have acquired the lease before enqueue. If the script was
-            // deleted before Worker started, release only this request's lease.
-            scriptRepository.releaseScriptLock(scriptId, ownerId)
-            return failure(REASON_SCRIPT_NOT_FOUND)
         }
 
         // UserConfirmation resume currently replays from a top-level checkpoint.
@@ -89,11 +93,13 @@ class ScriptRunnerWorker internal constructor(
         // consumed (and later confirmations pause again), reject it in background.
         // LaunchApp also requires foreground activity/context.
         val unsupportedStep = findUnsupportedBackgroundStep(script.steps)
-
         if (unsupportedStep != null) {
             // These steps require foreground UI. Do not strand the lease acquired
             // by the enqueueing UI when rejecting this background request.
             scriptRepository.releaseScriptLock(scriptId, ownerId)
+            if (!recordRejectedRun(script, REASON_UNSUPPORTED_STEP)) {
+                return failure(REASON_HISTORY_NOT_PERSISTED)
+            }
             return failure(REASON_UNSUPPORTED_STEP)
         }
 
@@ -191,6 +197,27 @@ class ScriptRunnerWorker internal constructor(
             heartbeat.stop()
             // Освобождаем блокировку только своим ownerId.
             scriptRepository.releaseScriptLock(scriptId, ownerId)
+        }
+    }
+
+    private fun recordRejectedRun(script: ScriptDefinition, reason: String): Boolean {
+        val now = System.currentTimeMillis()
+        return try {
+            scriptRepository.saveExecutionRecord(
+                ScriptRepository.ExecutionRecord(
+                    id = now,
+                    scriptId = script.id,
+                    startedAt = now,
+                    finishedAt = now,
+                    status = ScriptStatus.FAILED,
+                    stepsCompleted = 0,
+                    errorMessage = reason,
+                    executionLog = listOf("Run rejected before execution: $reason")
+                )
+            )
+        } catch (e: Exception) {
+            Log.e("ScriptRunnerWorker", "Failed to persist rejected-run history for scriptId=${script.id}", e)
+            false
         }
     }
 
