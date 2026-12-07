@@ -2995,11 +2995,15 @@ fun createSchedule(
     scriptRepository: ScriptRepository
 ) {
     val id = scheduleRepository.createSchedule(schedule)
-    if (id != null && schedule.enabled) {
+    if (id != null) {
         val saved = scheduleRepository.getSchedule(id)
         if (saved != null) {
+            // Disabled schedules are still persisted and must immediately appear in the UI.
+            schedules.removeAll { it.id == saved.id }
             schedules.add(saved)
-            enqueueScheduleWork(saved, scriptRepository, workManager, minIntervalMs)
+            if (saved.enabled) {
+                enqueueScheduleWork(saved, scriptRepository, workManager, minIntervalMs)
+            }
         }
     }
 }
