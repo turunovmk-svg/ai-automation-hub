@@ -119,7 +119,8 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                         onBrowserClick = { selectedRoute = HubScreenRoute.Browser },
                         onAgentsClick = { selectedRoute = HubScreenRoute.Agents },
                         onLocalAiClick = { selectedRoute = HubScreenRoute.LocalAi },
-                        onWorkspaceClick = { selectedRoute = HubScreenRoute.Workspace }
+                        onWorkspaceClick = { selectedRoute = HubScreenRoute.Workspace },
+                        onIntegrationsClick = { selectedRoute = HubScreenRoute.Integrations }
                     )
                     HubScreenRoute.Scenarios -> Column(modifier = Modifier.fillMaxSize()) {
                         TextButton(onClick = {

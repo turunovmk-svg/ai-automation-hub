@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.ViewQuilt
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Button
@@ -73,6 +74,7 @@ fun HomeScreen(
     onAgentsClick: () -> Unit = {},
     onLocalAiClick: () -> Unit = {},
     onWorkspaceClick: () -> Unit = {},
+    onIntegrationsClick: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -261,8 +263,8 @@ fun HomeScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             ShortcutCard("Рабочее место", "Браузер + ИИ", Icons.Default.ViewQuilt, colors.secondary,
                 Modifier.weight(1f), onWorkspaceClick)
-            ShortcutCard("Твои сценарии", "Все автоматизации", Icons.Default.PlayArrow, colors.primary,
-                Modifier.weight(1f), onCreateScript)
+            ShortcutCard("Интеграции", "API и сервисы", Icons.Default.Link, colors.primary,
+                Modifier.weight(1f), onIntegrationsClick)
         }
 
         Spacer(Modifier.height(26.dp))
