@@ -184,10 +184,6 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
             loadModel()
             return true
         }
-        if (destFile.exists()) {
-            destFile.delete()
-        }
-
         val tempFile = File(destDir, ".model_copy.tmp")
         var cancelled = false
         try {
@@ -218,6 +214,9 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
                 tempFile.delete()
                 appendLog("Rejected model: file does not have the GGUF header")
                 return false
+            }
+            if (destFile.exists() && !destFile.delete()) {
+                throw IOException("Could not replace the existing model file")
             }
             if (!tempFile.renameTo(destFile)) {
                 throw IOException("Failed to rename temporary model file")
