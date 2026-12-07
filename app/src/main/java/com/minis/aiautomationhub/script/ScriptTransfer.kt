@@ -51,7 +51,10 @@ object ScriptTransfer {
         }
         val array = JSONArray()
         for (script in scripts) {
-            array.put(JSONObject(ScriptJsonParser.serialize(script)))
+            val serialized = ScriptJsonParser.serialize(script)
+            // Never create an export that the import path itself would reject.
+            ScriptJsonParser.parse(serialized)
+            array.put(JSONObject(serialized))
         }
         val wrapper = JSONObject()
         wrapper.put("app", APP_ID)
