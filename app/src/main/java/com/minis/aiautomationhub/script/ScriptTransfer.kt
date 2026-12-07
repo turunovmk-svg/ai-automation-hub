@@ -49,6 +49,10 @@ object ScriptTransfer {
         require(scripts.size <= MAX_IMPORTED_SCRIPTS) {
             "Экспорт ограничен $MAX_IMPORTED_SCRIPTS сценариями"
         }
+        val wrapper = JSONObject()
+        wrapper.put("app", APP_ID)
+        wrapper.put("formatVersion", FORMAT_VERSION)
+        wrapper.put("exportedAt", exportedAt)
         val array = JSONArray()
         var totalScriptChars = 0
         for (script in scripts) {
