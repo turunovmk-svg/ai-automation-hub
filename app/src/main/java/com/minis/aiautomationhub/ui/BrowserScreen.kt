@@ -269,7 +269,6 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                     val view = existing ?: WebView(viewContext).apply {
                         if (multiProfileSupported) {
                             val profileName = BrowserSessionStore.profileNameForTab(activeTab.id)
-                            ProfileStore.getInstance().getOrCreateProfile(profileName)
                             WebViewCompat.setProfile(this, profileName)
                         }
                         settings.javaScriptEnabled = true
