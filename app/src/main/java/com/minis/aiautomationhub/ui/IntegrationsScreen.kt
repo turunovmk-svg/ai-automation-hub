@@ -108,6 +108,13 @@ private val integrationDefinitions = listOf(
         configurable = true
     ),
     IntegrationDefinition(
+        id = "github",
+        name = "GitHub",
+        description = "Подключение к GitHub REST API",
+        details = "Проверка токена через /user. Токен хранится в Android Keystore; в HTTP-шаге доступен как {{secret:integration_github_secret}}. Начинайте с минимальных read-only прав.",
+        configurable = true
+    ),
+    IntegrationDefinition(
         id = "http_api",
         name = "HTTP API",
         description = "Веб-запросы из сценариев",
@@ -345,6 +352,7 @@ fun IntegrationsScreen(context: Context) {
                                 "discord" -> "Bot Token из Discord Developer Portal. Не используйте токен пользовательского аккаунта."
                                 "slack" -> "Bot User OAuth Token приложения Slack (обычно начинается с xoxb-)."
                                 "tiktok" -> "TikTok Open API access token со scope user.info.basic. Истёкший токен нужно обновить отдельно."
+                                "github" -> "GitHub Personal Access Token. Начните с минимальных прав; не выдавайте write-доступ без необходимости."
                                 else -> "Access token приложения Mastodon с разрешением write:statuses при необходимости публикации."
                             },
                             style = typography.bodySmall,
@@ -354,7 +362,7 @@ fun IntegrationsScreen(context: Context) {
                     OutlinedTextField(
                         value = secret,
                         onValueChange = { secret = it; dialogError = null },
-                        label = { Text(when (id) { "telegram" -> "Токен бота"; "discord" -> "Discord Bot Token"; "slack" -> "Slack Bot Token"; "mastodon" -> "Mastodon access token"; "tiktok" -> "TikTok access token"; "twitter" -> "X OAuth Client ID"; else -> "API-ключ" }) },
+                        label = { Text(when (id) { "telegram" -> "Токен бота"; "discord" -> "Discord Bot Token"; "slack" -> "Slack Bot Token"; "mastodon" -> "Mastodon access token"; "tiktok" -> "TikTok access token"; "github" -> "GitHub Personal Access Token"; "twitter" -> "X OAuth Client ID"; else -> "API-ключ" }) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
@@ -462,6 +470,23 @@ private suspend fun testIntegration(id: String, credentials: IntegrationCredenti
                     headers = mapOf(
                         "Accept" to "application/json",
                         "Authorization" to "Bearer ${credentials.secret}"
+                    ),
+                    body = null,
+                    timeoutMs = 10_000
+                )
+            }
+            "github" -> {
+                require(credentials.secret.isNotBlank() && !credentials.secret.any { it.isWhitespace() }) {
+                    "Введите корректный GitHub Personal Access Token."
+                }
+                HttpRequestSpec(
+                    method = "GET",
+                    url = "https://api.github.com/user",
+                    headers = mapOf(
+                        "Accept" to "application/vnd.github+json",
+                        "Authorization" to "Bearer ${credentials.secret}",
+                        "X-GitHub-Api-Version" to "2022-11-28",
+                        "User-Agent" to "AI-Automation-Hub-Android"
                     ),
                     body = null,
                     timeoutMs = 10_000
