@@ -2,23 +2,7 @@ package com.minis.aiautomationhub.ui
 
 import android.content.Context
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,19 +25,19 @@ fun HistoryScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
-        StatusBar()
+        commonStatusBar()
 
         // Основное полотно
-        Sheet {
-            Marginalia()
+        commonSheet {
+            commonMarginalia("ЛИСТ 014 · ЖУРНАЛ · HUB/07")
 
-            Masthead(
+            commonMasthead(
                 title = "Журнал",
                 subtitle = "ПОСЛЕДНИЕ ЗАПУСКИ · 24 ЧАСА"
             )
 
             // Индекс записей
-            IndexBlock(
+            commonIndexBlock(
                 title = "Записи",
                 linkLabel = "фильтр →",
                 scripts = scripts,
@@ -61,7 +45,7 @@ fun HistoryScreen(
             )
 
             // Детали запуска
-            RunBlock(
+            commonRunBlock(
                 label = "Детали запуска",
                 number = "№ 014-А",
                 time = "14:32",
@@ -69,19 +53,22 @@ fun HistoryScreen(
                 name = "Отчёт в Telegram",
                 meta = "запущен 14:32 · статус: успешно",
                 steps = listOf(
-                    RouteStep("API", icons.routeApi, done = true, active = true),
-                    RouteStep("AI", icons.routeAi, done = true),
-                    RouteStep("TG", icons.routeTg, done = true),
-                    RouteStep("LOG", icons.routeJournal, done = true),
-                    RouteStep("WAIT", icons.routeClock, done = true),
-                    RouteStep("END", icons.routeCheck, done = true)
+                    RouteStep("API", commonIcons.routeApi, done = true, active = true),
+                    RouteStep("AI", commonIcons.routeAi, done = true, active = true),
+                    RouteStep("TG", commonIcons.routeTg, done = true, active = true),
+                    RouteStep("LOG", commonIcons.routeJournal, done = true, active = true),
+                    RouteStep("WAIT", commonIcons.routeClock, done = true, active = true),
+                    RouteStep("END", commonIcons.routeCheck, done = true, active = true)
                 ),
                 onRunNow = {},
                 onOpenScenario = {}
             )
 
             // Лог выполнения
-            LogEmptyState()
+            commonEmptyState(
+                title = "Лог выполнения",
+                subtitle = "[14:32:01] HTTP GET /api/v1/status → 200 OK (2.1s)\n[14:32:03] AI summarize → 450 токенов (4.2s)\n[14:32:07] Telegram sendMessage → delivered (0.8s)\n[14:32:08] Запись в журнал → OK (0.3s)\n[14:32:08] Завершение → код 0 (0.1s)"
+            )
 
             Button(
                 onClick = onExportLog,
@@ -101,67 +88,14 @@ fun HistoryScreen(
         }
 
         // Фиксированный док
-        Dock(
+        commonDock(
             items = listOf(
-                DockItem(icon = icons.dockPulse, label = "Пульс", active = false),
-                DockItem(icon = icons.dockRoutes, label = "Маршруты", active = false),
-                DockItem(icon = icons.dockJournal, label = "Журнал", active = true),
-                DockItem(icon = icons.dockIntegrations, label = "Интеграции", active = false),
-                DockItem(icon = icons.dockSettings, label = "Настройки", active = false)
+                DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
+                DockItem(icon = commonIcons.dockRoutes, label = "Маршруты", active = false),
+                DockItem(icon = commonIcons.dockJournal, label = "Журнал", active = true),
+                DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = false),
+                DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = false)
             )
         )
     }
-}
-
-// =============================================================================
-// Вспомогательные компоненты для HistoryScreen
-// =============================================================================
-
-@Composable
-private fun LogEmptyState() {
-    val colors = hubColors()
-    val typography = hubTypography()
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 20.dp, start = HubSpacing.screenPadding, end = HubSpacing.screenPadding)
-    ) {
-        androidx.compose.material.icons.filled.GridView(
-            Icons.Default,
-            contentDescription = null,
-            tint = colors.onSurfaceVariant,
-            modifier = Modifier.size(26.dp)
-        )
-        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = "Лог выполнения",
-            style = typography.headlineLarge.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.FontWeight.W600),
-            color = colors.onSurfaceVariant
-        )
-        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = "[14:32:01] HTTP GET /api/v1/status → 200 OK (2.1s)\n[14:32:03] AI summarize → 450 токенов (4.2s)\n[14:32:07] Telegram sendMessage → delivered (0.8s)\n[14:32:08] Запись в журнал → OK (0.3s)\n[14:32:08] Завершение → код 0 (0.1s)",
-            style = typography.monoSmall,
-            color = colors.onSurfaceVariant,
-            lineHeight = 1.8f
-        )
-    }
-}
-
-// =============================================================================
-// Иконки (заглушки Material; заменить на кастомные SVG из HTML)
-// =============================================================================
-
-private object icons {
-    val routeApi = androidx.compose.material.icons.filled.Link
-    val routeAi = androidx.compose.material.icons.filled.AutoAwesome
-    val routeTg = androidx.compose.material.icons.filled.Send
-    val routeJournal = androidx.compose.material.icons.filled.History
-    val routeClock = androidx.compose.material.icons.filled.AccessAlarm
-    val routeCheck = androidx.compose.material.icons.filled.CheckCircle
-    val dockPulse = androidx.compose.material.icons.filled.GridView
-    val dockRoutes = androidx.compose.material.icons.filled.List
-    val dockJournal = androidx.compose.material.icons.filled.History
-    val dockIntegrations = androidx.compose.material.icons.filled.AutoAwesome
-    val dockSettings = androidx.compose.material.icons.filled.Settings
 }
