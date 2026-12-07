@@ -93,6 +93,7 @@ fun AiGenerateDialog(
                     .filter { it.isNotBlank() }.joinToString("\n\n")
                 require(combined.length <= 100_000) { "общий размер запроса с вложениями превышает 100 000 символов" }
                 onDescriptionChange(combined)
+                onConsentChange(false)
             } catch (e: Exception) {
                 Toast.makeText(
                     context,
@@ -110,9 +111,12 @@ fun AiGenerateDialog(
                 ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
                 ?.firstOrNull()
                 .orEmpty()
-            if (spokenText.isNotBlank()) onDescriptionChange(
-                listOf(description.trim(), spokenText).filter { it.isNotBlank() }.joinToString(" ")
-            )
+            if (spokenText.isNotBlank()) {
+                onDescriptionChange(
+                    listOf(description.trim(), spokenText).filter { it.isNotBlank() }.joinToString(" ")
+                )
+                onConsentChange(false)
+            }
         }
     }
     androidx.compose.ui.window.Dialog(onDismissRequest = onCancel) {
@@ -190,7 +194,10 @@ fun AiGenerateDialog(
             }
             BasicTextField(
                 value = description,
-                onValueChange = onDescriptionChange,
+                onValueChange = { updated ->
+                    onDescriptionChange(updated)
+                    onConsentChange(false)
+                },
                 modifier = Modifier.fillMaxWidth().height(120.dp)
                     .background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp))
                     .padding(10.dp),
