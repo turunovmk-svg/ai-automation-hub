@@ -191,6 +191,7 @@ object BuiltinTemplates {
             example = "Подключите GitHub в Настройки → Интеграции, затем запустите сценарий.",
             parameters = emptyList(),
             steps = listOf(
+                ScriptStep.SetVariable("firstRepository", ScriptValue.Str("нет репозиториев")),
                 ScriptStep.HttpRequest(
                     method = "GET",
                     url = "https://api.github.com/user/repos?per_page=30",
@@ -203,11 +204,12 @@ object BuiltinTemplates {
                     timeoutMs = 15_000,
                     storeResponseAs = "githubRepositories",
                     storeStatusAs = "githubStatus",
+                    extract = mapOf("firstRepository" to "0.full_name"),
                     failOnHttpError = true
                 ),
                 ScriptStep.Notification(
                     title = "GitHub",
-                    message = "Список репозиториев получен. HTTP {{githubStatus}}"
+                    message = "Первый репозиторий: {{firstRepository}} · HTTP {{githubStatus}}"
                 )
             )
         ),
@@ -222,6 +224,8 @@ object BuiltinTemplates {
                 TemplateParameter("repo", TemplateParameter.TYPE_STRING, "Название репозитория", minLength = 1, maxLength = 100, pattern = "^[A-Za-z0-9._-]+$")
             ),
             steps = listOf(
+                ScriptStep.SetVariable("firstPullTitle", ScriptValue.Str("открытых pull requests нет")),
+                ScriptStep.SetVariable("firstPullNumber", ScriptValue.Str("—")),
                 ScriptStep.HttpRequest(
                     method = "GET",
                     url = "https://api.github.com/repos/{{owner}}/{{repo}}/pulls?state=open&per_page=30",
@@ -234,11 +238,15 @@ object BuiltinTemplates {
                     timeoutMs = 15_000,
                     storeResponseAs = "githubPullRequests",
                     storeStatusAs = "githubPullStatus",
+                    extract = mapOf(
+                        "firstPullTitle" to "0.title",
+                        "firstPullNumber" to "0.number"
+                    ),
                     failOnHttpError = true
                 ),
                 ScriptStep.Notification(
                     title = "GitHub",
-                    message = "Список pull requests получен. HTTP {{githubPullStatus}}"
+                    message = "Первый открытый PR: #{{firstPullNumber}} {{firstPullTitle}} · HTTP {{githubPullStatus}}"
                 )
             )
         ),
