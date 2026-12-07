@@ -280,7 +280,7 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
             AndroidView(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 factory = { viewContext ->
-                    val existing = activeTab.view
+                    val existing = allViews[activeTab.id] ?: activeTab.view
                     val view = existing ?: WebView(viewContext).apply {
                         if (multiProfileSupported) {
                             val profileName = BrowserSessionStore.profileNameForTab(activeTab.id)

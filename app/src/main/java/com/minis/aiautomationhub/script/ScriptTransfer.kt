@@ -51,7 +51,7 @@ object ScriptTransfer {
         }
         val wrapper = JSONObject()
         wrapper.put("app", APP_ID)
-        wrapper.put("formatVersion", FORMAT_VERSION)
+        wrapper.put("version", FORMAT_VERSION)
         wrapper.put("exportedAt", exportedAt)
         val array = JSONArray()
         var totalScriptChars = 0
