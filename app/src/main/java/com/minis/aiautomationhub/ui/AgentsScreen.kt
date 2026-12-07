@@ -66,6 +66,7 @@ fun AgentsScreen(context: Context, onUseAgent: (String) -> Unit) {
     }
     var filter by remember { mutableStateOf(AgentFilter.All) }
     var showCreateDialog by remember { mutableStateOf(false) }
+    var pendingDeleteAgent by remember { mutableStateOf<AgentProfile?>(null) }
     var newName by remember { mutableStateOf("") }
     var newDescription by remember { mutableStateOf("") }
     val allAgents = builtInAgents + customAgents
@@ -123,11 +124,32 @@ fun AgentsScreen(context: Context, onUseAgent: (String) -> Unit) {
                             enabled = agent.id in activeIds,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(if (agent.id in activeIds) "Создать сценарий с профилем" else "Включите профиль для использования") }
+                        if (!agent.builtIn) {
+                            TextButton(onClick = { pendingDeleteAgent = agent }) { Text("Удалить профиль") }
+                        }
                     }
                 }
             }
             if (visibleAgents.isEmpty()) item { Text("Пока нет профилей в этой категории.", color = colors.onSurfaceVariant) }
         }
+    }
+
+    pendingDeleteAgent?.let { agent ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteAgent = null },
+            title = { Text("Удалить профиль?") },
+            text = { Text("Профиль «${agent.name}» будет удалён с этого устройства. Уже созданные сценарии останутся.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    customAgents = customAgents.filterNot { it.id == agent.id }
+                    activeIds = activeIds - agent.id
+                    prefs.edit().putString("custom_agents", saveCustomAgents(customAgents))
+                        .putStringSet("active_ids", activeIds.toMutableSet()).apply()
+                    pendingDeleteAgent = null
+                }) { Text("Удалить") }
+            },
+            dismissButton = { TextButton(onClick = { pendingDeleteAgent = null }) { Text("Отмена") } }
+        )
     }
 
     if (showCreateDialog) {
