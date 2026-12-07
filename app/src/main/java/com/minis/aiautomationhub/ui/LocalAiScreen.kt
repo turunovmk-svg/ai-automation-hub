@@ -6,6 +6,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -60,7 +62,12 @@ fun LocalAiScreen(context: Context, onBack: () -> Unit) {
     val viewModel = remember(app) { DiagnosticViewModel(app) }
     var revision by remember { mutableStateOf(0) }
     var chatPrompt by remember { mutableStateOf("") }
-    var chatHistory by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    val chatPrefs = remember(context) {
+        context.getSharedPreferences("local_ai_chat_history", Context.MODE_PRIVATE)
+    }
+    var chatHistory by remember {
+        mutableStateOf(loadLocalChatHistory(chatPrefs.getString("messages", "[]").orEmpty()))
+    }
     var pendingChatPrompt by remember { mutableStateOf<String?>(null) }
     DisposableEffect(viewModel) {
         viewModel.setUiCallback { revision++ }
@@ -85,7 +92,13 @@ fun LocalAiScreen(context: Context, onBack: () -> Unit) {
     LaunchedEffect(snapshot.busy, snapshot.chatResponse) {
         val pending = pendingChatPrompt
         if (!snapshot.busy && pending != null && snapshot.chatResponse.isNotBlank()) {
-            chatHistory = (chatHistory + (pending to snapshot.chatResponse)).takeLast(10)
+            val updatedHistory = (chatHistory + (pending to snapshot.chatResponse)).takeLast(10)
+            chatHistory = updatedHistory
+            val serialized = JSONArray()
+            updatedHistory.forEach { (user, assistant) ->
+                serialized.put(JSONObject().put("user", user).put("assistant", assistant))
+            }
+            chatPrefs.edit().putString("messages", serialized.toString()).apply()
             pendingChatPrompt = null
         }
     }
@@ -210,6 +223,15 @@ fun LocalAiScreen(context: Context, onBack: () -> Unit) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null)
                     Text("  Отправить локально")
                 }
+                if (chatHistory.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("История диалога", style = typography.titleSmall, color = colors.onSurface, modifier = Modifier.weight(1f))
+                        TextButton(onClick = {
+                            chatHistory = emptyList()
+                            chatPrefs.edit().remove("messages").apply()
+                        }, enabled = !snapshot.busy) { Text("Очистить") }
+                    }
+                }
                 chatHistory.forEach { (user, assistant) ->
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Вы", style = typography.labelMedium, color = colors.primary)
@@ -265,3 +287,14 @@ private data class LocalAiSnapshot(
     val log: String,
     val chatResponse: String
 )
+
+
+private fun loadLocalChatHistory(raw: String): List<Pair<String, String>> = runCatching {
+    val array = JSONArray(raw)
+    (0 until array.length()).mapNotNull { index ->
+        val item = array.optJSONObject(index) ?: return@mapNotNull null
+        val user = item.optString("user").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val assistant = item.optString("assistant").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        user to assistant
+    }.takeLast(10)
+}.getOrDefault(emptyList())
