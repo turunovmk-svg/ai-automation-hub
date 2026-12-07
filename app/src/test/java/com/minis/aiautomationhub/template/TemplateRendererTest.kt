@@ -274,3 +274,19 @@ class TemplateRendererTest {
         assertEquals(5000L, dstep.ms)
     }
 }
+
+
+    @Test
+    fun githubReadOnlyTemplatePreservesEncryptedSecretPlaceholder() {
+        val github = BuiltinTemplates.findById("github-list-repositories")
+        assertNotNull("GitHub read-only template should be available", github)
+        val definition = TemplateRenderer.render(github!!, emptyMap(), "List my repositories")
+        val request = definition.steps.first() as ScriptStep.HttpRequest
+        assertEquals("GET", request.method)
+        assertEquals("https://api.github.com/user/repos?per_page=30", request.url)
+        assertEquals(
+            "Bearer {{secret:integration_github_secret}}",
+            request.headers["Authorization"]
+        )
+        assertTrue(request.failOnHttpError)
+    }
