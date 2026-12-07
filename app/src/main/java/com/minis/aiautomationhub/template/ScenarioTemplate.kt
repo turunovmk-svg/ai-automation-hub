@@ -15,6 +15,7 @@ import com.minis.aiautomationhub.script.ScriptValue
  * @property maxLength максимальная длина для строк
  * @property minValue минимум для чисел
  * @property maxValue максимум для чисел
+ * @property pattern необязательное регулярное выражение для проверки строкового параметра
  */
 data class TemplateParameter(
     val name: String,
