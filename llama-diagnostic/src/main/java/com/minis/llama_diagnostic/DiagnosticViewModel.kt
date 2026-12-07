@@ -170,7 +170,12 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
         }
 
         val destFile = File(destDir, displayName)
-        if (destFile.exists() && destFile.length() == size && size > 0) {
+        val existingIsValid = destFile.isFile && destFile.length() == size && size > 0 &&
+            destFile.inputStream().use { stream ->
+                val magic = ByteArray(4)
+                stream.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF"
+            }
+        if (existingIsValid) {
             modelPath = destFile.absolutePath
             rememberModelPath(modelPath)
             modelSizeBytes = destFile.length()
@@ -178,6 +183,9 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
             input.close()
             loadModel()
             return true
+        }
+        if (destFile.exists()) {
+            destFile.delete()
         }
 
         val tempFile = File(destDir, ".model_copy.tmp")
