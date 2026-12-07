@@ -332,3 +332,22 @@ class TemplateRendererTest {
         assertEquals(bodyText, parsed.getString("body"))
         assertTrue(request.failOnHttpError)
     }
+
+
+    @Test
+    fun githubPullRequestTemplateUsesReadOnlyEndpointAndSecretPlaceholder() {
+        val template = BuiltinTemplates.findById("github-list-pulls")!!
+        val params = TemplateRenderer.validateParameters(
+            template,
+            mapOf("owner" to "octocat", "repo" to "hello-world")
+        )
+        val definition = TemplateRenderer.render(template, params, "Open PRs")
+        val request = definition.steps.first() as ScriptStep.HttpRequest
+        assertEquals("GET", request.method)
+        assertEquals(
+            "https://api.github.com/repos/octocat/hello-world/pulls?state=open&per_page=30",
+            request.url
+        )
+        assertEquals("Bearer {{secret:integration_github_secret}}", request.headers["Authorization"])
+        assertTrue(request.failOnHttpError)
+    }
