@@ -176,6 +176,34 @@ object BuiltinTemplates {
                 ),
                 ScriptStep.Notification(title = "Telegram", message = "Сообщение отправлено")
             )
+        ),
+        ScenarioTemplate(
+            id = "github-list-repositories",
+            name = "GitHub: мои репозитории",
+            description = "Получает список репозиториев текущего пользователя через GitHub REST API.",
+            purpose = "Начать автоматизацию GitHub с безопасного read-only запроса. Требуется подключённый GitHub PAT и интернет.",
+            example = "Подключите GitHub в Настройки → Интеграции, затем запустите сценарий.",
+            parameters = emptyList(),
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://api.github.com/user/repos?per_page=30",
+                    headers = mapOf(
+                        "Accept" to "application/vnd.github+json",
+                        "Authorization" to "Bearer {{secret:integration_github_secret}}",
+                        "X-GitHub-Api-Version" to "2022-11-28",
+                        "User-Agent" to "AI-Automation-Hub-Android"
+                    ),
+                    timeoutMs = 15_000,
+                    storeResponseAs = "githubRepositories",
+                    storeStatusAs = "githubStatus",
+                    failOnHttpError = true
+                ),
+                ScriptStep.Notification(
+                    title = "GitHub",
+                    message = "Список репозиториев получен. HTTP {{githubStatus}}"
+                )
+            )
         )
     )
 
