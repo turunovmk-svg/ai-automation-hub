@@ -64,6 +64,7 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
     var selectedRoute by remember { mutableStateOf(HubScreenRoute.Home) }
     var createRequestId by remember { mutableStateOf(0) }
     var pendingScriptId by remember { mutableStateOf<String?>(null) }
+    var pendingAgentPrompt by remember { mutableStateOf<String?>(null) }
 
     BackHandler(enabled = selectedRoute != HubScreenRoute.Home) {
         selectedRoute = when (selectedRoute) {
@@ -86,6 +87,7 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                         if (it != HubScreenRoute.Scenarios) {
                             createRequestId = 0
                             pendingScriptId = null
+                            pendingAgentPrompt = null
                         }
                         selectedRoute = it
                     }
@@ -112,7 +114,8 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                         },
                         onTemplateClick = { selectedRoute = HubScreenRoute.Templates },
                         onHistoryClick = { selectedRoute = HubScreenRoute.History },
-                        onBrowserClick = { selectedRoute = HubScreenRoute.Browser }
+                        onBrowserClick = { selectedRoute = HubScreenRoute.Browser },
+                        onAgentsClick = { selectedRoute = HubScreenRoute.Agents }
                     )
                     HubScreenRoute.Scenarios -> Column(modifier = Modifier.fillMaxSize()) {
                         TextButton(onClick = {
@@ -125,7 +128,7 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                         androidx.compose.foundation.layout.Box(
                             modifier = Modifier.fillMaxSize().weight(1f)
                         ) {
-                            AIAutomationHubApp(context = context, startCreateSignal = createRequestId, initialScriptId = pendingScriptId)
+                            AIAutomationHubApp(context = context, startCreateSignal = createRequestId, initialScriptId = pendingScriptId, initialAiDescription = pendingAgentPrompt)
                         }
                     }
                     HubScreenRoute.Templates -> TemplatesScreen(
@@ -149,6 +152,12 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                         context = activity,
                         onBack = { selectedRoute = HubScreenRoute.Home }
                     )
+                    HubScreenRoute.Agents -> AgentsScreen(context = context) { prompt ->
+                        pendingAgentPrompt = prompt
+                        createRequestId = 0
+                        pendingScriptId = null
+                        selectedRoute = HubScreenRoute.Scenarios
+                    }
                     HubScreenRoute.Settings -> SettingsScreen(
                         context = context,
                         onLocalAiClick = { selectedRoute = HubScreenRoute.LocalAi },

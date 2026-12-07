@@ -69,6 +69,7 @@ fun HomeScreen(
     onTemplateClick: () -> Unit = {},
     onHistoryClick: () -> Unit = {},
     onBrowserClick: () -> Unit = {},
+    onAgentsClick: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -242,8 +243,15 @@ fun HomeScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             ShortcutCard("Браузер", "Сайты и авторизация", Icons.Default.Language, colors.secondary,
                 Modifier.weight(1f), onBrowserClick)
+            ShortcutCard("AI Agents", "Профили задач", Icons.Default.AutoAwesome, colors.primary,
+                Modifier.weight(1f), onAgentsClick)
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             ShortcutCard("Сценарии", "Редактор автоматизаций", Icons.Default.PlayArrow, colors.primary,
                 Modifier.weight(1f), onCreateScript)
+            ShortcutCard("Локальный ИИ", "Чат и GGUF-модель", Icons.Default.AutoAwesome, colors.tertiary,
+                Modifier.weight(1f), { /* open via settings until direct route is exposed */ })
         }
 
         Spacer(Modifier.height(26.dp))

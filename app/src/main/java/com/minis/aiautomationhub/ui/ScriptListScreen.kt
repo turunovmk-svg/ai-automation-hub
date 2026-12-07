@@ -219,6 +219,7 @@ fun AIAutomationHubApp(
     context: Context,
     startCreateSignal: Int = 0,
     initialScriptId: String? = null,
+    initialAiDescription: String? = null,
 ) {
     val repository = ScriptRepository.getInstance(context)
     val workManager = WorkManager.getInstance(context)
@@ -487,6 +488,13 @@ fun AIAutomationHubApp(
     val localModelReady = localModelPath?.let { java.io.File(it).isFile && java.io.File(it).canRead() } == true
     var showAiDialog by remember { mutableStateOf(false) }
     var aiDescription by remember { mutableStateOf("") }
+    LaunchedEffect(initialAiDescription) {
+        if (!initialAiDescription.isNullOrBlank()) {
+            aiDescription = initialAiDescription
+            aiError = null
+            showAiDialog = true
+        }
+    }
     var aiEndpoint by remember { mutableStateOf(aiPrefs.getString("endpoint", "https://api.openai.com/v1") ?: "") }
     var aiModel by remember { mutableStateOf(aiPrefs.getString("model", "gpt-4o-mini") ?: "") }
     var aiSecretName by remember { mutableStateOf(aiPrefs.getString("secretName", "aiApiKey") ?: "") }
