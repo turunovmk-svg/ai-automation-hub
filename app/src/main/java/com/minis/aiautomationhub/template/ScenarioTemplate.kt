@@ -209,7 +209,7 @@ object BuiltinTemplates {
             id = "github-create-issue",
             name = "GitHub: создать issue",
             description = "Создаёт issue в выбранном репозитории. Перед POST-запросом сценарий обязательно спрашивает подтверждение.",
-            purpose = "Создать issue через GitHub REST API с явным подтверждением. Требуется подключённый PAT с минимальными правами на issues.",
+            purpose = "Создать issue через GitHub REST API с явным подтверждением в переднем плане. Требуется подключённый PAT с Issues: write для выбранного репозитория; выдавайте эти права только если нужны.",
             example = "owner=octocat, repo=hello-world, title=Новая задача, body=Описание задачи",
             parameters = listOf(
                 TemplateParameter("owner", TemplateParameter.TYPE_STRING, "Владелец репозитория", minLength = 1, maxLength = 39),
