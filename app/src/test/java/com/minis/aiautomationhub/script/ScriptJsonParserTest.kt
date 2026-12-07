@@ -19,7 +19,7 @@ class ScriptJsonParserTest {
         repeat(25) {
             nested = ScriptStep.Loop(count = 1, body = listOf(nested))
         }
-        val json = ScriptJsonParser.serialize(script("deep").copy(steps = listOf(nested)))
+        val json = ScriptJsonParser.serialize(ScriptDefinition(id = "deep", name = "Deep", version = 1, steps = listOf(nested)))
         try {
             ScriptJsonParser.parse(json)
             fail("Expected excessive nesting to be rejected")
@@ -32,7 +32,7 @@ class ScriptJsonParserTest {
     fun rejectsMoreThanMaximumTotalNestedSteps() {
         val leaf = ScriptStep.SetVariable("x", ScriptValue.Num(1.0))
         val steps = (1..501).map { ScriptStep.Loop(count = 1, body = listOf(leaf)) }
-        val json = ScriptJsonParser.serialize(script("many").copy(steps = steps))
+        val json = ScriptJsonParser.serialize(ScriptDefinition(id = "many", name = "Many", version = 1, steps = steps))
         try {
             ScriptJsonParser.parse(json)
             fail("Expected total step limit to be enforced")
