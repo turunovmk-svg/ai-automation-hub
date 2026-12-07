@@ -1,0 +1,263 @@
+package com.minis.aiautomationhub.script
+
+/**
+ * Графовая модель сценария для визуального редактора.
+ *
+ * Строится из [ScriptDefinition]: узлы — шаги (включая шаги внутри ветвей
+ * Condition/Foreach), рёбра — переходы. Для Condition определены отдельные
+ * порты TRUE и FALSE. Состояния выполнения на узлах НЕ входят в эту модель —
+ * они поступают от движка исполнения (см. ScriptEngine, если реализован).
+ */
+
+/** Порт выхода узла. */
+data class GraphPort(
+    val id: String,
+    val label: String
+)
+
+/** Узел графа. */
+data class GraphNode(
+    val stepId: String,
+    val step: ScriptStep,
+    val label: String,
+    val ports: List<GraphPort>,
+    val isBranchChild: Boolean = false,
+    val branchLabel: String? = null
+)
+
+/** Ребро графа: от порта одного узла к другому узлу. */
+data class GraphEdge(
+    val fromStepId: String,
+    val fromPortId: String,
+    val toStepId: String
+)
+
+/** Полная графовая модель. */
+data class GraphModel(
+    val nodes: List<GraphNode>,
+    val edges: List<GraphEdge>
+)
+
+/** Серьёзность проблемы валидации. */
+enum class Severity { ERROR, WARNING }
+
+/** Проблема, найденная валидатором. */
+data class ValidationIssue(
+    val severity: Severity,
+    val stepId: String?,
+    val message: String
+)
+
+/** Построитель графа из модели сценария. */
+object ScriptGraphBuilder {
+
+    fun build(script: ScriptDefinition): GraphModel {
+        val nodes = mutableListOf<GraphNode>()
+        val edges = mutableListOf<GraphEdge>()
+
+        // Узлы верхнего уровня
+        script.steps.forEachIndexed { index, step ->
+            val ports = portsFor(step)
+            nodes.add(
+                GraphNode(
+                    stepId = step.id,
+                    step = step,
+                    label = labelFor(step, index),
+                    ports = ports
+                )
+            )
+
+            // Последовательный переход к следующему шагу (если это не Condition)
+            if (step !is ScriptStep.Condition && index < script.steps.size - 1) {
+                edges.add(GraphEdge(step.id, "out", script.steps[index + 1].id))
+            }
+
+            // Ветви Condition
+            if (step is ScriptStep.Condition) {
+                step.onTrue.forEachIndexed { i, child ->
+                    nodes.add(child.toNode(branchLabel = "TRUE"))
+                    edges.add(GraphEdge(step.id, "true", child.id))
+                    if (i < step.onTrue.size - 1) {
+                        edges.add(GraphEdge(child.id, "out", step.onTrue[i + 1].id))
+                    }
+                }
+                step.onFalse.forEachIndexed { i, child ->
+                    nodes.add(child.toNode(branchLabel = "FALSE"))
+                    edges.add(GraphEdge(step.id, "false", child.id))
+                    if (i < step.onFalse.size - 1) {
+                        edges.add(GraphEdge(child.id, "out", step.onFalse[i + 1].id))
+                    }
+                }
+            }
+        }
+
+        // Ручные соединения из ScriptDefinition.connections
+        script.connections.forEach { (fromId, toIds) ->
+            toIds.forEach { toId ->
+                edges.add(GraphEdge(fromId, "out", toId))
+            }
+        }
+
+        return GraphModel(nodes = nodes, edges = edges)
+    }
+
+    private fun ScriptStep.toNode(branchLabel: String): GraphNode {
+        return GraphNode(
+            stepId = this.id,
+            step = this,
+            label = labelFor(this, 0),
+            ports = portsFor(this),
+            isBranchChild = true,
+            branchLabel = branchLabel
+        )
+    }
+
+    private fun portsFor(step: ScriptStep): List<GraphPort> {
+        return when (step) {
+            is ScriptStep.Condition -> listOf(
+                GraphPort("true", "TRUE"),
+                GraphPort("false", "FALSE")
+            )
+            else -> listOf(GraphPort("out", ""))
+        }
+    }
+
+    private fun labelFor(step: ScriptStep, index: Int): String {
+        return when (step) {
+            is ScriptStep.SetVariable -> "Переменная: ${step.name}"
+            is ScriptStep.Notification -> "Уведомление: ${step.title}"
+            is ScriptStep.Delay -> "Задержка ${step.ms} мс"
+            is ScriptStep.Condition -> "Условие"
+            is ScriptStep.Foreach -> "Цикл: ${step.collectionVariable}"
+            is ScriptStep.HttpRequest -> "${step.method} ${step.url.take(40)}"
+            is ScriptStep.Log -> "Лог: ${step.message.take(30)}"
+        }
+    }
+}
+
+/** Валидатор графа сценария. */
+object ScriptGraphValidator {
+
+    fun validate(script: ScriptDefinition): List<ValidationIssue> {
+        val issues = mutableListOf<ValidationIssue>()
+        val graph = ScriptGraphBuilder.build(script)
+        val nodeIds = graph.nodes.map { it.stepId }.toSet()
+
+        // 1. Проверка обязательных параметров шагов
+        script.steps.forEach { step ->
+            when (step) {
+                is ScriptStep.HttpRequest -> {
+                    if (step.url.isBlank()) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "HTTP-запрос: URL обязателен"))
+                    }
+                    if (!step.url.startsWith("http://") && !step.url.startsWith("https://")) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "HTTP-запрос: URL должен начинаться с http:// или https://"))
+                    }
+                }
+                is ScriptStep.SetVariable -> {
+                    if (step.name.isBlank()) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Переменная: имя обязательно"))
+                    }
+                }
+                is ScriptStep.Condition -> {
+                    if (step.onTrue.isEmpty() && step.onFalse.isEmpty()) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Условие: обе ветви пусты"))
+                    }
+                }
+                else -> Unit
+            }
+        }
+
+        // 2. Проверка битых рёбер (connections ссылается на несуществующие шаги)
+        script.connections.forEach { (fromId, toIds) ->
+            if (fromId !in nodeIds) {
+                issues.add(ValidationIssue(Severity.WARNING, fromId, "Соединение из неизвестного шага $fromId"))
+            }
+            toIds.forEach { toId ->
+                if (toId !in nodeIds) {
+                    issues.add(ValidationIssue(Severity.WARNING, toId, "Соединение в неизвестный шаг $toId"))
+                }
+            }
+        }
+
+        // 3. Обнаружение циклов (DFS по построенному графу)
+        val cycleNode = findCycle(graph)
+        if (cycleNode != null) {
+            issues.add(ValidationIssue(Severity.ERROR, cycleNode, "Обнаружен цикл in graph — выполнение невозможно"))
+        }
+
+        // 4. Недостижимые узлы (кроме первого и узлов внутри ветвей от корня)
+        val reachable = reachableFromFirst(graph)
+        graph.nodes.forEach { node ->
+            if (node.stepId !in reachable && !node.isBranchChild) {
+                issues.add(ValidationIssue(Severity.WARNING, node.stepId, "Шаг «${node.label}» недостижим из начала сценария"))
+            }
+        }
+
+        // 5. Дубликаты идентификаторов шагов
+        val allStepIds = mutableListOf<String>()
+        fun collect(steps: List<ScriptStep>) {
+            steps.forEach { step ->
+                allStepIds.add(step.id)
+                if (step is ScriptStep.Condition) {
+                    collect(step.onTrue)
+                    collect(step.onFalse)
+                }
+                if (step is ScriptStep.Foreach) {
+                    collect(step.body)
+                }
+            }
+        }
+        collect(script.steps)
+        val duplicates = allStepIds.groupBy { it }.filter { it.value.size > 1 }.keys
+        duplicates.forEach { dup ->
+            issues.add(ValidationIssue(Severity.ERROR, dup, "Дубликат идентификатора шага: $dup"))
+        }
+
+        return issues
+    }
+
+    private fun findCycle(graph: GraphModel): String? {
+        val adjacency = graph.edges.groupBy({ it.fromStepId }, { it.toStepId })
+        val visited = mutableSetOf<String>()
+        val inStack = mutableSetOf<String>()
+        var cycleFound: String? = null
+
+        fun dfs(node: String): Boolean {
+            if (node in inStack) {
+                cycleFound = node
+                return true
+            }
+            if (node in visited) return false
+            visited.add(node)
+            inStack.add(node)
+            adjacency[node]?.forEach { next ->
+                if (dfs(next)) return true
+            }
+            inStack.remove(node)
+            return false
+        }
+
+        graph.nodes.forEach { node ->
+            if (dfs(node.stepId)) return cycleFound
+        }
+        return null
+    }
+
+    private fun reachableFromFirst(graph: GraphModel): Set<String> {
+        if (graph.nodes.isEmpty()) return emptySet()
+        val first = graph.nodes.first().stepId
+        val adjacency = graph.edges.groupBy({ it.fromStepId }, { it.toStepId })
+        val reachable = mutableSetOf<String>()
+        val queue = ArrayDeque<String>()
+        queue.add(first)
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            if (current !in reachable) {
+                reachable.add(current)
+                adjacency[current]?.forEach { queue.add(it) }
+            }
+        }
+        return reachable
+    }
+}
