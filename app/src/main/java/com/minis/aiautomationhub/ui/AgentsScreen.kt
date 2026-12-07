@@ -170,7 +170,7 @@ fun AgentsScreen(context: Context, onUseAgent: (String) -> Unit) {
                         customAgents = customAgents + profile
                         activeIds = activeIds + profile.id
                         prefs.edit().putString("custom_agents", saveCustomAgents(customAgents))
-                            .putStringSet("active_ids", activeIds).apply()
+                            .putStringSet("active_ids", activeIds.toMutableSet()).apply()
                         filter = AgentFilter.My
                         showCreateDialog = false
                     }
