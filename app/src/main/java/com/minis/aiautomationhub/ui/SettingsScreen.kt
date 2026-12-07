@@ -51,6 +51,8 @@ fun SettingsScreen(
     onSyncToggle: (Boolean) -> Unit = {},
     onClearCache: () -> Unit = {},
     onAccountClick: () -> Unit = {},
+    onSecretsClick: () -> Unit = {},
+    onSchedulesClick: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -142,6 +144,20 @@ fun SettingsScreen(
                     backgroundEnabled = enabled
                     onBackgroundEnable()
                 }
+            )
+
+            // --- Дополнительно ---
+            SettingsSection(title = "Дополнительно")
+
+            SettingRow(
+                label = "Секреты {{secret:NAME}}",
+                value = "управление",
+                onClick = onSecretsClick
+            )
+            SettingRow(
+                label = "Расписания сценариев",
+                value = "WorkManager",
+                onClick = onSchedulesClick
             )
 
             // --- Аккаунт ---

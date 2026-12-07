@@ -1,0 +1,191 @@
+package com.minis.aiautomationhub.ui
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.minis.aiautomationhub.script.ScheduleManager
+import com.minis.aiautomationhub.script.ScriptDefinition
+import com.minis.aiautomationhub.script.ScriptRepository
+
+/**
+ * Экран «Расписания» — управление фоновым выполнением сценариев.
+ *
+ * Переключение реально ставит/снимает периодическую задачу WorkManager
+ * через [ScheduleManager]. Интервал выбирается из предустановок
+ * (15 мин / 1 ч / 6 ч / 24 ч) и сохраняется в SharedPreferences.
+ */
+@Composable
+fun SchedulesScreen() {
+    val colors = hubColors()
+    val typography = hubTypography()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val repository = ScriptRepository.getInstance(context)
+    val scheduleManager = remember { ScheduleManager(context) }
+    val prefs = remember { context.getSharedPreferences("ai_automation_hub_schedules", Context.MODE_PRIVATE) }
+
+    val scripts by remember { mutableStateOf(repository.getScripts()) }
+    var refreshKey by remember { mutableStateOf(0) }
+
+    // Интервалы: scriptId -> минуты
+    fun intervals(id: String): Long = prefs.getLong("interval_$id", 60L)
+    fun enabled(id: String): Boolean = prefs.getBoolean("enabled_$id", false)
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        commonStatusBar()
+
+        commonSheet {
+            commonMarginalia("ЛИСТ 014 · РАСПИСАНИЯ · HUB/07")
+
+            commonMasthead(
+                title = "Расписания",
+                subtitle = "ФОНОВОЕ ВЫПОЛНЕНИЕ ЧЕРЕЗ WORKMANAGER"
+            )
+
+            if (scripts.isEmpty()) {
+                commonEmptyState(
+                    title = "Сценариев нет",
+                    subtitle = "Создайте сценарий в разделе Маршруты, чтобы запланировать выполнение."
+                )
+            }
+
+            scripts.forEach { script ->
+                ScheduleRow(
+                    script = script,
+                    enabled = enabled(script.id),
+                    intervalMinutes = intervals(script.id),
+                    onToggle = { newValue ->
+                        prefs.edit().putBoolean("enabled_${script.id}", newValue).apply()
+                        if (newValue) {
+                            scheduleManager.schedulePeriodic(script.id, intervals(script.id))
+                        } else {
+                            scheduleManager.cancelPeriodic(script.id)
+                        }
+                        refreshKey++
+                    },
+                    onIntervalChange = { newInterval ->
+                        prefs.edit().putLong("interval_${script.id}", newInterval).apply()
+                        if (enabled(script.id)) {
+                            scheduleManager.schedulePeriodic(script.id, newInterval)
+                        }
+                        refreshKey++
+                    }
+                )
+            }
+        }
+
+        commonDock(
+            items = listOf(
+                DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
+                DockItem(icon = commonIcons.dockRoutes, label = "Маршруты", active = false),
+                DockItem(icon = commonIcons.dockJournal, label = "Журнал", active = false),
+                DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = false),
+                DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = true)
+            )
+        )
+    }
+}
+
+/** Строка расписания сценария. */
+@Composable
+private fun ScheduleRow(
+    script: ScriptDefinition,
+    enabled: Boolean,
+    intervalMinutes: Long,
+    onToggle: (Boolean) -> Unit,
+    onIntervalChange: (Long) -> Unit
+) {
+    val colors = hubColors()
+    val typography = hubTypography()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = HubSpacing.screenPadding, top = 16.dp, end = HubSpacing.screenPadding)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = script.name,
+                    style = typography.bodyLarge,
+                    color = colors.onSurface
+                )
+                Text(
+                    text = "шагов: ${script.steps.size} · статус: ${script.status.name}",
+                    style = typography.monoSmall,
+                    color = colors.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = enabled,
+                onCheckedChange = onToggle,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = colors.plotInverse,
+                    checkedTrackColor = colors.plot,
+                    uncheckedTrackColor = colors.surfaceElevated
+                )
+            )
+        }
+
+        // Выбор интервала (только когда включено)
+        if (enabled) {
+            Row(
+                modifier = Modifier.padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf(15L to "15м", 60L to "1ч", 360L to "6ч", 1440L to "24ч").forEach { (minutes, label) ->
+                    val active = intervalMinutes == minutes
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                if (active) colors.plot else colors.surfaceElevated,
+                                RoundedCornerShape(2.dp)
+                            )
+                            .clickable { onIntervalChange(minutes) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            style = typography.monoSmall,
+                            color = if (active) colors.plotInverse else colors.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(colors.outlineVariant)
+        )
+    }
+}

@@ -28,7 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.backend.BackendClient
 import com.minis.aiautomationhub.backend.SecurePreferences
-import com.minis.aiautomationhub.script.SecretStore
+import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.ScriptRepository
 
 /**
@@ -56,9 +56,9 @@ fun IntegrationsScreen(
     val secure = SecurePreferences.getInstance(context)
 
     var backendUrl by remember { mutableStateOf(secure.getString("backend_base_url", "")) }
-    var telegramToken by remember { mutableStateOf(SecretStore.has("BOT_TOKEN")) }
-    var chatId by remember { mutableStateOf(SecretStore.has("CHAT_ID")) }
-    var aiKey by remember { mutableStateOf(SecretStore.has("AI_API_KEY")) }
+    var telegramToken by remember { mutableStateOf(AppSecrets.has("BOT_TOKEN")) }
+    var chatId by remember { mutableStateOf(AppSecrets.has("CHAT_ID")) }
+    var aiKey by remember { mutableStateOf(AppSecrets.has("AI_API_KEY")) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар

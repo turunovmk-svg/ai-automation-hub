@@ -43,6 +43,7 @@ import com.minis.aiautomationhub.script.ScriptGraphBuilder
 import com.minis.aiautomationhub.script.ScriptGraphValidator
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStep
+import com.minis.aiautomationhub.script.ScriptTransfer
 import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ValidationIssue
 
@@ -294,6 +295,58 @@ fun RoutesScreen(
                     AddStepButton("УВЕД") { addStepOfType("notification") }
                     AddStepButton("HTTP") { addStepOfType("http") }
                     AddStepButton("УСЛОВИЕ") { addStepOfType("condition") }
+                }
+
+                // Экспорт / Импорт через буфер обмена
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            val scripts = repository.getScripts()
+                            if (scripts.isEmpty()) {
+                                validationMessage = "Ошибка: нет сценариев для экспорта"
+                            } else {
+                                val json = ScriptTransfer.export(scripts)
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                clipboard.setPrimaryClip(
+                                    android.content.ClipData.newPlainText("AI Automation Hub сценарии", json)
+                                )
+                                validationMessage = "Экспортировано сценариев: ${scripts.size}"
+                            }
+                        },
+                        modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                        shape = HubShape.none
+                    ) {
+                        Text("ЭКСПОРТ →", style = typography.monoMedium, color = colors.onSurface)
+                    }
+                    Button(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            val clip = clipboard.primaryClip
+                            val json = clip?.getItemAt(0)?.text?.toString()
+                            if (json.isNullOrBlank()) {
+                                validationMessage = "Ошибка: буфер обмена пуст"
+                            } else {
+                                try {
+                                    val imported = ScriptTransfer.parse(json)
+                                    imported.forEach { repository.saveScript(it, overwrite = true) }
+                                    validationMessage = "Импортировано сценариев: ${imported.size}"
+                                } catch (e: Exception) {
+                                    validationMessage = "Ошибка импорта: ${e.message}"
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                        shape = HubShape.none
+                    ) {
+                        Text("← ИМПОРТ", style = typography.monoMedium, color = colors.onSurface)
+                    }
                 }
 
                 // Запуск сценария
