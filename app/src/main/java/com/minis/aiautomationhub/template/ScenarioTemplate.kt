@@ -186,8 +186,8 @@ object BuiltinTemplates {
         ScenarioTemplate(
             id = "github-list-repositories",
             name = "GitHub: мои репозитории",
-            description = "Получает список репозиториев текущего пользователя через GitHub REST API.",
-            purpose = "Начать автоматизацию GitHub с безопасного read-only запроса. Требуется подключённый GitHub PAT и интернет.",
+            description = "Получает список репозиториев через GitHub REST API, сохраняет полный JSON и показывает первый элемент.",
+            purpose = "Начать автоматизацию GitHub с безопасного read-only запроса. Полный ответ доступен как переменная githubRepositories. Требуется подключённый GitHub PAT и интернет.",
             example = "Подключите GitHub в Настройки → Интеграции, затем запустите сценарий.",
             parameters = emptyList(),
             steps = listOf(
@@ -216,8 +216,8 @@ object BuiltinTemplates {
         ScenarioTemplate(
             id = "github-list-pulls",
             name = "GitHub: открытые pull requests",
-            description = "Получает открытые pull requests выбранного репозитория.",
-            purpose = "Проверять код-ревью и состояние PR через read-only GitHub REST API. Требуется подключённый PAT и доступ к репозиторию.",
+            description = "Получает открытые pull requests, сохраняет полный JSON и показывает первый элемент.",
+            purpose = "Проверять код-ревью и состояние PR через read-only GitHub REST API. Полный ответ доступен как переменная githubPullRequests. Требуется подключённый PAT и доступ к репозиторию.",
             example = "owner=octocat, repo=hello-world",
             parameters = listOf(
                 TemplateParameter("owner", TemplateParameter.TYPE_STRING, "Владелец репозитория", minLength = 1, maxLength = 39, pattern = "^[A-Za-z0-9-]+$"),
