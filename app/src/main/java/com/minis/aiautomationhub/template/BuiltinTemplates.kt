@@ -52,7 +52,7 @@ object BuiltinTemplates {
         val varValue = params["varValue"] ?: "0"
         val notifyTitle = params["notifyTitle"] ?: "Уведомление"
         return ScriptDefinition(
-            id = "template-variable-notification-${System.currentTimeMillis()}",
+            id = "template-variable-notification-${java.util.UUID.randomUUID()}",
             name = "Уведомление: $varName",
             version = 1,
             steps = listOf(
@@ -76,7 +76,7 @@ object BuiltinTemplates {
     private fun delayScenario(params: Map<String, String>): ScriptDefinition {
         val ms = (params["delayMs"] ?: "1000").toLongOrNull() ?: 1000L
         return ScriptDefinition(
-            id = "template-delay-${System.currentTimeMillis()}",
+            id = "template-delay-${java.util.UUID.randomUUID()}",
             name = "Задержка ${ms}мс",
             version = 1,
             steps = listOf(ScriptStep.Delay(ms))
@@ -103,7 +103,7 @@ object BuiltinTemplates {
         val msgTrue = params["msgTrue"] ?: "Порог пройден"
         val msgFalse = params["msgFalse"] ?: "Порог не пройден"
         return ScriptDefinition(
-            id = "template-conditional-${System.currentTimeMillis()}",
+            id = "template-conditional-${java.util.UUID.randomUUID()}",
             name = "Условие: $condVar >= $threshold",
             version = 1,
             steps = listOf(
@@ -134,7 +134,7 @@ object BuiltinTemplates {
         val url = params["url"] ?: "https://example.com"
         val responseVar = params["responseVar"] ?: "httpResponse"
         return ScriptDefinition(
-            id = "template-http-get-${System.currentTimeMillis()}",
+            id = "template-http-get-${java.util.UUID.randomUUID()}",
             name = "HTTP GET: $url",
             version = 1,
             steps = listOf(
@@ -161,7 +161,7 @@ object BuiltinTemplates {
     private fun telegramNotificationScenario(params: Map<String, String>): ScriptDefinition {
         val message = params["message"] ?: "Сценарий выполнен"
         return ScriptDefinition(
-            id = "template-telegram-${System.currentTimeMillis()}",
+            id = "template-telegram-${java.util.UUID.randomUUID()}",
             name = "Telegram уведомление",
             version = 1,
             steps = listOf(
