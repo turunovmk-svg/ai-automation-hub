@@ -19,6 +19,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,7 +54,9 @@ enum class HubScreenRoute(
     History("История", Icons.Default.History),
     Integrations("Интеграции", Icons.Default.Sync),
     Settings("Настройки", Icons.Default.Settings),
-    Account("Аккаунт", Icons.Default.AccountCircle)
+    Account("Аккаунт", Icons.Default.AccountCircle),
+    Secrets("Секреты", Icons.Default.Lock),
+    Schedules("Расписания", Icons.Default.Schedule)
 }
 
 @Composable

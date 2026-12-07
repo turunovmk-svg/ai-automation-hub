@@ -49,7 +49,17 @@ import kotlinx.coroutines.launch
 @Composable
 fun AIAutomationHubApp(activity: ComponentActivity) {
     val context: Context = activity.applicationContext
-    val themeMode by rememberThemeMode()
+    // Тема из SharedPreferences с применением при переключении
+    val settingsPrefs = remember { context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE) }
+    var themeMode by remember {
+        mutableStateOf(
+            when (settingsPrefs.getString("theme_mode", "system")) {
+                "light" -> ThemeMode.Light
+                "dark" -> ThemeMode.Dark
+                else -> ThemeMode.System
+            }
+        )
+    }
     val colors = hubColors()
     val scope = rememberCoroutineScope()
 
@@ -83,6 +93,21 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
         }
     }
 
+    val switchTheme: () -> Unit = {
+        val current = settingsPrefs.getString("theme_mode", "system") ?: "system"
+        val next = when (current) {
+            "system" -> "light"
+            "light" -> "dark"
+            else -> "system"
+        }
+        settingsPrefs.edit().putString("theme_mode", next).apply()
+        themeMode = when (next) {
+            "light" -> ThemeMode.Light
+            "dark" -> ThemeMode.Dark
+            else -> ThemeMode.System
+        }
+    }
+
     HubTheme(themeMode = themeMode) {
         if (isTablet) {
             TabletLayout(
@@ -95,6 +120,7 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                 onScenarioIdChange = { scenarioIdToView = it },
                 onEditingScriptChange = { currentEditingScript = it },
                 onRunScript = runScript,
+                onThemeSwitch = switchTheme,
                 prefs = prefs
             )
         } else {
@@ -108,6 +134,7 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                 onScenarioIdChange = { scenarioIdToView = it },
                 onEditingScriptChange = { currentEditingScript = it },
                 onRunScript = runScript,
+                onThemeSwitch = switchTheme,
                 prefs = prefs
             )
         }
@@ -126,6 +153,7 @@ private fun TabletLayout(
     onScenarioIdChange: (String?) -> Unit,
     onEditingScriptChange: (ScriptDefinition?) -> Unit,
     onRunScript: (ScriptDefinition) -> Unit,
+    onThemeSwitch: () -> Unit,
     prefs: SharedPreferences
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
@@ -154,6 +182,7 @@ private fun TabletLayout(
                 onScenarioIdChange = onScenarioIdChange,
                 onEditingScriptChange = onEditingScriptChange,
                 onRunScript = onRunScript,
+                onThemeSwitch = onThemeSwitch,
                 prefs = prefs
             )
         }
@@ -172,6 +201,7 @@ private fun PhoneLayout(
     onScenarioIdChange: (String?) -> Unit,
     onEditingScriptChange: (ScriptDefinition?) -> Unit,
     onRunScript: (ScriptDefinition) -> Unit,
+    onThemeSwitch: () -> Unit,
     prefs: SharedPreferences
 ) {
     Scaffold(
@@ -203,6 +233,7 @@ private fun PhoneLayout(
                 onScenarioIdChange = onScenarioIdChange,
                 onEditingScriptChange = onEditingScriptChange,
                 onRunScript = onRunScript,
+                onThemeSwitch = onThemeSwitch,
                 prefs = prefs
             )
         }
@@ -220,6 +251,7 @@ private fun ScreenContent(
     onScenarioIdChange: (String?) -> Unit,
     onEditingScriptChange: (ScriptDefinition?) -> Unit,
     onRunScript: (ScriptDefinition) -> Unit,
+    onThemeSwitch: () -> Unit,
     prefs: SharedPreferences
 ) {
     val colors = hubColors()
@@ -467,7 +499,7 @@ private fun ScreenContent(
             ) {
                 SettingsScreen(
                     context = context,
-                    onThemeChange = { cycleTheme(context) },
+                    onThemeChange = { onThemeSwitch() },
                     onNotificationsToggle = { enabled -> setNotificationsEnabled(context, enabled) },
                     onLanguageChange = { cycleLanguage(context) },
                     onTimeoutChange = { cycleTimeout(context) },
@@ -485,8 +517,40 @@ private fun ScreenContent(
                         val repository = ScriptRepository.getInstance(context)
                         repository.clearExecutionHistory()
                     },
-                    onAccountClick = { onRouteChange(HubScreenRoute.Account) }
+                    onAccountClick = { onRouteChange(HubScreenRoute.Account) },
+                    onSecretsClick = { onRouteChange(HubScreenRoute.Secrets) },
+                    onSchedulesClick = { onRouteChange(HubScreenRoute.Schedules) }
                 )
+            }
+        }
+        HubScreenRoute.Secrets -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)) + slideInHorizontally(
+                    initialOffsetX = { fullWidth -> fullWidth / 8 },
+                    animationSpec = tween(300)
+                ),
+                exit = slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> -fullWidth / 8 },
+                    animationSpec = tween(200)
+                )
+            ) {
+                SecretsScreen(onBack = { onRouteChange(HubScreenRoute.Settings) })
+            }
+        }
+        HubScreenRoute.Schedules -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)) + slideInHorizontally(
+                    initialOffsetX = { fullWidth -> fullWidth / 8 },
+                    animationSpec = tween(300)
+                ),
+                exit = slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> -fullWidth / 8 },
+                    animationSpec = tween(200)
+                )
+            ) {
+                SchedulesScreen()
             }
         }
         HubScreenRoute.Account -> {
