@@ -210,9 +210,7 @@ fun LocalAiScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                 Button(
                     onClick = {
                         val currentPrompt = chatPrompt.trim()
-                        val conversation = (chatHistory.takeLast(6).flatMap { (user, assistant) ->
-                            listOf("Пользователь: $user", "Помощник: $assistant")
-                        } + "Пользователь: $currentPrompt\nПомощник:").joinToString("\n")
+                        val conversation = buildLocalChatPrompt(chatHistory, currentPrompt)
                         pendingChatPrompt = currentPrompt
                         chatPrompt = ""
                         viewModel.generateChat(conversation)
