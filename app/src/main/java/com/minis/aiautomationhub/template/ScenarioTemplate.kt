@@ -165,7 +165,7 @@ object BuiltinTemplates {
                     method = "POST",
                     url = "https://api.telegram.org/bot{{secret:telegramBotToken}}/sendMessage",
                     headers = mapOf("Content-Type" to "application/json"),
-                    body = "{\"chat_id\":\"{{chatId}}\",\"text\":\"{{message}}\"}",
+                    body = "{\"chat_id\":\"{{json:chatId}}\",\"text\":\"{{json:message}}\"}",
                     timeoutMs = 20_000,
                     maxRetries = 2,
                     retryDelayMs = 2_000,
