@@ -101,7 +101,7 @@ class ScriptTransferTest {
     @Test
     fun exportRejectsScriptsThatCannotBeImportedAgain() {
         assertThrows(IllegalArgumentException::class.java) {
-            ScriptTransfer.export(listOf(script("invalid").copy(name = "")))
+            ScriptTransfer.export(listOf(script("invalid").copy(steps = emptyList())))
         }
     }
 
