@@ -63,10 +63,11 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
             if (settingsPrefs.getBoolean("dark_theme", false)) ThemeMode.Dark else ThemeMode.Light
         } else ThemeMode.System
     }
-    var selectedRoute by remember { mutableStateOf(HubScreenRoute.Home) }
-    var createRequestId by remember { mutableStateOf(0) }
-    var pendingScriptId by remember { mutableStateOf<String?>(null) }
-    var pendingAgentPrompt by remember { mutableStateOf<String?>(null) }
+    // Preserve the selected destination and pending hand-off when Android recreates the Activity.
+    var selectedRoute by rememberSaveable { mutableStateOf(HubScreenRoute.Home) }
+    var createRequestId by rememberSaveable { mutableStateOf(0) }
+    var pendingScriptId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingAgentPrompt by rememberSaveable { mutableStateOf<String?>(null) }
 
     BackHandler(enabled = selectedRoute != HubScreenRoute.Home) {
         selectedRoute = when (selectedRoute) {
