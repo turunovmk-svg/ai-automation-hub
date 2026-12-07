@@ -256,6 +256,11 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                 factory = { viewContext ->
                     val existing = activeTab.view
                     val view = existing ?: WebView(viewContext).apply {
+                        if (multiProfileSupported) {
+                            val profileName = BrowserSessionStore.profileNameForTab(activeTab.id)
+                            ProfileStore.getInstance().getOrCreateProfile(profileName)
+                            WebViewCompat.setProfile(this, profileName)
+                        }
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.allowFileAccess = false
@@ -287,7 +292,14 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                                 pageTitle = title
                                 if (!url.isNullOrBlank()) address = url
                                 updateTab(activeTab.id, url = url, title = title, view = view)
-                                CookieManager.getInstance().flush()
+                                if (multiProfileSupported) {
+                                    ProfileStore.getInstance()
+                                        .getProfile(BrowserSessionStore.profileNameForTab(activeTab.id))
+                                        ?.getCookieManager()
+                                        ?.flush()
+                                } else {
+                                    CookieManager.getInstance().flush()
+                                }
                             }
                         }
                     }
