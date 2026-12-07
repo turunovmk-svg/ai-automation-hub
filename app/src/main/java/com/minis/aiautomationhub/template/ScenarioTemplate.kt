@@ -338,6 +338,38 @@ object BuiltinTemplates {
                     )
                 )
             )
+        ),
+        ScenarioTemplate(
+            id = "tiktok-profile",
+            name = "TikTok: профиль",
+            description = "Получает базовый профиль TikTok через Open API и сохраняет полный JSON-ответ.",
+            purpose = "Проверить доступ к профилю TikTok в сценарии. Требуется access token со scope user.info.basic и интернет; публикация видео этим шаблоном не выполняется.",
+            example = "Подключите TikTok в Настройки → Интеграции, затем запустите сценарий.",
+            parameters = emptyList(),
+            steps = listOf(
+                ScriptStep.SetVariable("tiktokDisplayName", ScriptValue.Str("имя недоступно")),
+                ScriptStep.SetVariable("tiktokOpenId", ScriptValue.Str("—")),
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,avatar_url",
+                    headers = mapOf(
+                        "Authorization" to "Bearer {{secret:integration_tiktok_secret}}",
+                        "Accept" to "application/json"
+                    ),
+                    timeoutMs = 20_000,
+                    storeResponseAs = "tiktokProfileResponse",
+                    storeStatusAs = "tiktokProfileStatus",
+                    extract = mapOf(
+                        "tiktokDisplayName" to "data.user.display_name",
+                        "tiktokOpenId" to "data.user.open_id"
+                    ),
+                    failOnHttpError = true
+                ),
+                ScriptStep.Notification(
+                    title = "TikTok",
+                    message = "Профиль: {{tiktokDisplayName}} · HTTP {{tiktokProfileStatus}}"
+                )
+            )
         )
     )
 
