@@ -369,14 +369,6 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                                 profile.getCookieManager().flush()
                                 finishWhenComplete()
                             }
-                        }                    } else {
-                            val remaining = java.util.concurrent.atomic.AtomicInteger(profiles.size)
-                            profiles.forEach { profile ->
-                                profile.getCookieManager().removeAllCookies {
-                                    profile.getCookieManager().flush()
-                                    if (remaining.decrementAndGet() == 0) finishClear()
-                                }
-                            }
                         }
                     } else {
                         WebStorage.getInstance().deleteAllData()
