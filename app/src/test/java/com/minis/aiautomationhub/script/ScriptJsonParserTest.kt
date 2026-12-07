@@ -30,7 +30,7 @@ class ScriptJsonParserTest {
 
     @Test
     fun rejectsMoreThanMaximumTotalNestedSteps() {
-        val leaf = ScriptStep.SetVariable("x", ScriptValue.Num(1.0))
+        val leaf = ScriptStep.Delay(ms = 1L)
         val steps = (1..501).map { ScriptStep.Loop(count = 1, body = listOf(leaf)) }
         val json = ScriptJsonParser.serialize(ScriptDefinition(id = "many", name = "Many", version = 1, steps = steps))
         try {
