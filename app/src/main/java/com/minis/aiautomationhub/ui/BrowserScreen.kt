@@ -192,7 +192,11 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Вкладки используют общий профиль cookies; очистка завершит вход на сайтах.",
+                if (multiProfileSupported) {
+                    "У каждой вкладки отдельный профиль cookies и данных сайтов."
+                } else {
+                    "Этот WebView не поддерживает изоляцию профилей: вкладки используют общий профиль."
+                },
                 style = typography.bodySmall,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
