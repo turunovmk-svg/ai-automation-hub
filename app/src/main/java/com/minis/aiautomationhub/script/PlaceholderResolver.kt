@@ -1,14 +1,16 @@
 package com.minis.aiautomationhub.script
 
 /**
- * Подстановка переменных и секретов в строки HTTP-шага.
+ * Подстановка переменных и секретов в строках сценария.
  *
- * Поддерживаются два вида подстановок:
- *  - `{{variableName}}` — значение переменной сценария;
- *  - `{{secret:SECRET_NAME}}` — значение секрета из хранилища.
+ * Поддерживаются:
+ *  - `{{variableName}}` — обычная подстановка переменной;
+ *  - `{{secret:SECRET_NAME}}` — обычная подстановка секрета;
+ *  - `{{json:variableName}}` и `{{json:secret:SECRET_NAME}}` — JSON-экранирование
+ *    значения без внешних кавычек. JSON-вариант предназначен для использования
+ *    ВНУТРИ строкового значения JSON, например `"text":"{{json:message}}"`.
  *
- * Значения секретов подставляются в текст, но никогда не попадают в лог
- * выполнения: логируется только факт подстановки.
+ * Значения секретов никогда не попадают в лог выполнения.
  */
 object PlaceholderResolver {
 
@@ -16,12 +18,6 @@ object PlaceholderResolver {
 
     class ResolutionException(message: String) : IllegalArgumentException(message)
 
-    /**
-     * Разрешает все подстановки в строке.
-     * Бросает [ResolutionException], если переменная или секрет не найдены.
-     *
-     * @param secretLookup функция получения секрета по имени (значения не логируются).
-     */
     fun resolve(
         text: String,
         context: ExecutionContext,
@@ -32,6 +28,16 @@ object PlaceholderResolver {
         val result = PATTERN.replace(text) { match ->
             val key = match.groupValues[1].trim()
             when {
+                key.startsWith("json:secret:") -> {
+                    val secretName = key.removePrefix("json:secret:").trim()
+                    val value = secretLookup(secretName)
+                    if (value == null) {
+                        error = "Unknown secret: $secretName"
+                        ""
+                    } else {
+                        escapeJsonString(value)
+                    }
+                }
                 key.startsWith("secret:") -> {
                     val secretName = key.substring("secret:".length).trim()
                     val value = secretLookup(secretName)
@@ -42,16 +48,23 @@ object PlaceholderResolver {
                         value
                     }
                 }
+                key.startsWith("json:") -> {
+                    val variableName = key.removePrefix("json:").trim()
+                    val value = context.get(variableName)
+                    if (value == null) {
+                        error = "Unknown variable: $variableName"
+                        ""
+                    } else {
+                        escapeJsonString(value.toPlaceholderString())
+                    }
+                }
                 else -> {
                     when (val value = context.get(key)) {
                         null -> {
                             error = "Unknown variable: $key"
                             ""
                         }
-                        is ScriptValue.Str -> value.value
-                        is ScriptValue.Num -> formatNumber(value.value)
-                        is ScriptValue.Bool -> value.value.toString()
-                        is ScriptValue.Null -> "null"
+                        else -> value.toPlaceholderString()
                     }
                 }
             }
@@ -60,9 +73,6 @@ object PlaceholderResolver {
         return result
     }
 
-    /**
-     * Разрешает подстановки, возвращая null вместо исключения.
-     */
     fun resolveOrNull(
         text: String,
         context: ExecutionContext,
@@ -75,17 +85,44 @@ object PlaceholderResolver {
         }
     }
 
-    /**
-     * Возвращает имена использованных секретов (для аудита и логирования
-     * без раскрытия значений).
-     */
-    fun referencedSecrets(text: String): List<String> {
-        return PATTERN.findAll(text)
+    fun referencedSecrets(text: String): List<String> =
+        PATTERN.findAll(text)
             .map { it.groupValues[1].trim() }
-            .filter { it.startsWith("secret:") }
-            .map { it.substring("secret:".length).trim() }
+            .mapNotNull { key ->
+                when {
+                    key.startsWith("json:secret:") -> key.removePrefix("json:secret:").trim()
+                    key.startsWith("secret:") -> key.removePrefix("secret:").trim()
+                    else -> null
+                }
+            }
+            .filter { it.isNotBlank() }
             .distinct()
             .toList()
+
+    private fun ScriptValue.toPlaceholderString(): String = when (this) {
+        is ScriptValue.Str -> value
+        is ScriptValue.Num -> formatNumber(value)
+        is ScriptValue.Bool -> value.toString()
+        is ScriptValue.Null -> "null"
+    }
+
+    private fun escapeJsonString(value: String): String = buildString(value.length) {
+        value.forEach { char ->
+            when (char) {
+                '\\' -> append("\\\\")
+                '"' -> append("\\\"")
+                '\b' -> append("\\b")
+                '\u000C' -> append("\\f")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> if (char.code < 0x20) {
+                    append("\\u").append(char.code.toString(16).padStart(4, '0'))
+                } else {
+                    append(char)
+                }
+            }
+        }
     }
 
     private fun formatNumber(value: Double): String {
