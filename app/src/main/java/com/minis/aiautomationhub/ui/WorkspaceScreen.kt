@@ -17,16 +17,26 @@ import androidx.compose.runtime.Composable
  */
 @Composable
 fun WorkspaceScreen(context: Context, onBack: () -> Unit) {
+    val colors = hubColors()
+    val typography = hubTypography()
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth >= 700.dp) {
-            Row(Modifier.fillMaxSize()) {
-                BrowserScreen(context = context, onBack = onBack, modifier = Modifier.weight(1f))
-                LocalAiScreen(context = context, onBack = onBack, modifier = Modifier.weight(1f))
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                BrowserScreen(context = context, onBack = onBack, modifier = Modifier.weight(1f))
-                LocalAiScreen(context = context, onBack = onBack, modifier = Modifier.weight(1f))
+        Column(Modifier.fillMaxSize()) {
+            androidx.compose.material3.Text(
+                "Совместная работа: браузер и локальный ИИ. На устройстве с 4 ГБ ОЗУ используйте небольшую GGUF-модель; тяжёлые страницы и крупные модели могут конкурировать за память.",
+                style = typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+            if (maxWidth >= 700.dp) {
+                Row(Modifier.fillMaxWidth().weight(1f)) {
+                    BrowserScreen(context = context, onBack = onBack, modifier = Modifier.weight(1f))
+                    LocalAiScreen(context = context, onBack = onBack, modifier = Modifier.weight(1f))
+                }
+            } else {
+                Column(Modifier.fillMaxWidth().weight(1f)) {
+                    BrowserScreen(context = context, onBack = onBack, modifier = Modifier.weight(1f))
+                    LocalAiScreen(context = context, onBack = onBack, modifier = Modifier.weight(1f))
+                }
             }
         }
     }
