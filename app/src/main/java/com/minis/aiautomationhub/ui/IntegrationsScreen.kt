@@ -402,6 +402,10 @@ fun IntegrationsScreen(context: Context) {
                                 "Токен содержит недопустимые символы."
                             }
                         }
+                        if (id == "twitter" && store.load("twitter")?.secret != trimmedSecret) {
+                            // A client-ID change invalidates the previous OAuth identity and pending PKCE flow.
+                            XOAuthClient(context).disconnect()
+                        }
                         store.save(id, IntegrationCredentials(endpoint.trim().trimEnd('/'), trimmedSecret))
                         statuses[id] = "Сохранено · нажмите «Проверить»"
                         refreshKey++
