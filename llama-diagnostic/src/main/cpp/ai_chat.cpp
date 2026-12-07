@@ -336,7 +336,14 @@ Java_com_minis_llama_diagnostic_NativeBridge_nativeProcessSystemPrompt(
     sparams.temp = 0.8f;
     g_sampler = common_sampler_init(g_model, sparams);
     if (!g_sampler) {
-        LOGe("common_sampler_init() failed while resetting chat turn");
+        LOGe("common_sampler_init() failed while resetting chat turn; releasing context for recovery");
+        g_ready.store(false);
+        g_batch = common_batch();
+        if (g_context) {
+            llama_free(g_context);
+            g_context = nullptr;
+        }
+        g_current_position = 0;
         return 4;
     }
 
