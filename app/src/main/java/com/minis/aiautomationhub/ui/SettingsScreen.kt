@@ -155,6 +155,15 @@ fun SettingsScreen(
                 onClick = onLocalAiClick
             )
         }
+        item { SectionHeader("Безопасность и приватность") }
+        item {
+            Text(
+                "Обычные сценарии выполняются локально. Сеть используется только шагами HTTP/браузера, подключёнными интеграциями или выбранным удалённым AI после отдельного согласия. Секреты интеграций хранятся в защищённом хранилище Android. Cookies браузера общие для его вкладок; их можно очистить на экране браузера. Фоновые запуски и уведомления можно отключить выше.",
+                style = typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+            )
+        }
         item { SectionHeader("Аккаунт и данные") }
         item {
             PreferenceRow(
