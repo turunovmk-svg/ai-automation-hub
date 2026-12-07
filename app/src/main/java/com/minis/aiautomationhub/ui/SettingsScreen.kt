@@ -1,6 +1,12 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -13,6 +19,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Switch
@@ -60,6 +67,19 @@ fun SettingsScreen(
     var notifications by remember { mutableStateOf(prefs.getBoolean("notifications_enabled", true)) }
     var confirmDelete by remember { mutableStateOf(prefs.getBoolean("confirm_delete", true)) }
     var backgroundRuns by remember { mutableStateOf(prefs.getBoolean("background_runs", true)) }
+    var notificationPermissionGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var notificationPermissionStatus by remember { mutableStateOf<String?>(null) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        notificationPermissionGranted = granted
+        notificationPermissionStatus = if (granted) "Разрешение уведомлений выдано." else "Разрешение отклонено; системные уведомления могут не показываться."
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -145,6 +165,34 @@ fun SettingsScreen(
                     })
                 }
             )
+        }
+        item {
+            PreferenceRow(
+                title = "Разрешение Android для уведомлений",
+                subtitle = if (Build.VERSION.SDK_INT < 33) "На этой версии Android отдельное разрешение не требуется."
+                    else if (notificationPermissionGranted) "Разрешение выдано."
+                    else "Запрос показывается только после нажатия; можно оставить выключенным.",
+                icon = Icons.Default.Notifications,
+                trailing = {
+                    Button(
+                        onClick = {
+                            if (Build.VERSION.SDK_INT < 33) {
+                                notificationPermissionGranted = true
+                                notificationPermissionStatus = "На этой версии Android разрешение не требуется."
+                            } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+                                notificationPermissionGranted = true
+                                notificationPermissionStatus = "Разрешение уже выдано."
+                            } else {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
+                        enabled = !notificationPermissionGranted
+                    ) { Text(if (notificationPermissionGranted) "Выдано" else "Разрешить") }
+                }
+            )
+        }
+        notificationPermissionStatus?.let { status ->
+            item { Text(status, style = typography.bodySmall, color = colors.onSurfaceVariant) }
         }
         item { SectionHeader("Локальный ИИ") }
         item {
