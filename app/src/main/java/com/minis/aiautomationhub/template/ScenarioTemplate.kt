@@ -299,6 +299,45 @@ object BuiltinTemplates {
                     )
                 )
             )
+        ),
+        ScenarioTemplate(
+            id = "x-publish-post",
+            name = "X: опубликовать пост",
+            description = "Публикует текст в X через OAuth 2.0. Перед отправкой показывает полный текст и требует подтверждение.",
+            purpose = "Опубликовать короткий пост в X. Требуется подключённый X OAuth с разрешением tweet.write и интернет.",
+            example = "text=Автоматизация готова",
+            parameters = listOf(
+                TemplateParameter("text", TemplateParameter.TYPE_STRING, "Текст публикации (до 280 символов)", minLength = 1, maxLength = 280)
+            ),
+            steps = listOf(
+                ScriptStep.UserConfirmation(
+                    prompt = "Опубликовать следующий пост в X?\n\n{{text}}",
+                    onConfirm = listOf(
+                        ScriptStep.HttpRequest(
+                            method = "POST",
+                            url = "https://api.x.com/2/tweets",
+                            headers = mapOf(
+                                "Authorization" to "Bearer {{secret:twitter_oauth_access_token}}",
+                                "Content-Type" to "application/json",
+                                "Accept" to "application/json"
+                            ),
+                            body = "{\"text\":\"{{json:text}}\"}",
+                            timeoutMs = 20_000,
+                            storeResponseAs = "xPostResponse",
+                            storeStatusAs = "xPostStatus",
+                            extract = mapOf("xPostId" to "data.id"),
+                            failOnHttpError = true
+                        ),
+                        ScriptStep.Notification(
+                            title = "X",
+                            message = "Запрос публикации завершён. HTTP {{xPostStatus}} · ID {{xPostId}}"
+                        )
+                    ),
+                    onCancel = listOf(
+                        ScriptStep.Notification(title = "X", message = "Публикация отменена.")
+                    )
+                )
+            )
         )
     )
 
