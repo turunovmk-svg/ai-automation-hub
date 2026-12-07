@@ -16,4 +16,4 @@ docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges \
 
 Terminate access to cloud metadata, loopback, private networks, and internal DNS at the deployment firewall as well as in the application. The in-process URL/DNS guard is defense in depth, not a replacement for network egress policy; browser DNS can otherwise change after validation. Keep the runner behind HTTPS and do not expose it publicly without a strong token and rate limits.
 
-The runner is stateful and in-memory: sessions are isolated and expire after 30 minutes, but restart terminates active sessions. Use one runner per trusted deployment and do not reuse this service for arbitrary third-party users without additional quotas and audit controls.
+The runner is stateful and in-memory: sessions are isolated and expire after 30 minutes, session capacity is clamped to 1–32 (default 8), and page-side JavaScript evaluation is limited to 10 seconds; a timed-out evaluation closes that session. Restart terminates active sessions. Use one runner per trusted deployment and do not reuse this service for arbitrary third-party users without additional quotas and audit controls.
