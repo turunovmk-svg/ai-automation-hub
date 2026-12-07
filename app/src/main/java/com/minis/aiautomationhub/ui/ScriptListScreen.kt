@@ -361,6 +361,8 @@ fun AIAutomationHubApp(
     var importText by remember { mutableStateOf("") }
     var importError by remember { mutableStateOf<String?>(null) }
     var importStatus by remember { mutableStateOf<String?>(null) }
+    /** Scope for import/export and AI operations; cancelled when this screen leaves composition. */
+    val coroutineScope = rememberCoroutineScope()
 
     fun refreshSecrets() {
         secretNames.clear()
@@ -413,25 +415,21 @@ fun AIAutomationHubApp(
         }
     }
 
-    fun exportAllScripts(): String {
-        return ScriptTransfer.export(scripts)
-    }
-
-    fun importScripts(json: String): Int {
-        val parsed = ScriptTransfer.parse(json)
+    suspend fun importScripts(json: String): Int {
+        val parsed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            ScriptTransfer.parse(json)
+        }
         val existingIds = scripts.map { it.id }.toSet()
         val prepared = ScriptTransfer.prepareForImport(parsed, existingIds)
-        var imported = 0
-        for (toSave in prepared) {
-            if (repository.saveScript(toSave)) {
-                scripts.removeAll { it.id == toSave.id }
-                scripts.add(0, toSave)
-                imported++
-            }
+        val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            prepared.filter { repository.saveScript(it) }
         }
-        return imported
+        saved.forEach { toSave ->
+            scripts.removeAll { it.id == toSave.id }
+            scripts.add(0, toSave)
+        }
+        return saved.size
     }
-
     fun copyToClipboard(label: String, text: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         clipboard.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
@@ -477,9 +475,6 @@ fun AIAutomationHubApp(
             }
         }
     }
-
-    /** Scope для корутин (запуск сценариев, AI-генерация) — отменяется при уходе с экрана. */
-    val coroutineScope = rememberCoroutineScope()
 
     /** Настройки и состояние AI-генерации (настройки хранятся в SharedPreferences). */
     val aiPrefs = remember { context.getSharedPreferences("ai_settings", Context.MODE_PRIVATE) }
