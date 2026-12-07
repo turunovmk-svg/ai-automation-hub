@@ -114,7 +114,7 @@ sealed class ScriptStep {
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep()
 
-    /** Цикл по коллекции. */
+    /** Цикл по коллекции (значение переменной — элементы через запятую). */
     data class Foreach(
         val collectionVariable: String,
         val itemVariable: String,
@@ -122,13 +122,52 @@ sealed class ScriptStep {
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep()
 
-    /** HTTP-запрос. */
+    /** Цикл с фиксированным числом итераций (ограничен лимитом движка). */
+    data class Loop(
+        val count: Int,
+        val body: List<ScriptStep>,
+        override val id: String = java.util.UUID.randomUUID().toString()
+    ) : ScriptStep()
+
+    /** Запрос подтверждения пользователя с ветками подтвердить/отменить. */
+    data class UserConfirmation(
+        val prompt: String,
+        val onConfirm: List<ScriptStep>,
+        val onCancel: List<ScriptStep>,
+        override val id: String = java.util.UUID.randomUUID().toString()
+    ) : ScriptStep()
+
+    /** Запустить установленное приложение по имени пакета. */
+    data class LaunchApp(
+        val packageName: String,
+        override val id: String = java.util.UUID.randomUUID().toString()
+    ) : ScriptStep()
+
+    /** Открыть URL во внешнем браузере/приложении по intent. */
+    data class OpenUrl(
+        val url: String,
+        override val id: String = java.util.UUID.randomUUID().toString()
+    ) : ScriptStep()
+
+    /**
+     * HTTP-запрос с защитой (SSRF через [HttpEngine]).
+     *
+     * Ответ может быть сохранён целиком ([storeResponseAs]), статус —
+     * [storeStatusAs], отдельные JSON-поля — [extract] (путь → переменная).
+     */
     data class HttpRequest(
         val method: String,
         val url: String,
         val body: String? = null,
         val headers: Map<String, String> = emptyMap(),
+        val query: Map<String, String> = emptyMap(),
+        val timeoutMs: Long = 15_000,
+        val maxRetries: Int = 0,
+        val retryDelayMs: Long = 1_000,
         val storeResponseAs: String? = null,
+        val storeStatusAs: String? = null,
+        val extract: Map<String, String> = emptyMap(),
+        val failOnHttpError: Boolean = true,
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep()
 
