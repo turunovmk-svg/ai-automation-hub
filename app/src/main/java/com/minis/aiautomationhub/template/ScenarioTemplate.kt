@@ -204,6 +204,56 @@ object BuiltinTemplates {
                     message = "Список репозиториев получен. HTTP {{githubStatus}}"
                 )
             )
+        ),
+        ScenarioTemplate(
+            id = "github-create-issue",
+            name = "GitHub: создать issue",
+            description = "Создаёт issue в выбранном репозитории. Перед POST-запросом сценарий обязательно спрашивает подтверждение.",
+            purpose = "Создать issue через GitHub REST API с явным подтверждением. Требуется подключённый PAT с минимальными правами на issues.",
+            example = "owner=octocat, repo=hello-world, title=Новая задача, body=Описание задачи",
+            parameters = listOf(
+                TemplateParameter("owner", TemplateParameter.TYPE_STRING, "Владелец репозитория", minLength = 1, maxLength = 39),
+                TemplateParameter("repo", TemplateParameter.TYPE_STRING, "Название репозитория", minLength = 1, maxLength = 100),
+                TemplateParameter("title", TemplateParameter.TYPE_STRING, "Заголовок issue", minLength = 1, maxLength = 256),
+                TemplateParameter(
+                    "body",
+                    TemplateParameter.TYPE_STRING,
+                    "Описание issue (можно оставить пустым)",
+                    required = false,
+                    default = ScriptValue.Str(""),
+                    maxLength = 5_000
+                )
+            ),
+            steps = listOf(
+                ScriptStep.UserConfirmation(
+                    prompt = "Создать issue в GitHub: {{owner}}/{{repo}} — {{title}}?",
+                    onConfirm = listOf(
+                        ScriptStep.HttpRequest(
+                            method = "POST",
+                            url = "https://api.github.com/repos/{{owner}}/{{repo}}/issues",
+                            headers = mapOf(
+                                "Accept" to "application/vnd.github+json",
+                                "Authorization" to "Bearer {{secret:integration_github_secret}}",
+                                "X-GitHub-Api-Version" to "2022-11-28",
+                                "User-Agent" to "AI-Automation-Hub-Android",
+                                "Content-Type" to "application/json"
+                            ),
+                            body = "{\"title\":\"{{json:title}}\",\"body\":\"{{json:body}}\"}",
+                            timeoutMs = 15_000,
+                            storeResponseAs = "githubIssueResponse",
+                            storeStatusAs = "githubIssueStatus",
+                            failOnHttpError = true
+                        ),
+                        ScriptStep.Notification(
+                            title = "GitHub",
+                            message = "Issue создан. HTTP {{githubIssueStatus}}"
+                        )
+                    ),
+                    onCancel = listOf(
+                        ScriptStep.Notification(title = "GitHub", message = "Создание issue отменено.")
+                    )
+                )
+            )
         )
     )
 
