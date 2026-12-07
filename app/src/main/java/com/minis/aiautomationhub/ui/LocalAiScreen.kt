@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +60,8 @@ fun LocalAiScreen(context: Context, onBack: () -> Unit) {
     val viewModel = remember(app) { DiagnosticViewModel(app) }
     var revision by remember { mutableStateOf(0) }
     var chatPrompt by remember { mutableStateOf("") }
+    var chatHistory by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    var pendingChatPrompt by remember { mutableStateOf<String?>(null) }
     DisposableEffect(viewModel) {
         viewModel.setUiCallback { revision++ }
         onDispose { viewModel.shutdown() }
@@ -77,6 +80,14 @@ fun LocalAiScreen(context: Context, onBack: () -> Unit) {
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) viewModel.onModelFileSelected(uri)
+    }
+
+    LaunchedEffect(snapshot.busy, snapshot.chatResponse) {
+        val pending = pendingChatPrompt
+        if (!snapshot.busy && pending != null && snapshot.chatResponse.isNotBlank()) {
+            chatHistory = (chatHistory + (pending to snapshot.chatResponse)).takeLast(10)
+            pendingChatPrompt = null
+        }
     }
 
     Column(
@@ -184,25 +195,31 @@ fun LocalAiScreen(context: Context, onBack: () -> Unit) {
                     enabled = !snapshot.busy
                 )
                 Button(
-                    onClick = { viewModel.generateChat(chatPrompt) },
+                    onClick = {
+                        val currentPrompt = chatPrompt.trim()
+                        val conversation = (chatHistory.takeLast(6).flatMap { (user, assistant) ->
+                            listOf("Пользователь: $user", "Помощник: $assistant")
+                        } + "Пользователь: $currentPrompt\nПомощник:").joinToString("\n")
+                        pendingChatPrompt = currentPrompt
+                        chatPrompt = ""
+                        viewModel.generateChat(conversation)
+                    },
                     enabled = !snapshot.busy && chatPrompt.isNotBlank() && snapshot.modelPath.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null)
                     Text("  Отправить локально")
                 }
-                if (snapshot.chatResponse.isNotBlank()) {
-                    Surface(
-                        color = colors.surfaceVariant,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            snapshot.chatResponse,
-                            style = typography.bodyMedium,
-                            color = colors.onSurface,
-                            modifier = Modifier.padding(12.dp)
-                        )
+                chatHistory.forEach { (user, assistant) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Вы", style = typography.labelMedium, color = colors.primary)
+                        Surface(color = colors.surfaceVariant, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            Text(user, style = typography.bodyMedium, color = colors.onSurface, modifier = Modifier.padding(10.dp))
+                        }
+                        Text("Локальный помощник", style = typography.labelMedium, color = colors.tertiary)
+                        Surface(color = colors.surface, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            Text(assistant, style = typography.bodyMedium, color = colors.onSurface, modifier = Modifier.padding(10.dp))
+                        }
                     }
                 }
             }
