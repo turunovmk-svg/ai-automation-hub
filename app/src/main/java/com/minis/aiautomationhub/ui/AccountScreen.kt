@@ -1,6 +1,10 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
+import java.text.ParsePosition
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,6 +50,22 @@ import kotlinx.coroutines.withContext
  * Sync stays explicitly unavailable until the local SQLite records have a tested
  * export/import and conflict-reconciliation path.
  */
+private fun parseUtcTimestamp(value: String): Long? {
+    val match = Regex("""^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2})(?:\\.(\\d{1,9}))?Z$""")
+        .matchEntire(value) ?: return null
+    val baseText = "${match.groupValues[1]}Z"
+    val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+        isLenient = false
+    }
+    val position = ParsePosition(0)
+    val base = parser.parse(baseText, position) ?: return null
+    if (position.index != baseText.length) return null
+    val fraction = match.groupValues[2]
+    val millis = if (fraction.isEmpty()) 0 else fraction.padEnd(3, '0').take(3).toIntOrNull() ?: return null
+    return base.time + millis
+}
+
 @Composable
 fun AccountScreen(
     context: Context,
@@ -212,9 +232,8 @@ fun AccountScreen(
                                     val localById = local.associateBy { it.id }
                                     for (record in remote) {
                                         if (record.scenarioId.isBlank()) { skipped++; continue }
-                                        val remoteTime = try {
-                                            java.time.Instant.parse(record.updatedAt).toEpochMilli()
-                                        } catch (_: Exception) { skipped++; continue }
+                                        val remoteTime = parseUtcTimestamp(record.updatedAt)
+                                        if (remoteTime == null) { skipped++; continue }
                                         val localRecord = localById[record.scenarioId]
                                         val localTime = localRecord?.updatedAtMillis ?: Long.MIN_VALUE
                                         val localVersion = localRecord?.version ?: 0

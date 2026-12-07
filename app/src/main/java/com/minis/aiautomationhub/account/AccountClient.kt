@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.io.ByteArrayOutputStream
+import java.text.SimpleDateFormat
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -16,6 +17,9 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 data class AccountUser(val id: String, val email: String, val createdAt: String)
@@ -67,6 +71,12 @@ class AccountClient(context: Context) {
         return AccountUser(user.optString("id"), user.optString("email"), user.optString("createdAt"))
     }
 
+    private fun formatUtcTimestamp(epochMillis: Long): String {
+        val formatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+        formatter.timeZone = TimeZone.getTimeZone("UTC")
+        return formatter.format(Date(epochMillis))
+    }
+
     /** Push timestamped script definitions. The caller never sends credentials or execution history. */
     fun pushSyncRecords(baseUrl: String, records: List<SyncPayload>): SyncPushResult {
         val array = JSONArray()
@@ -76,7 +86,7 @@ class AccountClient(context: Context) {
                 .put("name", record.name)
                 .put("payload", record.payload)
                 .put("version", record.version.coerceAtLeast(1))
-                .put("updatedAt", java.time.Instant.ofEpochMilli(record.updatedAtMillis).toString())
+                .put("updatedAt", formatUtcTimestamp(record.updatedAtMillis))
                 .put("deleted", record.deleted))
         }
         val response = request(baseUrl, "/sync/push", JSONObject().put("records", array), tokenFor(baseUrl))
