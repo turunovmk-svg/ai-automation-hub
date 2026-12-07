@@ -86,7 +86,7 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
     fun navigate(raw: String) {
         val normalized = normalizeBrowserUrl(raw)
         if (normalized == null) {
-            pageError = "Разрешены только корректные HTTP/HTTPS-адреса без встроенных логина и пароля."
+            pageError = "Разрешены только HTTPS-адреса без встроенных логина и пароля."
             return
         }
         pageError = null
@@ -231,7 +231,7 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                 if (normalizeBrowserUrl(request.url.toString()) == null) {
-                                    pageError = "Переход заблокирован: разрешены только HTTP/HTTPS-адреса."
+                                    pageError = "Переход заблокирован: для защиты данных разрешён только HTTPS."
                                     return true
                                 }
                                 return false

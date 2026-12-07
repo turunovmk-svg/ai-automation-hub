@@ -11,9 +11,9 @@ class BrowserUrlPolicyTest {
     }
 
     @Test
-    fun acceptsHttpAndHttpsUrls() {
+    fun acceptsHttpsOnly() {
         assertEquals("https://example.com", normalizeBrowserUrl("https://example.com"))
-        assertEquals("http://example.com/status", normalizeBrowserUrl("http://example.com/status"))
+        assertNull(normalizeBrowserUrl("http://example.com/status"))
     }
 
     @Test
