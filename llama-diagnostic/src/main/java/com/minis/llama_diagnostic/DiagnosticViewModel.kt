@@ -321,8 +321,6 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
                 appendLog("Load a model and prepare the context before generation")
                 return@bg
             }
-            isGenerating = true
-            postUi { uiCallback?.invoke() }
             engineState = InferenceEngine.EngineState.Processing
             try {
                 val sysResult = engine.processSystemPrompt(InferenceEngine.FIXED_SYSTEM_PROMPT)
@@ -338,6 +336,9 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
                     return@bg
                 }
                 appendLog("User prompt processed ($userTokens tokens)")
+                isGenerating = true
+                engineState = InferenceEngine.EngineState.Generating
+                postUi { uiCallback?.invoke() }
 
                 val tokens = mutableListOf<String>()
                 var token = engine.generateNextToken()
@@ -382,8 +383,6 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
         }
         bg {
             chatResponse = ""
-            isGenerating = true
-            postUi { uiCallback?.invoke() }
             try {
                 val prepare = engine.prepareContext()
                 if (prepare != 0) {
@@ -403,7 +402,9 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
                     chatResponse = "Модель не приняла сообщение (код $accepted)."
                     return@bg
                 }
+                isGenerating = true
                 engineState = InferenceEngine.EngineState.Generating
+                postUi { uiCallback?.invoke() }
                 val output = StringBuilder()
                 var token = engine.generateNextToken()
                 while (token != null && !isShuttingDown && output.length < 24_000) {
