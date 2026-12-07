@@ -689,16 +689,32 @@ fun AIAutomationHubApp(
         }
     }
 
-    fun runScriptInBackground(scriptId: String) {
-        val settings = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
-        if (!settings.getBoolean("background_runs", true)) {
-            if (!isRunning) {
-                currentStatus = ScriptStatus.FAILED
-                executionLog = listOf("Фоновые запуски отключены в Настройках.")
-            }
-            Toast.makeText(context, "Фоновые запуски отключены в Настройках.", Toast.LENGTH_SHORT).show()
-            return
+    fun recordRejectedBackgroundRun(script: ScriptDefinition, reason: String) {
+        val now = System.currentTimeMillis()
+        val persisted = runCatching {
+            repository.saveExecutionRecord(
+                ScriptRepository.ExecutionRecord(
+                    id = now,
+                    scriptId = script.id,
+                    startedAt = now,
+                    finishedAt = now,
+                    status = ScriptStatus.FAILED,
+                    stepsCompleted = 0,
+                    errorMessage = reason,
+                    executionLog = listOf("Background run rejected before execution: $reason")
+                )
+            )
+        }.getOrDefault(false)
+        currentStatus = ScriptStatus.FAILED
+        executionLog = if (persisted) listOf(reason) else listOf(reason, "Не удалось сохранить запись в истории.")
+        if (selectedScriptId == script.id) {
+            val (history, lines) = loadExecutionHistory(repository, script.id)
+            executionHistory = history
+            if (persisted) executionLog = lines
         }
+    }
+
+    fun runScriptInBackground(scriptId: String) {
         val script = repository.getScript(scriptId)
         if (script == null) {
             if (!isRunning) {
@@ -708,16 +724,22 @@ fun AIAutomationHubApp(
             Toast.makeText(context, "Сценарий не найден в базе.", Toast.LENGTH_SHORT).show()
             return
         }
+        val settings = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+        if (!settings.getBoolean("background_runs", true)) {
+            recordRejectedBackgroundRun(script, "Фоновые запуски отключены в Настройках.")
+            Toast.makeText(context, "Фоновые запуски отключены в Настройках.", Toast.LENGTH_SHORT).show()
+            return
+        }
 
         // Проверяем неподдерживаемые шаги ДО захвата блокировки (зеркалит ScriptRunnerWorker.doWork):
         // иначе блокировка осталась бы удерживаться до истечения TTL для сценария,
         // который Worker сразу отклонит с UNSUPPORTED_STEP.
         val unsupported = firstUnsupportedBackgroundStep(script)
         if (unsupported != null) {
-            if (!isRunning) {
-                currentStatus = ScriptStatus.FAILED
-                executionLog = listOf("Ошибка: фоновый запуск не поддерживает шаг ${unsupported::class.simpleName}")
-            }
+            recordRejectedBackgroundRun(
+                script,
+                "Фоновый запуск не поддерживает шаг ${unsupported::class.simpleName}"
+            )
             Toast.makeText(context, "Фоновый запуск не поддерживает этот тип шага.", Toast.LENGTH_SHORT).show()
             return
         }
