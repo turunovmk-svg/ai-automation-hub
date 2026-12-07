@@ -1,0 +1,113 @@
+# GitLab CI/CD для AI Automation Hub — сборка APK Android
+# Выполняется в облаке GitLab Runner, не требует локальной сборки
+
+stages:
+  - build
+  - test
+  - release
+
+variables:
+  GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+  ANDROID_HOME: "/opt/android-sdk"
+
+cache:
+  key: "${CI_COMMIT_REF_SLUG}"
+  paths:
+    - .gradle/
+    - .gradle-clean/
+
+build_debug_apk:
+  stage: build
+  image: openjdk:17-jdk
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq unzip zip wget curl > /dev/null 2>&1 || true
+    - |
+      if [ ! -d "$ANDROID_HOME" ]; then
+        echo "Android SDK не найден, устанавливаем commandline tools..."
+        mkdir -p "$ANDROID_HOME"
+        cd "$ANDROID_HOME"
+        wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o cmdline-tools.zip
+        unzip -q cmdline-tools.zip -d cmdline-tools
+        mv cmdline-tools/cmdline-tools cmdline-tools/latest
+        rm cmdline-tools.zip
+        yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
+        $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /dev/null 2>&1 || true
+        cd "$CI_PROJECT_DIR"
+      fi
+    - export ANDROID_HOME="$ANDROID_HOME"
+    - export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+    - chmod +x gradlew
+  script:
+    - ./gradlew assembleDebug --no-daemon --stacktrace
+  artifacts:
+    name: "ai-automation-hub-debug-${CI_COMMIT_SHORT_SHA}"
+    paths:
+      - app/build/outputs/apk/debug/app-debug.apk
+    expire_in: 1 week
+  rules:
+    - changes:
+        - "app/src/main/java/**/*.kt"
+        - "app/build.gradle.kts"
+        - "build.gradle.kts"
+        - "settings.gradle.kts"
+        - ".gitlab-ci.yml"
+
+run_unit_tests:
+  stage: test
+  image: openjdk:17-jdk
+  before_script:
+    - |
+      if [ ! -d "$ANDROID_HOME" ]; then
+        mkdir -p "$ANDROID_HOME"
+        cd "$ANDROID_HOME"
+        wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o cmdline-tools.zip
+        unzip -q cmdline-tools.zip -d cmdline-tools
+        mv cmdline-tools/cmdline-tools cmdline-tools/latest
+        rm cmdline-tools.zip
+        yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
+        $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /dev/null 2>&1 || true
+        cd "$CI_PROJECT_DIR"
+      fi
+    - export ANDROID_HOME="$ANDROID_HOME"
+    - export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+    - chmod +x gradlew
+  script:
+    - ./gradlew testDebugUnitTest --no-daemon --stacktrace
+  rules:
+    - changes:
+        - "app/src/main/java/**/*.kt"
+        - "app/src/test/**/*.kt"
+        - "app/build.gradle.kts"
+        - "build.gradle.kts"
+
+release_build:
+  stage: release
+  image: openjdk:17-jdk
+  before_script:
+    - |
+      if [ ! -d "$ANDROID_HOME" ]; then
+        mkdir -p "$ANDROID_HOME"
+        cd "$ANDROID_HOME"
+        wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o cmdline-tools.zip
+        unzip -q cmdline-tools.zip -d cmdline-tools
+        mv cmdline-tools/cmdline-tools cmdline-tools/latest
+        rm cmdline-tools.zip
+        yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
+        $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /dev/null 2>&1 || true
+        cd "$CI_PROJECT_DIR"
+      fi
+    - export ANDROID_HOME="$ANDROID_HOME"
+    - export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+    - chmod +x gradlew
+  script:
+    - ./gradlew assembleRelease --no-daemon --stacktrace
+  artifacts:
+    name: "ai-automation-hub-release-${CI_COMMIT_SHORT_SHA}"
+    paths:
+      - app/build/outputs/apk/release/app-release-unsigned.apk
+    expire_in: 1 week
+  rules:
+    - changes:
+        - "app/src/main/java/**/*.kt"
+        - "app/build.gradle.kts"
+        - "build.gradle.kts"
