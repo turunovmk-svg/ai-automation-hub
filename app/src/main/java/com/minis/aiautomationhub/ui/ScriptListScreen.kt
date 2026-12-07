@@ -1891,8 +1891,21 @@ fun AIAutomationHubApp(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Button(onClick = {
-                    copyToClipboard("AI Automation Hub export", exportAllScripts())
-                    importStatus = "Экспортировано сценариев: ${scripts.size} (JSON в буфере обмена)"
+                    val scriptSnapshot = scripts.toList()
+                    coroutineScope.launch {
+                        try {
+                            val json = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                ScriptTransfer.export(scriptSnapshot)
+                            }
+                            copyToClipboard("AI Automation Hub export", json)
+                            importStatus = "Экспортировано сценариев: ${scriptSnapshot.size} (JSON в буфере обмена)"
+                            importError = null
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            importStatus = "Ошибка экспорта: ${e.message ?: "ошибка подготовки JSON"}"
+                        }
+                    }
                 }) {
                     Text(text = "Экспорт", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
