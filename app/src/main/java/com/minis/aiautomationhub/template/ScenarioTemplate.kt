@@ -254,12 +254,12 @@ object BuiltinTemplates {
                     "Описание issue (можно оставить пустым)",
                     required = false,
                     default = ScriptValue.Str(""),
-                    maxLength = 5_000
+                    maxLength = 1_000
                 )
             ),
             steps = listOf(
                 ScriptStep.UserConfirmation(
-                    prompt = "Создать issue в GitHub: {{owner}}/{{repo}} — {{title}}?",
+                    prompt = "Создать issue в GitHub: {{owner}}/{{repo}} — {{title}}?\\n\\nОписание:\\n{{body}}",
                     onConfirm = listOf(
                         ScriptStep.HttpRequest(
                             method = "POST",
