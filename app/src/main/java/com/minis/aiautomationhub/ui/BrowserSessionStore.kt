@@ -52,13 +52,17 @@ internal object BrowserSessionStore {
                 .put("title", tab.title)
                 .put("url", tab.url))
         }
-        return array.toString()
+        return JSONObject()
+            .put("activeTabId", safe.activeTabId)
+            .put("tabs", array)
+            .toString()
     }
 
     internal fun decode(raw: String?): BrowserSessionSnapshot? {
         if (raw.isNullOrBlank()) return null
         return runCatching {
-            val array = JSONArray(raw)
+            val root = runCatching { JSONObject(raw) }.getOrNull()
+            val array = root?.optJSONArray("tabs") ?: JSONArray(raw)
             val tabs = mutableListOf<BrowserTabSnapshot>()
             val seenIds = mutableSetOf<String>()
             for (index in 0 until minOf(array.length(), MAX_TABS)) {
@@ -73,7 +77,9 @@ internal object BrowserSessionStore {
                 tabs += BrowserTabSnapshot(id, title, url)
             }
             if (tabs.isEmpty()) return null
-            BrowserSessionSnapshot(tabs, tabs.first().id)
+            val requestedActiveId = root?.optString("activeTabId", null)
+            val activeId = tabs.firstOrNull { it.id == requestedActiveId }?.id ?: tabs.first().id
+            BrowserSessionSnapshot(tabs, activeId)
         }.getOrNull()
     }
 
