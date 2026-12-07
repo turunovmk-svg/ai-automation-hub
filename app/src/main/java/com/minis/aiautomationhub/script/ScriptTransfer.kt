@@ -50,16 +50,17 @@ object ScriptTransfer {
             "Экспорт ограничен $MAX_IMPORTED_SCRIPTS сценариями"
         }
         val array = JSONArray()
+        var totalScriptChars = 0
         for (script in scripts) {
             val serialized = ScriptJsonParser.serialize(script)
             // Never create an export that the import path itself would reject.
             ScriptJsonParser.parse(serialized)
+            totalScriptChars += serialized.length
+            require(totalScriptChars <= MAX_DOCUMENT_CHARS) {
+                "Экспортируемый файл превышает лимит размера"
+            }
             array.put(JSONObject(serialized))
         }
-        val wrapper = JSONObject()
-        wrapper.put("app", APP_ID)
-        wrapper.put("version", FORMAT_VERSION)
-        wrapper.put("exportedAt", exportedAt)
         wrapper.put("scripts", array)
         return wrapper.toString(2).also { json ->
             require(json.length <= MAX_DOCUMENT_CHARS) {
