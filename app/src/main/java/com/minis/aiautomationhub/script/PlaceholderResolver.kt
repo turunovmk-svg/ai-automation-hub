@@ -106,7 +106,7 @@ object PlaceholderResolver {
         is ScriptValue.Null -> "null"
     }
 
-    private fun escapeJsonString(value: String): String = buildString(value.length) {
+    internal fun escapeJsonString(value: String): String = buildString(value.length) {
         value.forEach { char ->
             when (char) {
                 '\\' -> append("\\\\")
