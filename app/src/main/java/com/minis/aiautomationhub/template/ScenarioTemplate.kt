@@ -259,7 +259,7 @@ object BuiltinTemplates {
             ),
             steps = listOf(
                 ScriptStep.UserConfirmation(
-                    prompt = "Создать issue в GitHub: {{owner}}/{{repo}} — {{title}}?\\n\\nОписание:\\n{{body}}",
+                    prompt = "Создать issue в GitHub: {{owner}}/{{repo}} — {{title}}?\n\nОписание:\n{{body}}",
                     onConfirm = listOf(
                         ScriptStep.HttpRequest(
                             method = "POST",
