@@ -2,23 +2,7 @@ package com.minis.aiautomationhub.ui
 
 import android.content.Context
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,19 +27,19 @@ fun RoutesScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
-        StatusBar()
+        commonStatusBar()
 
         // Основное полотно
-        Sheet {
-            Marginalia()
+        commonSheet {
+            commonMarginalia("ЛИСТ 014 · МАРШРУТЫ · HUB/07")
 
-            Masthead(
+            commonMasthead(
                 title = "Маршруты",
                 subtitle = "ВИЗУАЛЬНЫЙ РЕДАКТОР ШАГОВ"
             )
 
             // Индекс сценариев
-            IndexBlock(
+            commonIndexBlock(
                 title = "Сценарии",
                 linkLabel = "все 05 →",
                 scripts = scripts,
@@ -63,7 +47,7 @@ fun RoutesScreen(
             )
 
             // Редактор шагов (route)
-            RunBlock(
+            commonRunBlock(
                 label = "Редактор шагов",
                 number = "сценарий №01",
                 time = "14:32",
@@ -71,17 +55,21 @@ fun RoutesScreen(
                 name = "Отчёт в Telegram",
                 meta = "последнее выполнение 14:30",
                 steps = listOf(
-                    RouteStep("API", icons.routeApi, done = true, active = true),
-                    RouteStep("AI", icons.routeAi, done = true),
-                    RouteStep("TG", icons.routeTg, done = true),
-                    RouteStep("ЖУРН", icons.routeJournal, done = false)
+                    RouteStep("API", commonIcons.routeApi, done = true, active = true),
+                    RouteStep("AI", commonIcons.routeAi, done = true),
+                    RouteStep("TG", commonIcons.routeTg, done = true),
+                    RouteStep("ЖУРН", commonIcons.routeJournal, done = false)
                 ),
                 onRunNow = {},
                 onOpenScenario = {}
             )
 
             // Пустое состояние редактора
-            EditorEmptyState()
+            commonEmptyState(
+                title = "Редактор шагов",
+                subtitle = "Перетащите узлы, измените порядок или добавьте новый шаг. Сохранение фиксирует граф автоматически.",
+                icon = commonIcons.dockPulse
+            )
 
             Button(
                 onClick = onSaveRoute,
@@ -117,65 +105,14 @@ fun RoutesScreen(
         }
 
         // Фиксированный док
-        Dock(
+        commonDock(
             items = listOf(
-                DockItem(icon = icons.dockPulse, label = "Пульс", active = false),
-                DockItem(icon = icons.dockRoutes, label = "Маршруты", active = true),
-                DockItem(icon = icons.dockJournal, label = "Журнал", active = false),
-                DockItem(icon = icons.dockIntegrations, label = "Интеграции", active = false),
-                DockItem(icon = icons.dockSettings, label = "Настройки", active = false)
+                DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
+                DockItem(icon = commonIcons.dockRoutes, label = "Маршруты", active = true),
+                DockItem(icon = commonIcons.dockJournal, label = "Журнал", active = false),
+                DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = false),
+                DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = false)
             )
         )
     }
-}
-
-// =============================================================================
-// Вспомогательные компоненты для RoutesScreen
-// =============================================================================
-
-@Composable
-private fun EditorEmptyState() {
-    val colors = hubColors()
-    val typography = hubTypography()
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 20.dp, start = HubSpacing.screenPadding, end = HubSpacing.screenPadding)
-    ) {
-        androidx.compose.material.icons.filled.GridView(
-            Icons.Default,
-            contentDescription = null,
-            tint = colors.onSurfaceVariant,
-            modifier = Modifier.size(26.dp)
-        )
-        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = "Редактор шагов",
-            style = typography.headlineLarge.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.FontWeight.W600),
-            color = colors.onSurfaceVariant
-        )
-        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = "Перетащите узлы, измените порядок или добавьте новый шаг. Сохранение фиксирует граф автоматически.",
-            style = typography.monoSmall,
-            color = colors.onSurfaceVariant,
-            lineHeight = 1.6f
-        )
-    }
-}
-
-// =============================================================================
-// Иконки (заглушки Material; заменить на кастомные SVG из HTML)
-// =============================================================================
-
-private object icons {
-    val routeApi = androidx.compose.material.icons.filled.Link
-    val routeAi = androidx.compose.material.icons.filled.AutoAwesome
-    val routeTg = androidx.compose.material.icons.filled.Send
-    val routeJournal = androidx.compose.material.icons.filled.History
-    val dockPulse = androidx.compose.material.icons.filled.GridView
-    val dockRoutes = androidx.compose.material.icons.filled.List
-    val dockJournal = androidx.compose.material.icons.filled.History
-    val dockIntegrations = androidx.compose.material.icons.filled.AutoAwesome
-    val dockSettings = androidx.compose.material.icons.filled.Settings
 }
