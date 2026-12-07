@@ -6,9 +6,14 @@ import { chromium } from "playwright";
 
 const PORT = Number(process.env.PORT || 8080);
 const TOKEN = process.env.BROWSER_RUNNER_TOKEN || "";
-const MAX_SESSIONS = Number(process.env.MAX_SESSIONS || 8);
+const requestedMaxSessions = Number(process.env.MAX_SESSIONS || 8);
+const MAX_SESSIONS = Number.isSafeInteger(requestedMaxSessions) && requestedMaxSessions > 0
+  ? Math.min(requestedMaxSessions, 32)
+  : 8;
+const EVAL_TIMEOUT_MS = 10_000;
 const SESSION_TTL_MS = 30 * 60 * 1000;
 const sessions = new Map();
+let pendingSessions = 0;
 
 if (TOKEN.length < 32) {
   console.error("BROWSER_RUNNER_TOKEN must be a random secret of at least 32 characters.");
@@ -83,22 +88,33 @@ async function getSession(id, create = false) {
     session = undefined;
   }
   if (!session && create) {
-    if (sessions.size >= MAX_SESSIONS) throw new Error("Browser session capacity reached");
-    const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
-    const context = await browser.newContext({ acceptDownloads: false, serviceWorkers: "block" });
-    const page = await context.newPage();
-    await context.route("**/*", async route => {
-      try {
-        const url = route.request().url();
-        if (["about:blank", "data:"].some(prefix => url.startsWith(prefix))) return route.continue();
-        await validateUrl(url);
-        return route.continue();
-      } catch {
-        return route.abort("blockedbyclient");
-      }
-    });
-    session = { browser, context, page, lastUsed: Date.now() };
-    sessions.set(id, session);
+    if (sessions.size + pendingSessions >= MAX_SESSIONS) throw new Error("Browser session capacity reached");
+    pendingSessions++;
+    let browser;
+    let context;
+    try {
+      browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+      context = await browser.newContext({ acceptDownloads: false, serviceWorkers: "block" });
+      const page = await context.newPage();
+      await context.route("**/*", async route => {
+        try {
+          const url = route.request().url();
+          if (["about:blank", "data:"].some(prefix => url.startsWith(prefix))) return route.continue();
+          await validateUrl(url);
+          return route.continue();
+        } catch {
+          return route.abort("blockedbyclient");
+        }
+      });
+      session = { browser, context, page, lastUsed: Date.now() };
+      sessions.set(id, session);
+    } catch (error) {
+      await context?.close().catch(() => {});
+      await browser?.close().catch(() => {});
+      throw error;
+    } finally {
+      pendingSessions--;
+    }
   }
   if (!session) throw new Error("Session not found");
   session.lastUsed = Date.now();
@@ -116,7 +132,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://runner.local");
     if (req.method === "POST" && url.pathname === "/browser/sessions") {
-      if (sessions.size >= MAX_SESSIONS) return send(res, 429, { error: "Session capacity reached" });
+      if (sessions.size + pendingSessions >= MAX_SESSIONS) return send(res, 429, { error: "Session capacity reached" });
       const id = "br_" + randomBytes(18).toString("hex");
       await getSession(id, true);
       return send(res, 201, { sessionId: id });
@@ -145,12 +161,34 @@ const server = http.createServer(async (req, res) => {
       const js = String(body.js || "");
       if (!js || js.length > 8000) return send(res, 400, { error: "js is required (max 8000 chars)" });
       const session = await getSession(id);
-      const result = await session.page.evaluate(source => {
-        // Executes only in the isolated page context, never in the Node.js process.
-        return (0, eval)(source);
-      }, js);
-      const text = typeof result === 'string' ? result : JSON.stringify(result);
-      return send(res, 200, { result: text == null ? null : String(text).slice(0, 32000) });
+      let timeoutHandle;
+      let timedOut = false;
+      const timeout = new Promise((_, reject) => {
+        timeoutHandle = setTimeout(() => {
+          timedOut = true;
+          reject(new Error("Page evaluation timed out; browser session closed"));
+        }, EVAL_TIMEOUT_MS);
+      });
+      try {
+        const result = await Promise.race([
+          session.page.evaluate(source => {
+            // Executes only in the isolated page context, never in the Node.js process.
+            return (0, eval)(source);
+          }, js),
+          timeout
+        ]);
+        const text = typeof result === 'string' ? result : JSON.stringify(result);
+        return send(res, 200, { result: text == null ? null : String(text).slice(0, 32000) });
+      } catch (error) {
+        if (timedOut) {
+          sessions.delete(id);
+          await session.context.close().catch(() => {});
+          await session.browser.close().catch(() => {});
+        }
+        throw error;
+      } finally {
+        clearTimeout(timeoutHandle);
+      }
     }
     return send(res, 405, { error: "Method not allowed" });
   } catch (error) {
