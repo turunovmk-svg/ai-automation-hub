@@ -354,10 +354,22 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                     if (multiProfileSupported) {
                         val profiles = tabs.map { BrowserSessionStore.profileNameForTab(it.id) }.distinct()
                             .mapNotNull { ProfileStore.getInstance().getProfile(it) }
+                        WebStorage.getInstance().deleteAllData()
                         profiles.forEach { it.getWebStorage().deleteAllData() }
-                        if (profiles.isEmpty()) {
-                            finishClear()
-                        } else {
+                        val remaining = java.util.concurrent.atomic.AtomicInteger(profiles.size + 1)
+                        val finishWhenComplete = {
+                            if (remaining.decrementAndGet() == 0) finishClear()
+                        }
+                        CookieManager.getInstance().removeAllCookies {
+                            CookieManager.getInstance().flush()
+                            finishWhenComplete()
+                        }
+                        profiles.forEach { profile ->
+                            profile.getCookieManager().removeAllCookies {
+                                profile.getCookieManager().flush()
+                                finishWhenComplete()
+                            }
+                        }                    } else {
                             val remaining = java.util.concurrent.atomic.AtomicInteger(profiles.size)
                             profiles.forEach { profile ->
                                 profile.getCookieManager().removeAllCookies {
