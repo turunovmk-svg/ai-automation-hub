@@ -43,7 +43,10 @@ android-quality-gate:
       chmod +x ./gradlew
       ./gradlew --no-daemon -Dorg.gradle.filewatching.enabled=false -Dorg.gradle.daemon=false :app:compileDebugKotlin :app:compileDebugUnitTestKotlin :app:compileDebugAndroidTestKotlin
       ./gradlew --no-daemon -Dorg.gradle.filewatching.enabled=false -Dorg.gradle.daemon=false :app:testDebugUnitTest
-      ./gradlew --no-daemon -Dorg.gradle.filewatching.enabled=false -Dorg.gradle.daemon=false :app:lintDebug
+      if ! ./gradlew --no-daemon -Dorg.gradle.filewatching.enabled=false -Dorg.gradle.daemon=false :app:lintDebug; then
+        cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt || true
+        exit 1
+      fi
       ./gradlew assembleDebug --no-daemon -Dorg.gradle.filewatching.enabled=false -Dorg.gradle.daemon=false
       APK=app/build/outputs/apk/debug/app-debug.apk
       test -f "$APK"
