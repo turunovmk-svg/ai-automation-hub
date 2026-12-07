@@ -14,7 +14,7 @@ This checklist is tied to the product passport concept (dashboard, agents, brows
 |---|---|---|---|
 | Main dashboard and quick access | `HomeScreen.kt`, workflow counts/history/schedule summary | Partial | Audit all cards/actions and empty/error states; add agents and browser entry points. |
 | AI Agents: All / Active / My, Web Agent, Analyst, Assistant, Developer, New Agent | No dedicated agent screen/model in app UI tree | Missing | Add persistent agent profiles, useful actions, safe execution binding and lifecycle. |
-| Authenticated browser, tabs and persistent sessions | `WebViewBrowserHost.kt`, `BrowserSession.kt`, browser steps | Partial | Verify cookie/session persistence, tab management, login handoff, isolation and recovery on device. |
+| Authenticated browser, tabs and persistent sessions | `WebViewBrowserHost.kt`, `BrowserSession.kt`, browser steps, plus a foreground WebView browser screen with HTTPS/HTTP address validation and cookie flush (commits `cdb53c10`, `5f6e7e77`) | Partial | Add tab management, verify login/session persistence and isolation/recovery on device. |
 | Local llama.cpp offline chat | GGUF selection/diagnostics plus one-turn local chat panel connected to the native inference engine (commit `02f5d584`) | Partial | Add multi-turn history/context management; test cancellation, memory pressure and model state transitions. |
 | Split-screen browser + AI | No split workspace found | Missing | Implement a usable adaptive two-pane workspace, respecting Android window size and memory. |
 | Voice input | Voice recognition button added to text-to-workflow dialog in commit `e65c35c7` | Implemented in source; build pending | Test speech-recognition availability, cancellation, language fallback and permissions on device. |
