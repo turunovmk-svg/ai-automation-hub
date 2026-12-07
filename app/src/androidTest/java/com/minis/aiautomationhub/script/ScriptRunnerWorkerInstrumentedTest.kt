@@ -77,11 +77,47 @@ class ScriptRunnerWorkerInstrumentedTest {
                 result.outputData.getString(ScriptRunnerWorker.KEY_FAILURE_REASON)
             )
             assertFalse(repository.isScriptLockOwner(script.id, ownerId))
+            val history = repository.getExecutionHistory(script.id)
+            assertTrue("Rejected run must be visible in history", history.isNotEmpty())
+            assertEquals(ScriptStatus.FAILED, history.first().status)
+            assertEquals(ScriptRunnerWorker.REASON_BACKGROUND_RUNS_DISABLED, history.first().errorMessage)
         } finally {
             settings.edit().putBoolean("background_runs", true).commit()
             repository.releaseScriptLock(script.id, ownerId)
         }
     }
+    @Test
+    fun `unsupported background step records failed history and releases lease`() = runBlocking {
+        val script = ScriptDefinition(
+            id = "background-unsupported-history",
+            name = "Unsupported background step",
+            version = 1,
+            steps = listOf(ScriptStep.LaunchApp(packageName = "com.example.app"))
+        )
+        assertTrue(repository.saveScript(script))
+        val ownerId = "background-unsupported-owner"
+        assertTrue(repository.acquireScriptLock(script.id, ownerId, LOCK_TTL_MS))
+        val settings = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+        settings.edit().putBoolean("background_runs", true).commit()
+
+        val worker = TestListenableWorkerBuilder<ScriptRunnerWorker>(context)
+            .setInputData(
+                Data.Builder()
+                    .putString(ScriptRunnerWorker.KEY_SCRIPT_ID, script.id)
+                    .putString(ScriptRunnerWorker.KEY_OWNER_ID, ownerId)
+                    .build()
+            )
+            .build()
+        val result = worker.doWork()
+        assertTrue(result is ListenableWorker.Result.Failure)
+        assertEquals(ScriptRunnerWorker.REASON_UNSUPPORTED_STEP, result.outputData.getString(ScriptRunnerWorker.KEY_FAILURE_REASON))
+        assertFalse(repository.isScriptLockOwner(script.id, ownerId))
+        val history = repository.getExecutionHistory(script.id)
+        assertTrue("Rejected unsupported step must be visible in history", history.isNotEmpty())
+        assertEquals(ScriptStatus.FAILED, history.first().status)
+        assertEquals(ScriptRunnerWorker.REASON_UNSUPPORTED_STEP, history.first().errorMessage)
+    }
+
     @Test
     fun `missing_scriptId_is_rejected`() {
         // ScriptEngine.runSync doesn't take scriptId - it takes ScriptDefinition
