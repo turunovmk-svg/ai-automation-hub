@@ -1,30 +1,16 @@
-# Android
-app/build/
+# Built application files
+*.apk
+*.aab
+
+# Gradle
 .gradle/
-*.iml
-.gradled/
+build/
+
+# Local configuration files
 local.properties
 
-# Llama diagnostic: generated CMake path stub (written by build.gradle.kts)
-llama-diagnostic/src/main/cpp/local.cmake
-
-# Backend
-backend/node_modules/
-backend/dist/
-backend/.wrangler/
-backend/.dev.vars
-backend/.env
+# Kotlin
+*.class
 
 # OS
 .DS_Store
-Thumbs.db
-
-# Logs
-*.log
-build/reports/
-
-# Gradle caches
-**/build/
-
-# AGP CMake external native build artifacts
-**/.cxx/
