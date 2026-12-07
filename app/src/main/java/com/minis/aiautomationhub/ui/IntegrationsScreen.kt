@@ -111,7 +111,7 @@ private val integrationDefinitions = listOf(
         id = "github",
         name = "GitHub",
         description = "Подключение к GitHub REST API",
-        details = "Проверка токена через /user. Токен хранится в Android Keystore; в HTTP-шаге доступен как {{secret:integration_github_secret}}. Начинайте с минимальных read-only прав.",
+        details = "Проверка токена через /user. Токен хранится в Android Keystore и доступен HTTP-шагам как {{secret:integration_github_secret}}. Для списка репозиториев достаточно read-only прав; шаблон создания issue требует Issues: write. Выдавайте write-доступ только если действительно нужен.",
         configurable = true
     ),
     IntegrationDefinition(
