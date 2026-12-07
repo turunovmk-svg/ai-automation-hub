@@ -103,7 +103,9 @@ class XOAuthClient(context: Context) {
     fun isConnected(): Boolean = !vault.get(KEY_ACCESS_TOKEN).isNullOrBlank()
 
     /** Refreshes expired OAuth access tokens when X supplied a refresh token. */
-    fun accessToken(): String? {
+    fun accessToken(): String? = synchronized(REFRESH_LOCK) { accessTokenLocked() }
+
+    private fun accessTokenLocked(): String? {
         val current = vault.get(KEY_ACCESS_TOKEN)
         val expiresAt = vault.get(KEY_EXPIRES_AT)?.toLongOrNull() ?: 0L
         if (!current.isNullOrBlank() && expiresAt > System.currentTimeMillis() + 60_000L) return current
@@ -173,6 +175,7 @@ class XOAuthClient(context: Context) {
     }
 
     companion object {
+        private val REFRESH_LOCK = Any()
         const val REDIRECT_URI = "aiautomationhub://oauth/x"
         private const val AUTH_ENDPOINT = "https://twitter.com/i/oauth2/authorize"
         private const val TOKEN_ENDPOINT = "https://api.x.com/2/oauth2/token"
