@@ -21,6 +21,7 @@ fun SettingsScreen(
     onBackgroundEnable: () -> Unit = {},
     onSyncToggle: (Boolean) -> Unit = {},
     onClearCache: () -> Unit = {},
+    onAccountClick: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
