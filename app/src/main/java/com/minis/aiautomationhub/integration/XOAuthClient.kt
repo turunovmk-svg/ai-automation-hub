@@ -65,10 +65,13 @@ class XOAuthClient(context: Context) {
             clearPending()
             throw IllegalStateException("X отменил авторизацию: ${oauthError.take(100)}")
         }
-        val code = callback.getQueryParameter("code").orEmpty()
-        require(code.isNotBlank()) { "X не вернул authorization code." }
         val clientId = vault.get(KEY_CLIENT_ID) ?: throw IllegalStateException("X Client ID не найден.")
         val verifier = vault.get(KEY_VERIFIER) ?: throw IllegalStateException("PKCE verifier не найден.")
+        // Once state matches and the PKCE values are captured, consume the callback state
+        // before network I/O so failures cannot leave a replayable pending authorization.
+        clearPending()
+        val code = callback.getQueryParameter("code").orEmpty()
+        require(code.isNotBlank()) { "X не вернул authorization code." }
         val body = FormBody.Builder()
             .add("grant_type", "authorization_code")
             .add("code", code)
