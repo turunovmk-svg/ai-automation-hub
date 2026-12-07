@@ -364,6 +364,7 @@ fun AIAutomationHubApp(
     /** Scope for import/export and AI operations; cancelled when this screen leaves composition. */
     val coroutineScope = rememberCoroutineScope()
     val importMutex = remember { kotlinx.coroutines.sync.Mutex() }
+    val scriptListRevision = remember { java.util.concurrent.atomic.AtomicInteger(0) }
 
     fun refreshSecrets() {
         secretNames.clear()
@@ -418,6 +419,7 @@ fun AIAutomationHubApp(
 
     suspend fun importScripts(json: String): Int {
         importMutex.lock()
+        scriptListRevision.incrementAndGet()
         try {
             val parsed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 ScriptTransfer.parse(json)
@@ -433,6 +435,7 @@ fun AIAutomationHubApp(
             scripts.addAll(result.second)
             return result.first.size
         } finally {
+            scriptListRevision.incrementAndGet()
             importMutex.unlock()
         }
     }
@@ -617,10 +620,18 @@ fun AIAutomationHubApp(
     )
 
     /** Загружает сценарии из репозитория при старте приложения. */
-    LaunchedEffect(Unit) {
-        val loaded = repository.listScripts()
-        scripts.clear()
-        scripts.addAll(loaded)
+    LaunchedEffect(repository, scriptListRevision) {
+        while (true) {
+            val revisionBeforeLoad = scriptListRevision.get()
+            val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                repository.listScripts()
+            }
+            if (revisionBeforeLoad == scriptListRevision.get()) {
+                scripts.clear()
+                scripts.addAll(loaded)
+                break
+            }
+        }
     }
 
     /** Создаёт канал уведомлений и восстанавливает расписания при старте приложения. */
