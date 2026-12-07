@@ -49,7 +49,7 @@ private data class BrowserTab(
 )
 
 /**
- * Foreground browser with up to five tabs. Each tab retains its WebView navigation
+ * Foreground browser with up to three tabs. Each tab retains its WebView navigation
  * history; WebView cookies are shared by the app profile and flushed to disk.
  * No JavaScript bridge to native app APIs is exposed.
  */
@@ -94,8 +94,8 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
     }
 
     fun createTab() {
-        if (tabs.size >= 5) {
-            pageError = "Для экономии памяти разрешено не более пяти вкладок."
+        if (tabs.size >= 3) {
+            pageError = "Для экономии памяти разрешено не более трёх вкладок."
             return
         }
         val id = "tab-${UUID.randomUUID()}"
@@ -153,7 +153,7 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                 Text("Браузер", style = typography.titleLarge, color = colors.onSurface)
                 Text(pageTitle, style = typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
             }
-            Button(onClick = { createTab() }, enabled = tabs.size < 5) { Text("+ Вкладка") }
+            Button(onClick = { createTab() }, enabled = tabs.size < 3) { Text("+ Вкладка") }
         }
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
