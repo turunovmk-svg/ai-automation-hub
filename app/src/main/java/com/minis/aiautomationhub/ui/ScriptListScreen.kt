@@ -2903,7 +2903,11 @@ fun restoreSchedules(
 ) {
     val enabledSchedules = schedules.filter { it.enabled }
     for (schedule in enabledSchedules) {
-        enqueueScheduleWork(schedule, scriptRepository, workManager, MIN_INTERVAL_MS)
+        // Restoring an existing schedule must not reset its initial delay on every screen entry.
+        enqueueScheduleWork(
+            schedule, scriptRepository, workManager, MIN_INTERVAL_MS,
+            ExistingPeriodicWorkPolicy.KEEP
+        )
     }
 }
 
@@ -2912,7 +2916,8 @@ fun enqueueScheduleWork(
     schedule: ScriptSchedule,
     scriptRepository: ScriptRepository,
     workManager: WorkManager,
-    minIntervalMs: Long
+    minIntervalMs: Long,
+    existingPolicy: ExistingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.REPLACE
 ) {
     val script = scriptRepository.getScript(schedule.scriptId)
     if (script == null) return
@@ -2951,7 +2956,7 @@ fun enqueueScheduleWork(
 
     workManager.enqueueUniquePeriodicWork(
         uniqueScheduleWorkName(schedule.id),
-        ExistingPeriodicWorkPolicy.REPLACE,
+        existingPolicy,
         request
     )
 }
