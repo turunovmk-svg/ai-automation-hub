@@ -3,6 +3,7 @@ package com.minis.aiautomationhub.ui
 import android.content.Context
 import android.view.ViewGroup
 import android.net.Uri
+import android.os.Build
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -228,7 +229,7 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                         settings.allowFileAccess = false
                         settings.allowContentAccess = false
                         settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                        settings.safeBrowsingEnabled = true
+                        if (Build.VERSION.SDK_INT >= 26) settings.safeBrowsingEnabled = true
                         webChromeClient = WebChromeClient()
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
