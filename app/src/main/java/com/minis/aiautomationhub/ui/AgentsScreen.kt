@@ -120,8 +120,9 @@ fun AgentsScreen(context: Context, onUseAgent: (String) -> Unit) {
                                         "Предпочитай детерминированные шаги и безопасный предпросмотр."
                                 )
                             },
+                            enabled = agent.id in activeIds,
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Создать сценарий с профилем") }
+                        ) { Text(if (agent.id in activeIds) "Создать сценарий с профилем" else "Включите профиль для использования") }
                     }
                 }
             }
