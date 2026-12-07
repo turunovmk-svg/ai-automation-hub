@@ -28,7 +28,7 @@ This checklist is tied to the product passport concept (dashboard, agents, brows
 | Battery efficiency | WorkManager and background execution guards | Partial | Profile model memory/thermal load and background scheduling on the target phone. |
 | Core deterministic workflows | Typed steps, validation, graph editor, templates, history, transfer with bounded import/export (5 Mi characters, 500 scenarios), collision-safe IDs and parser-wide nested-step/depth limits, checkpoints, and visible failure history for policy-rejected background attempts | Implemented in source; test run pending | Run JVM and instrumented tests; expand acceptance coverage for retries, import/export and recovery. |
 | Telegram/X/TikTok and other social integrations | Integration screen contains several credential checks; X OAuth client exists | Partial | Verify each API contract, refresh flows, publishing scopes, rate limits and end-to-end execution. |
-| Remote browser jobs runner | `backend/` and `browser-runner/` source exists | Partial | Verify free deployment path, auth between Worker/runner, queue consumer, SSRF boundaries and end-to-end job lifecycle. |
+| Remote browser jobs runner | Worker-side authenticated session API plus Playwright runner with URL/DNS checks, bounded request bodies, 1–32 session cap, concurrent session reservation and 10-second page-evaluation timeout | Partial | Add automated runner tests; verify deployment firewall/HTTPS, DNS rebinding resistance and end-to-end session lifecycle. Free public hosting is not configured. |
 
 ## Acceptance gate before release
 1. Re-read this matrix against the latest branch; mark a requirement complete only with source and test evidence.
