@@ -148,6 +148,11 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
             .take(120)
             .takeIf { it.isNotBlank() && it != "." && it != ".." }
             ?: "model.gguf"
+        if (!displayName.endsWith(".gguf", ignoreCase = true)) {
+            appendLog("Rejected model: select a .gguf file")
+            input.close()
+            return false
+        }
         val destDir = ctx.filesDir
 
         val stat = StatFs(destDir.path)
@@ -195,6 +200,15 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
             input.close()
             if (cancelled) {
                 tempFile.delete()
+                return false
+            }
+            val hasGgufMagic = tempFile.inputStream().use { stream ->
+                val magic = ByteArray(4)
+                stream.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF"
+            }
+            if (!hasGgufMagic) {
+                tempFile.delete()
+                appendLog("Rejected model: file does not have the GGUF header")
                 return false
             }
             if (!tempFile.renameTo(destFile)) {
