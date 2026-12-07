@@ -25,6 +25,24 @@ class ScriptJsonValidationLimitsTest {
     }
 
     @Test
+    fun blankScenarioIdNameAndNonPositiveVersionAreRejected() {
+        val valid = """{"id":"id","name":"name","version":1,"steps":[{"type":"delay","ms":1}]}"""
+        val invalidDocuments = listOf(
+            valid.replace("\"id\":\"id\"", "\"id\":\"\""),
+            valid.replace("\"name\":\"name\"", "\"name\":\"   \""),
+            valid.replace("\"version\":1", "\"version\":0")
+        )
+        for (json in invalidDocuments) {
+            try {
+                ScriptJsonParser.parse(json)
+                fail("Expected invalid scenario metadata to be rejected")
+            } catch (e: IllegalArgumentException) {
+                assertTrue(e.message!!.contains("cannot be blank") || e.message!!.contains("must be positive"))
+            }
+        }
+    }
+
+    @Test
     fun `unknown value type is rejected by parser`() {
         val json = """{"id":"t","name":"T","version":1,"steps":[{"type":"set-variable","key":"x","value":{"type":"weird-type","value":1}}]}"""
         try {

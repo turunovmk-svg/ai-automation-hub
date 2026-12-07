@@ -37,8 +37,11 @@ object ScriptJsonParser {
         }
 
         val id = getStringField(obj, "id", required = true)
+        if (id.isBlank()) throw IllegalArgumentException("Script id cannot be blank")
         val name = getStringField(obj, "name", required = true)
+        if (name.isBlank()) throw IllegalArgumentException("Script name cannot be blank")
         val version = getIntField(obj, "version", required = true)
+        if (version < 1) throw IllegalArgumentException("Script version must be positive")
         val stepsArray = getArrayField(obj, "steps", required = true)
 
         if (stepsArray.length() == 0) {
