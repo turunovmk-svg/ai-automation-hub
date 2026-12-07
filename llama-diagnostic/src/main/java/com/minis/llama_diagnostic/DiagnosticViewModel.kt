@@ -136,6 +136,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
                 engineState = InferenceEngine.EngineState.Initialized
             }
             modelCopyActive = true
+            postUi { uiCallback?.invoke() }
             try {
                 loadModelFromUri(uri)
             } finally {
