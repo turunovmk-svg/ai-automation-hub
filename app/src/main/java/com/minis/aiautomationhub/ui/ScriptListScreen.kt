@@ -446,15 +446,24 @@ fun AIAutomationHubApp(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
         if (uri != null) {
-            try {
-                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
-                    it.write(exportAllScripts())
-                } ?: throw IllegalStateException("Не удалось открыть файл для записи")
-                importStatus = "JSON-файл экспорта сохранён"
-                importError = null
-            } catch (e: Exception) {
-                importStatus = "Ошибка экспорта: ${e.message ?: "ошибка записи"}"
-                importError = null
+            val scriptSnapshot = scripts.toList()
+            coroutineScope.launch {
+                try {
+                    val json = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        ScriptTransfer.export(scriptSnapshot)
+                    }
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(json) }
+                            ?: throw IllegalStateException("Не удалось открыть файл для записи")
+                    }
+                    importStatus = "JSON-файл экспорта сохранён"
+                    importError = null
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    importStatus = "Ошибка экспорта: ${e.message ?: "ошибка записи"}"
+                    importError = null
+                }
             }
         }
     }
@@ -462,20 +471,25 @@ fun AIAutomationHubApp(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            try {
-                val json = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
-                    ScriptTransfer.readDocument(it)
-                } ?: throw IllegalStateException("Не удалось открыть выбранный файл")
-                val count = importScripts(json)
-                importStatus = "Импортировано сценариев: $count"
-                importError = null
-            } catch (e: Exception) {
-                importStatus = "Ошибка импорта: ${e.message ?: "некорректный файл"}"
-                importError = null
+            coroutineScope.launch {
+                try {
+                    val json = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                            ScriptTransfer.readDocument(it)
+                        } ?: throw IllegalStateException("Не удалось открыть выбранный файл")
+                    }
+                    val count = importScripts(json)
+                    importStatus = "Импортировано сценариев: $count"
+                    importError = null
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    importStatus = "Ошибка импорта: ${e.message ?: "некорректный файл"}"
+                    importError = null
+                }
             }
         }
     }
-
     /** Настройки и состояние AI-генерации (настройки хранятся в SharedPreferences). */
     val aiPrefs = remember { context.getSharedPreferences("ai_settings", Context.MODE_PRIVATE) }
     var aiProviderMode by remember { mutableStateOf(aiPrefs.getString("providerMode", "http") ?: "http") }
