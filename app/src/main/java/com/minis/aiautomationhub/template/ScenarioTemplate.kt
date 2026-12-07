@@ -206,6 +206,37 @@ object BuiltinTemplates {
             )
         ),
         ScenarioTemplate(
+            id = "github-list-pulls",
+            name = "GitHub: открытые pull requests",
+            description = "Получает открытые pull requests выбранного репозитория.",
+            purpose = "Проверять код-ревью и состояние PR через read-only GitHub REST API. Требуется подключённый PAT и доступ к репозиторию.",
+            example = "owner=octocat, repo=hello-world",
+            parameters = listOf(
+                TemplateParameter("owner", TemplateParameter.TYPE_STRING, "Владелец репозитория", minLength = 1, maxLength = 39),
+                TemplateParameter("repo", TemplateParameter.TYPE_STRING, "Название репозитория", minLength = 1, maxLength = 100)
+            ),
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://api.github.com/repos/{{owner}}/{{repo}}/pulls?state=open&per_page=30",
+                    headers = mapOf(
+                        "Accept" to "application/vnd.github+json",
+                        "Authorization" to "Bearer {{secret:integration_github_secret}}",
+                        "X-GitHub-Api-Version" to "2022-11-28",
+                        "User-Agent" to "AI-Automation-Hub-Android"
+                    ),
+                    timeoutMs = 15_000,
+                    storeResponseAs = "githubPullRequests",
+                    storeStatusAs = "githubPullStatus",
+                    failOnHttpError = true
+                ),
+                ScriptStep.Notification(
+                    title = "GitHub",
+                    message = "Список pull requests получен. HTTP {{githubPullStatus}}"
+                )
+            )
+        ),
+        ScenarioTemplate(
             id = "github-create-issue",
             name = "GitHub: создать issue",
             description = "Создаёт issue в выбранном репозитории. Перед POST-запросом сценарий обязательно спрашивает подтверждение.",
