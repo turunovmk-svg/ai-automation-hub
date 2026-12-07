@@ -78,13 +78,17 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     var speedTps = 0.0
     var pssKb = "N/A"
     var isGenerating = false
-    var isModelLoaded = false
+    @Volatile var isModelLoaded = false
+        private set
+    @Volatile var isContextPrepared = false
+        private set
     var generationLog = ""
     @Volatile var chatResponse = ""
     var exportReport = ""
     var modelCopyActive = false
 
-    var engineState: InferenceEngine.EngineState = InferenceEngine.EngineState.Uninitialized
+    @Volatile var engineState: InferenceEngine.EngineState = InferenceEngine.EngineState.Uninitialized
+        private set
 
     init {
         val savedPath = ctx.getSharedPreferences("llama_diagnostic_settings", android.content.Context.MODE_PRIVATE)
@@ -122,6 +126,13 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
 
     fun onModelFileSelected(uri: Uri) {
         bg {
+            // A new file invalidates the native model/context currently in memory.
+            if (isModelLoaded) {
+                engine.unload()
+                isModelLoaded = false
+                isContextPrepared = false
+                engineState = InferenceEngine.EngineState.Initialized
+            }
             modelCopyActive = true
             try {
                 loadModelFromUri(uri)
@@ -179,9 +190,8 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
             modelPath = destFile.absolutePath
             rememberModelPath(modelPath)
             modelSizeBytes = destFile.length()
-            appendLog("Model already present: $modelPath (${destFile.length() / 1024 / 1024} MB)")
+            appendLog("Model already present: $modelPath (${destFile.length() / 1024 / 1024} MB). Press «Загрузить» to load it.")
             input.close()
-            loadModel()
             return true
         }
         val tempFile = File(destDir, ".model_copy.tmp")
@@ -224,8 +234,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
             modelPath = destFile.absolutePath
             rememberModelPath(modelPath)
             modelSizeBytes = destFile.length()
-            appendLog("Model copied: $modelPath (${destFile.length() / 1024 / 1024} MB)")
-            loadModel()
+            appendLog("Model copied: $modelPath (${destFile.length() / 1024 / 1024} MB). Press «Загрузить» to load it.")
             return true
         } catch (e: IOException) {
             input.close()
@@ -253,32 +262,51 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun loadModel() {
-        bg {
-            if (modelPath.isEmpty()) {
-                appendLog("No model path selected")
-                return@bg
-            }
-            try {
-                val t0 = System.currentTimeMillis()
-                engine.loadModel(modelPath)
-                loadTimeMs = (System.currentTimeMillis() - t0).toDouble()
-                appendLog("Model loading initiated: $modelPath")
-            } catch (e: Exception) {
-                appendLog("Load failed: ${e.message}")
-            }
+        bg { loadModelInternal() }
+    }
+
+    private fun loadModelInternal() {
+        if (modelPath.isEmpty()) {
+            isModelLoaded = false
+            isContextPrepared = false
+            appendLog("No model path selected")
+            return
+        }
+        isModelLoaded = false
+        isContextPrepared = false
+        engineState = InferenceEngine.EngineState.LoadingModel
+        try {
+            val t0 = System.currentTimeMillis()
+            engine.loadModel(modelPath)
+            loadTimeMs = (System.currentTimeMillis() - t0).toDouble()
+            isModelLoaded = true
+            engineState = InferenceEngine.EngineState.ModelReady
+            appendLog("Model loaded successfully: ${modelPath.substringAfterLast('/')}")
+        } catch (e: Exception) {
+            isModelLoaded = false
+            isContextPrepared = false
+            engineState = InferenceEngine.EngineState.Error(e.message ?: "Model load failed")
+            appendLog("Load failed: ${e.message}")
         }
     }
 
     fun prepareContext() {
         bg {
+            if (!isModelLoaded) {
+                isContextPrepared = false
+                appendLog("Load a model before preparing the context")
+                return@bg
+            }
             try {
                 val result = engine.prepareContext()
-                if (result == 0) {
-                    appendLog("Context prepared")
-                } else {
-                    appendLog("Prepare failed: $result")
-                }
+                isContextPrepared = result == 0
+                engineState = if (isContextPrepared) InferenceEngine.EngineState.ModelReady
+                    else InferenceEngine.EngineState.Error("Context preparation failed: $result")
+                if (isContextPrepared) appendLog("Context prepared")
+                else appendLog("Prepare failed: $result")
             } catch (e: Exception) {
+                isContextPrepared = false
+                engineState = InferenceEngine.EngineState.Error(e.message ?: "Context preparation failed")
                 appendLog("Prepare error: ${e.message}")
             }
         }
@@ -286,6 +314,11 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
 
     fun runDiagnostic() {
         bg {
+            if (!isContextPrepared) {
+                appendLog("Load a model and prepare the context before generation")
+                return@bg
+            }
+            engineState = InferenceEngine.EngineState.Processing
             try {
                 val sysResult = engine.processSystemPrompt(InferenceEngine.FIXED_SYSTEM_PROMPT)
                 if (sysResult != 0) {
@@ -329,6 +362,11 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
      * operations. Callers may include previous turns in [prompt].
      */
     fun generateChat(prompt: String) {
+        if (!isContextPrepared) {
+            chatResponse = "Сначала загрузите модель и подготовьте контекст."
+            postUi { uiCallback?.invoke() }
+            return
+        }
         if (prompt.isBlank()) {
             chatResponse = "Введите сообщение."
             postUi { uiCallback?.invoke() }
@@ -355,6 +393,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
                     chatResponse = "Модель не приняла сообщение (код $accepted)."
                     return@bg
                 }
+                engineState = InferenceEngine.EngineState.Generating
                 val output = StringBuilder()
                 var token = engine.generateNextToken()
                 while (token != null && !isShuttingDown && output.length < 24_000) {
@@ -389,6 +428,9 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
                 appendLog("No model loaded")
             } else {
                 engine.unload()
+                isModelLoaded = false
+                isContextPrepared = false
+                engineState = InferenceEngine.EngineState.Initialized
                 modelPath = ""
                 ctx.getSharedPreferences("llama_diagnostic_settings", android.content.Context.MODE_PRIVATE).edit().remove("model_path").apply()
                 modelSizeBytes = 0
@@ -452,6 +494,9 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     fun shutdown() {
         if (isShuttingDown) return
         isShuttingDown = true
+        isModelLoaded = false
+        isContextPrepared = false
+        engineState = InferenceEngine.EngineState.Uninitialized
         cancelGeneration()
         uiCallback = null
         appendLog("Shutting down diagnostic engine...")

@@ -80,6 +80,7 @@ fun LocalAiScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
             modelSizeBytes = viewModel.modelSizeBytes,
             busy = viewModel.isBusy,
             loaded = viewModel.isModelLoaded,
+            contextPrepared = viewModel.isContextPrepared,
             metrics = "Загрузка: ${viewModel.loadTimeMs.toLong()} мс · Первый токен: ${viewModel.ttftMs.toLong()} мс · Токены: ${viewModel.tokensGenerated} · Скорость: ${"%.2f".format(viewModel.speedTps)} ток/с · PSS: ${viewModel.pssKb} КБ",
             log = viewModel.generationLog,
             chatResponse = viewModel.chatResponse
@@ -150,6 +151,15 @@ fun LocalAiScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                     style = typography.bodyMedium, color = colors.onSurfaceVariant
                 )
                 Text(
+                    when {
+                        snapshot.contextPrepared -> "Состояние: модель загружена, контекст готов"
+                        snapshot.loaded -> "Состояние: модель загружена; подготовьте контекст"
+                        snapshot.modelPath.isNotBlank() -> "Состояние: файл выбран, модель не загружена"
+                        else -> "Состояние: выберите GGUF-файл"
+                    },
+                    style = typography.bodySmall, color = colors.onSurfaceVariant
+                )
+                Text(
                     "Полный путь хранится локально. Выбор файла копирует модель в приватное хранилище приложения.",
                     style = typography.bodySmall, color = colors.onSurfaceVariant
                 )
@@ -165,12 +175,12 @@ fun LocalAiScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                     OutlinedButton(onClick = { viewModel.loadModel() }, enabled = !snapshot.busy && snapshot.modelPath.isNotBlank(), modifier = Modifier.weight(1f)) {
                         Text("Загрузить")
                     }
-                    OutlinedButton(onClick = { viewModel.prepareContext() }, enabled = !snapshot.busy && snapshot.modelPath.isNotBlank(), modifier = Modifier.weight(1f)) {
+                    OutlinedButton(onClick = { viewModel.prepareContext() }, enabled = !snapshot.busy && snapshot.loaded, modifier = Modifier.weight(1f)) {
                         Text("Подготовить")
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { viewModel.runDiagnostic() }, enabled = !snapshot.busy && snapshot.modelPath.isNotBlank(), modifier = Modifier.weight(1f)) {
+                    Button(onClick = { viewModel.runDiagnostic() }, enabled = !snapshot.busy && snapshot.contextPrepared, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null)
                         Text("  Тест генерации")
                     }
@@ -215,7 +225,7 @@ fun LocalAiScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                         chatPrompt = ""
                         viewModel.generateChat(conversation)
                     },
-                    enabled = !snapshot.busy && chatPrompt.isNotBlank() && snapshot.modelPath.isNotBlank(),
+                    enabled = !snapshot.busy && chatPrompt.isNotBlank() && snapshot.contextPrepared,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null)
@@ -281,6 +291,7 @@ private data class LocalAiSnapshot(
     val modelSizeBytes: Long,
     val busy: Boolean,
     val loaded: Boolean,
+    val contextPrepared: Boolean,
     val metrics: String,
     val log: String,
     val chatResponse: String
