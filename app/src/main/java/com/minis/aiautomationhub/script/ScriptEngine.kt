@@ -1013,9 +1013,9 @@ class ScriptEngine(
                         if (step.count !in 1..MAX_LOOP_ITERATIONS) {
                             throw IllegalArgumentException("Loop count must be between 1 and $MAX_LOOP_ITERATIONS")
                         }
-                        (estimate(step.body) * step.count.toLong()).coerceAtMost(limit + 1)
+                        (maxOf(1L, estimate(step.body)) * step.count.toLong()).coerceAtMost(limit + 1)
                     }
-                    is ScriptStep.ForEach -> (estimate(step.body) * MAX_LOOP_ITERATIONS.toLong()).coerceAtMost(limit + 1)
+                    is ScriptStep.ForEach -> (maxOf(1L, estimate(step.body)) * MAX_LOOP_ITERATIONS.toLong()).coerceAtMost(limit + 1)
                     else -> 0L
                 }
                 total = (total + 1L + nestedCost).coerceAtMost(limit + 1)
