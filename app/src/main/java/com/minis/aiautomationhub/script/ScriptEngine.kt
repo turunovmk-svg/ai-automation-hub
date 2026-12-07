@@ -984,6 +984,9 @@ class ScriptEngine(
         if (script.name.isBlank()) {
             throw IllegalArgumentException("Script name cannot be blank")
         }
+        if (script.version < 1) {
+            throw IllegalArgumentException("Script version must be positive")
+        }
         if (script.steps.isEmpty()) {
             throw IllegalArgumentException("Script must have at least one step")
         }
