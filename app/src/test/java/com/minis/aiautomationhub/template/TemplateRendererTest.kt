@@ -280,7 +280,7 @@ class TemplateRendererTest {
         val github = BuiltinTemplates.findById("github-list-repositories")
         assertNotNull("GitHub read-only template should be available", github)
         val definition = TemplateRenderer.render(github!!, emptyMap(), "List my repositories")
-        val request = definition.steps.first() as ScriptStep.HttpRequest
+        val request = definition.steps.filterIsInstance<ScriptStep.HttpRequest>().single()
         assertEquals("GET", request.method)
         assertEquals("https://api.github.com/user/repos?per_page=30", request.url)
         assertEquals(
@@ -299,7 +299,7 @@ class TemplateRendererTest {
             mapOf("chatId" to "12345", "message" to "He said \"hello\"\\next")
         )
         val definition = TemplateRenderer.render(telegram, params, "Telegram JSON escaping")
-        val request = definition.steps.first() as ScriptStep.HttpRequest
+        val request = definition.steps.filterIsInstance<ScriptStep.HttpRequest>().single()
         assertFalse("Template parameters should be rendered before execution", request.body!!.contains("{{json:"))
         val parsed = org.json.JSONObject(request.body!!)
         assertEquals("12345", parsed.getString("chat_id"))
@@ -342,7 +342,7 @@ class TemplateRendererTest {
             mapOf("owner" to "octocat", "repo" to "hello-world")
         )
         val definition = TemplateRenderer.render(template, params, "Open PRs")
-        val request = definition.steps.first() as ScriptStep.HttpRequest
+        val request = definition.steps.filterIsInstance<ScriptStep.HttpRequest>().single()
         assertEquals("GET", request.method)
         assertEquals(
             "https://api.github.com/repos/octocat/hello-world/pulls?state=open&per_page=30",
