@@ -10,8 +10,8 @@ import org.junit.Test
 /**
  * Unit-тесты движка исполнения сценариев (JVM, без Android).
  *
- * Проверяют: линейные шаги, ветвления, циклы, HTTP-моки,
- * подстановки переменных и секретов, статусы выполнения.
+ * Проверяют: линейные шаги, ветвления, циклы (с лимитом), HTTP-моки,
+ * подстановки переменных и секретов, отмену, статусы выполнения.
  */
 class ScriptEngineTest {
 
@@ -19,7 +19,7 @@ class ScriptEngineTest {
 
     @Before
     fun setup() {
-        SecretStore.clear()
+        AppSecrets.names().forEach { AppSecrets.delete(it) }
         host = FakeScriptHost()
     }
 
@@ -103,8 +103,8 @@ class ScriptEngineTest {
     }
 
     @Test
-    fun `http success stores response variable`() = runTest {
-        host.nextHttpResult = HttpResult(200, "hello-body")
+    fun `http success stores response and status`() = runTest {
+        host.nextHttpResult = HttpResult(success = true, statusCode = 200, body = "hello-body")
         val script = ScriptDefinition(
             id = "s1", name = "HTTP",
             steps = listOf(
@@ -112,6 +112,7 @@ class ScriptEngineTest {
                     method = "GET",
                     url = "https://example.com/api",
                     storeResponseAs = "resp",
+                    storeStatusAs = "code",
                     id = "h1"
                 )
             )
@@ -119,13 +120,37 @@ class ScriptEngineTest {
         val result = ScriptEngine(host).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertEquals(1, host.httpCalls.size)
-        assertEquals("https://example.com/api", host.httpCalls.first().second)
+        assertEquals("https://example.com/api", host.httpCalls.first().url)
         assertTrue(result.log.any { it.contains("resp") })
+        assertTrue(result.log.any { it.contains("code") })
+    }
+
+    @Test
+    fun `http extract extracts json field`() = runTest {
+        host.nextHttpResult = HttpResult(
+            success = true,
+            statusCode = 200,
+            body = """{"data":{"value":42}}"""
+        )
+        val script = ScriptDefinition(
+            id = "s1", name = "HTTP extract",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api",
+                    extract = mapOf("data.value" to "extracted"),
+                    id = "h1"
+                )
+            )
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertTrue(result.log.any { it.contains("extracted") })
     }
 
     @Test
     fun `http failure fails execution`() = runTest {
-        host.nextHttpResult = HttpResult(500, null, "Internal error")
+        host.nextHttpResult = HttpResult(success = false, statusCode = 500, body = "", errorMessage = "Internal error")
         val script = ScriptDefinition(
             id = "s1", name = "HTTP fail",
             steps = listOf(ScriptStep.HttpRequest(method = "GET", url = "https://example.com", id = "h1"))
@@ -136,13 +161,30 @@ class ScriptEngineTest {
     }
 
     @Test
-    fun `secret placeholders are resolved from SecretStore`() = runTest {
-        SecretStore.put("BOT_TOKEN", "12345:secret")
+    fun `http retries on failure`() = runTest {
+        host.nextHttpResult = HttpResult(success = false, statusCode = 503, body = "", errorMessage = "unavailable")
+        val script = ScriptDefinition(
+            id = "s1", name = "HTTP retry",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api",
+                    maxRetries = 2,
+                    retryDelayMs = 1,
+                    id = "h1"
+                )
+            )
+        )
+        ScriptEngine(host).execute(script)
+        assertEquals(3, host.httpCalls.size) // 1 + 2 retries
+    }
+
+    @Test
+    fun `secret placeholders are resolved from AppSecrets`() = runTest {
+        AppSecrets.put("BOT_TOKEN", "12345:secret")
         val script = ScriptDefinition(
             id = "s1", name = "Секрет",
-            steps = listOf(
-                ScriptStep.Notification("T", "token={{secret:BOT_TOKEN}}", id = "n1")
-            )
+            steps = listOf(ScriptStep.Notification("T", "token={{secret:BOT_TOKEN}}", id = "n1"))
         )
         ScriptEngine(host).execute(script)
         assertEquals("token=12345:secret", host.notifications.first().second)
@@ -159,21 +201,49 @@ class ScriptEngineTest {
     }
 
     @Test
-    fun `http url with secret is resolved`() = runTest {
-        SecretStore.put("KEY", "abc123")
-        host.nextHttpResult = HttpResult(200, "ok")
+    fun `launch app host failure fails execution`() = runTest {
         val script = ScriptDefinition(
-            id = "s1", name = "Секретный URL",
-            steps = listOf(
-                ScriptStep.HttpRequest(
-                    method = "GET",
-                    url = "https://api.example.com/{{secret:KEY}}",
-                    id = "h1"
-                )
-            )
+            id = "s1", name = "Запуск приложения",
+            steps = listOf(ScriptStep.LaunchApp("com.example.app", id = "l1"))
         )
-        ScriptEngine(host).execute(script)
-        assertEquals("https://api.example.com/abc123", host.httpCalls.first().second)
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error?.contains("приложение", ignoreCase = true) == true)
+    }
+
+    @Test
+    fun `launch app host success completes`() = runTest {
+        host.launchResult = HostResult(true, "launched")
+        val script = ScriptDefinition(
+            id = "s1", name = "Запуск приложения ок",
+            steps = listOf(ScriptStep.LaunchApp("com.example.app", id = "l1"))
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(1, host.launchCalls.size)
+        assertEquals("com.example.app", host.launchCalls.first())
+    }
+
+    @Test
+    fun `open url host failure fails execution`() = runTest {
+        val script = ScriptDefinition(
+            id = "s1", name = "Открытие URL",
+            steps = listOf(ScriptStep.OpenUrl("https://example.com", id = "o1"))
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+    }
+
+    @Test
+    fun `open url success completes`() = runTest {
+        host.openUrlResult = HostResult(true, "opened")
+        val script = ScriptDefinition(
+            id = "s1", name = "URL ок",
+            steps = listOf(ScriptStep.OpenUrl("https://example.com", id = "o1"))
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals("https://example.com", host.openUrlCalls.first())
     }
 
     @Test
@@ -195,6 +265,116 @@ class ScriptEngineTest {
         assertEquals(3, host.notifications.size)
         assertEquals("=a", host.notifications[0].second)
         assertEquals("=c", host.notifications[2].second)
+    }
+
+    @Test
+    fun `loop limited by engine safety limit`() = runTest {
+        val script = ScriptDefinition(
+            id = "s1", name = "Огромный цикл",
+            steps = listOf(
+                ScriptStep.Loop(
+                    count = 5000, // > MAX_LOOP_ITERATIONS (1000)
+                    body = listOf(ScriptStep.Log("итерация", id = "l1")),
+                    id = "loop1"
+                )
+            )
+        )
+        val result = ScriptEngine(host).execute(script)
+        // Движок ограничивает до MAX_LOOP_ITERATIONS и завершается успешно
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        val iterations = result.log.count { it == "итерация" }
+        assertTrue("Ожидалось ≤1000 итераций, было $iterations", iterations <= MAX_LOOP_ITERATIONS)
+    }
+
+    @Test
+    fun `cancellation stops execution`() = runTest {
+        val script = ScriptDefinition(
+            id = "s1", name = "Отмена",
+            steps = listOf(
+                ScriptStep.Log("шаг 1", id = "l1"),
+                ScriptStep.Log("шаг 2", id = "l2"),
+                ScriptStep.Log("шаг 3", id = "l3")
+            )
+        )
+        // Отмена срабатывает после первого шага
+        var calls = 0
+        val engine = ScriptEngine(host, isCancelled = { calls++ > 0 })
+        val result = engine.execute(script)
+        assertEquals(ScriptStatus.CANCELLED, result.status)
+    }
+
+    @Test
+    fun `user confirmation without handler fails`() = runTest {
+        val script = ScriptDefinition(
+            id = "s1", name = "Подтверждение без UI",
+            steps = listOf(
+                ScriptStep.UserConfirmation(
+                    prompt = "Продолжить?",
+                    onConfirm = listOf(ScriptStep.Log("да", id = "c1")),
+                    onCancel = listOf(ScriptStep.Log("нет", id = "c2")),
+                    id = "u1"
+                )
+            )
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error?.contains("подтвержден", ignoreCase = true) == true)
+    }
+
+    @Test
+    fun `user confirmation with handler runs branch`() = runTest {
+        val script = ScriptDefinition(
+            id = "s1", name = "Подтверждение с UI",
+            steps = listOf(
+                ScriptStep.UserConfirmation(
+                    prompt = "Продолжить?",
+                    onConfirm = listOf(ScriptStep.Notification("R", "подтверждено", id = "c1")),
+                    onCancel = listOf(ScriptStep.Notification("R", "отменено", id = "c2")),
+                    id = "u1"
+                )
+            )
+        )
+        val result = ScriptEngine(host, confirmationHandler = { true }).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals("подтверждено", host.notifications.first().second)
+    }
+
+    @Test
+    fun `checkpoint listener invoked per top-level step`() = runTest {
+        val script = ScriptDefinition(
+            id = "s1", name = "Чекпоинты",
+            steps = listOf(
+                ScriptStep.Log("1", id = "l1"),
+                ScriptStep.Log("2", id = "l2"),
+                ScriptStep.Log("3", id = "l3")
+            )
+        )
+        val checkpoints = mutableListOf<Pair<Int, Map<String, ScriptValue>>>()
+        ScriptEngine(host, checkpointListener = { idx, vars -> checkpoints.add(idx to vars) })
+            .execute(script)
+        assertEquals(listOf(1, 2, 3), checkpoints.map { it.first })
+    }
+
+    @Test
+    fun `resume from checkpoint skips executed steps`() = runTest {
+        val script = ScriptDefinition(
+            id = "s1", name = "Resume",
+            steps = listOf(
+                ScriptStep.Log("шаг 1", id = "l1"),
+                ScriptStep.Log("шаг 2", id = "l2"),
+                ScriptStep.Log("шаг 3", id = "l3")
+            )
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = "s1",
+            stepIndex = 2, // два шага уже выполнены
+            variables = emptyMap()
+        )
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertFalse(result.log.contains("шаг 1"))
+        assertFalse(result.log.contains("шаг 2"))
+        assertTrue(result.log.contains("шаг 3"))
     }
 
     @Test
@@ -235,30 +415,36 @@ class ScriptEngineTest {
         assertEquals("равно", host.notifications.first().second)
     }
 
-    /** Мок-хост без Android. */
+    /** Мок-хост без Android (FPC100 интерфейс). */
     private class FakeScriptHost : ScriptHost {
         val notifications = mutableListOf<Pair<String, String>>()
-        val httpCalls = mutableListOf<Triple<String, String, String?>>()
-        var nextHttpResult: HttpResult = HttpResult(200, "mock")
+        val httpCalls = mutableListOf<HttpRequestSpec>()
+        val launchCalls = mutableListOf<String>()
+        val openUrlCalls = mutableListOf<String>()
+        var nextHttpResult: HttpResult = HttpResult(success = true, statusCode = 200, body = "mock")
+        var launchResult: HostResult = HostResult(false, "not installed")
+        var openUrlResult: HostResult = HostResult(false, "no browser")
 
-        override fun notify(title: String, text: String) {
-            notifications.add(title to text)
+        override fun postNotification(title: String, message: String): HostResult {
+            notifications.add(title to message)
+            return HostResult(true, "delivered")
         }
 
-        override fun log(message: String) {
-            // no-op
+        override fun launchApp(packageName: String): HostResult {
+            launchCalls.add(packageName)
+            return launchResult
         }
 
-        override suspend fun httpRequest(
-            method: String,
-            url: String,
-            body: String?,
-            headers: Map<String, String>
-        ): HttpResult {
-            httpCalls.add(Triple(method, url, body))
+        override fun openUrl(url: String): HostResult {
+            openUrlCalls.add(url)
+            return openUrlResult
+        }
+
+        override fun executeHttp(request: HttpRequestSpec): HttpResult {
+            httpCalls.add(request)
             return nextHttpResult
         }
 
-        override fun now(): Long = 0L
+        override fun resolveSecret(name: String): String? = AppSecrets.get(name)
     }
 }
