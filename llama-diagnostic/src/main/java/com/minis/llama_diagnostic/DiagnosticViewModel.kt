@@ -322,6 +322,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
                 return@bg
             }
             isGenerating = true
+            postUi { uiCallback?.invoke() }
             engineState = InferenceEngine.EngineState.Processing
             try {
                 val sysResult = engine.processSystemPrompt(InferenceEngine.FIXED_SYSTEM_PROMPT)
@@ -382,6 +383,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
         bg {
             chatResponse = ""
             isGenerating = true
+            postUi { uiCallback?.invoke() }
             try {
                 val prepare = engine.prepareContext()
                 if (prepare != 0) {
