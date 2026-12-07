@@ -51,7 +51,7 @@ import kotlinx.coroutines.withContext
  * export/import and conflict-reconciliation path.
  */
 private fun parseUtcTimestamp(value: String): Long? {
-    val match = Regex("""^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2})(?:\\.(\\d{1,9}))?Z$""")
+    val match = Regex("""^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?Z$""")
         .matchEntire(value) ?: return null
     val baseText = "${match.groupValues[1]}Z"
     val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
