@@ -284,12 +284,12 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                     WebStorage.getInstance().deleteAllData()
                     CookieManager.getInstance().removeAllCookies { removed ->
                         CookieManager.getInstance().flush()
+                        allViews.values.forEach { view -> view.loadUrl("https://example.com") }
+                        tabs = tabs.map { it.copy(title = "Новая вкладка", url = "https://example.com") }
+                        address = "https://example.com"
+                        pageTitle = "Браузер"
                         pageError = if (removed) "Данные сайтов очищены." else "Запрос очистки выполнен; часть данных могла остаться."
                     }
-                    tabs = tabs.map { it.copy(title = "Новая вкладка", url = "https://example.com") }
-                    address = "https://example.com"
-                    pageTitle = "Браузер"
-                    tabs.firstOrNull { it.id == activeTabId }?.let { activeWebView?.loadUrl(it.url) }
                     showClearDataDialog = false
                 }) { Text("Очистить") }
             },
