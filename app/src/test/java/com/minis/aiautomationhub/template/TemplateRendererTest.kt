@@ -369,4 +369,33 @@ class TemplateRendererTest {
             )
         }
     }
+
+    @Test
+    fun xPostTemplateRequiresConfirmationAndEscapesPostText() {
+        val template = BuiltinTemplates.findById("x-publish-post")!!
+        val postText = "Quoted \"hello\"\nsecond line"
+        val params = TemplateRenderer.validateParameters(template, mapOf("text" to postText))
+        val definition = TemplateRenderer.render(template, params, "X post")
+        val confirmation = definition.steps.single() as ScriptStep.UserConfirmation
+        assertTrue(confirmation.prompt.contains(postText))
+        val request = confirmation.onConfirm.first() as ScriptStep.HttpRequest
+        assertEquals("POST", request.method)
+        assertEquals("https://api.x.com/2/tweets", request.url)
+        assertEquals("Bearer {{secret:twitter_oauth_access_token}}", request.headers["Authorization"])
+        assertEquals(postText, org.json.JSONObject(request.body!!).getString("text"))
+        assertTrue(request.failOnHttpError)
+        assertTrue(confirmation.onCancel.isNotEmpty())
+    }
+
+    @Test
+    fun xPostTemplateRejectsTextLongerThan280Characters() {
+        val template = BuiltinTemplates.findById("x-publish-post")!!
+        try {
+            TemplateRenderer.validateParameters(template, mapOf("text" to "x".repeat(281)))
+            fail("Expected X post length validation to fail")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("text"))
+        }
+    }
+
 }
