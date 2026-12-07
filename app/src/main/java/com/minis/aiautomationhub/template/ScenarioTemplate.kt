@@ -25,7 +25,8 @@ data class TemplateParameter(
     val minLength: Int = 0,
     val maxLength: Int = 10_000,
     val minValue: Double? = null,
-    val maxValue: Double? = null
+    val maxValue: Double? = null,
+    val pattern: String? = null
 ) {
     companion object {
         const val TYPE_STRING = "string"
@@ -212,8 +213,8 @@ object BuiltinTemplates {
             purpose = "Проверять код-ревью и состояние PR через read-only GitHub REST API. Требуется подключённый PAT и доступ к репозиторию.",
             example = "owner=octocat, repo=hello-world",
             parameters = listOf(
-                TemplateParameter("owner", TemplateParameter.TYPE_STRING, "Владелец репозитория", minLength = 1, maxLength = 39),
-                TemplateParameter("repo", TemplateParameter.TYPE_STRING, "Название репозитория", minLength = 1, maxLength = 100)
+                TemplateParameter("owner", TemplateParameter.TYPE_STRING, "Владелец репозитория", minLength = 1, maxLength = 39, pattern = "^[A-Za-z0-9-]+$"),
+                TemplateParameter("repo", TemplateParameter.TYPE_STRING, "Название репозитория", minLength = 1, maxLength = 100, pattern = "^[A-Za-z0-9._-]+$")
             ),
             steps = listOf(
                 ScriptStep.HttpRequest(
