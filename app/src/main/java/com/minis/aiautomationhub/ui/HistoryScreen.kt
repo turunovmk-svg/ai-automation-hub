@@ -2,15 +2,34 @@ package com.minis.aiautomationhub.ui
 
 import android.content.Context
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.minis.aiautomationhub.script.ExecutionRecord
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
+import com.minis.aiautomationhub.script.ScriptStep
 
+/**
+ * Экран «Журнал» — реальная история выполнения сценариев.
+ *
+ * Данные берутся из [ScriptRepository.getExecutionHistory].
+ * Лог последнего запуска отображается построчно.
+ */
 @Composable
 fun HistoryScreen(
     context: Context,
@@ -22,6 +41,9 @@ fun HistoryScreen(
     val repository = ScriptRepository.getInstance(context)
 
     val scripts by remember { mutableStateOf(repository.getScripts()) }
+    val executionHistory by remember { mutableStateOf(repository.getExecutionHistory()) }
+
+    val recent = executionHistory.firstOrNull()
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
@@ -33,55 +55,72 @@ fun HistoryScreen(
 
             commonMasthead(
                 title = "Журнал",
-                subtitle = "ПОСЛЕДНИЕ ЗАПУСКИ · 24 ЧАСА"
+                subtitle = if (executionHistory.isEmpty()) "ЗАПУСКОВ НЕТ" else "ЗАПУСКОВ: ${executionHistory.size}"
             )
 
-            // Индекс записей
+            if (recent != null) {
+                // Детали последнего запуска — реальная запись
+                commonRunBlock(
+                    label = "Последний запуск",
+                    number = recent.status.name,
+                    time = if (recent.durationMs >= 1000)
+                        "%.1fs".format(recent.durationMs / 1000.0) else "${recent.durationMs}ms",
+                    suffix = formatDuration(recent),
+                    name = recent.scriptName,
+                    meta = "запущен ${recent.startedAt}" +
+                        if (recent.finishedAt != null) " · завершён ${recent.finishedAt}" else "",
+                    steps = executionStepLabels(recent),
+                    onRunNow = { onScriptClick(scripts.firstOrNull { it.id == recent.scriptId } ?: return@runBlock) },
+                    onOpenScenario = { onScriptClick(scripts.firstOrNull { it.id == recent.scriptId } ?: return@runBlock) }
+                )
+
+                // Лог последнего запуска — реальные строки
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = HubSpacing.screenPadding, top = 20.dp, end = HubSpacing.screenPadding)
+                ) {
+                    Text(
+                        text = "Лог выполнения",
+                        style = typography.titleLarge,
+                        color = colors.onSurface,
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    )
+                    recent.log.forEach { line ->
+                        Text(
+                            text = line,
+                            style = typography.monoSmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 2.dp)
+                        )
+                    }
+                }
+            } else {
+                commonEmptyState(
+                    title = "Журнал пуст",
+                    subtitle = "Запустите сценарий в разделе Маршруты, и здесь появится история выполнения."
+                )
+            }
+
+            // Индекс сценариев (для перехода к ним)
             commonIndexBlock(
-                title = "Записи",
-                linkLabel = "фильтр →",
+                title = "Сценарии",
+                linkLabel = "все ${scripts.size} →",
                 scripts = scripts,
                 onScriptClick = onScriptClick
             )
 
-            // Детали запуска
-            commonRunBlock(
-                label = "Детали запуска",
-                number = "№ 014-А",
-                time = "14:32",
-                suffix = "длительность 2.4s",
-                name = "Отчёт в Telegram",
-                meta = "запущен 14:32 · статус: успешно",
-                steps = listOf(
-                    RouteStep("API", commonIcons.routeApi, done = true, active = true),
-                    RouteStep("AI", commonIcons.routeAi, done = true, active = true),
-                    RouteStep("TG", commonIcons.routeTg, done = true, active = true),
-                    RouteStep("LOG", commonIcons.routeJournal, done = true, active = true),
-                    RouteStep("WAIT", commonIcons.routeClock, done = true, active = true),
-                    RouteStep("END", commonIcons.routeCheck, done = true, active = true)
-                ),
-                onRunNow = {},
-                onOpenScenario = {}
-            )
-
-            // Лог выполнения
-            commonEmptyState(
-                title = "Лог выполнения",
-                subtitle = "[14:32:01] HTTP GET /api/v1/status → 200 OK (2.1s)\n[14:32:03] AI summarize → 450 токенов (4.2s)\n[14:32:07] Telegram sendMessage → delivered (0.8s)\n[14:32:08] Запись в журнал → OK (0.3s)\n[14:32:08] Завершение → код 0 (0.1s)"
-            )
-
+            // Кнопка экспорта
             Button(
                 onClick = onExportLog,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(HubComponent.ghostButtonHeight),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = Color.Transparent
-                ),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                 shape = HubShape.none
             ) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material.icons.filled.Save(Icons.Default, contentDescription = null, tint = colors.onSurface)
+                    Save(Icons.Default, contentDescription = null, tint = colors.onSurface)
                     Text(text = "ЭКСПОРТ ЛОГА →", style = typography.monoMedium, color = colors.onSurface)
                 }
             }
@@ -98,4 +137,39 @@ fun HistoryScreen(
             )
         )
     }
+}
+
+/** Форматирование длительности человекочитаемо. */
+private fun formatDuration(record: ExecutionRecord): String {
+    val seconds = record.durationMs / 1000.0
+    return "длительность " + if (seconds >= 1) "%.1f с".format(seconds) else "${record.durationMs} мс"
+}
+
+/**
+ * Метки для цепочки шагов на баннере запуска: каждая строка лога
+ * соответствует выполненному шагу.
+ */
+private fun executionStepLabels(record: ExecutionRecord): List<RouteStep> {
+    val icons = mapOf(
+        "Переменная" to commonIcons.routeJournal,
+        "Уведомление" to commonIcons.routeTg,
+        "Задержка" to commonIcons.routeClock,
+        "HTTP" to commonIcons.routeApi,
+        "Условие" to commonIcons.routeCheck,
+        "Цикл" to commonIcons.routeCheck,
+        "Лог" to commonIcons.routeJournal,
+        "Ошибка" to commonIcons.routeCheck
+    )
+    return record.log
+        .filter { it.isNotBlank() }
+        .take(6)
+        .map { line ->
+            val icon = icons.entries.firstOrNull { line.startsWith(it.key) }?.value ?: commonIcons.routeJournal
+            RouteStep(
+                label = if (line.length > 24) line.take(24) + "…" else line,
+                icon = icon,
+                done = true,
+                active = false
+            )
+        }
 }
