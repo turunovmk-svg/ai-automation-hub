@@ -29,7 +29,7 @@ internal object BrowserSessionStore {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val fallback = defaultSession()
         val decoded = decode(prefs.getString(TABS_KEY, null)) ?: fallback
-        val requestedActiveId = prefs.getString(ACTIVE_TAB_KEY, null)
+        val requestedActiveId = prefs.getString(ACTIVE_TAB_KEY, decoded.activeTabId)
         val activeId = decoded.tabs.firstOrNull { it.id == requestedActiveId }?.id
             ?: decoded.tabs.first().id
         return decoded.copy(activeTabId = activeId)
