@@ -244,8 +244,8 @@ object BuiltinTemplates {
             purpose = "Создать issue через GitHub REST API с явным подтверждением в переднем плане. Требуется подключённый PAT с Issues: write для выбранного репозитория; выдавайте эти права только если нужны.",
             example = "owner=octocat, repo=hello-world, title=Новая задача, body=Описание задачи",
             parameters = listOf(
-                TemplateParameter("owner", TemplateParameter.TYPE_STRING, "Владелец репозитория", minLength = 1, maxLength = 39),
-                TemplateParameter("repo", TemplateParameter.TYPE_STRING, "Название репозитория", minLength = 1, maxLength = 100),
+                TemplateParameter("owner", TemplateParameter.TYPE_STRING, "Владелец репозитория", minLength = 1, maxLength = 39, pattern = "^[A-Za-z0-9-]+$"),
+                TemplateParameter("repo", TemplateParameter.TYPE_STRING, "Название репозитория", minLength = 1, maxLength = 100, pattern = "^[A-Za-z0-9._-]+$"),
                 TemplateParameter("title", TemplateParameter.TYPE_STRING, "Заголовок issue", minLength = 1, maxLength = 256),
                 TemplateParameter(
                     "body",
