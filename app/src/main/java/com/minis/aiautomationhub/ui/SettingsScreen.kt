@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PowerSettingsNew
@@ -124,6 +125,13 @@ fun SettingsScreen(
                         }
                     }
                 }
+            )
+        }
+        item {
+            PreferenceRow(
+                title = "Язык интерфейса",
+                subtitle = "Русский · единственный доступный язык в этой версии",
+                icon = Icons.Default.Language
             )
         }
         item { SectionHeader("Выполнение") }
