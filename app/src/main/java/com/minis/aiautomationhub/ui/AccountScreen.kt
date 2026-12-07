@@ -23,6 +23,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
@@ -39,6 +47,16 @@ fun AccountScreen(
     val repository = ScriptRepository.getInstance(context)
 
     val scripts by remember { mutableStateOf(repository.getScripts()) }
+
+    // Состояние входа
+    var loginUsername by remember { mutableStateOf("") }
+    var loginPassword by remember { mutableStateOf("") }
+    var isLoggingIn by remember { mutableStateOf(false) }
+    var loginMessage by remember { mutableStateOf<String?>(null) }
+
+    // Состояние синхронизации
+    var isSyncing by remember { mutableStateOf(false) }
+    var syncMessage by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
@@ -59,41 +77,87 @@ fun AccountScreen(
                 linkLabel = "",
                 scripts = listOf(
                     scriptRow("01", "Пользователь", "не авторизован · локальный режим", IndexStatus.Warn, commonIcons.theme, active = false),
-                    scriptRow("02", "Синхронизация", "облако · отключена", IndexStatus.Error, commonIcons.sync, active = false),
+                    scriptRow("02", "Синхронизация", if (repository.isBackendAuthenticated()) "облако · подключено" else "облако · отключена", if (repository.isBackendAuthenticated()) IndexStatus.Ok else IndexStatus.Error, commonIcons.sync, active = false),
                     scriptRow("03", "Backend API", "не настроен · локально", IndexStatus.Ok, commonIcons.routeApi, active = true),
                 ),
                 onScriptClick = {}
             )
 
-            // Действия
-            commonRunBlock(
-                label = "Действия",
-                number = "аккаунт",
-                time = "",
-                suffix = "",
-                name = "Войти в аккаунт",
-                meta = "регистрация / вход через backend",
-                steps = listOf(),
-                onRunNow = onLogin,
-                onOpenScenario = {}
-            )
-
-            accountEmptyState()
-
-            Button(
-                onClick = onLogin,
-                modifier = Modifier.fillMaxWidth().height(HubComponent.buttonHeight),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = colors.plot,
-                    contentColor = colors.plotInverse
-                ),
-                shape = HubShape.none
+            // Поля входа
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = HubSpacing.screenPadding, top = 20.dp, end = HubSpacing.screenPadding)
             ) {
-                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material.icons.filled.PlayArrow(Icons.Default, contentDescription = null, tint = colors.plotInverse)
-                    Text(text = "ВОЙТИ", style = typography.monoMedium, color = colors.plotInverse)
+                Text(
+                    text = "Вход в аккаунт",
+                    style = typography.titleLarge,
+                    color = colors.onSurface,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+                TextField(
+                    value = loginUsername,
+                    onValueChange = { loginUsername = it },
+                    label = { Text(text = "Логин", style = typography.monoSmall, color = colors.onSurfaceVariant) },
+                    colors = androidx.compose.material3.TextFieldDefaults.textFieldColors(
+                        backgroundColor = colors.surfaceElevated,
+                        focusedIndicatorColor = colors.plot,
+                        unfocusedIndicatorColor = colors.outlineVariant
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                )
+                TextField(
+                    value = loginPassword,
+                    onValueChange = { loginPassword = it },
+                    label = { Text(text = "Пароль", style = typography.monoSmall, color = colors.onSurfaceVariant) },
+                    colors = androidx.compose.material3.TextFieldDefaults.textFieldColors(
+                        backgroundColor = colors.surfaceElevated,
+                        focusedIndicatorColor = colors.plot,
+                        unfocusedIndicatorColor = colors.outlineVariant
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
+                )
+                loginMessage?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = typography.monoSmall,
+                        color = if (msg.startsWith("Ошибка") || msg.startsWith("Не")) colors.error else colors.plot,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
+                Button(
+                    onClick = {
+                        isLoggingIn = true
+                        loginMessage = null
+                        val response = repository.loginToBackend(loginUsername, loginPassword)
+                        isLoggingIn = false
+                        if (response.success) {
+                            loginMessage = "Вход выполнен успешно"
+                            onLogin()
+                        } else {
+                            loginMessage = "Ошибка входа: ${response.error ?: response.statusCode}"
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(HubComponent.buttonHeight),
+                    enabled = isLoggingIn.not(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.plot,
+                        contentColor = colors.plotInverse
+                    ),
+                    shape = HubShape.none
+                ) {
+                    if (isLoggingIn) {
+                        Text(text = "ВХОД…", style = typography.monoMedium, color = colors.plotInverse)
+                    } else {
+                        Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            PlayArrow(Icons.Default, contentDescription = null, tint = colors.plotInverse)
+                            Text(text = "ВОЙТИ", style = typography.monoMedium, color = colors.plotInverse)
+                        }
+                    }
                 }
             }
+
+            accountEmptyState()
 
             Button(
                 onClick = onContinueLocal,
@@ -108,6 +172,50 @@ fun AccountScreen(
             ) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Text(text = "ПРОДОЛЖИТЬ ЛОКАЛЬНО →", style = typography.monoMedium, color = colors.onSurface)
+                }
+            }
+
+            // Кнопка синхронизации
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = HubSpacing.screenPadding, top = 20.dp, end = HubSpacing.screenPadding)
+            ) {
+                syncMessage?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = typography.monoSmall,
+                        color = if (msg.startsWith("Ошибка") || msg.startsWith("Не")) colors.error else colors.plot,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
+                Button(
+                    onClick = {
+                        isSyncing = true
+                        syncMessage = null
+                        val response = repository.syncWithBackend()
+                        isSyncing = false
+                        if (response.success) {
+                            syncMessage = "Синхронизация завершена"
+                        } else {
+                            syncMessage = "Ошибка синхронизации: ${response.error ?: response.statusCode}"
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(HubComponent.ghostButtonHeight),
+                    enabled = isSyncing.not(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Transparent
+                    ),
+                    shape = HubShape.none
+                ) {
+                    Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        if (isSyncing) {
+                            Text(text = "СИНХРОНИЗАЦИЯ…", style = typography.monoMedium, color = colors.onSurface)
+                        } else {
+                            Save(Icons.Default, contentDescription = null, tint = colors.onSurface)
+                            Text(text = "СИНХРОНИЗИРОВАТЬ С БЭКЕНДОМ →", style = typography.monoMedium, color = colors.onSurface)
+                        }
+                    }
                 }
             }
 
