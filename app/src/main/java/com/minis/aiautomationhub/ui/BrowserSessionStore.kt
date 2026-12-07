@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.security.MessageDigest
 
 internal data class BrowserTabSnapshot(
     val id: String,
@@ -24,6 +25,12 @@ internal object BrowserSessionStore {
     private const val MAX_TITLE_LENGTH = 120
     private const val MAX_ID_LENGTH = 80
     private const val DEFAULT_URL = "https://example.com"
+
+    fun profileNameForTab(tabId: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(tabId.toByteArray(Charsets.UTF_8))
+        val suffix = digest.take(12).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        return "hub_$suffix"
+    }
 
     fun load(context: Context): BrowserSessionSnapshot {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
