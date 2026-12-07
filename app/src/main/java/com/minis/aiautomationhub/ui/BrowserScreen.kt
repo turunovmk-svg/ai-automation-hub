@@ -1,30 +1,37 @@
 package com.minis.aiautomationhub.ui
 
+import android.content.Context
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,25 +39,47 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import android.content.Context
+import java.util.UUID
+
+private data class BrowserTab(
+    val id: String,
+    val title: String,
+    val url: String,
+    val view: WebView? = null
+)
 
 /**
- * Foreground browser surface. Cookies and DOM storage use WebView's persistent
- * app profile; no JavaScript bridge to native app APIs is exposed.
+ * Foreground browser with up to five tabs. Each tab retains its WebView navigation
+ * history; WebView cookies are shared by the app profile and flushed to disk.
+ * No JavaScript bridge to native app APIs is exposed.
  */
 @Composable
 fun BrowserScreen(context: Context, onBack: () -> Unit) {
     val colors = hubColors()
     val typography = hubTypography()
+    var tabs by remember {
+        mutableStateOf(listOf(BrowserTab("tab-start", "Стартовая", "https://example.com")))
+    }
+    var activeTabId by remember { mutableStateOf("tab-start") }
     var address by remember { mutableStateOf("https://example.com") }
     var pageTitle by remember { mutableStateOf("Браузер") }
     var pageError by remember { mutableStateOf<String?>(null) }
-    var webView by remember { mutableStateOf<WebView?>(null) }
+    var activeWebView by remember { mutableStateOf<WebView?>(null) }
+    val allViews = remember { mutableMapOf<String, WebView>() }
+    val activeTab = tabs.firstOrNull { it.id == activeTabId } ?: tabs.first()
+
+    fun updateTab(tabId: String, url: String? = null, title: String? = null, view: WebView? = null) {
+        tabs = tabs.map { tab ->
+            if (tab.id != tabId) tab else tab.copy(
+                url = url ?: tab.url,
+                title = title ?: tab.title,
+                view = view ?: tab.view
+            )
+        }
+    }
 
     fun navigate(raw: String) {
-        val candidate = raw.trim().let {
-            if (it.contains("://")) it else "https://$it"
-        }
+        val candidate = raw.trim().let { if (it.contains("://")) it else "https://$it" }
         val uri = runCatching { Uri.parse(candidate) }.getOrNull()
         if (uri == null || uri.scheme !in setOf("http", "https") ||
             uri.host.isNullOrBlank() || uri.userInfo != null
@@ -60,28 +89,94 @@ fun BrowserScreen(context: Context, onBack: () -> Unit) {
         }
         pageError = null
         address = uri.toString()
-        webView?.loadUrl(uri.toString())
+        updateTab(activeTabId, url = uri.toString())
+        activeWebView?.loadUrl(uri.toString())
     }
 
-    BackHandler(enabled = webView?.canGoBack() == true) {
-        webView?.goBack()
+    fun createTab() {
+        if (tabs.size >= 5) {
+            pageError = "Для экономии памяти разрешено не более пяти вкладок."
+            return
+        }
+        val id = "tab-${UUID.randomUUID()}"
+        val tab = BrowserTab(id, "Новая вкладка", "https://example.com")
+        tabs = tabs + tab
+        activeTabId = id
+        address = tab.url
+        pageTitle = tab.title
+        pageError = null
+        activeWebView = null
     }
 
-    DisposableEffect(webView) {
-        val ownedWebView = webView
+    fun closeTab(tabId: String) {
+        if (tabs.size <= 1) {
+            pageError = "Нельзя закрыть последнюю вкладку."
+            return
+        }
+        allViews.remove(tabId)?.let { view ->
+            view.stopLoading()
+            view.destroy()
+        }
+        val remaining = tabs.filterNot { it.id == tabId }
+        tabs = remaining
+        if (activeTabId == tabId) {
+            val next = remaining.last()
+            activeTabId = next.id
+            address = next.url
+            pageTitle = next.title
+            activeWebView = next.view
+        }
+        pageError = null
+    }
+
+    BackHandler(enabled = activeWebView?.canGoBack() == true) {
+        activeWebView?.goBack()
+    }
+
+    DisposableEffect(Unit) {
         onDispose {
             CookieManager.getInstance().flush()
-            ownedWebView?.stopLoading()
-            ownedWebView?.destroy()
+            allViews.values.toList().forEach { view ->
+                runCatching {
+                    view.stopLoading()
+                    view.destroy()
+                }
+            }
+            allViews.clear()
         }
     }
 
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Назад") }
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Назад в приложение") }
             Column(Modifier.weight(1f)) {
                 Text("Браузер", style = typography.titleLarge, color = colors.onSurface)
                 Text(pageTitle, style = typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
+            }
+            Button(onClick = { createTab() }, enabled = tabs.size < 5) { Text("+ Вкладка") }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEach { tab ->
+                if (tab.id == activeTabId) {
+                    Button(onClick = { address = tab.url; pageTitle = tab.title }) {
+                        Text(tab.title.take(16), maxLines = 1)
+                    }
+                } else {
+                    TextButton(onClick = {
+                        activeTabId = tab.id
+                        address = tab.url
+                        pageTitle = tab.title
+                        activeWebView = tab.view
+                        pageError = null
+                    }) { Text(tab.title.take(16), maxLines = 1) }
+                }
+                IconButton(onClick = { closeTab(tab.id) }, enabled = tabs.size > 1) {
+                    Icon(Icons.Default.Close, contentDescription = "Закрыть вкладку")
+                }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -95,56 +190,67 @@ fun BrowserScreen(context: Context, onBack: () -> Unit) {
             Button(onClick = { navigate(address) }) { Text("Перейти") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { webView?.takeIf { it.canGoBack() }?.goBack() }, enabled = webView?.canGoBack() == true) {
+            IconButton(onClick = { activeWebView?.takeIf { it.canGoBack() }?.goBack() }, enabled = activeWebView?.canGoBack() == true) {
                 Icon(Icons.Default.ArrowBack, contentDescription = "Назад по истории")
             }
-            IconButton(onClick = { webView?.takeIf { it.canGoForward() }?.goForward() }, enabled = webView?.canGoForward() == true) {
+            IconButton(onClick = { activeWebView?.takeIf { it.canGoForward() }?.goForward() }, enabled = activeWebView?.canGoForward() == true) {
                 Icon(Icons.Default.ArrowForward, contentDescription = "Вперёд")
             }
-            IconButton(onClick = { webView?.reload() }) {
+            IconButton(onClick = { activeWebView?.reload() }) {
                 Icon(Icons.Default.Refresh, contentDescription = "Обновить")
             }
-            Text("Сессия WebView сохраняется на устройстве", style = typography.bodySmall, color = colors.onSurfaceVariant)
+            Text("Авторизация хранится в профиле WebView", style = typography.bodySmall, color = colors.onSurfaceVariant)
         }
         pageError?.let { Text(it, color = colors.error, style = typography.bodySmall) }
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            factory = { viewContext ->
-                WebView(viewContext).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = false
-                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                    settings.safeBrowsingEnabled = true
-                    webChromeClient = WebChromeClient()
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                            val uri = request.url
-                            if (uri.scheme !in setOf("http", "https") || uri.host.isNullOrBlank() || uri.userInfo != null) {
-                                pageError = "Переход заблокирован: разрешены только HTTP/HTTPS-адреса."
-                                return true
+        key(activeTab.id) {
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                factory = { viewContext ->
+                    val existing = activeTab.view
+                    val view = existing ?: WebView(viewContext).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
+                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                        settings.safeBrowsingEnabled = true
+                        webChromeClient = WebChromeClient()
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                val uri = request.url
+                                if (uri.scheme !in setOf("http", "https") || uri.host.isNullOrBlank() || uri.userInfo != null) {
+                                    pageError = "Переход заблокирован: разрешены только HTTP/HTTPS-адреса."
+                                    return true
+                                }
+                                return false
                             }
-                            return false
-                        }
 
-                        override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
-                            super.onPageStarted(view, url, favicon)
-                            if (!url.isNullOrBlank()) address = url
-                            pageError = null
-                        }
+                            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                                super.onPageStarted(view, url, favicon)
+                                if (!url.isNullOrBlank()) {
+                                    address = url
+                                    updateTab(activeTab.id, url = url)
+                                }
+                                pageError = null
+                            }
 
-                        override fun onPageFinished(view: WebView, url: String?) {
-                            super.onPageFinished(view, url)
-                            pageTitle = view.title?.takeIf { it.isNotBlank() } ?: "Браузер"
-                            if (!url.isNullOrBlank()) address = url
-                            CookieManager.getInstance().flush()
+                            override fun onPageFinished(view: WebView, url: String?) {
+                                super.onPageFinished(view, url)
+                                val title = view.title?.takeIf { it.isNotBlank() } ?: "Браузер"
+                                pageTitle = title
+                                if (!url.isNullOrBlank()) address = url
+                                updateTab(activeTab.id, url = url, title = title, view = view)
+                                CookieManager.getInstance().flush()
+                            }
                         }
                     }
-                    webView = this
-                    loadUrl("https://example.com")
+                    allViews[activeTab.id] = view
+                    updateTab(activeTab.id, view = view)
+                    activeWebView = view
+                    if (existing == null) view.loadUrl(activeTab.url)
+                    view
                 }
-            }
-        )
+            )
+        }
     }
 }
