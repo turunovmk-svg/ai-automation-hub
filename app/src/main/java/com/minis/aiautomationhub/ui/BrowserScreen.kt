@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -261,12 +262,17 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                         }
                     }
                     allViews[activeTab.id] = view
-                    updateTab(activeTab.id, view = view)
-                    activeWebView = view
                     if (existing == null) view.loadUrl(activeTab.url)
                     view
                 }
             )
+        }
+        SideEffect {
+            val currentView = allViews[activeTab.id] ?: activeTab.view
+            if (currentView != null) {
+                if (activeWebView !== currentView) activeWebView = currentView
+                if (activeTab.view !== currentView) updateTab(activeTab.id, view = currentView)
+            }
         }
     }
 
