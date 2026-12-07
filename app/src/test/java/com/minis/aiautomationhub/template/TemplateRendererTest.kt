@@ -301,12 +301,8 @@ class TemplateRendererTest {
         )
         val definition = TemplateRenderer.render(telegram, params, "Telegram JSON escaping")
         val request = definition.steps.first() as ScriptStep.HttpRequest
-        val context = com.minis.aiautomationhub.script.ExecutionContext().apply {
-            put("chatId", ScriptValue.Str("12345"))
-            put("message", ScriptValue.Str("He said \"hello\"\\next"))
-        }
-        val body = com.minis.aiautomationhub.script.PlaceholderResolver.resolve(request.body!!, context) { null }
-        val parsed = org.json.JSONObject(body)
+        assertFalse("Template parameters should be rendered before execution", request.body!!.contains("{{json:"))
+        val parsed = org.json.JSONObject(request.body!!)
         assertEquals("12345", parsed.getString("chat_id"))
         assertEquals("He said \"hello\"\\next", parsed.getString("text"))
     }
@@ -329,12 +325,9 @@ class TemplateRendererTest {
         val request = confirmation.onConfirm.first() as ScriptStep.HttpRequest
         assertEquals("POST", request.method)
         assertEquals("https://api.github.com/repos/octocat/hello-world/issues", request.url)
-        val context = com.minis.aiautomationhub.script.ExecutionContext().apply {
-            put("title", ScriptValue.Str(title))
-            put("body", ScriptValue.Str(bodyText))
-        }
-        val body = com.minis.aiautomationhub.script.PlaceholderResolver.resolve(request.body!!, context) { null }
-        val parsed = org.json.JSONObject(body)
+        assertFalse("Template parameters should be rendered before execution", request.body!!.contains("{{json:"))
+        assertEquals("Bearer {{secret:integration_github_secret}}", request.headers["Authorization"])
+        val parsed = org.json.JSONObject(request.body!!)
         assertEquals(title, parsed.getString("title"))
         assertEquals(bodyText, parsed.getString("body"))
         assertTrue(request.failOnHttpError)
