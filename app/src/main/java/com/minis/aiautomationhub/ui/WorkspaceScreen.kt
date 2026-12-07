@@ -21,6 +21,7 @@ fun WorkspaceScreen(context: Context, onBack: () -> Unit) {
     val colors = hubColors()
     val typography = hubTypography()
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wideLayout = maxWidth >= 700.dp
         Column(Modifier.fillMaxSize()) {
             androidx.compose.material3.Text(
                 "Совместная работа: браузер и локальный ИИ. На устройстве с 4 ГБ ОЗУ используйте небольшую GGUF-модель; тяжёлые страницы и крупные модели могут конкурировать за память.",
@@ -28,7 +29,7 @@ fun WorkspaceScreen(context: Context, onBack: () -> Unit) {
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
             )
-            if (maxWidth >= 700.dp) {
+            if (wideLayout) {
                 Row(Modifier.fillMaxWidth().weight(1f)) {
                     BrowserScreen(context = context, onBack = onBack, modifier = Modifier.weight(1f))
                     LocalAiScreen(context = context, onBack = onBack, modifier = Modifier.weight(1f))
