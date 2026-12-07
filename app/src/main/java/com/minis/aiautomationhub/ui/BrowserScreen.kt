@@ -83,11 +83,12 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
     LaunchedEffect(multiProfileSupported, restoredSession) {
         if (multiProfileSupported) {
             val retainedProfiles = restoredSession.tabs.map { BrowserSessionStore.profileNameForTab(it.id) }.toSet()
-            runCatching {
-                ProfileStore.getInstance().getAllProfileNames()
-                    .filter { it.startsWith("hub_") && it !in retainedProfiles }
-                    .forEach { ProfileStore.getInstance().deleteProfile(it) }
-            }
+            runCatching { ProfileStore.getInstance().getAllProfileNames() }
+                .getOrNull()
+                ?.filter { it.startsWith("hub_") && it !in retainedProfiles }
+                ?.forEach { profileName ->
+                    runCatching { ProfileStore.getInstance().deleteProfile(profileName) }
+                }
         }
     }
 
@@ -149,7 +150,16 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
             view.destroy()
         }
         if (multiProfileSupported) {
-            runCatching { ProfileStore.getInstance().deleteProfile(BrowserSessionStore.profileNameForTab(tabId)) }
+            // A profile loaded in this process cannot be deleted through ProfileStore.
+            // Clear its data now; orphan profile metadata is removed on a later process start.
+            runCatching {
+                ProfileStore.getInstance()
+                    .getProfile(BrowserSessionStore.profileNameForTab(tabId))
+                    ?.let { profile ->
+                        profile.getWebStorage().deleteAllData()
+                        profile.getCookieManager().removeAllCookies { profile.getCookieManager().flush() }
+                    }
+            }
         }
         val remaining = tabs.filterNot { it.id == tabId }
         tabs = remaining
