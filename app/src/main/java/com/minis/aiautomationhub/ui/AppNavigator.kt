@@ -104,11 +104,13 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                         context = context,
                         onCreateScript = {
                             pendingScriptId = null
+                            pendingAgentPrompt = null
                             createRequestId += 1
                             selectedRoute = HubScreenRoute.Scenarios
                         },
                         onScriptClick = { script ->
                             createRequestId = 0
+                            pendingAgentPrompt = null
                             pendingScriptId = script.id
                             selectedRoute = HubScreenRoute.Scenarios
                         },
@@ -122,6 +124,7 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                         TextButton(onClick = {
                             createRequestId = 0
                             pendingScriptId = null
+                            pendingAgentPrompt = null
                             selectedRoute = HubScreenRoute.Home
                         }) {
                             Text("← На главную")
