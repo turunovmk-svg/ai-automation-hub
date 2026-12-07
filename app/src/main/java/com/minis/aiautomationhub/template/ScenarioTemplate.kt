@@ -45,6 +45,10 @@ data class TemplateParameter(
                 "Unsupported parameter type: ${param.type}"
             }
             require(param.maxLength >= param.minLength) { "maxLength must be >= minLength" }
+            require(param.pattern == null || param.type == TYPE_STRING) { "pattern is only valid for string parameters" }
+            param.pattern?.let { pattern ->
+                require(runCatching { Regex(pattern) }.isSuccess) { "Invalid parameter pattern: ${param.name}" }
+            }
             if (param.minValue != null && param.maxValue != null) {
                 require(param.minValue <= param.maxValue) { "minValue must be <= maxValue" }
             }
