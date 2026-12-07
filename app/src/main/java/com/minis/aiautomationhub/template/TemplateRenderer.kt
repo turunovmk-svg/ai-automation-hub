@@ -72,6 +72,9 @@ object TemplateRenderer {
                     if (raw.length > spec.maxLength) {
                         throw IllegalArgumentException("Параметр ${spec.name} длиннее максимума ${spec.maxLength}: длина ${raw.length}")
                     }
+                    if (spec.pattern != null && !Regex(spec.pattern).matches(raw)) {
+                        throw IllegalArgumentException("Параметр ${spec.name} содержит недопустимые символы.")
+                    }
                     ScriptValue.Str(raw)
                 }
             }
