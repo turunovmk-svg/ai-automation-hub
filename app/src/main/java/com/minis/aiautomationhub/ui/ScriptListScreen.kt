@@ -273,12 +273,15 @@ fun AIAutomationHubApp(
 
     LaunchedEffect(initialScriptId) {
         val id = initialScriptId?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
-        val script = repository.getScript(id) ?: return@LaunchedEffect
-        selectedScript = script
-        selectedScriptId = script.id
-        val (history, lines) = loadExecutionHistory(repository, script.id)
-        executionHistory = history
-        executionLog = lines
+        val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val script = repository.getScript(id) ?: return@withContext null
+            val (history, lines) = loadExecutionHistory(repository, script.id)
+            Triple(script, history, lines)
+        } ?: return@LaunchedEffect
+        selectedScript = loaded.first
+        selectedScriptId = loaded.first.id
+        executionHistory = loaded.second
+        executionLog = loaded.third
         screen = Screen.Detail
     }
 
