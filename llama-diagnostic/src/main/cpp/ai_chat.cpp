@@ -257,9 +257,14 @@ Java_com_minis_llama_diagnostic_NativeBridge_nativePrepare(JNIEnv * /*env*/, job
         LOGe("Model not loaded before prepare()");
         return 1;
     }
-    // Preparing twice would leak the previous context/sampler.
+    // Context preparation is idempotent: local chat prepares the model once,
+    // then starts each turn by clearing the KV cache and resetting the sampler.
+    if (g_context && g_sampler && g_ready.load()) {
+        return 0;
+    }
+    // A partially initialized pair is an invalid state; do not hide it.
     if (g_context || g_sampler) {
-        LOGe("prepare() called while a context already exists");
+        LOGe("prepare() called with a partially initialized context/sampler");
         return 3;
     }
 
@@ -319,9 +324,21 @@ Java_com_minis_llama_diagnostic_NativeBridge_nativeProcessSystemPrompt(
 
     if (!g_ready.load() || !g_context) { return 3; }
 
-    // Start from a clean context so repeated diagnostic runs are comparable.
+    // Start from a clean context so repeated diagnostic runs and chat turns
+    // do not inherit the previous turn's KV cache or sampler repetition history.
     llama_memory_clear(llama_get_memory(g_context), false);
     g_current_position = 0;
+    if (g_sampler) {
+        common_sampler_free(g_sampler);
+        g_sampler = nullptr;
+    }
+    common_params_sampling sparams;
+    sparams.temp = 0.8f;
+    g_sampler = common_sampler_init(g_model, sparams);
+    if (!g_sampler) {
+        LOGe("common_sampler_init() failed while resetting chat turn");
+        return 4;
+    }
 
     // add_special=true for the first prompt (adds BOS for most GGUFs).
     auto tokens = common_tokenize(g_context, prompt, true, false);
