@@ -419,16 +419,16 @@ fun AIAutomationHubApp(
         val parsed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             ScriptTransfer.parse(json)
         }
-        val existingIds = scripts.map { it.id }.toSet()
-        val prepared = ScriptTransfer.prepareForImport(parsed, existingIds)
-        val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            prepared.filter { repository.saveScript(it) }
+        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            // Read IDs from the database, not Compose state: the screen's initial load may still be running.
+            val existingIds = repository.listScripts().map { it.id }.toSet()
+            val prepared = ScriptTransfer.prepareForImport(parsed, existingIds)
+            val saved = prepared.filter { repository.saveScript(it) }
+            saved to repository.listScripts()
         }
-        saved.forEach { toSave ->
-            scripts.removeAll { it.id == toSave.id }
-            scripts.add(0, toSave)
-        }
-        return saved.size
+        scripts.clear()
+        scripts.addAll(result.second)
+        return result.first.size
     }
     fun copyToClipboard(label: String, text: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
