@@ -273,7 +273,6 @@ class TemplateRendererTest {
         val dstep = dd.steps[0] as ScriptStep.Delay
         assertEquals(5000L, dstep.ms)
     }
-}
 
 
     @Test
@@ -369,3 +368,4 @@ class TemplateRendererTest {
             )
         }
     }
+}
