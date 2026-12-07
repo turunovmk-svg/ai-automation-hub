@@ -351,3 +351,21 @@ class TemplateRendererTest {
         assertEquals("Bearer {{secret:integration_github_secret}}", request.headers["Authorization"])
         assertTrue(request.failOnHttpError)
     }
+
+
+    @Test
+    fun githubTemplatesRejectPathSeparatorsInRepositoryParameters() {
+        val template = BuiltinTemplates.findById("github-create-issue")!!
+        assertThrows(IllegalArgumentException::class.java) {
+            TemplateRenderer.validateParameters(
+                template,
+                mapOf("owner" to "../octocat", "repo" to "hello-world", "title" to "Issue")
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            TemplateRenderer.validateParameters(
+                template,
+                mapOf("owner" to "octocat", "repo" to "hello/world", "title" to "Issue")
+            )
+        }
+    }
