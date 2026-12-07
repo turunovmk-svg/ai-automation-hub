@@ -99,6 +99,13 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun exportRejectsScriptsThatCannotBeImportedAgain() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.export(listOf(script("invalid").copy(name = "")))
+        }
+    }
+
+    @Test
     fun boundedReaderRejectsOversizedInput() {
         assertThrows(IllegalArgumentException::class.java) {
             ScriptTransfer.readDocument(StringReader("12345"), maxChars = 4)
