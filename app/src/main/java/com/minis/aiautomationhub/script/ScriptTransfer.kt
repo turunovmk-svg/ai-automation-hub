@@ -98,10 +98,17 @@ object ScriptTransfer {
      * чтобы импорт не перезаписывал существующий сценарий.
      */
     fun prepareForImport(scripts: List<ScriptDefinition>, existingIds: Set<String>): List<ScriptDefinition> {
+        val reservedIds = existingIds.toMutableSet()
         return scripts.map { script ->
-            if (existingIds.contains(script.id)) {
-                script.copy(id = "imp-${UUID.randomUUID().toString().take(8)}")
+            if (script.id in reservedIds) {
+                var newId: String
+                do {
+                    newId = "imp-${UUID.randomUUID().toString().take(8)}"
+                } while (newId in reservedIds)
+                reservedIds += newId
+                script.copy(id = newId)
             } else {
+                reservedIds += script.id
                 script
             }
         }

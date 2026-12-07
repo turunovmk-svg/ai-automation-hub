@@ -105,6 +105,17 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun duplicateIdsInsideOneImportAreMadeUnique() {
+        val imported = ScriptTransfer.prepareForImport(
+            listOf(script("duplicate", "First"), script("duplicate", "Second")),
+            emptySet()
+        )
+        assertEquals(2, imported.map { it.id }.distinct().size)
+        assertEquals("duplicate", imported.first().id)
+        assertTrue(imported.last().id.startsWith("imp-"))
+    }
+
+    @Test
     fun `copy keeps steps and changes id`() {
         val source = script("src")
         val copy = source.copy(id = "copy-123", name = "${source.name} (копия)")
