@@ -8,6 +8,16 @@ import org.junit.Test
 
 class BrowserSessionStoreTest {
     @Test
+    fun profileNamesAreStableUniqueAndSafe() {
+        val first = BrowserSessionStore.profileNameForTab("tab-123")
+        val second = BrowserSessionStore.profileNameForTab("tab-456")
+
+        assertEquals(first, BrowserSessionStore.profileNameForTab("tab-123"))
+        assertTrue(first.matches(Regex("hub_[0-9a-f]{24}")))
+        assertTrue(first != second)
+    }
+
+    @Test
     fun roundTripsTabsAndKeepsOnlyHttpsUrls() {
         val session = BrowserSessionSnapshot(
             tabs = listOf(
