@@ -84,7 +84,7 @@ internal object BrowserSessionStore {
                 tabs += BrowserTabSnapshot(id, title, url)
             }
             if (tabs.isEmpty()) return null
-            val requestedActiveId = root?.optString("activeTabId", null)
+            val requestedActiveId = root?.optString("activeTabId")
             val activeId = tabs.firstOrNull { it.id == requestedActiveId }?.id ?: tabs.first().id
             BrowserSessionSnapshot(tabs, activeId)
         }.getOrNull()
