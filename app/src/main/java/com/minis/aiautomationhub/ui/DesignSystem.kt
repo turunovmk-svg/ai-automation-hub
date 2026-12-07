@@ -217,7 +217,7 @@ object HubComponent {
     val routeBoxStroke = 1.5f
     val buttonHeight = 52.dp
     val ghostButtonHeight = 44.dp
-    dockItemIconSize = 19.dp
+    val dockItemIconSize = 19.dp
 }
 
 // =============================================================================
