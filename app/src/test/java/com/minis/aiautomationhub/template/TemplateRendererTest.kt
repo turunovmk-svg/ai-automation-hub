@@ -320,6 +320,7 @@ class TemplateRendererTest {
         val confirmation = definition.steps.single() as ScriptStep.UserConfirmation
         assertTrue(confirmation.prompt.contains("octocat/hello-world"))
         assertTrue(confirmation.prompt.contains(title))
+        assertTrue("Confirmation must show the issue body before POST", confirmation.prompt.contains(bodyText))
 
         val request = confirmation.onConfirm.first() as ScriptStep.HttpRequest
         assertEquals("POST", request.method)
