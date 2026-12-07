@@ -2687,13 +2687,18 @@ fun AIAutomationHubApp(
             error = importError,
             onTextChange = { importText = it },
             onImport = {
-                try {
-                    val count = importScripts(importText)
-                    importStatus = "Импортировано сценариев: $count"
-                    importError = null
-                    showImportDialog = false
-                } catch (e: Exception) {
-                    importError = "Некорректные данные: ${e.message}"
+                val json = importText
+                coroutineScope.launch {
+                    try {
+                        val count = importScripts(json)
+                        importStatus = "Импортировано сценариев: $count"
+                        importError = null
+                        showImportDialog = false
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        importError = "Некорректные данные: ${e.message}"
+                    }
                 }
             },
             onCancel = { showImportDialog = false },
