@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Intent
+import android.net.Uri
 import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -82,6 +83,25 @@ fun AiGenerateDialog(
     onCancel: () -> Unit,
 ) {
     val context = LocalContext.current
+    val fileInputLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val fileText = readPromptAttachment(context, uri)
+                onDescriptionChange(
+                    listOf(description.trim(), "Содержимое прикреплённого файла:\n$fileText")
+                        .filter { it.isNotBlank() }.joinToString("\n\n")
+                )
+            } catch (e: Exception) {
+                Toast.makeText(
+                    context,
+                    "Не удалось прочитать файл: ${e.message ?: "ошибка чтения"}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
     val voiceInputLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -146,21 +166,27 @@ fun AiGenerateDialog(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 BasicText(text = "Описание:", style = TextStyle(fontSize = 13.sp, color = AiVariant))
-                Button(
-                    onClick = {
-                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Button(
+                        onClick = { fileInputLauncher.launch(arrayOf("text/plain", "text/markdown", "application/json")) },
+                        enabled = !busy
+                    ) { Text("📎 Файл") }
+                    Button(
+                        onClick = {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
                             putExtra(RecognizerIntent.EXTRA_PROMPT, "Продиктуйте сценарий автоматизации")
                         }
                         try {
                             voiceInputLauncher.launch(intent)
-                        } catch (_: android.content.ActivityNotFoundException) {
-                            Toast.makeText(context, "На устройстве нет доступного распознавания речи", Toast.LENGTH_LONG).show()
-                        }
-                    },
-                    enabled = !busy
-                ) { Text("🎙 Диктовать") }
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                Toast.makeText(context, "На устройстве нет доступного распознавания речи", Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        enabled = !busy
+                    ) { Text("🎙 Диктовать") }
+                }
             }
             BasicTextField(
                 value = description,
@@ -252,4 +278,23 @@ fun AiPreviewDialog(
             }
         }
     }
+}
+
+
+private fun readPromptAttachment(context: android.content.Context, uri: android.net.Uri): String {
+    val input = context.contentResolver.openInputStream(uri)
+        ?: throw IllegalArgumentException("файл недоступен")
+    val result = StringBuilder()
+    input.bufferedReader(Charsets.UTF_8).use { reader ->
+        val buffer = CharArray(4096)
+        while (result.length <= 100_000) {
+            val remaining = 100_001 - result.length
+            val count = reader.read(buffer, 0, minOf(buffer.size, remaining))
+            if (count < 0) break
+            result.append(buffer, 0, count)
+        }
+    }
+    require(result.isNotBlank()) { "файл пуст" }
+    require(result.length <= 100_000) { "максимальный размер текстового вложения — 100 000 символов" }
+    return result.toString()
 }
