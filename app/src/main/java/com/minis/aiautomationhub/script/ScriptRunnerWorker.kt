@@ -6,7 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.WorkerParameters
 import com.minis.aiautomationhub.android.AndroidScriptHost
-import com.minis.aiautomationhub.android.AndroidSecretStore
+import com.minis.aiautomationhub.integration.OAuthAwareSecretStore
 import com.minis.aiautomationhub.script.LOCK_HEARTBEAT_INTERVAL_MS
 import com.minis.aiautomationhub.script.LOCK_TTL_MS
 import java.util.UUID
@@ -130,7 +130,7 @@ class ScriptRunnerWorker internal constructor(
             val startedAt = System.currentTimeMillis()
             val host = AndroidScriptHost(
                 applicationContext,
-                AndroidSecretStore(applicationContext)
+                OAuthAwareSecretStore(applicationContext)
             )
             val checkpointStore = SqliteCheckpointStore(scriptRepository)
             val runId = ownerId // runId == ownerId: стабильный id для resume этого запуска

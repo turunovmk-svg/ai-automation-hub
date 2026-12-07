@@ -848,7 +848,7 @@ fun AIAutomationHubApp(
             runContext,
             host = com.minis.aiautomationhub.android.AndroidScriptHost(
                 context,
-                com.minis.aiautomationhub.android.AndroidSecretStore(context)
+                com.minis.aiautomationhub.integration.OAuthAwareSecretStore(context)
             ),
             browserHost = com.minis.aiautomationhub.android.WebViewBrowserHost(context)
         )
@@ -1005,7 +1005,7 @@ fun AIAutomationHubApp(
             runContext,
             host = com.minis.aiautomationhub.android.AndroidScriptHost(
                 context,
-                com.minis.aiautomationhub.android.AndroidSecretStore(context)
+                com.minis.aiautomationhub.integration.OAuthAwareSecretStore(context)
             ),
             browserHost = com.minis.aiautomationhub.android.WebViewBrowserHost(context)
         )
