@@ -25,7 +25,7 @@ export ANDROID_HOME=/opt/android-sdk   # или свой SDK
 ./gradlew :app:assembleDebug            # APK -> app/build/outputs/apk/debug/app-debug.apk
 ```
 
-CI: `.gitlab-ci.yml` — сборка APK, JVM-тесты, lint и проверка включения native llama.cpp. APK публикуется как job artifact; срок хранения артефакта — 7 дней. Чтобы не расходовать бесплатные минуты, промежуточные изменения могут иметь метку `[skip ci]`; финальную сборку запускайте после завершения пакета изменений.
+CI: `.gitlab-ci.yml` — unit-тесты browser runner на Node.js, сборка APK, JVM-тесты, Android test compile, lint и проверка включения native llama.cpp. APK публикуется как job artifact; срок хранения артефакта — 7 дней. Чтобы не расходовать бесплатные минуты, промежуточные изменения могут иметь метку `[skip ci]`; финальную сборку запускайте после завершения пакета изменений.
 
 ## Устройство
 
