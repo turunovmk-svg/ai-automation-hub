@@ -3,6 +3,8 @@ package com.minis.aiautomationhub.script
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
+import java.io.StringReader
 import org.junit.Assert.fail
 import org.junit.Test
 
@@ -86,6 +88,20 @@ class ScriptTransferTest {
         assertNotEquals("s1", imported[0].id)
         assertTrue(imported[0].id.startsWith("imp-"))
         assertEquals("new", imported[1].id)
+    }
+
+    @Test
+    fun boundedReaderRejectsOversizedInput() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.readDocument(StringReader("12345"), maxChars = 4)
+        }
+    }
+
+    @Test
+    fun importRejectsDocumentsAboveCharacterLimit() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(" ".repeat(ScriptTransfer.MAX_DOCUMENT_CHARS + 1))
+        }
     }
 
     @Test

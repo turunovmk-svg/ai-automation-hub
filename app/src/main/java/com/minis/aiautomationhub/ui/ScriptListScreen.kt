@@ -466,7 +466,7 @@ fun AIAutomationHubApp(
         if (uri != null) {
             try {
                 val json = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
-                    it.readText()
+                    ScriptTransfer.readDocument(it)
                 } ?: throw IllegalStateException("Не удалось открыть выбранный файл")
                 val count = importScripts(json)
                 importStatus = "Импортировано сценариев: $count"

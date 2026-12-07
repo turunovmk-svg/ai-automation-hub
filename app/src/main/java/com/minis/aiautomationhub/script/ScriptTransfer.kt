@@ -2,6 +2,7 @@ package com.minis.aiautomationhub.script
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.Reader
 import java.util.UUID
 
 /**
@@ -24,6 +25,22 @@ object ScriptTransfer {
 
     const val APP_ID = "ai-automation-hub"
     const val FORMAT_VERSION = 1
+    const val MAX_DOCUMENT_CHARS = 5 * 1024 * 1024
+    const val MAX_IMPORTED_SCRIPTS = 500
+
+    /** Reads a JSON document with a hard character limit before allocating an unbounded String. */
+    internal fun readDocument(reader: Reader, maxChars: Int = MAX_DOCUMENT_CHARS): String {
+        require(maxChars > 0) { "maxChars must be positive" }
+        val result = StringBuilder(minOf(maxChars, 16 * 1024))
+        val buffer = CharArray(8192)
+        while (true) {
+            val count = reader.read(buffer)
+            if (count < 0) break
+            require(result.length + count <= maxChars) { "Импортируемый файл превышает лимит размера" }
+            result.append(buffer, 0, count)
+        }
+        return result.toString()
+    }
 
     /**
      * Формирует документ экспорта для набора сценариев.
@@ -46,6 +63,9 @@ object ScriptTransfer {
      * Бросает IllegalArgumentException при некорректных данных.
      */
     fun parse(json: String): List<ScriptDefinition> {
+        if (json.length > MAX_DOCUMENT_CHARS) {
+            throw IllegalArgumentException("Импортируемый файл превышает лимит размера")
+        }
         if (json.isBlank()) {
             throw IllegalArgumentException("Импортируемый документ пуст")
         }
@@ -61,6 +81,9 @@ object ScriptTransfer {
         }
         if (array.length() == 0) {
             throw IllegalArgumentException("В документе нет ни одного сценария")
+        }
+        if (array.length() > MAX_IMPORTED_SCRIPTS) {
+            throw IllegalArgumentException("В документе больше $MAX_IMPORTED_SCRIPTS сценариев")
         }
         val result = mutableListOf<ScriptDefinition>()
         for (i in 0 until array.length()) {
