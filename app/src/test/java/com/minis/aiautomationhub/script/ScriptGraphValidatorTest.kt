@@ -1,0 +1,192 @@
+package com.minis.aiautomationhub.script
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Unit-тесты валидатора графа сценария.
+ *
+ * Запускаются на JVM (./gradlew testDebugUnitTest).
+ * Проверяют: обязательные параметры, циклы, битые соединения, дубликаты ID.
+ */
+class ScriptGraphValidatorTest {
+
+    private fun delay(id: String) = ScriptStep.Delay(1000L, id = id)
+
+    @Test
+    fun `valid script has no errors`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Валидный сценарий",
+            steps = listOf(delay("d1"), delay("d2"))
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue("Ожидалось отсутствие ошибок, найдено: $errors", errors.isEmpty())
+    }
+
+    @Test
+    fun `http request without url produces error`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Битый HTTP",
+            steps = listOf(ScriptStep.HttpRequest(method = "GET", url = "", id = "h1"))
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue(errors.any { it.message.contains("URL") })
+    }
+
+    @Test
+    fun `http request with non-http scheme produces error`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "FTP HTTP",
+            steps = listOf(ScriptStep.HttpRequest(method = "GET", url = "ftp://example.com", id = "h1"))
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue(errors.any { it.message.contains("http") })
+    }
+
+    @Test
+    fun `set variable without name produces error`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Битая переменная",
+            steps = listOf(ScriptStep.SetVariable(name = "", value = ScriptValue.Str("0"), id = "v1"))
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue(errors.any { it.message.contains("имя") })
+    }
+
+    @Test
+    fun `cycle through connections produces error`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Цикл",
+            steps = listOf(delay("d1"), delay("d2")),
+            connections = mapOf("d1" to listOf("d2"), "d2" to listOf("d1"))
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue("Ожидалась ошибка цикла, получено: $errors", errors.any { it.message.contains("цикл", ignoreCase = true) })
+    }
+
+    @Test
+    fun `broken connection to missing step produces warning`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Битая связь",
+            steps = listOf(delay("d1")),
+            connections = mapOf("d1" to listOf("missing-step"))
+        )
+        val warnings = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.WARNING }
+        assertTrue("Ожидалось предупреждение о битой связи, получено: $warnings",
+            warnings.any { it.message.contains("неизвестный", ignoreCase = true) })
+    }
+
+    @Test
+    fun `condition with empty branches produces error`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Пустое условие",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("{{x}}"),
+                    operator = ">=",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(),
+                    onFalse = emptyList(),
+                    id = "c1"
+                )
+            )
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue(errors.any { it.message.contains("ветви") })
+    }
+
+    @Test
+    fun `graph builder creates true and false ports for condition`() {
+        val condition = ScriptStep.Condition(
+            left = ScriptValue.Str("{{x}}"),
+            operator = ">=",
+            right = ScriptValue.Num(1.0),
+            onTrue = listOf(delay("t1")),
+            onFalse = listOf(delay("f1")),
+            id = "c1"
+        )
+        val script = ScriptDefinition(id = "s1", name = "Условие", steps = listOf(condition))
+        val graph = ScriptGraphBuilder.build(script)
+
+        val conditionNode = graph.nodes.first { it.stepId == "c1" }
+        assertEquals(listOf("true", "false"), conditionNode.ports.map { it.id })
+
+        val trueEdge = graph.edges.firstOrNull { it.fromStepId == "c1" && it.fromPortId == "true" }
+        val falseEdge = graph.edges.firstOrNull { it.fromStepId == "c1" && it.fromPortId == "false" }
+        assertEquals("t1", trueEdge?.toStepId)
+        assertEquals("f1", falseEdge?.toStepId)
+
+        val branchLabels = graph.nodes.filter { it.isBranchChild }.map { it.branchLabel }.toSet()
+        assertTrue(branchLabels.contains("TRUE"))
+        assertTrue(branchLabels.contains("FALSE"))
+    }
+
+    @Test
+    fun `sequential steps are connected in order`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Последовательность",
+            steps = listOf(delay("d1"), delay("d2"), delay("d3"))
+        )
+        val graph = ScriptGraphBuilder.build(script)
+        val sequential = graph.edges.filter { it.fromPortId == "out" }
+        assertEquals(2, sequential.size)
+        assertEquals("d2", sequential[0].toStepId)
+        assertEquals("d3", sequential[1].toStepId)
+    }
+
+    @Test
+    fun `duplicate step ids produce error`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Дубликаты",
+            steps = listOf(delay("dup"), delay("dup"))
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue("Ожидалась ошибка дубликата, получено: $errors", errors.any { it.message.contains("Дубликат") })
+    }
+
+    @Test
+    fun `manual connections do not create false cycle`() {
+        // Сценарий с последовательностью + ручной связью вперёд — циклов быть не должно
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "С прямой связью",
+            steps = listOf(delay("d1"), delay("d2"), delay("d3")),
+            connections = mapOf("d1" to listOf("d3"))
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue("Ложное срабатывание цикла: $errors", errors.isEmpty())
+    }
+
+    @Test
+    fun `self connection produces cycle error`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Самоссылка",
+            steps = listOf(delay("d1")),
+            connections = mapOf("d1" to listOf("d1"))
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue("Ожидалась ошибка цикла, получено: $errors",
+            errors.any { it.message.contains("цикл", ignoreCase = true) })
+    }
+}
