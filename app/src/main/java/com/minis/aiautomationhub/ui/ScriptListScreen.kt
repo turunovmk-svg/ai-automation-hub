@@ -2917,7 +2917,7 @@ fun enqueueScheduleWork(
     scriptRepository: ScriptRepository,
     workManager: WorkManager,
     minIntervalMs: Long,
-    existingPolicy: ExistingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.REPLACE
+    existingPolicy: ExistingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE
 ) {
     val script = scriptRepository.getScript(schedule.scriptId)
     if (script == null) return
