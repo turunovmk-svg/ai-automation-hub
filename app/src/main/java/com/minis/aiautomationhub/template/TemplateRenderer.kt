@@ -3,6 +3,7 @@ package com.minis.aiautomationhub.template
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptValue
+import com.minis.aiautomationhub.script.PlaceholderResolver
 import java.util.UUID
 
 /**
@@ -23,7 +24,7 @@ object TemplateRenderer {
     /** Маркер в Delay.ms, означающий «взять значение из числового параметра ms». */
     const val DELAY_PARAM_SENTINEL: Long = -1L
 
-    private val PLACEHOLDER = Regex("\\{\\{(\\w+)\\}\\}")
+    private val PLACEHOLDER = Regex("\\{\\{(?:(json):)?(\\w+)\\}\\}")
     private val EXACT_PLACEHOLDER = Regex("^\\{\\{(\\w+)\\}\\}$")
 
     /**
@@ -185,29 +186,29 @@ object TemplateRenderer {
             val name = exact.groupValues[1]
             return params[name] ?: value // если параметра нет — оставляем как есть (не должно случаться после валидации)
         }
-        val replaced = PLACEHOLDER.replace(value.value) { m ->
-            val p = params[m.groupValues[1]]
-            when (p) {
-                null -> m.value
-                is ScriptValue.Str -> p.value
-                is ScriptValue.Num -> p.value.toString()
-                is ScriptValue.Bool -> p.value.toString()
-                is ScriptValue.Null -> "null"
-            }
+        val replaced = PLACEHOLDER.replace(value.value) { match ->
+            val name = match.groupValues[2]
+            val parameter = params[name] ?: return@replace match.value
+            formatPlaceholderValue(parameter, match.groupValues[1] == "json")
         }
         return ScriptValue.Str(replaced)
     }
 
     private fun substitutePlainString(text: String, params: Map<String, ScriptValue>): String {
-        return PLACEHOLDER.replace(text) { m ->
-            val p = params[m.groupValues[1]]
-            when (p) {
-                null -> m.value
-                is ScriptValue.Str -> p.value
-                is ScriptValue.Num -> p.value.toString()
-                is ScriptValue.Bool -> p.value.toString()
-                is ScriptValue.Null -> "null"
-            }
+        return PLACEHOLDER.replace(text) { match ->
+            val name = match.groupValues[2]
+            val parameter = params[name] ?: return@replace match.value
+            formatPlaceholderValue(parameter, match.groupValues[1] == "json")
         }
+    }
+
+    private fun formatPlaceholderValue(value: ScriptValue, jsonEscaped: Boolean): String {
+        val raw = when (value) {
+            is ScriptValue.Str -> value.value
+            is ScriptValue.Num -> value.value.toString()
+            is ScriptValue.Bool -> value.value.toString()
+            is ScriptValue.Null -> "null"
+        }
+        return if (jsonEscaped) PlaceholderResolver.escapeJsonString(raw) else raw
     }
 }
