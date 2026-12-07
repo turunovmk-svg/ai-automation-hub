@@ -8,6 +8,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebStorage
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,6 +66,7 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
     var address by remember { mutableStateOf("https://example.com") }
     var pageTitle by remember { mutableStateOf("Браузер") }
     var pageError by remember { mutableStateOf<String?>(null) }
+    var showClearDataDialog by remember { mutableStateOf(false) }
     var activeWebView by remember { mutableStateOf<WebView?>(null) }
     val allViews = remember { mutableMapOf<String, WebView>() }
     val activeTab = tabs.firstOrNull { it.id == activeTabId } ?: tabs.first()
@@ -154,6 +157,15 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                 Text(pageTitle, style = typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
             }
             Button(onClick = { createTab() }, enabled = tabs.size < 3) { Text("+ Вкладка") }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Вкладки используют общий профиль cookies; очистка завершит вход на сайтах.",
+                style = typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = { showClearDataDialog = true }) { Text("Очистить данные") }
         }
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -252,5 +264,38 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                 }
             )
         }
+    }
+
+    if (showClearDataDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDataDialog = false },
+            title = { Text("Очистить данные браузера?") },
+            text = {
+                Text("Будут удалены cookies, данные сайтов, кэш и история всех вкладок. Это может завершить авторизацию на сайтах.")
+            },
+            confirmButton = {
+                Button(onClick = {
+                    allViews.values.forEach { view ->
+                        view.clearCache(true)
+                        view.clearHistory()
+                        view.clearFormData()
+                        view.clearSslPreferences()
+                    }
+                    WebStorage.getInstance().deleteAllData()
+                    CookieManager.getInstance().removeAllCookies { removed ->
+                        CookieManager.getInstance().flush()
+                        pageError = if (removed) "Данные сайтов очищены." else "Запрос очистки выполнен; часть данных могла остаться."
+                    }
+                    tabs = tabs.map { it.copy(title = "Новая вкладка", url = "https://example.com") }
+                    address = "https://example.com"
+                    pageTitle = "Браузер"
+                    tabs.firstOrNull { it.id == activeTabId }?.let { activeWebView?.loadUrl(it.url) }
+                    showClearDataDialog = false
+                }) { Text("Очистить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDataDialog = false }) { Text("Отмена") }
+            }
+        )
     }
 }
