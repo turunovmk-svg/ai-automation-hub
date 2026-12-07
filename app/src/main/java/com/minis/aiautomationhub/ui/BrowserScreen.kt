@@ -80,6 +80,17 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
     val allViews = remember { mutableMapOf<String, WebView>() }
     val activeTab = tabs.firstOrNull { it.id == activeTabId } ?: tabs.first()
 
+    LaunchedEffect(multiProfileSupported, restoredSession) {
+        if (multiProfileSupported) {
+            val retainedProfiles = restoredSession.tabs.map { BrowserSessionStore.profileNameForTab(it.id) }.toSet()
+            runCatching {
+                ProfileStore.getInstance().getAllProfileNames()
+                    .filter { it.startsWith("hub_") && it !in retainedProfiles }
+                    .forEach { ProfileStore.getInstance().deleteProfile(it) }
+            }
+        }
+    }
+
     SideEffect {
         BrowserSessionStore.save(
             context,
