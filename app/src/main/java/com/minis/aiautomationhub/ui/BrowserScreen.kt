@@ -43,6 +43,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.webkit.ProfileStore
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import java.util.UUID
 
 private data class BrowserTab(
@@ -53,14 +56,17 @@ private data class BrowserTab(
 )
 
 /**
- * Foreground browser with up to three tabs. Each tab retains its WebView navigation
- * history; WebView cookies are shared by the app profile and flushed to disk.
- * No JavaScript bridge to native app APIs is exposed.
+ * Foreground browser with up to three tabs. Each tab has a persistent, isolated WebView
+ * profile when the installed WebView provider supports MULTI_PROFILE; older providers
+ * fall back to the shared default profile. No JavaScript bridge to native APIs is exposed.
  */
 @Composable
 fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val colors = hubColors()
     val typography = hubTypography()
+    val multiProfileSupported = remember(context) {
+        WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+    }
     val restoredSession = remember(context) { BrowserSessionStore.load(context) }
     var tabs by remember {
         mutableStateOf(restoredSession.tabs.map { BrowserTab(it.id, it.title, it.url) })
