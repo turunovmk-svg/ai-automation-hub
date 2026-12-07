@@ -705,12 +705,14 @@ fun AIAutomationHubApp(
                 )
             )
         }.getOrDefault(false)
-        currentStatus = ScriptStatus.FAILED
-        executionLog = if (persisted) listOf(reason) else listOf(reason, "Не удалось сохранить запись в истории.")
+        if (!isRunning) {
+            currentStatus = ScriptStatus.FAILED
+            executionLog = if (persisted) listOf(reason) else listOf(reason, "Не удалось сохранить запись в истории.")
+        }
         if (selectedScriptId == script.id) {
             val (history, lines) = loadExecutionHistory(repository, script.id)
             executionHistory = history
-            if (persisted) executionLog = lines
+            if (persisted && !isRunning) executionLog = lines
         }
     }
 
