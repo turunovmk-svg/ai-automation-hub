@@ -54,8 +54,22 @@ class ScheduleManager(private val context: Context) {
 
     /** Разовый фоновый запуск сценария. */
     fun runOnce(scriptId: String) {
+        enqueueOnce(scriptId, resume = false)
+    }
+
+    /** Разовый фоновый запуск с восстановлением из чекпоинта. */
+    fun runResume(scriptId: String) {
+        enqueueOnce(scriptId, resume = true)
+    }
+
+    private fun enqueueOnce(scriptId: String, resume: Boolean) {
         val request = OneTimeWorkRequestBuilder<ScriptRunnerWorker>()
-            .setInputData(androidx.work.workDataOf(ScriptRunnerWorker.KEY_SCRIPT_ID to scriptId))
+            .setInputData(
+                androidx.work.workDataOf(
+                    ScriptRunnerWorker.KEY_SCRIPT_ID to scriptId,
+                    ScriptRunnerWorker.KEY_RESUME to resume
+                )
+            )
             .build()
 
         workManager.enqueueUniqueWork(
