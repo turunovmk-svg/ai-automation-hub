@@ -46,6 +46,9 @@ object ScriptTransfer {
      * Формирует документ экспорта для набора сценариев.
      */
     fun export(scripts: List<ScriptDefinition>, exportedAt: Long = System.currentTimeMillis()): String {
+        require(scripts.size <= MAX_IMPORTED_SCRIPTS) {
+            "Экспорт ограничен $MAX_IMPORTED_SCRIPTS сценариями"
+        }
         val array = JSONArray()
         for (script in scripts) {
             array.put(JSONObject(ScriptJsonParser.serialize(script)))
@@ -55,7 +58,11 @@ object ScriptTransfer {
         wrapper.put("version", FORMAT_VERSION)
         wrapper.put("exportedAt", exportedAt)
         wrapper.put("scripts", array)
-        return wrapper.toString(2)
+        return wrapper.toString(2).also { json ->
+            require(json.length <= MAX_DOCUMENT_CHARS) {
+                "Экспортируемый файл превышает лимит размера"
+            }
+        }
     }
 
     /**

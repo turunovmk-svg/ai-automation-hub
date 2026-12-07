@@ -91,6 +91,14 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun exportRejectsTooManyScenarios() {
+        val scripts = (1..(ScriptTransfer.MAX_IMPORTED_SCRIPTS + 1)).map { script("s$it") }
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.export(scripts)
+        }
+    }
+
+    @Test
     fun boundedReaderRejectsOversizedInput() {
         assertThrows(IllegalArgumentException::class.java) {
             ScriptTransfer.readDocument(StringReader("12345"), maxChars = 4)
