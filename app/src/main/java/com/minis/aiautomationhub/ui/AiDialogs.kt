@@ -89,10 +89,10 @@ fun AiGenerateDialog(
         if (uri != null) {
             try {
                 val fileText = readPromptAttachment(context, uri)
-                onDescriptionChange(
-                    listOf(description.trim(), "Содержимое прикреплённого файла:\n$fileText")
-                        .filter { it.isNotBlank() }.joinToString("\n\n")
-                )
+                val combined = listOf(description.trim(), "Содержимое прикреплённого файла:\n$fileText")
+                    .filter { it.isNotBlank() }.joinToString("\n\n")
+                require(combined.length <= 100_000) { "общий размер запроса с вложениями превышает 100 000 символов" }
+                onDescriptionChange(combined)
             } catch (e: Exception) {
                 Toast.makeText(
                     context,
