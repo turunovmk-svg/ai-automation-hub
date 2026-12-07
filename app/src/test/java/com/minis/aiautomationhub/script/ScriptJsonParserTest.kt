@@ -14,6 +14,34 @@ import org.junit.Test
 class ScriptJsonParserTest {
 
     @Test
+    fun rejectsExcessiveNestedStepsWithoutStackOverflow() {
+        var nested: ScriptStep = ScriptStep.SetVariable("x", ScriptValue.Num(1.0))
+        repeat(25) {
+            nested = ScriptStep.Loop(count = 1, body = listOf(nested))
+        }
+        val json = ScriptJsonParser.serialize(script("deep").copy(steps = listOf(nested)))
+        try {
+            ScriptJsonParser.parse(json)
+            fail("Expected excessive nesting to be rejected")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("nesting"))
+        }
+    }
+
+    @Test
+    fun rejectsMoreThanMaximumTotalNestedSteps() {
+        val leaf = ScriptStep.SetVariable("x", ScriptValue.Num(1.0))
+        val steps = (1..501).map { ScriptStep.Loop(count = 1, body = listOf(leaf)) }
+        val json = ScriptJsonParser.serialize(script("many").copy(steps = steps))
+        try {
+            ScriptJsonParser.parse(json)
+            fail("Expected total step limit to be enforced")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("total steps"))
+        }
+    }
+
+    @Test
     fun `parses valid JSON script`() {
         val json = """
             {

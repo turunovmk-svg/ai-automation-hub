@@ -12,6 +12,9 @@ object ScriptJsonParser {
 
     private const val MAX_JSON_SIZE = 64 * 1024 // 64 KiB
     private const val MAX_STEPS = 1000
+    private const val MAX_NESTING_DEPTH = 20
+
+    private data class ParseBudget(var totalSteps: Int = 0)
     private const val MAX_STRING_LENGTH = 10_000
     private const val MAX_LOOP_ITERATIONS = 1000
 
@@ -46,9 +49,10 @@ object ScriptJsonParser {
         }
 
         val steps = mutableListOf<ScriptStep>()
+        val budget = ParseBudget()
         for (i in 0 until stepsArray.length()) {
             val stepObj = stepsArray.getJSONObject(i)
-            val step = parseStep(stepObj, i)
+            val step = parseStep(stepObj, i, depth = 0, budget = budget)
             steps.add(step)
         }
 
@@ -90,7 +94,14 @@ object ScriptJsonParser {
         return obj.toString()
     }
 
-    private fun parseStep(obj: JSONObject, index: Int): ScriptStep {
+    private fun parseStep(obj: JSONObject, index: Int, depth: Int, budget: ParseBudget): ScriptStep {
+        if (depth > MAX_NESTING_DEPTH) {
+            throw IllegalArgumentException("Script nesting exceeds maximum depth of $MAX_NESTING_DEPTH")
+        }
+        budget.totalSteps++
+        if (budget.totalSteps > MAX_STEPS) {
+            throw IllegalArgumentException("Script exceeds maximum of $MAX_STEPS total steps")
+        }
         val type = getStringField(obj, "type", required = true)
         return when (type) {
             "set-variable" -> {
@@ -106,8 +117,8 @@ object ScriptJsonParser {
                 val left = parseValue(obj.getJSONObject("left"))
                 val op = getStringField(obj, "operator", required = true)
                 val right = parseValue(obj.getJSONObject("right"))
-                val onTrue = parseSteps(obj.getJSONArray("onTrue"), index)
-                val onFalse = parseSteps(obj.getJSONArray("onFalse"), index)
+                val onTrue = parseSteps(obj.getJSONArray("onTrue"), index, depth + 1, budget)
+                val onFalse = parseSteps(obj.getJSONArray("onFalse"), index, depth + 1, budget)
                 ScriptStep.Condition(left = left, operator = op, right = right, onTrue = onTrue, onFalse = onFalse)
             }
             "notification" -> {
@@ -117,8 +128,8 @@ object ScriptJsonParser {
             }
             "user-confirmation" -> {
                 val prompt = getStringField(obj, "prompt", required = true)
-                val onConfirm = parseSteps(obj.getJSONArray("onConfirm"), index)
-                val onCancel = parseSteps(obj.getJSONArray("onCancel"), index)
+                val onConfirm = parseSteps(obj.getJSONArray("onConfirm"), index, depth + 1, budget)
+                val onCancel = parseSteps(obj.getJSONArray("onCancel"), index, depth + 1, budget)
                 ScriptStep.UserConfirmation(prompt = prompt, onConfirm = onConfirm, onCancel = onCancel)
             }
             "launch-app" -> {
@@ -207,7 +218,7 @@ object ScriptJsonParser {
                         "Loop count at index $index must be between 1 and $MAX_LOOP_ITERATIONS"
                     )
                 }
-                val body = parseSteps(obj.getJSONArray("body"), index)
+                val body = parseSteps(obj.getJSONArray("body"), index, depth + 1, budget)
                 ScriptStep.Loop(count = count, body = body)
             }
             "foreach" -> {
@@ -245,10 +256,13 @@ object ScriptJsonParser {
         for (name in names) validateVariableName(name, index)
     }
 
-    private fun parseSteps(array: JSONArray, parentIndex: Int): List<ScriptStep> {
+    private fun parseSteps(array: JSONArray, parentIndex: Int, depth: Int, budget: ParseBudget): List<ScriptStep> {
+        if (depth > MAX_NESTING_DEPTH) {
+            throw IllegalArgumentException("Script nesting exceeds maximum depth of $MAX_NESTING_DEPTH")
+        }
         val steps = mutableListOf<ScriptStep>()
         for (i in 0 until array.length()) {
-            steps.add(parseStep(array.getJSONObject(i), parentIndex))
+            steps.add(parseStep(array.getJSONObject(i), parentIndex, depth, budget))
         }
         return steps
     }
