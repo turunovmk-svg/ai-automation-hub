@@ -1,16 +1,47 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import com.minis.aiautomationhub.script.ScriptDefinition
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.minis.aiautomationhub.backend.BackendClient
+import com.minis.aiautomationhub.backend.SecurePreferences
+import com.minis.aiautomationhub.script.SecretStore
 import com.minis.aiautomationhub.script.ScriptRepository
-import com.minis.aiautomationhub.script.ScriptStatus
 
+/**
+ * Экран «Интеграции».
+ *
+ * Статус интеграции определяется реальным состоянием:
+ * - «настроено» — секрет/конфигурация присутствует в защищённом хранилище
+ * - «не настроено» — требуется добавить секрет
+ * - «ошибка» — проверка не удалась
+ *
+ * Интеграция НЕ показывается подключённой, если отсутствует
+ * требуемый секрет или токен.
+ */
 @Composable
 fun IntegrationsScreen(
     context: Context,
@@ -20,7 +51,14 @@ fun IntegrationsScreen(
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
 
-    val scripts by remember { mutableStateOf(repository.getScripts()) }
+    // Реальные проверки состояния
+    val client = BackendClient.getInstance(context)
+    val secure = SecurePreferences.getInstance(context)
+
+    var backendUrl by remember { mutableStateOf(secure.getString("backend_base_url", "")) }
+    var telegramToken by remember { mutableStateOf(SecretStore.has("BOT_TOKEN")) }
+    var chatId by remember { mutableStateOf(SecretStore.has("CHAT_ID")) }
+    var aiKey by remember { mutableStateOf(SecretStore.has("AI_API_KEY")) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
@@ -35,49 +73,65 @@ fun IntegrationsScreen(
                 subtitle = "АВТОРИЗАЦИЯ · СЕКРЕТЫ · ВЕБХУКИ"
             )
 
-            // Индекс сервисов
-            commonIndexBlock(
-                title = "Сервисы",
-                linkLabel = "добавить →",
-                scripts = scripts,
-                onScriptClick = {}
+            // --- Сервисы (реальные статусы) ---
+            SectionHeader("Сервисы")
+
+            IntegrationRow(
+                label = "Telegram Bot",
+                value = if (telegramToken && chatId) "настроено" else "нужен BOT_TOKEN и CHAT_ID",
+                status = if (telegramToken && chatId) IndexStatus.Ok else IndexStatus.Warn,
+                icon = commonIcons.routeTg
+            )
+            IntegrationRow(
+                label = "HTTP API",
+                value = if (backendUrl.isNotBlank()) backendUrl else "URL не задан",
+                status = if (backendUrl.isNotBlank()) IndexStatus.Ok else IndexStatus.Warn,
+                icon = commonIcons.routeApi
+            )
+            IntegrationRow(
+                label = "AI Provider",
+                value = if (aiKey) "ключ в защищённом хранилище" else "нужен AI_API_KEY",
+                status = if (aiKey) IndexStatus.Ok else IndexStatus.Warn,
+                icon = commonIcons.routeAi
+            )
+            IntegrationRow(
+                label = "Событийные триггеры",
+                value = "триггеров: ${repository.listEventTriggers().size}",
+                status = IndexStatus.Ok,
+                icon = commonIcons.routeCheck
             )
 
-            // Безопасность секретов
+            // --- Безопасность секретов ---
+            SectionHeader("Безопасность")
+
             commonRunBlock(
-                label = "Безопасность секретов",
+                label = "Хранилище секретов",
                 number = "KeyStore",
-                time = "",
-                suffix = "",
-                name = "Шифрование AES-GCM",
-                meta = "все токены и пароли хранятся в зашифрованном хранилище устройства",
+                time = "AES-256",
+                suffix = "Keystore на устройстве",
+                name = "Секреты шифруются на устройстве",
+                meta = "JWT-токены и ключи API недоступны другим приложениям",
                 steps = listOf(
-                    RouteStep("OK", commonIcons.routeCheck, done = true, active = true),
-                    RouteStep("OK", commonIcons.routeCheck, done = true, active = true),
-                    RouteStep("LOCK", commonIcons.routeLock, done = false, active = false)
+                    RouteStep("ШИФРОВАНИЕ", commonIcons.routeLock, done = true, active = true),
+                    RouteStep("KEYSTORE", commonIcons.routeCheck, done = true, active = true),
+                    RouteStep("НЕ В ЛОГАХ", commonIcons.routeCheck, done = true, active = true)
                 ),
                 onRunNow = {},
                 onOpenScenario = {}
             )
 
-            // Пустое состояние маскирования
-            commonEmptyState(
-                title = "Маскирование в логах",
-                subtitle = "Секреты автоматически маскируются (*****) в журнале выполнения и уведомлениях."
-            )
+            Spacer(modifier = Modifier.height(16.dp))
 
             Button(
                 onClick = onAddIntegration,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(HubComponent.ghostButtonHeight),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = Color.Transparent
-                ),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                 shape = HubShape.none
             ) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material.icons.filled.Add(Icons.Default, contentDescription = null, tint = colors.onSurface)
+                    PlayArrow(Icons.Default, contentDescription = null, tint = colors.onSurface)
                     Text(text = "ДОБАВИТЬ ИНТЕГРАЦИЮ →", style = typography.monoMedium, color = colors.onSurface)
                 }
             }
@@ -92,6 +146,77 @@ fun IntegrationsScreen(
                 DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = true),
                 DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = false)
             )
+        )
+    }
+}
+
+/** Заголовок секции. */
+@Composable
+private fun SectionHeader(title: String) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = HubSpacing.screenPadding, top = 20.dp, end = HubSpacing.screenPadding)
+    ) {
+        Text(
+            text = title.uppercase(),
+            style = typography.monoMedium,
+            color = colors.plot,
+            modifier = Modifier.padding(bottom = 6.dp)
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(colors.outlineVariant)
+        )
+    }
+}
+
+/** Строка интеграции с реальным статусом. */
+@Composable
+private fun IntegrationRow(
+    label: String,
+    value: String,
+    status: IndexStatus,
+    icon: androidx.compose.ui.graphics.ImageVector
+) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = HubSpacing.screenPadding, top = 14.dp, end = HubSpacing.screenPadding, bottom = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+            PlayArrow(icon, contentDescription = null, tint = colors.onSurfaceVariant)
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = label,
+                style = typography.bodyLarge,
+                color = colors.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        val stateColor = when (status) {
+            IndexStatus.Ok -> colors.plot
+            IndexStatus.Warn -> colors.warning
+            IndexStatus.Error -> colors.error
+        }
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .background(stateColor, RoundedCornerShape(4.dp))
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = value,
+            style = typography.monoSmall,
+            color = stateColor
         )
     }
 }

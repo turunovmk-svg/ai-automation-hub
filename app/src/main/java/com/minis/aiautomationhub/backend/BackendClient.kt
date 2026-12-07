@@ -1,8 +1,8 @@
 package com.minis.aiautomationhub.backend
 
 import android.content.Context
-import android.content.SharedPreferences
 import com.google.gson.Gson
+import com.minis.aiautomationhub.script.ScriptRepository
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
@@ -34,30 +34,34 @@ class BackendClient private constructor(context: Context) {
         }
     }
 
-    private val prefs: SharedPreferences
+    private val prefs: SecurePreferences
     private val gson = Gson()
-    private val baseUrl: String
-    private val authToken: String?
+    private val context: Context
+
+    /** Базовый URL (из шифрованного хранилища). */
+    private val baseUrl: String get() = prefs.getString("backend_base_url", "https://api.example.com")
+
+    /** JWT-токен (из шифрованного хранилища). */
+    private val authToken: String? get() = prefs.getString("backend_auth_token", null)
 
     private constructor(context: Context) {
-        prefs = context.getSharedPreferences("ai_automation_hub_backend", Context.MODE_PRIVATE)
-        baseUrl = prefs.getString("backend_base_url", "http://10.0.2.2:8080") ?: "http://10.0.2.2:8080"
-        authToken = prefs.getString("backend_auth_token", null)
+        this.context = context.applicationContext
+        prefs = SecurePreferences.getInstance(this.context)
     }
 
     /** Сохранить базовый URL backend. */
     fun setBaseUrl(url: String) {
-        prefs.edit().putString("backend_base_url", url).apply()
+        prefs.putString("backend_base_url", url)
     }
 
-    /** Сохранить auth токен после успешного входа. */
+    /** Сохранить auth токен после успешного входа (шифрованно). */
     fun setAuthToken(token: String) {
-        prefs.edit().putString("backend_auth_token", token).apply()
+        prefs.putString("backend_auth_token", token)
     }
 
     /** Очистить токен (выход). */
     fun clearAuthToken() {
-        prefs.edit().remove("backend_auth_token").apply()
+        prefs.remove("backend_auth_token")
     }
 
     /** Проверить, авторизован ли клиент. */
@@ -143,8 +147,31 @@ class BackendClient private constructor(context: Context) {
         if (response.success) {
             // Парсим ответ с удалёнными сценариями
             val data = gson.fromJson(response.body, Map::class.java)
-            val remoteScripts = data?.get("scripts") as? List<*> ?: emptyList()
-            // TODO: сохранить удалённые сценарии в локальную БД
+            val remoteScripts = (data?.get("scripts") as? List<*>)?.filterIsInstance<Map<*, *>>() ?: emptyList()
+            val repository = ScriptRepository.getInstance(context)
+            remoteScripts.forEach { scriptMap ->
+                val id = scriptMap["id"] as? String ?: return@forEach
+                val name = scriptMap["name"] as? String ?: id
+                val version = (scriptMap["version"] as? Number)?.toInt() ?: 1
+                val existing = repository.getScriptById(id)
+                if (existing != null) {
+                    // Обновляем версию только если сервер версия свежее
+                    if (version > existing.version) {
+                        repository.saveScript(existing.copy(version = version), overwrite = true)
+                    }
+                } else {
+                    // Создаём новый сценарий с сохранением id/name/version.
+                    // Полные шаги синхронизируются отдельно через fetchScripts.
+                    val newScript = com.minis.aiautomationhub.script.ScriptDefinition(
+                        id = id,
+                        name = name,
+                        version = version,
+                        steps = emptyList(),
+                        layout = null
+                    )
+                    repository.saveScript(newScript)
+                }
+            }
         }
         return response
     }
@@ -160,9 +187,17 @@ class BackendClient private constructor(context: Context) {
         return request("POST", "/api/v1/scripts", body = payload)
     }
 
-    /** Список локальных сценариев для синхронизации (упрощённо). */
+    /** Список локальных сценариев для синхронизации. */
     private fun listLocalScripts(): List<Map<String, Any>> {
-        return emptyList() // TODO: реализовать выгрузку из ScriptRepository
+        val repository = ScriptRepository.getInstance(context)
+        return repository.getScripts().map { script ->
+            mapOf(
+                "id" to script.id,
+                "name" to script.name,
+                "steps" to script.steps.size,
+                "version" to script.version
+            )
+        }
     }
 }
 

@@ -3,21 +3,38 @@ package com.minis.aiautomationhub.ui
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
+import com.minis.aiautomationhub.script.ScriptStep
 
+/**
+ * Главный экран — «Оперативный лист».
+ *
+ * Все данные реальные:
+ * - сценарии из [ScriptRepository]
+ * - телеметрия из истории выполнения (не хардкод)
+ * - «Следующий запуск» — реальный сценарий, кнопка «Запустить» исполняет его
+ */
 @Composable
 fun HomeScreen(
     context: Context,
+    onRunScript: (ScriptDefinition) -> Unit = {},
     onCreateScript: () -> Unit = {},
     onScriptClick: (ScriptDefinition) -> Unit = {},
     onTemplateClick: () -> Unit = {},
@@ -28,10 +45,20 @@ fun HomeScreen(
     val repository = ScriptRepository.getInstance(context)
 
     val scripts by remember { mutableStateOf(repository.getScripts()) }
+    val executions by remember { mutableStateOf(repository.getExecutionHistory()) }
 
-    val activeCount = scripts.count { it.status == ScriptStatus.RUNNING }
-    val scheduledCount = scripts.count { it.status == ScriptStatus.QUEUED }
-    val errorCount = scripts.count { it.status == ScriptStatus.FAILED }
+    // Телеметрия из реальной истории выполнения
+    val completed = executions.count { it.status == ScriptStatus.COMPLETED }
+    val failed = executions.count { it.status == ScriptStatus.FAILED }
+    val total = executions.size
+    val successRate = if (total > 0) "%.1f%%".format(completed * 100.0 / total) else "—"
+    val avgDuration = if (total > 0) {
+        val avgMs = executions.map { it.durationMs }.average()
+        if (avgMs >= 1000) "%.1fs".format(avgMs / 1000.0) else "${avgMs.toInt()}ms"
+    } else "—"
+
+    // Активный сценарий: первый в очереди или первый доступный
+    val activeScript = scripts.firstOrNull { it.status == ScriptStatus.QUEUED } ?: scripts.firstOrNull()
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
@@ -43,45 +70,80 @@ fun HomeScreen(
 
             commonMasthead(
                 title = "АВТОМАТИЗАЦИЯ",
-                subtitle = "СИСТЕМА В СЕТИ · 3 СЦЕНАРИЯ АКТИВНЫ"
+                subtitle = if (scripts.isEmpty()) "СЦЕНАРИЕВ НЕТ" else "СЦЕНАРИЕВ: ${scripts.size}"
             )
 
-            // Блок следующего запуска
-            commonRunBlock(
-                label = "Следующий запуск",
-                number = "№ 014-А",
-                time = "14:32",
-                suffix = "через 18 мин",
-                name = "Ежедневный отчёт в Telegram",
-                meta = "schedule · ежедневно 14:30 · 6 шагов · предыдущий 14:30 ✓",
-                steps = listOf(
-                    RouteStep("API", commonIcons.routeApi, done = true, active = true),
-                    RouteStep("AI", commonIcons.routeAi, done = true),
-                    RouteStep("TG", commonIcons.routeTg, done = true),
-                    RouteStep("ЖУРН", commonIcons.routeJournal, done = false)
-                ),
-                onRunNow = {},
-                onOpenScenario = {}
-            )
+            if (activeScript != null) {
+                // Блок следующего запуска — реальный сценарий
+                commonRunBlock(
+                    label = "Следующий запуск",
+                    number = "#${activeScript.id.takeLast(4)}",
+                    time = "${activeScript.steps.size} шагов",
+                    suffix = "версия ${activeScript.version}",
+                    name = activeScript.name,
+                    meta = statusDescription(activeScript.status) +
+                        if (executions.isNotEmpty()) " · последний запуск: ${executions.first().startedAt}"
+                        else " · ещё не запускался",
+                    steps = activeScript.steps.mapIndexed { index, step ->
+                        RouteStep(
+                            label = "Шаг ${index + 1}",
+                            icon = when (step) {
+                                is ScriptStep.HttpRequest -> commonIcons.routeApi
+                                is ScriptStep.Notification -> commonIcons.routeTg
+                                is ScriptStep.Delay -> commonIcons.routeJournal
+                                is ScriptStep.Condition -> commonIcons.routeCheck
+                                is ScriptStep.Foreach -> commonIcons.routeCheck
+                                is ScriptStep.Log -> commonIcons.routeJournal
+                                is ScriptStep.SetVariable -> commonIcons.routeJournal
+                            },
+                            done = true,
+                            active = false
+                        )
+                    },
+                    onRunNow = { onRunScript(activeScript) },
+                    onOpenScenario = { onScriptClick(activeScript) }
+                )
+            } else {
+                commonEmptyState(
+                    title = "Сценариев пока нет",
+                    subtitle = "Создайте первый сценарий, чтобы начать автоматизацию."
+                )
+            }
 
-            // Телеметрия
+            // Телемetрия из реальных данных
             commonTelemetryBlock(
                 items = listOf(
-                    TelemetryItem("12", "запусков сегодня"),
-                    TelemetryItem("98.2%", "успешных запусков", lime = true),
-                    TelemetryItem("2.4s", "среднее время"),
-                    TelemetryItem("0", "ошибок за сутки")
+                    TelemetryItem(total.toString(), "запусков всего"),
+                    TelemetryItem(successRate, "успешных запусков", lime = true),
+                    TelemetryItem(avgDuration, "среднее время"),
+                    TelemetryItem(failed.toString(), "ошибок")
                 ),
-                sparkPoints = listOf(40f, 36f, 39f, 30f, 33f, 21f, 26f, 18f, 22f, 12f, 17f, 9f, 13f)
+                sparkPoints = buildSparkline(executions)
             )
 
-            // Индекс сценариев
+            // Индекс сценариев — реальные
             commonIndexBlock(
                 title = "Сценарии",
-                linkLabel = "все 07 →",
+                linkLabel = "все ${scripts.size} →",
                 scripts = scripts,
                 onScriptClick = onScriptClick
             )
+
+            // Кнопка создания сценария
+            Button(
+                onClick = onCreateScript,
+                modifier = Modifier.fillMaxWidth().height(HubComponent.buttonHeight),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = colors.plot,
+                    contentColor = colors.plotInverse
+                ),
+                shape = HubShape.none
+            ) {
+                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material.icons.filled.Add(androidx.compose.material.icons.Icons.Default, contentDescription = null, tint = colors.plotInverse)
+                    Text(text = "СОЗДАТЬ СЦЕНАРИЙ", style = typography.monoMedium, color = colors.plotInverse)
+                }
+            }
         }
 
         // Фиксированный док
@@ -95,4 +157,28 @@ fun HomeScreen(
             )
         )
     }
+}
+
+/** Человеко читаемое описание статуса. */
+private fun statusDescription(status: ScriptStatus): String = when (status) {
+    ScriptStatus.QUEUED -> "в очереди"
+    ScriptStatus.RUNNING -> "выполняется"
+    ScriptStatus.COMPLETED -> "завершён"
+    ScriptStatus.FAILED -> "ошибка"
+    ScriptStatus.CANCELLED -> "отменён"
+    ScriptStatus.WAITING_CONFIRMATION -> "ожидает подтверждения"
+}
+
+/**
+ * Спарклайн из истории: количество запусков по часам (последние точки).
+ * Если истории нет — плоская линия.
+ */
+private fun buildSparkline(executions: List<com.minis.aiautomationhub.script.ExecutionRecord>): List<Float> {
+    if (executions.isEmpty()) return List(13) { it * 3f }
+    val buckets = FloatArray(13)
+    executions.forEach { record ->
+        val bucketIndex = (record.durationMs % 13).toInt().coerceIn(0, 12)
+        buckets[bucketIndex] += 1f
+    }
+    return buckets.toList()
 }

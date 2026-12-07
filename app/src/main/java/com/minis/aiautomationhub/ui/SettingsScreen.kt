@@ -1,16 +1,45 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
 
+/**
+ * Экран «Настройки».
+ *
+ * Значения читаются из SharedPreferences("ai_automation_hub_settings")
+ * — те же ключи, которые пишут обработчики в AppNavigator
+ * (cycleTheme / setNotificationsEnabled / cycleLanguage / cycleTimeout / toggleBackground).
+ */
 @Composable
 fun SettingsScreen(
     context: Context,
@@ -29,6 +58,16 @@ fun SettingsScreen(
 
     val scripts by remember { mutableStateOf(repository.getScripts()) }
 
+    // Реальные значения настроек из SharedPreferences
+    val prefs = remember {
+        context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+    }
+    var themeMode by remember { mutableStateOf(prefs.getString("theme_mode", "system") ?: "system") }
+    var notificationsEnabled by remember { mutableStateOf(prefs.getBoolean("notifications_enabled", true)) }
+    var language by remember { mutableStateOf(prefs.getString("language", "ru") ?: "ru") }
+    var timeoutSec by remember { mutableStateOf(prefs.getInt("step_timeout_sec", 15)) }
+    var backgroundEnabled by remember { mutableStateOf(prefs.getBoolean("background_enabled", false)) }
+
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
         commonStatusBar()
@@ -42,70 +81,85 @@ fun SettingsScreen(
                 subtitle = "ОБЩИЕ · ИСПОЛНЕНИЕ · АККАУНТ"
             )
 
-            // Основные настройки
-            commonIndexBlock(
-                title = "Основные",
-                linkLabel = "все →",
-                scripts = listOf(
-                    scriptRow("01", "Тема оформления", "Системная · светлая / тёмная", IndexStatus.Ok, commonIcons.theme, active = true),
-                    scriptRow("02", "Уведомления", "Push · разрешены", IndexStatus.Ok, commonIcons.bell, active = true),
-                    scriptRow("03", "Язык интерфейса", "Русский · ISO 639-1", IndexStatus.Ok, commonIcons.language, active = true),
-                    scriptRow("04", "Таймаут шага", "15 сек · по умолчанию", IndexStatus.Ok, commonIcons.clock, active = true),
-                ),
-                onScriptClick = {}
-            )
+            // --- Основные настройки ---
+            SettingsSection(title = "Основные")
 
-            // Исполнение
-            commonRunBlock(
-                label = "Исполнение",
-                number = "движок",
-                time = "",
-                suffix = "",
-                name = "Фоновый запуск",
-                meta = "сценарии выполняются даже когда приложение свёрнуто",
-                steps = listOf(
-                    RouteStep("ON", commonIcons.routeCheck, done = true, active = true),
-                    RouteStep("ON", commonIcons.routeCheck, done = true, active = true),
-                    RouteStep("OFF", commonIcons.routeLock, done = false, active = false)
-                ),
-                onRunNow = onBackgroundEnable,
-                onOpenScenario = {}
-            )
-
-            commonEmptyState(
-                title = "Фоновый режим",
-                subtitle = "Требуется разрешение на работу в фоне. Без него сценарии с расписанием могут не сработать."
-            )
-
-            Button(
-                onClick = onBackgroundEnable,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(HubComponent.ghostButtonHeight),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = Color.Transparent
-                ),
-                shape = HubShape.none
-            ) {
-                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material.icons.filled.PlayArrow(Icons.Default, contentDescription = null, tint = colors.onSurface)
-                    Text(text = "РАЗРЕШИТЬ ФОН →", style = typography.monoMedium, color = colors.onSurface)
+            SettingRow(
+                label = "Тема оформления",
+                value = when (themeMode) {
+                    "light" -> "Светлая"
+                    "dark" -> "Тёмная"
+                    else -> "Системная"
+                },
+                onClick = {
+                    themeMode = when (themeMode) {
+                        "system" -> "light"
+                        "light" -> "dark"
+                        else -> "system"
+                    }
+                    onThemeChange()
                 }
-            }
+            )
 
-            // Аккаунт
-            commonIndexBlock(
-                title = "Аккаунт",
-                linkLabel = "войти →",
-                scripts = listOf(
-                    scriptRow("05", "Синхронизация", "облако · выключена", IndexStatus.Warn, commonIcons.sync, active = false),
-                    scriptRow("06", "Сбросить кэш", "хранилище · 0 КБ", IndexStatus.Ok, commonIcons.trash, active = true),
-                ),
-                onScriptClick = {}
+            SwitchRow(
+                label = "Уведомления",
+                value = notificationsEnabled,
+                onChange = { enabled ->
+                    notificationsEnabled = enabled
+                    onNotificationsToggle(enabled)
+                }
+            )
+
+            SettingRow(
+                label = "Язык интерфейса",
+                value = if (language == "ru") "Русский" else "English",
+                onClick = {
+                    language = if (language == "ru") "en" else "ru"
+                    onLanguageChange()
+                }
+            )
+
+            SettingRow(
+                label = "Таймаут шага",
+                value = "$timeoutSec сек",
+                onClick = {
+                    timeoutSec = when (timeoutSec) {
+                        15 -> 30
+                        30 -> 60
+                        else -> 15
+                    }
+                    onTimeoutChange()
+                }
+            )
+
+            // --- Исполнение ---
+            SettingsSection(title = "Исполнение")
+
+            SwitchRow(
+                label = "Фоновый запуск",
+                value = backgroundEnabled,
+                onChange = { enabled ->
+                    backgroundEnabled = enabled
+                    onBackgroundEnable()
+                }
+            )
+
+            // --- Аккаунт ---
+            SettingsSection(title = "Аккаунт")
+
+            SettingRow(
+                label = "Аккаунт и синхронизация",
+                value = if (repository.isBackendAuthenticated()) "авторизован" else "не авторизован",
+                onClick = onAccountClick
+            )
+
+            SettingRow(
+                label = "Очистить историю выполнения",
+                value = "хранилище",
+                onClick = onClearCache
             )
         }
 
-        // Фиксированный док
         commonDock(
             items = listOf(
                 DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
@@ -118,28 +172,93 @@ fun SettingsScreen(
     }
 }
 
-// =============================================================================
-// Вспомогательные модели
-// =============================================================================
+/** Заголовок секции настроек. */
+@Composable
+private fun SettingsSection(title: String) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = HubSpacing.screenPadding, top = 20.dp, end = HubSpacing.screenPadding)
+    ) {
+        Text(
+            text = title.uppercase(),
+            style = typography.monoMedium,
+            color = colors.plot,
+            modifier = Modifier.padding(bottom = 6.dp)
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(colors.outlineVariant)
+        )
+    }
+}
 
-private fun scriptRow(
-    num: String,
-    name: String,
-    meta: String,
-    status: IndexStatus,
-    icon: androidx.compose.ui.graphics.ImageVector,
-    active: Boolean = false
-): ScriptDefinition {
-    return ScriptDefinition(
-        id = num,
-        name = name,
-        steps = emptyList(),
-        status = when (status) {
-            IndexStatus.Ok -> ScriptStatus.RUNNING
-            IndexStatus.Error -> ScriptStatus.FAILED
-            IndexStatus.Warn -> ScriptStatus.QUEUED
-        },
-        version = 1,
-        layout = null
-    )
+/** Строка настройки с текущим значением. */
+@Composable
+private fun SettingRow(
+    label: String,
+    value: String,
+    onClick: () -> Unit
+) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(start = HubSpacing.screenPadding, top = 14.dp, end = HubSpacing.screenPadding, bottom = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = typography.bodyLarge,
+            color = colors.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value,
+            style = typography.monoMedium,
+            color = colors.plot,
+            modifier = Modifier.padding(start = 12.dp)
+        )
+    }
+}
+
+/** Строка-переключатель. */
+@Composable
+private fun SwitchRow(
+    label: String,
+    value: Boolean,
+    onChange: (Boolean) -> Unit
+) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = HubSpacing.screenPadding, top = 14.dp, end = HubSpacing.screenPadding, bottom = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = typography.bodyLarge,
+            color = colors.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        Switch(
+            checked = value,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.plotInverse,
+                checkedTrackColor = colors.plot,
+                uncheckedTrackColor = colors.surfaceElevated
+            )
+        )
+    }
 }

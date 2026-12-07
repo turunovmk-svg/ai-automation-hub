@@ -4,6 +4,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:label="AI Automation Hub"
@@ -21,10 +22,18 @@
             </intent-filter>
         </activity>
 
-        <service
-            android:name=".script.ScriptRunnerWorker"
-            android:exported="false"
-            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- WorkManager workers регистрируются автоматически через androidx.startup;
+             ручная регистрация ScriptRunnerWorker как service не требуется -->
+
+        <!-- Событийный триггер: выполнение сценариев после загрузки устройства -->
+        <receiver
+            android:name=".script.EventTriggerReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
 
     </application>
 

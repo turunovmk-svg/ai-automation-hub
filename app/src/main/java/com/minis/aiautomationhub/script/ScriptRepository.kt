@@ -40,47 +40,44 @@ class ScriptRepository private constructor(context: Context) {
         return prefs.all.keys
             .mapNotNull { key ->
                 if (key.startsWith("script_")) {
-                    prefs.getString(key, null)?.let { json ->
-                        try {
-                            gson.fromJson(json, ScriptDefinition::class.java)
-                        } catch (e: Exception) {
-                            null
-                        }
-                    }
+                    prefs.getString(key, null)?.let { json -> parseScriptSafe(json) }
                 } else null
             }
             .sortedBy { it.name }
+    }
+
+    /** Null-safe разбор JSON сценария (см. [ScriptDefinition.fromJsonSafe]). */
+    private fun parseScriptSafe(json: String): ScriptDefinition? {
+        return ScriptDefinition.fromJsonSafe(gson, json)
     }
 
     /** Сохранить сценарий. Возвращает false, если сценарий с таким id уже существует и overwrite=false. */
     fun saveScript(script: ScriptDefinition, overwrite: Boolean = true): Boolean {
         if (!overwrite && getScriptById(script.id) != null) return false
         val json = gson.toJson(script)
-        val saved = prefs.edit().putString("script_${script.id}", json).apply().booleanValue()
-        // Асинхронно отправляем на backend (TODO: coroutine)
-        backend.saveScript(mapOf(
-            "id" to script.id,
-            "name" to script.name,
-            "steps" to script.steps.size,
-            "version" to script.version
-        ))
+        // commit() синхронный — гарантирует запись до возврата (apply() асинхронный
+        // и может потерять данные при неожиданном завершении процесса)
+        val saved = prefs.edit().putString("script_${script.id}", json).commit()
+        // Отправляем на backend в фоновом потоке, чтобы не блокировать UI
+        Thread {
+            backend.saveScript(mapOf(
+                "id" to script.id,
+                "name" to script.name,
+                "steps" to script.steps.size,
+                "version" to script.version
+            ))
+        }.start()
         return saved
     }
 
     /** Получить сценарий по id. */
     fun getScriptById(id: String): ScriptDefinition? {
-        return prefs.getString("script_$id", null)?.let {
-            try {
-                gson.fromJson(it, ScriptDefinition::class.java)
-            } catch (e: Exception) {
-                null
-            }
-        }
+        return prefs.getString("script_$id", null)?.let { parseScriptSafe(it) }
     }
 
     /** Удалить сценарий по id. */
     fun deleteScript(id: String): Boolean {
-        return prefs.edit().remove("script_$id").apply().booleanValue()
+        return prefs.edit().remove("script_$id").commit()
     }
 
     /** Удалить scénario по объекту. */
@@ -106,12 +103,12 @@ class ScriptRepository private constructor(context: Context) {
     /** Сохранить execution record. */
     fun saveExecutionRecord(record: ExecutionRecord): Boolean {
         val json = gson.toJson(record)
-        return prefs.edit().putString("exec_${record.id}", json).apply().booleanValue()
+        return prefs.edit().putString("exec_${record.id}", json).commit()
     }
 
     /** Удалить все execution records. */
     fun clearExecutionHistory(): Boolean {
-        return prefs.edit().removeAll { it.key.startsWith("exec_") }.apply().booleanValue()
+        return prefs.edit().removeAll { it.key.startsWith("exec_") }.commit()
     }
 
     // --- Backend sync ---
@@ -158,11 +155,11 @@ class ScriptRepository private constructor(context: Context) {
 
     fun createEventTrigger(trigger: EventTrigger): Boolean {
         val json = gson.toJson(trigger)
-        return prefs.edit().putString("trigger_${trigger.id}", json).apply().booleanValue()
+        return prefs.edit().putString("trigger_${trigger.id}", json).commit()
     }
 
     fun deleteEventTrigger(id: String): Boolean {
-        return prefs.edit().remove("trigger_$id").apply().booleanValue()
+        return prefs.edit().remove("trigger_$id").commit()
     }
 
     // --- Pending confirmations ---
@@ -184,11 +181,11 @@ class ScriptRepository private constructor(context: Context) {
 
     fun savePendingConfirmation(confirmation: PendingConfirmation): Boolean {
         val json = gson.toJson(confirmation)
-        return prefs.edit().putString("pending_${confirmation.id}", json).apply().booleanValue()
+        return prefs.edit().putString("pending_${confirmation.id}", json).commit()
     }
 
     fun deletePendingConfirmation(id: String): Boolean {
-        return prefs.edit().remove("pending_$id").apply().booleanValue()
+        return prefs.edit().remove("pending_$id").commit()
     }
 }
 

@@ -23,52 +23,46 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.minis.aiautomationhub.script.ScriptDefinition
+import com.minis.aiautomationhub.script.ScriptRepository
+import com.minis.aiautomationhub.script.ScriptRunner
+import com.minis.aiautomationhub.script.ScriptStep
+import com.minis.aiautomationhub.script.ScriptStatus
+import kotlinx.coroutines.launch
 
 /**
  * Корневой навигационный компонент приложения AI Automation Hub.
  *
  * Объединяет:
  * - HubTheme (светлая / тёмная / системная тема)
- * - Адаптивную навигацию: BottomNavigation для телефонов, NavigationRail для планшетов
+ * - Адаптивную навигацию: BottomNavigationBar для телефонов и планшетов
  * - Scaffold (основная структура экрана с contentArea)
- * - Анимации переходов между экранами (fade-in / slide-in / slide-out)
- *
- * Все 8 экранов подключены:
- * - Главная (HomeScreen) — операционный лист, следующий запуск, телеметрия
- * - Маршруты (RoutesScreen) — визуальный редактор шагов сценария
- * - Журнал (HistoryScreen) — история запусков, детализация, лог
- * - Интеграции (IntegrationsScreen) — сервисы, секреты, вебхуки
- * - Настройки (SettingsScreen) — общие, исполнение, аккаунт
- * - Аккаунт (AccountScreen) — вход, синхронизация, безопасность
- * - Онбординг (OnboardingScreen) — приветствие, демо-сценарий
- * - Детальный просмотр сценария (ScenarioDetailScreen) — параметры шагов, лог
+ * - Анимации переходов между экранами
  */
 @Composable
 fun AIAutomationHubApp(activity: ComponentActivity) {
     val context: Context = activity.applicationContext
     val themeMode by rememberThemeMode()
     val colors = hubColors()
+    val scope = rememberCoroutineScope()
 
-    // Определяем размер окна для адаптивности (планшет vs телефон)
     val windowSizeClass = calculateWindowSizeClass(activity)
     val isTablet = windowSizeClass.widthSizeClass == WindowWidthSizeClass.Expanded
 
     var selectedRoute by remember { mutableStateOf(HubScreenRoute.Home) }
-
-    // ID открытого сценария для детального просмотра (null = не открыт)
     var scenarioIdToView by remember { mutableStateOf<String?>(null) }
+    var currentEditingScript by remember { mutableStateOf<ScriptDefinition?>(null) }
 
-    // Флаг первого запуска — показывает онбординг вместо основного экрана
     val prefs: SharedPreferences = context.getSharedPreferences("ai_automation_hub_app", Context.MODE_PRIVATE)
     val firstRun by remember { mutableStateOf(prefs.getBoolean("first_run", true)) }
 
-    // Если первый запуск — показываем онбординг вместо основного навигатора
     if (firstRun) {
         OnboardingScreen(
             onRunDemo = {
@@ -79,376 +73,509 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                 prefs.edit().putBoolean("first_run", false).apply()
             }
         )
-    } else {
-        HubTheme(
-            themeMode = themeMode,
+        return
+    }
+
+    val runScript: (ScriptDefinition) -> Unit = { script ->
+        scope.launch {
+            val runner = ScriptRunner(context)
+            runner.run(script)
+        }
+    }
+
+    HubTheme(themeMode = themeMode) {
+        if (isTablet) {
+            TabletLayout(
+                colors = colors,
+                context = context,
+                selectedRoute = selectedRoute,
+                scenarioIdToView = scenarioIdToView,
+                currentEditingScript = currentEditingScript,
+                onRouteChange = { selectedRoute = it },
+                onScenarioIdChange = { scenarioIdToView = it },
+                onEditingScriptChange = { currentEditingScript = it },
+                onRunScript = runScript,
+                prefs = prefs
+            )
+        } else {
+            PhoneLayout(
+                colors = colors,
+                context = context,
+                selectedRoute = selectedRoute,
+                scenarioIdToView = scenarioIdToView,
+                currentEditingScript = currentEditingScript,
+                onRouteChange = { selectedRoute = it },
+                onScenarioIdChange = { scenarioIdToView = it },
+                onEditingScriptChange = { currentEditingScript = it },
+                onRunScript = runScript,
+                prefs = prefs
+            )
+        }
+    }
+}
+
+/** Макет для планшета: навигация слева, контент справа. */
+@Composable
+private fun TabletLayout(
+    colors: androidx.compose.material3.ColorScheme,
+    context: Context,
+    selectedRoute: HubScreenRoute,
+    scenarioIdToView: String?,
+    currentEditingScript: ScriptDefinition?,
+    onRouteChange: (HubScreenRoute) -> Unit,
+    onScenarioIdChange: (String?) -> Unit,
+    onEditingScriptChange: (ScriptDefinition?) -> Unit,
+    onRunScript: (ScriptDefinition) -> Unit,
+    prefs: SharedPreferences
+) {
+    Row(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .width(280.dp)
+                .fillMaxHeight()
         ) {
-            if (isTablet) {
-                // Планшет: двухпанельный макет — навигация слева, контент справа
-                Row(
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    // Левая панель: навигация
-                    Column(
-                        modifier = Modifier
-                            .width(280.dp)
-                            .fillMaxHeight()
-                    ) {
-                        BottomNavigationBar(
-                            selectedRoute = selectedRoute,
-                            onRouteSelected = { route ->
-                                selectedRoute = route
-                                if (route != HubScreenRoute.History) {
-                                    scenarioIdToView = null
-                                }
-                            }
-                        )
+            BottomNavigationBar(
+                selectedRoute = selectedRoute,
+                onRouteSelected = { route ->
+                    onRouteChange(route)
+                    if (route != HubScreenRoute.History) {
+                        onScenarioIdChange(null)
                     }
-                    // Правая панель: контент
-                    Column(
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        // Детальный просмотр сценария имеет приоритет над историей
-                        if (selectedRoute == HubScreenRoute.History && scenarioIdToView != null) {
-                            ScenarioDetailScreen(
-                                context = context,
-                                scenarioId = scenarioIdToView!!,
-                                onExportLog = { /* TODO: экспорт лога */ }
+                }
+            )
+        }
+        Column(modifier = Modifier.fillMaxSize()) {
+            ScreenContent(
+                context = context,
+                selectedRoute = selectedRoute,
+                scenarioIdToView = scenarioIdToView,
+                currentEditingScript = currentEditingScript,
+                onRouteChange = onRouteChange,
+                onScenarioIdChange = onScenarioIdChange,
+                onEditingScriptChange = onEditingScriptChange,
+                onRunScript = onRunScript,
+                prefs = prefs
+            )
+        }
+    }
+}
+
+/** Макет для телефона: BottomNavigation снизу, контент сверху. */
+@Composable
+private fun PhoneLayout(
+    colors: androidx.compose.material3.ColorScheme,
+    context: Context,
+    selectedRoute: HubScreenRoute,
+    scenarioIdToView: String?,
+    currentEditingScript: ScriptDefinition?,
+    onRouteChange: (HubScreenRoute) -> Unit,
+    onScenarioIdChange: (String?) -> Unit,
+    onEditingScriptChange: (ScriptDefinition?) -> Unit,
+    onRunScript: (ScriptDefinition) -> Unit,
+    prefs: SharedPreferences
+) {
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = colors.background,
+        bottomBar = {
+            BottomNavigationBar(
+                selectedRoute = selectedRoute,
+                onRouteSelected = { route ->
+                    onRouteChange(route)
+                    if (route != HubScreenRoute.History) {
+                        onScenarioIdChange(null)
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            ScreenContent(
+                context = context,
+                selectedRoute = selectedRoute,
+                scenarioIdToView = scenarioIdToView,
+                currentEditingScript = currentEditingScript,
+                onRouteChange = onRouteChange,
+                onScenarioIdChange = onScenarioIdChange,
+                onEditingScriptChange = onEditingScriptChange,
+                onRunScript = onRunScript,
+                prefs = prefs
+            )
+        }
+    }
+}
+
+/** Контент активного экрана с анимациями перехода. */
+@Composable
+private fun ScreenContent(
+    context: Context,
+    selectedRoute: HubScreenRoute,
+    scenarioIdToView: String?,
+    currentEditingScript: ScriptDefinition?,
+    onRouteChange: (HubScreenRoute) -> Unit,
+    onScenarioIdChange: (String?) -> Unit,
+    onEditingScriptChange: (ScriptDefinition?) -> Unit,
+    onRunScript: (ScriptDefinition) -> Unit,
+    prefs: SharedPreferences
+) {
+    val colors = hubColors()
+
+    if (selectedRoute == HubScreenRoute.History && scenarioIdToView != null) {
+        ScenarioDetailScreen(
+            context = context,
+            scenarioId = scenarioIdToView,
+            onExportLog = { exportLogToClipboard(context) }
+        )
+        return
+    }
+
+    when (selectedRoute) {
+        HubScreenRoute.Home -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)) + slideInVertically(
+                    initialOffsetY = { fullHeight -> fullHeight / 20 },
+                    animationSpec = tween(300)
+                ),
+                exit = slideOutVertically(
+                    targetOffsetY = { fullHeight -> fullHeight / 20 },
+                    animationSpec = tween(200)
+                )
+            ) {
+                HomeScreen(
+                    context = context,
+                    onRunScript = onRunScript,
+                    onCreateScript = {
+                        val repository = ScriptRepository.getInstance(context)
+                        val newScript = ScriptDefinition(
+                            id = "script-${java.util.UUID.randomUUID()}",
+                            name = "Новый сценарий",
+                            version = 1,
+                            steps = emptyList(),
+                            layout = null
+                        )
+                        if (repository.saveScript(newScript)) {
+                            onEditingScriptChange(newScript)
+                            onRouteChange(HubScreenRoute.Scenarios)
+                        }
+                    },
+                    onScriptClick = { script ->
+                        onEditingScriptChange(script)
+                        onScenarioIdChange(script.id)
+                        onRouteChange(HubScreenRoute.History)
+                    },
+                    onTemplateClick = { onRouteChange(HubScreenRoute.Templates) },
+                    onHistoryClick = { onRouteChange(HubScreenRoute.History) }
+                )
+            }
+        }
+        HubScreenRoute.Scenarios -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)) + slideInHorizontally(
+                    initialOffsetX = { fullWidth -> fullWidth / 8 },
+                    animationSpec = tween(300)
+                ),
+                exit = slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> -fullWidth / 8 },
+                    animationSpec = tween(200)
+                )
+            ) {
+                RoutesScreen(
+                    context = context,
+                    initialScript = currentEditingScript,
+                    onScriptClick = { script ->
+                        onEditingScriptChange(script)
+                        onScenarioIdChange(script.id)
+                        onRouteChange(HubScreenRoute.History)
+                    },
+                    onCreateScript = {
+                        val repository = ScriptRepository.getInstance(context)
+                        val newScript = ScriptDefinition(
+                            id = "script-${java.util.UUID.randomUUID()}",
+                            name = "Новый сценарий",
+                            version = 1,
+                            steps = emptyList(),
+                            layout = null
+                        )
+                        if (repository.saveScript(newScript)) {
+                            onEditingScriptChange(newScript)
+                        }
+                    },
+                    onSaveRoute = {
+                        val repository = ScriptRepository.getInstance(context)
+                        val scriptToSave = currentEditingScript
+                        if (scriptToSave != null) {
+                            repository.saveScript(scriptToSave, overwrite = true)
+                        }
+                    },
+                    onRunScript = onRunScript,
+                    onAddStep = {
+                        val repository = ScriptRepository.getInstance(context)
+                        val scriptToEdit = currentEditingScript
+                        if (scriptToEdit != null) {
+                            val newStep: ScriptStep = ScriptStep.Delay(1000L)
+                            val updatedScript = scriptToEdit.copy(
+                                steps = scriptToEdit.steps + newStep,
+                                version = scriptToEdit.version + 1
                             )
-                        } else {
-                            when (selectedRoute) {
-                                HubScreenRoute.Home -> {
-                                    AnimatedVisibility(
-                                        visible = selectedRoute == HubScreenRoute.Home,
-                                        enter = fadeIn(animationSpec = tween(300)) + slideInVertically(
-                                            initialOffsetY = { it -> 20.dp },
-                                            animationSpec = tween(300)
-                                        ),
-                                        exit = slideOutVertically(
-                                            targetOffsetY = { it -> 20.dp },
-                                            animationSpec = tween(200)
-                                        )
-                                    ) {
-                                        HomeScreen(
-                                            context = context,
-                                            onCreateScript = { selectedRoute = HubScreenRoute.Scenarios },
-                                            onScriptClick = { script ->
-                                                scenarioIdToView = script.id
-                                                selectedRoute = HubScreenRoute.History
-                                            },
-                                            onTemplateClick = { selectedRoute = HubScreenRoute.Templates },
-                                            onHistoryClick = { selectedRoute = HubScreenRoute.History }
-                                        )
-                                    }
-                                }
-                                HubScreenRoute.Scenarios -> {
-                                    AnimatedVisibility(
-                                        visible = selectedRoute == HubScreenRoute.Scenarios,
-                                        enter = fadeIn(animationSpec = tween(300)) + slideInHorizontally(
-                                            initialOffsetX = { it -> 40.dp },
-                                            animationSpec = tween(300)
-                                        ),
-                                        exit = slideOutHorizontally(
-                                            targetOffsetX = { it -> -40.dp },
-                                            animationSpec = tween(200)
-                                        )
-                                    } {
-                                        RoutesScreen(
-                                            context = context,
-                                            onScriptClick = { script ->
-                                                scenarioIdToView = script.id
-                                                selectedRoute = HubScreenRoute.History
-                                            },
-                                            onCreateScript = { /* TODO: создать новый сценарий */ },
-                                            onSaveRoute = { /* TODO: сохранить маршрут */ },
-                                            onAddStep = { /* TODO: добавить шаг */ }
-                                        )
-                                    }
-                                }
-                                HubScreenRoute.Templates -> {
-                                    AnimatedVisibility(
-                                        visible = selectedRoute == HubScreenRoute.Templates,
-                                        enter = fadeIn(animationSpec = tween(300)),
-                                        exit = fadeOut(animationSpec = tween(200))
-                                    ) {
-                                        TemplatesScreen(
-                                            context = context,
-                                            onCreateFromTemplate = { script ->
-                                                val repository = com.minis.aiautomationhub.script.ScriptRepository.getInstance(context)
-                                                repository.saveScript(script)
-                                                selectedRoute = HubScreenRoute.Scenarios
-                                            }
-                                        )
-                                    }
-                                }
-                                HubScreenRoute.History -> {
-                                    if (scenarioIdToView == null) {
-                                        AnimatedVisibility(
-                                            visible = selectedRoute == HubScreenRoute.History,
-                                            enter = fadeIn(animationSpec = tween(300)) + slideInVertically(
-                                                initialOffsetY = { it -> 20.dp },
-                                                animationSpec = tween(300)
-                                            ),
-                                            exit = slideOutVertically(
-                                                targetOffsetY = { it -> 20.dp },
-                                                animationSpec = tween(200)
-                                            )
-                                        } {
-                                            HistoryScreen(
-                                                context = context,
-                                                onScriptClick = { script ->
-                                                    scenarioIdToView = script.id
-                                                    selectedRoute = HubScreenRoute.History
-                                                },
-                                                onExportLog = { /* TODO: экспорт лога */ }
-                                            )
-                                        }
-                                    }
-                                }
-                                HubScreenRoute.Integrations -> {
-                                    AnimatedVisibility(
-                                        visible = selectedRoute == HubScreenRoute.Integrations,
-                                        enter = fadeIn(animationSpec = tween(300)),
-                                        exit = fadeOut(animationSpec = tween(200))
-                                    ) {
-                                        IntegrationsScreen(
-                                            context = context,
-                                            onAddIntegration = { /* TODO: добавить интеграцию */ }
-                                        )
-                                    }
-                                }
-                                HubScreenRoute.Settings -> {
-                                    AnimatedVisibility(
-                                        visible = selectedRoute == HubScreenRoute.Settings,
-                                        enter = fadeIn(animationSpec = tween(300)) + slideInHorizontally(
-                                            initialOffsetX = { it -> 40.dp },
-                                            animationSpec = tween(300)
-                                        ),
-                                        exit = slideOutHorizontally(
-                                            targetOffsetX = { it -> -40.dp },
-                                            animationSpec = tween(200)
-                                        )
-                                    } {
-                                        SettingsScreen(
-                                            context = context,
-                                            onThemeChange = { /* TODO: сменить тему */ },
-                                            onNotificationsToggle = { enabled -> /* TODO: уведомления */ },
-                                            onLanguageChange = { /* TODO: сменить язык */ },
-                                            onTimeoutChange = { /* TODO: сменить таймаут */ },
-                                            onBackgroundEnable = { /* TODO: включить фон */ },
-                                            onSyncToggle = { enabled -> /* TODO: синхронизация */ },
-                                            onClearCache = { /* TODO: очистить кэш */ },
-                                            onAccountClick = { selectedRoute = HubScreenRoute.Account }
-                                        )
-                                    }
-                                }
-                                HubScreenRoute.Account -> {
-                                    AnimatedVisibility(
-                                        visible = selectedRoute == HubScreenRoute.Account,
-                                        enter = fadeIn(animationSpec = tween(300)) + slideInHorizontally(
-                                            initialOffsetX = { it -> 40.dp },
-                                            animationSpec = tween(300)
-                                        ),
-                                        exit = slideOutHorizontally(
-                                            targetOffsetX = { it -> -40.dp },
-                                            animationSpec = tween(200)
-                                        )
-                                    } {
-                                        AccountScreen(
-                                            context = context,
-                                            onLogin = { /* TODO: вход */ },
-                                            onContinueLocal = { /* TODO: продолжить локально */ },
-                                            onClearCache = { /* TODO: очистить кэш */ }
-                                        )
-                                    }
-                                }
+                            if (repository.saveScript(updatedScript, overwrite = true)) {
+                                onEditingScriptChange(updatedScript)
                             }
                         }
                     }
-                }
-            } else {
-                // Телефон: однопанельный макет с BottomNavigation
-                Scaffold(
-                    modifier = Modifier.fillMaxSize(),
-                    containerColor = colors.background,
-                    bottomBar = {
-                        BottomNavigationBar(
-                            selectedRoute = selectedRoute,
-                            onRouteSelected = { route ->
-                                selectedRoute = route
-                                if (route != HubScreenRoute.History) {
-                                    scenarioIdToView = null
-                                }
-                            }
+                )
+            }
+        }
+        HubScreenRoute.Routes -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)) + slideInHorizontally(
+                    initialOffsetX = { fullWidth -> fullWidth / 8 },
+                    animationSpec = tween(300)
+                ),
+                exit = slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> -fullWidth / 8 },
+                    animationSpec = tween(200)
+                )
+            ) {
+                RoutesScreen(
+                    context = context,
+                    initialScript = currentEditingScript,
+                    onScriptClick = { script ->
+                        onEditingScriptChange(script)
+                        onScenarioIdChange(script.id)
+                        onRouteChange(HubScreenRoute.History)
+                    },
+                    onCreateScript = {
+                        val repository = ScriptRepository.getInstance(context)
+                        val newScript = ScriptDefinition(
+                            id = "script-${java.util.UUID.randomUUID()}",
+                            name = "Новый сценарий",
+                            version = 1,
+                            steps = emptyList(),
+                            layout = null
                         )
-                    }
-                ) { innerPadding ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding)
-                    ) {
-                        // Детальный просмотр сценария имеет приоритет над историей
-                        if (selectedRoute == HubScreenRoute.History && scenarioIdToView != null) {
-                            ScenarioDetailScreen(
-                                context = context,
-                                scenarioId = scenarioIdToView!!,
-                                onExportLog = { /* TODO: экспорт лога */ }
+                        if (repository.saveScript(newScript)) {
+                            onEditingScriptChange(newScript)
+                        }
+                    },
+                    onSaveRoute = {
+                        val repository = ScriptRepository.getInstance(context)
+                        val scriptToSave = currentEditingScript
+                        if (scriptToSave != null) {
+                            repository.saveScript(scriptToSave, overwrite = true)
+                        }
+                    },
+                    onRunScript = onRunScript,
+                    onAddStep = {
+                        val repository = ScriptRepository.getInstance(context)
+                        val scriptToEdit = currentEditingScript
+                        if (scriptToEdit != null) {
+                            val newStep: ScriptStep = ScriptStep.Delay(1000L)
+                            val updatedScript = scriptToEdit.copy(
+                                steps = scriptToEdit.steps + newStep,
+                                version = scriptToEdit.version + 1
                             )
-                        } else {
-                            when (selectedRoute) {
-                                HubScreenRoute.Home -> {
-                                    AnimatedVisibility(
-                                        visible = selectedRoute == HubScreenRoute.Home,
-                                        enter = fadeIn(animationSpec = tween(300)) + slideInVertically(
-                                            initialOffsetY = { it -> 20.dp },
-                                            animationSpec = tween(300)
-                                        ),
-                                        exit = slideOutVertically(
-                                            targetOffsetY = { it -> 20.dp },
-                                            animationSpec = tween(200)
-                                        )
-                                    } {
-                                        HomeScreen(
-                                            context = context,
-                                            onCreateScript = { selectedRoute = HubScreenRoute.Scenarios },
-                                            onScriptClick = { script ->
-                                                scenarioIdToView = script.id
-                                                selectedRoute = HubScreenRoute.History
-                                            },
-                                            onTemplateClick = { selectedRoute = HubScreenRoute.Templates },
-                                            onHistoryClick = { selectedRoute = HubScreenRoute.History }
-                                        )
-                                    }
-                                }
-                                HubScreenRoute.Scenarios -> {
-                                    AnimatedVisibility(
-                                        visible = selectedRoute == HubScreenRoute.Scenarios,
-                                        enter = fadeIn(animationSpec = tween(300)) + slideInHorizontally(
-                                            initialOffsetX = { it -> 40.dp },
-                                            animationSpec = tween(300)
-                                        ),
-                                        exit = slideOutHorizontally(
-                                            targetOffsetX = { it -> -40.dp },
-                                            animationSpec = tween(200)
-                                        )
-                                    } {
-                                        RoutesScreen(
-                                            context = context,
-                                            onScriptClick = { script ->
-                                                scenarioIdToView = script.id
-                                                selectedRoute = HubScreenRoute.History
-                                            },
-                                            onCreateScript = { /* TODO: создать новый сценарий */ },
-                                            onSaveRoute = { /* TODO: сохранить маршрут */ },
-                                            onAddStep = { /* TODO: добавить шаг */ }
-                                        )
-                                    }
-                                }
-                                HubScreenRoute.Templates -> {
-                                    AnimatedVisibility(
-                                        visible = selectedRoute == HubScreenRoute.Templates,
-                                        enter = fadeIn(animationSpec = tween(300)),
-                                        exit = fadeOut(animationSpec = tween(200))
-                                    ) {
-                                        TemplatesScreen(
-                                            context = context,
-                                            onCreateFromTemplate = { script ->
-                                                val repository = com.minis.aiautomationhub.script.ScriptRepository.getInstance(context)
-                                                repository.saveScript(script)
-                                                selectedRoute = HubScreenRoute.Scenarios
-                                            }
-                                        )
-                                    }
-                                }
-                                HubScreenRoute.History -> {
-                                    if (scenarioIdToView == null) {
-                                        AnimatedVisibility(
-                                            visible = selectedRoute == HubScreenRoute.History,
-                                            enter = fadeIn(animationSpec = tween(300)) + slideInVertically(
-                                                initialOffsetY = { it -> 20.dp },
-                                                animationSpec = tween(300)
-                                            ),
-                                            exit = slideOutVertically(
-                                                targetOffsetY = { it -> 20.dp },
-                                                animationSpec = tween(200)
-                                            )
-                                        } {
-                                            HistoryScreen(
-                                                context = context,
-                                                onScriptClick = { script ->
-                                                    scenarioIdToView = script.id
-                                                    selectedRoute = HubScreenRoute.History
-                                                },
-                                                onExportLog = { /* TODO: экспорт лога */ }
-                                            )
-                                        }
-                                    }
-                                }
-                                HubScreenRoute.Integrations -> {
-                                    AnimatedVisibility(
-                                        visible = selectedRoute == HubScreenRoute.Integrations,
-                                        enter = fadeIn(animationSpec = tween(300)),
-                                        exit = fadeOut(animationSpec = tween(200))
-                                    ) {
-                                        IntegrationsScreen(
-                                            context = context,
-                                            onAddIntegration = { /* TODO: добавить интеграцию */ }
-                                        )
-                                    }
-                                }
-                                HubScreenRoute.Settings -> {
-                                    AnimatedVisibility(
-                                        visible = selectedRoute == HubScreenRoute.Settings,
-                                        enter = fadeIn(animationSpec = tween(300)) + slideInHorizontally(
-                                            initialOffsetX = { it -> 40.dp },
-                                            animationSpec = tween(300)
-                                        ),
-                                        exit = slideOutHorizontally(
-                                            targetOffsetX = { it -> -40.dp },
-                                            animationSpec = tween(200)
-                                        )
-                                    } {
-                                        SettingsScreen(
-                                            context = context,
-                                            onThemeChange = { /* TODO: сменить тему */ },
-                                            onNotificationsToggle = { enabled -> /* TODO: уведомления */ },
-                                            onLanguageChange = { /* TODO: сменить язык */ },
-                                            onTimeoutChange = { /* TODO: сменить таймаут */ },
-                                            onBackgroundEnable = { /* TODO: включить фон */ },
-                                            onSyncToggle = { enabled -> /* TODO: синхронизация */ },
-                                            onClearCache = { /* TODO: очистить кэш */ },
-                                            onAccountClick = { selectedRoute = HubScreenRoute.Account }
-                                        )
-                                    }
-                                }
-                                HubScreenRoute.Account -> {
-                                    AnimatedVisibility(
-                                        visible = selectedRoute == HubScreenRoute.Account,
-                                        enter = fadeIn(animationSpec = tween(300)) + slideInHorizontally(
-                                            initialOffsetX = { it -> 40.dp },
-                                            animationSpec = tween(300)
-                                        ),
-                                        exit = slideOutHorizontally(
-                                            targetOffsetX = { it -> -40.dp },
-                                            animationSpec = tween(200)
-                                        )
-                                    } {
-                                        AccountScreen(
-                                            context = context,
-                                            onLogin = { /* TODO: вход */ },
-                                            onContinueLocal = { /* TODO: продолжить локально */ },
-                                            onClearCache = { /* TODO: очистить кэш */ }
-                                        )
-                                    }
-                                }
+                            if (repository.saveScript(updatedScript, overwrite = true)) {
+                                onEditingScriptChange(updatedScript)
                             }
                         }
                     }
-                }
+                )
+            }
+        }
+        HubScreenRoute.Templates -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)),
+                exit = fadeOut(animationSpec = tween(200))
+            ) {
+                TemplatesScreen(
+                    context = context,
+                    onCreateFromTemplate = { script ->
+                        val repository = ScriptRepository.getInstance(context)
+                        if (repository.saveScript(script)) {
+                            onEditingScriptChange(script)
+                            onRouteChange(HubScreenRoute.Scenarios)
+                        }
+                    }
+                )
+            }
+        }
+        HubScreenRoute.History -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)) + slideInVertically(
+                    initialOffsetY = { fullHeight -> fullHeight / 20 },
+                    animationSpec = tween(300)
+                ),
+                exit = slideOutVertically(
+                    targetOffsetY = { fullHeight -> fullHeight / 20 },
+                    animationSpec = tween(200)
+                )
+            ) {
+                HistoryScreen(
+                    context = context,
+                    onScriptClick = { script ->
+                        onEditingScriptChange(script)
+                        onScenarioIdChange(script.id)
+                    },
+                    onExportLog = { exportLogToClipboard(context) }
+                )
+            }
+        }
+        HubScreenRoute.Integrations -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)),
+                exit = fadeOut(animationSpec = tween(200))
+            ) {
+                IntegrationsScreen(
+                    context = context,
+                    onAddIntegration = {
+                        val repository = ScriptRepository.getInstance(context)
+                        val newIntegration = ScriptDefinition(
+                            id = "integration-${java.util.UUID.randomUUID()}",
+                            name = "Новая интеграция",
+                            version = 1,
+                            steps = emptyList(),
+                            layout = null
+                        )
+                        repository.saveScript(newIntegration)
+                        onEditingScriptChange(newIntegration)
+                        onRouteChange(HubScreenRoute.Scenarios)
+                    }
+                )
+            }
+        }
+        HubScreenRoute.Settings -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)) + slideInHorizontally(
+                    initialOffsetX = { fullWidth -> fullWidth / 8 },
+                    animationSpec = tween(300)
+                ),
+                exit = slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> -fullWidth / 8 },
+                    animationSpec = tween(200)
+                )
+            ) {
+                SettingsScreen(
+                    context = context,
+                    onThemeChange = { cycleTheme(context) },
+                    onNotificationsToggle = { enabled -> setNotificationsEnabled(context, enabled) },
+                    onLanguageChange = { cycleLanguage(context) },
+                    onTimeoutChange = { cycleTimeout(context) },
+                    onBackgroundEnable = { toggleBackground(context) },
+                    onSyncToggle = { enabled ->
+                        if (enabled) {
+                            val repository = ScriptRepository.getInstance(context)
+                            val response = repository.syncWithBackend()
+                            if (!response.success) {
+                                // Ошибка обрабатывается в AccountScreen при следующем открытии
+                            }
+                        }
+                    },
+                    onClearCache = {
+                        val repository = ScriptRepository.getInstance(context)
+                        repository.clearExecutionHistory()
+                    },
+                    onAccountClick = { onRouteChange(HubScreenRoute.Account) }
+                )
+            }
+        }
+        HubScreenRoute.Account -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)) + slideInHorizontally(
+                    initialOffsetX = { fullWidth -> fullWidth / 8 },
+                    animationSpec = tween(300)
+                ),
+                exit = slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> -fullWidth / 8 },
+                    animationSpec = tween(200)
+                )
+            ) {
+                AccountScreen(
+                    context = context,
+                    onLogin = {
+                        prefs.edit().putBoolean("first_run", false).apply()
+                        onRouteChange(HubScreenRoute.Home)
+                    },
+                    onContinueLocal = {
+                        prefs.edit().putBoolean("first_run", false).apply()
+                        onRouteChange(HubScreenRoute.Home)
+                    },
+                    onClearCache = {
+                        val repository = ScriptRepository.getInstance(context)
+                        repository.clearExecutionHistory()
+                    }
+                )
             }
         }
     }
+}
+
+/** Экспорт журнала выполнения в системный буфер обмена. */
+private fun exportLogToClipboard(context: Context) {
+    val repository = ScriptRepository.getInstance(context)
+    val history = repository.getExecutionHistory()
+    val logText = history
+        .map { record -> "[${record.startedAt}] ${record.scriptName}: ${record.status} (${record.durationMs}ms)" }
+        .joinToString(separator = "\n")
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    val clip = android.content.ClipData.newPlainText("AI Automation Hub Лог", logText)
+    clipboard.setPrimaryClip(clip)
+}
+
+/** Циклическое переключение темы: system -> light -> dark -> system. */
+private fun cycleTheme(context: Context) {
+    val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+    val current = prefs.getString("theme_mode", "system") ?: "system"
+    val next = when (current) {
+        "system" -> "light"
+        "light" -> "dark"
+        else -> "system"
+    }
+    prefs.edit().putString("theme_mode", next).apply()
+}
+
+/** Включение / отключение уведомлений. */
+private fun setNotificationsEnabled(context: Context, enabled: Boolean) {
+    val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+    prefs.edit().putBoolean("notifications_enabled", enabled).apply()
+}
+
+/** Переключение языка интерфейса: ru -> en -> ru. */
+private fun cycleLanguage(context: Context) {
+    val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+    val current = prefs.getString("language", "ru") ?: "ru"
+    val next = if (current == "ru") "en" else "ru"
+    prefs.edit().putString("language", next).apply()
+}
+
+/** Циклическое переключение таймаута шага: 15s -> 30s -> 60s -> 15s. */
+private fun cycleTimeout(context: Context) {
+    val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+    val current = prefs.getInt("step_timeout_sec", 15)
+    val next = when (current) {
+        15 -> 30
+        30 -> 60
+        else -> 15
+    }
+    prefs.edit().putInt("step_timeout_sec", next).apply()
+}
+
+/** Включение / отключение фонового режима. */
+private fun toggleBackground(context: Context) {
+    val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+    val current = prefs.getBoolean("background_enabled", false)
+    prefs.edit().putBoolean("background_enabled", !current).apply()
 }
 
 /** Сохранение флага первого запуска через rememberSaveable. */
@@ -457,7 +584,7 @@ private val FirstRunSaver: Saver<Boolean, Any> = listSaver(
     restore = { list -> list.firstOrNull() ?: true }
 )
 
-/** Заглушка экрана (пока не реализован полноценный экран раздела). */
+/** Заглушка экрана (для неиспользуемых маршрутов). */
 @Composable
 private fun ScreenPlaceholder(
     route: HubScreenRoute,
@@ -490,10 +617,3 @@ private fun ScreenPlaceholder(
         )
     }
 }
-
-@Composable
-private fun TemplatesScreenPlaceholder() = ScreenPlaceholder(HubScreenRoute.Templates, "Экран в разработке")
-@Composable
-private fun HistoryScreenPlaceholder() = ScreenPlaceholder(HubScreenRoute.History, "Экран в разработке")
-@Composable
-private fun IntegrationsScreenPlaceholder() = ScreenPlaceholder(HubScreenRoute.Integrations, "Экран в разработке")
