@@ -398,4 +398,21 @@ class TemplateRendererTest {
         }
     }
 
+
+    @Test
+    fun tikTokProfileTemplateUsesReadOnlyEndpointAndSecretPlaceholder() {
+        val template = BuiltinTemplates.findById("tiktok-profile")!!
+        val definition = TemplateRenderer.render(template, emptyMap(), "TikTok profile")
+        val request = definition.steps.filterIsInstance<ScriptStep.HttpRequest>().single()
+
+        assertEquals("GET", request.method)
+        assertEquals(
+            "https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,avatar_url",
+            request.url
+        )
+        assertEquals("Bearer {{secret:integration_tiktok_secret}}", request.headers["Authorization"])
+        assertTrue(request.failOnHttpError)
+        assertTrue(definition.steps.any { it is ScriptStep.Notification })
+    }
+
 }
