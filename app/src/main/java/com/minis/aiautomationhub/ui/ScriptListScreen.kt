@@ -456,7 +456,8 @@ fun AIAutomationHubApp(
                 importStatus = "JSON-файл экспорта сохранён"
                 importError = null
             } catch (e: Exception) {
-                importError = "Не удалось сохранить экспорт: ${e.message ?: "ошибка записи"}"
+                importStatus = "Ошибка экспорта: ${e.message ?: "ошибка записи"}"
+                importError = null
             }
         }
     }
@@ -472,7 +473,8 @@ fun AIAutomationHubApp(
                 importStatus = "Импортировано сценариев: $count"
                 importError = null
             } catch (e: Exception) {
-                importError = "Импорт не выполнен: ${e.message ?: "некорректный файл"}"
+                importStatus = "Ошибка импорта: ${e.message ?: "некорректный файл"}"
+                importError = null
             }
         }
     }

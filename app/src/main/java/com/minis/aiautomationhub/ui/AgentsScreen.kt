@@ -105,7 +105,7 @@ fun AgentsScreen(context: Context, onUseAgent: (String) -> Unit) {
                                 checked = agent.id in activeIds,
                                 onCheckedChange = { enabled ->
                                     activeIds = if (enabled) activeIds + agent.id else activeIds - agent.id
-                                    prefs.edit().putStringSet("active_ids", activeIds).apply()
+                                    prefs.edit().putStringSet("active_ids", activeIds.toMutableSet()).apply()
                                 }
                             )
                         }
