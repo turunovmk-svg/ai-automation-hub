@@ -12,7 +12,7 @@ object ScriptJsonParser {
 
     private const val MAX_JSON_SIZE = 64 * 1024 // 64 KiB
     private const val MAX_STEPS = 1000
-    private const val MAX_NESTING_DEPTH = 20
+    private const val MAX_NESTING_DEPTH = 10
 
     private data class ParseBudget(var totalSteps: Int = 0)
     private const val MAX_STRING_LENGTH = 10_000
