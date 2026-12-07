@@ -227,7 +227,7 @@ object ScriptJsonParser {
                 if (listVariable == itemVariable) {
                     throw IllegalArgumentException("listVariable and itemVariable must differ at index $index")
                 }
-                val body = parseSteps(obj.getJSONArray("body"), index)
+                val body = parseSteps(obj.getJSONArray("body"), index, depth + 1, budget)
                 validateVariableName(listVariable, index)
                 validateVariableName(itemVariable, index)
                 ScriptStep.ForEach(listVariable = listVariable, itemVariable = itemVariable, body = body)
