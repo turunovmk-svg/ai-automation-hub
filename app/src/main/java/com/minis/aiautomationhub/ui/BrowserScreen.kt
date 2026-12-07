@@ -147,6 +147,10 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
         allViews.remove(tabId)?.let { view ->
             (view.parent as? ViewGroup)?.removeView(view)
             view.stopLoading()
+            view.clearCache(true)
+            view.clearHistory()
+            view.clearFormData()
+            view.clearSslPreferences()
             view.destroy()
         }
         if (multiProfileSupported) {
