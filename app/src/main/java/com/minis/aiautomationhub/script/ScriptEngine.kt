@@ -991,6 +991,38 @@ class ScriptEngine(
             throw IllegalArgumentException("Script exceeds maximum of 1000 steps")
         }
         checkNestingDepth(script.steps, 0)
+        checkExpandedExecutionBudget(script.steps)
+    }
+
+    /**
+     * Bounds worst-case repeated work before execution. Parser node-count limits alone
+     * do not prevent nested loops from multiplying into billions of runtime steps.
+     */
+    private fun checkExpandedExecutionBudget(steps: List<ScriptStep>) {
+        val limit = MAX_EXPANDED_STEPS.toLong()
+        fun estimate(list: List<ScriptStep>): Long {
+            var total = 0L
+            for (step in list) {
+                val nestedCost = when (step) {
+                    is ScriptStep.Condition -> maxOf(estimate(step.onTrue), estimate(step.onFalse))
+                    is ScriptStep.UserConfirmation -> maxOf(estimate(step.onConfirm), estimate(step.onCancel))
+                    is ScriptStep.Loop -> {
+                        if (step.count !in 1..MAX_LOOP_ITERATIONS) {
+                            throw IllegalArgumentException("Loop count must be between 1 and $MAX_LOOP_ITERATIONS")
+                        }
+                        (estimate(step.body) * step.count.toLong()).coerceAtMost(limit + 1)
+                    }
+                    is ScriptStep.ForEach -> (estimate(step.body) * MAX_LOOP_ITERATIONS.toLong()).coerceAtMost(limit + 1)
+                    else -> 0L
+                }
+                total = (total + 1L + nestedCost).coerceAtMost(limit + 1)
+                if (total > limit) return total
+            }
+            return total
+        }
+        if (estimate(steps) > limit) {
+            throw IllegalArgumentException("Script exceeds maximum expanded execution budget of $MAX_EXPANDED_STEPS steps")
+        }
     }
 
     private fun checkNestingDepth(steps: List<ScriptStep>, depth: Int) {
@@ -1105,6 +1137,7 @@ class ScriptEngine(
 
     private companion object {
         const val MAX_LOOP_ITERATIONS = 1000
+        const val MAX_EXPANDED_STEPS = 10_000
         /** Сентинел: вложенное подтверждение внутри ветки/цикла при фоновом выполнении. */
         const val NESTED_CONFIRMATION_PREFIX = "NESTED_CONFIRMATION_REQUIRED: "
     }

@@ -81,4 +81,27 @@ class ScriptJsonValidationLimitsTest {
             assertTrue(e.message!!.contains("nesting depth"))
         }
     }
+    @Test
+    fun nestedLoopsThatMultiplyBeyondExecutionBudgetAreRejectedBeforeRunning() {
+        val leaf = ScriptStep.Notification(title = "leaf", message = "done")
+        val nested = ScriptStep.Loop(
+            count = 1000,
+            body = listOf(ScriptStep.Loop(count = 1000, body = listOf(leaf)))
+        )
+        val script = ScriptDefinition(
+            id = "expanded-budget",
+            name = "Expanded execution budget",
+            version = 1,
+            steps = listOf(nested)
+        )
+        val engine = ScriptEngine(stepExecutor = StepExecutor(ExecutionContext()))
+        try {
+            engine.runSync(script)
+            fail("Expected nested loop expansion to be rejected")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("expanded execution budget"))
+        }
+    }
+
+
 }
