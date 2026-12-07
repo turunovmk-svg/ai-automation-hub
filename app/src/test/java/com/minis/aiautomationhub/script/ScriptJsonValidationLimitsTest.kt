@@ -122,4 +122,26 @@ class ScriptJsonValidationLimitsTest {
     }
 
 
+
+    @Test
+    fun nestedEmptyLoopsAreCountedInExecutionBudget() {
+        val nested = ScriptStep.Loop(
+            count = 1000,
+            body = listOf(ScriptStep.Loop(count = 1000, body = emptyList()))
+        )
+        val script = ScriptDefinition(
+            id = "empty-loop-budget",
+            name = "Empty loop budget",
+            version = 1,
+            steps = listOf(nested)
+        )
+        val engine = ScriptEngine(stepExecutor = StepExecutor(ExecutionContext()))
+        try {
+            engine.runSync(script)
+            fail("Expected empty nested loops to be rejected")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("expanded execution budget"))
+        }
+    }
+
 }
