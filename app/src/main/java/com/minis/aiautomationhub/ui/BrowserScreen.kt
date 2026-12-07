@@ -2,7 +2,6 @@ package com.minis.aiautomationhub.ui
 
 import android.content.Context
 import android.view.ViewGroup
-import android.net.Uri
 import android.os.Build
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -85,18 +84,15 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
     }
 
     fun navigate(raw: String) {
-        val candidate = raw.trim().let { if (it.contains("://")) it else "https://$it" }
-        val uri = runCatching { Uri.parse(candidate) }.getOrNull()
-        if (uri == null || uri.scheme !in setOf("http", "https") ||
-            uri.host.isNullOrBlank() || uri.userInfo != null
-        ) {
+        val normalized = normalizeBrowserUrl(raw)
+        if (normalized == null) {
             pageError = "Разрешены только корректные HTTP/HTTPS-адреса без встроенных логина и пароля."
             return
         }
         pageError = null
-        address = uri.toString()
-        updateTab(activeTabId, url = uri.toString())
-        activeWebView?.loadUrl(uri.toString())
+        address = normalized
+        updateTab(activeTabId, url = normalized)
+        activeWebView?.loadUrl(normalized)
     }
 
     fun createTab() {
@@ -234,8 +230,7 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                         webChromeClient = WebChromeClient()
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                                val uri = request.url
-                                if (uri.scheme !in setOf("http", "https") || uri.host.isNullOrBlank() || uri.userInfo != null) {
+                                if (normalizeBrowserUrl(request.url.toString()) == null) {
                                     pageError = "Переход заблокирован: разрешены только HTTP/HTTPS-адреса."
                                     return true
                                 }
