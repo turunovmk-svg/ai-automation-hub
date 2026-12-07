@@ -304,7 +304,7 @@ object BuiltinTemplates {
             id = "x-publish-post",
             name = "X: опубликовать пост",
             description = "Публикует текст в X через OAuth 2.0. Перед отправкой показывает полный текст и требует подтверждение.",
-            purpose = "Опубликовать короткий пост в X. Требуется подключённый X OAuth с разрешением tweet.write и интернет.",
+            purpose = "Опубликовать короткий пост в X на переднем плане с явным подтверждением. Фоновые запуски не поддерживают этот шаг; требуется X OAuth с разрешением tweet.write и интернет.",
             example = "text=Автоматизация готова",
             parameters = listOf(
                 TemplateParameter("text", TemplateParameter.TYPE_STRING, "Текст публикации (до 280 символов)", minLength = 1, maxLength = 280)
