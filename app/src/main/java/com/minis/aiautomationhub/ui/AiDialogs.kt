@@ -142,14 +142,14 @@ fun AiGenerateDialog(
             Spacer(modifier = Modifier.height(8.dp))
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { onProviderModeChange("local") },
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { onProviderModeChange("local"); onConsentChange(false) },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RadioButton(selected = providerMode == "local", onClick = null, enabled = !busy)
                     BasicText(text = "Локально на телефоне", style = TextStyle(fontSize = 13.sp, color = AiOnSurface))
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { onProviderModeChange("http") },
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { onProviderModeChange("http"); onConsentChange(false) },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RadioButton(selected = providerMode == "http", onClick = null, enabled = !busy)
@@ -207,9 +207,9 @@ fun AiGenerateDialog(
             Spacer(modifier = Modifier.height(8.dp))
             if (providerMode == "http") {
                 BasicText(text = "Endpoint провайдера (OpenAI-совместимый):", style = TextStyle(fontSize = 12.sp, color = AiVariant))
-                BasicTextField(value = endpoint, onValueChange = onEndpointChange, modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface), singleLine = true, enabled = !busy)
+                BasicTextField(value = endpoint, onValueChange = { updated -> onEndpointChange(updated); onConsentChange(false) }, modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface), singleLine = true, enabled = !busy)
                 BasicText(text = "Модель:", style = TextStyle(fontSize = 12.sp, color = AiVariant))
-                BasicTextField(value = model, onValueChange = onModelChange, modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface), singleLine = true, enabled = !busy)
+                BasicTextField(value = model, onValueChange = { updated -> onModelChange(updated); onConsentChange(false) }, modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface), singleLine = true, enabled = !busy)
                 BasicText(text = "Имя секрета с API-ключом (экран «Секреты»):", style = TextStyle(fontSize = 12.sp, color = AiVariant))
                 BasicTextField(value = secretName, onValueChange = onSecretNameChange, modifier = Modifier.fillMaxWidth().background(LocalHubColors.current.surfaceVariant, RoundedCornerShape(8.dp)).padding(10.dp), textStyle = TextStyle(fontSize = 14.sp, color = AiOnSurface), singleLine = true, enabled = !busy)
                 Spacer(modifier = Modifier.height(8.dp))
