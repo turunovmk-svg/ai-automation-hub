@@ -137,6 +137,9 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
             view.stopLoading()
             view.destroy()
         }
+        if (multiProfileSupported) {
+            runCatching { ProfileStore.getInstance().deleteProfile(BrowserSessionStore.profileNameForTab(tabId)) }
+        }
         val remaining = tabs.filterNot { it.id == tabId }
         tabs = remaining
         if (activeTabId == tabId) {
@@ -155,7 +158,18 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
 
     DisposableEffect(Unit) {
         onDispose {
-            CookieManager.getInstance().flush()
+            if (multiProfileSupported) {
+                allViews.keys.toList().forEach { tabId ->
+                    runCatching {
+                        ProfileStore.getInstance()
+                            .getProfile(BrowserSessionStore.profileNameForTab(tabId))
+                            ?.getCookieManager()
+                            ?.flush()
+                    }
+                }
+            } else {
+                CookieManager.getInstance().flush()
+            }
             allViews.values.toList().forEach { view ->
                 runCatching {
                     (view.parent as? ViewGroup)?.removeView(view)
