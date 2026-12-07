@@ -310,3 +310,32 @@ class TemplateRendererTest {
         assertEquals("12345", parsed.getString("chat_id"))
         assertEquals("He said \"hello\"\\next", parsed.getString("text"))
     }
+
+
+    @Test
+    fun githubIssueTemplateRequiresConfirmationAndEscapesJsonBody() {
+        val template = BuiltinTemplates.findById("github-create-issue")!!
+        val title = "Bug: \"quoted\""
+        val bodyText = "Line one\\nLine two \\ \"quoted\""
+        val params = TemplateRenderer.validateParameters(
+            template,
+            mapOf("owner" to "octocat", "repo" to "hello-world", "title" to title, "body" to bodyText)
+        )
+        val definition = TemplateRenderer.render(template, params, "Create issue")
+        val confirmation = definition.steps.single() as ScriptStep.UserConfirmation
+        assertTrue(confirmation.prompt.contains("octocat/hello-world"))
+        assertTrue(confirmation.prompt.contains(title))
+
+        val request = confirmation.onConfirm.first() as ScriptStep.HttpRequest
+        assertEquals("POST", request.method)
+        assertEquals("https://api.github.com/repos/octocat/hello-world/issues", request.url)
+        val context = com.minis.aiautomationhub.script.ExecutionContext().apply {
+            put("title", ScriptValue.Str(title))
+            put("body", ScriptValue.Str(bodyText))
+        }
+        val body = com.minis.aiautomationhub.script.PlaceholderResolver.resolve(request.body!!, context) { null }
+        val parsed = org.json.JSONObject(body)
+        assertEquals(title, parsed.getString("title"))
+        assertEquals(bodyText, parsed.getString("body"))
+        assertTrue(request.failOnHttpError)
+    }
