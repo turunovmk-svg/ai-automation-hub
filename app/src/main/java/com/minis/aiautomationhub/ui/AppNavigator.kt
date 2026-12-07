@@ -118,7 +118,8 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                         onHistoryClick = { selectedRoute = HubScreenRoute.History },
                         onBrowserClick = { selectedRoute = HubScreenRoute.Browser },
                         onAgentsClick = { selectedRoute = HubScreenRoute.Agents },
-                        onLocalAiClick = { selectedRoute = HubScreenRoute.LocalAi }
+                        onLocalAiClick = { selectedRoute = HubScreenRoute.LocalAi },
+                        onWorkspaceClick = { selectedRoute = HubScreenRoute.Workspace }
                     )
                     HubScreenRoute.Scenarios -> Column(modifier = Modifier.fillMaxSize()) {
                         TextButton(onClick = {
@@ -162,6 +163,10 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                         pendingScriptId = null
                         selectedRoute = HubScreenRoute.Scenarios
                     }
+                    HubScreenRoute.Workspace -> WorkspaceScreen(
+                        context = activity,
+                        onBack = { selectedRoute = HubScreenRoute.Home }
+                    )
                     HubScreenRoute.Settings -> SettingsScreen(
                         context = context,
                         onLocalAiClick = { selectedRoute = HubScreenRoute.LocalAi },

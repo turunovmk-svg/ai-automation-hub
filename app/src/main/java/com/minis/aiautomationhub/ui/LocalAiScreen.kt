@@ -55,7 +55,7 @@ import com.minis.llama.diagnostic.DiagnosticViewModel
 import com.minis.llama.diagnostic.InferenceEngine
 
 @Composable
-fun LocalAiScreen(context: Context, onBack: () -> Unit) {
+fun LocalAiScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val colors = hubColors()
     val typography = hubTypography()
     val app = context.applicationContext as Application
@@ -104,7 +104,7 @@ fun LocalAiScreen(context: Context, onBack: () -> Unit) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

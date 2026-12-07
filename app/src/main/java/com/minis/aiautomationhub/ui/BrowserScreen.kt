@@ -54,7 +54,7 @@ private data class BrowserTab(
  * No JavaScript bridge to native app APIs is exposed.
  */
 @Composable
-fun BrowserScreen(context: Context, onBack: () -> Unit) {
+fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val colors = hubColors()
     val typography = hubTypography()
     var tabs by remember {
@@ -146,7 +146,7 @@ fun BrowserScreen(context: Context, onBack: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Назад в приложение") }
             Column(Modifier.weight(1f)) {
