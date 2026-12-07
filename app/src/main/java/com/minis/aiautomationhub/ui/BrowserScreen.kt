@@ -333,16 +333,36 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
                         view.clearFormData()
                         view.clearSslPreferences()
                     }
-                    WebStorage.getInstance().deleteAllData()
-                    CookieManager.getInstance().removeAllCookies { removed ->
-                        CookieManager.getInstance().flush()
+                    val finishClear = {
                         allViews.values.forEach { view -> view.loadUrl("https://example.com") }
                         tabs = tabs.map { it.copy(title = "Новая вкладка", url = "https://example.com") }
                         address = "https://example.com"
                         pageTitle = "Браузер"
-                        pageError = if (removed) "Данные сайтов очищены." else "Запрос очистки выполнен; часть данных могла остаться."
+                        pageError = "Запрос очистки профилей выполнен; удаление части данных может завершиться асинхронно."
+                        showClearDataDialog = false
                     }
-                    showClearDataDialog = false
+                    if (multiProfileSupported) {
+                        val profiles = tabs.map { BrowserSessionStore.profileNameForTab(it.id) }.distinct()
+                            .mapNotNull { ProfileStore.getInstance().getProfile(it) }
+                        profiles.forEach { it.getWebStorage().deleteAllData() }
+                        if (profiles.isEmpty()) {
+                            finishClear()
+                        } else {
+                            val remaining = java.util.concurrent.atomic.AtomicInteger(profiles.size)
+                            profiles.forEach { profile ->
+                                profile.getCookieManager().removeAllCookies {
+                                    profile.getCookieManager().flush()
+                                    if (remaining.decrementAndGet() == 0) finishClear()
+                                }
+                            }
+                        }
+                    } else {
+                        WebStorage.getInstance().deleteAllData()
+                        CookieManager.getInstance().removeAllCookies {
+                            CookieManager.getInstance().flush()
+                            finishClear()
+                        }
+                    }
                 }) { Text("Очистить") }
             },
             dismissButton = {
