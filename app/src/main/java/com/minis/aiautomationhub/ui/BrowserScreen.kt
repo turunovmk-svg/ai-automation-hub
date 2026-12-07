@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
+import android.view.ViewGroup
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -117,6 +118,7 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
             return
         }
         allViews.remove(tabId)?.let { view ->
+            (view.parent as? ViewGroup)?.removeView(view)
             view.stopLoading()
             view.destroy()
         }
@@ -141,6 +143,7 @@ fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Mod
             CookieManager.getInstance().flush()
             allViews.values.toList().forEach { view ->
                 runCatching {
+                    (view.parent as? ViewGroup)?.removeView(view)
                     view.stopLoading()
                     view.destroy()
                 }
