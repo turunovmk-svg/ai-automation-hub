@@ -290,3 +290,23 @@ class TemplateRendererTest {
         )
         assertTrue(request.failOnHttpError)
     }
+
+
+    @Test
+    fun telegramTemplateProducesValidJsonForQuotedMessageText() {
+        val telegram = BuiltinTemplates.findById("telegram-notification")!!
+        val params = TemplateRenderer.validateParameters(
+            telegram,
+            mapOf("chatId" to "12345", "message" to "He said \"hello\"\\next")
+        )
+        val definition = TemplateRenderer.render(telegram, params, "Telegram JSON escaping")
+        val request = definition.steps.first() as ScriptStep.HttpRequest
+        val context = com.minis.aiautomationhub.script.ExecutionContext().apply {
+            put("chatId", ScriptValue.Str("12345"))
+            put("message", ScriptValue.Str("He said \"hello\"\\next"))
+        }
+        val body = com.minis.aiautomationhub.script.PlaceholderResolver.resolve(request.body!!, context) { null }
+        val parsed = org.json.JSONObject(body)
+        assertEquals("12345", parsed.getString("chat_id"))
+        assertEquals("He said \"hello\"\\next", parsed.getString("text"))
+    }
