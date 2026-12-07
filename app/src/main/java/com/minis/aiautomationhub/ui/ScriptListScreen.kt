@@ -488,13 +488,6 @@ fun AIAutomationHubApp(
     val localModelReady = localModelPath?.let { java.io.File(it).isFile && java.io.File(it).canRead() } == true
     var showAiDialog by remember { mutableStateOf(false) }
     var aiDescription by remember { mutableStateOf("") }
-    LaunchedEffect(initialAiDescription) {
-        if (!initialAiDescription.isNullOrBlank()) {
-            aiDescription = initialAiDescription
-            aiError = null
-            showAiDialog = true
-        }
-    }
     var aiEndpoint by remember { mutableStateOf(aiPrefs.getString("endpoint", "https://api.openai.com/v1") ?: "") }
     var aiModel by remember { mutableStateOf(aiPrefs.getString("model", "gpt-4o-mini") ?: "") }
     var aiSecretName by remember { mutableStateOf(aiPrefs.getString("secretName", "aiApiKey") ?: "") }
@@ -502,6 +495,13 @@ fun AIAutomationHubApp(
     var aiBusy by remember { mutableStateOf(false) }
     var aiGenerationJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var aiError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(initialAiDescription) {
+        if (!initialAiDescription.isNullOrBlank()) {
+            aiDescription = initialAiDescription
+            aiError = null
+            showAiDialog = true
+        }
+    }
     var aiPreview by remember { mutableStateOf<ScriptDefinition?>(null) }
     var aiPreviewJson by remember { mutableStateOf("") }
     var aiPreviewName by remember { mutableStateOf("") }

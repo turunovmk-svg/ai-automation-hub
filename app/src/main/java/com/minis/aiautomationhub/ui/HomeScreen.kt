@@ -70,6 +70,7 @@ fun HomeScreen(
     onHistoryClick: () -> Unit = {},
     onBrowserClick: () -> Unit = {},
     onAgentsClick: () -> Unit = {},
+    onLocalAiClick: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -251,7 +252,7 @@ fun HomeScreen(
             ShortcutCard("Сценарии", "Редактор автоматизаций", Icons.Default.PlayArrow, colors.primary,
                 Modifier.weight(1f), onCreateScript)
             ShortcutCard("Локальный ИИ", "Чат и GGUF-модель", Icons.Default.AutoAwesome, colors.tertiary,
-                Modifier.weight(1f), { /* open via settings until direct route is exposed */ })
+                Modifier.weight(1f), onLocalAiClick)
         }
 
         Spacer(Modifier.height(26.dp))
