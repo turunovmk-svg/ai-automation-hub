@@ -363,6 +363,7 @@ fun AIAutomationHubApp(
     var importStatus by remember { mutableStateOf<String?>(null) }
     /** Scope for import/export and AI operations; cancelled when this screen leaves composition. */
     val coroutineScope = rememberCoroutineScope()
+    val importMutex = remember { kotlinx.coroutines.sync.Mutex() }
 
     fun refreshSecrets() {
         secretNames.clear()
@@ -416,19 +417,24 @@ fun AIAutomationHubApp(
     }
 
     suspend fun importScripts(json: String): Int {
-        val parsed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            ScriptTransfer.parse(json)
+        importMutex.lock()
+        try {
+            val parsed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                ScriptTransfer.parse(json)
+            }
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                // Read IDs from the database, not Compose state: the screen's initial load may still be running.
+                val existingIds = repository.listScripts().map { it.id }.toSet()
+                val prepared = ScriptTransfer.prepareForImport(parsed, existingIds)
+                val saved = prepared.filter { repository.saveScript(it) }
+                saved to repository.listScripts()
+            }
+            scripts.clear()
+            scripts.addAll(result.second)
+            return result.first.size
+        } finally {
+            importMutex.unlock()
         }
-        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            // Read IDs from the database, not Compose state: the screen's initial load may still be running.
-            val existingIds = repository.listScripts().map { it.id }.toSet()
-            val prepared = ScriptTransfer.prepareForImport(parsed, existingIds)
-            val saved = prepared.filter { repository.saveScript(it) }
-            saved to repository.listScripts()
-        }
-        scripts.clear()
-        scripts.addAll(result.second)
-        return result.first.size
     }
     fun copyToClipboard(label: String, text: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
