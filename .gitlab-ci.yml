@@ -24,8 +24,10 @@ android-quality-gate:
     - |
       set -eu
       apt-get update
-      apt-get install -y --no-install-recommends openjdk-17-jdk wget unzip curl ca-certificates git build-essential python3
+      apt-get install -y --no-install-recommends openjdk-17-jdk wget unzip curl ca-certificates git build-essential python3 nodejs
       java -version
+      node --version
+      node --test browser-runner/test/*.test.mjs
       mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
       wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/android-tools.zip
       unzip -q /tmp/android-tools.zip -d "$ANDROID_SDK_ROOT/cmdline-tools/"

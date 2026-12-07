@@ -3,14 +3,11 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { chromium } from "playwright";
+import { normalizeMaxSessions, EVAL_TIMEOUT_MS, withTimeout } from "./limits.mjs";
 
 const PORT = Number(process.env.PORT || 8080);
 const TOKEN = process.env.BROWSER_RUNNER_TOKEN || "";
-const requestedMaxSessions = Number(process.env.MAX_SESSIONS || 8);
-const MAX_SESSIONS = Number.isSafeInteger(requestedMaxSessions) && requestedMaxSessions > 0
-  ? Math.min(requestedMaxSessions, 32)
-  : 8;
-const EVAL_TIMEOUT_MS = 10_000;
+const MAX_SESSIONS = normalizeMaxSessions(process.env.MAX_SESSIONS);
 const SESSION_TTL_MS = 30 * 60 * 1000;
 const sessions = new Map();
 let pendingSessions = 0;
@@ -161,34 +158,21 @@ const server = http.createServer(async (req, res) => {
       const js = String(body.js || "");
       if (!js || js.length > 8000) return send(res, 400, { error: "js is required (max 8000 chars)" });
       const session = await getSession(id);
-      let timeoutHandle;
-      let timedOut = false;
-      const timeout = new Promise((_, reject) => {
-        timeoutHandle = setTimeout(() => {
-          timedOut = true;
-          reject(new Error("Page evaluation timed out; browser session closed"));
-        }, EVAL_TIMEOUT_MS);
-      });
-      try {
-        const result = await Promise.race([
-          session.page.evaluate(source => {
-            // Executes only in the isolated page context, never in the Node.js process.
-            return (0, eval)(source);
-          }, js),
-          timeout
-        ]);
-        const text = typeof result === 'string' ? result : JSON.stringify(result);
-        return send(res, 200, { result: text == null ? null : String(text).slice(0, 32000) });
-      } catch (error) {
-        if (timedOut) {
+      const result = await withTimeout(
+        session.page.evaluate(source => {
+          // Executes only in the isolated page context, never in the Node.js process.
+          return (0, eval)(source);
+        }, js),
+        EVAL_TIMEOUT_MS,
+        async () => {
           sessions.delete(id);
           await session.context.close().catch(() => {});
           await session.browser.close().catch(() => {});
-        }
-        throw error;
-      } finally {
-        clearTimeout(timeoutHandle);
-      }
+        },
+        "Page evaluation timed out; browser session closed"
+      );
+      const text = typeof result === "string" ? result : JSON.stringify(result);
+      return send(res, 200, { result: text == null ? null : String(text).slice(0, 32000) });
     }
     return send(res, 405, { error: "Method not allowed" });
   } catch (error) {
