@@ -61,17 +61,28 @@ private data class BrowserTab(
 fun BrowserScreen(context: Context, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val colors = hubColors()
     val typography = hubTypography()
+    val restoredSession = remember(context) { BrowserSessionStore.load(context) }
     var tabs by remember {
-        mutableStateOf(listOf(BrowserTab("tab-start", "Стартовая", "https://example.com")))
+        mutableStateOf(restoredSession.tabs.map { BrowserTab(it.id, it.title, it.url) })
     }
-    var activeTabId by remember { mutableStateOf("tab-start") }
-    var address by remember { mutableStateOf("https://example.com") }
-    var pageTitle by remember { mutableStateOf("Браузер") }
+    var activeTabId by remember { mutableStateOf(restoredSession.activeTabId) }
+    var address by remember { mutableStateOf(restoredSession.tabs.firstOrNull { it.id == restoredSession.activeTabId }?.url ?: "https://example.com") }
+    var pageTitle by remember { mutableStateOf(restoredSession.tabs.firstOrNull { it.id == restoredSession.activeTabId }?.title ?: "Браузер") }
     var pageError by remember { mutableStateOf<String?>(null) }
     var showClearDataDialog by remember { mutableStateOf(false) }
     var activeWebView by remember { mutableStateOf<WebView?>(null) }
     val allViews = remember { mutableMapOf<String, WebView>() }
     val activeTab = tabs.firstOrNull { it.id == activeTabId } ?: tabs.first()
+
+    SideEffect {
+        BrowserSessionStore.save(
+            context,
+            BrowserSessionSnapshot(
+                tabs = tabs.map { BrowserTabSnapshot(it.id, it.title, it.url) },
+                activeTabId = activeTabId
+            )
+        )
+    }
 
     fun updateTab(tabId: String, url: String? = null, title: String? = null, view: WebView? = null) {
         tabs = tabs.map { tab ->
