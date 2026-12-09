@@ -57,6 +57,7 @@ fun AccountScreen(
     onLogin: () -> Unit = {},
     onContinueLocal: () -> Unit = {},
     onClearCache: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -108,7 +109,7 @@ fun AccountScreen(
                         commonIcons.routeApi, active = true
                     ),
                 ),
-                onScriptClick = {}
+                onScriptClick = { onOpenSettings() }
             )
 
             // Поля входа

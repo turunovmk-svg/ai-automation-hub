@@ -715,7 +715,8 @@ private fun ScreenContent(
                     onClearCache = {
                         val repository = ScriptRepository.getInstance(context)
                         repository.clearExecutionHistory()
-                    }
+                    },
+                    onOpenSettings = { onRouteChange(HubScreenRoute.Settings) }
                 )
             }
         }

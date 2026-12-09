@@ -480,3 +480,8 @@
 - [x] Add real run-now and open-editor callbacks; display empty and missing-script states honestly.
 - [x] Show the latest actual execution log, status and duration rather than invented successful runs.
 - [ ] Verify Compose compilation and navigation through Android unit/build job.
+
+
+## Account screen no-op navigation — 2026-12-09
+- [x] Wire the account/session index rows to the real Settings screen instead of leaving their click callback empty.
+- [ ] Verify navigation and Compose compilation in Android build.
