@@ -189,9 +189,18 @@ fun StepEditDialog(
                         var storeAs by remember { mutableStateOf(step.storeResponseAs ?: "") }
                         var extractText by remember { mutableStateOf(step.extract.entries.joinToString("\n") { "${it.key}=${it.value}" }) }
                         var failOnError by remember { mutableStateOf(step.failOnHttpError) }
+                        var validationMessage by remember { mutableStateOf<String?>(null) }
 
-                        LabeledField("Метод (GET/POST/PUT/DELETE)", method, { method = it.trim().uppercase() }, fieldColors())
-                        LabeledField("URL (http/https)", url, { url = it.trim() }, fieldColors())
+                        LabeledField("Метод (GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS)", method, { method = it.trim().uppercase(); validationMessage = null }, fieldColors())
+                        LabeledField("URL (http/https)", url, { url = it.trim(); validationMessage = null }, fieldColors())
+                        validationMessage?.let { message ->
+                            Text(
+                                text = message,
+                                style = typography.bodySmall,
+                                color = colors.error,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
+                        }
                         LabeledField("Тело запроса", body, { body = it }, fieldColors())
                         LabeledField("Заголовки (по одному в строке: Ключ: Значение)", headersText, { headersText = it }, fieldColors())
                         LabeledField("Query-параметры (Ключ: Значение)", queryText, { queryText = it }, fieldColors())
@@ -202,12 +211,23 @@ fun StepEditDialog(
                         RowToggle("Падать при HTTP-ошибке", failOnError) { failOnError = it }
 
                         SaveAction {
-                            val validUrl = url.startsWith("http://") || url.startsWith("https://")
-                            if (validUrl) {
-                                onSave(
+                            val normalizedMethod = method.trim().uppercase()
+                            val allowedMethods = setOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
+                            val validUrl = url.trim().startsWith("http://", ignoreCase = true) ||
+                                url.trim().startsWith("https://", ignoreCase = true)
+                            when {
+                                normalizedMethod !in allowedMethods -> {
+                                    validationMessage = "Выберите поддерживаемый HTTP-метод."
+                                }
+                                !validUrl -> {
+                                    validationMessage = "Укажите полный URL, начинающийся с http:// или https://."
+                                }
+                                else -> {
+                                    validationMessage = null
+                                    onSave(
                                     step.copy(
-                                        method = method.ifBlank { "GET" },
-                                        url = url,
+                                        method = normalizedMethod,
+                                        url = url.trim(),
                                         body = body.ifBlank { null },
                                         headers = parsePairs(headersText),
                                         query = parsePairs(queryText),
@@ -217,7 +237,8 @@ fun StepEditDialog(
                                         extract = parseExtract(extractText),
                                         failOnHttpError = failOnError
                                     )
-                                )
+                                    )
+                                }
                             }
                         }
                     }
