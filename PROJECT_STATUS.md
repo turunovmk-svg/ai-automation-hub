@@ -397,3 +397,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Import consistency review — 2026-12-09
 - Added the explicit BrowserOperation import used by the expanded nested-step picker. Static review is continuing; compilation remains unverified.
+
+
+## Run-time validation gate — 2026-12-09
+- Routes now refuses to start a workflow while the recursive graph validator reports any ERROR, instead of allowing an invalid imported or edited scenario to run. The existing HTTP validator message retains lowercase `http` wording expected by its regression test.
+- Source-only; no build/tests executed.

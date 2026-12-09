@@ -219,3 +219,9 @@
 ## Import consistency review
 - [x] Add BrowserOperation import required by nested step catalog.
 - [ ] Final compile/test still required.
+
+
+## Run-time validation gate
+- [x] Prevent starting scenarios with validator errors.
+- [x] Keep validator wording compatible with the existing HTTP scheme test.
+- [ ] Run full JVM tests and compile.

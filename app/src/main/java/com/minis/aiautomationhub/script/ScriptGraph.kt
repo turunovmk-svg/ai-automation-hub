@@ -182,7 +182,7 @@ object ScriptGraphValidator {
                         (parsed.scheme?.lowercase() != "http" && parsed.scheme?.lowercase() != "https") ||
                         parsed.host.isNullOrBlank() || parsed.userInfo != null
                     ) {
-                        issues.add(ValidationIssue(Severity.ERROR, step.id, "HTTP-запрос: укажите корректный HTTP(S) URL без учётных данных"))
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "HTTP-запрос: укажите корректный http(s) URL без учётных данных"))
                     }
                 }
                 is ScriptStep.OpenUrl -> {
