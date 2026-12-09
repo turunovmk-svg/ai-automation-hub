@@ -50,29 +50,28 @@ data class ToolResult(
             } else {
                 ToolResult(
                     success = false,
-                    error = httpResult.errorMessage ?: "HTTP error",
+                    // Transport error text may contain URLs, headers, or response fragments.
+                    error = "HTTP ${httpResult.statusCode}: request failed",
                     metadata = metadata
                 )
             }
         }
 
-        /** Host-результат конвертируется в ToolResult без потери информации. */
+        /** Host result is converted without persisting the adapter's raw message. */
         fun fromHost(hostResult: HostResult): ToolResult {
-            // Host adapters may include user-controlled values or exception details.
-            // Never copy their raw message into a result object that can be persisted or shown.
             val metadata = mapOf<String, Any>(
                 "status" to if (hostResult.success) "ok" else "failed"
             )
             return if (hostResult.success) {
                 ToolResult(
                     success = true,
-                    output = hostResult.message,
+                    output = "Host operation completed",
                     metadata = metadata
                 )
             } else {
                 ToolResult(
                     success = false,
-                    error = hostResult.message,
+                    error = "Host operation failed",
                     metadata = metadata
                 )
             }
