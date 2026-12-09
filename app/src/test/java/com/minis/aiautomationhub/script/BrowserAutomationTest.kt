@@ -20,5 +20,6 @@ class BrowserAutomationTest {
         assertTrue(prompt.contains("input[name=password]"))
         assertFalse(prompt.contains("sensitive-value"))
         assertTrue(prompt.contains("недоверенным"))
+        assertTrue(prompt.contains("не закрепляет IP фактического соединения"))
     }
 }
