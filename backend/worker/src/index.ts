@@ -547,6 +547,21 @@ async function putEncryptedVault(request: Request, env: Env, userId: string): Pr
   return json({ success: true, version: incomingVersion });
 }
 
+const REQUIRED_TABLES = ["users", "scripts", "deleted_scripts", "auth_rate_limits", "user_vaults"] as const;
+
+/** Verify all schema migrations have been applied without exposing schema details publicly. */
+async function databaseSchemaIsReady(env: Env): Promise<boolean> {
+  try {
+    const result = await env.DB.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?, ?, ?, ?)",
+    ).bind(...REQUIRED_TABLES).all<{ name: string }>();
+    const names = new Set((result.results || []).map((row) => row.name));
+    return REQUIRED_TABLES.every((name) => names.has(name));
+  } catch {
+    return false;
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -558,7 +573,13 @@ export default {
     let response: Response;
     try {
       if (request.method === "GET" && url.pathname === "/health") {
-        response = json({ success: true, service: "ai-automation-hub-backend", version: 1 });
+        // A live Worker is not enough: the Android client also needs the configured
+        // signing secret and every migrated table. Keep details private in public health.
+        if (!authConfigurationIsValid(env) || !(await databaseSchemaIsReady(env))) {
+          response = json({ success: false, error: "Backend is not configured correctly." }, 503);
+        } else {
+          response = json({ success: true, service: "ai-automation-hub-backend", version: 1 });
+        }
       } else if (
         (url.pathname === "/auth/register" || url.pathname === "/auth/login" ||
          url.pathname === "/auth/sync" || url.pathname === "/auth/vault" || url.pathname === "/api/v1/scripts") &&

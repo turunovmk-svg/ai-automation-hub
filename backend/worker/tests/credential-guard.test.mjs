@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { authConfigurationIsValid, containsInlineWorkflowCredential, validateScript } from "../src/index.ts";
+import worker, { authConfigurationIsValid, containsInlineWorkflowCredential, validateScript } from "../src/index.ts";
 
 test("rejects missing, short, low-diversity and whitespace-padded auth secrets", () => {
   assert.equal(authConfigurationIsValid({ AUTH_SECRET: "" }), false);
@@ -104,4 +104,47 @@ test("does not scan unrelated non-HTTP data as credentials", () => {
     key: "token",
     value: { type: "str", value: "local workflow variable" },
   }]), false);
+});
+
+
+const healthyEnv = (tableNames, authSecret = "Q8!mZ4#rV2@pL9$xT6^wN3&bK7*eH5?s") => ({
+  AUTH_SECRET: authSecret,
+  DB: {
+    prepare(sql) {
+      return {
+        bind(...args) {
+          return {
+            async all() {
+              assert.match(sql, /sqlite_master/);
+              assert.equal(args.length, 5);
+              return { results: tableNames.map((name) => ({ name })) };
+            },
+          };
+        },
+      };
+    },
+  },
+});
+
+test("health endpoint only reports ready after all migrations and auth configuration are valid", async () => {
+  const tables = ["users", "scripts", "deleted_scripts", "auth_rate_limits", "user_vaults"];
+  const ready = await worker.fetch(new Request("https://worker.example/health"), healthyEnv(tables));
+  assert.equal(ready.status, 200);
+  assert.equal((await ready.json()).success, true);
+
+  const missingVaultMigration = await worker.fetch(
+    new Request("https://worker.example/health"),
+    healthyEnv(tables.filter((name) => name !== "user_vaults")),
+  );
+  assert.equal(missingVaultMigration.status, 503);
+  assert.deepEqual(await missingVaultMigration.json(), {
+    success: false,
+    error: "Backend is not configured correctly.",
+  });
+
+  const badSecret = await worker.fetch(
+    new Request("https://worker.example/health"),
+    healthyEnv(tables, "A".repeat(64)),
+  );
+  assert.equal(badSecret.status, 503);
 });
