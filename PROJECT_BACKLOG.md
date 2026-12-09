@@ -567,3 +567,8 @@
 ## Scenario detail navigation escape — 2026-12-09
 - [x] Add an explicit return-to-journal action so opening a scenario detail does not trap the user on a screen whose decorative dock has no navigation callbacks.
 - [ ] Verify navigation and screen state restoration in the final UI test.
+
+
+## Background network constraints — 2026-12-09
+- [x] Periodic schedules now recognize Open URL and Browser Manager steps as network-dependent, including when nested inside condition branches, loops, foreach, and confirmation branches.
+- [x] Added unit tests for direct and nested network-dependent steps; tests not executed yet.

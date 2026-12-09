@@ -4,6 +4,27 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ScheduleIntervalPolicyTest {
+
+    @Test
+    fun `network requirement includes browser and URL steps`() {
+        assertEquals(true, stepsRequireNetwork(listOf(ScriptStep.OpenUrl("https://example.com"))))
+        assertEquals(true, stepsRequireNetwork(listOf(ScriptStep.BrowserAction(BrowserOperation.READ_TEXT))))
+        assertEquals(true, stepsRequireNetwork(listOf(ScriptStep.HttpRequest(method = "GET", url = "https://example.com"))))
+        assertEquals(false, stepsRequireNetwork(listOf(ScriptStep.Notification("title", "message"))))
+    }
+
+    @Test
+    fun `network requirement is detected inside nested branches and loops`() {
+        val nested = ScriptStep.Condition(
+            left = ScriptValue.Num(1.0),
+            operator = "==",
+            right = ScriptValue.Num(1.0),
+            onTrue = listOf(ScriptStep.Loop(2, listOf(ScriptStep.OpenUrl("https://example.com")))),
+            onFalse = emptyList()
+        )
+        assertEquals(true, stepsRequireNetwork(listOf(nested)))
+    }
+
     @Test
     fun `interval is clamped to WorkManager minimum`() {
         assertEquals(MIN_SCHEDULE_INTERVAL_MINUTES, normalizeScheduleIntervalMinutes(1L))

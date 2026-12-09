@@ -17,6 +17,18 @@ internal const val MAX_SCHEDULE_INTERVAL_MINUTES = 10_080L // 7 days
 internal fun normalizeScheduleIntervalMinutes(value: Long): Long =
     value.coerceIn(MIN_SCHEDULE_INTERVAL_MINUTES, MAX_SCHEDULE_INTERVAL_MINUTES)
 
+/** Recursively identify steps that need an available network before background execution. */
+internal fun stepsRequireNetwork(steps: List<ScriptStep>): Boolean = steps.any { step ->
+    when (step) {
+        is ScriptStep.HttpRequest, is ScriptStep.OpenUrl, is ScriptStep.BrowserAction -> true
+        is ScriptStep.Condition -> stepsRequireNetwork(step.onTrue) || stepsRequireNetwork(step.onFalse)
+        is ScriptStep.UserConfirmation -> stepsRequireNetwork(step.onConfirm) || stepsRequireNetwork(step.onCancel)
+        is ScriptStep.Loop -> stepsRequireNetwork(step.body)
+        is ScriptStep.Foreach -> stepsRequireNetwork(step.body)
+        else -> false
+    }
+}
+
 /**
  * Управление расписанием фонового выполнения сценариев.
  *
@@ -158,20 +170,9 @@ class ScheduleManager(private val context: Context) {
                 schedulePeriodic(
                     scriptId,
                     normalizeScheduleIntervalMinutes(prefs.getLong("interval_$scriptId", 60L)),
-                    requiresNetwork = scriptRequiresNetwork(script.steps)
+                    requiresNetwork = stepsRequireNetwork(script.steps)
                 )
             }
-        }
-    }
-
-    private fun scriptRequiresNetwork(steps: List<ScriptStep>): Boolean = steps.any { step ->
-        when (step) {
-            is ScriptStep.HttpRequest -> true
-            is ScriptStep.Condition -> scriptRequiresNetwork(step.onTrue) || scriptRequiresNetwork(step.onFalse)
-            is ScriptStep.UserConfirmation -> scriptRequiresNetwork(step.onConfirm) || scriptRequiresNetwork(step.onCancel)
-            is ScriptStep.Loop -> scriptRequiresNetwork(step.body)
-            is ScriptStep.Foreach -> scriptRequiresNetwork(step.body)
-            else -> false
         }
     }
 
