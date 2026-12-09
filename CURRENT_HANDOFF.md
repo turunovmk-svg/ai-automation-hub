@@ -53,3 +53,8 @@
 ## Script engine exception containment — 2026-12-09
 - `ScriptEngine.execute` now converts unexpected exceptions into `FAILED / UNEXPECTED_STEP_ERROR` instead of letting them escape the workflow coroutine. The logged detail is limited to the exception class; raw exception text is not logged. Explicit cancellation/confirmation exceptions remain handled first.
 - No compile/test run; quota blocked CI. No phone testing, merge, or release.
+
+
+## Encrypted workflow checkpoints — 2026-12-09
+- Checkpoint JSON (including execution variables) previously lived in ordinary app-private SharedPreferences. It is now written/read through Keystore-backed `SecurePreferences`, with synchronous persistence preserved for save/clear operations.
+- Existing checkpoints in the old plaintext preference file are not migrated or automatically removed by this source change; legacy pending resumes may be unavailable and a follow-up cleanup/migration should be considered. Build/tests remain unverified; no phone test, merge, or release.

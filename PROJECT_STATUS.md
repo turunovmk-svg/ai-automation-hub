@@ -156,3 +156,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Script engine exception containment — 2026-12-09
 - Added a final exception boundary in `ScriptEngine.execute`: unexpected adapter/host exceptions are converted to a recorded `FAILED` result with a stable error code, and exception text is not copied into logs where it could contain secrets. Cancellation and explicit confirmation paths retain their dedicated handling.
 - Source only; compilation and tests remain unverified; CI skipped due quota.
+
+
+## Encrypted workflow checkpoints — 2026-12-09
+- Audit found execution checkpoints were serialized to ordinary private SharedPreferences, including runtime variables that can contain secret-derived values. `ScriptRunner` now stores checkpoint JSON in Keystore-backed `SecurePreferences`; synchronous commit/remove semantics are preserved for checkpoint transitions. Added sync write/remove methods to the secure preferences wrapper.
+- Migration note: pre-existing plaintext checkpoints under `ai_automation_hub_checkpoints` are no longer read; a pending old checkpoint may need the workflow to restart rather than resume. Old plaintext entries are not automatically deleted in this change and should be considered for a safe cleanup migration.
+- Source-only; no build/tests or phone test. CI remains skipped due quota.

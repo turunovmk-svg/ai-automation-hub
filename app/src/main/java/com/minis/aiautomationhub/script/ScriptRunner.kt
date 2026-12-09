@@ -1,7 +1,7 @@
 package com.minis.aiautomationhub.script
 
 import android.content.Context
-import com.google.gson.Gson
+import com.minis.aiautomationhub.backend.SecurePreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -18,7 +18,9 @@ class ScriptRunner(private val context: Context) {
         private val running = ConcurrentHashMap<String, AtomicBoolean>()
     }
 
-    private val prefs = context.getSharedPreferences("ai_automation_hub_checkpoints", Context.MODE_PRIVATE)
+    // Checkpoints include workflow variables, which may contain secret-derived values.
+    // Store them in the same Keystore-backed encrypted preferences as auth credentials.
+    private val prefs = SecurePreferences.getInstance(context)
     private val gson = ModelGson.gson
 
     /** Проверить, выполняется ли сценарий прямо сейчас. */
@@ -171,7 +173,7 @@ class ScriptRunner(private val context: Context) {
         completed: Set<String>
     ) {
         val checkpoint = ExecutionCheckpoint(scriptId, stepIndex, variables, completed)
-        prefs.edit().putString("cp_$scriptId", gson.toJson(checkpoint)).commit()
+        prefs.putStringSync("cp_$scriptId", gson.toJson(checkpoint))
     }
 
     private fun loadCheckpoint(scriptId: String): ExecutionCheckpoint? {
@@ -184,10 +186,10 @@ class ScriptRunner(private val context: Context) {
     }
 
     fun clearCheckpoint(scriptId: String) {
-        prefs.edit().remove("cp_$scriptId").commit()
+        prefs.removeSync("cp_$scriptId")
     }
 
-    fun hasCheckpoint(scriptId: String): Boolean = prefs.contains("cp_$scriptId")
+    fun hasCheckpoint(scriptId: String): Boolean = prefs.getString("cp_$scriptId", null) != null
 
     private fun formatTimestamp(epochMs: Long): String {
         val format = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)

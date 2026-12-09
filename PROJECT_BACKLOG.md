@@ -85,3 +85,9 @@
 ## Script engine robustness — 2026-12-09
 - [x] Convert unexpected exceptions in `ScriptEngine.execute` into a stable failed execution result; avoid logging raw exception messages that could include secrets.
 - Status: source-only, not build/runtime verified. CI quota remains exhausted.
+
+
+## Secret storage audit — 2026-12-09
+- [x] Move workflow execution checkpoints from plaintext private SharedPreferences into Keystore-backed encrypted preferences; preserve synchronous checkpoint writes/removal.
+- [ ] Decide and implement safe cleanup/migration for legacy plaintext checkpoint entries.
+- Status: source-only, not build/runtime verified; CI quota remains exhausted.

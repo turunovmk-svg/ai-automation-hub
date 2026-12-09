@@ -50,7 +50,13 @@ class SecurePreferences private constructor(context: Context) {
         prefs.edit().putString(key, value).apply()
     }
 
+    /** Synchronous write for execution checkpoints that must persist before continuing. */
+    fun putStringSync(key: String, value: String): Boolean =
+        prefs.edit().putString(key, value).commit()
+
     fun remove(key: String) {
         prefs.edit().remove(key).apply()
     }
+
+    fun removeSync(key: String): Boolean = prefs.edit().remove(key).commit()
 }
