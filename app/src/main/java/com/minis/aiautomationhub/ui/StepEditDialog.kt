@@ -347,9 +347,9 @@ private fun String.toScriptValue(): ScriptValue {
 }
 
 /** Sensitive HTTP headers must reference a secret/variable, never embed credentials in script JSON. */
-private val HEADER_PLACEHOLDER = Regex("""\{\{(?:secret:[^}]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
+internal val HEADER_PLACEHOLDER = Regex("""\{\{(?:secret:[^}]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
 
-private fun isSensitiveHeader(name: String): Boolean {
+internal fun isSensitiveHeader(name: String): Boolean {
     val key = name.trim().lowercase()
     return key in setOf("authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key", "api-key", "apikey") ||
         key.contains("token") || key.contains("secret") || key.contains("password")
