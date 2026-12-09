@@ -65,6 +65,12 @@ class MainActivity : ComponentActivity() {
     private fun handleOAuthIntent(intent: android.content.Intent?) {
         val callback = intent?.data ?: return
         if (callback.scheme != "aiautomationhub" || callback.host != "oauth" || callback.path != "/x") return
+        if (callback.toString().length > 8192) {
+            intent.data = null
+            return
+        }
+        // Consume the deep link immediately so Activity recreation cannot replay the code.
+        intent.data = null
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching { XOAuthManager.completeCallback(this@MainActivity, callback) }

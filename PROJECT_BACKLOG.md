@@ -761,3 +761,8 @@
 ## X OAuth pure-policy regression tests — 2026-12-09
 - Extracted PKCE S256 challenge, constant-time state comparison and Client ID/post bounds into pure helpers. Added an RFC 7636 known-vector test and boundary tests for state and post text.
 - Tests are source-only and unrun.
+
+
+## OAuth callback replay guard — 2026-12-09
+- MainActivity now consumes the X callback URI immediately and rejects oversized callback URIs, preventing Activity recreation from replaying a one-time authorization code.
+- Source-only; deep-link lifecycle test remains pending.
