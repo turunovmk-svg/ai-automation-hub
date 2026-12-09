@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
@@ -76,6 +77,9 @@ fun AccountScreen(
     // Состояние синхронизации
     var isSyncing by remember { mutableStateOf(false) }
     var syncMessage by remember { mutableStateOf<String?>(null) }
+    var conflictRemoteScript by remember { mutableStateOf<ScriptDefinition?>(null) }
+    var conflictLocalScript by remember { mutableStateOf<ScriptDefinition?>(null) }
+    var showConflictDialog by remember { mutableStateOf(false) }
     var showClearHistoryConfirm by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -260,7 +264,16 @@ fun AccountScreen(
                                 syncMessage = if (response.success) {
                                     "Синхронизация завершена"
                                 } else {
-                                    "Ошибка синхронизации: ${response.error ?: response.statusCode}"
+                                    val remote = response.conflictScript
+                                    val local = remote?.let { repository.getScriptById(it.id) }
+                                    if (response.statusCode == 409 && remote != null && local != null) {
+                                        conflictRemoteScript = remote
+                                        conflictLocalScript = local
+                                        showConflictDialog = true
+                                        "Конфликт сценария «${local.name}»: выбери, какую версию оставить"
+                                    } else {
+                                        "Ошибка синхронизации: ${response.error ?: response.statusCode}"
+                                    }
                                 }
                             } catch (e: Exception) {
                                 syncMessage = "Не удалось выполнить синхронизацию. Проверьте сеть и настройки сервера."
@@ -315,6 +328,55 @@ fun AccountScreen(
                 ),
                 onScriptClick = { item ->
                     if (item.id == "05") showClearHistoryConfirm = true
+                }
+            )
+        }
+
+        if (showConflictDialog && conflictRemoteScript != null && conflictLocalScript != null) {
+            val remote = conflictRemoteScript!!
+            val local = conflictLocalScript!!
+            AlertDialog(
+                onDismissRequest = { showConflictDialog = false },
+                containerColor = colors.surface,
+                title = { Text("Конфликт синхронизации", color = colors.onSurface, style = typography.titleLarge) },
+                text = {
+                    Text(
+                        "Сценарий «${local.name}» изменён на двух устройствах. Обе копии существуют: локальная версия ${local.version}, серверная версия ${remote.version}. Выбери одну. Локальный выбор получит новую версию, чтобы безопасно заменить серверную копию.",
+                        color = colors.onSurfaceVariant,
+                        style = typography.bodyMedium
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val resolved = local.copy(version = maxOf(local.version, remote.version) + 1)
+                        val saved = repository.saveScript(resolved, overwrite = true)
+                        syncMessage = if (saved) {
+                            "Локальная версия сохранена как версия ${resolved.version}. Нажми «Синхронизировать» ещё раз."
+                        } else {
+                            "Ошибка: не удалось сохранить локальную версию"
+                        }
+                        showConflictDialog = false
+                        conflictRemoteScript = null
+                        conflictLocalScript = null
+                    }) { Text("ОСТАВИТЬ ЛОКАЛЬНУЮ", color = colors.plot) }
+                },
+                dismissButton = {
+                    Column {
+                        TextButton(onClick = {
+                            val saved = repository.saveScript(remote, overwrite = true)
+                            syncMessage = if (saved) {
+                                "Серверная версия сохранена локально. Повтори синхронизацию."
+                            } else {
+                                "Ошибка: не удалось сохранить серверную версию"
+                            }
+                            showConflictDialog = false
+                            conflictRemoteScript = null
+                            conflictLocalScript = null
+                        }) { Text("ОСТАВИТЬ СЕРВЕРНУЮ", color = colors.onSurface) }
+                        TextButton(onClick = { showConflictDialog = false }) {
+                            Text("ПОЗЖЕ", color = colors.onSurfaceVariant)
+                        }
+                    }
                 }
             )
         }
