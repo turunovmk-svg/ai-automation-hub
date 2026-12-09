@@ -1,0 +1,253 @@
+export interface Env {
+  DB: D1Database;
+  AUTH_SECRET: string;
+}
+
+type UserRow = {
+  id: string;
+  username: string;
+  password_salt: string;
+  password_hash: string;
+};
+
+type Claims = { sub: string; exp: number };
+
+const encoder = new TextEncoder();
+const MAX_BODY_BYTES = 1_000_000;
+const MAX_SCRIPTS = 500;
+const MAX_SCRIPT_BYTES = 200_000;
+const TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
+
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
+
+function base64url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+function decodeBase64url(value: string): Uint8Array {
+  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+  const binary = atob(padded);
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+async function passwordHash(password: string, salt: Uint8Array): Promise<Uint8Array> {
+  const material = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: 210_000, hash: "SHA-256" },
+    material,
+    256,
+  );
+  return new Uint8Array(bits);
+}
+
+async function signToken(userId: string, secret: string): Promise<string> {
+  const header = base64url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
+  const payload = base64url(encoder.encode(JSON.stringify({
+    sub: userId,
+    exp: Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS,
+  } satisfies Claims)));
+  const input = `${header}.${payload}`;
+  const key = await crypto.subtle.importKey(
+    "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(input)));
+  return `${input}.${base64url(signature)}`;
+}
+
+async function verifyToken(token: string, secret: string): Promise<Claims | null> {
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const input = `${parts[0]}.${parts[1]}`;
+    const key = await crypto.subtle.importKey(
+      "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"],
+    );
+    const valid = await crypto.subtle.verify("HMAC", key, decodeBase64url(parts[2]), encoder.encode(input));
+    if (!valid) return null;
+    const claims = JSON.parse(new TextDecoder().decode(decodeBase64url(parts[1]))) as Claims;
+    if (typeof claims.sub !== "string" || !Number.isFinite(claims.exp) || claims.exp <= Date.now() / 1000) return null;
+    return claims;
+  } catch {
+    return null;
+  }
+}
+
+async function readJson(request: Request): Promise<Record<string, unknown> | null> {
+  const length = Number(request.headers.get("content-length") || 0);
+  if (length > MAX_BODY_BYTES) return null;
+  const text = await request.text();
+  if (encoder.encode(text).byteLength > MAX_BODY_BYTES) return null;
+  try {
+    const value = JSON.parse(text);
+    return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+async function authorizedUser(request: Request, env: Env): Promise<string | null> {
+  const header = request.headers.get("authorization") || "";
+  const match = /^Bearer\s+(.+)$/i.exec(header);
+  if (!match) return null;
+  const claims = await verifyToken(match[1], env.AUTH_SECRET);
+  if (!claims) return null;
+  const user = await env.DB.prepare("SELECT id FROM users WHERE id = ?").bind(claims.sub).first<{ id: string }>();
+  return user?.id || null;
+}
+
+function validateScript(value: unknown): { id: string; name: string; version: number; json: string } | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const item = value as Record<string, unknown>;
+  if (typeof item.id !== "string" || item.id.length < 1 || item.id.length > 128) return null;
+  if (typeof item.name !== "string" || !item.name.trim() || item.name.length > 200) return null;
+  if (!Array.isArray(item.steps) || item.steps.length > 10_000) return null;
+  const version = Number.isInteger(item.version) && Number(item.version) > 0 ? Number(item.version) : 1;
+  const serialized = JSON.stringify(item);
+  if (encoder.encode(serialized).byteLength > MAX_SCRIPT_BYTES) return null;
+  return { id: item.id, name: item.name.trim(), version, json: serialized };
+}
+
+async function register(request: Request, env: Env): Promise<Response> {
+  const body = await readJson(request);
+  const username = typeof body?.username === "string" ? body.username.trim() : "";
+  const password = typeof body?.password === "string" ? body.password : "";
+  if (!/^[A-Za-z0-9_.-]{3,64}$/.test(username) || password.length < 12 || password.length > 1024) {
+    return json({ success: false, error: "Use a 3–64 character username and a password of at least 12 characters." }, 400);
+  }
+  const id = crypto.randomUUID();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await passwordHash(password, salt);
+  try {
+    await env.DB.prepare(
+      "INSERT INTO users (id, username, password_salt, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
+    ).bind(id, username, base64url(salt), base64url(hash), new Date().toISOString()).run();
+  } catch {
+    return json({ success: false, error: "Account could not be created; username may already be taken." }, 409);
+  }
+  return json({ success: true, token: await signToken(id, env.AUTH_SECRET), user: { id, username } }, 201);
+}
+
+async function login(request: Request, env: Env): Promise<Response> {
+  const body = await readJson(request);
+  const username = typeof body?.username === "string" ? body.username.trim() : "";
+  const password = typeof body?.password === "string" ? body.password : "";
+  if (!username || !password || username.length > 64 || password.length > 1024) {
+    return json({ success: false, error: "Invalid username or password." }, 400);
+  }
+  const user = await env.DB.prepare(
+    "SELECT id, username, password_salt, password_hash FROM users WHERE username = ? COLLATE NOCASE",
+  ).bind(username).first<UserRow>();
+  if (!user) return json({ success: false, error: "Invalid username or password." }, 401);
+  const expected = decodeBase64url(user.password_hash);
+  const actual = await passwordHash(password, decodeBase64url(user.password_salt));
+  if (!constantTimeEqual(expected, actual)) return json({ success: false, error: "Invalid username or password." }, 401);
+  return json({ success: true, token: await signToken(user.id, env.AUTH_SECRET), user: { id: user.id, username: user.username } });
+}
+
+async function syncScripts(request: Request, env: Env, userId: string): Promise<Response> {
+  const body = await readJson(request);
+  if (!body || !Array.isArray(body.scripts) || body.scripts.length > MAX_SCRIPTS) {
+    return json({ success: false, error: "Invalid sync payload; expected a scripts array of at most 500 items." }, 400);
+  }
+  const statements: D1PreparedStatement[] = [];
+  for (const raw of body.scripts) {
+    const script = validateScript(raw);
+    if (!script) return json({ success: false, error: "Sync contains an invalid or oversized workflow." }, 400);
+    statements.push(env.DB.prepare(
+      `INSERT INTO scripts (user_id, script_id, name, version, script_json, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id, script_id) DO UPDATE SET
+         name = excluded.name, version = excluded.version, script_json = excluded.script_json, updated_at = excluded.updated_at
+       WHERE excluded.version >= scripts.version`,
+    ).bind(userId, script.id, script.name, script.version, script.json, new Date().toISOString()));
+  }
+  if (statements.length) await env.DB.batch(statements);
+  const rows = await env.DB.prepare(
+    "SELECT script_json FROM scripts WHERE user_id = ? ORDER BY updated_at DESC",
+  ).bind(userId).all<{ script_json: string }>();
+  const scripts = (rows.results || []).map((row) => {
+    try { return JSON.parse(row.script_json); } catch { return null; }
+  }).filter(Boolean);
+  return json({ success: true, scripts });
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: {
+        "access-control-allow-origin": "*",
+        "access-control-allow-methods": "GET,POST,OPTIONS",
+        "access-control-allow-headers": "Authorization,Content-Type",
+        "access-control-max-age": "86400",
+      }});
+    }
+    let response: Response;
+    try {
+      if (request.method === "GET" && url.pathname === "/health") {
+        response = json({ success: true, service: "ai-automation-hub-backend", version: 1 });
+      } else if (request.method === "POST" && url.pathname === "/auth/register") {
+        response = await register(request, env);
+      } else if (request.method === "POST" && url.pathname === "/auth/login") {
+        response = await login(request, env);
+      } else if (request.method === "POST" && url.pathname === "/auth/sync") {
+        const userId = await authorizedUser(request, env);
+        response = userId ? await syncScripts(request, env, userId) : json({ success: false, error: "Unauthorized" }, 401);
+      } else if (request.method === "GET" && url.pathname === "/api/v1/scripts") {
+        const userId = await authorizedUser(request, env);
+        if (!userId) response = json({ success: false, error: "Unauthorized" }, 401);
+        else {
+          const rows = await env.DB.prepare(
+            "SELECT script_json FROM scripts WHERE user_id = ? ORDER BY updated_at DESC",
+          ).bind(userId).all<{ script_json: string }>();
+          response = json({ success: true, scripts: (rows.results || []).map((row) => JSON.parse(row.script_json)) });
+        }
+      } else if (request.method === "POST" && url.pathname === "/api/v1/scripts") {
+        const userId = await authorizedUser(request, env);
+        if (!userId) response = json({ success: false, error: "Unauthorized" }, 401);
+        else {
+          const body = await readJson(request);
+          const script = validateScript(body?.script);
+          if (!script) response = json({ success: false, error: "Invalid workflow payload." }, 400);
+          else {
+            await env.DB.prepare(
+              `INSERT INTO scripts (user_id, script_id, name, version, script_json, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(user_id, script_id) DO UPDATE SET
+                 name = excluded.name, version = excluded.version, script_json = excluded.script_json, updated_at = excluded.updated_at
+               WHERE excluded.version >= scripts.version`,
+            ).bind(userId, script.id, script.name, script.version, script.json, new Date().toISOString()).run();
+            response = json({ success: true });
+          }
+        }
+      } else {
+        response = json({ success: false, error: "Not found" }, 404);
+      }
+    } catch {
+      response = json({ success: false, error: "Internal server error" }, 500);
+    }
+    const headers = new Headers(response.headers);
+    headers.set("access-control-allow-origin", "*");
+    headers.set("vary", "Origin");
+    return new Response(response.body, { status: response.status, headers });
+  },
+};
