@@ -4,9 +4,9 @@
 
 - Repo: `turunovmk-svg/ai-automation-hub` (GitLab project ID 89953405)
 - Branch: `work/recover-local-progress`
-- Last verified HEAD/pipeline SHA: `3ac19c52a4ab61667322163d25abf9365896679e`
-- Latest known pipeline: #359, ID `3173643212`, **running** at last check. URL: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/pipelines/3173643212
+- Last verified pipeline SHA: `3ac19c52a4ab61667322163d25abf9365896679e` (pipeline #359 failed Kotlin compilation; branch HEAD must be rechecked after the next commit).
+- Latest pipeline #359, ID `3173643212`, status **failed**. `run_unit_tests` and `build_debug_apk` both report `AppNavigator.kt:581` unresolved `scope` and line 582 invalid `withContext` context. Logs: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/jobs/18790492680
 - Recent fixes: duplicate-run guard; correct active-run reporting; preserve pending confirmation; move account/settings network work off UI thread; improve backend error/token validation. See PROJECT_STATUS.md for commit SHAs.
-- Next: poll #359 and inspect jobs/traces; add regression coverage; continue code audit; implement real Browser Manager only after reviewing existing architecture.
+- Next: fix scope in `ScreenContent` with `rememberCoroutineScope()`, rerun GitLab CI, inspect results; then add regression coverage and continue code audit before implementing Browser Manager.
 - Product is NOT declared ready. Do not test on phone yet. Do not merge/release without explicit user approval.
 - At every session start, verify actual branch/HEAD/CI. At every session end, update PROJECT_STATUS.md with evidence and next action.

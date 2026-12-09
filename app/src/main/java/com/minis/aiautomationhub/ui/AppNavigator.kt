@@ -328,6 +328,7 @@ private fun ScreenContent(
     prefs: SharedPreferences
 ) {
     val colors = hubColors()
+    val scope = rememberCoroutineScope()
 
     if (selectedRoute == HubScreenRoute.History && scenarioIdToView != null) {
         ScenarioDetailScreen(

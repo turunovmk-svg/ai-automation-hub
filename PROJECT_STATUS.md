@@ -18,7 +18,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Current workspace (last verified 2026-12-09)
 - GitLab project: https://gitlab.com/turunovmk-svg/ai-automation-hub (project ID 89953405; private)
 - Working branch: `work/recover-local-progress`
-- Latest verified branch pipeline: **#359**, pipeline ID `3173643212`, commit `3ac19c52a4ab61667322163d25abf9365896679e`, status **running** at last check.
+- Latest verified branch pipeline: **#359**, pipeline ID `3173643212`, commit `3ac19c52a4ab61667322163d25abf9365896679e`, status **failed**. Both `run_unit_tests` and `build_debug_apk` failed at Kotlin compilation: `AppNavigator.kt:581` unresolved `scope`; line 582 `withContext` called outside coroutine. Job traces inspected.
   URL: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/pipelines/3173643212
 - Do not infer success from the earlier pipeline. Poll this pipeline and inspect each job/test report before reporting.
 - Existing repository documents: `PROJECT_AUDIT.md`, `PROJECT_BACKLOG.md`, `MINIS_STORAGE_AUDIT.md`, `REMOTE_BUILD.md`.
@@ -48,6 +48,7 @@ These are change descriptions, not a claim that all fixes pass tests. Latest kno
 - **Changes made (commit + paths + rationale):**
 - **Evidence:** tests, job links, logs; clearly mark unverified items.
 - **Open issues / blockers:**
+- **Latest CI finding (verified):** Pipeline #359 failed in `AppNavigator.kt` because `ScreenContent` referenced `scope` without declaring it in that composable. Fix being applied by creating a `rememberCoroutineScope()` inside `ScreenContent`; then rerun CI and inspect all job traces.
 - **Next concrete action:**
 - **Do not repeat / decisions already made:**
 
