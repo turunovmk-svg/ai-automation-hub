@@ -199,3 +199,8 @@
 ## Nested-step persistence fix — 2026-12-09
 - Fixed a critical persistence bug exposed by the new nested editor: saving a child step now recursively replaces it inside Condition, UserConfirmation, Loop and Foreach containers. Previously the screen only searched top-level steps, so nested edits would appear to save but be discarded.
 - Added JVM tests for nested replacement while preserving sibling branches and unrelated confirmation content. Not executed yet.
+
+
+## Nested step catalog — 2026-12-09
+- Expanded the nested-step picker to expose variable, browser action, condition, loop, foreach, user confirmation, app launch and open-URL types in addition to delay, notification, HTTP and log. Newly added nested steps open the same editor immediately.
+- Source-only; nested dialog recursion and phone-sized layout still need the deferred final compile/emulator pass.

@@ -208,3 +208,9 @@
 - [x] Save nested step edits recursively through all nested container types.
 - [x] Add regression tests ensuring sibling branches and unrelated nested steps are preserved.
 - [ ] Compile/test after implementation pass; tests remain unexecuted.
+
+
+## Nested step catalog — 2026-12-09
+- [x] Expose all major step families in nested branches/bodies.
+- [ ] Verify deeply nested editor interaction, state retention, and phone layout during final test pass.
+- Source-only; unverified.

@@ -346,6 +346,7 @@ private fun NestedStepsEditor(
     val colors = hubColors()
     val typography = hubTypography()
     var selectedStep by remember { mutableStateOf<ScriptStep?>(null) }
+    var showMoreTypes by remember { mutableStateOf(false) }
 
     Column(modifier = androidx.compose.ui.Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp)) {
         Text(title, style = typography.monoMedium, color = colors.plot)
@@ -391,6 +392,53 @@ private fun NestedStepsEditor(
                 selectedStep = next
             }) { Text("+ Журнал") }
         }
+        TextButton(onClick = { showMoreTypes = true }) { Text("+ Другие типы шагов") }
+    }
+
+    if (showMoreTypes) {
+        AlertDialog(
+            onDismissRequest = { showMoreTypes = false },
+            title = { Text("ДОПОЛНИТЕЛЬНЫЕ ВЛОЖЕННЫЕ ШАГИ") },
+            text = {
+                Column {
+                    listOf(
+                        "variable" to "Переменная",
+                        "browser" to "Browser Manager",
+                        "condition" to "Условие",
+                        "loop" to "Цикл",
+                        "foreach" to "Перебор коллекции",
+                        "confirmation" to "Подтверждение пользователя",
+                        "launchApp" to "Запуск приложения",
+                        "openUrl" to "Открыть URL"
+                    ).forEach { (type, label) ->
+                        TextButton(
+                            onClick = {
+                                val next: ScriptStep = when (type) {
+                                    "variable" -> ScriptStep.SetVariable("myVar", ScriptValue.Str("0"))
+                                    "browser" -> ScriptStep.BrowserAction(BrowserOperation.READ_TEXT, storeAs = "pageText")
+                                    "condition" -> ScriptStep.Condition(
+                                        ScriptValue.Str("{{value}}"), "==", ScriptValue.Num(1.0),
+                                        listOf(ScriptStep.Log("TRUE")), listOf(ScriptStep.Log("FALSE"))
+                                    )
+                                    "loop" -> ScriptStep.Loop(1, listOf(ScriptStep.Log("Итерация {{__loop_index}}")))
+                                    "foreach" -> ScriptStep.Foreach("items", "item", listOf(ScriptStep.Log("{{item}}")))
+                                    "confirmation" -> ScriptStep.UserConfirmation(
+                                        "Продолжить?", listOf(ScriptStep.Log("Подтверждено")), listOf(ScriptStep.Log("Отклонено"))
+                                    )
+                                    "launchApp" -> ScriptStep.LaunchApp("com.example.app")
+                                    else -> ScriptStep.OpenUrl("https://example.com")
+                                }
+                                onChange(steps + next)
+                                selectedStep = next
+                                showMoreTypes = false
+                            },
+                            modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+                        ) { Text(label, color = colors.plot) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showMoreTypes = false }) { Text("Закрыть") } }
+        )
     }
 
     selectedStep?.let { nested ->
