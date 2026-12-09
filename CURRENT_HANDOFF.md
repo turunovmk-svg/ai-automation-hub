@@ -519,3 +519,8 @@
 ## Background network constraints — 2026-12-09
 - [x] Periodic schedules now recognize Open URL and Browser Manager steps as network-dependent, including when nested inside condition branches, loops, foreach, and confirmation branches.
 - [x] Added unit tests for direct and nested network-dependent steps; tests not executed yet.
+
+
+## Browser TLS failure handling — 2026-12-09
+- [x] Explicitly cancel WebView navigation on TLS/certificate errors and surface a generic warning; no “continue anyway” bypass is offered for authenticated sessions.
+- [ ] Device/browser runtime test remains pending; DNS socket pinning is still an unresolved release blocker.

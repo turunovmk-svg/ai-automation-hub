@@ -143,6 +143,17 @@ fun BrowserScreen() {
                     )
                 }
 
+                override fun onReceivedSslError(
+                    view: WebView,
+                    handler: android.webkit.SslErrorHandler,
+                    sslError: android.net.http.SslError
+                ) {
+                    // Never offer an override for certificate errors: this browser may
+                    // hold authenticated sessions and run user-approved mutations.
+                    handler.cancel()
+                    error = "TLS-соединение отклонено: сертификат сайта недействителен или не доверен. Продолжение заблокировано."
+                }
+
                 override fun onPageFinished(view: WebView, url: String) {
                     currentUrl = url
                     address = url
