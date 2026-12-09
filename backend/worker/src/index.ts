@@ -793,6 +793,9 @@ async function exchangeTikTokOAuthCode(request: Request, env: Env, userId: strin
       typeof refreshToken !== "string" || !refreshToken) {
     return json({ success: false, error: "TikTok token exchange failed." }, 502);
   }
+  if (!(await bindTikTokRefreshToken(env, userId, refreshToken))) {
+    return json({ success: false, error: "Could not securely bind TikTok to this Hub account. Authorize again." }, 503);
+  }
   return json({
     success: true,
     access_token: accessToken,
@@ -803,6 +806,27 @@ async function exchangeTikTokOAuthCode(request: Request, env: Env, userId: strin
     refresh_expires_in: Number(tokenBody.refresh_expires_in) || 0,
     token_type: typeof tokenBody.token_type === "string" ? tokenBody.token_type : "Bearer",
   });
+}
+
+async function hashTikTokRefreshToken(refreshToken: string): Promise<string> {
+  return base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(refreshToken))));
+}
+
+/** Keep only a one-way token fingerprint server-side to bind refresh to its Hub account. */
+async function bindTikTokRefreshToken(env: Env, userId: string, refreshToken: string): Promise<boolean> {
+  try {
+    const hash = await hashTikTokRefreshToken(refreshToken);
+    await env.DB.prepare(
+      `INSERT INTO tiktok_user_tokens (user_id, refresh_token_hash, updated_at)
+       VALUES (?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET
+         refresh_token_hash = excluded.refresh_token_hash,
+         updated_at = excluded.updated_at`,
+    ).bind(userId, hash, new Date().toISOString()).run();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function claimTikTokOAuth(request: Request, env: Env, userId: string): Promise<Response> {
@@ -833,6 +857,10 @@ async function claimTikTokOAuth(request: Request, env: Env, userId: string): Pro
   if (!consumed) {
     return json({ success: false, error: "TikTok authorization result was already consumed or expired." }, 410);
   }
+  if (typeof payload.refresh_token !== "string" || !payload.refresh_token ||
+      !(await bindTikTokRefreshToken(env, userId, payload.refresh_token))) {
+    return json({ success: false, error: "Could not securely bind TikTok to this Hub account. Authorize again." }, 503);
+  }
   return json({
     success: true,
     access_token: payload.access_token,
@@ -845,7 +873,7 @@ async function claimTikTokOAuth(request: Request, env: Env, userId: string): Pro
   });
 }
 
-async function refreshTikTokOAuth(request: Request, env: Env): Promise<Response> {
+async function refreshTikTokOAuth(request: Request, env: Env, userId: string): Promise<Response> {
   if (!tiktokOAuthConfigurationIsValid(env)) {
     return json({ success: false, error: "TikTok OAuth is not configured on this backend." }, 503);
   }
@@ -853,6 +881,13 @@ async function refreshTikTokOAuth(request: Request, env: Env): Promise<Response>
   const refreshToken = body?.refreshToken;
   if (typeof refreshToken !== "string" || refreshToken.length < 16 || refreshToken.length > 8192) {
     return json({ success: false, error: "Invalid TikTok refresh request." }, 400);
+  }
+  const suppliedHash = await hashTikTokRefreshToken(refreshToken);
+  const binding = await env.DB.prepare(
+    "SELECT refresh_token_hash FROM tiktok_user_tokens WHERE user_id = ?",
+  ).bind(userId).first<{ refresh_token_hash: string }>();
+  if (!binding || !constantTimeEqual(encoder.encode(binding.refresh_token_hash), encoder.encode(suppliedHash))) {
+    return json({ success: false, error: "TikTok refresh token is not bound to this Hub account. Authorize TikTok again." }, 403);
   }
   const form = new URLSearchParams({
     client_key: env.TIKTOK_CLIENT_KEY!,
@@ -876,6 +911,13 @@ async function refreshTikTokOAuth(request: Request, env: Env): Promise<Response>
       typeof data.refresh_token !== "string" || !data.access_token || !data.refresh_token) {
     return json({ success: false, error: "TikTok token refresh failed." }, response.status >= 400 && response.status < 500 ? response.status : 502);
   }
+  const rotatedHash = await hashTikTokRefreshToken(data.refresh_token);
+  const rotated = await env.DB.prepare(
+    "UPDATE tiktok_user_tokens SET refresh_token_hash = ?, updated_at = ? WHERE user_id = ? AND refresh_token_hash = ? RETURNING user_id",
+  ).bind(rotatedHash, new Date().toISOString(), userId, suppliedHash).first<{ user_id: string }>();
+  if (!rotated) {
+    return json({ success: false, error: "TikTok token was refreshed concurrently. Authorize again if refresh keeps failing." }, 409);
+  }
   return json({
     success: true,
     access_token: data.access_token,
@@ -888,13 +930,13 @@ async function refreshTikTokOAuth(request: Request, env: Env): Promise<Response>
   });
 }
 
-const REQUIRED_TABLES = ["users", "scripts", "deleted_scripts", "auth_rate_limits", "user_vaults", "tiktok_oauth_states", "tiktok_oauth_claims"] as const;
+const REQUIRED_TABLES = ["users", "scripts", "deleted_scripts", "auth_rate_limits", "user_vaults", "tiktok_oauth_states", "tiktok_oauth_claims", "tiktok_user_tokens"] as const;
 
 /** Verify all schema migrations have been applied without exposing schema details publicly. */
 async function databaseSchemaIsReady(env: Env): Promise<boolean> {
   try {
     const result = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?, ?, ?, ?, ?, ?)",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?, ?, ?, ?, ?, ?, ?)",
     ).bind(...REQUIRED_TABLES).all<{ name: string }>();
     const names = new Set((result.results || []).map((row) => row.name));
     return REQUIRED_TABLES.every((name) => names.has(name));
@@ -962,7 +1004,7 @@ export default {
           ? json({ success: false, error: "Unauthorized" }, 401)
           : await rateLimitExceeded(request, env, "tiktok-oauth-refresh")
             ? json({ success: false, error: "Too many TikTok refresh attempts." }, 429)
-            : await refreshTikTokOAuth(request, env);
+: await refreshTikTokOAuth(request, env, userId);
       } else if (request.method === "POST" && url.pathname === "/auth/register") {
         response = await rateLimitExceeded(request, env, "register")
           ? json({ success: false, error: "Too many account requests. Try again in 15 minutes." }, 429)
