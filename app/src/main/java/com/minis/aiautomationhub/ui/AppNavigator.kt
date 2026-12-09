@@ -328,6 +328,7 @@ private fun ScreenContent(
     onEditingScriptChange: (ScriptDefinition?) -> Unit,
     onRunScript: (ScriptDefinition) -> Unit,
     onThemeSwitch: () -> Unit,
+    onSettingsRestored: () -> Unit,
     onConfirmDecision: (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
     prefs: SharedPreferences
 ) {

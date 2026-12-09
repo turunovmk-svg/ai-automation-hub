@@ -290,3 +290,8 @@
 - [x] Apply restored theme immediately through the root navigator.
 - [x] Use explicit bundle validation call.
 - [ ] Final build/tests and failure-injection review for partial local restore.
+
+
+## Navigator callback wiring
+- [x] Pass restored-settings callback through TabletLayout, PhoneLayout and ScreenContent.
+- [ ] Verify all Compose call sites at compile time.

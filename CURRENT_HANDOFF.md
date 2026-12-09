@@ -268,3 +268,8 @@
 - Restoring a vault now notifies the root navigator to re-read the restored theme preference immediately, rather than leaving the old theme active until restart.
 - Replaced an object callable reference in bundle creation with an explicit validation call to reduce Kotlin compiler ambiguity.
 - Source-only; UI compile and restore rollback behavior remain unverified.
+
+
+## Navigator callback wiring correction — 2026-12-09
+- Added the restored-settings callback to `ScreenContent`'s own signature; the first propagation pass had added it to phone/tablet wrappers but missed the content function. Static call-site review caught this before any build.
+- No build/tests run.
