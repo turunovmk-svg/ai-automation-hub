@@ -191,3 +191,9 @@
 - [x] Add regression tests for nested unsafe URL, duplicate ID and invalid variable name.
 - [ ] Run JVM tests/compile once a usable runner/quota is available.
 - Source-only; unverified.
+
+
+## HTTP credential-entry hardening — 2026-12-09
+- [x] Block obvious literal credentials in HTTP body and separate query fields from the editor; allow exact placeholders.
+- [x] Add regression tests for body and query credential detection.
+- [ ] Run tests/build; scanner remains heuristic, not a universal secret detector.

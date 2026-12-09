@@ -184,3 +184,9 @@
 - `ScriptGraphValidator` now recursively validates nested condition branches, confirmation branches, loop bodies and foreach bodies. It validates HTTP/Open URL scheme, host and absence of URL user-info, variable identifiers, browser output-variable names, condition operators, loop bounds and nonblank confirmation prompts.
 - Duplicate step IDs are now detected throughout every nested step container (previously nested Loop and UserConfirmation children were omitted).
 - Added JVM regression tests for unsafe nested HTTP URLs, duplicate nested IDs and invalid nested variable names. Tests have not run because CI quota remains blocked.
+
+
+## HTTP credential-entry hardening — 2026-12-09
+- Step editor now applies the credential placeholder policy to sensitive query fields and obvious credential fields in request bodies as well as headers and URL query strings. Literal credentials are rejected; exact secret/variable placeholders are accepted.
+- Added JVM regression cases for body tokens/passwords, safe placeholders and sensitive query field names. The body scanner is intentionally heuristic and is not proof that arbitrary payloads contain no secrets; cloud sync still applies its own guard.
+- Not compiled or test-run due the known CI quota block.

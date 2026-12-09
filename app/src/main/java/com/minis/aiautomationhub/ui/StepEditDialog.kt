@@ -222,9 +222,14 @@ fun StepEditDialog(
                             val allowedMethods = setOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
                             val urlValidation = validateHttpEditorUrl(url)
                             val parsedHeaders = parsePairs(headersText)
+                            val parsedQuery = parsePairs(queryText)
                             val inlineCredential = parsedHeaders.any { (name, value) ->
                                 isSensitiveHeader(name) && !isSafeSensitiveHeaderValue(name, value)
                             }
+                            val inlineQueryCredential = parsedQuery.any { (name, value) ->
+                                isSensitiveHeader(name) && value.isNotBlank() && !isSafeSensitiveHeaderValue(name, value)
+                            }
+                            val inlineBodyCredential = hasInlineSensitiveBodyCredential(body)
                             when {
                                 normalizedMethod !in allowedMethods -> {
                                     validationMessage = "Выберите поддерживаемый HTTP-метод."
@@ -233,7 +238,13 @@ fun StepEditDialog(
                                     validationMessage = urlValidation
                                 }
                                 inlineCredential -> {
-                                    validationMessage = "Не вставляйте ключ или cookie напрямую. Используйте {{secret:NAME}} либо {{var}}."
+                                    validationMessage = "Не вставляйте ключ или cookie в заголовок напрямую. Используйте {{secret:NAME}} либо {{var}}."
+                                }
+                                inlineQueryCredential -> {
+                                    validationMessage = "Не вставляйте токены и пароли в query-параметры напрямую. Используйте {{secret:NAME}} либо {{var}}."
+                                }
+                                inlineBodyCredential -> {
+                                    validationMessage = "Обнаружено поле с возможными учётными данными в теле запроса. Используйте {{secret:NAME}} либо {{var}}."
                                 }
                                 else -> {
                                     validationMessage = null
@@ -243,7 +254,7 @@ fun StepEditDialog(
                                         url = url.trim(),
                                         body = body.ifBlank { null },
                                         headers = parsedHeaders,
-                                        query = parsePairs(queryText),
+                                        query = parsedQuery,
                                         timeoutMs = ((timeout.toIntOrNull() ?: 15).coerceIn(1, 300)) * 1000L,
                                         maxRetries = (retries.toIntOrNull() ?: 0).coerceIn(0, 5),
                                         storeResponseAs = storeAs.ifBlank { null },
@@ -443,6 +454,17 @@ internal fun isSensitiveHeader(name: String): Boolean {
     return key in setOf("authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key", "api-key", "apikey") ||
         key.contains("token") || key.contains("secret") || key.contains("password")
 }
+
+
+private val SENSITIVE_BODY_FIELD = Regex(
+    """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\\s*[:=]\\s*["']?(Bearer\\s+\\{\\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|\\{\\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|[^"'\\s,}&]+)"""
+)
+
+internal fun hasInlineSensitiveBodyCredential(body: String): Boolean =
+    SENSITIVE_BODY_FIELD.findAll(body).any { match ->
+        val value = match.groupValues[1].trim()
+        !(HEADER_PLACEHOLDER.matches(value) || BEARER_PLACEHOLDER.matches(value))
+    }
 
 /** Validate HTTP editor URLs and prevent credentials in URL user-info/query parameters. */
 internal fun validateHttpEditorUrl(rawValue: String): String? {

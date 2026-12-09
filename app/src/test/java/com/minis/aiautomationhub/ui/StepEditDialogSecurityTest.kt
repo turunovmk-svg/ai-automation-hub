@@ -44,4 +44,20 @@ class StepEditDialogSecurityTest {
         assertTrue(isSafeSensitiveHeaderValue("X-API-Key", "{{secret:API_TOKEN}}"))
     }
 
+    @Test
+    fun `literal credential fields in request body are rejected but placeholders are accepted`() {
+        assertTrue(hasInlineSensitiveBodyCredential("""{"access_token":"hardcoded-value"}"""))
+        assertTrue(hasInlineSensitiveBodyCredential("""{"password":"plain-text"}"""))
+        assertFalse(hasInlineSensitiveBodyCredential("""{"access_token":"{{secret:API_TOKEN}}"}"""))
+        assertFalse(hasInlineSensitiveBodyCredential("""{"authorization":"Bearer {{secret:API_TOKEN}}"}"""))
+        assertFalse(hasInlineSensitiveBodyCredential("""{"message":"ordinary content"}"""))
+    }
+
+    @Test
+    fun `query parameter credential names are recognized case insensitively`() {
+        assertTrue(isSensitiveHeader("access_token"))
+        assertTrue(isSensitiveHeader("Client-Secret"))
+        assertFalse(isSensitiveHeader("page"))
+    }
+
 }
