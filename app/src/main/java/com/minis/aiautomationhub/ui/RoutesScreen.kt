@@ -493,6 +493,22 @@ fun RoutesScreen(
                     AddStepButton("БРАУЗЕР") { addStepOfType("browser") }
                     AddStepButton("УСЛОВИЕ") { addStepOfType("condition") }
                 }
+                if (experienceMode == "simple") {
+                    Button(
+                        onClick = { addStepOfType("androidAction") },
+                        modifier = Modifier.fillMaxWidth().height(HubComponent.ghostButtonHeight),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
+                        shape = HubShape.none
+                    ) {
+                        Text("УПРАВЛЯТЬ ДРУГИМ ПРИЛОЖЕНИЕМ →", style = typography.monoMedium)
+                    }
+                    Text(
+                        "Выбери установленное приложение и укажи, какой элемент нажать или заполнить. Перед каждым действием будет подтверждение.",
+                        style = typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                }
                 if (experienceMode == "professional") {
                     Button(
                         onClick = { showMoreStepTypes = true },

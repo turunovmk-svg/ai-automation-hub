@@ -942,3 +942,8 @@
 ## Expired backend session handling — 2026-12-09
 - Any authenticated backend request returning HTTP 401 now clears the stale encrypted session token. The UI can require a fresh login instead of leaving the device in a false authenticated state.
 - Runtime and UI state refresh still require final tests.
+
+
+## Beginner-mode Android automation entry point — 2026-12-09
+- Simple mode now exposes a direct “Управлять другим приложением” action that opens the configured Android accessibility step editor and installed-app picker, with plain-language safety guidance. The professional mode retains the full step catalog.
+- Verify layout and actual AccessibilityService behavior after build authorization.
