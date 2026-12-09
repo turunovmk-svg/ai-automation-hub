@@ -310,6 +310,6 @@
 - No tests/build run; no pipeline triggered.
 
 
-## Browser confirmation formatting follow-up — 2026-12-09
-- Corrected the Kotlin string escaping so the mutating-action confirmation displays actual line breaks in the dialog. This was caught by checking the committed source after the first correction.
-- No build/tests run; pipeline skipped by design.
+## Vault version sequencing — 2026-12-09
+- Worker now requires a new vault to start at version 1 and every update to advance exactly one version. This prevents a client from accidentally or maliciously jumping the counter to a value that would make future updates impossible; same-version identical retries remain idempotent.
+- Source-only; Worker typecheck/integration tests and D1 deployment are still pending.

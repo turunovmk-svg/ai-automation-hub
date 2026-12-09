@@ -322,3 +322,9 @@
 - [x] Bind AES-GCM ciphertext to protocol identifier and vault version.
 - [x] Retain tampered-version regression test.
 - [ ] Before release, version the vault crypto format and define migration if any older encrypted copies exist.
+
+
+## Vault version sequencing
+- [x] Require first vault version 1 and monotonic +1 updates.
+- [x] Preserve idempotent exact retries and reject races.
+- [ ] Test Worker/D1 behavior.

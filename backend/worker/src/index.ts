@@ -415,6 +415,14 @@ async function putEncryptedVault(request: Request, env: Env, userId: string): Pr
     }
     return json({ success: false, error: "Encrypted vault version conflict.", currentVersion: existing.version }, 409);
   }
+  const expectedNextVersion = existing ? existing.version + 1 : 1;
+  if (incomingVersion !== expectedNextVersion) {
+    return json({
+      success: false,
+      error: "Encrypted vault version must advance exactly once.",
+      currentVersion: existing?.version ?? 0,
+    }, 409);
+  }
 
   await env.DB.prepare(
     `INSERT INTO user_vaults (user_id, version, salt, iv, ciphertext, updated_at)
