@@ -979,3 +979,7 @@
 ## X publishing step editor and AI wiring — 2026-12-09
 - Added the X post step to the beginner/professional step menus, Russian editor and summaries, and AI workflow schema. AI-generated posts are rejected if empty/over 280 code points or containing secret placeholders. Every execution still prompts for confirmation.
 - Added JSON, graph-validator and AI-validator regression tests; none run.
+
+
+## X post secret-taint protection — 2026-12-09
+- X publishing now compares resolved and masked text before confirmation/publication, rejecting both direct secret placeholders and secret-derived variables so a workflow cannot exfiltrate credentials in a social post.

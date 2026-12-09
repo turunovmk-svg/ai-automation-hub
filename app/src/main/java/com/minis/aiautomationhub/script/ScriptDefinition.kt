@@ -355,6 +355,10 @@ sealed class ScriptStep {
                 throw ScriptExecutionException("X post text cannot contain secret placeholders")
             }
             val resolvedText = ctx.resolve(text).trim()
+            val maskedText = ctx.resolveMasked(text).trim()
+            if (resolvedText != maskedText) {
+                throw ScriptExecutionException("X post text cannot contain secret or secret-derived values")
+            }
             if (resolvedText.isEmpty() || resolvedText.codePointCount(0, resolvedText.length) > 280) {
                 throw ScriptExecutionException("X post text must contain 1–280 Unicode code points")
             }
