@@ -277,3 +277,10 @@
 - [x] Define an allowlisted vault bundle schema and reject unsafe/unexpected settings on restore.
 - [x] Add codec regression tests.
 - [ ] Integrate UI upload/restore and run tests.
+
+
+## Encrypted vault UI
+- [x] Add manual encrypted upload and restore controls with separate passphrase.
+- [x] Confirm cloud overwrite and local restore; never persist the passphrase.
+- [x] Exclude backend URL/auth token and validate bundle before applying.
+- [ ] Compile/test the UI and crypto/API integration; review atomic restore behavior.

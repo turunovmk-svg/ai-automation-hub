@@ -447,3 +447,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Vault bundle schema — 2026-12-09
 - Added a strict local bundle codec for secrets plus an explicit allowlist of five non-authentication settings. Backend URL, login token and other auth state are excluded. Restore rejects unexpected settings, invalid secret names, unsupported values and oversized bundles.
 - Added JVM tests for bundle round-trip and rejection of invalid fields. Not run.
+
+
+## Encrypted vault UI — 2026-12-09
+- Added manual upload/restore controls on the Secrets screen. The user enters a separate vault passphrase; upload requires confirmation before replacing an existing cloud copy, and restore requires confirmation before replacing local secrets/settings. The passphrase is not persisted and its char array is cleared after use.
+- Bundle includes only secrets and an explicit allowlist of five settings; backend URL and account token are excluded. Upload requires an authenticated account and rejects corrupt local secrets/oversized bundles.
+- Restore validates the decrypted bundle before applying it. Source-only; no compile, crypto tests, network tests, deployment or phone testing has run. Compose and restore atomicity need final audit.

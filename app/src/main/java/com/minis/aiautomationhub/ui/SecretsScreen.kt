@@ -22,6 +22,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,8 +43,51 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.AppSecrets
+import com.minis.aiautomationhub.script.ModelGson
+import com.minis.aiautomationhub.backend.BackendClient
+import com.minis.aiautomationhub.backend.BackendResponse
+import com.minis.aiautomationhub.backend.EncryptedVaultPayload
+import com.minis.aiautomationhub.backend.VaultBundle
+import com.minis.aiautomationhub.backend.VaultBundleCodec
+import com.minis.aiautomationhub.backend.VaultCrypto
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
+
+
+private fun buildVaultBundle(context: Context): VaultBundle? {
+    if (AppSecrets.corruptedNames().isNotEmpty()) return null
+    val secrets = linkedMapOf<String, String>()
+    for (name in AppSecrets.names()) secrets[name] = AppSecrets.get(name) ?: return null
+    val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+    val bundle = VaultBundle(
+        secrets = secrets,
+        settings = mapOf(
+            "theme_mode" to (prefs.getString("theme_mode", "system") ?: "system"),
+            "notifications_enabled" to prefs.getBoolean("notifications_enabled", true).toString(),
+            "language" to (prefs.getString("language", "ru") ?: "ru"),
+            "step_timeout_sec" to prefs.getInt("step_timeout_sec", 15).toString(),
+            "background_enabled" to prefs.getBoolean("background_enabled", false).toString()
+        )
+    )
+    return bundle.takeIf(VaultBundleCodec::isValid)
+}
+
+private fun parseVaultState(response: BackendResponse): Pair<Int, EncryptedVaultPayload?>? {
+    return try {
+        val root = ModelGson.gson.fromJson(response.body, Map::class.java) ?: return null
+        if (root["success"] != true || !root.containsKey("vault")) return null
+        val raw = root["vault"] ?: return 0 to null
+        val map = raw as? Map<*, *> ?: return null
+        val version = (map["version"] as? Number)?.toInt() ?: return null
+        val salt = map["salt"] as? String ?: return null
+        val iv = map["iv"] as? String ?: return null
+        val ciphertext = map["ciphertext"] as? String ?: return null
+        version to EncryptedVaultPayload(version, salt, iv, ciphertext)
+    } catch (_: Exception) { null }
+}
 
 /**
  * Экран «Секреты» — управление {{secret:NAME}} для шагов сценариев.
@@ -51,10 +97,13 @@ import com.minis.aiautomationhub.ui.hubTypography
  */
 @Composable
 fun SecretsScreen(
+    context: Context,
     onBack: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
+    val scope = rememberCoroutineScope()
+    val backend = remember { BackendClient.getInstance(context) }
 
     var namesVersion by remember { mutableStateOf(0) }
     val names = remember(namesVersion) { AppSecrets.names().sorted() }
@@ -63,6 +112,89 @@ fun SecretsScreen(
     var newName by remember { mutableStateOf("") }
     var newValue by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
+    var vaultPassphrase by remember { mutableStateOf("") }
+    var vaultBusy by remember { mutableStateOf(false) }
+    var vaultMessage by remember { mutableStateOf<String?>(null) }
+    var pendingVaultUploadVersion by remember { mutableStateOf<Int?>(null) }
+    var pendingVaultRestore by remember { mutableStateOf<EncryptedVaultPayload?>(null) }
+    var showVaultUploadConfirm by remember { mutableStateOf(false) }
+    var showVaultRestoreConfirm by remember { mutableStateOf(false) }
+
+    suspend fun fetchVaultState(): Pair<Int, EncryptedVaultPayload?>? {
+        val response = withContext(Dispatchers.IO) { backend.fetchEncryptedVault() }
+        if (!response.success) {
+            vaultMessage = "Ошибка: не удалось получить зашифрованную копию. Проверь вход и сервер."
+            return null
+        }
+        val parsed = parseVaultState(response)
+        if (parsed == null) vaultMessage = "Ошибка: сервер вернул некорректные данные зашифрованной копии."
+        return parsed
+    }
+
+    suspend fun uploadVaultForExpectedVersion(expectedVersion: Int) {
+        vaultBusy = true
+        val passphrase = vaultPassphrase.toCharArray()
+        try {
+            if (!backend.isAuthenticated()) { vaultMessage = "Ошибка: сначала войдите в аккаунт."; return }
+            if (passphrase.size < 12) { vaultMessage = "Ошибка: пароль хранилища должен содержать не менее 12 символов."; return }
+            val remoteState = fetchVaultState() ?: return
+            if (remoteState.first != expectedVersion) {
+                vaultMessage = "Ошибка: облачная копия изменилась на другом устройстве. Обновите состояние и повторите."
+                return
+            }
+            if (expectedVersion == Int.MAX_VALUE) { vaultMessage = "Ошибка: исчерпан диапазон версий зашифрованной копии."; return }
+            val bundle = buildVaultBundle(context)
+            if (bundle == null) {
+                vaultMessage = "Ошибка: есть повреждённый секрет или слишком большой набор данных. Исправьте его перед резервным копированием."
+                return
+            }
+            val plaintext = VaultBundleCodec.encode(bundle)
+            val encrypted = withContext(Dispatchers.Default) { VaultCrypto.encrypt(plaintext, passphrase, expectedVersion + 1) }
+            val response = withContext(Dispatchers.IO) { backend.saveEncryptedVault(encrypted) }
+            vaultMessage = if (response.success) {
+                "Зашифрованная копия сохранена. Passphrase не хранится — запомните её для восстановления."
+            } else if (response.statusCode == 409) {
+                "Ошибка: конфликт версии облачной копии. Получите её заново и подтвердите перезапись."
+            } else "Ошибка: не удалось сохранить зашифрованную копию. Проверьте соединение и сервер."
+        } catch (_: Exception) {
+            vaultMessage = "Ошибка: резервную копию не удалось зашифровать или сохранить. Открытые секреты серверу не передаются."
+        } finally {
+            passphrase.fill(Char.MIN_VALUE)
+            vaultPassphrase = ""
+            vaultBusy = false
+        }
+    }
+
+    suspend fun restoreVault(payload: EncryptedVaultPayload) {
+        vaultBusy = true
+        val passphrase = vaultPassphrase.toCharArray()
+        try {
+            if (passphrase.size < 12) { vaultMessage = "Ошибка: введите пароль хранилища длиной не менее 12 символов."; return }
+            val plaintext = withContext(Dispatchers.Default) { VaultCrypto.decrypt(payload, passphrase) }
+            val bundle = VaultBundleCodec.decode(plaintext)
+            withContext(Dispatchers.IO) {
+                AppSecrets.names().filterNot { it in bundle.secrets }.forEach(AppSecrets::delete)
+                bundle.secrets.forEach { (name, value) -> AppSecrets.put(name, value) }
+                val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+                val saved = prefs.edit()
+                    .putString("theme_mode", bundle.settings.getValue("theme_mode"))
+                    .putBoolean("notifications_enabled", bundle.settings.getValue("notifications_enabled").toBoolean())
+                    .putString("language", bundle.settings.getValue("language"))
+                    .putInt("step_timeout_sec", bundle.settings.getValue("step_timeout_sec").toInt())
+                    .putBoolean("background_enabled", bundle.settings.getValue("background_enabled").toBoolean())
+                    .commit()
+                if (!saved) throw IllegalStateException("Settings could not be committed")
+            }
+            namesVersion++
+            vaultMessage = "Зашифрованная копия восстановлена на этом устройстве."
+        } catch (_: Exception) {
+            vaultMessage = "Ошибка: не удалось расшифровать или проверить копию. Проверьте passphrase и целостность данных."
+        } finally {
+            passphrase.fill(Char.MIN_VALUE)
+            vaultPassphrase = ""
+            vaultBusy = false
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         commonStatusBar()
@@ -110,6 +242,66 @@ fun SecretsScreen(
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp)
                 )
+            }
+
+
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .padding(start = HubSpacing.screenPadding, top = 18.dp, end = HubSpacing.screenPadding)
+                    .background(colors.surfaceElevated, RoundedCornerShape(2.dp)).padding(12.dp)
+            ) {
+                Text("ЗАШИФРОВАННАЯ КОПИЯ МЕЖДУ УСТРОЙСТВАМИ", style = typography.monoMedium, color = colors.plot)
+                Text(
+                    "Настройки и секреты шифруются на устройстве. Сервер хранит только шифротекст. Используйте отдельную фразу от 12 символов, не пароль аккаунта. Если забудете фразу, восстановить копию нельзя.",
+                    style = typography.bodySmall, color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
+                )
+                TextField(
+                    value = vaultPassphrase, onValueChange = { vaultPassphrase = it },
+                    label = { Text("Пароль зашифрованной копии") },
+                    visualTransformation = PasswordVisualTransformation(), singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        scope.launch {
+                            vaultBusy = true
+                            val state = try { fetchVaultState() } catch (_: Exception) {
+                                vaultMessage = "Ошибка: сервер зашифрованной копии недоступен."; null
+                            } finally { vaultBusy = false }
+                            if (state != null) {
+                                if (state.second == null) uploadVaultForExpectedVersion(0)
+                                else { pendingVaultUploadVersion = state.first; showVaultUploadConfirm = true }
+                            }
+                        }
+                    },
+                    enabled = !vaultBusy && backend.isAuthenticated(),
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
+                    shape = HubShape.none
+                ) { Text(if (vaultBusy) "ОБРАБОТКА…" else "СОХРАНИТЬ ЗАШИФРОВАННУЮ КОПИЮ") }
+                Button(
+                    onClick = {
+                        scope.launch {
+                            vaultBusy = true
+                            val state = try { fetchVaultState() } catch (_: Exception) {
+                                vaultMessage = "Ошибка: сервер зашифрованной копии недоступен."; null
+                            } finally { vaultBusy = false }
+                            if (state == null) return@launch
+                            if (state.second == null) vaultMessage = "Облачной копии ещё нет. Сначала сохраните её с другого устройства."
+                            else { pendingVaultRestore = state.second; showVaultRestoreConfirm = true }
+                        }
+                    },
+                    enabled = !vaultBusy && backend.isAuthenticated(),
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.surface, contentColor = colors.onSurface),
+                    shape = HubShape.none
+                ) { Text("ВОССТАНОВИТЬ НА ЭТОМ УСТРОЙСТВЕ") }
+                vaultMessage?.let { msg ->
+                    Text(msg, style = typography.monoSmall,
+                        color = if (msg.startsWith("Ошибка")) colors.error else colors.plot,
+                        modifier = Modifier.padding(top = 8.dp))
+                }
             }
 
             // Форма добавления
@@ -257,4 +449,33 @@ fun SecretsScreen(
             )
         )
     }
+
+    if (showVaultUploadConfirm) {
+        AlertDialog(
+            onDismissRequest = { showVaultUploadConfirm = false },
+            title = { Text("Заменить облачную копию?") },
+            text = { Text("Зашифрованная копия будет заменена снимком настроек и секретов этого устройства. Убедитесь, что passphrase сохранена в памяти.") },
+            confirmButton = { TextButton(onClick = {
+                val expected = pendingVaultUploadVersion
+                showVaultUploadConfirm = false
+                if (expected != null) scope.launch { uploadVaultForExpectedVersion(expected) }
+            }) { Text("ЗАМЕНИТЬ") } },
+            dismissButton = { TextButton(onClick = { showVaultUploadConfirm = false }) { Text("Отмена") } }
+        )
+    }
+    if (showVaultRestoreConfirm && pendingVaultRestore != null) {
+        AlertDialog(
+            onDismissRequest = { showVaultRestoreConfirm = false },
+            title = { Text("Перезаписать локальные данные?") },
+            text = { Text("Секреты и выбранные настройки на этом устройстве будут заменены содержимым облачной копии.") },
+            confirmButton = { TextButton(onClick = {
+                val payload = pendingVaultRestore
+                showVaultRestoreConfirm = false
+                pendingVaultRestore = null
+                if (payload != null) scope.launch { restoreVault(payload) }
+            }) { Text("ВОССТАНОВИТЬ") } },
+            dismissButton = { TextButton(onClick = { showVaultRestoreConfirm = false }) { Text("Отмена") } }
+        )
+    }
+
 }

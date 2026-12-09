@@ -602,7 +602,7 @@ private fun ScreenContent(
                     animationSpec = tween(200)
                 )
             ) {
-                SecretsScreen(onBack = { onRouteChange(HubScreenRoute.Settings) })
+                SecretsScreen(context = context, onBack = { onRouteChange(HubScreenRoute.Settings) })
             }
         }
         HubScreenRoute.Schedules -> {

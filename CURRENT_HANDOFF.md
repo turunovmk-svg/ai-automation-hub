@@ -258,3 +258,7 @@
 ## Vault bundle schema — 2026-12-09
 - Added a strict local bundle codec for secrets plus an explicit allowlist of five non-authentication settings. Backend URL, login token and other auth state are excluded. Restore rejects unexpected settings, invalid secret names, unsupported values and oversized bundles.
 - Added JVM tests for bundle round-trip and rejection of invalid fields. Not run.
+
+
+## Encrypted vault UI — 2026-12-09
+- SecretsScreen now offers manual client-encrypted upload/restore, explicit overwrite confirmations, separate passphrase entry, allowlisted settings, and no passphrase persistence. All code is source-only and unverified.
