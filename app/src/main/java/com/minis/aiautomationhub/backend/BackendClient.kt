@@ -100,12 +100,13 @@ class BackendClient private constructor(private val context: Context) {
 
         return try {
             val statusCode = connection.responseCode
-            val responseBody = connection.inputStream.use { it.bufferedReader().readText() }
+            val stream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
+            val responseBody = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }
             BackendResponse(
                 success = statusCode in 200..299,
                 statusCode = statusCode,
                 body = responseBody,
-                error = if (statusCode in 200..299) null else responseBody
+                error = if (statusCode in 200..299) null else responseBody ?: "HTTP $statusCode"
             )
         } catch (e: Exception) {
             BackendResponse(
@@ -123,14 +124,24 @@ class BackendClient private constructor(private val context: Context) {
     fun login(username: String, password: String): BackendResponse {
         val payload = gson.toJson(mapOf("username" to username, "password" to password))
         val response = request("POST", "/auth/login", body = payload, requireAuth = false)
-        if (response.success) {
-            // Ожидаем JSON: { "token": "..." }
+        if (!response.success) return response
+
+        // Успешный HTTP-код без токена не означает успешную авторизацию.
+        val token = try {
             val data = gson.fromJson(response.body, Map::class.java)
-            val token = data?.get("token") as? String
-            if (token != null) {
-                setAuthToken(token)
-            }
+            (data?.get("token") as? String)?.takeIf { it.isNotBlank() }
+        } catch (_: Exception) {
+            null
         }
+        if (token == null) {
+            return BackendResponse(
+                success = false,
+                statusCode = response.statusCode,
+                body = response.body,
+                error = "Ответ сервера не содержит действительный токен авторизации"
+            )
+        }
+        setAuthToken(token)
         return response
     }
 
