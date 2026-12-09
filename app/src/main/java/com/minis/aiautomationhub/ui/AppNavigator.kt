@@ -209,6 +209,7 @@ fun AppNavigator(activity: ComponentActivity) {
             TabletLayout(
                 context = context,
                 selectedRoute = selectedRoute,
+                onRunScript = runScript,
                 scenarioIdToView = scenarioIdToView,
                 currentEditingScript = currentEditingScript,
                 onRouteChange = { selectedRoute = it },
@@ -223,6 +224,7 @@ fun AppNavigator(activity: ComponentActivity) {
             PhoneLayout(
                 context = context,
                 selectedRoute = selectedRoute,
+                onRunScript = runScript,
                 scenarioIdToView = scenarioIdToView,
                 currentEditingScript = currentEditingScript,
                 onRouteChange = { selectedRoute = it },
