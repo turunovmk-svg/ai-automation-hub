@@ -187,10 +187,6 @@ fun BrowserScreen() {
             proxyStatus = "Защищённый браузер недоступен: прокси/закрепление IP не поддерживается. Навигация заблокирована."
         }
     }
-    DisposableEffect(pinnedProxy) {
-        onDispose { pinnedProxy.close() }
-    }
-
     DisposableEffect(browser) {
         BrowserAutomationCoordinator.register(
             ownerToken = browser,
@@ -234,6 +230,9 @@ fun BrowserScreen() {
             browser.stopLoading()
             browser.webViewClient = WebViewClient()
             browser.destroy()
+            // Stop/clear the process-wide WebView proxy only after this WebView
+            // has stopped and been destroyed, avoiding a teardown-time direct path.
+            pinnedProxy.close()
         }
     }
 

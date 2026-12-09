@@ -704,3 +704,8 @@
 ## Scrollability audit for long screens — 2026-12-09
 - Enabled sheet-level scrolling for long non-LazyColumn screens (confirmations, integrations, schedules, secrets, settings, scenario detail) after reserving the shared bottom-dock height. Screens that already use bounded LazyColumn retain their own list scrolling.
 - Source-only; verify nested scrolling and bottom-dock placement across every route in the final UI pass.
+
+
+## Browser proxy teardown ordering — 2026-12-09
+- Consolidated proxy cleanup with BrowserScreen teardown so WebView loading is stopped and the WebView is destroyed before the process-wide proxy override is cleared. Cancellation during pending installation still uses the proxy's cancellation cleanup.
+- Source-only; lifecycle must be verified with navigation/disposal runtime tests.
