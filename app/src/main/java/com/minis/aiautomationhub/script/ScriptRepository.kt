@@ -69,12 +69,44 @@ class ScriptRepository private constructor(context: Context) {
         return prefs.getString("script_$id", null)?.let { parseScriptSafe(it) }
     }
 
-    /** Удалить сценарий по id. */
+    /** Удалить сценарий по id и сохранить tombstone для последующей синхронизации. */
+    @Synchronized
     fun deleteScript(id: String): Boolean {
-        return prefs.edit().remove("script_$id").commit()
+        val existing = getScriptById(id)
+        val tombstone = mapOf(
+            "id" to id,
+            "version" to (existing?.version ?: 1),
+            "deletedAt" to System.currentTimeMillis()
+        )
+        val editor = prefs.edit().remove("script_$id")
+            .putString("deleted_script_$id", gson.toJson(tombstone))
+        return editor.commit()
     }
 
-    /** Удалить scénario по объекту. */
+    /** Удалить сценарий без создания нового tombstone (применение удаления с сервера). */
+    @Synchronized
+    fun applyRemoteDeletion(id: String, version: Int): Boolean {
+        val local = getScriptById(id)
+        if (local != null && local.version > version) return false
+        return prefs.edit().remove("script_$id").remove("deleted_script_$id").commit()
+    }
+
+    /** Список локальных tombstones, передаваемых при sync. */
+    fun getDeletionTombstones(): List<Map<String, Any>> =
+        prefs.all.keys.filter { it.startsWith("deleted_script_") }.mapNotNull { key ->
+            prefs.getString(key, null)?.let { raw ->
+                try {
+                    @Suppress("UNCHECKED_CAST")
+                    gson.fromJson(raw, Map::class.java) as? Map<String, Any>
+                } catch (_: Exception) { null }
+            }
+        }
+
+    /** Удалить локальный tombstone, когда сервер подтвердил восстановление более новой версии. */
+    fun clearDeletionTombstone(id: String): Boolean =
+        prefs.edit().remove("deleted_script_$id").commit()
+
+    /** Удалить сценарий по объекту. */
     fun deleteScript(script: ScriptDefinition): Boolean = deleteScript(script.id)
 
     /** Все execution records (история запусков). */
