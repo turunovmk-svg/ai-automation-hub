@@ -122,6 +122,14 @@ class ScriptDefinitionSerializationTest {
     }
 
     @Test
+    fun `malformed nested step entries reject the entire scenario instead of being silently dropped`() {
+        val malformedEntry = """{"id":"bad-nested-1","name":"Broken","steps":[{"type":"condition","onTrue":[null],"onFalse":[]}]}"""
+        val malformedBranch = """{"id":"bad-nested-2","name":"Broken","steps":[{"type":"condition","onTrue":{"not":"a list"},"onFalse":[]}]}"""
+        assertNull(ScriptDefinition.fromJsonSafe(gson, malformedEntry))
+        assertNull(ScriptDefinition.fromJsonSafe(gson, malformedBranch))
+    }
+
+    @Test
     fun `condition steps survive round trip`() {
         val condition = ScriptStep.Condition(
             left = ScriptValue.Str("{{score}}"),

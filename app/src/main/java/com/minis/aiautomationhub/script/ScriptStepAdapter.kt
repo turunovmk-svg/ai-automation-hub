@@ -214,12 +214,18 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
     }
 
     private fun parseSteps(raw: Any?): List<ScriptStep> {
-        val list = raw as? List<*> ?: return emptyList()
-        return list.mapNotNull { item ->
-            val map = item as? Map<*, *> ?: return@mapNotNull null
+        if (raw == null) return emptyList()
+        val list = raw as? List<*> ?: throw com.google.gson.JsonParseException(
+            "Invalid nested workflow step list"
+        )
+        return list.map { item ->
+            val map = item as? Map<*, *> ?: throw com.google.gson.JsonParseException(
+                "Workflow step must be a JSON object"
+            )
             val copy = map.mapKeys { it.key.toString() }.toMutableMap()
             if (!copy.containsKey("id")) copy["id"] = java.util.UUID.randomUUID().toString()
             gson.getAdapter(ScriptStep::class.java).fromJson(gson.toJsonTree(copy).toString())
+                ?: throw com.google.gson.JsonParseException("Workflow step could not be decoded")
         }
     }
 
