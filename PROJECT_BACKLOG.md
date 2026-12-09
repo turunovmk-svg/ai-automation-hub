@@ -328,3 +328,8 @@
 - [x] Require first vault version 1 and monotonic +1 updates.
 - [x] Preserve idempotent exact retries and reject races.
 - [ ] Test Worker/D1 behavior.
+
+
+## Vault version range
+- [x] Keep server/client vault version ranges consistent and reject overflow.
+- [ ] Test version boundary and concurrent update behavior.

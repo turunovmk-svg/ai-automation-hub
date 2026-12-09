@@ -97,7 +97,9 @@ private fun parseVaultState(response: BackendResponse): Pair<Int, EncryptedVault
         if (root["success"] != true || !root.containsKey("vault")) return null
         val raw = root["vault"] ?: return 0 to null
         val map = raw as? Map<*, *> ?: return null
-        val version = (map["version"] as? Number)?.toInt() ?: return null
+        val versionLong = (map["version"] as? Number)?.toLong() ?: return null
+        if (versionLong !in 1L..Int.MAX_VALUE.toLong()) return null
+        val version = versionLong.toInt()
         val salt = map["salt"] as? String ?: return null
         val iv = map["iv"] as? String ?: return null
         val ciphertext = map["ciphertext"] as? String ?: return null

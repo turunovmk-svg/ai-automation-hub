@@ -392,7 +392,7 @@ async function putEncryptedVault(request: Request, env: Env, userId: string): Pr
   const salt = body?.salt;
   const iv = body?.iv;
   const ciphertext = body?.ciphertext;
-  if (!Number.isSafeInteger(version) || Number(version) < 1 ||
+  if (!Number.isSafeInteger(version) || Number(version) < 1 || Number(version) > 2_147_483_647 ||
       typeof salt !== "string" || typeof iv !== "string" || typeof ciphertext !== "string") {
     return json({ success: false, error: "Invalid encrypted vault payload." }, 400);
   }

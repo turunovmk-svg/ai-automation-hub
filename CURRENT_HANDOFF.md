@@ -313,3 +313,7 @@
 ## Vault version sequencing — 2026-12-09
 - Worker now requires a new vault to start at version 1 and every update to advance exactly one version. This prevents a client from accidentally or maliciously jumping the counter to a value that would make future updates impossible; same-version identical retries remain idempotent.
 - Source-only; Worker typecheck/integration tests and D1 deployment are still pending.
+
+
+## Vault version range guard — 2026-12-09
+- Capped Worker vault versions to the Android `Int` range and made the client reject out-of-range version metadata instead of silently wrapping it during parsing.
