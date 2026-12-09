@@ -59,7 +59,7 @@ fun SchedulesScreen() {
     fun needsNetwork(script: ScriptDefinition): Boolean {
         fun stepsNeed(steps: List<ScriptStep>): Boolean = steps.any { step ->
             when (step) {
-                is ScriptStep.HttpRequest -> true
+                is ScriptStep.HttpRequest, is ScriptStep.OpenUrl, is ScriptStep.BrowserAction -> true
                 is ScriptStep.Condition -> stepsNeed(step.onTrue) || stepsNeed(step.onFalse)
                 is ScriptStep.UserConfirmation -> stepsNeed(step.onConfirm) || stepsNeed(step.onCancel)
                 is ScriptStep.Loop -> stepsNeed(step.body)

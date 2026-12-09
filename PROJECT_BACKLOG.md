@@ -908,3 +908,8 @@
 
 ## Step summary exhaustive branch — 2026-12-09
 - Added AndroidAppAction to AiScreen's sealed-step summary mapping. Static source audit found this branch was missed while wiring the new step type; compile is still intentionally deferred until the integrated pass is complete.
+
+
+## Schedule UI network requirement parity — 2026-12-09
+- Aligned the Schedules screen's network-dependency summary with ScheduleManager: browser and URL-opening steps are network-dependent, including nested branches/loops; local Android accessibility steps remain offline-capable.
+- Compile and UI behavior not yet verified.
