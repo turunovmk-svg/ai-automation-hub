@@ -673,10 +673,10 @@ async function completeTikTokOAuthCallback(request: Request, env: Env): Promise<
   if (!/^[A-Za-z0-9_-]{32,128}$/.test(state)) return tiktokAppRedirect({ error: "invalid_state" });
   // Atomically consume the callback state before exchanging the one-time provider code.
   // SELECT followed by DELETE would let concurrent callback requests race the exchange.
-  const now = Math.floor(Date.now() / 1000);
+  const callbackNow = Math.floor(Date.now() / 1000);
   const row = await env.DB.prepare(
     "DELETE FROM tiktok_oauth_states WHERE state = ? AND expires_at > ? RETURNING user_id, verifier_iv, verifier_ciphertext, expires_at",
-  ).bind(state, now).first<{ user_id: string; verifier_iv: string; verifier_ciphertext: string; expires_at: number }>();
+  ).bind(state, callbackNow).first<{ user_id: string; verifier_iv: string; verifier_ciphertext: string; expires_at: number }>();
   if (!row) {
     return tiktokAppRedirect({ error: "expired", state });
   }
