@@ -46,7 +46,7 @@ import com.minis.aiautomationhub.script.ScriptValue
  * Редактор свойств шага — фактический диалог поверх реальных моделей.
  *
  * Поддержанные типы: SetVariable, Condition, HttpRequest, BrowserAction,
- * AndroidAppAction, Notification, Delay, UserConfirmation, LaunchApp, OpenUrl,
+ * AndroidAppAction, XPublishText, Notification, Delay, UserConfirmation, LaunchApp, OpenUrl,
  * Log, Loop, Foreach.
  * Вложенные шаги ветвей и циклов можно добавлять, редактировать и удалять прямо из диалога.
  *
