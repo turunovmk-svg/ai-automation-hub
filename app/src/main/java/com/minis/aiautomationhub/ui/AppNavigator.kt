@@ -574,7 +574,7 @@ private fun ScreenContent(
                     onNotificationsToggle = { enabled -> setNotificationsEnabled(context, enabled) },
                     onLanguageChange = { cycleLanguage(context) },
                     onTimeoutChange = { cycleTimeout(context) },
-                    onBackgroundEnable = { toggleBackground(context) },
+                    onBackgroundEnable = { enabled -> setBackgroundEnabled(context, enabled) },
                     onSyncToggle = { enabled ->
                         if (enabled) {
                             val repository = ScriptRepository.getInstance(context)
@@ -747,11 +747,10 @@ private fun cycleTimeout(context: Context) {
     prefs.edit().putInt("step_timeout_sec", next).apply()
 }
 
-/** Включение / отключение фонового режима. */
-private fun toggleBackground(context: Context) {
+/** Сохранить точное состояние фонового режима, не инвертировать устаревшее значение. */
+private fun setBackgroundEnabled(context: Context, enabled: Boolean) {
     val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
-    val current = prefs.getBoolean("background_enabled", false)
-    prefs.edit().putBoolean("background_enabled", !current).apply()
+    prefs.edit().putBoolean("background_enabled", enabled).apply()
 }
 
 /** Заглушка экрана (для неиспользуемых маршрутов). */

@@ -78,3 +78,5 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 - Local script saves no longer spawn untracked network threads or upload incomplete metadata in the background. Sync is explicitly user-triggered and transfers full script definitions.
 - Integrations now has an HTTPS-only backend URL field with validation and clear messaging that a compatible deployed backend is required; this app does not magically provision its own cloud server.
+
+- Settings now writes the requested background-execution toggle value instead of blindly inverting a stored preference. Account status is no longer hardcoded; successful login updates UI state, sync is disabled while logged out, and an explicit logout clears the stored backend token without deleting local workflows.

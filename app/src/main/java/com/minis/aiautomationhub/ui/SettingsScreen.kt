@@ -50,7 +50,7 @@ fun SettingsScreen(
     onNotificationsToggle: (Boolean) -> Unit = {},
     onLanguageChange: () -> Unit = {},
     onTimeoutChange: () -> Unit = {},
-    onBackgroundEnable: () -> Unit = {},
+    onBackgroundEnable: (Boolean) -> Unit = {},
     onSyncToggle: (Boolean) -> Unit = {},
     onClearCache: () -> Unit = {},
     onAccountClick: () -> Unit = {},
@@ -158,7 +158,7 @@ fun SettingsScreen(
                 value = backgroundEnabled,
                 onChange = { enabled ->
                     backgroundEnabled = enabled
-                    onBackgroundEnable()
+                    onBackgroundEnable(enabled)
                 }
             )
 

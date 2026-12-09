@@ -62,6 +62,7 @@ fun AccountScreen(
     val scope = rememberCoroutineScope()
 
     val scripts by remember { mutableStateOf(repository.getScripts()) }
+    var isAuthenticated by remember { mutableStateOf(repository.isBackendAuthenticated()) }
 
     // Состояние входа
     var loginUsername by remember { mutableStateOf("") }
@@ -91,8 +92,8 @@ fun AccountScreen(
                 title = "Сессия",
                 linkLabel = "",
                 scripts = listOf(
-                    scriptRow("01", "Пользователь", "не авторизован · локальный режим", IndexStatus.Warn, commonIcons.theme, active = false),
-                    scriptRow("02", "Синхронизация", if (repository.isBackendAuthenticated()) "облако · подключено" else "облако · отключена", if (repository.isBackendAuthenticated()) IndexStatus.Ok else IndexStatus.Error, commonIcons.sync, active = false),
+                    scriptRow("01", "Пользователь", if (isAuthenticated) "авторизован" else "не авторизован · локальный режим", if (isAuthenticated) IndexStatus.Ok else IndexStatus.Warn, commonIcons.theme, active = false),
+                    scriptRow("02", "Синхронизация", if (isAuthenticated) "аккаунт подключён" else "нужен вход", if (isAuthenticated) IndexStatus.Ok else IndexStatus.Warn, commonIcons.sync, active = false),
                     scriptRow("03", "Backend API", "не настроен · локально", IndexStatus.Ok, commonIcons.routeApi, active = true),
                 ),
                 onScriptClick = {}
@@ -153,6 +154,7 @@ fun AccountScreen(
                                         repository.loginToBackend(loginUsername.trim(), loginPassword)
                                     }
                                     if (response.success) {
+                                        isAuthenticated = true
                                         loginMessage = "Вход выполнен успешно"
                                         onLogin()
                                     } else {
@@ -239,7 +241,7 @@ fun AccountScreen(
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(HubComponent.ghostButtonHeight),
-                    enabled = isSyncing.not(),
+                    enabled = isSyncing.not() && isAuthenticated,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color.Transparent
                     ),
@@ -253,6 +255,24 @@ fun AccountScreen(
                             Text(text = "СИНХРОНИЗИРОВАТЬ С БЭКЕНДОМ →", style = typography.monoMedium, color = colors.onSurface)
                         }
                     }
+                }
+            }
+
+            if (isAuthenticated) {
+                Button(
+                    onClick = {
+                        repository.logoutFromBackend()
+                        isAuthenticated = false
+                        syncMessage = "Сессия завершена. Локальные сценарии сохранены."
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(
+                        start = HubSpacing.screenPadding, top = 12.dp,
+                        end = HubSpacing.screenPadding, bottom = 8.dp
+                    ),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                    shape = HubShape.none
+                ) {
+                    Text("ВЫЙТИ ИЗ АККАУНТА", style = typography.monoMedium, color = colors.error)
                 }
             }
 
