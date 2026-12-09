@@ -848,3 +848,9 @@
 - Replaced direct browser launching with the official OpenSDK AuthApi/AuthRequest flow and wired native authorization results through MainActivity. Chrome Custom Tabs fallback continues to use the Worker callback/claim path.
 - Added the Bytedance Maven repository to project dependency resolution (not only buildscript repositories).
 - Source-only; SDK resolution, package signature registration, TikTok app-to-app callback, ChromeTab fallback and OAuth exchange are all pending build/runtime verification.
+
+
+## Android Accessibility executor foundation — 2026-12-09
+- Added a user-enabled AccessibilityService and a new AndroidAppAction step model with package-bound actions (click text/view ID, set/read text, wait for text, scroll, Back), output variables, bounded timeouts and foreground confirmation by default. Password fields are blocked unless explicitly enabled in the step.
+- The service rejects actions when the selected package is not the active foreground package and never interprets screen content as commands. Step serialization/editor/validation integration is still in progress; this is not yet a usable end-to-end workflow feature.
+- Source-only; service lifecycle and device tests remain pending.

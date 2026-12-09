@@ -2,6 +2,7 @@ package com.minis.aiautomationhub.script
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import com.minis.aiautomationhub.android.AutomationAccessibilityService
 
 /**
  * Модель сценария автоматизации AI Automation Hub.
@@ -91,6 +92,23 @@ sealed class ScriptValue {
  * Каждый шаг реализует [executeTool] — контракт единого результата
  * выполнения инструмента (Microsoft Tool Use pattern).
  */
+enum class AndroidActionOperation(val wireName: String) {
+    CLICK_TEXT("click-text"),
+    CLICK_VIEW_ID("click-view-id"),
+    SET_TEXT_BY_VIEW_ID("set-text-by-view-id"),
+    READ_TEXT_BY_VIEW_ID("read-text-by-view-id"),
+    WAIT_FOR_TEXT("wait-for-text"),
+    SCROLL_FORWARD("scroll-forward"),
+    SCROLL_BACKWARD("scroll-backward"),
+    PRESS_BACK("press-back");
+
+    companion object {
+        fun fromWireName(value: String): AndroidActionOperation =
+            values().firstOrNull { it.wireName == value }
+                ?: throw IllegalArgumentException("Unknown Android action operation")
+    }
+}
+
 sealed class ScriptStep {
 
     /** Уникальный идентификатор шага для связей в графе редактора. */
@@ -320,6 +338,79 @@ sealed class ScriptStep {
                 // Do not echo the fully resolved package name: templates may contain secrets.
                 output = "App launched",
                 metadata = ToolResult.fromHost(result).metadata + mapOf("packageName" to ctx.resolveMasked(packageName))
+            )
+        }
+    }
+
+    /**
+     * Explicit user-configured accessibility action in one named Android package.
+     * Sensitive operations require foreground confirmation by default.
+     */
+    data class AndroidAppAction(
+        val operation: AndroidActionOperation,
+        val targetPackage: String,
+        val selector: String = "",
+        val value: String = "",
+        val storeAs: String? = null,
+        val timeoutMs: Long = 5_000,
+        val requireConfirmation: Boolean = true,
+        val allowPasswordField: Boolean = false,
+        override val id: String = java.util.UUID.randomUUID().toString()
+    ) : ScriptStep() {
+        override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            val packageName = ctx.resolve(targetPackage).trim()
+            val resolvedSelector = ctx.resolve(selector)
+            val resolvedValue = ctx.resolve(value)
+            if (!packageName.matches(Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"))) {
+                throw ScriptExecutionException("Android action requires a valid target package name")
+            }
+            if (selector.length > 256 || value.length > 16_384 ||
+                timeoutMs !in 250L..30_000L ||
+                (operation in setOf(
+                    AndroidActionOperation.CLICK_TEXT,
+                    AndroidActionOperation.CLICK_VIEW_ID,
+                    AndroidActionOperation.SET_TEXT_BY_VIEW_ID,
+                    AndroidActionOperation.READ_TEXT_BY_VIEW_ID,
+                    AndroidActionOperation.WAIT_FOR_TEXT
+                ) && resolvedSelector.isBlank())
+            ) {
+                throw ScriptExecutionException("Android action parameters are invalid")
+            }
+            if (operation == AndroidActionOperation.SET_TEXT_BY_VIEW_ID && resolvedValue.length > 8_000) {
+                throw ScriptExecutionException("Android text input is too long")
+            }
+            if (requireConfirmation) {
+                val prompt = "Разрешить действие «${operation.wireName}» в приложении $packageName? Значение ввода не показывается."
+                val handler = ctx.confirmationHandler ?: run {
+                    ctx.saveCheckpoint()
+                    throw ConfirmationRequiredException(prompt, id)
+                }
+                if (!handler(prompt)) throw CancellationException("Android action rejected by user")
+            }
+            ctx.log("Android action ${operation.wireName} · $packageName · selector=${ctx.resolveMasked(selector).take(100)}")
+            val result = AutomationAccessibilityService.execute(
+                targetPackage = packageName,
+                operation = operation,
+                selector = resolvedSelector,
+                value = resolvedValue,
+                timeoutMs = timeoutMs.coerceIn(250L, 30_000L),
+                allowPasswordField = allowPasswordField
+            )
+            if (!result.success) throw ScriptExecutionException(result.safeMessage)
+            if (storeAs?.isNotBlank() == true) {
+                if (!Regex("^[A-Za-z_][A-Za-z0-9_]{0,127}$").matches(storeAs)) {
+                    throw ScriptExecutionException("Android action output variable name is invalid")
+                }
+                ctx.variables[storeAs] = ScriptValue.Str(result.output.take(5_000))
+                ctx.markSecretDerived(storeAs)
+            }
+            return ToolResult.success(
+                output = "Android action completed",
+                metadata = mapOf(
+                    "operation" to operation.wireName,
+                    "targetPackage" to packageName,
+                    "storedOutputAs" to (storeAs ?: "")
+                )
             )
         }
     }

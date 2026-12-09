@@ -40,6 +40,20 @@
             </intent-filter>
         </activity>
 
+        <service
+            android:name=".android.AutomationAccessibilityService"
+            android:label="@string/accessibility_service_label"
+            android:description="@string/accessibility_service_description"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
         <!-- WorkManager workers регистрируются автоматически через androidx.startup;
              ручная регистрация ScriptRunnerWorker как service не требуется -->
 
