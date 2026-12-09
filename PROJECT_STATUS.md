@@ -106,3 +106,5 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Browser Manager now validates the initial address and clicked HTTP(S) links/redirects using UrlGuard syntax rules plus DNS-resolved address checks on an IO dispatcher, blocking private/reserved destinations before navigation. This is a defense-in-depth check, not network-layer DNS pinning; WebView still does not provide the same connection-pinning guarantee as HttpEngine.
 
 - Static source audit found and removed a compile blocker in IntegrationsScreen: a local `context` declaration shadowed the function parameter, alongside unused BackendClient/ScriptRepository locals. This is fixed in source but not compiled because GitLab runner quota is exhausted.
+
+- Added a second WebView main-frame request guard for navigation paths that may not trigger shouldOverrideUrlLoading (such as form POST/redirect behavior). It rejects blocked destinations with a no-store 403 response; non-main-frame resources are left alone to avoid excessive DNS checks. This remains best-effort because WebView does not expose socket-level DNS pinning.

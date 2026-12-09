@@ -114,6 +114,22 @@ fun BrowserScreen() {
                     return true
                 }
 
+                @Suppress("DEPRECATION")
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
+                    if (!request.isForMainFrame) return null
+                    val target = request.url.toString()
+                    val problem = validateSafeBrowserUrl(target)
+                    if (problem == null) return null
+                    return android.webkit.WebResourceResponse(
+                        "text/plain",
+                        "utf-8",
+                        403,
+                        "Forbidden",
+                        mapOf("Cache-Control" to "no-store"),
+                        java.io.ByteArrayInputStream("Blocked by browser URL policy".toByteArray(Charsets.UTF_8))
+                    )
+                }
+
                 override fun onPageFinished(view: WebView, url: String) {
                     currentUrl = url
                     address = url
