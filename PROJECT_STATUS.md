@@ -236,3 +236,11 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Added JVM tests for detecting literal credentials, allowing supported placeholders, nested workflow detection, and ordinary headers. Verified through GitLab that the helper, both upload guards, and tests are present at HEAD.
 - Limits: this check intentionally focuses on HTTP header values; it cannot prove that arbitrary request bodies or URL query strings do not contain secrets. It does not implement encrypted cross-device secret synchronization.
 - Build/tests remain unverified; this commit uses `[skip ci]` to conserve the exhausted GitLab CI quota. Continue static review of sync conflict/deletion semantics and the editor's remaining step types before final consolidated verification. No phone testing, merge, or release without explicit approval.
+
+
+## Continuation handoff — 2026-12-09 09:49 UTC
+- Active branch: `work/recover-local-progress`; latest verified code HEAD: `94ec6754ac8d024b2dbc199cba267b111cd934e2`.
+- Extended HTTP editor URL validation: requires a syntactically valid HTTP(S) URI with a host, rejects user-info credentials, and blocks literal values in common credential query parameters (token/API key/auth/password/secret/session/cookie). Secret/variable placeholders are preserved during validation and allowed. The earlier simple startsWith-only check is removed.
+- Added JVM regression cases for invalid schemes/missing hosts/user-info and literal versus placeholder query credentials. Verified the editor helper and test cases exist at current HEAD. Build/tests have not run.
+- Follow-up sync audit found a remaining product limitation: server sync has no deletion tombstones/conflict UI, so a deleted local script can reappear from the server, and equal-version concurrent edits are effectively last-write-wins at the server while the client only imports strictly newer versions. Do not describe sync as robust conflict-resolving bidirectional sync until this is addressed.
+- The current backend Worker source is present but deployment/configuration (D1 binding and AUTH_SECRET) is still not proven live. No phone tests, merge, or release.
