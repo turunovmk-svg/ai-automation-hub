@@ -3,7 +3,7 @@
 Updated: 2026-12-09
 Repository: https://gitlab.com/turunovmk-svg/ai-automation-hub
 Working branch: `work/recover-local-progress`
-Snapshot commit: `PENDING_COMMIT_SHA`
+Snapshot commit: `5e8ca32d94908a7ea6f52d82d98b2afcdcfbe1c5`
 
 ## Policy
 - Do not merge, release, deploy, or test on the user's phone without explicit approval.
@@ -61,3 +61,8 @@ Snapshot commit: `PENDING_COMMIT_SHA`
 ## Atomic local restore transition (2026-12-09)
 - `ScriptRepository.saveScript()` now writes a restored workflow and removes its older deletion tombstone in the same `SharedPreferences.Editor.commit()`. Previously, separate commits could leave a newer live workflow alongside a stale tombstone if the second commit failed.
 - Source-only change; current-head compilation and tests remain unverified.
+
+
+## Account history deletion feedback (2026-12-09)
+- The account screen now reports whether history deletion was actually persisted, instead of closing the confirmation dialog without feedback. The callback returns the repository's Boolean commit result.
+- Source-only change; no compile or test result is implied.

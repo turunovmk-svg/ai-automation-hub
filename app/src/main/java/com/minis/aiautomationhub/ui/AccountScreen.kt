@@ -56,7 +56,7 @@ fun AccountScreen(
     context: Context,
     onLogin: () -> Unit = {},
     onContinueLocal: () -> Unit = {},
-    onClearCache: () -> Unit = {},
+    onClearCache: () -> Boolean = { false },
     onOpenSettings: () -> Unit = {},
     onOpenSecrets: () -> Unit = {},
 ) {
@@ -82,6 +82,7 @@ fun AccountScreen(
     var conflictLocalScript by remember { mutableStateOf<ScriptDefinition?>(null) }
     var showConflictDialog by remember { mutableStateOf(false) }
     var showClearHistoryConfirm by remember { mutableStateOf(false) }
+    var historyMessage by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
@@ -339,6 +340,14 @@ fun AccountScreen(
                     }
                 }
             )
+            historyMessage?.let { message ->
+                Text(
+                    text = message,
+                    style = typography.monoSmall,
+                    color = if (message.startsWith("Ошибка")) colors.error else colors.plot,
+                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
+                )
+            }
             Button(
                 onClick = onOpenSecrets,
                 modifier = Modifier.fillMaxWidth().padding(
@@ -428,7 +437,12 @@ fun AccountScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        onClearCache()
+                        val cleared = runCatching { onClearCache() }.getOrDefault(false)
+                        historyMessage = if (cleared) {
+                            "История выполнения очищена. Сценарии и секреты сохранены."
+                        } else {
+                            "Ошибка: не удалось подтвердить очистку истории. Повторите попытку."
+                        }
                         showClearHistoryConfirm = false
                     }) {
                         Text("ОЧИСТИТЬ", color = colors.error, style = typography.monoMedium)
