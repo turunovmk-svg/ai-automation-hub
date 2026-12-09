@@ -210,23 +210,48 @@ async function login(request: Request, env: Env): Promise<Response> {
   return json({ success: true, token: await signToken(user.id, env.AUTH_SECRET), user: { id: user.id, username: user.username } });
 }
 
+/** Equal versions must identify the exact same saved workflow. Otherwise two devices
+ * edited the same version independently; reject rather than silently applying last-write-wins.
+ */
+async function hasVersionConflict(
+  env: Env,
+  userId: string,
+  script: { id: string; version: number; json: string },
+): Promise<boolean> {
+  const existing = await env.DB.prepare(
+    "SELECT version, script_json FROM scripts WHERE user_id = ? AND script_id = ?",
+  ).bind(userId, script.id).first<{ version: number; script_json: string }>();
+  return !!existing && existing.version === script.version && existing.script_json !== script.json;
+}
+
 async function syncScripts(request: Request, env: Env, userId: string): Promise<Response> {
   const body = await readJson(request);
   if (!body || !Array.isArray(body.scripts) || body.scripts.length > MAX_SCRIPTS) {
     return json({ success: false, error: "Invalid sync payload; expected a scripts array of at most 500 items." }, 400);
   }
-  const statements: D1PreparedStatement[] = [];
-  for (const raw of body.scripts) {
-    const script = validateScript(raw);
-    if (!script) return json({ success: false, error: "Sync contains an invalid or oversized workflow." }, 400);
-    statements.push(env.DB.prepare(
-      `INSERT INTO scripts (user_id, script_id, name, version, script_json, updated_at)
+  const validated = body.scripts.map(validateScript);
+  if (validated.some((script) => script === null)) {
+    return json({ success: false, error: "Sync contains an invalid or oversized workflow." }, 400);
+  }
+  const scripts = validated as Array<{ id: string; name: string; version: number; json: string }>;
+  // Validate all entries before writing any of them. Equal-version divergent edits are
+  // conflicts, not an invitation to overwrite one device's work with the other's.
+  for (const script of scripts) {
+    if (await hasVersionConflict(env, userId, script)) {
+      return json({
+        success: false,
+        error: "Workflow version conflict. Keep both device copies and resolve the edits before syncing again.",
+        conflictId: script.id,
+      }, 409);
+    }
+  }
+  const statements: D1PreparedStatement[] = scripts.map((script) => env.DB.prepare(
+    `INSERT INTO scripts (user_id, script_id, name, version, script_json, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(user_id, script_id) DO UPDATE SET
          name = excluded.name, version = excluded.version, script_json = excluded.script_json, updated_at = excluded.updated_at
-       WHERE excluded.version >= scripts.version`,
-    ).bind(userId, script.id, script.name, script.version, script.json, new Date().toISOString()));
-  }
+       WHERE excluded.version > scripts.version`,
+  ).bind(userId, script.id, script.name, script.version, script.json, new Date().toISOString()));
   if (statements.length) await env.DB.batch(statements);
   const rows = await env.DB.prepare(
     "SELECT script_json FROM scripts WHERE user_id = ? ORDER BY updated_at DESC",
@@ -276,15 +301,22 @@ export default {
           const body = await readJson(request);
           const script = validateScript(body?.script);
           if (!script) response = json({ success: false, error: "Invalid workflow payload." }, 400);
-          else {
+          else if (await hasVersionConflict(env, userId, script)) {
+            response = json({
+              success: false,
+              error: "Workflow version conflict. Keep both device copies and resolve the edits before saving again.",
+              conflictId: script.id,
+            }, 409);
+          } else {
             await env.DB.prepare(
               `INSERT INTO scripts (user_id, script_id, name, version, script_json, updated_at)
                VALUES (?, ?, ?, ?, ?, ?)
                ON CONFLICT(user_id, script_id) DO UPDATE SET
                  name = excluded.name, version = excluded.version, script_json = excluded.script_json, updated_at = excluded.updated_at
-               WHERE excluded.version >= scripts.version`,
+               WHERE excluded.version > scripts.version`,
             ).bind(userId, script.id, script.name, script.version, script.json, new Date().toISOString()).run();
             response = json({ success: true });
+          }
           }
         }
       } else {

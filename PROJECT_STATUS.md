@@ -244,3 +244,10 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Added JVM regression cases for invalid schemes/missing hosts/user-info and literal versus placeholder query credentials. Verified the editor helper and test cases exist at current HEAD. Build/tests have not run.
 - Follow-up sync audit found a remaining product limitation: server sync has no deletion tombstones/conflict UI, so a deleted local script can reappear from the server, and equal-version concurrent edits are effectively last-write-wins at the server while the client only imports strictly newer versions. Do not describe sync as robust conflict-resolving bidirectional sync until this is addressed.
 - The current backend Worker source is present but deployment/configuration (D1 binding and AUTH_SECRET) is still not proven live. No phone tests, merge, or release.
+
+
+## Sync conflict protection (2026-12-09, unverified until CI)
+- Worker sync and single-save now preflight same-version records; divergent JSON with the same version returns HTTP 409 with a workflow ID instead of silently overwriting.
+- SQL upserts now update only when incoming version is strictly greater; identical same-version payloads are idempotent.
+- This is a data-loss guard, not a complete conflict-resolution UI. The Android client currently exposes only a generic HTTP error and does not yet offer a merge/keep-both workflow.
+- Automated tests/build were not run in this change chunk to conserve CI quota. Do not claim runtime validation.

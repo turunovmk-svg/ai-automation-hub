@@ -7,7 +7,8 @@ This Worker implements the API used by the Android app for account login and wor
 - `GET /health` — health probe.
 - `POST /auth/register` — creates a user (`username`, `password`; password must be at least 12 characters), returns a bearer token.
 - `POST /auth/login` — verifies credentials and returns a bearer token.
-- `POST /auth/sync` — merges workflows and returns the server's workflow list.
+- `POST /auth/sync` — merges workflows and returns the server's workflow list. Equal-version divergent edits return HTTP 409 instead of silently overwriting one device's copy.
+- Workflow versions must be incremented when editing; same-version byte-different JSON is treated conservatively as a conflict.
 - `GET /api/v1/scripts` — fetches workflows.
 - `POST /api/v1/scripts` — saves one workflow as `{"script": {...}}`.
 
