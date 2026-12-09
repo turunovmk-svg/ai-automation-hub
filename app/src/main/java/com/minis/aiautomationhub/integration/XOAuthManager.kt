@@ -109,6 +109,7 @@ object XOAuthManager {
             "code_verifier" to verifier,
             "client_id" to clientId
         )
+        if (isCancelled()) return "Публикация отменена до отправки."
         val response = HttpEngine().execute(
             HttpRequestSpec(
                 method = "POST",
@@ -169,7 +170,7 @@ object XOAuthManager {
     }
 
     /** Publish a single text post only after an explicit user confirmation in the UI. */
-    fun publishText(context: Context, text: String): String {
+    fun publishText(context: Context, text: String, isCancelled: () -> Boolean = { false }): String {
         val post = text.trim()
         if (!isValidXPostText(post)) return "Текст должен содержать от 1 до 280 символов."
         if (!refreshIfNeeded(context)) return "Токен X отсутствует или истёк. Выполните вход заново."
@@ -185,7 +186,8 @@ object XOAuthManager {
                 ),
                 body = body,
                 timeoutMs = 20_000
-            )
+            ),
+            isCancelled
         )
         if (!response.success || response.statusCode !in 200..299) {
             return when (response.statusCode) {

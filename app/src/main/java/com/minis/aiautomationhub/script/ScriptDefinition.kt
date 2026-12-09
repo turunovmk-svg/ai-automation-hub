@@ -368,7 +368,7 @@ sealed class ScriptStep {
                 throw ConfirmationRequiredException(prompt, id)
             }
             if (!handler(prompt)) throw CancellationException("X publication rejected by user")
-            val result = ctx.host.publishXText(resolvedText)
+            val result = ctx.host.publishXText(resolvedText, ctx::isCancelled)
             if (!result.success) throw ScriptExecutionException(result.message)
             ctx.log("X text post published")
             return ToolResult.success(

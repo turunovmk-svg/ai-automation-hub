@@ -1011,3 +1011,7 @@ This section supersedes conflicting older status rows below; historical notes ar
 
 ## Server-side social post secret guard — 2026-12-09
 - Worker sync validation now rejects X publishing steps containing direct secret placeholders, matching the Android editor/engine guard. Added Worker regression coverage.
+
+
+## Cancellation-aware X publishing — 2026-12-09
+- Wired workflow cancellation through the X publishing host into HttpEngine's cancellation-aware request path. Cancellation is checked before sending and can cancel the in-flight HTTP call; an already accepted post cannot be undone, so the workflow never automatically retries uncertain publication results.

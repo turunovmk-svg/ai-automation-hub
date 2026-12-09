@@ -43,6 +43,12 @@ interface ScriptHost {
     suspend fun publishXText(text: String): HostResult =
         HostResult(false, "UNSUPPORTED_STEP: X publishing requires the Android integration host")
 
+    /** Cancellation-aware overload; test/dry-run hosts retain the one-argument implementation. */
+    suspend fun publishXText(text: String, isCancelled: () -> Boolean): HostResult {
+        if (isCancelled()) return HostResult(false, "X publication cancelled before sending")
+        return publishXText(text)
+    }
+
     /** Execute a user-approved action in the currently open authenticated Browser Manager. */
     suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult =
         BrowserActionResult(false, "Browser automation is unavailable in this host")
