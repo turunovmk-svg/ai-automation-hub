@@ -424,6 +424,21 @@ async function hasVersionConflict(
  * This includes contradictions where an ID is both a live workflow and a tombstone.
  * Reject before DB writes so request order cannot change deletion/restore semantics.
  */
+/**
+ * A deletion is actionable only if it is not older than either the current live
+ * workflow or the server's existing tombstone. Stale delete intent must not create
+ * a tombstone alongside a newer live workflow.
+ */
+export function shouldApplyRemoteDeletion(
+  deletionVersion: number,
+  existingScriptVersion: number | null,
+  existingTombstoneVersion: number | null,
+): boolean {
+  if (existingScriptVersion !== null && existingScriptVersion > deletionVersion) return false;
+  if (existingTombstoneVersion !== null && existingTombstoneVersion > deletionVersion) return false;
+  return true;
+}
+
 export function hasUniqueSyncIdentities(
   scripts: Array<{ id: string }>,
   deletions: Array<{ id: string }>,
@@ -462,11 +477,28 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
     }, 400);
   }
 
+  // Preflight all incoming deletes and decide which are still current before any writes.
+  // A stale deletion must not create a tombstone alongside a newer live workflow.
+  const effectiveDeletions: Array<{ id: string; version: number }> = [];
+  for (const deletion of validDeletions) {
+    const existingTombstone = await env.DB.prepare(
+      "SELECT version FROM deleted_scripts WHERE user_id = ? AND script_id = ?",
+    ).bind(userId, deletion.id).first<{ version: number }>();
+    const existingScript = await env.DB.prepare(
+      "SELECT version FROM scripts WHERE user_id = ? AND script_id = ?",
+    ).bind(userId, deletion.id).first<{ version: number }>();
+    if (shouldApplyRemoteDeletion(
+      deletion.version,
+      existingScript?.version ?? null,
+      existingTombstone?.version ?? null,
+    )) {
+      effectiveDeletions.push(deletion);
+    }
+  }
+
   // Preflight ordinary version conflicts before mutating deletion tombstones or live rows.
   // Otherwise a 409 returned for a later script could still leave earlier deletions applied.
   for (const script of incomingScripts) {
-    const incomingDeletion = validDeletions.find((item) => item.id === script.id);
-    if (incomingDeletion && script.version <= incomingDeletion.version) continue;
     const existingTombstone = await env.DB.prepare(
       "SELECT version FROM deleted_scripts WHERE user_id = ? AND script_id = ?",
     ).bind(userId, script.id).first<{ version: number }>();
@@ -488,7 +520,7 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
 
   // Persist deletion intent before merging live workflows. A newer live version may
   // explicitly resurrect a workflow; stale copies must never undo a deletion.
-  for (const deletion of validDeletions) {
+  for (const deletion of effectiveDeletions) {
     await env.DB.prepare(
       `INSERT INTO deleted_scripts (user_id, script_id, version, deleted_at)
        VALUES (?, ?, ?, ?)

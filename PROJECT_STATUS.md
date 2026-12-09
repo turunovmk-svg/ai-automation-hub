@@ -757,3 +757,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Settings safety UX
 - Clearing execution history from Settings now requires confirmation and reports persistence success/failure instead of deleting immediately on a single tap. Scenarios/secrets are not part of this action.
 - No compile or UI test has been run for the current branch.
+
+
+## Worker deletion intent preflight
+- Incoming remote deletion records are filtered against existing live and tombstone versions before mutation; stale deletes no longer create contradictory live/tombstone state. Four policy tests were added; execution is pending.

@@ -860,3 +860,8 @@
 ## Vault UTF-8 size regression — 2026-12-09
 - Added a regression test for multibyte input whose UTF-16 character count is below the bound but UTF-8 byte count exceeds it. This exercises the cleanup path that wipes the temporary buffer before rejecting the payload.
 - Test added, not executed due current verification constraints.
+
+
+## Worker stale-delete conflict guard — 2026-12-09
+- Worker sync now preflights incoming tombstones against the current live script version and existing tombstone version. It does not apply an older delete over a newer live workflow, avoiding a live-script/deletion-tombstone contradiction in sync responses.
+- Added four pure policy tests for stale deletes, newer tombstones, equal-version deletes, and a valid newer deletion. Tests are added but not executed.

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import worker, { authConfigurationIsValid, containsInlineWorkflowCredential, hasUniqueSyncIdentities, validateScript, tiktokOAuthConfigurationIsValid, tiktokPkceChallenge } from "../src/index.ts";
+import worker, { authConfigurationIsValid, containsInlineWorkflowCredential, hasUniqueSyncIdentities, shouldApplyRemoteDeletion, validateScript, tiktokOAuthConfigurationIsValid, tiktokPkceChallenge } from "../src/index.ts";
 
 test("rejects missing, short, low-diversity and whitespace-padded auth secrets", () => {
   assert.equal(authConfigurationIsValid({ AUTH_SECRET: "" }), false);
@@ -283,4 +283,21 @@ test("sync rejects a workflow listed as both live and deleted", () => {
 
 test("sync accepts distinct live and deleted workflow identities", () => {
   assert.equal(hasUniqueSyncIdentities([{ id: "live-1" }, { id: "live-2" }], [{ id: "gone-1" }]), true);
+});
+
+
+test("stale remote deletion cannot delete a newer live workflow", () => {
+  assert.equal(shouldApplyRemoteDeletion(2, 3, null), false);
+});
+
+test("stale remote deletion cannot replace a newer deletion tombstone", () => {
+  assert.equal(shouldApplyRemoteDeletion(2, null, 3), false);
+});
+
+test("deletion at the current version remains applicable", () => {
+  assert.equal(shouldApplyRemoteDeletion(3, 3, 2), true);
+});
+
+test("newer deletion can remove an older live workflow and tombstone", () => {
+  assert.equal(shouldApplyRemoteDeletion(4, 3, 2), true);
 });
