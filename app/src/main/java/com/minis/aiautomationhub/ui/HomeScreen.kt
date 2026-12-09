@@ -55,12 +55,17 @@ fun HomeScreen(
     onScriptClick: (ScriptDefinition) -> Unit = {},
     onTemplateClick: () -> Unit = {},
     onHistoryClick: () -> Unit = {},
+    onAiGenerate: () -> Unit = {},
     pendingCount: Int = 0,
     onOpenConfirmations: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
+    val experienceMode = remember {
+        context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+            .getString("experience_mode", "simple") ?: "simple"
+    }
 
     val scripts by remember { mutableStateOf(repository.getScripts()) }
     val runner = remember { com.minis.aiautomationhub.script.ScriptRunner(context) }
@@ -100,9 +105,41 @@ fun HomeScreen(
             commonMarginalia("ЛИСТ 014 · ОПЕРАТИВНЫЙ · HUB/07")
 
             commonMasthead(
-                title = "АВТОМАТИЗАЦИЯ",
-                subtitle = if (scripts.isEmpty()) "СЦЕНАРИЕВ НЕТ" else "СЦЕНАРИЕВ: ${scripts.size}"
+                title = if (experienceMode == "simple") "Что автоматизируем?" else "АВТОМАТИЗАЦИЯ",
+                subtitle = if (experienceMode == "simple") {
+                    if (scripts.isEmpty()) "НАЧНИТЕ С ПРИМЕРА ИЛИ ОПИШИТЕ ЗАДАЧУ" else "СЦЕНАРИЕВ: ${scripts.size} · ВЫБЕРИТЕ СЛЕДУЮЩИЙ ШАГ"
+                } else {
+                    if (scripts.isEmpty()) "СЦЕНАРИЕВ НЕТ" else "СЦЕНАРИЕВ: ${scripts.size}"
+                }
             )
+
+            if (experienceMode == "simple") {
+                Text(
+                    text = "Не нужно знать API или программирование. Опишите результат, выберите шаблон или изучите демо — технические детали можно открыть позже.",
+                    style = typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(
+                        horizontal = HubSpacing.screenPadding,
+                        vertical = 10.dp
+                    )
+                )
+                Button(
+                    onClick = onAiGenerate,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp).height(HubComponent.buttonHeight),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
+                    shape = HubShape.none
+                ) {
+                    Text("ОПИСАТЬ ЗАДАЧУ ИИ →", style = typography.monoMedium, color = colors.plotInverse)
+                }
+                Button(
+                    onClick = onTemplateClick,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp).height(HubComponent.ghostButtonHeight),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = colors.onSurface),
+                    shape = HubShape.none
+                ) {
+                    Text("ВЫБРАТЬ ГОТОВЫЙ ШАБЛОН", style = typography.monoMedium, color = colors.onSurface)
+                }
+            }
 
             // Баннер ожидающих подтверждений (реальные данные из репозитория)
             if (pendingCount > 0) {

@@ -412,6 +412,7 @@ private fun ScreenContent(
                     },
                     onTemplateClick = { onRouteChange(HubScreenRoute.Templates) },
                     onHistoryClick = { onRouteChange(HubScreenRoute.History) },
+                    onAiGenerate = { onRouteChange(HubScreenRoute.AiGenerate) },
                     pendingCount = ScriptRepository.getInstance(context)
                         .listPendingConfirmations()
                         .count { it.confirmed == null },

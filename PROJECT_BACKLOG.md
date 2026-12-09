@@ -666,3 +666,9 @@
 ## Onboarding small-screen overflow — 2026-12-09
 - Enabled vertical scrolling only for the onboarding sheet so the new mode selector and demo controls remain reachable on short phones without nesting scroll behavior into screens that contain LazyColumn.
 - Source-only; validate at 360dp/393dp during final UI pass.
+
+
+## Task-first home screen — 2026-12-09
+- In Simple mode, Home now explains the product in non-technical language and exposes direct actions to describe a task to AI or start from a template; the AI action is wired to the existing AI workflow route.
+- Professional mode keeps the operational dashboard framing.
+- Source-only; must verify that AI preview/approval flows into a saved runnable workflow, plus small-screen layout and navigation, before calling the beginner path complete.
