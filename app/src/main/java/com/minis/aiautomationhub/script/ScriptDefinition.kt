@@ -386,12 +386,17 @@ sealed class ScriptStep {
                 // Page text can contain authenticated account data and tokens.
                 ctx.markSecretDerived(storeAs)
             }
+            // Never place form values or page contents in the execution log.
             val summary = if (operation == BrowserOperation.READ_TEXT) {
                 "Browser read completed (${result.output.length} characters)"
             } else {
                 "Browser action ${operation.wireName} completed"
             }
-            return ToolResult(summary, output = result.output.take(12_000))
+            ctx.log(summary)
+            return ToolResult.success(
+                output = summary,
+                metadata = mapOf("operation" to operation.wireName, "characterCount" to result.output.length)
+            )
         }
     }
     data class HttpRequest(
