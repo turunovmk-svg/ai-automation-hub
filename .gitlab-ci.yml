@@ -62,6 +62,8 @@ release_build:
   needs:
     - job: verify_and_build_debug
       artifacts: false
+    - job: backend_unit_tests
+      artifacts: false
   script:
     - gradle assembleRelease --no-daemon --stacktrace
   artifacts:
