@@ -25,6 +25,7 @@ object VaultCrypto {
     fun encrypt(plaintext: String, passphrase: CharArray, version: Int): EncryptedVaultPayload {
         require(passphrase.size in 12..256) { "Vault passphrase must be 12 to 256 characters." }
         require(version > 0) { "Vault version must be positive." }
+        require(plaintext.length <= MAX_PLAINTEXT_BYTES) { "Vault plaintext is too large." }
         val plaintextBytes = plaintext.toByteArray(Charsets.UTF_8)
         require(plaintextBytes.size <= MAX_PLAINTEXT_BYTES) { "Vault plaintext is too large." }
         val salt = ByteArray(SALT_BYTES).also(SecureRandom()::nextBytes)
