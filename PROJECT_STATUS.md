@@ -332,3 +332,10 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Made the existing sync preference visible and functional: authenticated users can enable/disable script sync from Settings; unauthenticated users are directed to account setup; the preference is persisted before sync is launched.
 - Added an explicit Browser Manager trust-boundary warning that website text is untrusted content, not system instructions. This is a UI reminder, not a complete prompt-injection mitigation.
 - Source-only change; no build or tests executed due the known CI quota block. WebView socket-level DNS pinning remains unresolved; cross-device encrypted secret/settings sync and social OAuth remain incomplete. No phone test, merge, deployment, or release.
+
+
+## Editor consistency follow-up — 2026-12-09
+- Layout editor state is now keyed to the selected scenario ID, preventing a previously selected workflow's node positions from leaking into another workflow.
+- The explicit Save action now uses the version-advancing persistence path and only reports success when the repository save succeeds; this preserves sync version semantics.
+- Import now refreshes the scenario list and reports partial save failures instead of claiming every imported workflow was saved.
+- Source-only, no compile/tests due the known CI quota issue. No phone testing, merge, or release.

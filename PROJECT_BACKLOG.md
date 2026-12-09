@@ -149,3 +149,10 @@
 - [ ] Verify all changes with a consolidated build and tests when a usable runner/quota is available.
 - [ ] Still incomplete: secure WebView socket-level destination pinning; client-side encrypted cross-device settings/secrets vault; X/TikTok OAuth; deployed Worker/D1 validation; full UI/runtime audit.
 - Changes are source-only; no tests/build run. Do not mark release-ready.
+
+
+## Editor state consistency — 2026-12-09
+- [x] Key graph layout state by scenario ID to avoid cross-scenario layout leakage.
+- [x] Route explicit Save through versioned persistence and report save failure accurately.
+- [x] Refresh imported scenarios and report partial persistence failures.
+- Status: source-only, not compiled/tested.

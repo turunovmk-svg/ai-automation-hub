@@ -90,7 +90,7 @@ fun RoutesScreen(
 
     var validationMessage by remember { mutableStateOf<String?>(null) }
 
-    fun persist(updated: ScriptDefinition) {
+    fun persist(updated: ScriptDefinition): Boolean {
         val currentVersion = editing?.version ?: 0
         // Every persisted change, including graph-layout-only changes, must advance
         // the version so backend sync can detect and propagate it.
@@ -102,8 +102,10 @@ fun RoutesScreen(
         if (repository.saveScript(versioned, overwrite = true)) {
             editing = versioned
             scripts = repository.getScripts()
+            return true
         } else {
             validationMessage = "Ошибка: сценарий не сохранён"
+            return false
         }
     }
 
@@ -135,7 +137,7 @@ fun RoutesScreen(
         }
         persist(current.copy(connections = newConnections, version = current.version + 1))
     }
-    var layout by remember { mutableStateOf(editing?.layout ?: emptyMap()) }
+    var layout by remember(editing?.id) { mutableStateOf(editing?.layout ?: emptyMap()) }
 
     val graph: GraphModel? = remember(editing) {
         editing?.let { ScriptGraphBuilder.build(it) }
@@ -468,8 +470,14 @@ fun RoutesScreen(
                             } else {
                                 try {
                                     val imported = ScriptTransfer.parse(json)
-                                    imported.forEach { repository.saveScript(it, overwrite = true) }
-                                    validationMessage = "Импортировано сценариев: ${imported.size}"
+                                    val failed = imported.count { !repository.saveScript(it, overwrite = true) }
+                                    scripts = repository.getScripts()
+                                    editing = scripts.firstOrNull { current -> current.id == editing?.id } ?: editing ?: scripts.firstOrNull()
+                                    validationMessage = if (failed == 0) {
+                                        "Импортировано сценариев: ${imported.size}"
+                                    } else {
+                                        "Импортировано: ${imported.size - failed}; не сохранено: $failed"
+                                    }
                                 } catch (e: Exception) {
                                     validationMessage = "Ошибка импорта: формат или содержимое сценария недопустимо"
                                 }
@@ -537,8 +545,10 @@ fun RoutesScreen(
                         if (errors.isNotEmpty()) {
                             validationMessage = "Ошибка: сценарий не сохранён (${errors.size} критических проблем)"
                         } else {
-                            editing?.let { repository.saveScript(it.copy(layout = layout), overwrite = true) }
-                            validationMessage = "Сценарий сохранён"
+                            val current = editing
+                            if (current != null && persist(current.copy(layout = layout, version = current.version + 1))) {
+                                validationMessage = "Сценарий сохранён"
+                            }
                         }
                     },
                     modifier = Modifier
