@@ -135,6 +135,30 @@ test("the actual Worker workflow validator rejects inline credentials before per
   assert.equal(safe.id, "scenario-2");
 });
 
+test("workflow validation rejects missing steps, unsafe identity and invalid versions", () => {
+  const base = { id: "sync-test-1", name: "Valid draft", version: 1, steps: [] };
+  assert.ok(validateScript(base));
+  assert.equal(validateScript({ ...base, id: "../bad" }), null);
+  assert.equal(validateScript({ ...base, version: 0 }), null);
+  assert.equal(validateScript({ ...base, version: 1.5 }), null);
+  assert.equal(validateScript({ ...base, version: Number.MAX_SAFE_INTEGER }), null);
+  assert.equal(validateScript({ id: base.id, name: base.name, version: 1 }), null);
+  assert.equal(validateScript({ ...base, name: "  " }), null);
+});
+
+test("workflow canonical JSON sorts keys for stable conflict detection", () => {
+  const first = validateScript({
+    id: "canonical-1", name: "Stable", version: 1, steps: [],
+    metadata: { z: 2, a: 1 },
+  });
+  const second = validateScript({
+    metadata: { a: 1, z: 2 }, steps: [], version: 1, name: "Stable", id: "canonical-1",
+  });
+  assert.ok(first);
+  assert.ok(second);
+  assert.equal(first.json, second.json);
+});
+
 test("does not scan unrelated non-HTTP data as credentials", () => {
   assert.equal(containsInlineWorkflowCredential([{
     type: "set-variable",
