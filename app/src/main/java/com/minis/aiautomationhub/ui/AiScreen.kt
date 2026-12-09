@@ -87,6 +87,13 @@ fun AiScreen(
     var secretName by remember { mutableStateOf(prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY") }
     var draft by remember { mutableStateOf<ScriptDefinition?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    val experienceMode = remember {
+        context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+            .getString("experience_mode", "simple") ?: "simple"
+    }
+    var showProviderSettings by remember { mutableStateOf(experienceMode != "simple") }
+    val aiConfigured = baseUrl.isNotBlank() && model.isNotBlank() && AppSecrets.has(secretName.trim())
+
 
     Column(modifier = Modifier
         .fillMaxSize()
@@ -119,6 +126,22 @@ fun AiScreen(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 14.dp)
                 )
 
+                if (experienceMode == "simple" && !showProviderSettings) {
+                    Text(
+                        "Сначала опиши задачу. Для генерации нужен настроенный ИИ-провайдер и ключ; без ИИ можно запускать локальные сценарии и использовать шаблоны.",
+                        style = typography.bodyMedium,
+                        color = colors.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = { showProviderSettings = true },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = colors.onSurface),
+                        shape = HubShape.none
+                    ) {
+                        Text("НАСТРОИТЬ ИИ-ПРОВАЙДЕР", style = typography.monoMedium)
+                    }
+                }
+                if (showProviderSettings) {
                 Text("Провайдер (OpenAI-совместимый)", style = typography.titleLarge, color = colors.onSurface)
                 TextField(
                     value = baseUrl,
@@ -160,6 +183,7 @@ fun AiScreen(
                     modifier = Modifier.padding(bottom = 14.dp)
                 )
 
+                }
                 Button(
                     onClick = {
                         if (description.isBlank()) {
@@ -167,8 +191,9 @@ fun AiScreen(
                             return@Button
                         }
                         // TASK I: валидация endpoint и модели до сетевого запроса
-                        if (baseUrl.isBlank() || model.isBlank()) {
-                            error = "Укажите endpoint и модель"
+                        if (baseUrl.isBlank() || model.isBlank() || !AppSecrets.has(secretName.trim())) {
+                            showProviderSettings = true
+                            error = "Настройте endpoint, модель и секрет API-ключа. Встроенный локальный движок модели пока не подключён."
                             return@Button
                         }
                         val trimmedBase = baseUrl.trim()
@@ -214,7 +239,7 @@ fun AiScreen(
                             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                AiResult.Error("Сбой генерации: ${e.message ?: e.javaClass.simpleName}")
+                                AiResult.Error("Сбой генерации. Проверьте endpoint, модель, ключ и подключение к сети.")
                             }
                             busy = false
                             when (result) {
@@ -225,7 +250,7 @@ fun AiScreen(
                         activeJob = job
                     },
                     modifier = Modifier.fillMaxWidth().height(HubComponent.buttonHeight),
-                    enabled = !busy,
+                    enabled = !busy && (experienceMode != "simple" || aiConfigured),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
                     shape = HubShape.none
                 ) {

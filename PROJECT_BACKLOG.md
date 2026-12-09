@@ -672,3 +672,9 @@
 - In Simple mode, Home now explains the product in non-technical language and exposes direct actions to describe a task to AI or start from a template; the AI action is wired to the existing AI workflow route.
 - Professional mode keeps the operational dashboard framing.
 - Source-only; must verify that AI preview/approval flows into a saved runnable workflow, plus small-screen layout and navigation, before calling the beginner path complete.
+
+
+## AI screen novice path and error confidentiality — 2026-12-09
+- In Simple mode, provider setup is tucked behind an explicit setup action; generation is disabled until endpoint, model, and key are configured. The screen explicitly explains that a built-in local inference engine is not yet connected rather than implying offline AI exists.
+- Provider/transport exceptions now show a generic actionable error instead of reflecting raw exception text into the UI.
+- Source-only; validate Compose structure, preview/save behavior, and settings persistence during permission-gated build/tests.
