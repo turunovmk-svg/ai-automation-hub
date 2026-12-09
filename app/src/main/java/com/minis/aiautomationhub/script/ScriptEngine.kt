@@ -81,8 +81,8 @@ class ScriptEngine(
             this@ScriptEngine.trackSecretDerivation(name, rawValue)
         override fun isSecretDerived(name: String): Boolean =
             this@ScriptEngine.secretDerivedVars.contains(name)
-        override suspend fun executeNested(steps: List<ScriptStep>) {
-            this@ScriptEngine.executeSteps(steps, isBranch = true)
+        override suspend fun executeNested(steps: List<ScriptStep>, trackCompletion: Boolean) {
+            this@ScriptEngine.executeSteps(steps, isBranch = true, trackCompletion = trackCompletion)
         }
         override suspend fun saveCheckpoint() {
             this@ScriptEngine.checkpointListener?.invoke(
@@ -153,12 +153,13 @@ class ScriptEngine(
     private suspend fun executeSteps(
         steps: List<ScriptStep>,
         isBranch: Boolean = false,
-        startIndex: Int = 0
+        startIndex: Int = 0,
+        trackCompletion: Boolean = true
     ) {
         steps.forEachIndexed { index, step ->
             // PC-11: пропуск по УСТОЙЧИВОМУ UUID — работает на любой глубине
-            // (top-level, condition-ветки, loop/foreach body), устаревший
-            // стартовый индекс используется только для прежних чекпоинтов.
+            // (top-level, condition-ветки), но НЕ внутри тела Foreach/Loop,
+            // где тело выполняется многократно.
             val alreadyCompleted = step.id in completedStepIds
             if (alreadyCompleted) return@forEachIndexed
             if (!isBranch && !alreadyCompleted) currentTopIndex = index
@@ -172,9 +173,29 @@ class ScriptEngine(
                 throw kotlinx.coroutines.CancellationException("Выполнение отменено")
             }
             executeStep(step)
-            // Отмечаем завершение и сохраняем чекпоинт (для ВСЕХ уровней)
-            completedStepIds.add(step.id)
-            checkpointListener?.invoke(currentTopIndex, variables.toMap(), completedStepIds.toSet())
+            if (isBranch) {
+                // Вложенные шаги (Condition ветка, тело Foreach/Loop с trackCompletion=true):
+                // проверяем отмену ПЕРЕД добавлением в completedStepIds, чтобы
+                // при отмене шаг не считался завершённым.
+                if (isCancelled()) {
+                    checkpointListener?.invoke(currentTopIndex, variables.toMap(), completedStepIds.toSet())
+                    throw kotlinx.coroutines.CancellationException("Выполнение отменено")
+                }
+                if (trackCompletion) {
+                    completedStepIds.add(step.id)
+                }
+                checkpointListener?.invoke(currentTopIndex, variables.toMap(), completedStepIds.toSet())
+            } else {
+                // Верхний уровень шага: добавляем в completedStepIds, сохраняем чекпоинт,
+                // а затем проверяем отмену — шаг считается выполненным даже при отмене.
+                if (trackCompletion) {
+                    completedStepIds.add(step.id)
+                }
+                checkpointListener?.invoke(currentTopIndex, variables.toMap(), completedStepIds.toSet())
+                if (isCancelled()) {
+                    throw kotlinx.coroutines.CancellationException("Выполнение отменено")
+                }
+            }
             yield()
         }
     }

@@ -237,7 +237,8 @@ sealed class ScriptStep {
             limited.forEach { item ->
                 if (ctx.isCancelled()) throw CancellationException("Выполнение отменено")
                 ctx.variables[itemVariable] = ScriptValue.Str(item)
-                ctx.executeNested(body)
+                // Тело Foreach выполняется многократно — не отслеживаем шаги в completedStepIds
+                ctx.executeNested(body, trackCompletion = false)
             }
 
             return ToolResult.success(
@@ -264,7 +265,8 @@ sealed class ScriptStep {
             for (i in 0 until iterations) {
                 if (ctx.isCancelled()) throw CancellationException("Выполнение отменено")
                 ctx.variables["__loop_index"] = ScriptValue.Num(i.toDouble())
-                ctx.executeNested(body)
+                // Тело Loop выполняется многократно — не отслеживаем шаги в completedStepIds
+                ctx.executeNested(body, trackCompletion = false)
             }
 
             return ToolResult.success(

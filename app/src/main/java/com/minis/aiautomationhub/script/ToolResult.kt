@@ -101,7 +101,7 @@ interface ToolExecutionContext {
     fun isSecretDerived(name: String): Boolean
 
     /** Выполнить вложенные шаги (ветки Condition, тело Loop/Foreach, ветки подтверждения). */
-    suspend fun executeNested(steps: List<ScriptStep>)
+    suspend fun executeNested(steps: List<ScriptStep>, trackCompletion: Boolean = true)
     /** Сохранить чекпоинт на текущем шаге (перед паузой подтверждения). */
     suspend fun saveCheckpoint()
 }
@@ -163,7 +163,7 @@ class SimpleToolContext(
 
     override fun isSecretDerived(name: String): Boolean = false
 
-    override suspend fun executeNested(steps: List<ScriptStep>) {
+    override suspend fun executeNested(steps: List<ScriptStep>, trackCompletion: Boolean) {
         throw CancellationException("Вложенные шаги требуют полный движок (ScriptEngine)")
     }
 
