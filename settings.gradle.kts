@@ -1,2 +1,2 @@
-rootProject.name = "ai-automation-hug-reconstruction"
+rootProject.name = "ai-automation-hub"
 include(":app")
