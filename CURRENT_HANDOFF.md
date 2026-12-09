@@ -580,3 +580,9 @@
 - Added a single in-app `Llama Diagnostic · AI Hub` entry point: new Diagnostics screen is reachable from Settings and the overflow navigation; launcher label now identifies both product origins. It checks Android runtime, local scenario count, encrypted-secret integrity (without showing values), Accessibility, notification permission, AI HTTP provider setup, WebView proxy API support, account state and configured backend health. Diagnostics do not upload workflows or secret values.
 - Important truthful limitation exposed in the screen: a bundled local GGUF/llama.cpp inference runtime is not present in the current source. The existing AI generator uses a configured HTTP endpoint; a true offline local model runtime remains an implementation gap, not something the diagnostic module can fake.
 - The diagnostics screen, navigation, and manifest changes are source-only and have not been compiled or tested. Review compile compatibility and screen behavior in the eventual approved final verification pass.
+
+
+## Latest source checkpoint — 2026-12-09 12:06 UTC
+- Branch: `work/recover-local-progress`; source HEAD before this note: `f16dcdfa066e27e1ecdf7e7065136b0f2f31163f`.
+- X publishing is wired as a deterministic workflow step; browser-only workflows are blocked from headless scheduling; sync response application is hardened; diagnostics validates workflow structure; Accessibility resource IDs and lifecycle are fixed.
+- The app is not ready to build/release: native local Llama inference is still absent, and external backend/provider setup plus runtime verification are outstanding. Continue source work; do not run build/tests/device checks until the user authorizes that stage.

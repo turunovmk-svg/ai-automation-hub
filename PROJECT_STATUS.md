@@ -631,3 +631,14 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - X PKCE/text publishing and TikTok OpenSDK/video publishing are present in source; added local token disconnect controls and removed stale UI copy claiming OAuth is absent. Provider app registrations, permissions and actual account publication are not verified.
 - Schedule UI now matches network dependency rules for browser/URL steps. No Android build, JVM suite, Worker tests/typecheck, deployment, or two-device round trip executed. GitLab commits continue to use `[skip ci]` to preserve quota. No phone testing, merge or release.
 - External blockers remain: actual Cloudflare D1 ID/secrets/migrations and deployed Worker; provider-side credentials/approval; real two-device sync verification; integrated build/test pass after the implementation audit.
+
+
+## Source implementation checkpoint — 2026-12-09 12:06 UTC
+- Branch `work/recover-local-progress`, pre-journal HEAD `f16dcdfa066e27e1ecdf7e7065136b0f2f31163f`.
+- Added deterministic X text publishing as a workflow step, with a mandatory confirmation, 280-code-point validation, rejection of direct/derived secrets, editor/menu/AI-schema/graph wiring, and JVM regression tests. X publishing is now included in WorkManager network constraints.
+- Scheduler core refuses background runs for workflows requiring the visible authenticated Browser Manager, and one-time network workflows now wait for connectivity. Schedule UI explains this limitation and cancels legacy browser schedules.
+- Unified Diagnostics screen now validates saved workflows locally and reports structural error counts. Local GGUF/llama.cpp inference remains explicitly unimplemented; the diagnostics screen does not misrepresent a remote endpoint as local inference.
+- Sync now validates the entire remote response before applying deletions/imports, validates workflow versions/identity and rejects unsafe/incomplete payloads; local persistence failures are surfaced. Session token clears on authenticated 401 and Account UI returns to login state.
+- Android Accessibility step now has resource-ID reporting enabled, reduced event subscription, lifecycle cleanup, target app picker, beginner entry point and Russian operation/selector labels.
+- No compile, JVM tests, Worker tests/typecheck, deployment, device test, or two-device round trip has run. Build is intentionally deferred per project instruction; all new code/tests remain unverified by compilation.
+- Remaining release blockers: actual local model runtime, configured/deployed Cloudflare Worker/D1 and secrets, provider registration/approval and live OAuth/publishing, integrated build/test pass, and two-device sync/vault verification.
