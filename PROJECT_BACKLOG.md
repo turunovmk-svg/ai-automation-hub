@@ -425,3 +425,9 @@
 - [x] Add an explicit HTTPS `/health` probe from the Integrations screen.
 - [x] Mark the backend connected only when the expected Worker service identity is returned; merely saving a URL stays unverified.
 - [ ] Verify Compose compilation and run a Worker/client smoke test against a disposable deployment.
+
+
+## Sensitive field name consistency
+- [x] Align sensitive header/query-name sets across editor, sync and runtime validation.
+- [x] Add refresh-token and access-key regression assertions.
+- [ ] Run tests.

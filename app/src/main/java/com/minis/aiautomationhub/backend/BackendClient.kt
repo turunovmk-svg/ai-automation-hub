@@ -360,8 +360,9 @@ private fun hasLiteralSensitiveBodyCredential(body: String): Boolean {
 private fun hasLiteralSensitiveQueryCredential(rawUrl: String): Boolean {
     val query = if (rawUrl.contains('?')) rawUrl.substringAfter('?').substringBefore('#') else return false
     val sensitiveNames = setOf(
-        "key", "api_key", "apikey", "x-api-key", "token", "access_token",
-        "auth", "authorization", "password", "secret", "client_secret", "session", "cookie"
+        "key", "api_key", "apikey", "api-key", "x-api-key", "x_api_key", "token", "access_token",
+        "refresh_token", "auth", "authorization", "proxy-authorization", "password", "secret",
+        "client_secret", "session", "cookie", "set-cookie", "access-key", "x-access-key", "x-auth-token"
     )
     val placeholder = Regex("""\{\{secret:[A-Za-z0-9_.-]+}}""")
     return query.split('&').any { part ->
@@ -386,8 +387,7 @@ internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
     val bearerPlaceholder = Regex("""(?i)Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}}""")
     val sensitiveNames = setOf(
         "authorization", "proxy-authorization", "cookie", "set-cookie",
-        "x-api-key", "api-key", "apikey", "api_key", "x_api_key",
-        "access-key", "x-access-key"
+        "x-api-key", "api-key", "apikey", "api_key", "x_api_key", "access-key", "x-access-key", "x-auth-token"
     )
     return when (value) {
         is Map<*, *> -> {

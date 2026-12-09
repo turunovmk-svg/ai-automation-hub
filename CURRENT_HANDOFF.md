@@ -388,3 +388,8 @@
 ## Backend connectivity status — 2026-12-09
 - Added `BackendClient.checkHealth()` and a user-triggered Integrations health probe. A configured URL is no longer shown as connected until `/health` returns the expected `ai-automation-hub-backend` service identity; error detail remains generic.
 - Source-only; no Android build or deployed Worker test has run.
+
+
+## Sensitive query/header name consistency — 2026-12-09
+- Aligned the editor, cloud-sync guard and recursive validator on a broader set of sensitive HTTP field names, including refresh tokens, API-key variants, proxy authorization, access keys and session/cookie fields.
+- Added regression assertions for refresh-token query values and access-key headers. Not run.

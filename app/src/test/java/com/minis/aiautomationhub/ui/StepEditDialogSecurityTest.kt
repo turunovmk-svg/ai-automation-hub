@@ -59,6 +59,9 @@ class StepEditDialogSecurityTest {
     fun `query parameter credential names are recognized case insensitively`() {
         assertTrue(isSensitiveHeader("access_token"))
         assertTrue(isSensitiveHeader("Client-Secret"))
+        assertTrue(isSensitiveHeader("X-Access-Key"))
+        assertTrue(validateHttpEditorUrl("https://example.com/api?refresh_token={{secret:REFRESH}}") == null)
+        assertTrue(validateHttpEditorUrl("https://example.com/api?refresh_token=hardcoded") != null)
         assertFalse(isSensitiveHeader("page"))
     }
 

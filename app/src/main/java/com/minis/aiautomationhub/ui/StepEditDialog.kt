@@ -500,7 +500,7 @@ internal fun isSafeSensitiveHeaderValue(name: String, value: String): Boolean {
 
 internal fun isSensitiveHeader(name: String): Boolean {
     val key = name.trim().lowercase()
-    return key in setOf("authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key", "api-key", "apikey") ||
+    return key in setOf("authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key", "x_api_key", "api-key", "apikey", "access-key", "x-access-key", "x-auth-token") ||
         key.contains("token") || key.contains("secret") || key.contains("password")
 }
 
@@ -528,8 +528,9 @@ internal fun validateHttpEditorUrl(rawValue: String): String? {
     if (uri.host.isNullOrBlank()) return "Укажите корректный адрес сервера."
     if (uri.rawUserInfo != null) return "Не помещайте логин или пароль в URL."
     val sensitiveQueryNames = setOf(
-        "key", "api_key", "apikey", "x-api-key", "token", "access_token",
-        "auth", "authorization", "password", "secret", "client_secret", "session", "cookie"
+        "key", "api_key", "apikey", "api-key", "x-api-key", "x_api_key", "token", "access_token",
+        "refresh_token", "auth", "authorization", "proxy-authorization", "password", "secret",
+        "client_secret", "session", "cookie", "set-cookie", "access-key", "x-access-key", "x-auth-token"
     )
     val query = if (raw.contains('?')) raw.substringAfter('?').substringBefore('#') else ""
     for (part in query.split('&')) {

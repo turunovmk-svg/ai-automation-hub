@@ -559,3 +559,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Vault passphrase lifecycle — 2026-12-09
 - Passphrase state is also cleared when remote-vault lookup fails or no remote copy exists, not only after crypto operations or confirmation cancellation.
+
+
+## Sensitive query/header name consistency — 2026-12-09
+- Aligned the editor, cloud-sync guard and recursive validator on a broader set of sensitive HTTP field names, including refresh tokens, API-key variants, proxy authorization, access keys and session/cookie fields.
+- Added regression assertions for refresh-token query values and access-key headers. Not run.
