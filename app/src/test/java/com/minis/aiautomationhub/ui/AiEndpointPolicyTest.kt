@@ -13,15 +13,15 @@ class AiEndpointPolicyTest {
     @Test
     fun `rejects credentials query and fragment in endpoint URL`() {
         assertEquals(
-            "Endpoint должен содержать хост без логина, пароля, query и fragment",
+            "Endpoint должен содержать корректный хост и порт без логина, пароля, query и fragment",
             validateAiEndpointConfiguration("https://user:pass@api.example.com/v1", "model-x", "AI_API_KEY")
         )
         assertEquals(
-            "Endpoint должен содержать хост без логина, пароля, query и fragment",
+            "Endpoint должен содержать корректный хост и порт без логина, пароля, query и fragment",
             validateAiEndpointConfiguration("https://api.example.com/v1?api_key=secret", "model-x", "AI_API_KEY")
         )
         assertEquals(
-            "Endpoint должен содержать хост без логина, пароля, query и fragment",
+            "Endpoint должен содержать корректный хост и порт без логина, пароля, query и fragment",
             validateAiEndpointConfiguration("https://api.example.com/v1#fragment", "model-x", "AI_API_KEY")
         )
     }
