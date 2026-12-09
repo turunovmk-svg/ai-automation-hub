@@ -983,3 +983,7 @@
 
 ## X post secret-taint protection — 2026-12-09
 - X publishing now compares resolved and masked text before confirmation/publication, rejecting both direct secret placeholders and secret-derived variables so a workflow cannot exfiltrate credentials in a social post.
+
+
+## X publishing scheduling network constraints — 2026-12-09
+- X text publishing is now marked as network-dependent in both WorkManager constraint selection and the Schedules screen summary. Added a regression assertion for X publishing steps.

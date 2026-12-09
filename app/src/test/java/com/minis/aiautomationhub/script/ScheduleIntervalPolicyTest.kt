@@ -8,6 +8,7 @@ class ScheduleIntervalPolicyTest {
     @Test
     fun `network requirement includes browser and URL steps`() {
         assertEquals(true, stepsRequireNetwork(listOf(ScriptStep.OpenUrl("https://example.com"))))
+        assertEquals(true, stepsRequireNetwork(listOf(ScriptStep.XPublishText("Post to X"))))
         assertEquals(true, stepsRequireNetwork(listOf(ScriptStep.BrowserAction(BrowserOperation.READ_TEXT))))
         assertEquals(true, stepsRequireNetwork(listOf(ScriptStep.HttpRequest(method = "GET", url = "https://example.com"))))
         assertEquals(false, stepsRequireNetwork(listOf(ScriptStep.Notification("title", "message"))))

@@ -20,7 +20,7 @@ internal fun normalizeScheduleIntervalMinutes(value: Long): Long =
 /** Recursively identify steps that need an available network before background execution. */
 internal fun stepsRequireNetwork(steps: List<ScriptStep>): Boolean = steps.any { step ->
     when (step) {
-        is ScriptStep.HttpRequest, is ScriptStep.OpenUrl, is ScriptStep.BrowserAction -> true
+        is ScriptStep.HttpRequest, is ScriptStep.OpenUrl, is ScriptStep.BrowserAction, is ScriptStep.XPublishText -> true
         is ScriptStep.Condition -> stepsRequireNetwork(step.onTrue) || stepsRequireNetwork(step.onFalse)
         is ScriptStep.UserConfirmation -> stepsRequireNetwork(step.onConfirm) || stepsRequireNetwork(step.onCancel)
         is ScriptStep.Loop -> stepsRequireNetwork(step.body)
