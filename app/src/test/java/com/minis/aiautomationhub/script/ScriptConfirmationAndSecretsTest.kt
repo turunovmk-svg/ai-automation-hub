@@ -288,6 +288,14 @@ class ScriptConfirmationAndSecretsTest {
         val unknownStepResult = ScriptEngine(FakeHost()).execute(script, resumeFrom = unknownCompletedStep)
         assertEquals(ScriptStatus.FAILED, unknownStepResult.status)
         assertEquals("INVALID_RESUME_CHECKPOINT", unknownStepResult.error)
+
+        val incomplete = ModelGson.gson.fromJson(
+            """{"scriptId":"${script.id}","stepIndex":0}""",
+            ExecutionCheckpoint::class.java
+        )
+        val incompleteResult = ScriptEngine(FakeHost()).execute(script, resumeFrom = incomplete)
+        assertEquals(ScriptStatus.FAILED, incompleteResult.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", incompleteResult.error)
     }
 
     @Test
