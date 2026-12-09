@@ -36,4 +36,12 @@ class StepEditDialogSecurityTest {
         assertTrue(HEADER_PLACEHOLDER.containsMatchIn("Bearer {{accessToken}}"))
         assertFalse(HEADER_PLACEHOLDER.containsMatchIn("Bearer pasted-token-value"))
     }
+    @Test
+    fun `credential templates cannot hide appended literal values`() {
+        assertTrue(validateHttpEditorUrl("https://example.com/api?access_token=hardcoded{{secret:API_TOKEN}}") != null)
+        assertFalse(isSafeSensitiveHeaderValue("Authorization", "Bearer {{secret:API_TOKEN}} pasted"))
+        assertTrue(isSafeSensitiveHeaderValue("Authorization", "Bearer {{secret:API_TOKEN}}"))
+        assertTrue(isSafeSensitiveHeaderValue("X-API-Key", "{{secret:API_TOKEN}}"))
+    }
+
 }
