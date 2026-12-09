@@ -22,3 +22,13 @@ class IntegrationCheckerTest {
         assertFalse(detail.contains("Authorization"))
     }
 }
+
+
+test("sanitizes social provider failures without echoing token-bearing request details", () => {
+    const xDetail = sanitizedIntegrationFailure("X API", 401);
+    const tiktokDetail = sanitizedIntegrationFailure("TikTok API", 403);
+    assert.equal(xDetail, "X API request failed (HTTP 401)");
+    assert.equal(tiktokDetail, "TikTok API request failed (HTTP 403)");
+    assert.equal(xDetail.includes("Bearer"), false);
+    assert.equal(tiktokDetail.includes("access_token"), false);
+});

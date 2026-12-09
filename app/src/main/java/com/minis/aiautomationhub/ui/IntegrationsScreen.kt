@@ -82,6 +82,12 @@ fun IntegrationsScreen(
     val aiSecretName = prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY"
     var checkingTelegram by remember { mutableStateOf(false) }
     var checkingAi by remember { mutableStateOf(false) }
+    var checkingX by remember { mutableStateOf(false) }
+    var checkingTikTok by remember { mutableStateOf(false) }
+    var xState by remember { mutableStateOf(if (xTokenConfigured) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
+    var tikTokState by remember { mutableStateOf(if (tiktokTokenConfigured) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
+    var xDetail by remember { mutableStateOf("") }
+    var tikTokDetail by remember { mutableStateOf("") }
     var integrationMessage by remember { mutableStateOf<String?>(null) }
     var telegramState by remember {
         mutableStateOf(
@@ -258,14 +264,24 @@ fun IntegrationsScreen(
             )
             IntegrationRow(
                 label = "X / Twitter API",
-                value = if (xTokenConfigured) "X_ACCESS_TOKEN есть · не проверен" else "нужен X_ACCESS_TOKEN",
-                status = IndexStatus.Warn,
+                value = when (xState) {
+                    IntegrationChecker.State.NOT_CONFIGURED -> "нужен X_ACCESS_TOKEN"
+                    IntegrationChecker.State.NOT_VERIFIED -> "токен сохранён · не проверен"
+                    IntegrationChecker.State.CONNECTED -> "пользовательский токен подтверждён"
+                    IntegrationChecker.State.FAILED -> "ошибка: $xDetail"
+                },
+                status = when (xState) { IntegrationChecker.State.CONNECTED -> IndexStatus.Ok; IntegrationChecker.State.FAILED -> IndexStatus.Error; else -> IndexStatus.Warn },
                 icon = commonIcons.routeApi
             )
             IntegrationRow(
                 label = "TikTok API",
-                value = if (tiktokTokenConfigured) "TIKTOK_ACCESS_TOKEN есть · не проверен" else "нужен TIKTOK_ACCESS_TOKEN",
-                status = IndexStatus.Warn,
+                value = when (tikTokState) {
+                    IntegrationChecker.State.NOT_CONFIGURED -> "нужен TIKTOK_ACCESS_TOKEN"
+                    IntegrationChecker.State.NOT_VERIFIED -> "токен сохранён · не проверен"
+                    IntegrationChecker.State.CONNECTED -> "OAuth-токен подтверждён"
+                    IntegrationChecker.State.FAILED -> "ошибка: $tikTokDetail"
+                },
+                status = when (tikTokState) { IntegrationChecker.State.CONNECTED -> IndexStatus.Ok; IntegrationChecker.State.FAILED -> IndexStatus.Error; else -> IndexStatus.Warn },
                 icon = commonIcons.routeApi
             )
             IntegrationRow(
@@ -329,6 +345,41 @@ fun IntegrationsScreen(
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface)
                 ) { Text(if (checkingAi) "ПРОВЕРКА…" else "ПРОВЕРИТЬ AI") }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = {
+                        checkingX = true
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) { checker.checkX() }
+                            xState = result.state
+                            xDetail = result.detail
+                            checkingX = false
+                            integrationMessage = "X: ${result.detail}"
+                        }
+                    },
+                    enabled = !checkingX,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface)
+                ) { Text(if (checkingX) "ПРОВЕРКА X…" else "ПРОВЕРИТЬ X") }
+                Button(
+                    onClick = {
+                        checkingTikTok = true
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) { checker.checkTikTok() }
+                            tikTokState = result.state
+                            tikTokDetail = result.detail
+                            checkingTikTok = false
+                            integrationMessage = "TikTok: ${result.detail}"
+                        }
+                    },
+                    enabled = !checkingTikTok,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface)
+                ) { Text(if (checkingTikTok) "ПРОВЕРКА TIKTOK…" else "ПРОВЕРИТЬ TIKTOK") }
             }
             integrationMessage?.let {
                 Text(it, style = typography.monoSmall, color = colors.onSurfaceVariant,
