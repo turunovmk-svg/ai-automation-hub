@@ -70,7 +70,8 @@ class HttpEngine(
 ) {
     fun execute(request: HttpRequestSpec, isCancelled: () -> Boolean = { false }): HttpResult {
         if (requiresHttpsForSensitiveHttpRequest(
-                request.url, request.body, request.headers, request.query, containsSecretDerivedSubstitution = false
+                request.url, request.body, request.headers, request.query,
+                containsSecretDerivedSubstitution = request.containsSecretDerivedSubstitution
             )
         ) {
             return HttpResult(false, 0, "", "Cleartext HTTP blocked for credential-bearing request")

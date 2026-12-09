@@ -623,7 +623,8 @@ sealed class ScriptStep {
                     timeoutMs.coerceIn(1L, 300_000L),
                     ctx.maxHttpTimeoutMs.coerceIn(15_000L, 60_000L)
                 ),
-                query = resolvedQuery
+                query = resolvedQuery,
+                containsSecretDerivedSubstitution = secretDerivedSubstitution
             )
 
             val retryLimit = maxRetries.coerceIn(0, MAX_HTTP_RETRIES)

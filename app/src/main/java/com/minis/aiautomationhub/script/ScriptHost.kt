@@ -85,7 +85,9 @@ data class HttpRequestSpec(
     val headers: Map<String, String>,
     val body: String?,
     val timeoutMs: Long,
-    val query: Map<String, String> = emptyMap()
+    val query: Map<String, String> = emptyMap(),
+    /** Preserves taint metadata after secret-derived templates have been resolved. */
+    val containsSecretDerivedSubstitution: Boolean = false
 )
 
 /**
