@@ -4,7 +4,7 @@
 
 - Repo: turunovmk-svg/ai-automation-hub (GitLab project ID 89953405).
 - Branch: work/recover-local-progress.
-- Latest branch HEAD at handoff refresh: 7ae498e03fd2f758dbb367351ce16b58e914b780 (branch `work/recover-local-progress`).
+- Latest branch HEAD at handoff refresh: 38372b2484f8ec4af0e891eb3c6801e18588b937 (branch `work/recover-local-progress`).
 - Current-head verification: not compiled and no current-head JVM/Worker tests have passed. Pipeline 3174844908 failed immediately with `ci_quota_exceeded` before any runner started; it produced no APK. CI is now gated behind explicit `RUN_VERIFICATION=true` or a tag so source commits stop generating failed quota jobs.
 - Implemented in source: workflow editor/execution and guarded deterministic steps; local encrypted secret store and encrypted cross-device vault upload/restore; account sync conflict/tombstone handling; X OAuth/text publishing path; TikTok OpenSDK/Worker OAuth and video upload path; Android Accessibility actions; Browser Manager with HTTPS-only navigation, socket-level pinned CONNECT proxy, origin-bound confirmation, and fail-closed current-navigation tunnel proof.
 - Remaining before “only build remains”: current-head compile and tests; genuine on-device GGUF/llama.cpp inference (not implemented); deploy/configure Cloudflare Worker/D1 and secrets; provider-side app registration/approval and live OAuth/publishing verification; real two-device sync/vault round-trip. External account setup cannot be truthfully marked complete from source alone.
@@ -674,3 +674,9 @@
 - Latest branch HEAD before this note: `30860588fd2c74bb871fa4b7ef060f0621817667`.
 - Updated `.gitlab-ci.yml` so source pushes do not repeatedly create jobs that immediately fail while the free CI quota is exhausted. Verification now runs only when explicitly started with `RUN_VERIFICATION=true`, or for a tag. When implementation is ready for the one consolidated build/test pass, manually run a GitLab pipeline with that variable set. Branch release packaging remains manual.
 - This change does not claim tests passed and does not start a build.
+
+
+## Vault payload bounds — 2026-12-09 12:42 UTC
+- Source commits: `8e8fe84544d6ca34d5823a07336de5129758a283` and `38372b2484f8ec4af0e891eb3c6801e18588b937`.
+- `VaultCrypto` now rejects oversized plaintext before UTF-8 allocation, bounds encoded encrypted-vault fields before Base64 decoding, enforces a 500,000-byte ciphertext ceiling aligned with the Worker API, and checks the decrypted plaintext ceiling. Added JVM regression cases for oversized inputs.
+- Verification: NOT RUN. Pipeline is skipped intentionally because CI quota is exhausted; no compile, JVM test, APK, phone test, merge, or release.

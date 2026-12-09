@@ -17,7 +17,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Current repository state (verified 2026-12-09)
 - GitLab project: https://gitlab.com/turunovmk-svg/ai-automation-hub (project ID 89953405; private).
 - Active branch: work/recover-local-progress.
-- Latest source checkpoint before this documentation refresh: 836701c4d770e6311c0ea178bcce963c45297bf1; this documentation commit will advance the branch.
+- Latest source checkpoint before this documentation refresh: 38372b2484f8ec4af0e891eb3c6801e18588b937; this documentation commit will advance the branch.
 - Latest pipeline on the active branch: 3174239505, status skipped by [skip ci]. No build/tests have run for the current source changes.
 - Last known green baseline is pipeline #360 / ID 3173659473 at the older SHA 9772cfc3b36780c5211b56e313cdc0638eabee5f (unit tests and debug APK passed there). That result does not verify the current source.
 - CI quota has been exhausted on recent attempts. Keep intermediate commits skipped and do not trigger another pipeline until the implementation pass is complete and a viable quota/runner is available.
@@ -651,3 +651,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Added Android Accessibility resource-ID reporting, reduced event subscription, app picker, foreground wait, node cleanup, and diagnostics for workflow structural errors.
 - Current source still lacks native on-device LLM inference; Diagnostics accurately labels this gap. Cloudflare D1 deployment, provider approvals/credentials, current-HEAD compilation/tests, real browser socket behavior and two-device sync remain unverified.
 - No build/test/device/merge/release actions were performed; commits use `[skip ci]`.
+
+
+## Vault payload bounds follow-up (2026-12-09 12:42 UTC)
+- Latest source checkpoint: `38372b2484f8ec4af0e891eb3c6801e18588b937` on `work/recover-local-progress`.
+- `VaultCrypto` rejects oversized plaintext before UTF-8 allocation and caps decoded encrypted payload size before/after Base64 decoding; added JVM regression cases.
+- Source-only, NOT VERIFIED. CI intentionally skipped due exhausted quota. No phone test, merge, deployment, or release.
