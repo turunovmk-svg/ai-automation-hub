@@ -151,6 +151,17 @@ class ScriptEngine(
                 error = e.prompt,
                 toolResults = toolResults.toList()
             )
+        } catch (e: Exception) {
+            // Unexpected host/adapter exceptions must become a recorded failure,
+            // not escape the coroutine or leak exception text that may contain secrets.
+            log("Ошибка: непредвиденная ошибка шага (${e.javaClass.simpleName})")
+            ExecutionResult(
+                status = ScriptStatus.FAILED,
+                log = logLines.toList(),
+                durationMs = System.currentTimeMillis() - startTime,
+                error = "UNEXPECTED_STEP_ERROR",
+                toolResults = toolResults.toList()
+            )
         }
     }
 

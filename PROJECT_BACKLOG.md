@@ -80,3 +80,8 @@
 ## Notification privacy — 2026-12-09
 - [x] Remove user-controlled workflow name/prompt from background confirmation notification preview; use generic text instead.
 - Status: source-only, not compile/runtime verified. CI intentionally skipped because quota remains exhausted.
+
+
+## Script engine robustness — 2026-12-09
+- [x] Convert unexpected exceptions in `ScriptEngine.execute` into a stable failed execution result; avoid logging raw exception messages that could include secrets.
+- Status: source-only, not build/runtime verified. CI quota remains exhausted.

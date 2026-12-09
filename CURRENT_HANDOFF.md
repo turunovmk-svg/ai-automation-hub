@@ -48,3 +48,8 @@
 ## Notification privacy hardening — 2026-12-09
 - Updated `ScriptRunnerWorker`: confirmation notifications no longer expose workflow names or user-authored prompt text in notification previews; generic text directs the user to open the app.
 - Source-only change; no compile/test verification. CI quota remains blocked; no phone test, merge, or release.
+
+
+## Script engine exception containment — 2026-12-09
+- `ScriptEngine.execute` now converts unexpected exceptions into `FAILED / UNEXPECTED_STEP_ERROR` instead of letting them escape the workflow coroutine. The logged detail is limited to the exception class; raw exception text is not logged. Explicit cancellation/confirmation exceptions remain handled first.
+- No compile/test run; quota blocked CI. No phone testing, merge, or release.

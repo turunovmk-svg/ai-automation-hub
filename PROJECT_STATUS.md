@@ -151,3 +151,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Notification privacy hardening — 2026-12-09
 - Background workflow confirmation notifications no longer display the workflow name or user-defined confirmation prompt on the lock screen. The notification now uses generic text and opens the app for details, reducing accidental disclosure of private workflow context.
 - Source change only; no build/test or phone test. Latest expected source checkpoint is this commit; CI remains intentionally skipped due quota exhaustion.
+
+
+## Script engine exception containment — 2026-12-09
+- Added a final exception boundary in `ScriptEngine.execute`: unexpected adapter/host exceptions are converted to a recorded `FAILED` result with a stable error code, and exception text is not copied into logs where it could contain secrets. Cancellation and explicit confirmation paths retain their dedicated handling.
+- Source only; compilation and tests remain unverified; CI skipped due quota.
