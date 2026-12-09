@@ -71,6 +71,8 @@ fun IntegrationsScreen(
     // PC-15: хранение состояний, а не мгновенных «есть/нет»
     val checker = remember { IntegrationChecker(AppSecretsStoreAdapter) }
     val scope = rememberCoroutineScope()
+    val prefs = remember { context.getSharedPreferences("ai_automation_hub_ai", Context.MODE_PRIVATE) }
+    val aiSecretName = prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY"
     var checkingTelegram by remember { mutableStateOf(false) }
     var checkingAi by remember { mutableStateOf(false) }
     var integrationMessage by remember { mutableStateOf<String?>(null) }
@@ -80,13 +82,12 @@ fun IntegrationsScreen(
             else IntegrationChecker.State.NOT_CONFIGURED
         )
     }
-    var aiState by remember { mutableStateOf(if (AppSecrets.has("AI_API_KEY")) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
+    var aiState by remember { mutableStateOf(if (AppSecrets.has(aiSecretName)) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
     var telegramDetail by remember { mutableStateOf("") }
     var aiDetail by remember { mutableStateOf("") }
     var chatId by remember { mutableStateOf(AppSecrets.has("CHAT_ID")) }
     var telegramToken by remember { mutableStateOf(AppSecrets.has("BOT_TOKEN")) }
-    val prefs = remember { context.getSharedPreferences("ai_automation_hub_ai", Context.MODE_PRIVATE) }
-    val aiKey = AppSecrets.has(prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY")
+    val aiKey = AppSecrets.has(aiSecretName)
     val xTokenConfigured = AppSecrets.has("X_ACCESS_TOKEN")
     val tiktokTokenConfigured = AppSecrets.has("TIKTOK_ACCESS_TOKEN")
     val mastodonTokenConfigured = AppSecrets.has("MASTODON_ACCESS_TOKEN")
