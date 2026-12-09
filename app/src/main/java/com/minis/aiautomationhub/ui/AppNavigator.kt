@@ -576,6 +576,7 @@ private fun ScreenContent(
                     onTimeoutChange = { cycleTimeout(context) },
                     onBackgroundEnable = { enabled -> setBackgroundEnabled(context, enabled) },
                     onSyncToggle = { enabled ->
+                        settingsPrefs.edit().putBoolean("sync_enabled", enabled).apply()
                         if (enabled) {
                             val repository = ScriptRepository.getInstance(context)
                             scope.launch {

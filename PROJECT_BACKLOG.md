@@ -139,3 +139,13 @@
 ## Checkpoint masking regression
 - [x] Add automated coverage for secret-derived variable masking after resume/checkpoint round-trip.
 - Status: source-only; tests/build not yet run.
+
+
+## Consolidated code pass — 2026-12-09
+- [x] Fix Routes UI run-state lifecycle: collect actual ExecutionResult, display terminal status, clear running state in finally, and keep running state until cancellation completes.
+- [x] Redact import parser exception details from user-visible errors.
+- [x] Expose the existing authenticated script-sync preference in Settings and persist it before starting sync.
+- [x] Display a Browser Manager trust-boundary warning for untrusted page content.
+- [ ] Verify all changes with a consolidated build and tests when a usable runner/quota is available.
+- [ ] Still incomplete: secure WebView socket-level destination pinning; client-side encrypted cross-device settings/secrets vault; X/TikTok OAuth; deployed Worker/D1 validation; full UI/runtime audit.
+- Changes are source-only; no tests/build run. Do not mark release-ready.

@@ -135,3 +135,11 @@
 - Integrations UI no longer shows a misleading “Mastodon API” row; it now accurately identifies the generic HTTP API/Webhook path. Social APIs still do not claim OAuth support that is not implemented.
 - No build, tests, migration, deployment, or device test was run. Latest source changes are committed with `[skip ci]` due to CI quota constraints. Browser WebView still performs DNS checks but cannot pin the actual WebView socket destination; this remains a documented security limitation, not considered fixed.
 - Cross-device secret/settings sync remains intentionally unimplemented until a client-side encrypted vault protocol, recovery behavior, and explicit user-consent flow are designed and tested.
+
+
+## Consolidated implementation pass — 2026-12-09
+- Fixed a workflow-run UI defect: Routes now awaits the runner result, shows a terminal status, and clears the running indicator in finally; stop requests keep the scenario marked active until the runner actually exits. Unexpected errors are shown generically.
+- Import errors no longer echo parser/clipboard exception details into the UI.
+- Made the existing sync preference visible and functional: authenticated users can enable/disable script sync from Settings; unauthenticated users are directed to account setup; the preference is persisted before sync is launched.
+- Added an explicit Browser Manager trust-boundary warning that website text is untrusted content, not system instructions. This is a UI reminder, not a complete prompt-injection mitigation.
+- Source-only change; no build or tests executed due the known CI quota block. WebView socket-level DNS pinning remains unresolved; cross-device encrypted secret/settings sync and social OAuth remain incomplete. No phone test, merge, deployment, or release.

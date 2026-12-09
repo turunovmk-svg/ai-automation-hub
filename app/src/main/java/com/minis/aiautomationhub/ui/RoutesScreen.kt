@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,7 @@ import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptTransfer
 import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ValidationIssue
+import kotlinx.coroutines.launch
 
 private enum class EditorMode { Graph, List }
 
@@ -78,6 +80,7 @@ fun RoutesScreen(
     var stepToEdit by remember { mutableStateOf<ScriptStep?>(null) }
     var pendingPort by remember { mutableStateOf<Pair<String, String>?>(null) }
     val runner = remember { com.minis.aiautomationhub.script.ScriptRunner(context) }
+    val runScope = rememberCoroutineScope()
     var runningScriptId by remember { mutableStateOf<String?>(null) }
 
     /** TASK B: тап по порту выбирает источник связи */
@@ -468,7 +471,7 @@ fun RoutesScreen(
                                     imported.forEach { repository.saveScript(it, overwrite = true) }
                                     validationMessage = "Импортировано сценариев: ${imported.size}"
                                 } catch (e: Exception) {
-                                    validationMessage = "Ошибка импорта: ${e.message}"
+                                    validationMessage = "Ошибка импорта: формат или содержимое сценария недопустимо"
                                 }
                             }
                         },
@@ -487,10 +490,22 @@ fun RoutesScreen(
                         val script = editing ?: return@Button
                         if (isThisRunning) {
                             runner.cancel(script.id)
-                            runningScriptId = null
+                            validationMessage = "Отправлен запрос на остановку сценария"
                         } else {
                             runningScriptId = script.id
-                            onRunScript(script)
+                            validationMessage = "Сценарий запущен: " + script.name
+                            runScope.launch {
+                                try {
+                                    val result = runner.run(script)
+                                    validationMessage = "Выполнение завершено: " + result.status.name
+                                } catch (_: kotlinx.coroutines.CancellationException) {
+                                    validationMessage = "Выполнение отменено"
+                                } catch (_: Exception) {
+                                    validationMessage = "Ошибка выполнения сценария"
+                                } finally {
+                                    if (runningScriptId == script.id) runningScriptId = null
+                                }
+                            }
                         }
                     },
                     modifier = Modifier
