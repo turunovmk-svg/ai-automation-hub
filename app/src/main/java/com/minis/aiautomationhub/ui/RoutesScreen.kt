@@ -216,6 +216,10 @@ fun RoutesScreen(
                 onCancel = listOf(ScriptStep.Log("Пользователь отменил"))
             )
             "launchApp" -> ScriptStep.LaunchApp("com.example.app")
+            "androidAction" -> ScriptStep.AndroidAppAction(
+                operation = com.minis.aiautomationhub.script.AndroidActionOperation.WAIT_FOR_TEXT,
+                targetPackage = "com.example.app", selector = "Continue"
+            )
             "openUrl" -> ScriptStep.OpenUrl("https://example.com")
             else -> return
         }
@@ -665,6 +669,7 @@ fun RoutesScreen(
                             "foreach" to "Перебор коллекции",
                             "confirmation" to "Подтверждение пользователя",
                             "launchApp" to "Запуск приложения",
+                            "androidAction" to "Действие Android-приложения",
                             "openUrl" to "Открыть URL"
                         ).forEach { (type, label) ->
                             TextButton(

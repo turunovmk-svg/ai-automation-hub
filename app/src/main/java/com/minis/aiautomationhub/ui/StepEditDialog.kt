@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
@@ -28,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.script.ScriptStep
+import com.minis.aiautomationhub.script.AndroidActionOperation
 import com.minis.aiautomationhub.script.BrowserOperation
 import com.minis.aiautomationhub.script.ScriptValue
 
@@ -165,6 +169,71 @@ fun StepEditDialog(
                         NestedStepsEditor("ТЕЛО ПЕРЕБОРА", bodySteps, { bodySteps = it })
                         SaveAction {
                             onSave(step.copy(collectionVariable = listVariable, itemVariable = itemVariable, body = bodySteps))
+                        }
+                    }
+
+                    is ScriptStep.AndroidAppAction -> {
+                        var operation by remember { mutableStateOf(step.operation) }
+                        var operationMenuExpanded by remember { mutableStateOf(false) }
+                        var targetPackage by remember { mutableStateOf(step.targetPackage) }
+                        var selector by remember { mutableStateOf(step.selector) }
+                        var value by remember { mutableStateOf(step.value) }
+                        var storeAs by remember { mutableStateOf(step.storeAs ?: "") }
+                        var timeout by remember { mutableStateOf(step.timeoutMs.toString()) }
+                        var requireConfirmation by remember { mutableStateOf(step.requireConfirmation) }
+                        var allowPasswordField by remember { mutableStateOf(step.allowPasswordField) }
+                        Text(
+                            "Действия выполняются только в выбранном приложении, когда оно на переднем плане. Подтверждение включено по умолчанию.",
+                            style = typography.bodySmall, color = colors.onSurfaceVariant
+                        )
+                        Text("Операция", style = typography.titleSmall, color = colors.onSurface)
+                        Button(
+                            onClick = { operationMenuExpanded = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface)
+                        ) { Text(operation.wireName) }
+                        DropdownMenu(
+                            expanded = operationMenuExpanded,
+                            onDismissRequest = { operationMenuExpanded = false }
+                        ) {
+                            AndroidActionOperation.values().forEach { candidate ->
+                                DropdownMenuItem(
+                                    text = { Text(candidate.wireName) },
+                                    onClick = { operation = candidate; operationMenuExpanded = false }
+                                )
+                            }
+                        }
+                        LabeledField("Package name целевого приложения", targetPackage, { targetPackage = it.trim() }, fieldColors())
+                        LabeledField("Текст или resource ID элемента", selector, { selector = it }, fieldColors())
+                        if (operation == AndroidActionOperation.SET_TEXT_BY_VIEW_ID) {
+                            LabeledField("Текст для ввода (поддерживает секреты)", value, { value = it }, fieldColors())
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Checkbox(checked = allowPasswordField, onCheckedChange = { allowPasswordField = it })
+                                Text("Разрешить ввод в поле пароля", style = typography.bodySmall, color = colors.onSurfaceVariant)
+                            }
+                        }
+                        LabeledField("Сохранить результат в переменную (для READ/WAIT)", storeAs, { storeAs = it.trim() }, fieldColors())
+                        LabeledField("Тайм-аут (мс, 250–30000)", timeout, { timeout = it.filter(Char::isDigit) }, fieldColors())
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(checked = requireConfirmation, onCheckedChange = { requireConfirmation = it })
+                            Text("Спрашивать подтверждение перед действием", style = typography.bodySmall, color = colors.onSurfaceVariant)
+                        }
+                        SaveAction {
+                            val boundedTimeout = timeout.toLongOrNull()
+                            if (targetPackage.matches(Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")) &&
+                                boundedTimeout != null && boundedTimeout in 250L..30_000L &&
+                                (operation !in setOf(
+                                    AndroidActionOperation.CLICK_TEXT, AndroidActionOperation.CLICK_VIEW_ID,
+                                    AndroidActionOperation.SET_TEXT_BY_VIEW_ID, AndroidActionOperation.READ_TEXT_BY_VIEW_ID,
+                                    AndroidActionOperation.WAIT_FOR_TEXT
+                                ) || selector.isNotBlank())
+                            ) {
+                                onSave(step.copy(
+                                    operation = operation, targetPackage = targetPackage.trim(),
+                                    selector = selector.trim(), value = value, storeAs = storeAs.ifBlank { null },
+                                    timeoutMs = boundedTimeout, requireConfirmation = requireConfirmation,
+                                    allowPasswordField = allowPasswordField
+                                ))
+                            }
                         }
                     }
 
@@ -410,6 +479,7 @@ private fun NestedStepsEditor(
                         "foreach" to "Перебор коллекции",
                         "confirmation" to "Подтверждение пользователя",
                         "launchApp" to "Запуск приложения",
+                        "androidAction" to "Действие Android-приложения",
                         "openUrl" to "Открыть URL"
                     ).forEach { (type, label) ->
                         TextButton(
@@ -427,6 +497,7 @@ private fun NestedStepsEditor(
                                         "Продолжить?", listOf(ScriptStep.Log("Подтверждено")), listOf(ScriptStep.Log("Отклонено"))
                                     )
                                     "launchApp" -> ScriptStep.LaunchApp("com.example.app")
+                                    "androidAction" -> ScriptStep.AndroidAppAction(AndroidActionOperation.WAIT_FOR_TEXT, "com.example.app", "Continue")
                                     else -> ScriptStep.OpenUrl("https://example.com")
                                 }
                                 onChange(steps + next)
@@ -461,6 +532,7 @@ private fun stepTitle(step: ScriptStep): String = when (step) {
     is ScriptStep.Delay -> "Задержка"
     is ScriptStep.Log -> "Журнал"
     is ScriptStep.LaunchApp -> "Запуск приложения"
+    is ScriptStep.AndroidAppAction -> "Действие Android-приложения"
     is ScriptStep.OpenUrl -> "Открытие URL"
     is ScriptStep.Condition -> "Условие"
     is ScriptStep.UserConfirmation -> "Подтверждение"

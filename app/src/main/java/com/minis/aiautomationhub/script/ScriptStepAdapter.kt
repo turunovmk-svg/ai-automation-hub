@@ -84,6 +84,16 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
             is ScriptStep.Delay -> out.name("ms").value(step.ms)
             is ScriptStep.Log -> out.name("message").value(step.message)
             is ScriptStep.LaunchApp -> out.name("packageName").value(step.packageName)
+            is ScriptStep.AndroidAppAction -> {
+                out.name("operation").value(step.operation.wireName)
+                out.name("targetPackage").value(step.targetPackage)
+                out.name("selector").value(step.selector)
+                out.name("value").value(step.value)
+                step.storeAs?.let { out.name("storeAs").value(it) }
+                out.name("timeoutMs").value(step.timeoutMs)
+                out.name("requireConfirmation").value(step.requireConfirmation)
+                out.name("allowPasswordField").value(step.allowPasswordField)
+            }
             is ScriptStep.OpenUrl -> out.name("url").value(step.url)
             is ScriptStep.Condition -> {
                 out.name("operator").value(step.operator)
@@ -145,6 +155,18 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
             "delay" -> ScriptStep.Delay(long("ms"), id)
             "log" -> ScriptStep.Log(str("message") ?: "", id)
             "launch-app" -> ScriptStep.LaunchApp(str("packageName") ?: "", id)
+            "android-app-action" -> ScriptStep.AndroidAppAction(
+                operation = try { AndroidActionOperation.fromWireName(str("operation") ?: "") }
+                    catch (_: Exception) { throw com.google.gson.JsonParseException("Invalid Android action operation") },
+                targetPackage = str("targetPackage") ?: "",
+                selector = str("selector") ?: "",
+                value = str("value") ?: "",
+                storeAs = str("storeAs"),
+                timeoutMs = long("timeoutMs").takeIf { it > 0 } ?: 5_000,
+                requireConfirmation = map["requireConfirmation"] as? Boolean ?: true,
+                allowPasswordField = bool("allowPasswordField"),
+                id = id
+            )
             "open-url" -> ScriptStep.OpenUrl(str("url") ?: "", id)
             "condition" -> ScriptStep.Condition(value("left"), str("operator") ?: "==", value("right"), steps("onTrue"), steps("onFalse"), id)
             "user-confirmation" -> ScriptStep.UserConfirmation(str("prompt") ?: "", steps("onConfirm"), steps("onCancel"), id)
@@ -176,6 +198,7 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
         is ScriptStep.Delay -> "delay"
         is ScriptStep.Log -> "log"
         is ScriptStep.LaunchApp -> "launch-app"
+        is ScriptStep.AndroidAppAction -> "android-app-action"
         is ScriptStep.OpenUrl -> "open-url"
         is ScriptStep.Condition -> "condition"
         is ScriptStep.UserConfirmation -> "user-confirmation"

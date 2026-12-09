@@ -133,6 +133,7 @@ object ScriptGraphBuilder {
             is ScriptStep.BrowserAction -> "Браузер: ${step.operation.wireName}"
             is ScriptStep.Log -> "Лог: ${step.message.take(30)}"
             is ScriptStep.LaunchApp -> "Запуск: ${step.packageName}"
+            is ScriptStep.AndroidAppAction -> "Android: ${step.operation.wireName} · ${step.targetPackage}"
             is ScriptStep.OpenUrl -> "URL: ${step.url.take(30)}"
             is ScriptStep.UserConfirmation -> "Подтверждение"
             is ScriptStep.Loop -> "Цикл ×${step.count}"
@@ -166,6 +167,27 @@ object ScriptGraphValidator {
         // Validate every nested step, not only top-level steps.
         allSteps.forEach { step ->
             when (step) {
+                is ScriptStep.AndroidAppAction -> {
+                    if (!step.targetPackage.matches(Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"))) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Android action: target package is invalid"))
+                    }
+                    if (step.timeoutMs !in 250L..30_000L) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Android action: timeout must be 250–30000 ms"))
+                    }
+                    if (step.storeAs?.isNotBlank() == true && !Regex("^[A-Za-z_][A-Za-z0-9_]{0,127}$").matches(step.storeAs)) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Android action: invalid output variable name"))
+                    }
+                    if (step.operation in setOf(
+                            AndroidActionOperation.CLICK_TEXT, AndroidActionOperation.CLICK_VIEW_ID,
+                            AndroidActionOperation.SET_TEXT_BY_VIEW_ID, AndroidActionOperation.READ_TEXT_BY_VIEW_ID,
+                            AndroidActionOperation.WAIT_FOR_TEXT
+                        ) && step.selector.isBlank()) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Android action: selector is required"))
+                    }
+                    if (step.allowPasswordField && step.operation != AndroidActionOperation.SET_TEXT_BY_VIEW_ID) {
+                        issues.add(ValidationIssue(Severity.WARNING, step.id, "Password-field permission has no effect for this operation"))
+                    }
+                }
                 is ScriptStep.BrowserAction -> {
                     if (step.operation != BrowserOperation.READ_TEXT && step.selector.isBlank()) {
                         issues.add(ValidationIssue(Severity.ERROR, step.id, "Browser action: CSS selector is required"))

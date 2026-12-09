@@ -854,3 +854,8 @@
 - Added a user-enabled AccessibilityService and a new AndroidAppAction step model with package-bound actions (click text/view ID, set/read text, wait for text, scroll, Back), output variables, bounded timeouts and foreground confirmation by default. Password fields are blocked unless explicitly enabled in the step.
 - The service rejects actions when the selected package is not the active foreground package and never interprets screen content as commands. Step serialization/editor/validation integration is still in progress; this is not yet a usable end-to-end workflow feature.
 - Source-only; service lifecycle and device tests remain pending.
+
+
+## Android accessibility step serialization, validation and editor — 2026-12-09
+- Wired AndroidAppAction into JSON serialization/deserialization, graph labels/validation, scenario summaries and the professional step picker/editor. The editor exposes operation, package, selector, text, output variable, timeout, confirmation and password-field opt-in.
+- End-to-end workflow step is now represented in the app model; compile, JSON round-trip, confirmation/checkpoint behavior and real AccessibilityService execution still need tests.
