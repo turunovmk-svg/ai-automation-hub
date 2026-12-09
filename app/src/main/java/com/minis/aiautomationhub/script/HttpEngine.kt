@@ -234,9 +234,6 @@ class HttpEngine(
         }
     }
 
-    private fun effectivePort(uri: URI): Int =
-        if (uri.port >= 0) uri.port else if (uri.scheme.equals("https", true)) 443 else 80
-
     private fun sanitize(prefix: String, url: String, cause: Throwable?): String {
         var message = prefix
         message = message.replace(url, "<url>")
