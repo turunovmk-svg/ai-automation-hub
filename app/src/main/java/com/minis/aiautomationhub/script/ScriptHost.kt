@@ -98,6 +98,12 @@ interface SecretStore {
     fun delete(name: String)
     fun names(): List<String>
 
+    /** Replace all secrets as one logical operation. Implementations should persist atomically. */
+    fun replaceAll(values: Map<String, String>) {
+        names().forEach(::delete)
+        values.forEach { (name, value) -> put(name, value) }
+    }
+
     /**
      * Имена секретов, значение которых не удалось прочитать
      * (повреждённые данные / утраченный ключ). По умолчанию пусто:
@@ -126,6 +132,12 @@ class InMemorySecretStore(
     }
 
     override fun names(): List<String> = values.keys.toList()
+
+    @Synchronized
+    override fun replaceAll(values: Map<String, String>) {
+        this.values.clear()
+        this.values.putAll(values)
+    }
 }
 
 /**

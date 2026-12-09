@@ -195,8 +195,9 @@ fun SecretsScreen(
             val previousSettings = readVaultSettings(context)
             try {
                 withContext(Dispatchers.IO) {
-                    AppSecrets.names().filterNot { it in bundle.secrets }.forEach { name -> AppSecrets.delete(name) }
-                    bundle.secrets.forEach { (name, value) -> AppSecrets.put(name, value) }
+                    // SecretStore implementations with atomic replacement avoid leaving a
+                    // partially restored set if encryption or persistence fails mid-loop.
+                    AppSecrets.replaceAll(bundle.secrets)
                     val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
                     val saved = prefs.edit()
                         .putString("theme_mode", bundle.settings.getValue("theme_mode"))
@@ -210,10 +211,7 @@ fun SecretsScreen(
             } catch (restoreError: Exception) {
                 // Best-effort rollback if device storage fails mid-restore.
                 withContext(Dispatchers.IO) {
-                    runCatching {
-                        AppSecrets.names().forEach { name -> AppSecrets.delete(name) }
-                        previousSecrets.forEach { (name, value) -> AppSecrets.put(name, value) }
-                    }
+                    runCatching { AppSecrets.replaceAll(previousSecrets) }
                     runCatching { applyVaultSettings(context, previousSettings) }
                 }
                 throw restoreError

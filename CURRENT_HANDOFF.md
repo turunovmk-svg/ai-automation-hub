@@ -374,3 +374,8 @@
 ## Sensitive-field variable-placeholder bypass closed — 2026-12-09
 - Sensitive HTTP headers, query fields, URL query values and recognizable body credentials now accept only explicit {{secret:NAME}} placeholders (and Bearer {{secret:NAME}} for Authorization). Generic {{var}} placeholders are rejected in sensitive fields because the validator cannot prove the variable is secret-derived.
 - Updated editor, cloud-sync guard and recursive runner validation consistently; added regression cases for ordinary variable placeholders. Tests are unrun.
+
+
+## Vault restore persistence hardening — 2026-12-09
+- Added `SecretStore.replaceAll` and an Android implementation that encrypts all values before a single `SharedPreferences.commit()`. Vault restore and rollback now replace the secret set rather than issuing many asynchronous writes, reducing partial-restore risk.
+- Added JVM tests for `InMemorySecretStore.replaceAll`. Not run; Android Keystore/storage failure injection remains outstanding. Secrets and settings live in separate preference files, so cross-file rollback is still best-effort, not a true database transaction.

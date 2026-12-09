@@ -27,6 +27,11 @@ object AppSecrets {
         delegate.delete(name)
     }
 
+    /** Atomically replace the device's secret set when the backing store supports it. */
+    fun replaceAll(values: Map<String, String>) {
+        delegate.replaceAll(values)
+    }
+
     fun names(): List<String> = delegate.names()
 
     fun has(name: String): Boolean = delegate.get(name) != null

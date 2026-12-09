@@ -407,3 +407,10 @@
 - [x] Require secret-store placeholders, not arbitrary workflow variables, for sensitive HTTP fields.
 - [x] Update editor/sync/runtime validation and regression tests consistently.
 - [ ] Run tests/build.
+
+
+## Atomic secret-set restore — 2026-12-09
+- [x] Add `SecretStore.replaceAll`; the Android Keystore-backed implementation encrypts all replacement values first and commits the complete secret set in one SharedPreferences transaction.
+- [x] Route vault restore and rollback through replacement instead of repeated asynchronous per-secret writes.
+- [x] Add JVM coverage for in-memory replacement semantics.
+- [ ] Run tests/build and failure-injection checks; atomicity across the separate secret and settings preference files still relies on best-effort rollback.

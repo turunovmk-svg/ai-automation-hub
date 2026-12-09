@@ -95,6 +95,22 @@ class AndroidSecretStore(context: Context) : SecretStore {
         synchronized(corrupted) { corrupted.remove(name) }
     }
 
+    /** Encrypt the complete replacement first, then commit it in one SharedPreferences transaction. */
+    override fun replaceAll(values: Map<String, String>) {
+        val key = masterKey()
+        val encrypted = values.mapValues { (_, value) ->
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        }
+        val editor = prefs.edit().clear()
+        encrypted.forEach { (name, bytes) ->
+            editor.putString(name, Base64.encodeToString(bytes, Base64.NO_WRAP))
+        }
+        if (!editor.commit()) throw IllegalStateException("Secret store replacement could not be committed")
+        synchronized(corrupted) { corrupted.clear() }
+    }
+
     override fun names(): List<String> {
         return prefs.all.keys.toList()
     }
