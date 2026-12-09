@@ -122,9 +122,20 @@ class ScheduleManager(private val context: Context) {
 
     /** Cancel only this app's script jobs; preserve unrelated WorkManager work. */
     fun cancelAll() {
+        val statusEditor = statusPrefs.edit()
         statusPrefs.all.keys
             .filter { it.startsWith("status_") }
-            .forEach { key -> statusPrefs.edit().putString(key, ScheduleStatus.NOT_SCHEDULED.name).apply() }
+            .forEach { key -> statusEditor.putString(key, ScheduleStatus.NOT_SCHEDULED.name) }
+        statusEditor.commit()
+
+        // Keep the visible per-script switches consistent with the cancelled jobs.
+        val schedulePrefs = context.getSharedPreferences("ai_automation_hub_schedules", Context.MODE_PRIVATE)
+        val scheduleEditor = schedulePrefs.edit()
+        schedulePrefs.all.keys
+            .filter { it.startsWith("enabled_") }
+            .forEach { key -> scheduleEditor.putBoolean(key, false) }
+        scheduleEditor.commit()
+
         workManager.cancelAllWorkByTag(WORK_TAG)
     }
 
