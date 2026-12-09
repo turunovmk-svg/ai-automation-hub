@@ -200,6 +200,8 @@ fun BrowserScreen() {
             pinnedProxy.install()
             proxyReady = true
             proxyStatus = "Защищённый сетевой шлюз активен · HTTPS DNS закрепляется при CONNECT"
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             proxyReady = false
             proxyStatus = "Защищённый браузер недоступен: прокси/закрепление IP не поддерживается. Навигация заблокирована."
@@ -285,6 +287,8 @@ fun BrowserScreen() {
                 )
                 runMessage = "${script.name}: ${result.status}" +
                     (if (result.error != null) " · подробности в журнале выполнения" else "")
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 runMessage = "Не удалось запустить сценарий"
             } finally {
@@ -530,6 +534,8 @@ fun BrowserScreen() {
                                 fillValue = suggestion.value
                                 aiSuggestionMessage = "Предложение AI: ${suggestion.operation} · ${suggestion.explanation}. Селектор заполнен, действие НЕ выполнено. Проверьте его и нажмите нужную кнопку."
                             }
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
                         } catch (_: Exception) {
                             aiSuggestionMessage = "AI не смог предложить действие. Проверьте endpoint, модель, ключ и содержимое страницы."
                         } finally {
@@ -706,6 +712,8 @@ private suspend fun executeBrowserRequest(
                     continuation.resume(BrowserActionResult(success, clean.take(12_000)))
                 }
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             if (continuation.isActive) continuation.resume(BrowserActionResult(false, "Не удалось выполнить действие в браузере"))
         }
