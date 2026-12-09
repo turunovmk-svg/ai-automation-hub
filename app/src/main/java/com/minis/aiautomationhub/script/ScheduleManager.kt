@@ -136,6 +136,12 @@ class ScheduleManager(private val context: Context) {
             .filter { it.startsWith("status_") }
             .forEach { key -> statusEditor.putString(key, ScheduleStatus.PAUSED.name) }
         statusEditor.commit()
+
+        // Also cancel unique names from earlier app versions that predate WORK_TAG.
+        ScriptRepository.getInstance(context).getScripts().forEach { script ->
+            workManager.cancelUniqueWork(periodicWorkName(script.id))
+            workManager.cancelUniqueWork(onceWorkName(script.id))
+        }
         workManager.cancelAllWorkByTag(WORK_TAG)
     }
 
