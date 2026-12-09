@@ -87,11 +87,13 @@ fun SchedulesScreen() {
 
     // Old schedules from a previous version must not keep retrying browser steps in a headless worker.
     LaunchedEffect(scripts) {
-        scripts.filter { requiresOpenBrowser(it) && enabled(it.id) }.forEach { script ->
+        var cancelledLegacySchedule = false
+        scripts.filter { requiresOpenBrowser(it) && prefs.getBoolean("enabled_${it.id}", false) }.forEach { script ->
             prefs.edit().putBoolean("enabled_${script.id}", false).commit()
             scheduleManager.cancelPeriodic(script.id)
+            cancelledLegacySchedule = true
         }
-        refreshKey++
+        if (cancelledLegacySchedule) refreshKey++
     }
 
     // Интервалы: scriptId -> минуты
