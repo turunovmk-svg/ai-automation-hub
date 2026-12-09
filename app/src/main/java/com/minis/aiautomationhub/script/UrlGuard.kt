@@ -122,6 +122,8 @@ object UrlGuard {
                     val v4 = ByteArray(4) { bytes[12 + it] }
                     return isBlockedIpv4(v4)
                 }
+                // Deprecated IPv4-compatible IPv6 (::/96) is not a public target.
+                if ((0..11).all { bytes[it] == 0.toByte() }) return true
                 // NAT64 well-known prefix (64:ff9b::/96): validate the embedded IPv4 destination.
                 val isWellKnownNat64 = bytes[0] == 0x00.toByte() &&
                     bytes[1] == 0x64.toByte() && bytes[2] == 0xFF.toByte() &&

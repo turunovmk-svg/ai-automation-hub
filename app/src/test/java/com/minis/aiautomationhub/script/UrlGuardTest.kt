@@ -66,6 +66,11 @@ class UrlGuardTest {
         assertNull(UrlGuard.checkResolvedAddresses("public.example", listOf(InetAddress.getByName("8.8.8.8"))))
     }
 
+    @Test fun blocksDeprecatedIpv4CompatibleIpv6Addresses() {
+        assertTrue(UrlGuard.isBlockedAddress(InetAddress.getByName("::7f00:1")))
+        assertTrue(UrlGuard.isBlockedAddress(InetAddress.getByName("::0808:0808")))
+    }
+
     @Test fun blocksIpv6LoopbackUniqueLocalMappedPrivateAndTransitionAddresses() {
         listOf(
             "::1",
