@@ -651,3 +651,8 @@
 - WebView navigation controls remain disabled until the proxy override is installed. If proxy override is unsupported or setup fails, the browser fails closed rather than silently falling back to direct WebView networking.
 - Proxy accepts only HTTPS CONNECT on port 443, bounds request headers, applies connect timeouts, and does not inspect/decrypt TLS.
 - Source-only architecture. Requires security review, compile/API verification, proxy protocol tests, WebView integration tests, DNS-rebinding tests, cleanup/connection-leak tests, and runtime validation before this can be considered resolved. Do not claim verified socket pinning until those pass.
+
+
+## Pinned proxy lifecycle hardening — 2026-12-09
+- Removed the per-request header timeout after a successful CONNECT, bounded active client sockets, and close all tracked sockets during teardown to avoid idle tunnel disconnects and leaked connections.
+- Source-only correction; proxy protocol tests and runtime browser traffic must verify behavior before this is considered resolved.

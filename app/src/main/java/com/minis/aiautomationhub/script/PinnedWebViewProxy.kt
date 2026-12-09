@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -33,9 +34,10 @@ import kotlin.coroutines.resumeWithException
  */
 class PinnedWebViewProxy : Closeable {
     private val closed = AtomicBoolean(false)
-    private val workers = Executors.newFixedThreadPool(8) { task ->
+    private val workers = Executors.newFixedThreadPool(32) { task ->
         Thread(task, "hub-pinned-proxy-worker").apply { isDaemon = true }
     }
+    private val activeClients = ConcurrentHashMap.newKeySet<Socket>()
     @Volatile private var server: ServerSocket? = null
     @Volatile private var acceptThread: Thread? = null
     @Volatile private var controller: ProxyController? = null
@@ -57,7 +59,12 @@ class PinnedWebViewProxy : Closeable {
             while (!closed.get()) {
                 try {
                     val client = listener.accept()
+                    if (activeClients.size >= 12) {
+                        client.close()
+                        continue
+                    }
                     client.soTimeout = 10_000
+                    activeClients.add(client)
                     workers.execute { handle(client) }
                 } catch (_: Exception) {
                     if (!closed.get()) close()
@@ -89,67 +96,79 @@ class PinnedWebViewProxy : Closeable {
     }
 
     private fun handle(client: Socket) {
-        client.use { socket ->
-            val header = readHeaderBlock(socket.getInputStream()) ?: return
-            val requestLine = header.lineSequence().firstOrNull().orEmpty()
-            val parts = requestLine.split(' ')
-            if (parts.size != 3 || parts[0] != "CONNECT" || parts[2] != "HTTP/1.1") {
-                writeResponse(socket, 405, "CONNECT required")
-                return
-            }
+        try {
+            client.use { socket ->
+                val header = readHeaderBlock(socket.getInputStream()) ?: return
+                val requestLine = header.lineSequence().firstOrNull().orEmpty()
+                val parts = requestLine.split(' ')
+                if (parts.size != 3 || parts[0] != "CONNECT" || parts[2] != "HTTP/1.1") {
+                    writeResponse(socket, 405, "CONNECT required")
+                    return
+                }
 
-            val authority = parts[1]
-            val target = parseAuthority(authority)
-            if (target == null || target.second != 443) {
-                writeResponse(socket, 403, "HTTPS CONNECT target rejected")
-                return
-            }
-            val check = UrlGuard.checkSyntax("https://${formatHost(target.first)}:${target.second}/")
-            if (!check.valid || check.host == null) {
-                writeResponse(socket, 403, "Destination rejected")
-                return
-            }
+                val target = parseAuthority(parts[1])
+                if (target == null || target.second != 443) {
+                    writeResponse(socket, 403, "HTTPS CONNECT target rejected")
+                    return
+                }
+                val check = UrlGuard.checkSyntax("https://${formatHost(target.first)}:${target.second}/")
+                if (!check.valid || check.host == null) {
+                    writeResponse(socket, 403, "Destination rejected")
+                    return
+                }
 
-            val addresses = try {
-                InetAddress.getAllByName(check.host).toList()
-            } catch (_: Exception) {
-                writeResponse(socket, 502, "Destination unavailable")
-                return
-            }
-            if (UrlGuard.checkResolvedAddresses(check.host, addresses) != null) {
-                writeResponse(socket, 403, "Destination address rejected")
-                return
-            }
-
-            // Connect to the exact validated address object: no second DNS lookup.
-            var upstream: Socket? = null
-            for (address in addresses) {
-                try {
-                    upstream = Socket()
-                    upstream.connect(InetSocketAddress(address, target.second), 5_000)
-                    upstream.soTimeout = 0
-                    break
+                val addresses = try {
+                    InetAddress.getAllByName(check.host).toList()
                 } catch (_: Exception) {
-                    runCatching { upstream?.close() }
-                    upstream = null
+                    writeResponse(socket, 502, "Destination unavailable")
+                    return
+                }
+                if (UrlGuard.checkResolvedAddresses(check.host, addresses) != null) {
+                    writeResponse(socket, 403, "Destination address rejected")
+                    return
+                }
+
+                // Connect to the exact validated address object: no second DNS lookup.
+                var upstream: Socket? = null
+                for (address in addresses) {
+                    try {
+                        upstream = Socket()
+                        upstream.connect(InetSocketAddress(address, target.second), 5_000)
+                        upstream.soTimeout = 0
+                        break
+                    } catch (_: Exception) {
+                        runCatching { upstream?.close() }
+                        upstream = null
+                    }
+                }
+                val remote = upstream ?: run {
+                    writeResponse(socket, 502, "Destination unavailable")
+                    return
+                }
+                remote.use {
+                    socket.soTimeout = 0
+                    val output = BufferedOutputStream(socket.getOutputStream())
+                    output.write("HTTP/1.1 200 Connection Established\\r\\nProxy-Agent: AI-Automation-Hub\\r\\n\\r\\n".toByteArray(StandardCharsets.US_ASCII))
+                    output.flush()
+                    val clientToServer = workers.submit {
+                        try {
+                            copyStream(socket.getInputStream(), remote.getOutputStream())
+                        } finally {
+                            runCatching { remote.shutdownOutput() }
+                        }
+                    }
+                    try {
+                        copyStream(remote.getInputStream(), socket.getOutputStream())
+                    } finally {
+                        runCatching { socket.shutdownOutput() }
+                        runCatching { socket.close() }
+                        clientToServer.cancel(true)
+                    }
                 }
             }
-            val remote = upstream ?: run {
-                writeResponse(socket, 502, "Destination unavailable")
-                return
-            }
-            remote.use {
-                val output = BufferedOutputStream(socket.getOutputStream())
-                output.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: AI-Automation-Hub\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
-                output.flush()
-                val down = workers.submit {
-                    copyStream(socket.getInputStream(), remote.getOutputStream())
-                    runCatching { remote.shutdownOutput() }
-                }
-                copyStream(remote.getInputStream(), socket.getOutputStream())
-                runCatching { socket.shutdownOutput() }
-                runCatching { down.get() }
-            }
+        } finally {
+            activeClients.remove(client)
+            runCatching { client.close() }
         }
     }
 
@@ -218,6 +237,8 @@ class PinnedWebViewProxy : Closeable {
             controller?.clearProxyOverride(Executor { command -> command.run() }, Runnable {})
         }
         runCatching { server?.close() }
+        activeClients.toList().forEach { runCatching { it.close() } }
+        activeClients.clear()
         runCatching { workers.shutdownNow() }
         controller = null
         server = null
