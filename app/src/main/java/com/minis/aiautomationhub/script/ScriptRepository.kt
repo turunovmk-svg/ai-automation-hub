@@ -145,7 +145,6 @@ class ScriptRepository private constructor(context: Context) {
 
     /** Raise a pending deletion above a newer server copy; used after a confirmed local delete. */
     @Synchronized
-    @Synchronized
     fun advanceDeletionTombstone(id: String, minimumVersion: Int): Boolean {
         val raw = prefs.getString("deleted_script_$id", null) ?: return false
         val current = try {
