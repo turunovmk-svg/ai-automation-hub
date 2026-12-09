@@ -16,7 +16,7 @@ class ToolResultTest {
         assertTrue(result.success)
         assertEquals("Test output", result.output)
         assertEquals(null, result.error)
-        assertEquals(emptyMap(), result.metadata)
+        assertEquals(emptyMap<String, Any>(), result.metadata)
     }
 
     @Test
@@ -25,7 +25,7 @@ class ToolResultTest {
         assertTrue(!result.success)
         assertEquals(null, result.output)
         assertEquals("Test error", result.error)
-        assertEquals(emptyMap(), result.metadata)
+        assertEquals(emptyMap<String, Any>(), result.metadata)
     }
 
     @Test
