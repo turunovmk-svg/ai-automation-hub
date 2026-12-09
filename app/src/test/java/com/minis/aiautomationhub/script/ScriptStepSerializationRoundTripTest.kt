@@ -56,6 +56,7 @@ class ScriptStepSerializationRoundTripTest {
             timeoutMs = 4_000,
             requireConfirmation = true,
             allowPasswordField = false,
+            sensitiveOutput = true,
             id = "android-action-1"
         )
         val restored = gson.fromJson(gson.toJson(step), ScriptStep::class.java) as ScriptStep.AndroidAppAction

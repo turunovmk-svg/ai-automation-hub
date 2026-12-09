@@ -7,7 +7,7 @@ import org.junit.Test
 class WorkflowValidatorAndroidActionTest {
     @Test
     fun aiWorkflowCanCreateConfirmedAndroidAction() {
-        val json = """{"id":"ai-android","name":"Wait for button","version":1,"steps":[{"type":"android-app-action","operation":"wait-for-text","targetPackage":"com.example.target","selector":"Continue","timeoutMs":5000,"requireConfirmation":true,"allowPasswordField":false}]}"""
+        val json = """{"id":"ai-android","name":"Wait for button","version":1,"steps":[{"type":"android-app-action","operation":"wait-for-text","targetPackage":"com.example.target","selector":"Continue","timeoutMs":5000,"requireConfirmation":true,"allowPasswordField":false,"sensitiveOutput":true}]}"""
         val script = WorkflowValidator.validate(json, emptySet())
         assertEquals(1, script.steps.size)
         assertTrue(script.steps.single() is com.minis.aiautomationhub.script.ScriptStep.AndroidAppAction)

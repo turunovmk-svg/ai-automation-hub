@@ -879,3 +879,8 @@
 ## AI workflow safety for Android actions — 2026-12-09
 - Extended the OpenAI-compatible workflow prompt with browser and Android action schemas. AI is instructed to use only user-supplied package names, retain confirmations, and never enable password-field entry.
 - WorkflowValidator now recursively rejects AI-generated Android steps that disable confirmation or enable password input, including nested branches/loops/confirmation branches. Added regression tests; tests are unrun.
+
+
+## Accessibility output privacy control — 2026-12-09
+- Android action output is treated as sensitive by default, preventing text read from another app from being sent to external HTTP steps unless a professional user explicitly changes the setting. AI-generated scenarios are forbidden from disabling this protection.
+- Serialization/editor and AI validator tests updated. Tests remain unrun.

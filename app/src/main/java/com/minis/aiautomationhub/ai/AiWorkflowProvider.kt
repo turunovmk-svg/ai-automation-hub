@@ -70,6 +70,7 @@ object WorkflowValidator {
                 is com.minis.aiautomationhub.script.ScriptStep.AndroidAppAction -> {
                     require(step.requireConfirmation) { "AI-сценарий не может отключать подтверждение действий Android" }
                     require(!step.allowPasswordField) { "AI-сценарий не может разрешать ввод в поля пароля" }
+                    require(step.sensitiveOutput) { "AI-сценарий не может отключать защиту прочитанного текста" }
                 }
                 is com.minis.aiautomationhub.script.ScriptStep.Condition -> {
                     validateAiSafety(step.onTrue)

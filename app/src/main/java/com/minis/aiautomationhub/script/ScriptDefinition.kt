@@ -355,6 +355,7 @@ sealed class ScriptStep {
         val timeoutMs: Long = 5_000,
         val requireConfirmation: Boolean = true,
         val allowPasswordField: Boolean = false,
+        val sensitiveOutput: Boolean = true,
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
@@ -402,7 +403,7 @@ sealed class ScriptStep {
                     throw ScriptExecutionException("Android action output variable name is invalid")
                 }
                 ctx.variables[storeAs] = ScriptValue.Str(result.output.take(5_000))
-                ctx.markSecretDerived(storeAs)
+                if (sensitiveOutput) ctx.markSecretDerived(storeAs)
             }
             return ToolResult.success(
                 output = "Android action completed",

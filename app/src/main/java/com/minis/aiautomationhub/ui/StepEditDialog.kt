@@ -182,6 +182,7 @@ fun StepEditDialog(
                         var timeout by remember { mutableStateOf(step.timeoutMs.toString()) }
                         var requireConfirmation by remember { mutableStateOf(step.requireConfirmation) }
                         var allowPasswordField by remember { mutableStateOf(step.allowPasswordField) }
+                        var sensitiveOutput by remember { mutableStateOf(step.sensitiveOutput) }
                         Text(
                             "Действия выполняются только в выбранном приложении, когда оно на переднем плане. Подтверждение включено по умолчанию.",
                             style = typography.bodySmall, color = colors.onSurfaceVariant
@@ -217,6 +218,10 @@ fun StepEditDialog(
                             Checkbox(checked = requireConfirmation, onCheckedChange = { requireConfirmation = it })
                             Text("Спрашивать подтверждение перед действием", style = typography.bodySmall, color = colors.onSurfaceVariant)
                         }
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(checked = sensitiveOutput, onCheckedChange = { sensitiveOutput = it })
+                            Text("Считать прочитанный текст чувствительным", style = typography.bodySmall, color = colors.onSurfaceVariant)
+                        }
                         SaveAction {
                             val boundedTimeout = timeout.toLongOrNull()
                             if (targetPackage.matches(Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")) &&
@@ -231,7 +236,7 @@ fun StepEditDialog(
                                     operation = operation, targetPackage = targetPackage.trim(),
                                     selector = selector.trim(), value = value, storeAs = storeAs.ifBlank { null },
                                     timeoutMs = boundedTimeout, requireConfirmation = requireConfirmation,
-                                    allowPasswordField = allowPasswordField
+                                    allowPasswordField = allowPasswordField, sensitiveOutput = sensitiveOutput
                                 ))
                             }
                         }

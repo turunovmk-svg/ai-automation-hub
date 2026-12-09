@@ -93,6 +93,7 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
                 out.name("timeoutMs").value(step.timeoutMs)
                 out.name("requireConfirmation").value(step.requireConfirmation)
                 out.name("allowPasswordField").value(step.allowPasswordField)
+                out.name("sensitiveOutput").value(step.sensitiveOutput)
             }
             is ScriptStep.OpenUrl -> out.name("url").value(step.url)
             is ScriptStep.Condition -> {
@@ -165,6 +166,7 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
                 timeoutMs = long("timeoutMs").takeIf { it > 0 } ?: 5_000,
                 requireConfirmation = map["requireConfirmation"] as? Boolean ?: true,
                 allowPasswordField = bool("allowPasswordField"),
+                sensitiveOutput = map["sensitiveOutput"] as? Boolean ?: true,
                 id = id
             )
             "open-url" -> ScriptStep.OpenUrl(str("url") ?: "", id)
