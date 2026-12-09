@@ -69,6 +69,7 @@ fun IntegrationsScreen(
     val secure = SecurePreferences.getInstance(context)
 
     var backendUrl by remember { mutableStateOf(secure.getString("backend_base_url", "") ?: "") }
+    var savedBackendUrl by remember { mutableStateOf(backendUrl.trim().trimEnd('/')) }
     var backendMessage by remember { mutableStateOf<String?>(null) }
     var checkingBackend by remember { mutableStateOf(false) }
     var backendState by remember {
@@ -153,6 +154,7 @@ fun IntegrationsScreen(
                     try {
                         BackendClient.getInstance(context).setBaseUrl(backendUrl)
                         backendUrl = backendUrl.trim().trimEnd('/')
+                        savedBackendUrl = backendUrl
                         backendState = IntegrationChecker.State.NOT_VERIFIED
                         backendMessage = "HTTPS-адрес сохранён; доступность сервера ещё не проверена"
                     } catch (_: IllegalArgumentException) {
@@ -188,26 +190,42 @@ fun IntegrationsScreen(
             Button(
                 onClick = {
                     if (!checkingBackend) {
-                        checkingBackend = true
-                        scope.launch {
-                            val response = withContext(Dispatchers.IO) {
-                                BackendClient.getInstance(context).checkHealth()
+                        val testedUrl = backendUrl.trim().trimEnd('/')
+                        if (testedUrl != savedBackendUrl || testedUrl.isBlank()) {
+                            backendMessage = "Сначала сохраните текущий HTTPS URL."
+                        } else {
+                            checkingBackend = true
+                            scope.launch {
+                                try {
+                                    val response = withContext(Dispatchers.IO) {
+                                        BackendClient.getInstance(context).checkHealth()
+                                    }
+                                    val service = try {
+                                        (ModelGson.gson.fromJson(response.body, Map::class.java)?.get("service") as? String)
+                                    } catch (_: Exception) { null }
+                                    val healthy = response.success && service == "ai-automation-hub-backend"
+                                    if (backendUrl.trim().trimEnd('/') != testedUrl) {
+                                        backendState = IntegrationChecker.State.NOT_VERIFIED
+                                        backendMessage = "URL изменился во время проверки. Сохраните адрес и повторите."
+                                    } else {
+                                        backendState = if (healthy) IntegrationChecker.State.CONNECTED else IntegrationChecker.State.FAILED
+                                        backendMessage = if (healthy) {
+                                            "Backend доступен по HTTPS"
+                                        } else {
+                                            "Проверка не пройдена. Проверьте URL, Worker и D1-конфигурацию."
+                                        }
+                                    }
+                                } catch (_: Exception) {
+                                    backendState = IntegrationChecker.State.FAILED
+                                    backendMessage = "Проверка не пройдена. Проверьте URL, Worker и подключение."
+                                } finally {
+                                    checkingBackend = false
+                                }
                             }
-                            val service = try {
-                                (ModelGson.gson.fromJson(response.body, Map::class.java)?.get("service") as? String)
-                            } catch (_: Exception) { null }
-                            val healthy = response.success && service == "ai-automation-hub-backend"
-                            backendState = if (healthy) IntegrationChecker.State.CONNECTED else IntegrationChecker.State.FAILED
-                            backendMessage = if (healthy) {
-                                "Backend доступен по HTTPS"
-                            } else {
-                                "Проверка не пройдена. Проверьте URL, Worker и D1-конфигурацию."
-                            }
-                            checkingBackend = false
                         }
                     }
                 },
-                enabled = !checkingBackend && backendUrl.isNotBlank(),
+                enabled = !checkingBackend && backendUrl.trim().trimEnd('/') == savedBackendUrl && savedBackendUrl.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.surface, contentColor = colors.onSurface),
                 shape = HubShape.none
