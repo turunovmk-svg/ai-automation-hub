@@ -62,7 +62,8 @@ enum class HubScreenRoute(
     Secrets("Секреты", { Lock }),
     Schedules("Расписания", { Schedule }),
     Confirmations("Подтверждения", { Notifications }),
-    AiGenerate("AI", { AutoAwesome })
+    AiGenerate("AI", { AutoAwesome }),
+    Browser("Браузер", { Language })
 }
 
 @Composable

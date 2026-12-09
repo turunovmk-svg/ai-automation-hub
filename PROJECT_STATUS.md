@@ -66,3 +66,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Additional implementation findings (2026-12-09)
 - HTTP redirects now use an outer loop (compatible with Kotlin 1.9), strip Authorization/Cookie/Proxy-Authorization when origin changes, revalidate the target on the next hop, and apply POST/303 redirect method rules. Regression tests for UrlGuard were added; verification is still pending.
 - Backend client previously captured the base URL only once, followed redirects by default, accepted unvalidated URLs, had unbounded response reads, and synced only step counts while creating empty remote placeholders. These behaviors are being corrected; real cross-device sync still requires a compatible deployed backend API.
+
+
+## Browser Manager foundation (2026-12-09)
+- Added a dedicated Browser Manager route reachable from Integrations, with a WebView, manual login/navigation, read-only page-text extraction, HTTP(S)-only top-level navigation, disabled file/content access, mixed-content blocking, safe browsing, and explicit session-clear confirmation.
+- This is **not yet full workflow browser automation**: no selector-based click/fill/submit executor is exposed to ScriptStep, and session isolation needs review. Do not mark the mandatory browser automation feature complete.

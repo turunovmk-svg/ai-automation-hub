@@ -57,6 +57,7 @@ import com.minis.aiautomationhub.ui.CommonIcons
 fun IntegrationsScreen(
     context: Context,
     onAddIntegration: () -> Unit = {},
+    onOpenBrowser: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -104,6 +105,17 @@ fun IntegrationsScreen(
                 title = "Интеграции",
                 subtitle = "АВТОРИЗАЦИЯ · СЕКРЕТЫ · ВЕБХУКИ"
             )
+
+            Button(
+                onClick = onOpenBrowser,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = HubSpacing.screenPadding, vertical = 12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
+                shape = HubShape.none
+            ) {
+                Text("ОТКРЫТЬ BROWSER MANAGER →", style = typography.monoMedium)
+            }
 
             // --- Сервисы (реальные статусы) ---
             SectionHeader("Сервисы")

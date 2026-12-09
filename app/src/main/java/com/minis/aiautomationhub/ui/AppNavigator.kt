@@ -550,10 +550,9 @@ private fun ScreenContent(
                 IntegrationsScreen(
                     context = context,
                     onAddIntegration = {
-                        // TASK J: интеграция != сценарий. Реальных учётных данных нет —
-                        // ведём пользователя в «Секреты», где добавляются credentials.
                         onRouteChange(HubScreenRoute.Secrets)
-                    }
+                    },
+                    onOpenBrowser = { onRouteChange(HubScreenRoute.Browser) }
                 )
             }
         }
@@ -662,6 +661,9 @@ private fun ScreenContent(
                     onReject = { script -> onConfirmDecision(script, false) }
                 )
             }
+        }
+        HubScreenRoute.Browser -> {
+            BrowserScreen()
         }
         HubScreenRoute.Account -> {
             AnimatedVisibility(
