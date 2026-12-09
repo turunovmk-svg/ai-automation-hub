@@ -33,6 +33,9 @@ class HttpEngine(
 ) {
     fun execute(request: HttpRequestSpec, isCancelled: () -> Boolean = { false }): HttpResult {
         var currentUrl = appendQuery(request.url, request.query)
+        var currentMethod = request.method.uppercase()
+        var currentBody = request.body
+        var currentHeaders = request.headers.toMutableMap()
         var redirects = 0
 
         while (true) {
@@ -42,21 +45,27 @@ class HttpEngine(
             if (!syntax.valid) return HttpResult(false, 0, "", syntax.error)
 
             val host = syntax.host!!
-            val checkedAddresses = try {
-                dnsResolver(host)
+            val checkedAddresses: List<InetAddress>
+            try {
+                checkedAddresses = dnsResolver(host)
+                addressChecker(host, checkedAddresses)?.let { error ->
+                    return HttpResult(false, 0, "", error)
+                }
+                if (checkedAddresses.isEmpty()) {
+                    return HttpResult(false, 0, "", "Host could not be resolved")
+                }
             } catch (e: Exception) {
-                return HttpResult(false, 0, "", sanitize("DNS resolution failed for host", currentUrl, e))
-            }
-            addressChecker(host, checkedAddresses)?.let { error ->
-                return HttpResult(false, 0, "", error)
-            }
-            if (checkedAddresses.isEmpty()) {
-                return HttpResult(false, 0, "", "Host could not be resolved")
+                return HttpResult(false, 0, "", sanitize("Host validation failed", currentUrl, e))
             }
 
+            var redirectTo: String? = null
+            var redirectCode = 0
+            var responseCode = 0
+            var redirectStatus = 0
+            var responseText = ""
             try {
-                // For this hop, the connection layer can only use the exact IPs
-                // already validated above. Redirects create a new client after revalidation.
+                // Pin this hop to the exact validated addresses. Never allow a
+                // second resolver lookup for the target host before connecting.
                 val pinnedDns = Dns { requestedHost ->
                     if (requestedHost.equals(host, ignoreCase = true)) {
                         checkedAddresses
@@ -71,51 +80,99 @@ class HttpEngine(
                     .dns(pinnedDns)
                     .followRedirects(false)
                     .followSslRedirects(false)
-                    .connectTimeout(request.timeoutMs.toLong(), TimeUnit.MILLISECONDS)
-                    .readTimeout(request.timeoutMs.toLong(), TimeUnit.MILLISECONDS)
-                    .callTimeout(request.timeoutMs.toLong(), TimeUnit.MILLISECONDS)
+                    .connectTimeout(request.timeoutMs.coerceAtLeast(1L), TimeUnit.MILLISECONDS)
+                    .readTimeout(request.timeoutMs.coerceAtLeast(1L), TimeUnit.MILLISECONDS)
+                    .callTimeout(request.timeoutMs.coerceAtLeast(1L), TimeUnit.MILLISECONDS)
                     .build()
 
                 val builder = Request.Builder().url(currentUrl)
-                request.headers.forEach { (key, value) -> builder.header(key, value) }
-
-                val body: RequestBody? = request.body?.toRequestBody(
-                    (request.headers.entries.firstOrNull {
+                currentHeaders.forEach { (key, value) -> builder.header(key, value) }
+                val body: RequestBody? = currentBody?.toRequestBody(
+                    (currentHeaders.entries.firstOrNull {
                         it.key.equals("Content-Type", ignoreCase = true)
                     }?.value ?: "application/json; charset=utf-8").toMediaTypeOrNull()
                 )
-                if (request.body != null &&
-                    request.headers.keys.none { it.equals("Content-Type", ignoreCase = true) }
+                if (currentBody != null &&
+                    currentHeaders.keys.none { it.equals("Content-Type", ignoreCase = true) }
                 ) {
                     builder.header("Content-Type", "application/json; charset=utf-8")
                 }
-                builder.method(request.method, body)
+                builder.method(currentMethod, body)
 
                 client.newCall(builder.build()).execute().use { response ->
-                    val code = response.code
-                    val responseBody = response.body
-                    val bodyText = responseBody?.byteStream()?.use {
-                        readLimited(it, maxResponseBytes, currentUrl)
-                    } ?: ""
+                    responseCode = response.code
                     val location = response.header("Location")
-
-                    if (code in 301..303 || code == 307 || code == 308) {
-                        if (location == null) return HttpResult(true, code, bodyText)
+                    val isRedirect = responseCode in 300..399 && location != null
+                    if (isRedirect) {
+                        redirectStatus = responseCode
                         if (++redirects > maxRedirects) {
-                            return HttpResult(false, code, bodyText, "Too many redirects (max $maxRedirects)")
+                            return HttpResult(false, responseCode, "", "Too many redirects (max $maxRedirects)")
                         }
-                        currentUrl = URI(currentUrl).resolve(location).toString()
-                        continue
+                        redirectTo = try {
+                            URI(currentUrl).resolve(location).toString()
+                        } catch (e: Exception) {
+                            return HttpResult(false, responseCode, "", "Invalid redirect target")
+                        }
+                    } else {
+                        responseText = response.body?.byteStream()?.use {
+                            readLimited(it, maxResponseBytes, currentUrl)
+                        } ?: ""
                     }
-                    return HttpResult(success = true, statusCode = code, body = bodyText)
                 }
             } catch (e: ResponseTooLargeException) {
                 return HttpResult(false, 0, "", e.message ?: "Response too large")
             } catch (e: Exception) {
                 return HttpResult(false, 0, "", sanitize("Network error", currentUrl, e))
             }
+
+            val nextUrl = redirectTo ?: return HttpResult(
+                success = responseCode in 200..299,
+                statusCode = responseCode,
+                body = responseText,
+                errorMessage = if (responseCode in 200..299) null else "HTTP status $responseCode"
+            )
+
+            val oldUri = try { URI(currentUrl) } catch (_: Exception) { null }
+            val newUri = try { URI(nextUrl) } catch (_: Exception) { null }
+            if (oldUri == null || newUri == null ||
+                newUri.scheme?.lowercase() !in setOf("http", "https") ||
+                newUri.host.isNullOrBlank() || newUri.userInfo != null
+            ) {
+                return HttpResult(false, responseCode, "", "Invalid redirect target")
+            }
+
+            // Never forward credentials to a different origin/host. The target
+            // is revalidated at the top of the next iteration before any request.
+            if (!oldUri.host.equals(newUri.host, ignoreCase = true) ||
+                effectivePort(oldUri) != effectivePort(newUri) ||
+                !oldUri.scheme.equals(newUri.scheme, ignoreCase = true)
+            ) {
+                currentHeaders.keys.filter {
+                    it.equals("Authorization", true) ||
+                    it.equals("Cookie", true) ||
+                    it.equals("Proxy-Authorization", true)
+                }.toList().forEach(currentHeaders::remove)
+            }
+
+            // Browser-compatible redirect semantics: 303 always switches to GET
+            // (except HEAD); 301/302 switch POST to GET. 307/308 preserve method.
+            if (redirectStatus == 303 && currentMethod != "HEAD" ||
+                redirectStatus in 301..302 && currentMethod == "POST"
+            ) {
+                currentMethod = "GET"
+                currentBody = null
+                currentHeaders.keys.filter {
+                    it.equals("Content-Type", true) ||
+                    it.equals("Content-Length", true) ||
+                    it.equals("Transfer-Encoding", true)
+                }.toList().forEach(currentHeaders::remove)
+            }
+            currentUrl = nextUrl
         }
     }
+
+    private fun effectivePort(uri: URI): Int =
+        if (uri.port >= 0) uri.port else if (uri.scheme.equals("https", true)) 443 else 80
 
     private fun sanitize(prefix: String, url: String, cause: Throwable?): String {
         var message = prefix

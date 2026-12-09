@@ -55,3 +55,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 3. Do not switch branches or overwrite ChatGPT changes independently.
 4. If the local checkout differs from GitLab, report the mismatch; do not reset it.
 5. Do not claim completion without test/build evidence. No phone test until ready; no merge/release without approval.
+
+
+## Active implementation pass (2026-12-09)
+- Pipeline #369 (ID 3173728613, SHA 777edf2ba5cab0c2a3bedfdab8f0277e1c190abf) was canceled to avoid spending CI on an intermediate build. No build has been run for that SHA.
+- Current work is code-first: review HTTP redirect behavior and SSRF validation; add JVM regression tests; audit the editor, browser, backend, and integrations before the one planned full verification run.
+- HTTP engine review found redirects were handled inside an inline `use` lambda with `continue`, which is incompatible with the repository's Kotlin compiler level; it also reused authorization/cookie headers across redirected hosts and did not apply normal 301/302/303 method semantics. Fixes are in progress and must be verified by the final CI run.
