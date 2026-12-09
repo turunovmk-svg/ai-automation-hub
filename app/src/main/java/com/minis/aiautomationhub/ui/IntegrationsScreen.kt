@@ -740,11 +740,15 @@ fun IntegrationsScreen(
                         publishingTikTokVideo = true
                         scope.launch {
                             tikTokPublishMessage = try {
+                                val publishJob = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
                                 withContext(Dispatchers.IO) {
                                     TikTokPublisher.publishVideo(
-                                        context, uri, tikTokVideoTitle, selectedTikTokPrivacy, tikTokAiGenerated
+                                        context, uri, tikTokVideoTitle, selectedTikTokPrivacy, tikTokAiGenerated,
+                                        isCancelled = { publishJob?.isActive == false }
                                     )
                                 }
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
                             } catch (_: Exception) {
                                 "Публикация TikTok не подтверждена. Проверьте разрешения и состояние в TikTok."
                             } finally {

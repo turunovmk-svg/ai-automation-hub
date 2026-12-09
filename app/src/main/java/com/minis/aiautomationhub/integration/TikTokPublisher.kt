@@ -14,6 +14,8 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.CancellationException
+import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.Dns
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
@@ -54,12 +56,14 @@ object TikTokPublisher {
     private const val MIN_CHUNK_BYTES = 5 * 1024 * 1024
     private const val MAX_CHUNK_BYTES = 64 * 1024 * 1024
 
-    fun loadCreatorInfo(context: Context): TikTokCreatorInfo {
+    fun loadCreatorInfo(context: Context, isCancelled: () -> Boolean = { false }): TikTokCreatorInfo {
+        if (isCancelled()) throw CancellationException("TikTok publishing cancelled")
         val token = requireAccessToken(context)
         val result = apiPost(
             "/v2/post/publish/creator_info/query/",
             token,
-            JSONObject()
+            JSONObject(),
+            isCancelled
         )
         val optionsJson = result.optJSONArray("privacy_level_options") ?: JSONArray()
         val options = (0 until optionsJson.length())
@@ -83,6 +87,7 @@ object TikTokPublisher {
         title: String,
         privacyLevel: String,
         isAiGenerated: Boolean,
+        isCancelled: () -> Boolean = { false },
     ): String {
         val safeTitle = title.trim()
         if (safeTitle.isEmpty() || safeTitle.length > 2200) {
@@ -91,6 +96,7 @@ object TikTokPublisher {
         if (!privacyLevel.matches(Regex("^[A-Z_]{3,64}$"))) {
             return "Выберите допустимый уровень приватности TikTok."
         }
+        if (isCancelled()) throw CancellationException("TikTok publishing cancelled")
         if (!TikTokOAuthManager.refreshIfNeeded(context)) {
             return "Токен TikTok отсутствует или истёк. Выполните вход заново."
         }
@@ -99,10 +105,12 @@ object TikTokPublisher {
 
         var stagedFile: File? = null
         return try {
-            val creator = loadCreatorInfo(context)
+            if (isCancelled()) throw CancellationException("TikTok publishing cancelled")
+            val creator = loadCreatorInfo(context, isCancelled)
             if (privacyLevel !in creator.privacyOptions) {
                 return "Уровень приватности больше не доступен. Обновите настройки автора TikTok."
             }
+            if (isCancelled()) throw CancellationException("TikTok publishing cancelled")
             stagedFile = stageVideo(context, videoUri)
             val size = stagedFile.length()
             if (size <= 0L || size > MAX_VIDEO_BYTES) {
@@ -147,13 +155,16 @@ object TikTokPublisher {
                     .put("chunk_size", chunkSize)
                     .put("total_chunk_count", chunks))
 
-            val initData = apiPost("/v2/post/publish/video/init/", token, init)
+            if (isCancelled()) throw CancellationException("TikTok publishing cancelled")
+            val initData = apiPost("/v2/post/publish/video/init/", token, init, isCancelled)
             val publishId = initData.optString("publish_id").takeIf { it.isNotBlank() }
                 ?: throw IllegalStateException("TikTok не вернул идентификатор публикации.")
             val uploadUrl = initData.optString("upload_url").takeIf { it.isNotBlank() }
                 ?: throw IllegalStateException("TikTok не вернул адрес загрузки.")
-            uploadChunks(uploadUrl, stagedFile, contentType, chunkSize, size)
-            pollPublishStatus(token, publishId)
+            uploadChunks(uploadUrl, stagedFile, contentType, chunkSize, size, isCancelled)
+            pollPublishStatus(token, publishId, isCancelled)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: IllegalStateException) {
             error.message ?: "TikTok не смог обработать публикацию."
         } catch (_: Exception) {
@@ -171,7 +182,13 @@ object TikTokPublisher {
             ?: throw IllegalStateException("Сначала выполните вход через TikTok.")
     }
 
-    private fun apiPost(path: String, token: String, body: JSONObject): JSONObject {
+    private fun apiPost(
+        path: String,
+        token: String,
+        body: JSONObject,
+        isCancelled: () -> Boolean = { false }
+    ): JSONObject {
+        if (isCancelled()) throw CancellationException("TikTok publishing cancelled")
         val response = HttpEngine().execute(
             HttpRequestSpec(
                 method = "POST",
@@ -182,7 +199,8 @@ object TikTokPublisher {
                 ),
                 body = body.toString(),
                 timeoutMs = 30_000
-            )
+            ),
+            isCancelled
         )
         if (!response.success || response.statusCode !in 200..299) {
             when (response.statusCode) {
@@ -233,7 +251,10 @@ object TikTokPublisher {
         }
     }
 
-    private fun uploadChunks(uploadUrl: String, file: File, contentType: String, chunkSize: Int, totalSize: Long) {
+    private fun uploadChunks(
+        uploadUrl: String, file: File, contentType: String, chunkSize: Int, totalSize: Long,
+        isCancelled: () -> Boolean
+    ) {
         val uri = try { java.net.URI(uploadUrl) } catch (_: Exception) { null }
             ?: throw IllegalStateException("TikTok вернул некорректный адрес загрузки.")
         if (!isAllowedTikTokUploadUrl(uploadUrl)) {
@@ -264,6 +285,7 @@ object TikTokPublisher {
         file.inputStream().buffered().use { input ->
             var offset = 0L
             while (offset < totalSize) {
+                if (isCancelled()) throw CancellationException("TikTok publishing cancelled")
                 val requested = minOf(chunkSize.toLong(), totalSize - offset).toInt()
                 val chunk = readExactChunk(input, requested)
                 if (chunk.size != requested) throw IllegalStateException("Не удалось прочитать весь видеофайл.")
@@ -273,12 +295,32 @@ object TikTokPublisher {
                     .put(chunk.toRequestBody(contentType.toMediaTypeOrNull()))
                     .header("Content-Range", "bytes $offset-$end/$totalSize")
                     .build()
-                val response = client.newCall(request).execute()
-                response.use {
-                    if (!it.isSuccessful) {
-                        throw IllegalStateException("TikTok отклонил загрузку видео (HTTP ${it.code}).")
+                val call = client.newCall(request)
+                val finished = AtomicBoolean(false)
+                val cancellationWatcher = Thread({
+                    while (!finished.get()) {
+                        if (isCancelled()) {
+                            call.cancel()
+                            break
+                        }
+                        try {
+                            Thread.sleep(50)
+                        } catch (_: InterruptedException) {
+                            break
+                        }
                     }
+                }, "hub-tiktok-upload-cancel").apply { isDaemon = true; start() }
+                try {
+                    call.execute().use {
+                        if (!it.isSuccessful) {
+                            throw IllegalStateException("TikTok отклонил загрузку видео (HTTP ${it.code}).")
+                        }
+                    }
+                } finally {
+                    finished.set(true)
+                    cancellationWatcher.interrupt()
                 }
+                if (isCancelled()) throw CancellationException("TikTok publishing cancelled")
                 offset += chunk.size
             }
         }
@@ -295,13 +337,20 @@ object TikTokPublisher {
         return if (offset == expected) output else output.copyOf(offset)
     }
 
-    private fun pollPublishStatus(token: String, publishId: String): String {
+    private fun pollPublishStatus(token: String, publishId: String, isCancelled: () -> Boolean): String {
         repeat(10) { attempt ->
-            if (attempt > 0) Thread.sleep(3_000)
+            if (isCancelled()) throw CancellationException("TikTok publishing cancelled")
+            if (attempt > 0) {
+                repeat(30) {
+                    if (isCancelled()) throw CancellationException("TikTok publishing cancelled")
+                    Thread.sleep(100)
+                }
+            }
             val data = apiPost(
                 "/v2/post/publish/status/fetch/",
                 token,
-                JSONObject().put("publish_id", publishId)
+                JSONObject().put("publish_id", publishId),
+                isCancelled
             )
             when (data.optString("status")) {
                 "PUBLISH_COMPLETE" -> return "Видео опубликовано в TikTok."
