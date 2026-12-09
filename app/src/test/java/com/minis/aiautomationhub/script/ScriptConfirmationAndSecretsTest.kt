@@ -253,6 +253,34 @@ class ScriptConfirmationAndSecretsTest {
     }
 
     @Test
+    fun `engine rejects checkpoints for another workflow or invalid position`() = runTest {
+        val script = ScriptDefinition(
+            id = "checkpoint-target",
+            name = "Checkpoint target",
+            steps = listOf(ScriptStep.Log("must not be skipped", id = "first"))
+        )
+        val foreign = ExecutionCheckpoint(
+            scriptId = "different-workflow",
+            stepIndex = 0,
+            variables = emptyMap(),
+            completedStepIds = emptySet()
+        )
+        val foreignResult = ScriptEngine(FakeHost()).execute(script, resumeFrom = foreign)
+        assertEquals(ScriptStatus.FAILED, foreignResult.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", foreignResult.error)
+
+        val invalidPosition = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 99,
+            variables = emptyMap(),
+            completedStepIds = emptySet()
+        )
+        val positionResult = ScriptEngine(FakeHost()).execute(script, resumeFrom = invalidPosition)
+        assertEquals(ScriptStatus.FAILED, positionResult.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", positionResult.error)
+    }
+
+    @Test
     fun `engine resolves secrets through host not directly`() = runTest {
         AppSecrets.put("API_KEY", "secret123")
         val host = FakeHost()
