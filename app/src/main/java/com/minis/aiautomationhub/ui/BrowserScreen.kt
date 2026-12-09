@@ -232,8 +232,8 @@ fun BrowserScreen() {
             ownerToken = browser,
             currentOrigin = { secureOrigin(currentUrl) }
         ) { request ->
-            if (!proxyReady) {
-                BrowserActionResult(false, "Защищённый сетевой шлюз не готов; действие не выполнено.")
+            if (!proxyReady || !proxyVerified) {
+                BrowserActionResult(false, "Закреплённый сетевой путь текущей страницы не подтверждён; действие не выполнено.")
             } else if (!request.operation.requiresExplicitConfirmation()) {
                 executeBrowserRequest(browser, request)
             } else if (request.confirmationAlreadyGranted) {
