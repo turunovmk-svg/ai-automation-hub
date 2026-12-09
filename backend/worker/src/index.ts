@@ -285,10 +285,16 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
       ).bind(userId, script.id).run();
     }
     if (await hasVersionConflict(env, userId, script)) {
+      const existing = await env.DB.prepare(
+        "SELECT script_json FROM scripts WHERE user_id = ? AND script_id = ?",
+      ).bind(userId, script.id).first<{ script_json: string }>();
+      let remoteScript: unknown = null;
+      try { remoteScript = existing ? JSON.parse(existing.script_json) : null; } catch { remoteScript = null; }
       return json({
         success: false,
-        error: "Workflow version conflict. Keep both device copies and resolve the edits before syncing again.",
+        error: "Workflow version conflict. Choose which device copy to keep.",
         conflictId: script.id,
+        remoteScript,
       }, 409);
     }
     activeScripts.push(script);
@@ -311,8 +317,9 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
     if (stored && stored.version === script.version && stored.script_json !== script.json) {
       return json({
         success: false,
-        error: "Workflow version conflict detected during sync. Keep both device copies and resolve the edits before syncing again.",
+        error: "Workflow version conflict detected during sync. Choose which device copy to keep.",
         conflictId: script.id,
+        remoteScript: (() => { try { return JSON.parse(stored.script_json); } catch { return null; } })(),
       }, 409);
     }
   }
