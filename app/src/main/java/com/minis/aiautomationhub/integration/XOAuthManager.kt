@@ -142,7 +142,7 @@ object XOAuthManager {
         val secure = SecurePreferences.getInstance(context)
         if (!AppSecrets.has("X_ACCESS_TOKEN")) return false
         val expiresAt = secure.getString("x_token_expires_at", null)?.toLongOrNull()
-        if (expiresAt != null && System.currentTimeMillis() < expiresAt - 60_000L) return true
+        if (isAccessTokenFresh(expiresAt, System.currentTimeMillis())) return true
         val refreshToken = AppSecrets.get("X_REFRESH_TOKEN")
         // Missing expiry metadata is not proof that a legacy access token is valid.
         // Without a refresh token we cannot safely establish freshness, so require re-auth.
