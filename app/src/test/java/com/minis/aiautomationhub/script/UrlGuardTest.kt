@@ -22,6 +22,11 @@ class UrlGuardTest {
         assertFalse(UrlGuard.checkSyntax("file:///etc/passwd").valid)
         assertFalse(UrlGuard.checkSyntax("https://user:pass@example.com/").valid)
         assertFalse(UrlGuard.checkSyntax("https:///missing-host").valid)
+        val sensitiveMalformed = "https://example.com/\"private-api-token"
+        val malformedResult = UrlGuard.checkSyntax(sensitiveMalformed)
+        assertFalse(malformedResult.valid)
+        assertEquals("Invalid URL syntax", malformedResult.error)
+        assertFalse(malformedResult.error.orEmpty().contains("private-api-token"))
         assertFalse(UrlGuard.checkSyntax("https://example.com/" + "x".repeat(UrlGuard.MAX_URL_LENGTH)).valid)
     }
 

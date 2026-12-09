@@ -99,3 +99,8 @@
 - [x] Persist and restore secret-derived variable names with encrypted execution checkpoints so resumed runs retain output masking.
 - [ ] Consider conservative taint inference for legacy checkpoints that predate this field.
 - Status: source-only, not build/runtime verified.
+
+
+## URL error confidentiality
+- [x] Stop reflecting parser exception details from malformed URL inputs; add a regression test for token-like input.
+- Status: source change only; tests not executed.

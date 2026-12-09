@@ -65,3 +65,7 @@
 ## Secret-taint checkpoint continuity — 2026-12-09
 - Fixed an additional resume confidentiality issue: secret-derived variable names were not persisted in checkpoints, so output masking could be lost after resume. The engine now serializes/restores `secretDerivedVariables`; `ScriptRunner` writes it to encrypted checkpoint storage. The checkpoint JSON deserializer remains compatible with older records by defaulting the new field to empty.
 - Legacy checkpoints cannot recover taint metadata that was never stored. No compilation/tests or phone tests performed; CI remains skipped due quota.
+
+
+## URL parser error sanitization — 2026-12-09
+- URL syntax errors now use a generic message rather than exposing `URI` parser diagnostics that might reflect sensitive input. Added a regression test with a token-like malformed URL. Not build/test verified; CI remains skipped because of quota limits.

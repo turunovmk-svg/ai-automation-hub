@@ -52,8 +52,10 @@ object UrlGuard {
         }
         val uri = try {
             URI(url)
-        } catch (e: Exception) {
-            return UrlCheck(false, "Invalid URL: ${e.message}")
+        } catch (_: Exception) {
+            // URI parser messages can include the original input, including embedded
+            // API keys or secret-derived query values. Never echo parser details.
+            return UrlCheck(false, "Invalid URL syntax")
         }
         val scheme = uri.scheme?.lowercase()
         if (scheme == null) {

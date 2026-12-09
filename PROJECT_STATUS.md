@@ -169,3 +169,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Secret-taint checkpoint continuity — 2026-12-09
 - Found a resume-path confidentiality gap: the engine tracks variables derived from secrets for output masking, but the taint set was not part of execution checkpoints. A resumed run could therefore lose masking for a previously tainted variable. Added `secretDerivedVariables` to checkpoint serialization and a backward-compatible state checkpoint callback; `ScriptRunner` persists it encrypted and `ScriptEngine` restores it before continuing.
 - Existing checkpoints without this field deserialize to an empty set; this cannot reconstruct historical taint metadata. Source-only; no build/test run, CI quota remains blocked.
+
+
+## URL parser error sanitization — 2026-12-09
+- `UrlGuard.checkSyntax` previously echoed `URI` parser exception text for malformed URLs. Parser diagnostics may contain fragments of user-provided URLs and query values, so the guard now returns the generic `Invalid URL syntax` error. Added a regression assertion that a token-like input is not reflected in the error. Source-only; tests not executed.
