@@ -602,3 +602,12 @@
 ## Android backup boundary — 2026-12-09
 - [x] Disable OS-managed app backup so local automation definitions, execution history and preference files are not silently copied outside the app's explicit encrypted vault flow.
 - [ ] Verify backup/restore behavior on supported Android versions; this does not replace device testing.
+
+
+## 2026-12-09 implementation follow-up (source-only)
+- [x] Keep Browser Manager TLS failure visible after a cancelled certificate navigation.
+- [x] Add X/TikTok read-only OAuth-token verification and visible check controls; do not confuse saved tokens with verified connectivity.
+- [x] Make public Worker health fail closed when AUTH_SECRET is invalid or required D1 migrations/tables are missing; add mocked regression tests.
+- [ ] Browser socket-level DNS pinning remains a P0 blocker; WebView URL/DNS checks are not equivalent to pinning the actual socket destination.
+- [ ] Real X/TikTok OAuth flows and publishing remain incomplete; they require provider app registration/client credentials, approved scopes and runtime verification.
+- [ ] Worker health and social token checks are not run against a deployed service. No current-HEAD Android build/JVM tests/Worker tests have run due CI quota exhaustion.

@@ -597,3 +597,11 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Worker testability — 2026-12-09
 - Added a dependency-free Node 22 test harness and CI job for the server-side credential gate. This enables targeted backend regression testing without Gradle/Android SDK setup. The job has not run.
+
+
+## Implementation continuation — 2026-12-09 (source-only)
+
+- Browser Manager: TLS/certificate failures now remain visible after WebView finishes an error/interstitial page. Mutating workflow actions still require Browser Manager's in-WebView confirmation in addition to the engine confirmation; this intentionally preserves the origin-aware safety boundary until a single confirmation path can be implemented without a navigation race.
+- Worker readiness: `GET /health` now returns ready only when AUTH_SECRET passes validation and all required D1 tables exist (`users`, `scripts`, `deleted_scripts`, `auth_rate_limits`, `user_vaults`). Added mocked Worker regression coverage for healthy, missing-migration and invalid-secret states.
+- Social integrations: added read-only X `/2/users/me` and TikTok `/v2/user/info` token checks and UI actions; only marks them connected after a provider response confirms the user token. This does NOT implement in-app OAuth authorization or publishing. Provider developer credentials and granted scopes are still required.
+- Latest known HEAD: `5ec1fb3f10bb840293dd6b1674ae73085ce38041`. All these changes are source-only and CI was intentionally skipped due the known quota issue. Do not describe them as compiled or tested.
