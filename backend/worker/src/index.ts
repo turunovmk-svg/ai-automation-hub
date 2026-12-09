@@ -92,12 +92,40 @@ async function verifyToken(token: string, secret: string): Promise<Claims | null
 }
 
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
-  const length = Number(request.headers.get("content-length") || 0);
-  if (length > MAX_BODY_BYTES) return null;
-  const text = await request.text();
-  if (encoder.encode(text).byteLength > MAX_BODY_BYTES) return null;
+  const lengthHeader = request.headers.get("content-length");
+  const length = lengthHeader == null ? 0 : Number(lengthHeader);
+  if (!Number.isFinite(length) || length < 0 || length > MAX_BODY_BYTES) return null;
+  if (!request.body) return null;
+
+  // Stream and enforce the cap before buffering the complete request body.
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
   try {
-    const value = JSON.parse(text);
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      total += part.value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(part.value);
+    }
+  } catch {
+    return null;
+  } finally {
+    try { reader.releaseLock(); } catch { /* already released by runtime */ }
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    const value = JSON.parse(new TextDecoder().decode(bytes));
     return value && typeof value === "object" && !Array.isArray(value) ? value : null;
   } catch {
     return null;

@@ -128,3 +128,5 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - No pipeline was launched. Current source is not compile/test verified. Last known quota blocker: pipeline #383 failed before runner start with ci_quota_exceeded; do not run another pipeline until implementation audit is ready and a viable runner is available.
 - Worker deployment still requires a real D1 database ID, AUTH_SECRET, migration, and HTTPS deployment. Android currently synchronizes workflows only; encrypted cross-device settings/secrets sync is not implemented. X/TikTok full OAuth and publishing are not implemented. WebView DNS validation is best-effort and does not pin WebView sockets.
 - Editor improvement fixes the default-placeholder trap, but UI still needs a final audit for editing existing steps in graph mode, fresh script list state, and end-to-end execution behavior.
+
+- Hardened Worker request parsing to enforce the 1 MB cap while streaming the body, before buffering the full payload; this protects unauthenticated login/registration endpoints from oversized chunked bodies. Worker typecheck/runtime remains unverified.
