@@ -889,3 +889,8 @@
 ## Android app picker for accessibility actions — 2026-12-09
 - Added an installed-app picker with search by display name/package so users need not know package IDs. Manifest declares the launcher-intent query required by Android package visibility.
 - Source-only; verify app list, system apps, search and nested dialog layout in final build.
+
+
+## Accessibility step foreground timing — 2026-12-09
+- Android accessibility steps now wait up to the configured timeout for the target package to become foreground before executing. Retries occur only before an action, so a click/text write is never repeated after success; WAIT_FOR_TEXT additionally waits for the element.
+- Added operation wire-name stability tests. No tests/build run yet.

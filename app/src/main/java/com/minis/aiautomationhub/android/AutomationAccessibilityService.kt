@@ -126,10 +126,20 @@ class AutomationAccessibilityService : AccessibilityService() {
                         ?: return@withContext AccessibilityActionResult(false, safeMessage = "Enable AI Automation Hub Accessibility service in Android Settings")
                     service.executeNow(targetPackage, operation, selector, value, allowPasswordField)
                 }
-                if (operation != AndroidActionOperation.WAIT_FOR_TEXT) return result
                 if (result.success) return result
+                val waitingForForeground = result.safeMessage == "Target app is not in the foreground"
+                val waitingForElement = operation == AndroidActionOperation.WAIT_FOR_TEXT &&
+                    result.safeMessage == "Android UI element was not found"
+                if (!waitingForForeground && !waitingForElement) return result
                 if (System.currentTimeMillis() >= deadline) {
-                    return AccessibilityActionResult(false, safeMessage = "Timed out waiting for Android UI text")
+                    return AccessibilityActionResult(
+                        false,
+                        safeMessage = if (waitingForForeground) {
+                            "Timed out waiting for the target Android app to become active"
+                        } else {
+                            "Timed out waiting for Android UI text"
+                        }
+                    )
                 }
                 delay(250L)
             }
