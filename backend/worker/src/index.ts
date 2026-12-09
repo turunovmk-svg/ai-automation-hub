@@ -496,54 +496,16 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
     }
   }
 
-  // Preflight ordinary version conflicts before mutating deletion tombstones or live rows.
-  // Otherwise a 409 returned for a later script could still leave earlier deletions applied.
-  for (const script of incomingScripts) {
-    const existingTombstone = await env.DB.prepare(
-      "SELECT version FROM deleted_scripts WHERE user_id = ? AND script_id = ?",
-    ).bind(userId, script.id).first<{ version: number }>();
-    if (existingTombstone && script.version <= existingTombstone.version) continue;
-    if (await hasVersionConflict(env, userId, script)) {
-      const existing = await env.DB.prepare(
-        "SELECT script_json FROM scripts WHERE user_id = ? AND script_id = ?",
-      ).bind(userId, script.id).first<{ script_json: string }>();
-      let remoteScript: unknown = null;
-      try { remoteScript = existing ? JSON.parse(existing.script_json) : null; } catch { remoteScript = null; }
-      return json({
-        success: false,
-        error: "Workflow version conflict. Choose which device copy to keep.",
-        conflictId: script.id,
-        remoteScript,
-      }, 409);
-    }
-  }
-
-  // Persist deletion intent before merging live workflows. A newer live version may
-  // explicitly resurrect a workflow; stale copies must never undo a deletion.
-  for (const deletion of effectiveDeletions) {
-    await env.DB.prepare(
-      `INSERT INTO deleted_scripts (user_id, script_id, version, deleted_at)
-       VALUES (?, ?, ?, ?)
-       ON CONFLICT(user_id, script_id) DO UPDATE SET
-         version = MAX(deleted_scripts.version, excluded.version),
-         deleted_at = CASE WHEN excluded.version >= deleted_scripts.version THEN excluded.deleted_at ELSE deleted_scripts.deleted_at END`,
-    ).bind(userId, deletion.id, deletion.version, new Date().toISOString()).run();
-    await env.DB.prepare(
-      "DELETE FROM scripts WHERE user_id = ? AND script_id = ? AND version <= ?",
-    ).bind(userId, deletion.id, deletion.version).run();
-  }
-
+  // Preflight every incoming workflow before writes. Keep the observed tombstone
+  // version so resurrection can be planned into the same D1 batch as all other changes.
   const activeScripts: typeof incomingScripts = [];
+  const tombstoneVersionsForScripts = new Map<string, number>();
   for (const script of incomingScripts) {
     const tombstone = await env.DB.prepare(
       "SELECT version FROM deleted_scripts WHERE user_id = ? AND script_id = ?",
     ).bind(userId, script.id).first<{ version: number }>();
     if (tombstone && script.version <= tombstone.version) continue;
-    if (tombstone && script.version > tombstone.version) {
-      await env.DB.prepare(
-        "DELETE FROM deleted_scripts WHERE user_id = ? AND script_id = ?",
-      ).bind(userId, script.id).run();
-    }
+    if (tombstone) tombstoneVersionsForScripts.set(script.id, tombstone.version);
     if (await hasVersionConflict(env, userId, script)) {
       const existing = await env.DB.prepare(
         "SELECT script_json FROM scripts WHERE user_id = ? AND script_id = ?",
@@ -560,13 +522,38 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
     activeScripts.push(script);
   }
 
-  const statements: D1PreparedStatement[] = activeScripts.map((script) => env.DB.prepare(
-    `INSERT INTO scripts (user_id, script_id, name, version, script_json, updated_at)
+  // Apply tombstone upserts/deletions, tombstone removals for explicit resurrection,
+  // and live workflow upserts in one D1 batch. D1 batch is transactional: storage failure
+  // cannot commit only an early subset of the sync mutation list.
+  const statements: D1PreparedStatement[] = [];
+  for (const deletion of effectiveDeletions) {
+    statements.push(env.DB.prepare(
+      `INSERT INTO deleted_scripts (user_id, script_id, version, deleted_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(user_id, script_id) DO UPDATE SET
+         version = MAX(deleted_scripts.version, excluded.version),
+         deleted_at = CASE WHEN excluded.version >= deleted_scripts.version THEN excluded.deleted_at ELSE deleted_scripts.deleted_at END`,
+    ).bind(userId, deletion.id, deletion.version, new Date().toISOString()));
+    statements.push(env.DB.prepare(
+      "DELETE FROM scripts WHERE user_id = ? AND script_id = ? AND version <= ?",
+    ).bind(userId, deletion.id, deletion.version));
+  }
+
+  for (const script of activeScripts) {
+    const tombstoneVersion = tombstoneVersionsForScripts.get(script.id);
+    if (tombstoneVersion !== undefined && script.version > tombstoneVersion) {
+      statements.push(env.DB.prepare(
+        "DELETE FROM deleted_scripts WHERE user_id = ? AND script_id = ?",
+      ).bind(userId, script.id));
+    }
+    statements.push(env.DB.prepare(
+      `INSERT INTO scripts (user_id, script_id, name, version, script_json, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(user_id, script_id) DO UPDATE SET
          name = excluded.name, version = excluded.version, script_json = excluded.script_json, updated_at = excluded.updated_at
        WHERE excluded.version > scripts.version`,
-  ).bind(userId, script.id, script.name, script.version, script.json, new Date().toISOString()));
+    ).bind(userId, script.id, script.name, script.version, script.json, new Date().toISOString()));
+  }
   if (statements.length) await env.DB.batch(statements);
 
   // Recheck after writes so a concurrent equal-version write is surfaced as a conflict.

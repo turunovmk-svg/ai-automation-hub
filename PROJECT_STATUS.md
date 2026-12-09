@@ -773,3 +773,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Atomic remote deletion batch
 - Client remote deletions now use one SharedPreferences commit after batch validation. This narrows partial local mutation risk and serializes against script saves/deletes; current-head Gradle verification remains pending.
+
+
+## Worker sync batch atomicity
+- Server sync now submits planned tombstone changes, stale workflow deletions, tombstone removals for resurrection, and workflow upserts through one D1 batch after validation/preflight. D1 storage failures should no longer commit only a prefix of those planned writes.
+- Concurrent-write behavior and Worker tests remain unverified on current HEAD.
