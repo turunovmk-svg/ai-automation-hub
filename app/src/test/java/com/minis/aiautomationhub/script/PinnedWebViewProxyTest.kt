@@ -13,6 +13,18 @@ class PinnedWebViewProxyTest {
     }
 
     @Test
+    fun rejectsProxyAuthoritiesThatCouldEscapeThePinnedHttpsTunnel() {
+        listOf(
+            "127.0.0.1:443",
+            "[::1]:443",
+            "example.com:444",
+            "example.com:443,evil.example:443",
+            "example.com\\t:443",
+            "example.com:443\\r\\nHost: evil.example"
+        ).forEach { assertNull("must reject $it", parsePinnedProxyAuthority(it)) }
+    }
+
+    @Test
     fun rejectsMalformedOrAmbiguousAuthorities() {
         listOf(
             "",

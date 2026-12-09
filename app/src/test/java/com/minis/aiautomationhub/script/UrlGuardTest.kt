@@ -57,6 +57,15 @@ class UrlGuardTest {
         assertNull(UrlGuard.checkResolvedAddresses("example.com", listOf(InetAddress.getByName("8.8.8.8"))))
     }
 
+    @Test fun rejectsMixedPublicAndPrivateDnsAnswersAsAWhole() {
+        val mixed = listOf(
+            InetAddress.getByName("8.8.8.8"),
+            InetAddress.getByName("192.168.1.1")
+        )
+        assertNotNull(UrlGuard.checkResolvedAddresses("rebind.example", mixed))
+        assertNull(UrlGuard.checkResolvedAddresses("public.example", listOf(InetAddress.getByName("8.8.8.8"))))
+    }
+
     @Test fun blocksIpv6LoopbackUniqueLocalMappedPrivateAndTransitionAddresses() {
         listOf(
             "::1",

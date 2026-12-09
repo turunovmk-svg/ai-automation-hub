@@ -913,3 +913,8 @@
 ## Schedule UI network requirement parity — 2026-12-09
 - Aligned the Schedules screen's network-dependency summary with ScheduleManager: browser and URL-opening steps are network-dependent, including nested branches/loops; local Android accessibility steps remain offline-capable.
 - Compile and UI behavior not yet verified.
+
+
+## Browser DNS rebinding regression coverage — 2026-12-09
+- Added regression coverage that any private/reserved address in a mixed DNS answer rejects the entire destination, plus malformed/multi-target CONNECT authority cases. This verifies the fail-closed policy expected by the socket-pinning proxy.
+- Tests remain unrun pending the user's later build/test authorization.
