@@ -26,6 +26,7 @@ typealias UserConfirmationHandler = suspend (prompt: String) -> Boolean
  * Вызывается перед каждым шагом верхнего уровня с текущим индексом и переменными.
  */
 typealias CheckpointListener = (stepIndex: Int, variables: Map<String, ScriptValue>, completedStepIds: Set<String>) -> Unit
+typealias CheckpointStateListener = (stepIndex: Int, variables: Map<String, ScriptValue>, completedStepIds: Set<String>, secretDerivedVariables: Set<String>) -> Unit
 
 /**
  * Чекпоинт выполнения для восстановления (resume).
@@ -39,7 +40,8 @@ data class ExecutionCheckpoint(
     val scriptId: String,
     val stepIndex: Int = 0,
     val variables: Map<String, ScriptValue> = emptyMap(),
-    val completedStepIds: Set<String> = emptySet()
+    val completedStepIds: Set<String> = emptySet(),
+    val secretDerivedVariables: Set<String> = emptySet()
 )
 
 /** Результат исполнения сценария. */
@@ -56,7 +58,8 @@ class ScriptEngine(
     private val host: ScriptHost,
     private val confirmationHandler: UserConfirmationHandler? = null,
     private val isCancelled: () -> Boolean = { false },
-    private val checkpointListener: CheckpointListener? = null
+    private val checkpointListener: CheckpointListener? = null,
+    private val checkpointStateListener: CheckpointStateListener? = null
 ) {
 
     private val variables = mutableMapOf<String, ScriptValue>()
@@ -89,11 +92,7 @@ class ScriptEngine(
             this@ScriptEngine.executeSteps(steps, isBranch = true, trackCompletion = trackCompletion)
         }
         override suspend fun saveCheckpoint() {
-            this@ScriptEngine.checkpointListener?.invoke(
-                this@ScriptEngine.currentTopIndex,
-                this@ScriptEngine.variables.toMap(),
-                this@ScriptEngine.completedStepIds.toSet()
-            )
+            this@ScriptEngine.notifyCheckpoint()
         }
     }
 
@@ -113,6 +112,7 @@ class ScriptEngine(
         if (resumeFrom != null && resumeFrom.scriptId == script.id) {
             variables.putAll(resumeFrom.variables)
             completedStepIds.addAll(resumeFrom.completedStepIds)
+            secretDerivedVars.addAll(resumeFrom.secretDerivedVariables)
             log("Возобновление: завершено шагов ${resumeFrom.completedStepIds.size}")
         }
         val startIndex = resumeFrom?.stepIndex ?: 0
@@ -165,6 +165,13 @@ class ScriptEngine(
         }
     }
 
+    private fun notifyCheckpoint() {
+        val vars = variables.toMap()
+        val completed = completedStepIds.toSet()
+        checkpointListener?.invoke(currentTopIndex, vars, completed)
+        checkpointStateListener?.invoke(currentTopIndex, vars, completed, secretDerivedVars.toSet())
+    }
+
     private suspend fun executeSteps(
         steps: List<ScriptStep>,
         isBranch: Boolean = false,
@@ -193,20 +200,20 @@ class ScriptEngine(
                 // проверяем отмену ПЕРЕД добавлением в completedStepIds, чтобы
                 // при отмене шаг не считался завершённым.
                 if (isCancelled()) {
-                    checkpointListener?.invoke(currentTopIndex, variables.toMap(), completedStepIds.toSet())
+                    notifyCheckpoint()
                     throw kotlinx.coroutines.CancellationException("Выполнение отменено")
                 }
                 if (trackCompletion) {
                     completedStepIds.add(step.id)
                 }
-                checkpointListener?.invoke(currentTopIndex, variables.toMap(), completedStepIds.toSet())
+                notifyCheckpoint()
             } else {
                 // Верхний уровень шага: добавляем в completedStepIds, сохраняем чекпоинт,
                 // а затем проверяем отмену — шаг считается выполненным даже при отмене.
                 if (trackCompletion) {
                     completedStepIds.add(step.id)
                 }
-                checkpointListener?.invoke(currentTopIndex, variables.toMap(), completedStepIds.toSet())
+                notifyCheckpoint()
                 if (isCancelled()) {
                     throw kotlinx.coroutines.CancellationException("Выполнение отменено")
                 }

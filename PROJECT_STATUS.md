@@ -164,3 +164,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Source-only; no build/tests or phone test. CI remains skipped due quota.
 
 - Follow-up in `ScriptRunner`: added a one-time migration of legacy `cp_*` checkpoint values. Each is removed from the old plaintext preference file only after an encrypted copy exists or is durably written, preserving resumability where possible.
+
+
+## Secret-taint checkpoint continuity — 2026-12-09
+- Found a resume-path confidentiality gap: the engine tracks variables derived from secrets for output masking, but the taint set was not part of execution checkpoints. A resumed run could therefore lose masking for a previously tainted variable. Added `secretDerivedVariables` to checkpoint serialization and a backward-compatible state checkpoint callback; `ScriptRunner` persists it encrypted and `ScriptEngine` restores it before continuing.
+- Existing checkpoints without this field deserialize to an empty set; this cannot reconstruct historical taint metadata. Source-only; no build/test run, CI quota remains blocked.

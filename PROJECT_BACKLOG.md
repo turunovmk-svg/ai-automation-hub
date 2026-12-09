@@ -93,3 +93,9 @@
 - Status: source-only, not build/runtime verified; CI quota remains exhausted.
 
 - [x] Add safe one-time migration of old plaintext checkpoints to encrypted storage; remove plaintext entries only after encrypted persistence is confirmed.
+
+
+## Secret masking across resume
+- [x] Persist and restore secret-derived variable names with encrypted execution checkpoints so resumed runs retain output masking.
+- [ ] Consider conservative taint inference for legacy checkpoints that predate this field.
+- Status: source-only, not build/runtime verified.

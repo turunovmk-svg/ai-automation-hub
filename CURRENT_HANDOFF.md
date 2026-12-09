@@ -60,3 +60,8 @@
 - Existing checkpoints in the old plaintext preference file are not migrated or automatically removed by this source change; legacy pending resumes may be unavailable and a follow-up cleanup/migration should be considered. Build/tests remain unverified; no phone test, merge, or release.
 
 - Follow-up: legacy `cp_*` entries are migrated to encrypted storage before resume and removed from plaintext storage only after successful encrypted persistence (or when an encrypted copy already exists).
+
+
+## Secret-taint checkpoint continuity — 2026-12-09
+- Fixed an additional resume confidentiality issue: secret-derived variable names were not persisted in checkpoints, so output masking could be lost after resume. The engine now serializes/restores `secretDerivedVariables`; `ScriptRunner` writes it to encrypted checkpoint storage. The checkpoint JSON deserializer remains compatible with older records by defaulting the new field to empty.
+- Legacy checkpoints cannot recover taint metadata that was never stored. No compilation/tests or phone tests performed; CI remains skipped due quota.

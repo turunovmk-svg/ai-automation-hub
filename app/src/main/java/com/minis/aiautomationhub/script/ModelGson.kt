@@ -48,6 +48,12 @@ private class ExecutionCheckpointDeserializer : JsonDeserializer<ExecutionCheckp
         } else {
             emptySet<String>()
         }
-        return ExecutionCheckpoint(scriptId, stepIndex, variables, completedStepIds)
+        val secretDerivedVariables: Set<String> = if (obj.has("secretDerivedVariables") && !obj.get("secretDerivedVariables").isJsonNull) {
+            val namesType = object : TypeToken<Set<String>>() {}.type
+            context.deserialize(obj.get("secretDerivedVariables"), namesType)
+        } else {
+            emptySet<String>()
+        }
+        return ExecutionCheckpoint(scriptId, stepIndex, variables, completedStepIds, secretDerivedVariables)
     }
 }

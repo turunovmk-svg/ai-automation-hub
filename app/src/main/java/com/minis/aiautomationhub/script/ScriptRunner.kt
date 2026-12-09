@@ -81,8 +81,8 @@ class ScriptRunner(private val context: Context) {
                 host = host,
                 confirmationHandler = confirmationHandler,
                 isCancelled = { cancelFlag.get() },
-                checkpointListener = { index, vars, completed ->
-                    saveCheckpoint(script.id, index, vars, completed)
+                checkpointStateListener = { index, vars, completed, secretDerived ->
+                    saveCheckpoint(script.id, index, vars, completed, secretDerived)
                 }
             )
 
@@ -189,9 +189,10 @@ class ScriptRunner(private val context: Context) {
         scriptId: String,
         stepIndex: Int,
         variables: Map<String, ScriptValue>,
-        completed: Set<String>
+        completed: Set<String>,
+        secretDerivedVariables: Set<String>
     ) {
-        val checkpoint = ExecutionCheckpoint(scriptId, stepIndex, variables, completed)
+        val checkpoint = ExecutionCheckpoint(scriptId, stepIndex, variables, completed, secretDerivedVariables)
         prefs.putStringSync("cp_$scriptId", gson.toJson(checkpoint))
     }
 
