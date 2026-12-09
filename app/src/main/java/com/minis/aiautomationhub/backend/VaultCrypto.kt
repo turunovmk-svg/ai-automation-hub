@@ -3,7 +3,6 @@ package com.minis.aiautomationhub.backend
 import java.util.Base64
 import java.security.SecureRandom
 import javax.crypto.Cipher
-import javax.crypto.AEADBadTagException
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec

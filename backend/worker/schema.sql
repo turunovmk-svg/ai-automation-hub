@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS user_vaults (
   salt TEXT NOT NULL,
   iv TEXT NOT NULL,
   ciphertext TEXT NOT NULL,
+  aad_version INTEGER NOT NULL DEFAULT 0 CHECK (aad_version IN (0, 1)),
   updated_at TEXT NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );

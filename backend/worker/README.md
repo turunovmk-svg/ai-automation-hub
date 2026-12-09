@@ -65,3 +65,10 @@ Workflow payloads are also checked server-side for obvious literal credentials i
 ## Backend unit-test harness — 2026-12-09
 - Added `backend/worker/package.json` and Node 22 built-in tests for `containsInlineWorkflowCredential`, and added a dedicated `backend_unit_tests` CI job that does not install Android SDK packages.
 - Tests cover literal sensitive headers, exact secret placeholders, URL/query/body credentials, nested branches, malformed query values and avoiding false positives on unrelated workflow data. Not run in this environment; Node's built-in TypeScript stripping is used to avoid external dependencies.
+
+
+## Vault encryption compatibility
+
+- New Android vault payloads set `aadVersion: 1`; AES-GCM authenticates the vault version as additional authenticated data. The Worker persists and returns `aad_version` so another device knows which decrypt mode to use.
+- Payloads missing `aadVersion` are treated as legacy format `0` for backwards compatibility. Do not fall back to legacy decryption after an authenticated-format tag failure.
+- Apply migration `0006_vault_aad_version.sql` to existing D1 databases before deploying this Worker revision.

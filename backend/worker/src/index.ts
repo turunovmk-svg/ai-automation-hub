@@ -537,12 +537,12 @@ function decodeBase64Field(value: string): Uint8Array | null {
 
 async function getEncryptedVault(env: Env, userId: string): Promise<Response> {
   const row = await env.DB.prepare(
-    "SELECT version, salt, iv, ciphertext, updated_at FROM user_vaults WHERE user_id = ?",
-  ).bind(userId).first<{ version: number; salt: string; iv: string; ciphertext: string; updated_at: string }>();
+    "SELECT version, salt, iv, ciphertext, aad_version, updated_at FROM user_vaults WHERE user_id = ?",
+  ).bind(userId).first<{ version: number; salt: string; iv: string; ciphertext: string; aad_version: number; updated_at: string }>();
   if (!row) return json({ success: true, vault: null });
   return json({
     success: true,
-    vault: { version: row.version, salt: row.salt, iv: row.iv, ciphertext: row.ciphertext, updatedAt: row.updated_at },
+    vault: { version: row.version, salt: row.salt, iv: row.iv, ciphertext: row.ciphertext, aadVersion: row.aad_version, updatedAt: row.updated_at },
   });
 }
 
@@ -552,7 +552,8 @@ async function putEncryptedVault(request: Request, env: Env, userId: string): Pr
   const salt = body?.salt;
   const iv = body?.iv;
   const ciphertext = body?.ciphertext;
-  if (!Number.isSafeInteger(version) || Number(version) < 1 || Number(version) > 2_147_483_647 ||
+  const aadVersion = body?.aadVersion ?? 0; // Missing field means legacy pre-AAD ciphertext.
+  if (!Number.isSafeInteger(aadVersion) || ![0, 1].includes(aadVersion) || !Number.isSafeInteger(version) || Number(version) < 1 || Number(version) > 2_147_483_647 ||
       typeof salt !== "string" || typeof iv !== "string" || typeof ciphertext !== "string") {
     return json({ success: false, error: "Invalid encrypted vault payload." }, 400);
   }
@@ -567,10 +568,10 @@ async function putEncryptedVault(request: Request, env: Env, userId: string): Pr
 
   const incomingVersion = Number(version);
   const existing = await env.DB.prepare(
-    "SELECT version, salt, iv, ciphertext FROM user_vaults WHERE user_id = ?",
-  ).bind(userId).first<{ version: number; salt: string; iv: string; ciphertext: string }>();
+    "SELECT version, salt, iv, ciphertext, aad_version FROM user_vaults WHERE user_id = ?",
+  ).bind(userId).first<{ version: number; salt: string; iv: string; ciphertext: string; aad_version: number }>();
   if (existing && incomingVersion <= existing.version) {
-    if (incomingVersion === existing.version && existing.salt === salt && existing.iv === iv && existing.ciphertext === ciphertext) {
+    if (incomingVersion === existing.version && existing.salt === salt && existing.iv === iv && existing.ciphertext === ciphertext && existing.aad_version === aadVersion) {
       return json({ success: true, version: existing.version });
     }
     return json({ success: false, error: "Encrypted vault version conflict.", currentVersion: existing.version }, 409);
@@ -585,20 +586,20 @@ async function putEncryptedVault(request: Request, env: Env, userId: string): Pr
   }
 
   await env.DB.prepare(
-    `INSERT INTO user_vaults (user_id, version, salt, iv, ciphertext, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO user_vaults (user_id, version, salt, iv, ciphertext, aad_version, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(user_id) DO UPDATE SET
        version = excluded.version, salt = excluded.salt, iv = excluded.iv,
-       ciphertext = excluded.ciphertext, updated_at = excluded.updated_at
+       ciphertext = excluded.ciphertext, aad_version = excluded.aad_version, updated_at = excluded.updated_at
      WHERE excluded.version > user_vaults.version`,
-  ).bind(userId, incomingVersion, salt, iv, ciphertext, new Date().toISOString()).run();
+  ).bind(userId, incomingVersion, salt, iv, ciphertext, aadVersion, new Date().toISOString()).run();
 
   // Detect a racing write: never report success if another device won the version.
   const stored = await env.DB.prepare(
-    "SELECT version, salt, iv, ciphertext FROM user_vaults WHERE user_id = ?",
-  ).bind(userId).first<{ version: number; salt: string; iv: string; ciphertext: string }>();
+    "SELECT version, salt, iv, ciphertext, aad_version FROM user_vaults WHERE user_id = ?",
+  ).bind(userId).first<{ version: number; salt: string; iv: string; ciphertext: string; aad_version: number }>();
   if (!stored || stored.version !== incomingVersion || stored.salt !== salt ||
-      stored.iv !== iv || stored.ciphertext !== ciphertext) {
+      stored.iv !== iv || stored.ciphertext !== ciphertext || stored.aad_version !== aadVersion) {
     return json({ success: false, error: "Encrypted vault version conflict.", currentVersion: stored?.version ?? 0 }, 409);
   }
   return json({ success: true, version: incomingVersion });
