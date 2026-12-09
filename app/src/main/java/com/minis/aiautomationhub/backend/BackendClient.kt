@@ -306,6 +306,18 @@ class BackendClient private constructor(private val context: Context) {
 }
  
 
+private fun hasLiteralSensitiveBodyCredential(body: String): Boolean {
+    val placeholder = """\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}"""
+    val bearerPlaceholder = """(?i)Bearer\s+\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}"""
+    val pattern = Regex(
+        """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\s*[:=]\s*["']?((?:Bearer\s+\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}})|\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|[^"'&\\s,}]+)"""
+    )
+    return pattern.findAll(body).any { match ->
+        val value = match.groupValues.getOrNull(1)?.trim().orEmpty()
+        value.isNotBlank() && !Regex(placeholder).matches(value) && !Regex(bearerPlaceholder).matches(value)
+    }
+}
+
 private fun hasLiteralSensitiveQueryCredential(rawUrl: String): Boolean {
     val query = if (rawUrl.contains('?')) rawUrl.substringAfter('?').substringBefore('#') else return false
     val sensitiveNames = setOf(
@@ -356,7 +368,11 @@ internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
                 (rawName as? String)?.equals("url", ignoreCase = true) == true &&
                     rawValue is String && hasLiteralSensitiveQueryCredential(rawValue)
             }
-            unsafeHeader || unsafeUrl || value.values.any(::containsInlineSensitiveHeader)
+            val unsafeBody = value.entries.any { (rawName, rawValue) ->
+                (rawName as? String)?.equals("body", ignoreCase = true) == true &&
+                    rawValue is String && hasLiteralSensitiveBodyCredential(rawValue)
+            }
+            unsafeHeader || unsafeUrl || unsafeBody || value.values.any(::containsInlineSensitiveHeader)
         }
         is Iterable<*> -> value.any(::containsInlineSensitiveHeader)
         is Array<*> -> value.any(::containsInlineSensitiveHeader)

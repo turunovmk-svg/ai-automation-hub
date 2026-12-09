@@ -77,4 +77,18 @@ class InlineCredentialSyncGuardTest {
         assertFalse(containsInlineSensitiveHeader(templated))
     }
 
+    @Test
+    fun `blocks literal credentials embedded in legacy HTTP bodies`() {
+        val literal = mapOf("steps" to listOf(mapOf(
+            "type" to "http-request",
+            "body" to """{"access_token":"hardcoded-secret"}"""
+        )))
+        val templated = mapOf("steps" to listOf(mapOf(
+            "type" to "http-request",
+            "body" to """{"access_token":"{{secret:API_TOKEN}}"}"""
+        )))
+        assertTrue(containsInlineSensitiveHeader(literal))
+        assertFalse(containsInlineSensitiveHeader(templated))
+    }
+
 }
