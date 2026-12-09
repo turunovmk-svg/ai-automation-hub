@@ -773,3 +773,10 @@
 - Source commit: `bf0df95fc5b6c1e7380e26aaa384d9d70910a880`.
 - Closed a replay window in `approvePending`: previously the pending approval was deleted only after the resumed workflow returned, so a failed durable delete could leave an old approval actionable after a side effect. The runner now durably consumes the approval before resuming; it restores it only when the runner reports `ALREADY_RUNNING`, and fails closed if restoration itself fails.
 - Source reviewed only; Android compilation and tests not run because CI quota remains exhausted. No phone test, deployment, merge, or release.
+
+
+## Resume checkpoint validation — 2026-12-09 13:01 UTC
+- Commits: `ff4e8717bcd7ce529f36c119a2bf44f913c8e892`, `6c39b989062dae8b8f0fafa84af657a0eccb38d2`, `d775332a16a27f29ae43f0ec7a04824f5ac09ddf`.
+- Runner now rejects saved checkpoints whose embedded workflow ID differs from the requested workflow, whose top-level step index is outside the current workflow, or whose secret-derived variable set is inconsistent. Engine also independently fails closed for foreign-workflow or out-of-range checkpoints, preventing callers that bypass the runner from skipping/replaying steps.
+- Added regression coverage for foreign workflow ID and impossible step index. Test is committed but has NOT been executed; no compilation claim.
+- CI quota/access remains unavailable. No phone testing, deployment, merge, or release.
