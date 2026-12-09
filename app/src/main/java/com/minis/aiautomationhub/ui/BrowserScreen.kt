@@ -174,6 +174,30 @@ fun BrowserScreen() {
                     )
                 }
 
+                override fun onReceivedError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    webError: android.webkit.WebResourceError
+                ) {
+                    if (request.isForMainFrame) {
+                        proxyVerified = false
+                        pageLoading = false
+                        error = "Сайт не загрузился: сетевой запрос завершился ошибкой. Проверьте адрес и соединение."
+                    }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    response: android.webkit.WebResourceResponse
+                ) {
+                    if (request.isForMainFrame && response.statusCode >= 400) {
+                        proxyVerified = false
+                        pageLoading = false
+                        error = "Сайт вернул HTTP ${response.statusCode}; действия на странице заблокированы."
+                    }
+                }
+
                 override fun onReceivedSslError(
                     view: WebView,
                     handler: android.webkit.SslErrorHandler,
