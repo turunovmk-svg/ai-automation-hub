@@ -12,6 +12,8 @@ class TikTokPublisherPolicyTest {
         assertTrue(isAllowedTikTokUploadUrl("https://open-upload.tiktokapis.com/video/?upload_id=abc&upload_token=secret"))
         assertFalse(isAllowedTikTokUploadUrl("http://open-upload.tiktokapis.com/video/"))
         assertFalse(isAllowedTikTokUploadUrl("https://tiktokapis.com.evil.example/upload"))
+        assertFalse(isAllowedTikTokUploadUrl("https://evil.tiktokapis.com/upload"))
+        assertFalse(isAllowedTikTokUploadUrl("https://tiktokapis.com/upload"))
         assertFalse(isAllowedTikTokUploadUrl("https://evil.example@open-upload.tiktokapis.com/upload"))
         assertFalse(isAllowedTikTokUploadUrl("https://open-upload.tiktokapis.com:8443/upload"))
         assertFalse(isAllowedTikTokUploadUrl("https://127.0.0.1/upload"))

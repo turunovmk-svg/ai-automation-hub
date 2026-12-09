@@ -27,7 +27,7 @@ internal fun isAllowedTikTokUploadUrl(rawUrl: String): Boolean {
     val host = uri.host?.lowercase() ?: return false
     if (!uri.scheme.equals("https", true) || uri.userInfo != null ||
         (uri.port != -1 && uri.port != 443) ||
-        !(host == "tiktokapis.com" || host.endsWith(".tiktokapis.com"))) return false
+        host != "open-upload.tiktokapis.com") return false
     return UrlGuard.checkSyntax(rawUrl).valid
 }
 
