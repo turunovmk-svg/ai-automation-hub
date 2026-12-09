@@ -3,7 +3,7 @@
 Updated: 2026-12-09
 Repository: https://gitlab.com/turunovmk-svg/ai-automation-hub
 Working branch: `work/recover-local-progress`
-Snapshot commit: `59e28a875ea8678a721b65c3f2cadae9d6787b6d`
+Snapshot commit: `ac5463c85fef6cb28dae9c82d17cda524d0527a3`
 
 ## Policy
 - Do not merge, release, deploy, or test on the user's phone without explicit approval.
@@ -99,3 +99,10 @@ Snapshot commit: `59e28a875ea8678a721b65c3f2cadae9d6787b6d`
 - GitLab reports all three jobs failed with `failure_reason=ci_quota_exceeded`: `backend_unit_tests` (job `18802347477`), `verify_and_build_debug` (`18802347478`), and `release_build` (`18802347479`). This is infrastructure quota failure, not evidence of source compile/test failure and not a passing result.
 - Pipeline: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/pipelines/3175107262
 - No phone install/test, merge, or release was performed. Verification remains blocked until CI quota/runner access is available or an independent build environment is provided.
+
+
+## Latest consolidated state after CI quota result
+- Current source head before this documentation refresh: `ac5463c85fef6cb28dae9c82d17cda524d0527a3`.
+- Code changes include atomic local restore/tombstone persistence, history-clear persistence feedback, sync preflight/transaction batching, encrypted vault buffer zeroization, and earlier workflow/checkpoint/security fixes.
+- The `[verify]` trigger is now functional and created pipeline `3175107262`, but GitLab CI quota immediately failed the Android build, Worker tests, and release job before code execution. No source test result is available.
+- External deployment/OAuth approval, live two-device sync/vault round-trip, actual WebView network-route proof, and native local GGUF inference remain open. Therefore this is not a build-only handoff.
