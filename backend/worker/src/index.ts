@@ -126,6 +126,25 @@ function validateScript(value: unknown): { id: string; name: string; version: nu
   return { id: item.id, name: item.name.trim(), version, json: serialized };
 }
 
+async function rateLimitExceeded(request: Request, env: Env, action: string): Promise<boolean> {
+  // Cloudflare supplies CF-Connecting-IP at the edge. Store only a SHA-256 digest,
+  // not the raw IP address. Limits are per action and fixed 15-minute window.
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const windowBucket = Math.floor(Date.now() / (15 * 60 * 1000));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(ip)));
+  const key = base64url(digest);
+  const row = await env.DB.prepare(
+    `INSERT INTO auth_rate_limits (action, ip_hash, window_bucket, attempts)
+     VALUES (?, ?, ?, 1)
+     ON CONFLICT(action, ip_hash, window_bucket) DO UPDATE SET attempts = attempts + 1
+     RETURNING attempts`,
+  ).bind(action, key, windowBucket).first<{ attempts: number }>();
+  // Best-effort cleanup of old buckets; bounded to a small recent window.
+  await env.DB.prepare("DELETE FROM auth_rate_limits WHERE window_bucket < ?")
+    .bind(windowBucket - 2).run();
+  return (row?.attempts ?? 1) > 10;
+}
+
 async function register(request: Request, env: Env): Promise<Response> {
   const body = await readJson(request);
   const username = typeof body?.username === "string" ? body.username.trim() : "";
@@ -203,9 +222,13 @@ export default {
       if (request.method === "GET" && url.pathname === "/health") {
         response = json({ success: true, service: "ai-automation-hub-backend", version: 1 });
       } else if (request.method === "POST" && url.pathname === "/auth/register") {
-        response = await register(request, env);
+        response = await rateLimitExceeded(request, env, "register")
+          ? json({ success: false, error: "Too many account requests. Try again in 15 minutes." }, 429)
+          : await register(request, env);
       } else if (request.method === "POST" && url.pathname === "/auth/login") {
-        response = await login(request, env);
+        response = await rateLimitExceeded(request, env, "login")
+          ? json({ success: false, error: "Too many login attempts. Try again in 15 minutes." }, 429)
+          : await login(request, env);
       } else if (request.method === "POST" && url.pathname === "/auth/sync") {
         const userId = await authorizedUser(request, env);
         response = userId ? await syncScripts(request, env, userId) : json({ success: false, error: "Unauthorized" }, 401);

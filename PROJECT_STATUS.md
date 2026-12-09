@@ -116,3 +116,5 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Account session summary now reflects whether an HTTPS backend endpoint is actually configured instead of always reporting “not configured”.
 
 - Fixed a concrete Android/backend contract mismatch: `BackendClient.saveScript()` now sends the `{script: ...}` envelope required by the Worker endpoint. Removed wildcard `Access-Control-Allow-Origin: *`; this native app API does not need browser CORS. These source changes are not yet compiled or exercised against a deployed Worker.
+
+- Added D1-backed rate limiting for account login and registration (10 requests per hashed source IP per 15-minute bucket) and schema migration. The raw IP is not persisted. Edge-level rate limiting is still recommended; this has not been deployed or tested against Cloudflare D1.

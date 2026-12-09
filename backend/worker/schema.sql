@@ -21,3 +21,14 @@ CREATE TABLE IF NOT EXISTS scripts (
 
 CREATE INDEX IF NOT EXISTS idx_scripts_user_updated
   ON scripts(user_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS auth_rate_limits (
+  action TEXT NOT NULL,
+  ip_hash TEXT NOT NULL,
+  window_bucket INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (action, ip_hash, window_bucket)
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_rate_limits_bucket
+  ON auth_rate_limits(window_bucket);
