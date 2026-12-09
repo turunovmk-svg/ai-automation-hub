@@ -192,7 +192,9 @@ fun BrowserScreen() {
             ownerToken = browser,
             currentOrigin = { secureOrigin(currentUrl) }
         ) { request ->
-            if (!request.operation.requiresExplicitConfirmation()) {
+            if (!proxyReady) {
+                BrowserActionResult(false, "Защищённый сетевой шлюз не готов; действие не выполнено.")
+            } else if (!request.operation.requiresExplicitConfirmation()) {
                 executeBrowserRequest(browser, request)
             } else if (request.confirmationAlreadyGranted) {
                 val activeOrigin = withContext(Dispatchers.Main.immediate) { secureOrigin(browser.url.orEmpty()) }

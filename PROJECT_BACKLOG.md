@@ -714,3 +714,8 @@
 ## CONNECT response framing correction — 2026-12-09
 - Corrected the proxy's successful CONNECT response to emit actual CRLF header delimiters rather than literal backslash-r/backslash-n characters.
 - Source-only; proxy handshake must be exercised by integration tests.
+
+
+## Browser executor proxy readiness gate — 2026-12-09
+- Browser workflow actions now fail closed until the pinned local proxy has been installed, so a workflow cannot use the WebView coordinator during proxy startup/failure.
+- Source-only; verify the coroutine/UI state capture and browser startup ordering in integration tests.
