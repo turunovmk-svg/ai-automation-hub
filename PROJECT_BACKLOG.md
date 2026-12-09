@@ -349,3 +349,8 @@
 - [x] Enforce 12–256 character passphrase range in UI and crypto layer.
 - [x] Add oversized-passphrase regression test.
 - [ ] Run JVM suite/build.
+
+
+## Vault restore UX clarification
+- [x] State the exact settings included in the encrypted snapshot.
+- [x] Remove remaining ambiguous delete callable reference.

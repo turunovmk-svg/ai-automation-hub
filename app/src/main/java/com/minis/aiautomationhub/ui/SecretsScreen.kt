@@ -211,7 +211,7 @@ fun SecretsScreen(
                 // Best-effort rollback if device storage fails mid-restore.
                 withContext(Dispatchers.IO) {
                     runCatching {
-                        AppSecrets.names().forEach(AppSecrets::delete)
+                        AppSecrets.names().forEach { name -> AppSecrets.delete(name) }
                         previousSecrets.forEach { (name, value) -> AppSecrets.put(name, value) }
                     }
                     runCatching { applyVaultSettings(context, previousSettings) }
@@ -286,7 +286,7 @@ fun SecretsScreen(
             ) {
                 Text("ЗАШИФРОВАННАЯ КОПИЯ МЕЖДУ УСТРОЙСТВАМИ", style = typography.monoMedium, color = colors.plot)
                 Text(
-                    "Настройки и секреты шифруются на устройстве. Сервер хранит только шифротекст. Используйте отдельную фразу от 12 до 256 символов, не пароль аккаунта. Если забудете фразу, восстановить копию нельзя.",
+                    "Секреты и настройки темы, уведомлений, языка, таймаута и фонового режима шифруются на устройстве. Сервер хранит только шифротекст. Используйте отдельную фразу от 12 до 256 символов, не пароль аккаунта. Если забудете фразу, восстановить копию нельзя.",
                     style = typography.bodySmall, color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
                 )

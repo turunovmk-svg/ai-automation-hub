@@ -330,3 +330,7 @@
 
 ## Vault passphrase bounds — 2026-12-09
 - Capped vault passphrases to 12–256 characters in the crypto codec and UI; the field truncates longer input and the crypto boundary independently enforces the limit. Added a regression test for oversized passphrases.
+
+
+## Vault restore UX clarification — 2026-12-09
+- Clarified exactly which settings are included in the encrypted snapshot and replaced the remaining callable reference in best-effort rollback with an explicit lambda.
