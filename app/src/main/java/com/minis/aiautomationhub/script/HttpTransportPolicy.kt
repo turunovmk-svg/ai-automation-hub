@@ -15,7 +15,7 @@ private val sensitiveNames = setOf(
 
 private fun hasLiteralSensitiveUrlPath(rawUrl: String): Boolean {
     val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return false
-    val path = uri.rawPath.orEmpty()
+    val path = uri.path.orEmpty()
     if (Regex("""(?i)/bot[0-9]{6,}:[A-Za-z0-9_-]{20,}""").containsMatchIn(path)) return true
     val segments = uri.path.orEmpty().split('/').filter { it.isNotBlank() }
     val pathCredentialNames = setOf("access_token", "refresh_token", "api_key", "secret", "password")
