@@ -734,3 +734,9 @@
 - Added a regression test for two sequential confirmations. Updated UI and workflow confirmation handlers for the step-ID contract.
 - Active execution routes `UserConfirmation` through `ScriptDefinition.kt`; the similarly named direct handler in `ScriptEngine.kt.backup` is an inactive backup and was not changed.
 - Not compiled or executed. CI quota remains exhausted; no phone test, deployment, merge or release.
+
+
+## Browser action pause checkpoint — 2026-12-09 12:56 UTC
+- Source fix: the BrowserAction step now synchronously saves its checkpoint before raising a pending-confirmation pause, matching the X publish and Android action paths.
+- This avoids relying only on an earlier step's checkpoint when the first confirmation occurs inside a nested branch or at a boundary where no prior durable checkpoint exists.
+- Not compiled or tested; CI quota exhausted.

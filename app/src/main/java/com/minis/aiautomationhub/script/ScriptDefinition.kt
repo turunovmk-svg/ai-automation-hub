@@ -540,8 +540,12 @@ sealed class ScriptStep {
                 val origin = BrowserAutomationCoordinator.currentOrigin()
                     ?: throw ScriptExecutionException("Browser Manager has no active HTTPS page")
                 val prompt = operation.confirmationPrompt(origin, ctx.resolveMasked(selector).take(160))
-                val handler = ctx.confirmationHandler
-                    ?: throw ConfirmationRequiredException(prompt, id)
+                val handler = ctx.confirmationHandler ?: run {
+                    // Persist the exact execution state before pausing for approval,
+                    // just like other side-effecting confirmation-gated steps.
+                    ctx.saveCheckpoint()
+                    throw ConfirmationRequiredException(prompt, id)
+                }
                 if (!handler(id, prompt)) throw CancellationException("Browser action rejected by user")
                 origin
             } else null
