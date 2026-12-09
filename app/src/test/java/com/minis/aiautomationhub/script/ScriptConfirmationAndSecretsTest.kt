@@ -172,6 +172,23 @@ class ScriptConfirmationAndSecretsTest {
     }
 
     @Test
+    fun `X publishing requires confirmation before host side effect`() = runTest {
+        val host = FakeHost()
+        val script = ScriptDefinition(
+            id = "x-confirm",
+            name = "Confirm X post",
+            steps = listOf(ScriptStep.XPublishText("Hello from workflow", id = "x-post"))
+        )
+        val waiting = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, waiting.status)
+        assertTrue(host.publishedXPosts.isEmpty())
+
+        val approved = ScriptEngine(host, confirmationHandler = { true }).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, approved.status)
+        assertEquals(listOf("Hello from workflow"), host.publishedXPosts)
+    }
+
+    @Test
     fun `X publishing rejects secret-derived variables before confirmation`() = runTest {
         AppSecrets.put("API_KEY", "secret123")
         val script = ScriptDefinition(
@@ -207,11 +224,13 @@ class ScriptConfirmationAndSecretsTest {
         val corrupted: Set<String> = emptySet()
     ) : ScriptHost {
         val httpCalls = mutableListOf<HttpRequestSpec>()
+        val publishedXPosts = mutableListOf<String>()
         override fun postNotification(title: String, message: String) = HostResult(true, "ok")
         override fun launchApp(packageName: String) = HostResult(true, "ok")
         override fun openUrl(url: String) = HostResult(true, "ok")
         override fun executeHttp(request: HttpRequestSpec) =
             HttpResult(true, 200, "{}").also { httpCalls.add(request) }
+        override suspend fun publishXText(text: String) = HostResult(true, "published").also { publishedXPosts.add(text) }
         override fun resolveSecret(name: String) = AppSecrets.get(name)
         override fun isSecretCorrupted(name: String) = name in corrupted
     }
