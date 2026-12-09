@@ -370,7 +370,7 @@ internal fun validateHttpEditorUrl(rawValue: String): String? {
         "key", "api_key", "apikey", "x-api-key", "token", "access_token",
         "auth", "authorization", "password", "secret", "client_secret", "session", "cookie"
     )
-    val query = uri.rawQuery.orEmpty()
+    val query = if (raw.contains('?')) raw.substringAfter('?').substringBefore('#') else ""
     for (part in query.split('&')) {
         if (part.isBlank()) continue
         val pieces = part.split('=', limit = 2)
