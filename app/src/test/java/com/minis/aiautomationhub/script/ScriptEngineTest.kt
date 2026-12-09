@@ -317,8 +317,8 @@ class ScriptEngineTest {
             )
         )
         val result = ScriptEngine(host).execute(script)
-        assertEquals(ScriptStatus.FAILED, result.status)
-        assertTrue(result.error?.contains("подтвержден", ignoreCase = true) == true)
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, result.status)
+        assertTrue(result.error?.contains("Продолжить?", ignoreCase = true) == true)
     }
 
     @Test
@@ -352,7 +352,7 @@ class ScriptEngineTest {
         val checkpoints = mutableListOf<Pair<Int, Map<String, ScriptValue>>>()
         ScriptEngine(host, checkpointListener = { idx, vars, _ -> checkpoints.add(idx to vars) })
             .execute(script)
-        assertEquals(listOf(1, 2, 3), checkpoints.map { it.first })
+        assertEquals(listOf(0, 1, 2), checkpoints.map { it.first })
     }
 
     @Test

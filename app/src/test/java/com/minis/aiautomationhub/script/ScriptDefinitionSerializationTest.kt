@@ -14,7 +14,7 @@ import org.junit.Test
  */
 class ScriptDefinitionSerializationTest {
 
-    private val gson = Gson()
+    private val gson = ModelGson.gson
 
     @Test
     fun `round trip preserves all fields`() {

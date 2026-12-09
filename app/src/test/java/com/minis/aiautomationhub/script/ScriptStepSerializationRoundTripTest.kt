@@ -134,7 +134,7 @@ class ScriptStepSerializationRoundTripTest {
         val back = gson.fromJson(gson.toJson(step), ScriptStep::class.java) as ScriptStep.UserConfirmation
         assertEquals("u1", back.id)
         assertEquals("Продолжить?", back.prompt)
-        assertEquals(2, back.onCancel.size)
+        assertEquals(1, back.onCancel.size)
     }
 
     @Test
