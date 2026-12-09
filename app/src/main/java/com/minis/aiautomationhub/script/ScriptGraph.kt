@@ -168,6 +168,14 @@ object ScriptGraphValidator {
         // Validate every nested step, not only top-level steps.
         allSteps.forEach { step ->
             when (step) {
+                is ScriptStep.XPublishText -> {
+                    if (step.text.isBlank() || step.text.codePointCount(0, step.text.length) > 280) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "X publication text must contain 1–280 Unicode code points"))
+                    }
+                    if (step.text.contains("{{secret:", ignoreCase = true)) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "X publication text must not contain secret placeholders"))
+                    }
+                }
                 is ScriptStep.AndroidAppAction -> {
                     if (!step.targetPackage.matches(Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"))) {
                         issues.add(ValidationIssue(Severity.ERROR, step.id, "Android action: target package is invalid"))
