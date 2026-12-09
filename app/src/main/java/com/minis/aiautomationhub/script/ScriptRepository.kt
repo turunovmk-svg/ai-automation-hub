@@ -89,7 +89,7 @@ class ScriptRepository private constructor(context: Context) {
         val existing = getScriptById(id)
         val tombstone = mapOf(
             "id" to id,
-            "version" to (existing?.version ?: 1),
+            "version" to ((existing?.version ?: 0) + 1),
             "deletedAt" to System.currentTimeMillis()
         )
         val editor = prefs.edit().remove("script_$id")
@@ -102,7 +102,33 @@ class ScriptRepository private constructor(context: Context) {
     fun applyRemoteDeletion(id: String, version: Int): Boolean {
         val local = getScriptById(id)
         if (local != null && local.version > version) return false
+        val localTombstoneVersion = prefs.getString("deleted_script_$id", null)?.let { raw ->
+            try {
+                (gson.fromJson(raw, Map::class.java)?.get("version") as? Number)?.toInt()
+            } catch (_: Exception) { null }
+        }
+        // A stale server tombstone must not erase a newer local delete intent.
+        if (localTombstoneVersion != null && localTombstoneVersion > version) return false
         return prefs.edit().remove("script_$id").remove("deleted_script_$id").commit()
+    }
+
+    /** Raise a pending deletion above a newer server copy; used after a confirmed local delete. */
+    @Synchronized
+    fun advanceDeletionTombstone(id: String, minimumVersion: Int): Boolean {
+        val raw = prefs.getString("deleted_script_$id", null) ?: return false
+        val current = try {
+            gson.fromJson(raw, Map::class.java)
+        } catch (_: Exception) { null } ?: return false
+        val currentVersion = (current["version"] as? Number)?.toInt() ?: 1
+        if (currentVersion >= minimumVersion) return true
+        return prefs.edit().putString(
+            "deleted_script_$id",
+            gson.toJson(mapOf(
+                "id" to id,
+                "version" to minimumVersion.coerceAtLeast(1),
+                "deletedAt" to System.currentTimeMillis()
+            ))
+        ).commit()
     }
 
     /** Список локальных tombstones, передаваемых при sync. */

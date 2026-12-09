@@ -218,7 +218,9 @@ class BackendClient private constructor(private val context: Context) {
     }
 
     /** Синхронизация с сервером: передаёт полные сценарии, а не только их счётчики. */
-    fun sync(): BackendResponse {
+    fun sync(): BackendResponse = sync(allowDeletionRetry = true)
+
+    private fun sync(allowDeletionRetry: Boolean): BackendResponse {
         val localScripts = listLocalScripts()
         if (localScripts.any(::containsInlineSensitiveHeader)) {
             return BackendResponse(
@@ -244,6 +246,9 @@ class BackendClient private constructor(private val context: Context) {
                 val version = (deletion["version"] as? Number)?.toInt() ?: 1
                 repository.applyRemoteDeletion(id, version)
             }
+            var needsDeletionResync = false
+            val pendingDeletions = repository.getDeletionTombstones()
+                .associateBy { it["id"] as? String ?: "" }
             remoteScripts.forEach { raw ->
                 val scriptMap = raw as? Map<*, *> ?: return@forEach
                 val id = scriptMap["id"] as? String ?: return@forEach
@@ -254,15 +259,37 @@ class BackendClient private constructor(private val context: Context) {
                     null
                 } ?: return@forEach
                 if (remote.id != id || remote.name.isBlank()) return@forEach
+
+                // An explicit local delete is intent, not a missing local record.
+                // If the server copy advanced concurrently, raise the tombstone and
+                // retry sync once rather than silently resurrecting the deleted workflow.
+                val pendingDeletion = pendingDeletions[id]
+                if (pendingDeletion != null) {
+                    val tombstoneVersion = (pendingDeletion["version"] as? Number)?.toInt() ?: 1
+                    if (remote.version >= tombstoneVersion) {
+                        val nextVersion = if (remote.version == Int.MAX_VALUE) Int.MAX_VALUE else remote.version + 1
+                        if (nextVersion <= remote.version ||
+                            !repository.advanceDeletionTombstone(id, nextVersion)) {
+                            return BackendResponse(false, response.statusCode, null,
+                                "Deletion conflict for '$id': could not preserve the local delete intent")
+                        }
+                        needsDeletionResync = true
+                    }
+                    return@forEach
+                }
+
                 val existing = repository.getScriptById(id)
                 if (existing == null) {
                     // Never create an empty placeholder from a metadata-only response.
                     if (remote.steps.isNotEmpty()) repository.saveScript(remote)
-                    repository.clearDeletionTombstone(id)
                 } else if (remote.version > existing.version && remote.steps.isNotEmpty()) {
                     repository.saveScript(remote, overwrite = true)
-                    repository.clearDeletionTombstone(id)
                 }
+            }
+            if (needsDeletionResync) {
+                if (allowDeletionRetry) return sync(allowDeletionRetry = false)
+                return BackendResponse(false, response.statusCode, null,
+                    "A newer server copy conflicted with a local deletion. Retry sync to finish applying the deletion.")
             }
             response
         } catch (_: Exception) {
