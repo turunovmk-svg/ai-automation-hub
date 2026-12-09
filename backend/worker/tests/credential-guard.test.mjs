@@ -31,6 +31,18 @@ test("TikTok OAuth requires server-side credentials and an HTTPS callback URI", 
     TIKTOK_CLIENT_SECRET: "client-secret-123456",
     TIKTOK_REDIRECT_URI: "https://worker.example/oauth/tiktok/callback",
   }), true);
+  assert.equal(tiktokOAuthConfigurationIsValid({
+    AUTH_SECRET: "x".repeat(40),
+    TIKTOK_CLIENT_KEY: "your-client-key",
+    TIKTOK_CLIENT_SECRET: "client-secret-123456",
+    TIKTOK_REDIRECT_URI: "https://worker.example/oauth/tiktok/callback",
+  }), false);
+  assert.equal(tiktokOAuthConfigurationIsValid({
+    AUTH_SECRET: "x".repeat(40),
+    TIKTOK_CLIENT_KEY: "client-key-123",
+    TIKTOK_CLIENT_SECRET: "client-secret-123456",
+    TIKTOK_REDIRECT_URI: "https://worker.example/not-the-callback",
+  }), false);
 });
 
 test("TikTok PKCE challenge uses SHA-256 hex encoding required by the Android flow", async () => {

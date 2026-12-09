@@ -827,3 +827,8 @@
 
 ## TikTok deployment instructions — 2026-12-09
 - Corrected Worker deployment docs to explain the two-pass deployment needed to discover the HTTPS host, register the exact TikTok callback, set all three TikTok secrets, and redeploy. This configuration remains a user-side deployment prerequisite; no credentials or database ID are hardcoded.
+
+
+## TikTok OAuth configuration hardening — 2026-12-09
+- Reject obvious placeholder values for TikTok client credentials and require the exact callback route, with regression tests for both cases.
+- Tests remain unrun.

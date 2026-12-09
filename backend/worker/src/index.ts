@@ -553,7 +553,9 @@ async function putEncryptedVault(request: Request, env: Env, userId: string): Pr
 
 export function tiktokOAuthConfigurationIsValid(env: Env): boolean {
   if (typeof env.TIKTOK_CLIENT_KEY !== "string" || env.TIKTOK_CLIENT_KEY.trim().length < 6 ||
+      /(?:change[-_ ]?me|placeholder|your[-_ ]?|example|test[-_ ]?secret)/i.test(env.TIKTOK_CLIENT_KEY) ||
       typeof env.TIKTOK_CLIENT_SECRET !== "string" || env.TIKTOK_CLIENT_SECRET.trim().length < 16 ||
+      /(?:change[-_ ]?me|placeholder|your[-_ ]?|example|test[-_ ]?secret)/i.test(env.TIKTOK_CLIENT_SECRET) ||
       typeof env.TIKTOK_REDIRECT_URI !== "string") return false;
   try {
     const uri = new URL(env.TIKTOK_REDIRECT_URI);
