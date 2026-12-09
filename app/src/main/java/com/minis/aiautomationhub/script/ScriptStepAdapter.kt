@@ -9,57 +9,36 @@ import com.google.gson.stream.JsonToken
 import com.google.gson.stream.JsonWriter
 
 /**
- * Gson-адаптер для sealed-иерархий [ScriptValue] и [ScriptStep].
- *
- * Без адаптера Gson десериализует sealed-классы в LinkedTreeMap
- * (полиморфизм не поддерживается) — round-trip сценариев, импорт/экспорт
- * и AI-генерация сломаны. Дискриминатор — поле "type".
+ * Gson-адаптер для sealed-иерархий ScriptValue и ScriptStep.
+ * Работает и для базовых типов, и для конкретных подтипов при прямом gson.toJson(step).
  */
 class ScriptStepTypeAdapterFactory : TypeAdapterFactory {
-
     @Suppress("UNCHECKED_CAST")
     override fun <T : Any> create(gson: Gson, type: TypeToken<T>): TypeAdapter<T>? {
-        return when (type.rawType) {
-            ScriptValue::class.java -> ScriptValueAdapter(gson) as TypeAdapter<T>
-            ScriptStep::class.java -> ScriptStepAdapter(gson) as TypeAdapter<T>
+        val raw = type.rawType
+        return when {
+            ScriptValue::class.java.isAssignableFrom(raw) -> ScriptValueAdapter(gson) as TypeAdapter<T>
+            ScriptStep::class.java.isAssignableFrom(raw) -> ScriptStepAdapter(gson) as TypeAdapter<T>
             else -> null
         }
     }
 }
 
 private class ScriptValueAdapter(private val gson: Gson) : TypeAdapter<ScriptValue>() {
-
     override fun write(out: JsonWriter, value: ScriptValue?) {
-        if (value == null) {
-            out.nullValue()
-            return
-        }
+        if (value == null) { out.nullValue(); return }
         out.beginObject()
         when (value) {
-            is ScriptValue.Str -> {
-                out.name("type").value("str")
-                out.name("value").value(value.value)
-            }
-            is ScriptValue.Num -> {
-                out.name("type").value("num")
-                out.name("value").value(value.value)
-            }
-            is ScriptValue.Bool -> {
-                out.name("type").value("bool")
-                out.name("value").value(value.value)
-            }
-            is ScriptValue.JsonNull -> {
-                out.name("type").value("json-null")
-            }
+            is ScriptValue.Str -> { out.name("type").value("str"); out.name("value").value(value.value) }
+            is ScriptValue.Num -> { out.name("type").value("num"); out.name("value").value(value.value) }
+            is ScriptValue.Bool -> { out.name("type").value("bool"); out.name("value").value(value.value) }
+            is ScriptValue.JsonNull -> out.name("type").value("json-null")
         }
         out.endObject()
     }
 
     override fun read(reader: JsonReader): ScriptValue? {
-        if (reader.peek() == JsonToken.NULL) {
-            reader.nextNull()
-            return null
-        }
+        if (reader.peek() == JsonToken.NULL) { reader.nextNull(); return null }
         var type: String? = null
         var strValue: String? = null
         var numValue: Double? = null
@@ -88,7 +67,6 @@ private class ScriptValueAdapter(private val gson: Gson) : TypeAdapter<ScriptVal
 }
 
 private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep>() {
-
     private val stepListAdapter: TypeAdapter<List<ScriptStep>> =
         gson.getAdapter(object : TypeToken<List<ScriptStep>>() {})
     private val valueAdapter = ScriptValueAdapter(gson)
@@ -96,23 +74,13 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
         gson.getAdapter(object : TypeToken<Map<String, String>>() {})
 
     override fun write(out: JsonWriter, step: ScriptStep?) {
-        if (step == null) {
-            out.nullValue()
-            return
-        }
+        if (step == null) { out.nullValue(); return }
         out.beginObject()
         out.name("type").value(typeOf(step))
         out.name("id").value(step.id)
         when (step) {
-            is ScriptStep.SetVariable -> {
-                out.name("key").value(step.name)
-                out.name("value")
-                valueAdapter.write(out, step.value)
-            }
-            is ScriptStep.Notification -> {
-                out.name("title").value(step.title)
-                out.name("message").value(step.text)
-            }
+            is ScriptStep.SetVariable -> { out.name("key").value(step.name); out.name("value"); valueAdapter.write(out, step.value) }
+            is ScriptStep.Notification -> { out.name("title").value(step.title); out.name("message").value(step.text) }
             is ScriptStep.Delay -> out.name("ms").value(step.ms)
             is ScriptStep.Log -> out.name("message").value(step.message)
             is ScriptStep.LaunchApp -> out.name("packageName").value(step.packageName)
@@ -129,10 +97,7 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
                 out.name("onConfirm"); stepListAdapter.write(out, step.onConfirm)
                 out.name("onCancel"); stepListAdapter.write(out, step.onCancel)
             }
-            is ScriptStep.Loop -> {
-                out.name("count").value(step.count)
-                out.name("body"); stepListAdapter.write(out, step.body)
-            }
+            is ScriptStep.Loop -> { out.name("count").value(step.count); out.name("body"); stepListAdapter.write(out, step.body) }
             is ScriptStep.Foreach -> {
                 out.name("listVariable").value(step.collectionVariable)
                 out.name("itemVariable").value(step.itemVariable)
@@ -149,9 +114,7 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
                 out.name("retryDelayMs").value(step.retryDelayMs)
                 step.storeResponseAs?.let { out.name("storeResponseAs").value(it) }
                 step.storeStatusAs?.let { out.name("storeStatusAs").value(it) }
-                if (step.extract.isNotEmpty()) {
-                    out.name("extract"); stringMapAdapter.write(out, step.extract)
-                }
+                if (step.extract.isNotEmpty()) { out.name("extract"); stringMapAdapter.write(out, step.extract) }
                 out.name("failOnHttpError").value(step.failOnHttpError)
             }
         }
@@ -159,70 +122,36 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
     }
 
     override fun read(reader: JsonReader): ScriptStep? {
-        if (reader.peek() == JsonToken.NULL) {
-            reader.nextNull()
-            return null
-        }
+        if (reader.peek() == JsonToken.NULL) { reader.nextNull(); return null }
         val mapType = object : TypeToken<Map<String, Any>>() {}.type
         val map = gson.fromJson<Map<String, Any>>(reader, mapType) ?: return null
         val type = map["type"] as? String ?: return null
-        val id = (map["id"] as? String) ?: java.util.UUID.randomUUID().toString()
+        val id = map["id"] as? String ?: java.util.UUID.randomUUID().toString()
         val str: (String) -> String? = { map[it] as? String }
-        val num: (String) -> Double? = { (map[it] as? Number)?.toDouble() }
         val long: (String) -> Long = { (map[it] as? Number)?.toLong() ?: 0L }
         val int: (String) -> Int = { (map[it] as? Number)?.toInt() ?: 0 }
         val bool: (String) -> Boolean = { map[it] as? Boolean ?: false }
         val steps: (String) -> List<ScriptStep> = { parseSteps(map[it]) }
         val value: (String) -> ScriptValue = { parseValue(map[it]) ?: ScriptValue.Str("") }
-
         return when (type) {
-            "set-variable" -> ScriptStep.SetVariable(
-                str("key") ?: str("name") ?: "",
-                value("value"),
-                id
-            )
+            "set-variable" -> ScriptStep.SetVariable(str("key") ?: str("name") ?: "", value("value"), id)
             "notification" -> ScriptStep.Notification(str("title") ?: "", str("message") ?: "", id)
             "delay" -> ScriptStep.Delay(long("ms"), id)
             "log" -> ScriptStep.Log(str("message") ?: "", id)
             "launch-app" -> ScriptStep.LaunchApp(str("packageName") ?: "", id)
             "open-url" -> ScriptStep.OpenUrl(str("url") ?: "", id)
-            "condition" -> ScriptStep.Condition(
-                left = value("left"),
-                operator = str("operator") ?: "==",
-                right = value("right"),
-                onTrue = steps("onTrue"),
-                onFalse = steps("onFalse"),
-                id = id
-            )
-            "user-confirmation" -> ScriptStep.UserConfirmation(
-                prompt = str("prompt") ?: "",
-                onConfirm = steps("onConfirm"),
-                onCancel = steps("onCancel"),
-                id = id
-            )
+            "condition" -> ScriptStep.Condition(value("left"), str("operator") ?: "==", value("right"), steps("onTrue"), steps("onFalse"), id)
+            "user-confirmation" -> ScriptStep.UserConfirmation(str("prompt") ?: "", steps("onConfirm"), steps("onCancel"), id)
             "loop" -> ScriptStep.Loop(int("count"), steps("body"), id)
-            "foreach" -> ScriptStep.Foreach(
-                collectionVariable = str("listVariable") ?: "",
-                itemVariable = str("itemVariable") ?: "",
-                body = steps("body"),
-                id = id
-            )
+            "foreach" -> ScriptStep.Foreach(str("listVariable") ?: "", str("itemVariable") ?: "", steps("body"), id)
             "http-request" -> ScriptStep.HttpRequest(
-                method = str("method") ?: "GET",
-                url = str("url") ?: "",
-                body = str("body"),
-                headers = stringMap(map["headers"]),
-                query = stringMap(map["query"]),
+                method = str("method") ?: "GET", url = str("url") ?: "", body = str("body"),
+                headers = stringMap(map["headers"]), query = stringMap(map["query"]),
                 timeoutMs = long("timeoutMs").takeIf { it > 0 } ?: 15_000,
-                maxRetries = int("maxRetries"),
-                retryDelayMs = long("retryDelayMs").takeIf { it > 0 } ?: 1_000,
-                storeResponseAs = str("storeResponseAs"),
-                storeStatusAs = str("storeStatusAs"),
-                extract = stringMap(map["extract"]),
-                failOnHttpError = bool("failOnHttpError"),
-                id = id
+                maxRetries = int("maxRetries"), retryDelayMs = long("retryDelayMs").takeIf { it > 0 } ?: 1_000,
+                storeResponseAs = str("storeResponseAs"), storeStatusAs = str("storeStatusAs"),
+                extract = stringMap(map["extract"]), failOnHttpError = bool("failOnHttpError"), id = id
             )
-            // Неизвестный тип — явная ошибка, а не молчаливая потеря шага
             else -> throw com.google.gson.JsonParseException("Неизвестный тип шага: '$type'")
         }
     }
@@ -241,25 +170,19 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
         is ScriptStep.HttpRequest -> "http-request"
     }
 
-    @Suppress("UNCHECKED_CAST")
     private fun parseSteps(raw: Any?): List<ScriptStep> {
         val list = raw as? List<*> ?: return emptyList()
         return list.mapNotNull { item ->
             val map = item as? Map<*, *> ?: return@mapNotNull null
             val copy = map.mapKeys { it.key.toString() }.toMutableMap()
-            if (!copy.containsKey("id")) {
-                copy["id"] = java.util.UUID.randomUUID().toString()
-            }
-            gson.getAdapter(ScriptStep::class.java)
-                .fromJson(gson.toJsonTree(copy).toString())
+            if (!copy.containsKey("id")) copy["id"] = java.util.UUID.randomUUID().toString()
+            gson.getAdapter(ScriptStep::class.java).fromJson(gson.toJsonTree(copy).toString())
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
     private fun parseValue(raw: Any?): ScriptValue? {
         val map = raw as? Map<*, *> ?: return null
-        return gson.getAdapter(ScriptValue::class.java)
-            .fromJson(gson.toJsonTree(map).toString())
+        return gson.getAdapter(ScriptValue::class.java).fromJson(gson.toJsonTree(map).toString())
     }
 
     private fun stringMap(raw: Any?): Map<String, String> {
