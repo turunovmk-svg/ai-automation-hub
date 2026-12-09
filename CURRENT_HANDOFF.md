@@ -627,3 +627,9 @@
 - Added an explicit user-triggered WebView proxy self-test before the first user-supplied URL can be opened. It loads only `https://example.com/`, and initial redirects/subresources to other hosts are blocked until the local proxy records a successful CONNECT for that host. The user-entered GO control remains disabled until the test has proved that WebView traffic reached the proxy socket. The active site must independently be observed through CONNECT before browser actions or workflow BrowserAction steps are allowed.
 - This reduces the risk of exposing an arbitrary user-supplied URL if WebView proxy override is ineffective; only the fixed public test host is used for the first probe. The implementation remains unverified until build/runtime testing proves Android WebView behavior on the supported WebView versions.
 - Current source remains unbuilt and tests remain unrun. No phone test, merge, or release.
+
+
+## Local LLM dependency compatibility check — 2026-12-09 12:28 UTC
+- Observed HEAD before this note: `2a21c11d6d13d2f177934e26770058c37e573c08`.
+- Evaluated the public Llamatik llama.cpp Android library as a candidate for the missing on-device GGUF runtime. The current upstream release line uses Kotlin 2.4.21, AGP 9.5.3 and compileSdk 37; even the older checked release line uses Kotlin 2.2.x and AGP 8.11+. This app currently uses Kotlin 1.9.22 / Compose compiler 1.5.10 / AGP 8.9.0 / Gradle 8.11.1. Adding that artifact directly would be incompatible with the present compiler/toolchain, so I did not add a dependency that is likely to break compilation or falsely claim offline inference.
+- Local llama.cpp/GGUF inference remains an explicit blocker requiring a deliberate toolchain migration and then a real model-download/load/generate test. Existing HTTP AI remains a remote provider and is clearly labeled as such in diagnostics.
