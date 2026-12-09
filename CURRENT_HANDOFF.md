@@ -633,3 +633,9 @@
 - Observed HEAD before this note: `2a21c11d6d13d2f177934e26770058c37e573c08`.
 - Evaluated the public Llamatik llama.cpp Android library as a candidate for the missing on-device GGUF runtime. The current upstream release line uses Kotlin 2.4.21, AGP 9.5.3 and compileSdk 37; even the older checked release line uses Kotlin 2.2.x and AGP 8.11+. This app currently uses Kotlin 1.9.22 / Compose compiler 1.5.10 / AGP 8.9.0 / Gradle 8.11.1. Adding that artifact directly would be incompatible with the present compiler/toolchain, so I did not add a dependency that is likely to break compilation or falsely claim offline inference.
 - Local llama.cpp/GGUF inference remains an explicit blocker requiring a deliberate toolchain migration and then a real model-download/load/generate test. Existing HTTP AI remains a remote provider and is clearly labeled as such in diagnostics.
+
+
+## Multi-step browser navigation behavior — 2026-12-09 12:29 UTC
+- Observed HEAD before this note: `a9f9d7239bedf82f92f087df67f0afaba0aa8c54`.
+- Browser workflow CLICK/SUBMIT steps now allow the WebView navigation callback to arrive and wait for the next document to finish with the current host's proxy CONNECT verified before the next workflow action proceeds. Failed/unverified navigation stops the sequence rather than executing the next step against a stale page.
+- This is a source-level coordination improvement; race behavior and the 20-second navigation timeout still require automated/runtime verification.
