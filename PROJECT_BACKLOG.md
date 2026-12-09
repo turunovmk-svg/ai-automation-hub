@@ -992,3 +992,7 @@
 ## Scheduler-level guard for foreground browser sessions — 2026-12-09
 - Enforced the Browser Manager limitation in ScheduleManager itself: both periodic and one-time background requests containing BrowserAction are refused and marked PAUSED because the authenticated WebView exists only while the browser screen is active. One-time background workflows now also receive CONNECTED network constraints when their steps need network.
 - This prevents a caller from bypassing the UI guard and queuing unsupported headless browser actions.
+
+
+## Workflow validation in unified diagnostics — 2026-12-09
+- Diagnostics now validates every saved workflow locally and reports the number with structural errors, without exposing workflow names/content or uploading them. This gives both novice and professional users an actionable health signal.

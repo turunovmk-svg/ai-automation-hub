@@ -85,7 +85,14 @@ fun DiagnosticsScreen(
                 }.getOrDefault(false)
                 val backendConfigured = backend.isConfigured()
                 val backendHealth = if (backendConfigured) runCatching { backend.checkHealth() }.getOrNull() else null
-                val scriptsCount = runCatching { repository.getScripts().size }.getOrDefault(0)
+                val scripts = runCatching { repository.getScripts() }.getOrDefault(emptyList())
+                val scriptsCount = scripts.size
+                val invalidScriptsCount = scripts.count { script ->
+                    runCatching {
+                        com.minis.aiautomationhub.script.ScriptGraphValidator.validate(script)
+                            .any { it.severity == com.minis.aiautomationhub.script.Severity.ERROR }
+                    }.getOrDefault(true)
+                }
                 val corruptedSecrets = runCatching { AppSecrets.corruptedNames().size }.getOrDefault(-1)
                 listOf(
                     DiagnosticItem(
@@ -96,9 +103,13 @@ fun DiagnosticsScreen(
                     ),
                     DiagnosticItem(
                         "Сценарии",
-                        "$scriptsCount сохранено",
-                        "Локальная библиотека доступна; диагностикой сценарии не отправлялись.",
-                        true
+                        "$scriptsCount сохранено · ошибок: $invalidScriptsCount",
+                        if (invalidScriptsCount == 0) {
+                            "Все сценарии прошли структурную проверку; содержимое диагностикой не отправлялось."
+                        } else {
+                            "$invalidScriptsCount сценариев имеют ошибки структуры. Откройте редактор и исправьте предупреждения перед запуском."
+                        },
+                        invalidScriptsCount == 0
                     ),
                     DiagnosticItem(
                         "Хранилище секретов",
