@@ -148,13 +148,20 @@ async function authorizedUser(request: Request, env: Env): Promise<string | null
   return user?.id || null;
 }
 
-/** Stable serialization prevents property-order-only false sync conflicts. */
-function stableJson(value: unknown): string {
-  if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
+/** Stable serialization prevents property-order-only false sync conflicts.
+ * Explicit depth/node budgets prevent adversarial nested JSON from exhausting the Worker stack/CPU.
+ */
+function stableJson(value: unknown, depth = 0, budget: { nodes: number } = { nodes: 0 }): string {
+  if (depth > 64 || ++budget.nodes > 50_000) {
+    throw new Error("Workflow JSON structure exceeds supported limits");
+  }
+  if (Array.isArray(value)) {
+    return "[" + value.map((item) => stableJson(item, depth + 1, budget)).join(",") + "]";
+  }
   if (value !== null && typeof value === "object") {
     const object = value as Record<string, unknown>;
     return "{" + Object.keys(object).sort().map((key) =>
-      JSON.stringify(key) + ":" + stableJson(object[key])
+      JSON.stringify(key) + ":" + stableJson(object[key], depth + 1, budget)
     ).join(",") + "}";
   }
   return JSON.stringify(value) ?? "null";
@@ -163,13 +170,18 @@ function stableJson(value: unknown): string {
 function validateScript(value: unknown): { id: string; name: string; version: number; json: string } | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const item = value as Record<string, unknown>;
-  if (typeof item.id !== "string" || item.id.length < 1 || item.id.length > 128) return null;
+  if (typeof item.id !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(item.id)) return null;
   if (typeof item.name !== "string" || !item.name.trim() || item.name.length > 200) return null;
   if (!Array.isArray(item.steps) || item.steps.length > 10_000) return null;
-  const version = Number.isInteger(item.version) && Number(item.version) > 0 ? Number(item.version) : 1;
-  const serialized = stableJson(item);
-  if (encoder.encode(serialized).byteLength > MAX_SCRIPT_BYTES) return null;
-  return { id: item.id, name: item.name.trim(), version, json: serialized };
+  const version = Number.isSafeInteger(item.version) && Number(item.version) > 0 &&
+    Number(item.version) <= 2_147_483_647 ? Number(item.version) : 1;
+  try {
+    const serialized = stableJson(item);
+    if (encoder.encode(serialized).byteLength > MAX_SCRIPT_BYTES) return null;
+    return { id: item.id, name: item.name.trim(), version, json: serialized };
+  } catch {
+    return null;
+  }
 }
 
 async function rateLimitExceeded(request: Request, env: Env, action: string): Promise<boolean> {
