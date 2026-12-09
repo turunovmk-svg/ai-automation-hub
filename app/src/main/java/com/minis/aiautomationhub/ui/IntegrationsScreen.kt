@@ -139,7 +139,11 @@ fun IntegrationsScreen(
             )
             TextField(
                 value = backendUrl,
-                onValueChange = { backendUrl = it },
+                onValueChange = {
+                    backendUrl = it
+                    backendState = if (it.isBlank()) IntegrationChecker.State.NOT_CONFIGURED else IntegrationChecker.State.NOT_VERIFIED
+                    backendMessage = null
+                },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding),
                 singleLine = true,
                 label = { Text("https://ваш-сервер.example") }
