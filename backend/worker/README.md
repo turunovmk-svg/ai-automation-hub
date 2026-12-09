@@ -31,9 +31,17 @@ Passwords are PBKDF2-HMAC-SHA256 hashed with a random per-user salt (210,000 ite
    `wrangler d1 migrations apply ai-automation-hub --remote`
 5. Set a strong signing secret (at least 32 random bytes):
    `wrangler secret put AUTH_SECRET`
-6. Deploy:
+6. Deploy once to obtain the Worker HTTPS hostname:
    `wrangler deploy`
-7. Set the deployed HTTPS Worker URL in Integrations inside the Android app.
+7. In TikTok Developer Portal, register the exact HTTPS callback:
+   `https://<worker-host>/oauth/tiktok/callback`
+8. Set TikTok credentials as Worker secrets (never in the Android app):
+   `wrangler secret put TIKTOK_CLIENT_KEY`
+   `wrangler secret put TIKTOK_CLIENT_SECRET`
+   `wrangler secret put TIKTOK_REDIRECT_URI`
+   Set `TIKTOK_REDIRECT_URI` to the exact callback URI from step 7, then deploy again:
+   `wrangler deploy`
+9. Set the deployed HTTPS Worker root URL in Integrations inside the Android app.
 
 Do not commit `AUTH_SECRET`, passwords, access tokens, or the D1 database ID for a real deployment. Keep the Worker URL on HTTPS.
 

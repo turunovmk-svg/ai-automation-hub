@@ -823,3 +823,7 @@
 ## Account screen transfer CTA reachability — 2026-12-09
 - Enabled sheet scrolling on Account so the encrypted vault transfer CTA remains reachable on short devices.
 - Source-only; visual verification remains pending.
+
+
+## TikTok deployment instructions — 2026-12-09
+- Corrected Worker deployment docs to explain the two-pass deployment needed to discover the HTTPS host, register the exact TikTok callback, set all three TikTok secrets, and redeploy. This configuration remains a user-side deployment prerequisite; no credentials or database ID are hardcoded.
