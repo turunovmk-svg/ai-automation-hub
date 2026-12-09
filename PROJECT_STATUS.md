@@ -71,3 +71,5 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Browser Manager foundation (2026-12-09)
 - Added a dedicated Browser Manager route reachable from Integrations, with a WebView, manual login/navigation, read-only page-text extraction, HTTP(S)-only top-level navigation, disabled file/content access, mixed-content blocking, safe browsing, and explicit session-clear confirmation.
 - This is **not yet full workflow browser automation**: no selector-based click/fill/submit executor is exposed to ScriptStep, and session isolation needs review. Do not mark the mandatory browser automation feature complete.
+
+- Browser Manager now supports manually initiated CSS-selector field filling and click/form-submit actions; click and submit require a confirmation dialog. This remains a user-driven browser tool, not yet a ScriptStep-backed automation executor. Validate selector handling, page behavior, and WebView session isolation in the eventual full test pass.

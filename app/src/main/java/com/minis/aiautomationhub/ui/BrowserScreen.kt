@@ -2,7 +2,6 @@ package com.minis.aiautomationhub.ui
 
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
-import android.webkit.SafeBrowsingResponse
 import android.webkit.WebResourceRequest
 import android.webkit.WebStorage
 import android.webkit.WebView
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -52,7 +50,10 @@ fun BrowserScreen() {
     var pageText by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var showClearConfirmation by remember { mutableStateOf(false) }
-    var webView by remember { mutableStateOf<WebView?>(null) }
+    var pendingAction by remember { mutableStateOf<String?>(null) }
+    var selector by remember { mutableStateOf("") }
+    var fillValue by remember { mutableStateOf("") }
+    var actionResult by remember { mutableStateOf<String?>(null) }
 
     val browser = remember {
         WebView(context).apply {
@@ -83,14 +84,11 @@ fun BrowserScreen() {
             }
         }
     }
-    webView = browser
-
     DisposableEffect(browser) {
         onDispose {
             browser.stopLoading()
             browser.webViewClient = WebViewClient()
             browser.destroy()
-            webView = null
         }
     }
 
@@ -158,6 +156,52 @@ fun BrowserScreen() {
             Text(pageTitle, style = typography.titleMedium, color = colors.onSurface,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp))
             error?.let { Text(it, color = colors.error, modifier = Modifier.padding(horizontal = HubSpacing.screenPadding)) }
+            Text("ДЕЙСТВИЯ ПО CSS-СЕЛЕКТОРУ", style = typography.monoMedium, color = colors.plot,
+                modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 10.dp))
+            TextField(
+                value = selector,
+                onValueChange = { selector = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding),
+                singleLine = true,
+                label = { Text("CSS-селектор элемента или формы") }
+            )
+            TextField(
+                value = fillValue,
+                onValueChange = { fillValue = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp),
+                label = { Text("Значение для заполнения") }
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = {
+                        val safeSelector = org.json.JSONObject.quote(selector)
+                        val safeValue = org.json.JSONObject.quote(fillValue)
+                        browser.evaluateJavascript(
+                            "(function(s,v){var e=document.querySelector(s);if(!e)return 'Элемент не найден';" +
+                                "if(!('value' in e))return 'Элемент не является полем ввода';" +
+                                "e.focus();e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));" +
+                                "e.dispatchEvent(new Event('change',{bubbles:true}));return 'Поле заполнено';})($safeSelector,$safeValue)"
+                        ) { raw -> actionResult = decodeJsString(raw) }
+                    },
+                    enabled = currentUrl.isNotBlank() && selector.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse)
+                ) { Text("Заполнить") }
+                Button(
+                    onClick = { pendingAction = "click" },
+                    enabled = currentUrl.isNotBlank() && selector.isNotBlank()
+                ) { Text("Нажать…") }
+                Button(
+                    onClick = { pendingAction = "submit" },
+                    enabled = currentUrl.isNotBlank() && selector.isNotBlank()
+                ) { Text("Отправить…") }
+            }
+            actionResult?.let {
+                Text(it, style = typography.monoSmall, color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp))
+            }
             AndroidView(
                 factory = { browser },
                 modifier = Modifier.fillMaxWidth().height(520.dp)
@@ -175,6 +219,34 @@ fun BrowserScreen() {
                 shape = HubShape.none
             ) { Text("ОЧИСТИТЬ ДАННЫЕ БРАУЗЕРА") }
         }
+    }
+
+    pendingAction?.let { action ->
+        AlertDialog(
+            onDismissRequest = { pendingAction = null },
+            title = { Text(if (action == "submit") "Отправить форму?" else "Нажать элемент?") },
+            text = {
+                Text("Селектор: $selector\n\nЭто действие выполняется в открытой авторизованной сессии сайта. Проверь селектор и последствия перед продолжением.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingAction = null
+                    val safeSelector = org.json.JSONObject.quote(selector)
+                    val script = if (action == "submit") {
+                        "(function(s){var e=document.querySelector(s);if(!e)return 'Форма не найдена';" +
+                            "if(!(e instanceof HTMLFormElement))return 'Селектор не указывает на форму';" +
+                            "e.requestSubmit();return 'Отправка формы запрошена';})($safeSelector)"
+                    } else {
+                        "(function(s){var e=document.querySelector(s);if(!e)return 'Элемент не найден';" +
+                            "e.click();return 'Нажатие выполнено';})($safeSelector)"
+                    }
+                    browser.evaluateJavascript(script) { raw -> actionResult = decodeJsString(raw) }
+                }) { Text("Подтвердить действие") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingAction = null }) { Text("Отмена") }
+            }
+        )
     }
 
     if (showClearConfirmation) {
@@ -204,4 +276,14 @@ fun BrowserScreen() {
             }
         )
     }
+}
+
+
+private fun decodeJsString(raw: String?): String {
+    if (raw.isNullOrBlank() || raw == "null") return "Нет ответа от страницы"
+    return try {
+        org.json.JSONTokener(raw).nextValue() as? String ?: raw
+    } catch (_: Exception) {
+        raw
+    }.take(500)
 }
