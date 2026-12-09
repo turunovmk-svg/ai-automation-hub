@@ -300,3 +300,9 @@
 ## Vault restore failure handling
 - [x] Snapshot readable local state and attempt rollback on storage failure.
 - [ ] Add failure-injection tests and confirm the restore flow under device Keystore errors.
+
+
+## Vault UI cleanup
+- [x] Clear passphrase state when overwrite/restore confirmation is cancelled.
+- [x] Document the vault migration and safe smoke-test path.
+- [ ] Final compile/test and deployed D1 verification.

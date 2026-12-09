@@ -89,7 +89,7 @@ private fun buildVaultBundle(context: Context): VaultBundle? {
         secrets = secrets,
         settings = readVaultSettings(context)
     )
-    return bundle.takeIf(VaultBundleCodec::isValid)
+    return if (VaultBundleCodec.isValid(bundle)) bundle else null
 }
 
 private fun parseVaultState(response: BackendResponse): Pair<Int, EncryptedVaultPayload?>? {
@@ -485,7 +485,7 @@ fun SecretsScreen(
 
     if (showVaultUploadConfirm) {
         AlertDialog(
-            onDismissRequest = { showVaultUploadConfirm = false },
+            onDismissRequest = { showVaultUploadConfirm = false; vaultPassphrase = "" },
             title = { Text("Заменить облачную копию?") },
             text = { Text("Зашифрованная копия будет заменена снимком настроек и секретов этого устройства. Убедитесь, что passphrase сохранена в памяти.") },
             confirmButton = { TextButton(onClick = {
@@ -493,12 +493,12 @@ fun SecretsScreen(
                 showVaultUploadConfirm = false
                 if (expected != null) scope.launch { uploadVaultForExpectedVersion(expected) }
             }) { Text("ЗАМЕНИТЬ") } },
-            dismissButton = { TextButton(onClick = { showVaultUploadConfirm = false }) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { showVaultUploadConfirm = false; vaultPassphrase = "" }) { Text("Отмена") } }
         )
     }
     if (showVaultRestoreConfirm && pendingVaultRestore != null) {
         AlertDialog(
-            onDismissRequest = { showVaultRestoreConfirm = false },
+            onDismissRequest = { showVaultRestoreConfirm = false; vaultPassphrase = "" },
             title = { Text("Перезаписать локальные данные?") },
             text = { Text("Секреты и выбранные настройки на этом устройстве будут заменены содержимым облачной копии.") },
             confirmButton = { TextButton(onClick = {
@@ -507,7 +507,7 @@ fun SecretsScreen(
                 pendingVaultRestore = null
                 if (payload != null) scope.launch { restoreVault(payload) }
             }) { Text("ВОССТАНОВИТЬ") } },
-            dismissButton = { TextButton(onClick = { showVaultRestoreConfirm = false }) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { showVaultRestoreConfirm = false; vaultPassphrase = "" }) { Text("Отмена") } }
         )
     }
 

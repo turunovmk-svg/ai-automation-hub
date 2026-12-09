@@ -41,4 +41,7 @@ Do not commit `AUTH_SECRET`, passwords, access tokens, or the D1 database ID for
 3. Confirm the response contains a bearer token; do not paste it into issues, logs, or chat.
 4. Send POST /auth/sync with Authorization: Bearer TOKEN and JSON body {"scripts":[]}; expect success and an empty scripts array.
 5. Send 11 registration or login requests from the same source IP in a 15-minute bucket; the last request should receive HTTP 429.
-6. Use a dedicated test database. This initial backend does not implement account deletion or password reset, so do not use production data for smoke tests.
+6. Use a dedicated test database. This backend does not implement account deletion or password reset, so do not use production data for smoke tests.
+7. Apply migration `0003_encrypted_vault.sql` before testing the vault endpoints.
+8. `GET /auth/vault` for a newly registered test account should return `{"success":true,"vault":null}`.
+9. Use the Android client to upload and restore a vault with a disposable account and a separate 12+ character passphrase; never manually submit plaintext secrets or real credentials to the Worker.

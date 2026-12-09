@@ -278,3 +278,8 @@
 ## Vault restore failure handling — 2026-12-09
 - Restore now snapshots readable local secrets and the allowlisted settings before applying the decrypted bundle, and attempts a best-effort rollback if device storage fails partway through. Corrupted old secrets cannot be reconstructed, but successful restore replaces them.
 - This is still source-only and needs failure-injection tests; rollback cannot be guaranteed if the local Keystore itself is failing.
+
+
+## Vault UI cleanup — 2026-12-09
+- Made bundle validation explicit in the UI helper and clear the passphrase field when the user cancels either overwrite/restore confirmation.
+- Added the encrypted-vault migration and smoke-test steps to backend documentation. No deployment or test run performed.
