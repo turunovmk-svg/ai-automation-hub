@@ -35,6 +35,13 @@ internal fun isCrossOriginRedirect(oldUri: URI, newUri: URI): Boolean {
         !oldUri.scheme.equals(newUri.scheme, ignoreCase = true)
 }
 
+internal fun shouldBlockCrossOriginBodyRedirect(
+    oldUri: URI,
+    newUri: URI,
+    statusCode: Int,
+    hasBody: Boolean
+): Boolean = hasBody && statusCode in setOf(307, 308) && isCrossOriginRedirect(oldUri, newUri)
+
 class HttpEngine(
     private val addressChecker: (host: String, addresses: List<InetAddress>) -> String? =
         { host, addresses -> UrlGuard.checkResolvedAddresses(host, addresses) },
@@ -194,7 +201,7 @@ class HttpEngine(
             // A 307/308 preserves the body. Never send it to a different origin,
             // even over HTTPS, because it may contain passwords or secret-derived data.
             val originChanged = isCrossOriginRedirect(oldUri, newUri)
-            if (originChanged && redirectStatus in setOf(307, 308) && currentBody != null) {
+            if (shouldBlockCrossOriginBodyRedirect(oldUri, newUri, redirectStatus, currentBody != null)) {
                 return HttpResult(false, responseCode, "", "Cross-origin redirect with request body blocked")
             }
 

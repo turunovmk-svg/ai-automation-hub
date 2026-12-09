@@ -35,6 +35,25 @@ class HttpEngineTest {
         ))
     }
 
+    @Test fun crossOriginRedirectsCannotPreserveRequestBodies() {
+        val origin = java.net.URI("https://api.example.com/start")
+        assertTrue(shouldBlockCrossOriginBodyRedirect(
+            origin, java.net.URI("https://other.example/target"), 307, true
+        ))
+        assertTrue(shouldBlockCrossOriginBodyRedirect(
+            origin, java.net.URI("http://api.example.com/target"), 308, true
+        ))
+        assertFalse(shouldBlockCrossOriginBodyRedirect(
+            origin, java.net.URI("https://api.example.com/target"), 307, true
+        ))
+        assertFalse(shouldBlockCrossOriginBodyRedirect(
+            origin, java.net.URI("https://other.example/target"), 302, true
+        ))
+        assertFalse(shouldBlockCrossOriginBodyRedirect(
+            origin, java.net.URI("https://other.example/target"), 307, false
+        ))
+    }
+
     @Test fun cancellationStopsBeforeDnsLookup() {
         var lookups = 0
         val engine = HttpEngine(dnsResolver = {
