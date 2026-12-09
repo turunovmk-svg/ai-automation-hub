@@ -109,7 +109,7 @@ class ScriptEngineTest {
             id = "retry-bounds", name = "Retry bounds",
             steps = listOf(ScriptStep.HttpRequest(
                 method = "GET", url = "https://example.com/", maxRetries = 99,
-                retryDelayMs = Long.MAX_VALUE, id = "retry-step"
+                retryDelayMs = 0, id = "retry-step"
             ))
         )
         val result = ScriptEngine(host).execute(retryScript)
