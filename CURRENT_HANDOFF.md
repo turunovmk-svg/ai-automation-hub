@@ -824,3 +824,9 @@
 - This does not provide a transaction across SharedPreferences writes and does not prove sync correctness under concurrent edits.
 - Verification status remains unchanged: current branch has not been compiled and the new tests have not been executed; CI quota was previously exhausted. Do not report the app as build-ready until a current-head verification pipeline succeeds.
 - Browser WebView socket pinning, real local GGUF/llama.cpp inference, Cloudflare deployment/secrets, provider-side X/TikTok configuration, and a real two-device sync/vault round-trip remain unresolved external/runtime gates.
+
+
+## Browser transport wording correction — 2026-12-09
+- The current source does contain `PinnedWebViewProxy`: it installs an AndroidX WebView proxy override, handles HTTPS CONNECT, resolves the destination once, rejects unsafe DNS answers, and connects the upstream socket to the validated `InetAddress` object without a second DNS lookup.
+- Correct status: **socket-pinning mechanism implemented in source; WebView actually using that override and end-to-end runtime behavior are not verified**. Do not describe the mechanism as absent, and do not describe runtime pinning as proven until a permitted runtime test confirms CONNECT routing.
+- No phone test was run. Current-head build/tests remain unverified.

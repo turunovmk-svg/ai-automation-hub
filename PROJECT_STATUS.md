@@ -728,3 +728,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Sync now rejects duplicate or contradictory workflow identities across the complete remote live-script and deletion-tombstone lists before applying any mutation. Regression tests were added but have not been run.
 - This is a source hardening change only; no current-head build or tests have passed. The latest known green CI is an older commit and is not evidence for this source.
 - Remaining gates before calling the app build-ready: current-head compile/test, actual WebView socket-level destination pinning or a documented safe fallback, native on-device model runtime if local inference is a required product feature, configured/deployed Worker and D1 secrets/migrations, provider app setup, and end-to-end two-device sync/vault verification. No phone test, deployment, merge, or release.
+
+
+## Browser transport clarification — 2026-12-09
+- `PinnedWebViewProxy` is present in source and connects the upstream socket to a validated DNS address object after rejecting unsafe address sets; the connection path does not perform a second destination DNS lookup.
+- Remaining limitation is runtime evidence: `ProxyController` override and the actual WebView CONNECT path have not been verified on-device. Treat socket pinning as implemented in source, not as runtime-proven. No phone test has been performed.
