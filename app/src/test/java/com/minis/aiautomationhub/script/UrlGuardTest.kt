@@ -39,7 +39,7 @@ class UrlGuardTest {
         listOf(
             "127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.254",
             "192.168.1.1", "100.64.0.1", "198.18.0.1", "203.0.113.10",
-            "224.0.0.1", "0.0.0.0"
+            "224.0.0.1", "0.0.0.0", "192.88.99.1"
         ).forEach { ip ->
             assertTrue("Should block $ip", UrlGuard.isBlockedAddress(InetAddress.getByName(ip)))
         }
@@ -52,7 +52,7 @@ class UrlGuardTest {
     }
 
     @Test fun blocksIpv6LoopbackUniqueLocalAndMappedPrivateIpv4() {
-        listOf("::1", "fc00::1", "::ffff:192.168.1.2").forEach { ip ->
+        listOf("::1", "fc00::1", "::ffff:192.168.1.2", "2001:db8::1", "2001:2::1").forEach { ip ->
             assertTrue("Should block $ip", UrlGuard.isBlockedAddress(InetAddress.getByName(ip)))
         }
     }

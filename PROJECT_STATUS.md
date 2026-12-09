@@ -61,3 +61,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Pipeline #369 (ID 3173728613, SHA 777edf2ba5cab0c2a3bedfdab8f0277e1c190abf) was canceled to avoid spending CI on an intermediate build. No build has been run for that SHA.
 - Current work is code-first: review HTTP redirect behavior and SSRF validation; add JVM regression tests; audit the editor, browser, backend, and integrations before the one planned full verification run.
 - HTTP engine review found redirects were handled inside an inline `use` lambda with `continue`, which is incompatible with the repository's Kotlin compiler level; it also reused authorization/cookie headers across redirected hosts and did not apply normal 301/302/303 method semantics. Fixes are in progress and must be verified by the final CI run.
+
+
+## Additional implementation findings (2026-12-09)
+- HTTP redirects now use an outer loop (compatible with Kotlin 1.9), strip Authorization/Cookie/Proxy-Authorization when origin changes, revalidate the target on the next hop, and apply POST/303 redirect method rules. Regression tests for UrlGuard were added; verification is still pending.
+- Backend client previously captured the base URL only once, followed redirects by default, accepted unvalidated URLs, had unbounded response reads, and synced only step counts while creating empty remote placeholders. These behaviors are being corrected; real cross-device sync still requires a compatible deployed backend API.

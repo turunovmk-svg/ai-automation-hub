@@ -120,9 +120,22 @@ object UrlGuard {
                     val v4 = ByteArray(4) { bytes[12 + it] }
                     return isBlockedIpv4(v4)
                 }
-                // Unique local (fc00::/7) и link-local (fe80::/10) уже покрыты
-                // isLinkLocalAddress, но unique local проверяем явно.
+                // Unique-local (fc00::/7).
                 if ((bytes[0].toInt() and 0xFE) == 0xFC) return true
+                // IPv6 documentation (2001:db8::/32), benchmarking (2001:2::/48)
+                // and deprecated ORCHID range (2001:10::/28) are not public targets.
+                if ((bytes[0].toInt() and 0xFF) == 0x20 &&
+                    (bytes[1].toInt() and 0xFF) == 0x01 &&
+                    (bytes[2].toInt() and 0xFF) == 0x0D &&
+                    (bytes[3].toInt() and 0xFF) == 0xB8) return true
+                if ((bytes[0].toInt() and 0xFF) == 0x20 &&
+                    (bytes[1].toInt() and 0xFF) == 0x01 &&
+                    (bytes[2].toInt() and 0xFF) == 0x00 &&
+                    (bytes[3].toInt() and 0xFF) == 0x02) return true
+                if ((bytes[0].toInt() and 0xFF) == 0x20 &&
+                    (bytes[1].toInt() and 0xFF) == 0x01 &&
+                    (bytes[2].toInt() and 0xFF) == 0x00 &&
+                    (bytes[3].toInt() and 0xF0) == 0x10) return true
                 // Неуказанный адрес :: 
                 var allZero = true
                 for (b in bytes) if (b.toInt() != 0) { allZero = false; break }
@@ -149,6 +162,8 @@ object UrlGuard {
         if (first == 192 && second == 0 && v[2] == 0) return true
         // 198.18.0.0/15 — benchmarking
         if (first == 198 && (second == 18 || second == 19)) return true
+        // 192.88.99.0/24 — deprecated 6to4 relay anycast
+        if (first == 192 && second == 88 && v[2] == 99) return true
         // 198.51.100.0/24, 203.0.113.0/24 — documentation
         if (first == 198 && second == 51 && v[2] == 100) return true
         if (first == 203 && second == 0 && v[2] == 113) return true

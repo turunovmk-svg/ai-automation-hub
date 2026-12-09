@@ -26,6 +26,7 @@ import java.nio.charset.StandardCharsets
 class BackendClient private constructor(private val context: Context) {
 
     companion object {
+        private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
         @Volatile private var instance: BackendClient? = null
 
         fun getInstance(context: Context): BackendClient {
@@ -38,9 +39,9 @@ class BackendClient private constructor(private val context: Context) {
     private val prefs: SecurePreferences = SecurePreferences.getInstance(context)
     private val gson = ModelGson.gson
 
-    /** Базовый URL (из шифрованного хранилища). */
-    private val baseUrl: String =
-        prefs.getString("backend_base_url", "https://api.example.com") ?: "https://api.example.com"
+    /** Читаем URL при каждом запросе, чтобы изменение настроек применялось сразу. */
+    private val baseUrl: String
+        get() = prefs.getString("backend_base_url", "")?.trim().orEmpty().trimEnd('/')
 
     /** JWT-токен (из шифрованного хранилища). */
     private val authToken: String? get() = prefs.getString("backend_auth_token", null)
@@ -48,7 +49,13 @@ class BackendClient private constructor(private val context: Context) {
 
     /** Сохранить базовый URL backend. */
     fun setBaseUrl(url: String) {
-        prefs.putString("backend_base_url", url)
+        val normalized = url.trim().trimEnd('/')
+        val uri = try { java.net.URI(normalized) } catch (_: Exception) { null }
+        require(uri != null && uri.scheme.equals("https", ignoreCase = true) &&
+            !uri.host.isNullOrBlank() && uri.userInfo == null &&
+            uri.query == null && uri.fragment == null
+        ) { "Backend URL must be a valid HTTPS origin/path without credentials, query, or fragment" }
+        prefs.putString("backend_base_url", normalized)
     }
 
     /** Сохранить auth токен после успешного входа (шифрованно). */
@@ -71,52 +78,62 @@ class BackendClient private constructor(private val context: Context) {
         body: String? = null,
         requireAuth: Boolean = true
     ): BackendResponse {
-        val url = URL("$baseUrl$path")
-        val connection = url.openConnection() as HttpURLConnection
-        connection.requestMethod = method
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 15_000
-        connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-        connection.setRequestProperty("Accept", "application/json")
-
-        if (requireAuth) {
-            if (!isAuthenticated()) {
-                return BackendResponse(
-                    success = false,
-                    statusCode = 401,
-                    body = null,
-                    error = "Not authenticated"
-                )
-            }
-            connection.setRequestProperty("Authorization", "Bearer $authToken")
+        if (requireAuth && !isAuthenticated()) {
+            return BackendResponse(false, 401, null, "Not authenticated")
+        }
+        if (baseUrl.isBlank()) {
+            return BackendResponse(false, 0, null, "Backend URL is not configured")
         }
 
-        body?.let {
-            connection.doOutput = true
-            OutputStreamWriter(connection.outputStream, StandardCharsets.UTF_8).use { writer ->
-                writer.write(it)
-            }
-        }
-
+        var connection: HttpURLConnection? = null
         return try {
+            val url = URL("$baseUrl$path")
+            connection = url.openConnection() as HttpURLConnection
+            connection.instanceFollowRedirects = false
+            connection.requestMethod = method
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 15_000
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            connection.setRequestProperty("Accept", "application/json")
+
+            if (requireAuth) connection.setRequestProperty("Authorization", "Bearer $authToken")
+
+            if (body != null) {
+                connection.doOutput = true
+                val bytes = body.toByteArray(StandardCharsets.UTF_8)
+                connection.setFixedLengthStreamingMode(bytes.size)
+                connection.outputStream.use { it.write(bytes) }
+            }
+
             val statusCode = connection.responseCode
+            if (statusCode in 300..399) {
+                return BackendResponse(false, statusCode, null,
+                    "Backend redirects are not followed for security; verify the configured HTTPS URL")
+            }
             val stream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
-            val responseBody = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }
+            val responseBody = stream?.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > MAX_RESPONSE_BYTES) throw java.io.IOException("Backend response too large")
+                    output.write(buffer, 0, count)
+                }
+                output.toString("UTF-8")
+            }
             BackendResponse(
                 success = statusCode in 200..299,
                 statusCode = statusCode,
                 body = responseBody,
-                error = if (statusCode in 200..299) null else responseBody ?: "HTTP $statusCode"
+                error = if (statusCode in 200..299) null else "Backend request failed (HTTP $statusCode)"
             )
-        } catch (e: Exception) {
-            BackendResponse(
-                success = false,
-                statusCode = -1,
-                body = null,
-                error = e.message ?: e.toString()
-            )
+        } catch (_: Exception) {
+            BackendResponse(false, -1, null, "Backend request failed; check network and server configuration")
         } finally {
-            connection.disconnect()
+            connection?.disconnect()
         }
     }
 
@@ -145,43 +162,39 @@ class BackendClient private constructor(private val context: Context) {
         return response
     }
 
-    /** Синхронизация с сервером: загрузить сценарии, отправить локальные. */
+    /** Синхронизация с сервером: передаёт полные сценарии, а не только их счётчики. */
     fun sync(): BackendResponse {
-        // Отправляем локальные сценарии на сервер
-        val localScripts = listLocalScripts()
-        val payload = gson.toJson(mapOf("scripts" to localScripts))
+        val payload = gson.toJson(mapOf("scripts" to listLocalScripts()))
         val response = request("POST", "/auth/sync", body = payload)
+        if (!response.success || response.body.isNullOrBlank()) return response
 
-        if (response.success) {
-            // Парсим ответ с удалёнными сценариями
+        return try {
             val data = gson.fromJson(response.body, Map::class.java)
-            val remoteScripts = (data?.get("scripts") as? List<*>)?.filterIsInstance<Map<*, *>>() ?: emptyList()
+            val remoteScripts = (data?.get("scripts") as? List<*>) ?: emptyList<Any>()
             val repository = ScriptRepository.getInstance(context)
-            remoteScripts.forEach { scriptMap ->
+            remoteScripts.forEach { raw ->
+                val scriptMap = raw as? Map<*, *> ?: return@forEach
                 val id = scriptMap["id"] as? String ?: return@forEach
-                val name = scriptMap["name"] as? String ?: id
-                val version = (scriptMap["version"] as? Number)?.toInt() ?: 1
+                val json = gson.toJson(scriptMap)
+                val remote = try {
+                    gson.fromJson(json, com.minis.aiautomationhub.script.ScriptDefinition::class.java)
+                } catch (_: Exception) {
+                    null
+                } ?: return@forEach
+                if (remote.id != id || remote.name.isBlank()) return@forEach
                 val existing = repository.getScriptById(id)
-                if (existing != null) {
-                    // Обновляем версию только если сервер версия свежее
-                    if (version > existing.version) {
-                        repository.saveScript(existing.copy(version = version), overwrite = true)
-                    }
-                } else {
-                    // Создаём новый сценарий с сохранением id/name/version.
-                    // Полные шаги синхронизируются отдельно через fetchScripts.
-                    val newScript = com.minis.aiautomationhub.script.ScriptDefinition(
-                        id = id,
-                        name = name,
-                        version = version,
-                        steps = emptyList(),
-                        layout = null
-                    )
-                    repository.saveScript(newScript)
+                if (existing == null) {
+                    // Never create an empty placeholder from a metadata-only response.
+                    if (remote.steps.isNotEmpty()) repository.saveScript(remote)
+                } else if (remote.version > existing.version && remote.steps.isNotEmpty()) {
+                    repository.saveScript(remote, overwrite = true)
                 }
             }
+            response
+        } catch (_: Exception) {
+            BackendResponse(false, response.statusCode, null,
+                "Server returned an invalid synchronization response")
         }
-        return response
     }
 
     /** Получить список сценариев с сервера. */
@@ -195,20 +208,20 @@ class BackendClient private constructor(private val context: Context) {
         return request("POST", "/api/v1/scripts", body = payload)
     }
 
-    /** Список локальных сценариев для синхронизации. */
+    /** Полное сериализуемое содержимое сценариев для синхронизации. */
     private fun listLocalScripts(): List<Map<String, Any>> {
         val repository = ScriptRepository.getInstance(context)
-        return repository.getScripts().map { script ->
-            mapOf(
-                "id" to script.id,
-                "name" to script.name,
-                "steps" to script.steps.size,
-                "version" to script.version
-            )
+        return repository.getScripts().mapNotNull { script ->
+            try {
+                @Suppress("UNCHECKED_CAST")
+                gson.fromJson(gson.toJson(script), Map::class.java) as? Map<String, Any>
+            } catch (_: Exception) {
+                null
+            }
         }
     }
 }
-
+ 
 /** Ответ от backend API. */
 data class BackendResponse(
     val success: Boolean,
