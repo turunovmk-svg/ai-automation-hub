@@ -73,6 +73,7 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     var syncing by remember { mutableStateOf(false) }
     var syncMessage by remember { mutableStateOf<String?>(null) }
+    var backgroundMessage by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
@@ -159,11 +160,20 @@ fun SettingsScreen(
                     try {
                         onBackgroundEnable(enabled)
                         backgroundEnabled = enabled
+                        backgroundMessage = null
                     } catch (_: Exception) {
-                        syncMessage = "Ошибка: настройку фонового выполнения не удалось сохранить."
+                        backgroundMessage = "Ошибка: настройку фонового выполнения не удалось применить."
                     }
                 }
             )
+            backgroundMessage?.let { message ->
+                Text(
+                    text = message,
+                    style = typography.monoSmall,
+                    color = colors.error,
+                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp)
+                )
+            }
             Text(
                 text = if (backgroundEnabled) {
                     "Фоновые расписания разрешены. Точность запуска зависит от Android и режима энергосбережения."
