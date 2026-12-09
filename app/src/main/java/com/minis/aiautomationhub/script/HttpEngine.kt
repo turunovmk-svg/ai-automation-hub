@@ -1,27 +1,26 @@
 package com.minis.aiautomationhub.script
 
+import okhttp3.Dns
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.ByteArrayOutputStream
-import java.net.HttpURLConnection
+import java.io.IOException
 import java.net.InetAddress
 import java.net.URI
-import java.net.URL
 import java.net.URLEncoder
+import java.net.UnknownHostException
+import java.util.concurrent.TimeUnit
 
 /**
- * HTTP-движок: выполняет запросы с полной защитой.
+ * HTTP-движок с SSRF-защитой.
  *
- * - SSRF: синтаксическая проверка URL + проверка всех резолвящихся адресов
- *   (блокировка loopback/private/link-local/CGNAT/metadata) **после каждого
- *   DNS-резолвинга и каждого перенаправления**;
- * - перенаправления: ручная обработка 3xx с лимитом и повторной проверкой цели;
- * - лимит размера ответа (при превышении — явная ошибка, не тихая обрезка);
- * - таймауты connect/read;
- * - маскирование URL в сообщениях об ошибках (секреты не утекают в логи);
- * - поддержка отмены между попытками и перенаправлениями.
- *
- * Класс не зависит от Android и полностью покрывается JVM-тестами
- * с локальным mock-сервером. [AndroidScriptHost] использует экземпляр
- * с дефолтной SSRF-проверкой [UrlGuard].
+ * DNS-адреса проверяются до соединения, а OkHttp получает ровно этот проверенный
+ * список через Dns. Это исключает повторный независимый DNS lookup между проверкой
+ * и соединением, сохраняя исходное имя хоста для TLS/SNI и проверки сертификата.
+ * Перенаправления обрабатываются вручную и проходят полную проверку заново.
  */
 class HttpEngine(
     private val addressChecker: (host: String, addresses: List<InetAddress>) -> String? =
@@ -32,90 +31,98 @@ class HttpEngine(
     private val maxResponseBytes: Int = 2 * 1024 * 1024,
     private val maxRedirects: Int = 3
 ) {
-
-    /**
-     * Выполняет HTTP-запрос. [isCancelled] проверяется между перенаправлениями
-     * и попытками — при отмене возвращается результат с ошибкой.
-     */
     fun execute(request: HttpRequestSpec, isCancelled: () -> Boolean = { false }): HttpResult {
         var currentUrl = appendQuery(request.url, request.query)
         var redirects = 0
 
         while (true) {
-            if (isCancelled()) {
-                return HttpResult(false, 0, "", "Request cancelled")
-            }
+            if (isCancelled()) return HttpResult(false, 0, "", "Request cancelled")
 
             val syntax = UrlGuard.checkSyntax(currentUrl)
-            if (!syntax.valid) {
-                return HttpResult(false, 0, "", syntax.error)
-            }
+            if (!syntax.valid) return HttpResult(false, 0, "", syntax.error)
 
-            val addresses = try {
-                dnsResolver(syntax.host!!)
+            val host = syntax.host!!
+            val checkedAddresses = try {
+                dnsResolver(host)
             } catch (e: Exception) {
                 return HttpResult(false, 0, "", sanitize("DNS resolution failed for host", currentUrl, e))
             }
-            addressChecker(syntax.host!!, addresses)?.let { error ->
+            addressChecker(host, checkedAddresses)?.let { error ->
                 return HttpResult(false, 0, "", error)
+            }
+            if (checkedAddresses.isEmpty()) {
+                return HttpResult(false, 0, "", "Host could not be resolved")
             }
 
             try {
-                val connection = URL(currentUrl).openConnection() as HttpURLConnection
-                connection.requestMethod = request.method
-                connection.connectTimeout = request.timeoutMs.toInt()
-                connection.readTimeout = request.timeoutMs.toInt()
-                connection.instanceFollowRedirects = false
-                request.headers.forEach { (key, value) ->
-                    connection.setRequestProperty(key, value)
-                }
-                if (request.body != null) {
-                    connection.doOutput = true
-                    if (request.headers.keys.none { it.equals("Content-Type", ignoreCase = true) }) {
-                        connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                // For this hop, the connection layer can only use the exact IPs
+                // already validated above. Redirects create a new client after revalidation.
+                val pinnedDns = Dns { requestedHost ->
+                    if (requestedHost.equals(host, ignoreCase = true)) {
+                        checkedAddresses
+                    } else {
+                        val resolved = dnsResolver(requestedHost)
+                        addressChecker(requestedHost, resolved)?.let { throw UnknownHostException(it) }
+                        if (resolved.isEmpty()) throw UnknownHostException("Host could not be resolved")
+                        resolved
                     }
-                    connection.outputStream.use { it.write(request.body.toByteArray(Charsets.UTF_8)) }
                 }
+                val client = OkHttpClient.Builder()
+                    .dns(pinnedDns)
+                    .followRedirects(false)
+                    .followSslRedirects(false)
+                    .connectTimeout(request.timeoutMs.toLong(), TimeUnit.MILLISECONDS)
+                    .readTimeout(request.timeoutMs.toLong(), TimeUnit.MILLISECONDS)
+                    .callTimeout(request.timeoutMs.toLong(), TimeUnit.MILLISECONDS)
+                    .build()
 
-                val code = connection.responseCode
-                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                // Для ответов без тела (204, 3xx с Content-Length: 0) stream == null — это нормально.
-                val body = stream?.use { readLimited(it, maxResponseBytes, currentUrl) } ?: ""
-                val location = connection.getHeaderField("Location")
-                connection.disconnect()
+                val builder = Request.Builder().url(currentUrl)
+                request.headers.forEach { (key, value) -> builder.header(key, value) }
 
-                if (code in 301..303 || code == 307 || code == 308) {
-                    if (location == null) {
-                        return HttpResult(true, code, body)
-                    }
-                    if (++redirects > maxRedirects) {
-                        return HttpResult(false, code, body, "Too many redirects (max $maxRedirects)")
-                    }
-                    // Каждый редирект проходит повторную SSRF-проверку на следующей итерации.
-                    currentUrl = URI(currentUrl).resolve(location).toString()
-                    continue
+                val body: RequestBody? = request.body?.toRequestBody(
+                    (request.headers.entries.firstOrNull {
+                        it.key.equals("Content-Type", ignoreCase = true)
+                    }?.value ?: "application/json; charset=utf-8").toMediaTypeOrNull()
+                )
+                if (request.body != null &&
+                    request.headers.keys.none { it.equals("Content-Type", ignoreCase = true) }
+                ) {
+                    builder.header("Content-Type", "application/json; charset=utf-8")
                 }
+                builder.method(request.method, body)
 
-                return HttpResult(success = true, statusCode = code, body = body)
+                client.newCall(builder.build()).execute().use { response ->
+                    val code = response.code
+                    val responseBody = response.body
+                    val bodyText = responseBody?.byteStream()?.use {
+                        readLimited(it, maxResponseBytes, currentUrl)
+                    } ?: ""
+                    val location = response.header("Location")
+
+                    if (code in 301..303 || code == 307 || code == 308) {
+                        if (location == null) return HttpResult(true, code, bodyText)
+                        if (++redirects > maxRedirects) {
+                            return HttpResult(false, code, bodyText, "Too many redirects (max $maxRedirects)")
+                        }
+                        currentUrl = URI(currentUrl).resolve(location).toString()
+                        continue
+                    }
+                    return HttpResult(success = true, statusCode = code, body = bodyText)
+                }
             } catch (e: ResponseTooLargeException) {
                 return HttpResult(false, 0, "", e.message ?: "Response too large")
             } catch (e: Exception) {
-                return HttpResult(false, 0, "", sanitize("Network error: ${e.message}", currentUrl, e))
+                return HttpResult(false, 0, "", sanitize("Network error", currentUrl, e))
             }
         }
     }
 
-    /**
-     * Убирает URL из сообщения об ошибке, чтобы потенциальные секреты
-     * (например, токен в пути) не попадали в логи.
-     */
     private fun sanitize(prefix: String, url: String, cause: Throwable?): String {
         var message = prefix
-        // Удаляем любые вхождения полного URL из текста ошибки.
         message = message.replace(url, "<url>")
         if (cause != null) {
             val causeMsg = cause.message ?: ""
-            message = message.replace(causeMsg, "<detail>")
+            if (causeMsg.isNotEmpty()) message = message.replace(causeMsg, "<detail>")
         }
         return message
     }
@@ -141,14 +148,12 @@ class HttpEngine(
             val read = stream.read(buffer)
             if (read == -1) break
             total += read
-            if (total > maxBytes) {
-                throw ResponseTooLargeException(maxBytes, url)
-            }
+            if (total > maxBytes) throw ResponseTooLargeException(maxBytes, url)
             out.write(buffer, 0, read)
         }
         return out.toString("UTF-8")
     }
 
-    private class ResponseTooLargeException(val maxBytes: Int, url: String) :
-        Exception("Response exceeds maximum size of $maxBytes bytes")
+    private class ResponseTooLargeException(maxBytes: Int, url: String) :
+        IOException("Response exceeds maximum size of $maxBytes bytes")
 }
