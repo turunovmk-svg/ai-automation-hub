@@ -131,7 +131,6 @@ fun SchedulesScreen() {
                     scheduleStatus = scheduleManager.statusOf(script.id),
                     requiresOpenBrowser = requiresOpenBrowser(script),
                     onToggle = { newValue ->
-                        if (newValue && requiresOpenBrowser(script)) return@ScheduleRow
                         prefs.edit().putBoolean("enabled_${script.id}", newValue).apply()
                         if (newValue) {
                             scheduleManager.schedulePeriodic(
