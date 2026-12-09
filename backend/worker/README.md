@@ -27,7 +27,7 @@ Passwords are PBKDF2-HMAC-SHA256 hashed with a random per-user salt (210,000 ite
 2. From this directory, create a D1 database and note its ID:
    `wrangler d1 create ai-automation-hub`
 3. Replace `database_id` in `wrangler.toml` with the returned ID.
-4. Apply all schema migrations (including workflow deletion tombstones, encrypted-vault and TikTok OAuth tables):
+4. Apply all schema migrations (including workflow deletion tombstones, encrypted-vault and TikTok OAuth tables, plus vault AEAD-format metadata):
    `wrangler d1 migrations apply ai-automation-hub --remote`
 5. Set a strong signing secret (at least 32 random bytes):
    `wrangler secret put AUTH_SECRET`
@@ -54,7 +54,7 @@ Do not commit `AUTH_SECRET`, passwords, access tokens, or the D1 database ID for
 4. Send POST /auth/sync with Authorization: Bearer TOKEN and JSON body {"scripts":[]}; expect success and an empty scripts array.
 5. Send 11 registration or login requests from the same source IP in a 15-minute bucket; the last request should receive HTTP 429.
 6. Use a dedicated test database. This backend does not implement account deletion or password reset, so do not use production data for smoke tests.
-7. Apply all migrations, including `0003_encrypted_vault.sql`, `0004_tiktok_oauth.sql`, and `0005_tiktok_token_binding.sql`, before testing vault or TikTok OAuth endpoints.
+7. Apply all migrations, including `0003_encrypted_vault.sql`, `0004_tiktok_oauth.sql`, `0005_tiktok_token_binding.sql`, and `0006_vault_aad_version.sql`, before testing vault or TikTok OAuth endpoints. Migration `0006` is required for the authenticated-encryption format marker; `/health` intentionally returns HTTP 503 until this column exists.
 8. `GET /auth/vault` for a newly registered test account should return `{"success":true,"vault":null}`.
 9. Use the Android client to upload and restore a vault with a disposable account and a separate 12+ character passphrase; never manually submit plaintext secrets or real credentials to the Worker.
 
@@ -71,4 +71,4 @@ Workflow payloads are also checked server-side for obvious literal credentials i
 
 - New Android vault payloads set `aadVersion: 1`; AES-GCM authenticates the vault version as additional authenticated data. The Worker persists and returns `aad_version` so another device knows which decrypt mode to use.
 - Payloads missing `aadVersion` are treated as legacy format `0` for backwards compatibility. Do not fall back to legacy decryption after an authenticated-format tag failure.
-- Apply migration `0006_vault_aad_version.sql` to existing D1 databases before deploying this Worker revision.
+- Apply migration `0006_vault_aad_version.sql` to existing D1 databases before deploying this Worker revision. For a new D1 database, use the normal ordered migrations command above; do not manually apply `schema.sql` and then replay migrations on the same database, because the baseline schema already contains the migrated tables/columns.
