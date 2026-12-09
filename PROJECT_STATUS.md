@@ -667,3 +667,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Vault AEAD downgrade fix — 2026-12-09 12:45 UTC
 - Source checkpoint: `7e79f3a93cc02a9d707869b18dd843faa81e1790` on `work/recover-local-progress`.
 - Fixed legacy fallback after AES-GCM AAD failure; added explicit `aadVersion` marker and Worker/D1 persistence for cross-device restore. Migration `0006_vault_aad_version.sql` is required on deployed D1. Regression test added, NOT RUN.
+
+
+## Vault format round-trip/readiness follow-up — 2026-12-09 12:46 UTC
+- Latest source checkpoint: `4e942549670bc362bfc206007eaea38c16529205`.
+- Restore parser preserves `aadVersion`; Worker health checks migration 0006 column existence. Regression test added, NOT RUN; no build or deployment.

@@ -692,3 +692,8 @@
 - Source commits: `67f904e179dea87cfd7bae9f881d539fc2b9d1c3`, `d4c077201f548d1ebf7535acd702961d7a26470f`, `7e79f3a93cc02a9d707869b18dd843faa81e1790`.
 - Audit found a real crypto issue: decrypt tried legacy no-AAD mode after AES-GCM AAD failure, which could allow a version-field tamper/downgrade. New payloads now explicitly set `aadVersion=1`; decrypt selects legacy mode only for explicit/missing legacy marker and never falls back after an authenticated tag failure. Worker GET/PUT and D1 migration `0006_vault_aad_version.sql` persist that marker across devices. Added regression assertion for AAD downgrade.
 - Existing D1 deployments must apply migration 0006 before deploying this Worker revision. This change is source-only and NOT VERIFIED; no build/tests ran because CI quota is exhausted.
+
+
+## Vault format round-trip/readiness follow-up — 2026-12-09 12:46 UTC
+- Source commits: `e4182e477d92e3be50531fc19eaadd3654a66e33`, `4e942549670bc362bfc206007eaea38c16529205`.
+- Android vault restore now reads `aadVersion` from Worker responses (missing field remains legacy 0). Worker health checks the actual `aad_version` column, not only table existence, so a deployment missing migration 0006 should fail readiness instead of later failing vault requests. Added mocked health regression coverage; NOT RUN.
