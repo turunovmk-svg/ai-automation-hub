@@ -34,6 +34,10 @@ class HttpTransportPolicyTest {
             "http://api.example.com/post?api_key=abc", null, emptyMap(), emptyMap(), false
         ))
         assertTrue(requiresHttpsForSensitiveHttpRequest(
+            "http://api.example.com/bot123456:ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890/sendMessage",
+            null, emptyMap(), emptyMap(), false
+        ))
+        assertTrue(requiresHttpsForSensitiveHttpRequest(
             "http://api.example.com/post", """{"password":"value"}""",
             emptyMap(), emptyMap(), false
         ))

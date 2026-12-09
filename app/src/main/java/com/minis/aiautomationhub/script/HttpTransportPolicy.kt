@@ -58,7 +58,13 @@ internal fun requiresHttpsForSensitiveHttpRequest(
     if (containsSecretDerivedSubstitution) return true
     if (headers.any { (name, value) -> value.isNotBlank() && isSensitiveCredentialName(name) }) return true
     if (query.any { (name, value) -> value.isNotBlank() && isSensitiveCredentialName(name) }) return true
-    val rawQuery = runCatching { URI(resolvedUrl).rawQuery }.getOrNull().orEmpty()
+    val parsedUrl = runCatching { URI(resolvedUrl) }.getOrNull()
+    val rawPath = parsedUrl?.rawPath.orEmpty()
+    if (Regex("""(?i)/bot[0-9]{6,}:[A-Za-z0-9_-]{20,}""").containsMatchIn(rawPath) ||
+        Regex("""(?i)/(?:access[_-]?token|refresh[_-]?token|api[_-]?key|secret|password)/[^/?#]+""")
+            .containsMatchIn(rawPath)
+    ) return true
+    val rawQuery = parsedUrl?.rawQuery.orEmpty()
     if (rawQuery.split('&').any { part ->
         val name = part.substringBefore('=')
         val value = part.substringAfter('=', "")
