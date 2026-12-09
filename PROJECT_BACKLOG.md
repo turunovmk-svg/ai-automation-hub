@@ -1019,3 +1019,8 @@ This section supersedes conflicting older status rows below; historical notes ar
 
 ## Diagnostics one-tap accessibility setup — 2026-12-09
 - When diagnostics finds Accessibility disabled, it now offers a direct action to Android's accessibility settings, reducing setup friction for beginners.
+
+
+## Open URL credential leakage prevention — 2026-12-09
+- OpenUrl now rejects direct/secret-derived substitutions and sensitive credential query parameters regardless of HTTP/HTTPS. HTTPS alone does not make credentials in browser URLs safe because they may enter history, logs or Referer headers.
+- Added policy tests; not run.

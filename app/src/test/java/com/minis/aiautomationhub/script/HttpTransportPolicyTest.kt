@@ -6,6 +6,14 @@ import org.junit.Test
 
 class HttpTransportPolicyTest {
     @Test
+    fun `blocks sensitive credentials in URL queries even over HTTPS`() {
+        assertTrue(containsSensitiveUrlCredential("https://example.com/callback?access_token=literal"))
+        assertTrue(containsSensitiveUrlCredential("https://example.com/callback?api%5Fkey=literal"))
+        assertFalse(containsSensitiveUrlCredential("https://example.com/callback?state=random"))
+        assertFalse(containsSensitiveUrlCredential("https://example.com/path"))
+    }
+
+    @Test
     fun blocksSecretDerivedSubstitutionsOverCleartextHttp() {
         assertTrue(hasSecretDerivedSubstitution("Bearer {{secret:API_TOKEN}}") { false })
         assertTrue(hasSecretDerivedSubstitution("{{pageText}}") { name -> name == "pageText" })

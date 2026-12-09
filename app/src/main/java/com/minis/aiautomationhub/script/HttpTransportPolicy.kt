@@ -29,6 +29,18 @@ internal fun hasSecretDerivedSubstitution(
         (expression.isNotBlank() && isSecretDerived(expression))
 }
 
+/** URLs are a poor secret transport even over HTTPS: they may enter browser history, logs or Referer headers. */
+internal fun containsSensitiveUrlCredential(rawUrl: String): Boolean {
+    val rawQuery = runCatching { URI(rawUrl).rawQuery }.getOrNull().orEmpty()
+    return rawQuery.split('&').any { part ->
+        val name = part.substringBefore('=')
+        val value = part.substringAfter('=', "")
+        value.isNotBlank() && isSensitiveCredentialName(
+            runCatching { java.net.URLDecoder.decode(name, "UTF-8") }.getOrDefault(name)
+        )
+    }
+}
+
 /**
  * Plain HTTP is permitted only for requests that do not carry credentials or
  * secret-derived data. This is evaluated after substitutions, while template
