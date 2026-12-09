@@ -526,3 +526,10 @@
 - [x] Correct Kotlin import ordering in `ScheduleManager.kt` (declarations appeared before imports, which is a compile error).
 - [x] Prevent a failed/rolled-back vault restore from invoking the success-side settings/scheduler reconciliation callback.
 - [ ] Verify by Android unit-test/build job; not run yet.
+
+
+## Real scenario detail screen — 2026-12-09
+- [x] Replace demo-only hardcoded status/time/log/step content with the selected script's actual definition and persisted execution history.
+- [x] Add real run-now and open-editor callbacks; display empty and missing-script states honestly.
+- [x] Show the latest actual execution log, status and duration rather than invented successful runs.
+- [ ] Verify Compose compilation and navigation through Android unit/build job.

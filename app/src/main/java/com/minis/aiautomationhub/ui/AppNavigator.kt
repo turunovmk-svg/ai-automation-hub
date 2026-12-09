@@ -350,7 +350,12 @@ private fun ScreenContent(
         ScenarioDetailScreen(
             context = context,
             scenarioId = scenarioIdToView,
-            onExportLog = { exportLogToClipboard(context) }
+            onExportLog = { exportLogToClipboard(context) },
+            onRunNow = onRunScript,
+            onOpenEditor = { script ->
+                onEditingScriptChange(script)
+                onRouteChange(HubScreenRoute.Scenarios)
+            }
         )
         return
     }

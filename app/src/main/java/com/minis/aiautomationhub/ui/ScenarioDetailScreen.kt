@@ -1,124 +1,166 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
-import androidx.compose.foundation.clickable
-import com.minis.aiautomationhub.ui.hubColors
-import com.minis.aiautomationhub.ui.hubTypography
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.minis.aiautomationhub.script.ExecutionRecord
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
-import com.minis.aiautomationhub.ui.RouteStep
-import com.minis.aiautomationhub.ui.CommonIcons
+import com.minis.aiautomationhub.script.ScriptStep
 
 @Composable
 fun ScenarioDetailScreen(
     context: Context,
     scenarioId: String,
     onExportLog: () -> Unit = {},
+    onRunNow: (ScriptDefinition) -> Unit = {},
+    onOpenEditor: (ScriptDefinition) -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
-    val repository = ScriptRepository.getInstance(context)
-
-    val scripts by remember { mutableStateOf(repository.getScripts()) }
-
-    // Находим сценарий по ID
-    val currentScript by remember { mutableStateOf(scripts.firstOrNull { it.id == scenarioId }) }
+    val repository = remember(context) { ScriptRepository.getInstance(context) }
+    val script = remember(scenarioId) { repository.getScriptById(scenarioId) }
+    val records = remember(scenarioId) {
+        repository.getExecutionHistory().filter { it.scriptId == scenarioId }.take(30)
+    }
+    val latest = records.firstOrNull()
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Статус-бар
         commonStatusBar()
-
-        // Основное полотно
         commonSheet {
-            commonMarginalia("ЛИСТ 014 · СЦЕНАРИЙ №$scenarioId · HUB/07")
-
+            commonMarginalia("ЛИСТ 014 · ИСТОРИЯ СЦЕНАРИЯ · HUB/07")
             commonMasthead(
-                title = currentScript?.name ?: "Сценарий",
-                subtitle = "${currentScript?.steps?.size ?: 0} ШАГОВ · ЕЖЕДНЕВНО 14:30"
+                title = script?.name ?: "Сценарий не найден",
+                subtitle = if (script == null) "ЗАПИСЬ НЕДОСТУПНА" else
+                    "${script.steps.size} ШАГОВ · ВЕРСИЯ ${script.version}"
             )
 
-            // Параметры шагов
-            commonIndexBlock(
-                title = "Параметры шагов",
-                linkLabel = "изменить →",
-                scripts = scripts.take(6),
-                onScriptClick = {}
-            )
+            if (script == null) {
+                commonEmptyState(
+                    title = "Сценарий недоступен",
+                    subtitle = "Он мог быть удалён или синхронизация изменила локальные данные. Вернитесь в журнал и выберите существующую запись."
+                )
+            } else {
+                Text(
+                    text = "ИДЕНТИФИКАТОР  ${script.id}",
+                    style = typography.monoSmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { onRunNow(script) },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.plot),
+                        shape = RoundedCornerShape(2.dp)
+                    ) { Text("ЗАПУСТИТЬ", color = Color.Black, style = typography.monoSmall) }
+                    Button(
+                        onClick = { onOpenEditor(script) },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated),
+                        shape = RoundedCornerShape(2.dp)
+                    ) { Text("ИЗМЕНИТЬ", color = colors.onSurface, style = typography.monoSmall) }
+                }
 
-            // Лог последнего запуска
-            commonRunBlock(
-                label = "Лог последнего запуска",
-                number = "14:32",
-                time = "",
-                suffix = "",
-                name = "Статус: успешно",
-                meta = "длительность 7.5с · ошибок 0",
-                steps = listOf(
-                    RouteStep("API", commonIcons.routeApi, done = true, active = true),
-                    RouteStep("AI", commonIcons.routeAi, done = true, active = true),
-                    RouteStep("TG", commonIcons.routeTg, done = true, active = true),
-                    RouteStep("LOG", commonIcons.routeJournal, done = true, active = true),
-                    RouteStep("WAIT", commonIcons.routeClock, done = true, active = true),
-                    RouteStep("END", commonIcons.routeCheck, done = true, active = true)
-                ),
-                onRunNow = {},
-                onOpenScenario = {}
-            )
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 12.dp)
+                        .background(colors.surfaceElevated, RoundedCornerShape(2.dp)).padding(12.dp)
+                ) {
+                    Text("ШАГИ СЦЕНАРИЯ", style = typography.monoSmall, color = colors.onSurfaceVariant)
+                    if (script.steps.isEmpty()) {
+                        Text(
+                            "Шагов пока нет. Откройте редактор, чтобы добавить первый шаг.",
+                            style = typography.monoSmall,
+                            color = colors.onSurface,
+                            modifier = Modifier.padding(top = 10.dp)
+                        )
+                    } else {
+                        script.steps.forEachIndexed { index, step ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Text(
+                                    text = (index + 1).toString().padStart(2, '0'),
+                                    style = typography.monoSmall,
+                                    color = colors.plot,
+                                    modifier = Modifier.padding(end = 10.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(stepTitle(step), style = typography.monoMedium, color = colors.onSurface)
+                                    Text(
+                                        text = "ID ${step.id.take(8)}",
+                                        style = typography.monoSmall,
+                                        color = colors.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
-            // Лог выполнения
-            commonEmptyState(
-                title = "Выполнение",
-                subtitle = "[14:32:01] HTTP GET /api/v1/status → 200 OK (2.1s)\n[14:32:03] AI summarize → 450 токенов (4.2s)\n[14:32:07] Telegram sendMessage → delivered (0.8s)\n[14:32:08] Запись в журнал → OK (0.3s)\n[14:32:08] Завершение → код 0 (0.1s)"
-            )
-
-            Button(
-                onClick = onExportLog,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(HubComponent.ghostButtonHeight),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = Color.Transparent
-                ),
-                shape = HubShape.none
-            ) {
-                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = commonIcons.routeCheck,
-                        contentDescription = null
+                Text(
+                    text = "ИСТОРИЯ ВЫПОЛНЕНИЙ · ${records.size}",
+                    style = typography.monoSmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(start = HubSpacing.screenPadding, top = 12.dp, end = HubSpacing.screenPadding, bottom = 6.dp)
+                )
+                if (records.isEmpty()) {
+                    commonEmptyState(
+                        title = "Запусков нет",
+                        subtitle = "История появится после первого реального выполнения сценария."
                     )
-                    Text(text = "ЭКСПОРТ ЛОГА →", style = typography.monoMedium, color = colors.onSurface)
+                } else {
+                    records.forEach { record ->
+                        ExecutionRecordRow(record = record)
+                    }
+                    if (latest != null) {
+                        Text(
+                            text = "ПОСЛЕДНИЙ ЖУРНАЛ",
+                            style = typography.monoSmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(start = HubSpacing.screenPadding, top = 14.dp, end = HubSpacing.screenPadding)
+                        )
+                        latest.log.forEach { line ->
+                            Text(
+                                text = line.take(500),
+                                style = typography.monoSmall,
+                                color = colors.onSurface,
+                                modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = onExportLog,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated),
+                    shape = RoundedCornerShape(2.dp)
+                ) {
+                    Text("ЭКСПОРТ ЛОГА", style = typography.monoSmall, color = colors.onSurface)
                 }
             }
         }
-
-        // Фиксированный док
         commonDock(
             items = listOf(
                 DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
@@ -129,4 +171,48 @@ fun ScenarioDetailScreen(
             )
         )
     }
+}
+
+@Composable
+private fun ExecutionRecordRow(record: ExecutionRecord) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    val statusColor = when (record.status) {
+        ScriptStatus.COMPLETED -> colors.plot
+        ScriptStatus.FAILED -> colors.error
+        ScriptStatus.CANCELLED, ScriptStatus.WAITING_CONFIRMATION -> colors.warning
+        else -> colors.onSurfaceVariant
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 5.dp)
+            .background(colors.surfaceElevated, RoundedCornerShape(2.dp)).padding(10.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(record.status.name, style = typography.monoSmall, color = statusColor)
+            Text(
+                if (record.durationMs >= 1000) "${record.durationMs / 1000.0}s" else "${record.durationMs}ms",
+                style = typography.monoSmall,
+                color = colors.onSurfaceVariant
+            )
+        }
+        Text(record.startedAt, style = typography.monoSmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        if (record.finishedAt != null) {
+            Text("Завершён: ${record.finishedAt}", style = typography.monoSmall, color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+private fun stepTitle(step: ScriptStep): String = when (step) {
+    is ScriptStep.SetVariable -> "Переменная · ${step.name}"
+    is ScriptStep.Notification -> "Уведомление"
+    is ScriptStep.Delay -> "Задержка · ${step.ms} мс"
+    is ScriptStep.Log -> "Запись в журнал"
+    is ScriptStep.Condition -> "Условие · ${step.operator}"
+    is ScriptStep.Foreach -> "Для каждого · ${step.collectionVariable}"
+    is ScriptStep.Loop -> "Цикл · ${step.count} итераций"
+    is ScriptStep.UserConfirmation -> "Подтверждение пользователя"
+    is ScriptStep.LaunchApp -> "Запуск приложения"
+    is ScriptStep.OpenUrl -> "Открыть URL"
+    is ScriptStep.BrowserAction -> "Действие браузера · ${step.operation}"
+    is ScriptStep.HttpRequest -> "HTTP · ${step.method}"
 }
