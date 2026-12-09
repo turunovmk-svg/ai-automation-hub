@@ -661,3 +661,12 @@
 - Fix commits: `7e20ed2a0fc864e9f11ccdcff45840f110207128` and `a4bb0e89823fce8813f0b8f61afa0569a7b0dcad`.
 - These are source fixes only. Current-head compile/tests remain unverified; no CI was launched because the latest known GitLab pipelines were blocked by exhausted CI quota. No phone test, merge, or release.
 - Remaining product blockers are unchanged: configured/deployed Worker+D1, provider credentials/permissions and real OAuth/publishing verification, two-device vault round-trip, bundled on-device LLM runtime if offline inference remains required, and a consolidated Android/Worker verification pass.
+
+
+## Browser tunnel-proof race fix — 2026-12-09 12:36 UTC
+- Current branch: `work/recover-local-progress`; source HEAD before this journal update: `fa1c646c1a3d098bb702fef574ea8493a5067202`.
+- Fixed a stale-proof weakness in Browser Manager: a historical CONNECT to a host is no longer enough to validate a later navigation. Proof now requires a CONNECT established after navigation start or an actively open tunnel to that normalized host.
+- Tunnel lifecycle counts are tracked per host and decremented atomically on close. Added a pure policy regression test for historical, recent and active tunnel cases.
+- CI was triggered automatically by the source push and failed immediately with `ci_quota_exceeded` for `backend_unit_tests`, `verify_and_build_debug`, and `release_build`; no runner started, no compilation/tests occurred, and no APK artifact was produced. Pipeline: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/pipelines/3174844908
+- Do not infer successful verification from these commits. No phone testing, merge or release.
+- Remaining before a truthful “build-only” handoff: current-head compile and all tests; resolve any compiler/test failures; local GGUF inference runtime (not implemented); deploy/configure Cloudflare Worker+D1 with real secrets; real X/TikTok app registration/permissions and live OAuth/publish checks; two-device encrypted vault round-trip. Provider and Cloudflare setup require account-owned credentials and cannot be truthfully marked done from source-only changes.

@@ -1035,3 +1035,14 @@ This section supersedes conflicting older status rows below; historical notes ar
 - Fixed the invalid return type in Browser Manager navigation guard and wired the missing required execution callback into both adaptive layout calls.
 - Commit IDs: `7e20ed2a0fc864e9f11ccdcff45840f110207128`, `a4bb0e89823fce8813f0b8f61afa0569a7b0dcad`.
 - Verification remains pending. These source changes were not compiled or tested because the known GitLab CI quota is exhausted. Do not treat them as verified or release-ready.
+
+
+## Consolidated remaining gates — 2026-12-09
+- [x] Fix BrowserScreen navigation callback return type and wire the missing adaptive-layout `onRunScript` callback.
+- [x] Prevent stale historical CONNECT observations from satisfying later Browser Manager navigation verification; accept only a recent CONNECT or an active tunnel. Add policy regression coverage.
+- [ ] Obtain one current-HEAD Android compile + JVM test run and one Worker test/typecheck run. Latest attempted GitLab pipeline `3174844908` failed before runners started with `ci_quota_exceeded`; it is not a code/test result.
+- [ ] Integrate a genuine on-device GGUF/llama.cpp runtime or explicitly revise the offline-inference requirement. Current diagnostics correctly says this runtime is absent; a remote HTTP AI provider is not local inference.
+- [ ] Configure and deploy Cloudflare Worker/D1, apply migrations, set a strong `AUTH_SECRET` and TikTok secrets, and verify health/auth/sync/vault against the deployed service.
+- [ ] Register/approve X and TikTok developer apps, configure redirect URIs/scopes, and verify real OAuth and publication with disposable/test content.
+- [ ] Perform two-device workflow sync and encrypted-vault restore/conflict/recovery verification.
+- [ ] After code and external setup gates are closed, run one consolidated verification pass; do not phone-test, merge or release before approval.
