@@ -38,19 +38,25 @@ class HttpEngineTest {
     @Test fun crossOriginRedirectsCannotPreserveRequestBodies() {
         val origin = java.net.URI("https://api.example.com/start")
         assertTrue(shouldBlockCrossOriginBodyRedirect(
-            origin, java.net.URI("https://other.example/target"), 307, true
+            origin, java.net.URI("https://other.example/target"), 307, "POST", true
         ))
         assertTrue(shouldBlockCrossOriginBodyRedirect(
-            origin, java.net.URI("http://api.example.com/target"), 308, true
+            origin, java.net.URI("http://api.example.com/target"), 308, "POST", true
         ))
         assertFalse(shouldBlockCrossOriginBodyRedirect(
-            origin, java.net.URI("https://api.example.com/target"), 307, true
+            origin, java.net.URI("https://api.example.com/target"), 307, "POST", true
         ))
         assertFalse(shouldBlockCrossOriginBodyRedirect(
-            origin, java.net.URI("https://other.example/target"), 302, true
+            origin, java.net.URI("https://other.example/target"), 302, "POST", true
+        ))
+        assertTrue(shouldBlockCrossOriginBodyRedirect(
+            origin, java.net.URI("https://other.example/target"), 302, "PUT", true
         ))
         assertFalse(shouldBlockCrossOriginBodyRedirect(
-            origin, java.net.URI("https://other.example/target"), 307, false
+            origin, java.net.URI("https://other.example/target"), 303, "PUT", true
+        ))
+        assertFalse(shouldBlockCrossOriginBodyRedirect(
+            origin, java.net.URI("https://other.example/target"), 307, "POST", false
         ))
     }
 
