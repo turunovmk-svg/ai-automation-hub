@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -111,6 +112,8 @@ fun commonIndexBlock(
     scripts: List<ScriptDefinition>,
     onScriptClick: (ScriptDefinition) -> Unit
 ) {
+    val colors = hubColors()
+    val typography = hubTypography()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -121,8 +124,64 @@ fun commonIndexBlock(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom
         ) {
-            Text(text = title, color = Color.White)
-            Text(text = linkLabel, color = Color.LightGray)
+            Text(text = title, style = typography.titleMedium, color = colors.onSurface)
+            if (linkLabel.isNotBlank()) {
+                Text(text = linkLabel, style = typography.monoSmall, color = colors.plot)
+            }
+        }
+
+        if (scripts.isEmpty()) {
+            Text(
+                text = "Пока нет элементов",
+                style = typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(top = 12.dp, bottom = 10.dp)
+            )
+        } else {
+            scripts.forEach { script ->
+                val (statusLabel, statusColor) = when (script.status) {
+                    ScriptStatus.RUNNING -> "ВЫПОЛНЯЕТСЯ" to colors.plot
+                    ScriptStatus.COMPLETED -> "ГОТОВО" to colors.plot
+                    ScriptStatus.FAILED -> "ОШИБКА" to colors.error
+                    ScriptStatus.WAITING_CONFIRMATION -> "ЖДЁТ ПОДТВЕРЖДЕНИЯ" to colors.plot
+                    ScriptStatus.CANCELLED -> "ОТМЕНЕНО" to colors.onSurfaceVariant
+                    ScriptStatus.QUEUED -> "ОЖИДАЕТ" to colors.onSurfaceVariant
+                }
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onScriptClick(script) }
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = script.name,
+                                style = typography.bodyLarge,
+                                color = colors.onSurface
+                            )
+                            Text(
+                                text = "${script.steps.size} шаг(ов) · ${statusLabel}",
+                                style = typography.monoSmall,
+                                color = statusColor,
+                                modifier = Modifier.padding(top = 3.dp)
+                            )
+                        }
+                        androidx.compose.material3.Icon(
+                            imageVector = commonIcons.routeCheck,
+                            contentDescription = statusLabel,
+                            tint = statusColor
+                        )
+                    }
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(colors.outlineVariant)
+                    )
+                }
+            }
         }
     }
 }
