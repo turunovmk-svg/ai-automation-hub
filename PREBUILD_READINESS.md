@@ -83,3 +83,8 @@ Snapshot commit: `ef656ae810d3beeca8f71cfc48eed646342b8b46`
 - The GitLab connector rejected `create_pipeline` with `Insufficient permissions to set pipeline variables`, so the documented `RUN_VERIFICATION=true` trigger was not usable through this connected session.
 - `.gitlab-ci.yml` now permits an explicitly marked `[verify]` commit to run the existing Android unit-test/debug-APK and Worker-test jobs without granting variable-setting permissions. The release job remains manual on branches; no release is triggered by this rule.
 - A marked commit should be used only after the current source pass is ready for verification. This rule change itself is not a passing build result.
+
+
+## Verification pass requested (2026-12-09)
+- The source changes are now ready for a first integrated verification pass: Android JVM unit tests plus debug APK assembly and Cloudflare Worker tests. This is a verification build only; release packaging and phone installation remain excluded.
+- CI is intentionally triggered by a commit containing `[verify]` because the connected GitLab API rejected pipeline variable injection. Do not treat the trigger as proof until job results are visible.
