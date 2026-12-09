@@ -379,3 +379,8 @@
 ## Vault codec syntax correction
 - [x] Use a block-bodied validator with exception containment and correct Kotlin character escapes.
 - [ ] Run JVM tests/build.
+
+
+## Vault aggregate-size test correction
+- [x] Exercise aggregate secret size across multiple individually valid values.
+- [ ] Run tests.

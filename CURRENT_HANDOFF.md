@@ -349,3 +349,7 @@
 
 ## Vault codec syntax correction — 2026-12-09
 - Corrected Kotlin expression-body/return structure in bundle validation and fixed escaped control-character literals in the regression test. The validator now returns false on malformed deserialized bundle state rather than allowing a null-related exception to escape.
+
+
+## Vault aggregate-size test correction — 2026-12-09
+- Adjusted the size regression to use multiple individually valid secrets whose aggregate exceeds the cap, so it actually exercises aggregate-size enforcement rather than only the per-secret limit.
