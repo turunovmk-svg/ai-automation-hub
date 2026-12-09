@@ -20,8 +20,14 @@ const TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 /** Fail closed when JWT signing is misconfigured; never issue predictable tokens. */
 function authConfigurationIsValid(env: Env): boolean {
-  return typeof env.AUTH_SECRET === "string" &&
-    new TextEncoder().encode(env.AUTH_SECRET).byteLength >= 32;
+  if (typeof env.AUTH_SECRET !== "string") return false;
+  const secret = env.AUTH_SECRET;
+  if (encoder.encode(secret).byteLength < 32 || secret !== secret.trim()) return false;
+  // Length alone accepts obvious low-entropy placeholders such as 32 repeated
+  // characters. This is a sanity check, not a substitute for generating a random secret.
+  if (new Set(Array.from(secret)).size < 8) return false;
+  if (/^(?:change.?me|replace.?me|your.?secret|example|password|secret)[s_-]*$/i.test(secret)) return false;
+  return true;
 }
 
 function json(data: unknown, status = 200): Response {
