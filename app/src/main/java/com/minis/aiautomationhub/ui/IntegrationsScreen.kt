@@ -164,8 +164,16 @@ fun IntegrationsScreen(
                 shape = HubShape.none
             ) { Text("СОХРАНИТЬ BACKEND URL") }
             backendMessage?.let {
-                Text(it, style = typography.monoSmall, color = if (it.startsWith("HTTPS")) colors.plot else colors.error,
-                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp))
+                Text(
+                    it,
+                    style = typography.monoSmall,
+                    color = when {
+                        it.startsWith("Ошибка") -> colors.error
+                        it.startsWith("Backend доступен") -> colors.plot
+                        else -> colors.onSurfaceVariant
+                    },
+                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp)
+                )
             }
 
             // --- Сервисы (реальные статусы) ---
