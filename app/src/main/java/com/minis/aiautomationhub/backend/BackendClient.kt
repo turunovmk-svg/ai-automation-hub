@@ -89,6 +89,13 @@ class BackendClient private constructor(private val context: Context) {
             "codeVerifier" to codeVerifier
         )))
 
+    /** Exchange a native OpenSDK authorization code using the encrypted server-side PKCE verifier. */
+    fun exchangeTikTokOAuth(code: String, state: String): BackendResponse =
+        request("POST", "/oauth/tiktok/exchange", body = gson.toJson(mapOf(
+            "code" to code,
+            "state" to state
+        )))
+
     /** Claim a short-lived, one-time TikTok token response after callback state verification. */
     fun claimTikTokOAuth(claimCode: String, state: String): BackendResponse =
         request("POST", "/oauth/tiktok/claim", body = gson.toJson(mapOf(

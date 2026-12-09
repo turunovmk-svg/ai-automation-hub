@@ -1,23 +1,33 @@
 package com.minis.aiautomationhub.integration
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import com.google.gson.JsonParser
 import com.minis.aiautomationhub.backend.BackendClient
 import com.minis.aiautomationhub.backend.SecurePreferences
 import com.minis.aiautomationhub.script.AppSecrets
+import com.tiktok.open.sdk.auth.AuthApi
+import com.tiktok.open.sdk.auth.AuthRequest
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 
+data class TikTokAuthorizationConfig(
+    val clientKey: String,
+    val redirectUri: String,
+    val codeVerifier: String,
+    val state: String,
+)
+
 /**
- * TikTok's client secret stays in Cloudflare Worker secrets. The Worker handles
- * the HTTPS provider callback and redirects only a short-lived, one-time claim
- * code back to the app; access/refresh tokens are delivered over authenticated HTTPS.
+ * Uses TikTok's official Android OpenSDK for the app-to-app authorization path.
+ * The Worker retains the client secret and exchanges one-time authorization codes.
  */
 object TikTokOAuthManager {
-    fun prepareAuthorization(context: Context): String {
+    fun prepareAuthorization(context: Context): TikTokAuthorizationConfig {
         val backend = BackendClient.getInstance(context)
         require(backend.isConfigured() && backend.isAuthenticated()) {
             "Для входа TikTok сначала настройте HTTPS backend и войдите в аккаунт Hub."
@@ -36,18 +46,63 @@ object TikTokOAuthManager {
                 else "Не удалось начать OAuth TikTok. Проверьте вход и настройки backend."
             )
         }
-        val authUrl = runCatching {
-            JsonParser.parseString(response.body).asJsonObject.get("authUrl").asString
-        }.getOrNull()
-        val uri = authUrl?.let { runCatching { Uri.parse(it) }.getOrNull() }
-        if (uri == null || uri.scheme != "https" || uri.host != "www.tiktok.com" ||
-            uri.path != "/v2/auth/authorize/" || uri.userInfo != null || (uri.port != -1 && uri.port != 443) || uri.fragment != null) {
+        val payload = runCatching { JsonParser.parseString(response.body).asJsonObject }.getOrNull()
+            ?: run {
+                clearPending(secure)
+                throw IllegalStateException("Backend вернул некорректную конфигурацию TikTok.")
+            }
+        val clientKey = payload.get("clientKey")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+        val redirectUri = payload.get("redirectUri")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+        val uri = runCatching { Uri.parse(redirectUri) }.getOrNull()
+        if (clientKey.length !in 6..200 || uri == null || uri.scheme != "https" ||
+            uri.host.isNullOrBlank() || uri.path != "/oauth/tiktok/callback" ||
+            uri.userInfo != null || (uri.port != -1 && uri.port != 443) || uri.fragment != null) {
             clearPending(secure)
-            throw IllegalStateException("Backend вернул недопустимый URL авторизации TikTok.")
+            throw IllegalStateException("Backend вернул недопустимые настройки TikTok OAuth.")
         }
-        return authUrl
+        check(secure.putStringSync("tiktok_oauth_redirect_uri", redirectUri))
+        return TikTokAuthorizationConfig(clientKey, redirectUri, verifier, state)
     }
 
+    /** Start the official OpenSDK flow on an Activity, on the main thread. */
+    fun authorize(activity: Activity, config: TikTokAuthorizationConfig): Boolean {
+        val request = AuthRequest(
+            clientKey = config.clientKey,
+            scope = "user.info.basic,video.publish",
+            redirectUri = config.redirectUri,
+            codeVerifier = config.codeVerifier,
+            state = config.state,
+        )
+        return AuthApi(activity).authorize(request, AuthApi.AuthMethod.TikTokApp)
+    }
+
+    /** Handles TikTok OpenSDK's native Activity result. Returns null if it is not an auth result. */
+    fun completeSdkResult(activity: Activity, intent: Intent?): String? {
+        val secure = SecurePreferences.getInstance(activity)
+        val redirectUri = secure.getString("tiktok_oauth_redirect_uri", null) ?: return null
+        val authResponse = runCatching {
+            AuthApi(activity).getAuthResponseFromIntent(intent, redirectUri)
+        }.getOrNull() ?: return null
+        val expectedState = secure.getString("tiktok_oauth_state", null).orEmpty()
+        val returnedState = authResponse.state.orEmpty()
+        if (!stateMatches(expectedState, returnedState)) {
+            return "Проверка state TikTok не пройдена. Запустите вход заново."
+        }
+        if (authResponse.authCode.isBlank()) {
+            clearPending(secure)
+            return "TikTok не вернул код авторизации. Проверьте разрешения приложения."
+        }
+        val response = BackendClient.getInstance(activity).exchangeTikTokOAuth(authResponse.authCode, returnedState)
+        if (!response.success || response.body.isNullOrBlank()) {
+            clearPending(secure)
+            return "Не удалось обменять код TikTok. Проверьте backend и разрешения приложения."
+        }
+        val payload = runCatching { JsonParser.parseString(response.body).asJsonObject }.getOrNull()
+            ?: return "Backend вернул некорректный ответ TikTok."
+        return storeTokens(secure, payload)
+    }
+
+    /** Handles the Worker's short-lived claim redirect used when the SDK falls back to Chrome Custom Tabs. */
     fun completeCallback(context: Context, callback: Uri): String {
         if (callback.scheme != "aiautomationhub" || callback.host != "oauth" || callback.path != "/tiktok") {
             return "Callback авторизации TikTok отклонён."
@@ -77,20 +132,7 @@ object TikTokOAuthManager {
         }
         val payload = runCatching { JsonParser.parseString(response.body).asJsonObject }.getOrNull()
             ?: return "Backend вернул некорректный ответ TikTok."
-        val accessToken = payload.get("access_token")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
-        val refreshToken = payload.get("refresh_token")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
-        if (accessToken.isBlank() || refreshToken.isBlank()) {
-            return "В ответе TikTok отсутствуют обязательные токены."
-        }
-        AppSecrets.put("TIKTOK_ACCESS_TOKEN", accessToken)
-        AppSecrets.put("TIKTOK_REFRESH_TOKEN", refreshToken)
-        payload.get("open_id")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }?.let {
-            secure.putStringSync("tiktok_open_id", it)
-        }
-        storeExpiry(secure, "tiktok_token_expires_at", payload.get("expires_in")?.asLong ?: 0L)
-        storeExpiry(secure, "tiktok_refresh_expires_at", payload.get("refresh_expires_in")?.asLong ?: 0L)
-        clearPending(secure)
-        return "Вход TikTok завершён. Токены сохранены в защищённом хранилище."
+        return storeTokens(secure, payload)
     }
 
     fun refreshIfNeeded(context: Context): Boolean {
@@ -106,11 +148,34 @@ object TikTokOAuthManager {
         val rotatedRefreshToken = payload.get("refresh_token")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
         if (accessToken.isBlank() || rotatedRefreshToken.isBlank()) return false
         AppSecrets.put("TIKTOK_ACCESS_TOKEN", accessToken)
-        // TikTok rotates refresh tokens; always replace the old token.
         AppSecrets.put("TIKTOK_REFRESH_TOKEN", rotatedRefreshToken)
         storeExpiry(secure, "tiktok_token_expires_at", payload.get("expires_in")?.asLong ?: 0L)
         storeExpiry(secure, "tiktok_refresh_expires_at", payload.get("refresh_expires_in")?.asLong ?: 0L)
         return true
+    }
+
+    fun clearPending(context: Context) {
+        clearPending(SecurePreferences.getInstance(context))
+    }
+
+    private fun storeTokens(secure: SecurePreferences, payload: com.google.gson.JsonObject): String {
+        val accessToken = payload.get("access_token")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+        val refreshToken = payload.get("refresh_token")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+        if (accessToken.isBlank() || refreshToken.isBlank()) {
+            return "В ответе TikTok отсутствуют обязательные токены."
+        }
+        AppSecrets.put("TIKTOK_ACCESS_TOKEN", accessToken)
+        AppSecrets.put("TIKTOK_REFRESH_TOKEN", refreshToken)
+        payload.get("open_id")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }?.let {
+            secure.putStringSync("tiktok_open_id", it)
+        }
+        payload.get("scope")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }?.let {
+            secure.putStringSync("tiktok_granted_scopes", it)
+        }
+        storeExpiry(secure, "tiktok_token_expires_at", payload.get("expires_in")?.asLong ?: 0L)
+        storeExpiry(secure, "tiktok_refresh_expires_at", payload.get("refresh_expires_in")?.asLong ?: 0L)
+        clearPending(secure)
+        return "Вход TikTok завершён. Токены сохранены в защищённом хранилище."
     }
 
     private fun storeExpiry(secure: SecurePreferences, key: String, seconds: Long) {
@@ -120,6 +185,7 @@ object TikTokOAuthManager {
     private fun clearPending(secure: SecurePreferences) {
         secure.removeSync("tiktok_oauth_state")
         secure.removeSync("tiktok_oauth_verifier")
+        secure.removeSync("tiktok_oauth_redirect_uri")
     }
 
     private fun stateMatches(expected: String, returned: String): Boolean =
@@ -134,5 +200,9 @@ object TikTokOAuthManager {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(value)
     }
 
-    private fun randomVerifier(): String = randomUrlSafe(48)
+    private fun randomVerifier(): String {
+        val chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+        val random = SecureRandom()
+        return (1..64).map { chars[random.nextInt(chars.length)] }.joinToString("")
+    }
 }
