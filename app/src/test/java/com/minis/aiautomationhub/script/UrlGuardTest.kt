@@ -30,6 +30,12 @@ class UrlGuardTest {
         assertFalse(UrlGuard.checkSyntax("https://example.com/" + "x".repeat(UrlGuard.MAX_URL_LENGTH)).valid)
     }
 
+    @Test fun blocksIpv6MappedAndCompatibleLiteralHostsAtSyntaxStage() {
+        assertFalse(UrlGuard.checkSyntax("https://[::0808:0808]/").valid)
+        assertFalse(UrlGuard.checkSyntax("https://[::ffff:8.8.8.8]/").valid)
+        assertFalse(UrlGuard.checkSyntax("https://[::1]/").valid)
+    }
+
     @Test fun blocksLocalAndInternalHostnames() {
         listOf(
             "http://localhost/",

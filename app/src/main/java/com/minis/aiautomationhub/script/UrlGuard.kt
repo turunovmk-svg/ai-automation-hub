@@ -72,6 +72,12 @@ object UrlGuard {
             return UrlCheck(false, "URL must contain a host")
         }
         val lowerHost = host.lowercase()
+        val unbracketedHost = lowerHost.removePrefix("[").removeSuffix("]")
+        // IPv6 literals beginning with :: are unspecified, loopback, mapped, or
+        // deprecated IPv4-compatible forms; do not accept them as network targets.
+        if (unbracketedHost.startsWith("::")) {
+            return UrlCheck(false, "IPv4-compatible or mapped IPv6 destinations are blocked")
+        }
         if (lowerHost in BLOCKED_HOSTNAMES) {
             return UrlCheck(false, "Access to local host '$host' is blocked")
         }
