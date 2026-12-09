@@ -218,9 +218,13 @@ const healthyEnv = (tableNames, authSecret = "Q8!mZ4#rV2@pL9$xT6^wN3&bK7*eH5?s")
         bind(...args) {
           return {
             async all() {
+              if (/SELECT aad_version FROM user_vaults LIMIT 0/.test(sql)) {
+                if (tableNames.includes("user_vaults_aad_version_missing")) throw new Error("missing aad_version column");
+                return { success: true, results: [] };
+              }
               assert.match(sql, /sqlite_master/);
               assert.equal(args.length, 8);
-              return { results: tableNames.map((name) => ({ name })) };
+              return { results: tableNames.filter((name) => !name.startsWith("user_vaults_")).map((name) => ({ name })) };
             },
           };
         },
@@ -250,6 +254,12 @@ test("health endpoint only reports ready after all migrations and auth configura
     healthyEnv(tables.filter((name) => name !== "tiktok_user_tokens")),
   );
   assert.equal(missingTikTokBindingMigration.status, 503);
+
+  const missingVaultAadColumn = await worker.fetch(
+    new Request("https://worker.example/health"),
+    healthyEnv([...tables, "user_vaults_aad_version_missing"]),
+  );
+  assert.equal(missingVaultAadColumn.status, 503);
 
   const badSecret = await worker.fetch(
     new Request("https://worker.example/health"),

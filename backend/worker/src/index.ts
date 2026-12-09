@@ -994,7 +994,11 @@ async function databaseSchemaIsReady(env: Env): Promise<boolean> {
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?, ?, ?, ?, ?, ?, ?)",
     ).bind(...REQUIRED_TABLES).all<{ name: string }>();
     const names = new Set((result.results || []).map((row) => row.name));
-    return REQUIRED_TABLES.every((name) => names.has(name));
+    if (!REQUIRED_TABLES.every((name) => names.has(name))) return false;
+    // A table can exist while an incremental migration is missing. Validate the
+    // vault marker column specifically because restore correctness depends on it.
+    const vaultColumn = await env.DB.prepare("SELECT aad_version FROM user_vaults LIMIT 0").all();
+    return vaultColumn.success !== false;
   } catch {
     return false;
   }
