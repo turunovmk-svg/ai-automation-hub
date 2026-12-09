@@ -13,6 +13,22 @@ private val sensitiveNames = setOf(
     "set_cookie", "session", "credential", "signature"
 )
 
+private fun hasLiteralSensitiveUrlPath(rawUrl: String): Boolean {
+    val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return false
+    val path = uri.rawPath.orEmpty()
+    if (Regex("""(?i)/bot[0-9]{6,}:[A-Za-z0-9_-]{20,}""").containsMatchIn(path)) return true
+    val segments = uri.path.orEmpty().split('/').filter { it.isNotBlank() }
+    val pathCredentialNames = setOf("access_token", "refresh_token", "api_key", "secret", "password")
+    for (index in 0 until (segments.size - 1).coerceAtLeast(0)) {
+        val name = segments[index].trim().lowercase().replace('-', '_')
+        val value = segments[index + 1]
+        if (name in pathCredentialNames && value.isNotBlank() &&
+            !value.matches(Regex("""(?i)\{\{\s*secret:[A-Za-z0-9_.-]+}}"""))
+        ) return true
+    }
+    return false
+}
+
 private fun isSensitiveCredentialName(raw: String): Boolean {
     val normalized = raw.trim().lowercase().replace('-', '_').replace(' ', '_')
     return normalized in sensitiveNames ||
@@ -56,6 +72,7 @@ internal fun requiresHttpsForSensitiveHttpRequest(
     val scheme = runCatching { URI(resolvedUrl).scheme?.lowercase() }.getOrNull()
     if (scheme != "http") return false
     if (containsSecretDerivedSubstitution) return true
+    if (hasLiteralSensitiveUrlPath(resolvedUrl)) return true
     if (headers.any { (name, value) -> value.isNotBlank() && isSensitiveCredentialName(name) }) return true
     if (query.any { (name, value) -> value.isNotBlank() && isSensitiveCredentialName(name) }) return true
     val parsedUrl = runCatching { URI(resolvedUrl) }.getOrNull()
