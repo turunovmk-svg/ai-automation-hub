@@ -171,6 +171,10 @@ fun BrowserScreen() {
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                     // Publish the target origin before page scripts can trigger workflow actions.
                     currentUrl = url
+                    pageText = ""
+                    aiSuggestionMessage = null
+                    selector = ""
+                    fillValue = ""
                     // Clear the previous navigation's message before attempting the new
                     // document. Do not clear it in onPageFinished: WebView may finish an
                     // interstitial/error page after onReceivedSslError has cancelled TLS.
