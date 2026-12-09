@@ -297,3 +297,8 @@
 - Browser Manager workflow requests now use the same explicit confirmation dialog for FILL, CLICK and SUBMIT operations; READ_TEXT remains read-only and does not require confirmation.
 - Confirmation identifies the current site origin and bounded selector, but deliberately omits the value being typed and page-derived instructions. If another confirmation is already pending, the mutating request fails closed.
 - Added pure JVM coverage for the confirmation policy/prompt. Source-only; no tests/build executed because CI quota remains exhausted. WebView DNS socket pinning and comprehensive prompt-injection defense remain unresolved.
+
+
+## Browser confirmation test/source review correction — 2026-12-09
+- Removed a duplicate JUnit import in the new BrowserAutomation test and corrected the confirmation prompt string so it renders line breaks instead of literal `\n` characters.
+- Still source-only; no compiler/test execution.
