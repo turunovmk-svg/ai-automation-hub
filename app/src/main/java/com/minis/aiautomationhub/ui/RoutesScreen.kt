@@ -25,6 +25,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -88,6 +90,7 @@ fun RoutesScreen(
     }
 
     var validationMessage by remember { mutableStateOf<String?>(null) }
+    var showMoreStepTypes by remember { mutableStateOf(false) }
 
     fun persist(updated: ScriptDefinition): Boolean {
         val currentVersion = editing?.version ?: 0
@@ -161,6 +164,15 @@ fun RoutesScreen(
             )
             "log" -> ScriptStep.Log("Сообщение в журнал")
             "variable" -> ScriptStep.SetVariable("myVar", ScriptValue.Str("0"))
+            "loop" -> ScriptStep.Loop(count = 3, body = listOf(ScriptStep.Log("Итерация {{__loop_index}}")))
+            "foreach" -> ScriptStep.Foreach(collectionVariable = "items", itemVariable = "item", body = listOf(ScriptStep.Log("{{item}}")))
+            "confirmation" -> ScriptStep.UserConfirmation(
+                prompt = "Продолжить выполнение?",
+                onConfirm = listOf(ScriptStep.Log("Пользователь подтвердил")),
+                onCancel = listOf(ScriptStep.Log("Пользователь отменил"))
+            )
+            "launchApp" -> ScriptStep.LaunchApp("com.example.app")
+            "openUrl" -> ScriptStep.OpenUrl("https://example.com")
             else -> return
         }
         persist(current.copy(steps = current.steps + newStep, version = current.version + 1))
@@ -412,6 +424,7 @@ fun RoutesScreen(
                     AddStepButton("HTTP") { addStepOfType("http") }
                     AddStepButton("БРАУЗЕР") { addStepOfType("browser") }
                     AddStepButton("УСЛОВИЕ") { addStepOfType("condition") }
+                    AddStepButton("ЕЩЁ ШАГИ +") { showMoreStepTypes = true }
                 }
 
                 // AI-генерация
@@ -561,6 +574,32 @@ fun RoutesScreen(
                     Text("СОХРАНИТЬ МАРШРУТ", style = typography.monoMedium, color = colors.plotInverse)
                 }
             }
+        }
+
+        if (showMoreStepTypes) {
+            AlertDialog(
+                onDismissRequest = { showMoreStepTypes = false },
+                title = { Text("ДОПОЛНИТЕЛЬНЫЕ ШАГИ", style = typography.titleLarge, color = colors.onSurface) },
+                text = {
+                    Column {
+                        listOf(
+                            "variable" to "Переменная",
+                            "log" to "Запись в журнал",
+                            "loop" to "Цикл",
+                            "foreach" to "Перебор коллекции",
+                            "confirmation" to "Подтверждение пользователя",
+                            "launchApp" to "Запуск приложения",
+                            "openUrl" to "Открыть URL"
+                        ).forEach { (type, label) ->
+                            TextButton(
+                                onClick = { addStepOfType(type); showMoreStepTypes = false },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(label, color = colors.plot) }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showMoreStepTypes = false }) { Text("Закрыть") } }
+            )
         }
 
         // Редактор свойств выбранного шага (TASK A)

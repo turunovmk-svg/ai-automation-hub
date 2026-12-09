@@ -173,3 +173,9 @@
 - [x] Replace branch/body count-only display with add/edit/delete nested-step editor for Condition, UserConfirmation, Loop and Foreach.
 - [ ] Verify recursive Compose dialog behavior and all supported nested types with unit/UI tests and compile.
 - Source-only; not yet compiled.
+
+
+## Step catalog expansion — 2026-12-09
+- [x] Expose previously hidden top-level step types via a secondary picker.
+- [ ] Compile and test every step type, validation, save/reopen and execution path.
+- Source-only; not yet verified.

@@ -356,3 +356,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Condition TRUE/FALSE branches, user-confirmation accept/cancel branches, fixed-loop bodies, and foreach bodies can now add, edit, and delete nested steps using the same step-property dialog. The prior UI exposed only branch/body counts, which was insufficient for a real workflow builder.
 - Supported nested additions in this editor: delay, notification, HTTP request, and log; once added, each opens the validated property editor.
 - Source-only implementation. Compose recursion and API compatibility still require the consolidated compile/test pass; no phone testing.
+
+
+## Step catalog expansion — 2026-12-09
+- Added a secondary step picker so top-level workflows can create variables, log steps, loops, foreach, user confirmations, app launch, and open-URL actions in addition to delay/notification/HTTP/browser/condition.
+- Each newly created step still opens the property editor immediately. Nested branch/body editor supports delay, notification, HTTP, and log additions.
+- Source-only; compile/test and UX sizing remain to be verified.
