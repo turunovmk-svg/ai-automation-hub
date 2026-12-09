@@ -24,3 +24,9 @@
 - Latest changes: a3a95f2e aligns Android single-script payload with Worker API and removes wildcard CORS; 42505b35 adds D1-backed account rate limiting by hashed source IP; 6f020f49 opens step properties immediately after adding a workflow block.
 - CI intentionally not run. Latest known runner quota failure remains pipeline #383 (ci_quota_exceeded before runner start). Do not claim compile/test success for changes since the last green pipeline.
 - Remaining: validate all Kotlin source with one final build/test pass; Worker typecheck/tests/deploy; encrypted settings/secrets sync; full X/TikTok OAuth/publishing; final UI/Browser Manager audit. No phone testing, merge, or release until readiness/approval.
+
+
+## Verified latest source checkpoint
+- GitLab reports branch HEAD `13d9826c5e9a09dfb40981d3bf73f60df5d7da08` as of 2026-12-09 09:15 UTC.
+- Follow-up editor fixes after the prior checkpoint: create-from-empty now refreshes editor state; graph-node taps open the properties dialog; script selector refreshes after save; all persisted workflow edits advance the version so backend sync can detect layout-only changes.
+- No CI, merge, release, or phone testing was triggered. Build/tests remain unverified due the last known CI quota failure.
