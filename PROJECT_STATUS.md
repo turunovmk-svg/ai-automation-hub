@@ -769,3 +769,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Atomic local deletion apply
 - Remote deletion tombstones are prevalidated and applied with one SharedPreferences commit. This narrows the partial-deletion failure window and rejects a batch if any targeted workflow advanced locally after preflight. Current-head verification remains pending.
+
+
+## Atomic remote deletion batch
+- Client remote deletions now use one SharedPreferences commit after batch validation. This narrows partial local mutation risk and serializes against script saves/deletes; current-head Gradle verification remains pending.

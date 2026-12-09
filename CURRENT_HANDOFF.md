@@ -880,3 +880,8 @@
 ## Atomic local remote-deletion batch — 2026-12-09
 - ScriptRepository now validates a complete remote-deletion batch under its monitor and commits all applicable removals through one SharedPreferences.Editor.commit(). A newer local workflow or a failed persistence commit aborts the batch instead of leaving earlier deletions applied.
 - BackendClient now uses this batch operation after its existing full-response preflight. Source-only; no Android compile or JVM tests have run.
+
+
+## Atomic client deletion batch — 2026-12-09
+- BackendClient now applies validated remote deletion records through ScriptRepository.applyRemoteDeletionsAtomically. The repository validates the batch under its monitor and commits removals through a single SharedPreferences editor commit, preventing a persistence failure from applying only an initial subset.
+- A duplicate annotation discovered immediately after the change was removed in commit 33ed0048. This is still source-only and uncompiled.
