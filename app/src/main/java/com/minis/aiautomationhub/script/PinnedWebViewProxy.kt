@@ -71,8 +71,11 @@ class PinnedWebViewProxy : Closeable {
 
     private val observedTunnelHosts = ConcurrentHashMap.newKeySet<String>()
 
-    fun hasObservedTunnelFor(host: String?): Boolean =
-        !host.isNullOrBlank() && observedTunnelHosts.contains(host.trim().lowercase().trimEnd('.'))
+    fun hasObservedTunnelFor(host: String?): Boolean {
+        if (host.isNullOrBlank()) return false
+        val normalized = host.trim().removePrefix("[").removeSuffix("]").lowercase().trimEnd('.')
+        return observedTunnelHosts.contains(normalized)
+    }
 
     suspend fun install() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
