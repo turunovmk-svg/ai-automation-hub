@@ -242,3 +242,9 @@
 - [x] Guard editor version advancement and local conflict resolution at Int.MAX_VALUE.
 - [x] Add a pure helper regression test.
 - [ ] Run tests/build.
+
+
+## Imported workflow credential gate
+- [x] Apply URL policy and obvious credential checks in recursive validation, not only in the editor.
+- [x] Add unsafe-literal vs safe-placeholder regression cases.
+- [ ] Run test suite/build; regex and URI behavior remain unverified at runtime.

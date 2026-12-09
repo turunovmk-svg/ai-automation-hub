@@ -417,3 +417,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Workflow version overflow guard — 2026-12-09
 - Prevented integer overflow when advancing workflow versions during editor saves and local/server conflict resolution. At the maximum Int version, the app refuses to pretend it advanced and asks the user to export/create a copy instead.
 - Added a JVM regression test for ordinary version advancement and the max-version boundary. Not run.
+
+
+## Imported-workflow credential gate — 2026-12-09
+- Recursive validation now uses `UrlGuard` syntax policy for HTTP/Open URL steps and rejects obvious literal credentials in HTTP headers, sensitive query fields and request bodies. Exact secret/variable placeholders remain allowed. This closes the editor-bypass gap for imported and scheduled workflows when `ScriptRunner` validates before execution.
+- Added regression tests for unsafe and placeholder-based HTTP credentials. These tests are source-only and unrun.

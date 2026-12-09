@@ -239,4 +239,44 @@ class ScriptGraphValidatorTest {
         assertTrue(issues.any { it.stepId == "bad-var" && it.severity == Severity.ERROR })
     }
 
+    @Test
+    fun `rejects inline credentials in imported HTTP headers query and body`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "inline credentials",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "POST",
+                    url = "https://example.com/api",
+                    headers = mapOf("Authorization" to "Bearer hardcoded"),
+                    query = mapOf("access_token" to "hardcoded"),
+                    body = """{"password":"hardcoded"}""",
+                    id = "unsafe-http"
+                )
+            )
+        )
+        val errors = ScriptGraphValidator.validate(script).filter { it.severity == Severity.ERROR }
+        assertTrue(errors.any { it.stepId == "unsafe-http" && it.message.contains("учётные данные") })
+    }
+
+    @Test
+    fun `allows HTTP credential placeholders in header query and body`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "placeholder credentials",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "POST",
+                    url = "https://example.com/api",
+                    headers = mapOf("Authorization" to "Bearer {{secret:API_TOKEN}}"),
+                    query = mapOf("access_token" to "{{secret:API_TOKEN}}"),
+                    body = """{"password":"{{secret:LOGIN_PASSWORD}}"}""",
+                    id = "safe-http"
+                )
+            )
+        )
+        val errors = ScriptGraphValidator.validate(script).filter { it.severity == Severity.ERROR }
+        assertTrue(errors.none { it.stepId == "safe-http" })
+    }
+
 }

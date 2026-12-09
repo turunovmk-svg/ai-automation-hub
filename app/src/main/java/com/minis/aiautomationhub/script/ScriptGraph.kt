@@ -175,21 +175,31 @@ object ScriptGraphValidator {
                     }
                 }
                 is ScriptStep.HttpRequest -> {
-                    val parsed = runCatching {
-                        java.net.URI(step.url.replace(Regex("""\{\{[^}]+}}"""), "placeholder"))
-                    }.getOrNull()
-                    if (step.url.isBlank() || parsed == null ||
+                    val normalizedUrl = step.url.replace(Regex("""\{\{[^}]+}}"""), "placeholder")
+                    val parsed = runCatching { java.net.URI(normalizedUrl) }.getOrNull()
+                    val syntaxCheck = UrlGuard.checkSyntax(normalizedUrl)
+                    if (step.url.isBlank() || parsed == null || !syntaxCheck.valid ||
                         (parsed.scheme?.lowercase() != "http" && parsed.scheme?.lowercase() != "https") ||
                         parsed.host.isNullOrBlank() || parsed.userInfo != null
                     ) {
                         issues.add(ValidationIssue(Severity.ERROR, step.id, "HTTP-запрос: укажите корректный http(s) URL без учётных данных"))
                     }
+                    val inlineHeader = step.headers.any { (name, value) ->
+                        isSensitiveCredentialField(name) && !isCredentialPlaceholder(name, value)
+                    }
+                    val inlineQuery = step.query.any { (name, value) ->
+                        isSensitiveCredentialField(name) && value.isNotBlank() && !CREDENTIAL_PLACEHOLDER.matches(value.trim())
+                    }
+                    val inlineBody = hasLiteralCredentialInBody(step.body.orEmpty())
+                    if (inlineHeader || inlineQuery || inlineBody) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "HTTP-запрос: замените встроенные учётные данные на {{secret:NAME}} или {{var}}"))
+                    }
                 }
                 is ScriptStep.OpenUrl -> {
-                    val parsed = runCatching {
-                        java.net.URI(step.url.replace(Regex("""\{\{[^}]+}}"""), "placeholder"))
-                    }.getOrNull()
-                    if (parsed == null ||
+                    val normalizedUrl = step.url.replace(Regex("""\{\{[^}]+}}"""), "placeholder")
+                    val parsed = runCatching { java.net.URI(normalizedUrl) }.getOrNull()
+                    val syntaxCheck = UrlGuard.checkSyntax(normalizedUrl)
+                    if (parsed == null || !syntaxCheck.valid ||
                         (parsed.scheme?.lowercase() != "http" && parsed.scheme?.lowercase() != "https") ||
                         parsed.host.isNullOrBlank() || parsed.userInfo != null
                     ) {
@@ -253,6 +263,32 @@ object ScriptGraphValidator {
         }
         return issues
     }
+
+
+    private val CREDENTIAL_PLACEHOLDER = Regex("""\\{\\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
+    private val BEARER_CREDENTIAL_PLACEHOLDER = Regex("""(?i)Bearer\\s+\\{\\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
+    private val SENSITIVE_BODY_CREDENTIAL = Regex(
+        """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\\s*[:=]\\s*["']?(Bearer\\s+\\{\\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|\\{\\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|[^"'\\s,}&]+)"""
+    )
+
+    private fun isSensitiveCredentialField(name: String): Boolean {
+        val key = name.trim().lowercase()
+        return key in setOf("authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key", "api-key", "apikey") ||
+            key.contains("token") || key.contains("secret") || key.contains("password")
+    }
+
+    private fun isCredentialPlaceholder(name: String, value: String): Boolean {
+        val trimmed = value.trim()
+        return CREDENTIAL_PLACEHOLDER.matches(trimmed) ||
+            ((name.equals("authorization", true) || name.equals("proxy-authorization", true)) &&
+                BEARER_CREDENTIAL_PLACEHOLDER.matches(trimmed))
+    }
+
+    private fun hasLiteralCredentialInBody(body: String): Boolean =
+        SENSITIVE_BODY_CREDENTIAL.findAll(body).any { match ->
+            val value = match.groupValues[1].trim()
+            !(CREDENTIAL_PLACEHOLDER.matches(value) || BEARER_CREDENTIAL_PLACEHOLDER.matches(value))
+        }
 
     private val VARIABLE_NAME = Regex("""[A-Za-z_][A-Za-z0-9_]*""")
 
