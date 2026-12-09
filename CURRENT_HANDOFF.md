@@ -786,3 +786,9 @@
 - Commits: `f60ca11313d82da354711a2596677c585222f3ca`, `54569ae360936bb27647fafeed2626df5b207fe0`.
 - Checkpoint validation now verifies every recorded completed step ID belongs to the current workflow, recursively including Condition branches, Loop/Foreach bodies, and UserConfirmation branches. This prevents a malformed checkpoint from marking a real side-effect step as already completed and silently skipping it.
 - Added a regression assertion for an unknown completed step ID. Test remains unexecuted due CI quota/access limits.
+
+
+## Runner/engine checkpoint parity — 2026-12-09 13:02 UTC
+- Commit: `0011560914dfb2693ab9994a6274dcfae61af4f1`.
+- Mirrored recursive completed-step-ID validation in the runner's checkpoint loader, not only in the engine. This matters because approval is consumed before resume: an invalid checkpoint must be rejected before consuming the pending approval, so the user can still see and resolve the pending item instead of losing it on a failed resume.
+- Source-level reasoning only; test/build remain unverified due skipped CI pipelines.
