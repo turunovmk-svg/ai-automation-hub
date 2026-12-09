@@ -547,6 +547,23 @@ sealed class ScriptStep {
             val resolvedBody = body?.let { ctx.resolve(it) }
             val resolvedHeaders = headers.mapValues { ctx.resolve(it.value) }
             val resolvedQuery = query.mapValues { ctx.resolve(it.value) }
+            val templates = buildList {
+                add(url)
+                body?.let(::add)
+                headers.values.forEach(::add)
+                query.values.forEach(::add)
+            }
+            val secretDerivedSubstitution = templates.any { template ->
+                hasSecretDerivedSubstitution(template, ctx::isSecretDerived)
+            }
+            if (requiresHttpsForSensitiveHttpRequest(
+                    resolvedUrl, resolvedBody, resolvedHeaders, resolvedQuery, secretDerivedSubstitution
+                )
+            ) {
+                throw ScriptExecutionException(
+                    "Cleartext HTTP is blocked for credentials or secret-derived data. Use HTTPS."
+                )
+            }
 
             val spec = HttpRequestSpec(
                 method = method,

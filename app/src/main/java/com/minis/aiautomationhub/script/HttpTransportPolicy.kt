@@ -1,0 +1,58 @@
+package com.minis.aiautomationhub.script
+
+import java.net.URI
+
+private val secretTemplate = Regex("""\{\{\s*([^{}]+?)\s*}}""")
+private val sensitiveBodyField = Regex(
+    """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|session|credential)["']?\s*[:=]\s*["']?[^"'&\s,}]+"""
+)
+
+private val sensitiveNames = setOf(
+    "authorization", "proxy_authorization", "token", "access_token", "refresh_token",
+    "secret", "client_secret", "password", "api_key", "access_key", "cookie",
+    "set_cookie", "session", "credential", "signature"
+)
+
+private fun isSensitiveCredentialName(raw: String): Boolean {
+    val normalized = raw.trim().lowercase().replace('-', '_').replace(' ', '_')
+    return normalized in sensitiveNames ||
+        Regex("""(?:^|_)(?:token|secret|password|api_key|access_key|authorization|cookie|session|credential|signature)(?:$|_)""")
+            .containsMatchIn(normalized)
+}
+
+internal fun hasSecretDerivedSubstitution(
+    template: String,
+    isSecretDerived: (String) -> Boolean
+): Boolean = secretTemplate.findAll(template).any { match ->
+    val expression = match.groupValues[1].trim()
+    expression.startsWith("secret:", ignoreCase = true) ||
+        (expression.isNotBlank() && isSecretDerived(expression))
+}
+
+/**
+ * Plain HTTP is permitted only for requests that do not carry credentials or
+ * secret-derived data. This is evaluated after substitutions, while template
+ * inspection preserves taint information that is no longer visible afterward.
+ */
+internal fun requiresHttpsForSensitiveHttpRequest(
+    resolvedUrl: String,
+    body: String?,
+    headers: Map<String, String>,
+    query: Map<String, String>,
+    containsSecretDerivedSubstitution: Boolean
+): Boolean {
+    val scheme = runCatching { URI(resolvedUrl).scheme?.lowercase() }.getOrNull()
+    if (scheme != "http") return false
+    if (containsSecretDerivedSubstitution) return true
+    if (headers.any { (name, value) -> value.isNotBlank() && isSensitiveCredentialName(name) }) return true
+    if (query.any { (name, value) -> value.isNotBlank() && isSensitiveCredentialName(name) }) return true
+    val rawQuery = runCatching { URI(resolvedUrl).rawQuery }.getOrNull().orEmpty()
+    if (rawQuery.split('&').any { part ->
+        val name = part.substringBefore('=')
+        val value = part.substringAfter('=', "")
+        value.isNotBlank() && isSensitiveCredentialName(
+            runCatching { java.net.URLDecoder.decode(name, "UTF-8") }.getOrDefault(name)
+        )
+    }) return true
+    return body?.let { sensitiveBodyField.containsMatchIn(it) } == true
+}
