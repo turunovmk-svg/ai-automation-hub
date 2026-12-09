@@ -30,3 +30,10 @@
 - GitLab reports branch HEAD `13d9826c5e9a09dfb40981d3bf73f60df5d7da08` as of 2026-12-09 09:15 UTC.
 - Follow-up editor fixes after the prior checkpoint: create-from-empty now refreshes editor state; graph-node taps open the properties dialog; script selector refreshes after save; all persisted workflow edits advance the version so backend sync can detect layout-only changes.
 - No CI, merge, release, or phone testing was triggered. Build/tests remain unverified due the last known CI quota failure.
+
+
+## Browser request-policy follow-up — 2026-12-09 09:16 UTC
+- Latest branch HEAD: `4761125c5dd67e560c1a42cb0e9313c85be10374`.
+- `BrowserScreen.kt` now checks intercepted HTTP(S) requests for subresources as well as main-frame requests; blocked/non-HTTP(S) targets receive a no-store 403 response. This closes the obvious policy bypass where a public page could issue embedded requests to private destinations, but does not provide socket-level DNS pinning.
+- Commit: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/commit/4761125c5dd67e560c1a42cb0e9313c85be10374
+- No CI or phone testing. Latest source remains unverified; continue audit and batch verification later.

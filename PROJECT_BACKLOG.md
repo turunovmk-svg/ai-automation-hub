@@ -65,3 +65,8 @@
 2. Add focused regression coverage for concrete defects found during the audit.
 3. Make a single final CI attempt only after implementation is complete and a usable runner exists; otherwise report the runner quota block honestly.
 4. Do not mark release-ready until Worker is deployed/configured and remaining account sync/social OAuth gaps are resolved or explicitly scoped out.
+
+
+## Browser SSRF policy audit — 2026-12-09
+- Source-only change at HEAD `4761125c5dd67e560c1a42cb0e9313c85be10374`: WebView interception now applies URL/DNS validation to subresource requests too, rather than returning early for non-main-frame requests. This reduces private-network probing through embedded resources/fetches but is not socket-level DNS pinning.
+- Status: IMPLEMENTED IN SOURCE / NOT COMPILED OR RUNTIME-VERIFIED. Keep Browser Manager P0 partial until final verification and session/prompt-injection review.

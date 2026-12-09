@@ -134,3 +134,10 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Fixed two editor navigation/state defects found during source audit: (1) creating a workflow from the empty Routes screen now reinitializes the editor when the parent supplies the newly created script; (2) the script selector refreshes after saves, and tapping a graph node now opens its property editor unless the user is actively connecting ports. These are not yet build-verified.
 
 - Workflow persistence now guarantees every saved edit increments the script version when the caller did not already do so. This includes graph layout changes, which previously could retain the same version and be ignored by the backend's version-aware sync merge.
+
+
+## Browser request-policy follow-up — 2026-12-09 09:16 UTC
+- Branch HEAD: `4761125c5dd67e560c1a42cb0e9313c85be10374`.
+- Security review found the WebView request interceptor skipped every non-main-frame request, leaving subresources and page fetch/XHR requests outside the explicit URL/DNS policy. Updated `BrowserScreen.kt` to validate intercepted HTTP(S) requests regardless of frame and return a no-store 403 for blocked/non-HTTP(S) requests. This is defense-in-depth only: WebView still does not pin the checked DNS answers to the actual socket, and runtime compatibility/performance is unverified.
+- Commit: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/commit/4761125c5dd67e560c1a42cb0e9313c85be10374
+- No pipeline started (`[skip ci]`); do not treat as compiled/tested. Continue static audit, then one consolidated verification attempt when a free runner is available.
