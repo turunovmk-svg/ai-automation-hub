@@ -4,9 +4,10 @@
 
 - Repo: `turunovmk-svg/ai-automation-hub` (GitLab project ID 89953405)
 - Branch: `work/recover-local-progress`
-- Last verified pipeline SHA: `3ac19c52a4ab61667322163d25abf9365896679e` (pipeline #359 failed Kotlin compilation; branch HEAD must be rechecked after the next commit).
-- Latest pipeline #359, ID `3173643212`, status **failed**. `run_unit_tests` and `build_debug_apk` both report `AppNavigator.kt:581` unresolved `scope` and line 582 invalid `withContext` context. Logs: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/jobs/18790492680
-- Recent fixes: duplicate-run guard; correct active-run reporting; preserve pending confirmation; move account/settings network work off UI thread; improve backend error/token validation. See PROJECT_STATUS.md for commit SHAs.
-- Next: fix scope in `ScreenContent` with `rememberCoroutineScope()`, rerun GitLab CI, inspect results; then add regression coverage and continue code audit before implementing Browser Manager.
-- Product is NOT declared ready. Do not test on phone yet. Do not merge/release without explicit user approval.
-- At every session start, verify actual branch/HEAD/CI. At every session end, update PROJECT_STATUS.md with evidence and next action.
+- Last verified code SHA: `9772cfc3b36780c5211b56e313cdc0638eabee5f` (the CI-optimization commit may advance HEAD; verify it before relying on this SHA).
+- Pipeline #360, ID `3173659473`: unit tests passed (job 18790616443), debug APK build passed (job 18790616442); pipeline canceled during release packaging to conserve CI because the app is not ready for release.
+- Evidence links: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/pipelines/3173659473 ; https://gitlab.com/turunovmk-svg/ai-automation-hub/-/jobs/18790616443 ; https://gitlab.com/turunovmk-svg/ai-automation-hub/-/jobs/18790616442
+- CI improvement in this commit: one verification job runs `testDebugUnitTest assembleDebug`; branch release packaging is manual, tags can build release automatically.
+- Product is NOT ready. Browser Manager is missing. The HTTP engine may be vulnerable to DNS rebinding because address validation and the subsequent URL connection can resolve DNS separately.
+- Next: validate the new CI pipeline, then fix DNS validation/connection binding with tests and implement Browser Manager. Do not test on phone yet. Do not merge/release without explicit approval.
+- Avoid repeat CI runs: no separate pipeline for each small fix; batch related changes and run verification once.
