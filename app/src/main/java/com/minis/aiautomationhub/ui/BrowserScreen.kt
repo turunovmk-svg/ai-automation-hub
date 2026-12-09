@@ -173,7 +173,9 @@ fun BrowserScreen() {
     }
     DisposableEffect(browser) {
         BrowserAutomationCoordinator.register(browser) { request ->
-            if (!request.operation.requiresExplicitConfirmation()) {
+            // Workflow steps already pass through ScriptEngine's confirmation handler.
+            // Manual actions from the Browser Manager UI still require this dialog.
+            if (!request.operation.requiresExplicitConfirmation() || request.confirmationAlreadyGranted) {
                 executeBrowserRequest(browser, request)
             } else {
                 val deferred = CompletableDeferred<Boolean>()
