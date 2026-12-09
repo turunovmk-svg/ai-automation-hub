@@ -459,6 +459,15 @@ sealed class ScriptStep {
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
             val resolved = ctx.resolve(url)
+            if (requiresHttpsForSensitiveHttpRequest(
+                    resolved, null, emptyMap(), emptyMap(),
+                    hasSecretDerivedSubstitution(url, ctx::isSecretDerived)
+                )
+            ) {
+                throw ScriptExecutionException(
+                    "Cleartext HTTP is blocked for credentials or secret-derived data. Use HTTPS."
+                )
+            }
             ctx.log("Открытие URL: ${maskUrlForLog(resolved)}")
             val result = ctx.host.openUrl(resolved)
             if (!result.success) {
