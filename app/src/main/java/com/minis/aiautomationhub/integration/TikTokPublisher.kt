@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.integration
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.HttpEngine
@@ -86,6 +87,18 @@ object TikTokPublisher {
             val size = stagedFile.length()
             if (size <= 0L || size > MAX_VIDEO_BYTES) {
                 return "Размер видео должен быть от 1 байта до 512 МБ."
+            }
+            if (creator.maxVideoDurationSeconds > 0) {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(stagedFile.absolutePath)
+                    val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                    if (durationMs != null && durationMs > creator.maxVideoDurationSeconds * 1000L) {
+                        return "Видео превышает лимит TikTok в ${creator.maxVideoDurationSeconds} секунд."
+                    }
+                } finally {
+                    runCatching { retriever.release() }
+                }
             }
             val mime = context.contentResolver.getType(videoUri)?.lowercase()
             val contentType = when (mime) {

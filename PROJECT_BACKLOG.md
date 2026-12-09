@@ -787,3 +787,9 @@
 ## TikTok OAuth callback and integrations UI — 2026-12-09
 - Added the TikTok custom-scheme claim callback route to AndroidManifest/MainActivity, and an integrations UI action that starts the authenticated Worker-backed PKCE flow. On resume, the screen refreshes token status; connection checks attempt server-side refresh first.
 - TikTok callback HTTPS URI is configured in Cloudflare Worker secrets and must exactly match TikTok Developer Portal. This flow requires a Hub backend account; local-only scenarios remain independent. TikTok video/photo publishing is still open.
+
+
+## TikTok video publishing UI and FILE_UPLOAD flow — 2026-12-09
+- Added creator-info/privacy-option loading, video file selection, caption, AI-generated label, explicit confirmation, TikTok FILE_UPLOAD initialization, chunked binary upload through an HTTPS/domain-allowlisted DNS-pinned OkHttp client, and bounded publish-status polling.
+- Video files are staged to cache with a 512 MiB cap and deleted afterward; upload URLs are not logged and redirects are disabled. The UI displays creator privacy choices and defaults to SELF_ONLY when available.
+- Source-only; must verify API schema, upload chunk contract, media metadata handling, privacy options, token refresh, and real TikTok app approval in tests. This flow cannot be considered working until tested with an approved developer app.
