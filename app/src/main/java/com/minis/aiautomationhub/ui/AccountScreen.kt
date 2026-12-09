@@ -347,16 +347,21 @@ fun AccountScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        val resolved = local.copy(version = maxOf(local.version, remote.version) + 1)
-                        val saved = repository.saveScript(resolved, overwrite = true)
-                        syncMessage = if (saved) {
-                            "Локальная версия сохранена как версия ${resolved.version}. Нажми «Синхронизировать» ещё раз."
+                        val maxVersion = maxOf(local.version, remote.version)
+                        if (maxVersion == Int.MAX_VALUE) {
+                            syncMessage = "Ошибка: исчерпан диапазон версий. Сохрани экспорт сценария перед созданием копии."
                         } else {
-                            "Ошибка: не удалось сохранить локальную версию"
+                            val resolved = local.copy(version = maxVersion + 1)
+                            val saved = repository.saveScript(resolved, overwrite = true)
+                            syncMessage = if (saved) {
+                                "Локальная версия сохранена как версия ${resolved.version}. Нажми «Синхронизировать» ещё раз."
+                            } else {
+                                "Ошибка: не удалось сохранить локальную версию"
+                            }
+                            showConflictDialog = false
+                            conflictRemoteScript = null
+                            conflictLocalScript = null
                         }
-                        showConflictDialog = false
-                        conflictRemoteScript = null
-                        conflictLocalScript = null
                     }) { Text("ОСТАВИТЬ ЛОКАЛЬНУЮ", color = colors.plot) }
                 },
                 dismissButton = {

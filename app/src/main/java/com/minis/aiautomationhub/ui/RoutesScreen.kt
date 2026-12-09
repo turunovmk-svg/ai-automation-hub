@@ -58,6 +58,11 @@ import kotlinx.coroutines.launch
 
 private enum class EditorMode { Graph, List }
 
+internal fun nextScriptVersion(currentVersion: Int, proposedVersion: Int): Int? {
+    if (currentVersion == Int.MAX_VALUE && proposedVersion <= currentVersion) return null
+    return if (proposedVersion <= currentVersion) currentVersion + 1 else proposedVersion
+}
+
 /** Replace a step by ID at any nesting depth, preserving all other branch/body data. */
 internal fun replaceStepRecursively(steps: List<ScriptStep>, updated: ScriptStep): List<ScriptStep> =
     steps.map { current ->
@@ -119,11 +124,12 @@ fun RoutesScreen(
         val currentVersion = editing?.version ?: 0
         // Every persisted change, including graph-layout-only changes, must advance
         // the version so backend sync can detect and propagate it.
-        val versioned = if (updated.version <= currentVersion) {
-            updated.copy(version = currentVersion + 1)
-        } else {
-            updated
+        val nextVersion = nextScriptVersion(currentVersion, updated.version)
+        if (nextVersion == null) {
+            validationMessage = "Ошибка: достигнут предел версии сценария; экспортируйте его и создайте копию"
+            return false
         }
+        val versioned = updated.copy(version = nextVersion)
         if (repository.saveScript(versioned, overwrite = true)) {
             editing = versioned
             scripts = repository.getScripts()

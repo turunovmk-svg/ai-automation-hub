@@ -223,3 +223,8 @@
 ## Empty-workflow sync correction — 2026-12-09
 - Sync now imports and updates valid empty workflow drafts when the server payload includes the complete `steps` field. It still avoids creating placeholder scripts from metadata-only records that omit the field.
 - Source-only; sync integration tests/build remain pending.
+
+
+## Workflow version overflow guard — 2026-12-09
+- Prevented integer overflow when advancing workflow versions during editor saves and local/server conflict resolution. At the maximum Int version, the app refuses to pretend it advanced and asks the user to export/create a copy instead.
+- Added a JVM regression test for ordinary version advancement and the max-version boundary. Not run.

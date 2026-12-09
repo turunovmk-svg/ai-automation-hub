@@ -9,6 +9,13 @@ import org.junit.Test
 
 class NestedStepUpdateTest {
     @Test
+    fun `script version advancement avoids integer overflow`() {
+        assertEquals(6, nextScriptVersion(5, 5))
+        assertEquals(9, nextScriptVersion(5, 9))
+        assertEquals(null, nextScriptVersion(Int.MAX_VALUE, Int.MAX_VALUE))
+    }
+
+    @Test
     fun `updates a step nested in condition branch without dropping sibling branch`() {
         val nested = ScriptStep.Log("before", id = "nested")
         val sibling = ScriptStep.Log("false", id = "false")

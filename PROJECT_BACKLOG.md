@@ -236,3 +236,9 @@
 ## Empty workflow sync
 - [x] Distinguish a legitimate empty draft from a metadata-only response by checking presence of the full `steps` field.
 - [ ] Verify sync behavior with Worker/D1 integration tests.
+
+
+## Workflow version overflow
+- [x] Guard editor version advancement and local conflict resolution at Int.MAX_VALUE.
+- [x] Add a pure helper regression test.
+- [ ] Run tests/build.
