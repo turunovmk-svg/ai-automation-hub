@@ -539,3 +539,8 @@
 ## SSRF reserved-address coverage — 2026-12-09
 - [x] Expanded URL guard to reject additional special-purpose IPv4 anycast ranges, ORCHIDv2 IPv6, and NAT64 destinations that embed private/reserved IPv4 addresses.
 - [x] Added regression cases to `UrlGuardTest`; execution still pending.
+
+
+## Android build-toolchain alignment — 2026-12-09
+- [x] Align Android Gradle Plugin with the checked-in Gradle 8.11.1 wrapper (`AGP 8.9.0`), retaining Kotlin 1.9.22 and Compose compiler extension 1.5.10.
+- [ ] Build remains unverified; this is compatibility alignment, not a passing build claim.
