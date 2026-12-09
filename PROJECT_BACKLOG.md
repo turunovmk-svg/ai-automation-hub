@@ -1029,3 +1029,9 @@ This section supersedes conflicting older status rows below; historical notes ar
 ## Page-aware AI browser assistance — 2026-12-09
 - Added a user-consented page-aware AI action suggester in Browser Manager. It sends the task, HTTPS URL and capped visible page text only after an explicit dialog; page content is treated as untrusted. AI returns one validated CSS action suggestion, fills the selector/value fields, and never executes the action automatically. Existing click/fill/submit confirmation remains mandatory.
 - Uses configured OpenAI-compatible endpoint and existing secret storage. No request/test/build run; ensure user-visible page data handling and prompt-injection defenses are validated before release.
+
+
+## Consolidated source audit follow-up — 2026-12-09 12:33 UTC
+- Fixed the invalid return type in Browser Manager navigation guard and wired the missing required execution callback into both adaptive layout calls.
+- Commit IDs: `7e20ed2a0fc864e9f11ccdcff45840f110207128`, `a4bb0e89823fce8813f0b8f61afa0569a7b0dcad`.
+- Verification remains pending. These source changes were not compiled or tested because the known GitLab CI quota is exhausted. Do not treat them as verified or release-ready.

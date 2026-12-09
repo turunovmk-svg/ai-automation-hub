@@ -653,3 +653,11 @@
 - The most recent integrated pass also adds Browser Manager first-use proxy self-test, per-host socket tunnel tracking, navigation waits between click/submit steps, main-frame HTTP/network error guards, and explicit X/TikTok publishing cancellation controls.
 - No current-head compile or test evidence exists. The current branch is intentionally using `[skip ci]` while the implementation pass is being batched. The known prior GitLab/GitHub CI quota issues still apply; do not treat skipped pipelines as tests.
 - Not ready for final build approval: the true local GGUF/llama.cpp runtime is not integrated; toolchain compatibility requires a planned Kotlin/AGP/Compose migration. Cloudflare deployment secrets/D1 migrations and actual OAuth/publishing still require external setup; cross-device vault needs end-to-end testing; current Android and Worker source needs a consolidated build/test pass.
+
+
+## Continued static audit — 2026-12-09 12:33 UTC
+- Branch `work/recover-local-progress`; static review started from HEAD `7581511665e54fb288a04ace92ae61539623a301`.
+- Fixed two additional source-level compile blockers found during the consolidated audit: (1) `BrowserScreen.shouldOverrideUrlLoading` returned a `WebResourceResponse` where Android requires a Boolean; it now fails closed with a clear navigation error. (2) `AppNavigator` omitted the required `onRunScript` callback when constructing both phone and tablet layouts; the existing execution callback is now passed through.
+- Fix commits: `7e20ed2a0fc864e9f11ccdcff45840f110207128` and `a4bb0e89823fce8813f0b8f61afa0569a7b0dcad`.
+- These are source fixes only. Current-head compile/tests remain unverified; no CI was launched because the latest known GitLab pipelines were blocked by exhausted CI quota. No phone test, merge, or release.
+- Remaining product blockers are unchanged: configured/deployed Worker+D1, provider credentials/permissions and real OAuth/publishing verification, two-device vault round-trip, bundled on-device LLM runtime if offline inference remains required, and a consolidated Android/Worker verification pass.
