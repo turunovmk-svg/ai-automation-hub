@@ -345,3 +345,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Removed the obsolete RoutesScreen run callback after execution ownership moved into the screen so it can observe completion and cancellation; this avoids a dead callback path.
 - Corrected Settings sync affordance to say “sync now” rather than imply a persistent on/off switch. It invokes the existing authenticated one-shot sync; it does not claim background/continuous sync is implemented.
 - Source-only; no build/test run.
+
+
+## Static audit follow-up — 2026-12-09
+- Removed obsolete `onRunScript` arguments from both RoutesScreen call sites after the editor began owning its cancellable execution lifecycle. Parent navigation components still retain their own runner callback for other screens.
+- This was caught by source-level call-site audit; no compiler has verified the complete patch set yet.

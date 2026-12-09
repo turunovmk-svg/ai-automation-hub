@@ -162,3 +162,8 @@
 - [x] Remove obsolete run callback and align sync control wording with its one-shot behavior.
 - [ ] Automatic/background sync is not claimed as implemented; verify and design separately if required.
 - Source-only; build/test pending.
+
+
+## Static call-site audit — 2026-12-09
+- [x] Remove stale `onRunScript` arguments from RoutesScreen call sites after callback removal.
+- [ ] Full compile remains required; source inspection is not a substitute.
