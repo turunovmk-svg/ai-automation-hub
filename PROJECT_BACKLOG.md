@@ -955,3 +955,8 @@
 
 ## Context-aware Android selector fields — 2026-12-09
 - The step editor now changes selector guidance based on the chosen action, explains full Android resource IDs, and hides the irrelevant selector for Back navigation. This reduces the guesswork for first-time users.
+
+
+## Accessibility resource-ID discovery — 2026-12-09
+- Enabled Android's `flagReportViewIds` in the AccessibilityService configuration. Without this flag, ID-based click/read/text-entry actions may receive no view IDs from target apps.
+- Must be verified against representative apps on a device after the final build is approved.
