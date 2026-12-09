@@ -419,6 +419,19 @@ async function hasVersionConflict(
   }
 }
 
+/**
+ * A single workflow identity must appear at most once across the complete sync batch.
+ * This includes contradictions where an ID is both a live workflow and a tombstone.
+ * Reject before DB writes so request order cannot change deletion/restore semantics.
+ */
+export function hasUniqueSyncIdentities(
+  scripts: Array<{ id: string }>,
+  deletions: Array<{ id: string }>,
+): boolean {
+  const ids = [...scripts.map((item) => item.id), ...deletions.map((item) => item.id)];
+  return new Set(ids).size === ids.length;
+}
+
 async function syncScripts(request: Request, env: Env, userId: string): Promise<Response> {
   const body = await readJson(request);
   if (!body || !Array.isArray(body.scripts) || body.scripts.length > MAX_SCRIPTS ||
@@ -441,6 +454,13 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
     return json({ success: false, error: "Sync contains an invalid deletion tombstone." }, 400);
   }
   const validDeletions = deletions as Array<{ id: string; version: number }>;
+
+  if (!hasUniqueSyncIdentities(incomingScripts, validDeletions)) {
+    return json({
+      success: false,
+      error: "Sync contains duplicate or contradictory workflow identities.",
+    }, 400);
+  }
 
   // Preflight ordinary version conflicts before mutating deletion tombstones or live rows.
   // Otherwise a 409 returned for a later script could still leave earlier deletions applied.

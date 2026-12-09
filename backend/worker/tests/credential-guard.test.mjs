@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import worker, { authConfigurationIsValid, containsInlineWorkflowCredential, validateScript, tiktokOAuthConfigurationIsValid, tiktokPkceChallenge } from "../src/index.ts";
+import worker, { authConfigurationIsValid, containsInlineWorkflowCredential, hasUniqueSyncIdentities, validateScript, tiktokOAuthConfigurationIsValid, tiktokPkceChallenge } from "../src/index.ts";
 
 test("rejects missing, short, low-diversity and whitespace-padded auth secrets", () => {
   assert.equal(authConfigurationIsValid({ AUTH_SECRET: "" }), false);
@@ -266,4 +266,21 @@ test("health endpoint only reports ready after all migrations and auth configura
     healthyEnv(tables, "A".repeat(64)),
   );
   assert.equal(badSecret.status, 503);
+});
+
+
+test("sync rejects duplicate live workflow identities before mutation", () => {
+  assert.equal(hasUniqueSyncIdentities([{ id: "same" }, { id: "same" }], []), false);
+});
+
+test("sync rejects duplicate deletion identities before mutation", () => {
+  assert.equal(hasUniqueSyncIdentities([], [{ id: "gone" }, { id: "gone" }]), false);
+});
+
+test("sync rejects a workflow listed as both live and deleted", () => {
+  assert.equal(hasUniqueSyncIdentities([{ id: "same" }], [{ id: "same" }]), false);
+});
+
+test("sync accepts distinct live and deleted workflow identities", () => {
+  assert.equal(hasUniqueSyncIdentities([{ id: "live-1" }, { id: "live-2" }], [{ id: "gone-1" }]), true);
 });

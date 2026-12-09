@@ -830,3 +830,9 @@
 - The current source does contain `PinnedWebViewProxy`: it installs an AndroidX WebView proxy override, handles HTTPS CONNECT, resolves the destination once, rejects unsafe DNS answers, and connects the upstream socket to the validated `InetAddress` object without a second DNS lookup.
 - Correct status: **socket-pinning mechanism implemented in source; WebView actually using that override and end-to-end runtime behavior are not verified**. Do not describe the mechanism as absent, and do not describe runtime pinning as proven until a permitted runtime test confirms CONNECT routing.
 - No phone test was run. Current-head build/tests remain unverified.
+
+
+## Worker sync-batch identity guard — 2026-12-09
+- Worker now rejects duplicate live IDs, duplicate tombstone IDs, and IDs listed as both live and deleted before any D1 writes. The guard is a pure exported function with four regression tests.
+- This closes a server-side gap complementary to the Android client guard. It does not replace database transaction/concurrency tests, which remain required.
+- No Worker tests or Android build have been run in this environment. CI pipelines are skipped due exhausted quota; no successful current-head verification is claimed.

@@ -733,3 +733,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Browser transport clarification — 2026-12-09
 - `PinnedWebViewProxy` is present in source and connects the upstream socket to a validated DNS address object after rejecting unsafe address sets; the connection path does not perform a second destination DNS lookup.
 - Remaining limitation is runtime evidence: `ProxyController` override and the actual WebView CONNECT path have not been verified on-device. Treat socket pinning as implemented in source, not as runtime-proven. No phone test has been performed.
+
+
+## Server-side sync identity validation — 2026-12-09
+- Cloudflare Worker sync now rejects duplicate/contradictory workflow identities before mutating D1, and unit coverage checks duplicate live IDs, duplicate deletion IDs, live/deletion overlap, and valid disjoint identities.
+- Verification is pending: current-head Worker tests and Android compile/tests have not run. Do not call the branch build-ready until verification succeeds.
