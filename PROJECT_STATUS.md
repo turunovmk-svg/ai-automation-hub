@@ -211,3 +211,13 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Verified through GitLab after each commit that the branch HEAD and edited source/test contents match the intended changes.
 - **Not verified:** no tests or Android build have run for these commits. They use `[skip ci]` to avoid spending CI on intermediate changes; do not infer compilation or runtime success.
 - Next: continue code-first audit of editor save validation, account/settings actions, browser automation/session isolation, backend sync semantics, and compile-sensitive Compose changes. Perform one consolidated test + debug build only after the implementation pass is ready. No phone testing, merge, or release before explicit approval.
+
+
+## Continuation handoff — 2026-12-09 09:45 UTC
+- Active branch: `work/recover-local-progress`; latest code HEAD before this handoff update: `5fbef92c9797220183066d185a2e64cc2f5a8df2`.
+- `7cdc79154c1b6f024535271a6e94220102bc557b`: Account screen's history cleanup entry is now clickable and asks for confirmation; wording explicitly says scripts, secrets, and settings remain intact. It calls the existing callback that clears execution history only.
+- `ffb22272f7182778c77c0556b1876c850afb21e8`: HTTP step editor now validates method against GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS and requires an HTTP(S) URL before saving; invalid input displays a visible validation message rather than silently falling back to GET.
+- `5fbef92c9797220183066d185a2e64cc2f5a8df2`: HTTP editor blocks literal values in sensitive headers (Authorization, Cookie, API-key/token/secret/password-like headers) and instructs users to reference `{{secret:NAME}}` or `{{var}}`, reducing accidental credential persistence inside script JSON.
+- Pipeline for `5fbef92c` is explicitly **skipped** (pipeline ID 3174005513); no tests/build were run for these commits. UI syntax and runtime remain unverified until the consolidated final CI pass.
+- Also in this pass: `8976aa96` fixed stale secret-taint state on reassignment; `8e4ea9d3` made `commonIndexBlock` render interactive rows and empty states instead of only headings.
+- Next: audit remaining editor types and nested-step UX, inspect Browser Manager session/selector handling, and check backend sync conflict/deletion semantics before consolidated tests/build. No phone testing, merge, or release before explicit approval.
