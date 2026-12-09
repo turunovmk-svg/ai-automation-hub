@@ -778,3 +778,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Worker sync batch atomicity
 - Server sync now submits planned tombstone changes, stale workflow deletions, tombstone removals for resurrection, and workflow upserts through one D1 batch after validation/preflight. D1 storage failures should no longer commit only a prefix of those planned writes.
 - Concurrent-write behavior and Worker tests remain unverified on current HEAD.
+
+
+## Server-side batch transaction
+- Worker sync mutation statements are now submitted as one D1 batch after conflict preflight, reducing partial server state if a statement fails. Concurrent race handling still needs integration tests; no successful current-head Worker run exists.

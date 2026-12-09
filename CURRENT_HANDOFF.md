@@ -890,3 +890,8 @@
 ## Worker sync write batching — 2026-12-09
 - Reworked the sync merge so deletion tombstone upserts/removals and live workflow upserts are planned after preflight and submitted in one D1 batch. This reduces partial server state if a database write fails mid-sync because D1 batch executes transactionally.
 - Existing post-write checks still detect a concurrent equal-version divergent write; no concurrent integration test or Worker test has run. This is not a claim that all races are eliminated.
+
+
+## Worker transactional mutation batch — 2026-12-09
+- Worker sync now constructs one D1 batch for effective deletion tombstones, deletion of stale live rows, tombstone clears when a newer workflow is restored, and active workflow upserts. Conflict checks happen before this write batch; a post-write check remains for concurrent equal-version conflicts.
+- D1 batch atomicity reduces partial persistence on write failures, but concurrent behavior and current-head tests remain unverified.

@@ -3,7 +3,7 @@
 Updated: 2026-12-09
 Repository: https://gitlab.com/turunovmk-svg/ai-automation-hub
 Working branch: `work/recover-local-progress`
-Snapshot commit: `33ed0048a93af64d1dbcfcbecc9c05574c8fbdcf`
+Snapshot commit: `b30b38e08324945b7a06314271e80a201c5090f9`
 
 ## Policy
 - Do not merge, release, deploy, or test on the user's phone without explicit approval.
@@ -52,3 +52,7 @@ Snapshot commit: `33ed0048a93af64d1dbcfcbecc9c05574c8fbdcf`
 - `60e4544a`: apply all validated remote deletions through one SharedPreferences editor commit; preflight the entire batch under the repository monitor and fail before mutation if a newer local workflow exists.
 - `33ed0048`: removed a duplicate synchronization annotation found during source review.
 - This reduces partial local deletion risk but does not make the entire script-plus-vault synchronization a single transaction.
+
+
+## Server mutation batching
+- `b30b38e0`: all planned D1 tombstone changes, stale workflow deletes, tombstone clears for resurrection, and workflow upserts are now submitted as one D1 batch after preflight. This improves all-or-nothing behavior on database write failures. Concurrent conflict races are still possible and must be tested.
