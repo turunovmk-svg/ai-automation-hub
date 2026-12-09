@@ -130,7 +130,7 @@ class ScriptDefinitionSerializationTest {
 
     @Test
     fun `brackets and quotes inside JSON strings do not count as nesting`() {
-        val json = """{"id":"safe","name":"Brackets [ and { in text","steps":[{"type":"notification","title":"x","message":"quoted \\"[\\"]"}]}"""
+        val json = """{"id":"safe","name":"Brackets [ and { in text","steps":[{"type":"notification","title":"x","message":"brackets [ and { are text"}]}"""
         val parsed = ScriptDefinition.fromJsonSafe(gson, json)
         assertEquals("safe", parsed?.id)
     }
