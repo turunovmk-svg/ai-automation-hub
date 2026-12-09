@@ -124,6 +124,8 @@ class SimpleToolContext(
     override val confirmationHandler: UserConfirmationHandler? = null
 ) : ToolExecutionContext {
 
+    private val secretDerivedVariables = mutableSetOf<String>()
+
     override fun isCancelled(): Boolean = false
 
     override fun log(message: String) {
@@ -147,7 +149,11 @@ class SimpleToolContext(
         }
         VARIABLE_PATTERN.findAll(result).forEach { match ->
             val name = match.groupValues[1]
-            val value = variables[name]?.toLogString() ?: ""
+            val value = if (maskSecrets && name in secretDerivedVariables) {
+                "***"
+            } else {
+                variables[name]?.toLogString() ?: ""
+            }
             result = result.replace(match.value, value)
         }
         return result
@@ -164,14 +170,17 @@ class SimpleToolContext(
     }
 
     override fun trackSecretDerivation(name: String, rawValue: ScriptValue) {
-        // Контекст без движка не отслеживает tainted-переменные.
+        val text = (rawValue as? ScriptValue.Str)?.value ?: return
+        val tainted = SECRET_PATTERN.containsMatchIn(text) ||
+            VARIABLE_PATTERN.findAll(text).any { it.groupValues[1] in secretDerivedVariables }
+        if (tainted) secretDerivedVariables.add(name) else secretDerivedVariables.remove(name)
     }
 
     override fun markSecretDerived(name: String) {
-        // Контекст без движка не ведёт журнал секретности.
+        secretDerivedVariables.add(name)
     }
 
-    override fun isSecretDerived(name: String): Boolean = false
+    override fun isSecretDerived(name: String): Boolean = name in secretDerivedVariables
 
     override suspend fun executeNested(steps: List<ScriptStep>, trackCompletion: Boolean) {
         throw CancellationException("Вложенные шаги требуют полный движок (ScriptEngine)")
