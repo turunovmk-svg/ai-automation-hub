@@ -705,3 +705,10 @@
 - Hardened Android scenario decoding: malformed nested step lists and non-object entries now reject the scenario instead of being silently dropped; top-level null steps are also rejected before execution. Added JVM regression cases.
 - Latest HEAD: `b6a01cc6887409d9f43de4b0c3a17d7e7359209f`.
 - Verification NOT RUN. CI remains intentionally skipped to preserve exhausted quota; no Android compile, JVM/Worker tests, APK, deployment, phone test, merge, or release.
+
+
+## JSON parser depth guard — 2026-12-09 12:50 UTC
+- Source commits: `13b48b7a2821a9d5555a3951d7b7f757ee5a0b80`, `4ed2d2b191a72690313438c1d71663cf4186e6a9`.
+- Added a pre-Gson structural scan that rejects scenario JSON with nesting depth above 64, while correctly ignoring brackets inside quoted strings and honoring JSON backslash escapes. Added JVM regression cases for excessive depth and bracket characters in ordinary text.
+- Latest HEAD: `4ed2d2b191a72690313438c1d71663cf4186e6a9`.
+- Not compiled or executed; no build/test result implied. CI remains skipped due exhausted quota. No phone test, deployment, merge or release.

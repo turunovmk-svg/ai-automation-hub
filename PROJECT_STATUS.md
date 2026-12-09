@@ -678,3 +678,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Latest source checkpoint: `b6a01cc6887409d9f43de4b0c3a17d7e7359209f` on `work/recover-local-progress`.
 - Invalid nested step arrays/entries no longer silently disappear during JSON decoding; top-level null step entries are rejected. Added regression tests. Worker migration instructions now explicitly include migration 0006.
 - Source-only and NOT VERIFIED. Build/tests remain blocked by exhausted CI quota; no device test, merge, deployment, or release.
+
+
+## Scenario parser nesting guard — 2026-12-09 12:50 UTC
+- Latest source checkpoint: `4ed2d2b191a72690313438c1d71663cf4186e6a9`.
+- Scenario JSON now has both a 1,000,000-character bound and a structural nesting-depth limit of 64 before Gson parsing. Added tests for deep nesting and bracket characters inside text.
+- Source-only and NOT VERIFIED; no build/tests or phone test. CI quota remains exhausted.
