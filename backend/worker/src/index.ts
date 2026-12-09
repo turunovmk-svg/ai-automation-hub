@@ -591,13 +591,33 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
   const rows = await env.DB.prepare(
     "SELECT script_json FROM scripts WHERE user_id = ? ORDER BY updated_at DESC",
   ).bind(userId).all<{ script_json: string }>();
-  const scripts = (rows.results || []).map((row) => {
+  const allScripts = (rows.results || []).map((row) => {
     try { return JSON.parse(row.script_json); } catch { return null; }
   }).filter(Boolean);
   const deletedRows = await env.DB.prepare(
     "SELECT script_id, version FROM deleted_scripts WHERE user_id = ? ORDER BY deleted_at DESC",
   ).bind(userId).all<{ script_id: string; version: number }>();
-  const deletedScripts = (deletedRows.results || []).map((row) => ({ id: row.script_id, version: row.version }));
+  const allDeletedScripts = (deletedRows.results || []).map((row) => ({ id: row.script_id, version: row.version }));
+
+  // Defensive response normalization for legacy/corrupt rows: never send one identity
+  // as both live and deleted. A live version newer than a tombstone wins; otherwise
+  // the tombstone wins. This keeps the client from rejecting the entire sync response.
+  const tombstoneById = new Map(allDeletedScripts.map((item) => [item.id, item.version]));
+  const scripts = allScripts.filter((script: any) => {
+    if (!script || typeof script.id !== "string" || !Number.isSafeInteger(script.version)) return true;
+    const tombstoneVersion = tombstoneById.get(script.id);
+    return tombstoneVersion === undefined || script.version > tombstoneVersion;
+  });
+  const liveVersionById = new Map<string, number>();
+  for (const script of scripts as Array<{ id?: unknown; version?: unknown }>) {
+    if (typeof script.id === "string" && Number.isSafeInteger(script.version)) {
+      liveVersionById.set(script.id, script.version as number);
+    }
+  }
+  const deletedScripts = allDeletedScripts.filter((item) => {
+    const liveVersion = liveVersionById.get(item.id);
+    return liveVersion === undefined || liveVersion <= item.version;
+  });
   return json({ success: true, scripts, deletedScripts });
 }
 

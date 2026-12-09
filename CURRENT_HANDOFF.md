@@ -865,3 +865,8 @@
 ## Worker stale-delete conflict guard — 2026-12-09
 - Worker sync now preflights incoming tombstones against the current live script version and existing tombstone version. It does not apply an older delete over a newer live workflow, avoiding a live-script/deletion-tombstone contradiction in sync responses.
 - Added four pure policy tests for stale deletes, newer tombstones, equal-version deletes, and a valid newer deletion. Tests are added but not executed.
+
+
+## Worker sync response normalization — 2026-12-09
+- Sync response assembly now avoids returning a workflow ID as both live and deleted if an older inconsistent row pair already exists: the newer live version wins over an older tombstone; otherwise the tombstone wins. This is defensive response normalization, not a replacement for repairing corrupt persistent rows.
+- No Worker tests have been executed; current-head verification is still pending.
