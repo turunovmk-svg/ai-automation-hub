@@ -1046,3 +1046,8 @@ This section supersedes conflicting older status rows below; historical notes ar
 - [ ] Register/approve X and TikTok developer apps, configure redirect URIs/scopes, and verify real OAuth and publication with disposable/test content.
 - [ ] Perform two-device workflow sync and encrypted-vault restore/conflict/recovery verification.
 - [ ] After code and external setup gates are closed, run one consolidated verification pass; do not phone-test, merge or release before approval.
+
+
+## CI quota conservation
+- [x] Gate GitLab verification behind `RUN_VERIFICATION=true` (tags remain enabled) to avoid wasting pipeline attempts during implementation.
+- [ ] At final verification stage, explicitly start one pipeline with `RUN_VERIFICATION=true`; wait for Android JVM tests, APK build and Worker tests before declaring build readiness.

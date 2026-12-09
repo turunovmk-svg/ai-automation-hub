@@ -670,3 +670,9 @@
 - CI was triggered automatically by the source push and failed immediately with `ci_quota_exceeded` for `backend_unit_tests`, `verify_and_build_debug`, and `release_build`; no runner started, no compilation/tests occurred, and no APK artifact was produced. Pipeline: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/pipelines/3174844908
 - Do not infer successful verification from these commits. No phone testing, merge or release.
 - Remaining before a truthful “build-only” handoff: current-head compile and all tests; resolve any compiler/test failures; local GGUF inference runtime (not implemented); deploy/configure Cloudflare Worker+D1 with real secrets; real X/TikTok app registration/permissions and live OAuth/publish checks; two-device encrypted vault round-trip. Provider and Cloudflare setup require account-owned credentials and cannot be truthfully marked done from source-only changes.
+
+
+## CI quota protection — 2026-12-09 12:37 UTC
+- Latest branch HEAD before this note: `30860588fd2c74bb871fa4b7ef060f0621817667`.
+- Updated `.gitlab-ci.yml` so source pushes do not repeatedly create jobs that immediately fail while the free CI quota is exhausted. Verification now runs only when explicitly started with `RUN_VERIFICATION=true`, or for a tag. When implementation is ready for the one consolidated build/test pass, manually run a GitLab pipeline with that variable set. Branch release packaging remains manual.
+- This change does not claim tests passed and does not start a build.
