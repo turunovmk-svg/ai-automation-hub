@@ -46,6 +46,10 @@ data class ScriptDefinition(
             return try {
                 val parsed = gson.fromJson(json, ScriptDefinition::class.java) ?: return null
                 val steps = parsed.steps ?: emptyList()
+                // Gson can populate a Kotlin List<ScriptStep> with null elements even
+                // though the declared element type is non-null. Reject corruption before
+                // ScriptRunner can dereference a missing step.
+                if (steps.any { it == null }) return null
                 val connections = parsed.connections ?: emptyMap()
                 val version = if (parsed.version <= 0) 1 else parsed.version
                 val status = parsed.status ?: ScriptStatus.QUEUED

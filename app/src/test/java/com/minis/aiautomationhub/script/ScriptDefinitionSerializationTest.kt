@@ -122,6 +122,11 @@ class ScriptDefinitionSerializationTest {
     }
 
     @Test
+    fun `null top level steps reject the scenario`() {
+        assertNull(ScriptDefinition.fromJsonSafe(gson, """{"id":"bad-top-level","name":"Broken","steps":[null]}"""))
+    }
+
+    @Test
     fun `malformed nested step entries reject the entire scenario instead of being silently dropped`() {
         val malformedEntry = """{"id":"bad-nested-1","name":"Broken","steps":[{"type":"condition","onTrue":[null],"onFalse":[]}]}"""
         val malformedBranch = """{"id":"bad-nested-2","name":"Broken","steps":[{"type":"condition","onTrue":{"not":"a list"},"onFalse":[]}]}"""
