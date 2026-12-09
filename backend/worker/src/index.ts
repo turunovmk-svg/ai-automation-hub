@@ -226,17 +226,53 @@ async function hasVersionConflict(
 
 async function syncScripts(request: Request, env: Env, userId: string): Promise<Response> {
   const body = await readJson(request);
-  if (!body || !Array.isArray(body.scripts) || body.scripts.length > MAX_SCRIPTS) {
-    return json({ success: false, error: "Invalid sync payload; expected a scripts array of at most 500 items." }, 400);
+  if (!body || !Array.isArray(body.scripts) || body.scripts.length > MAX_SCRIPTS ||
+      (body.deletions !== undefined && (!Array.isArray(body.deletions) || body.deletions.length > MAX_SCRIPTS))) {
+    return json({ success: false, error: "Invalid sync payload; expected bounded scripts and deletions arrays." }, 400);
   }
   const validated = body.scripts.map(validateScript);
   if (validated.some((script) => script === null)) {
     return json({ success: false, error: "Sync contains an invalid or oversized workflow." }, 400);
   }
   const incomingScripts = validated as Array<{ id: string; name: string; version: number; json: string }>;
-  // Validate all entries before writing any of them. Equal-version divergent edits are
-  // conflicts, not an invitation to overwrite one device's work with the other's.
+  const deletions = (body.deletions ?? []).map((raw: unknown) => {
+    if (!raw || typeof raw !== "object") return null;
+    const item = raw as Record<string, unknown>;
+    if (typeof item.id !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(item.id) ||
+        !Number.isSafeInteger(item.version) || (item.version as number) < 1) return null;
+    return { id: item.id, version: item.version as number };
+  });
+  if (deletions.some((item) => item === null)) {
+    return json({ success: false, error: "Sync contains an invalid deletion tombstone." }, 400);
+  }
+  const validDeletions = deletions as Array<{ id: string; version: number }>;
+
+  // Persist deletion intent before merging live workflows. A newer live version may
+  // explicitly resurrect a workflow; stale copies must never undo a deletion.
+  for (const deletion of validDeletions) {
+    await env.DB.prepare(
+      `INSERT INTO deleted_scripts (user_id, script_id, version, deleted_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(user_id, script_id) DO UPDATE SET
+         version = MAX(deleted_scripts.version, excluded.version),
+         deleted_at = CASE WHEN excluded.version >= deleted_scripts.version THEN excluded.deleted_at ELSE deleted_scripts.deleted_at END`,
+    ).bind(userId, deletion.id, deletion.version, new Date().toISOString()).run();
+    await env.DB.prepare(
+      "DELETE FROM scripts WHERE user_id = ? AND script_id = ? AND version <= ?",
+    ).bind(userId, deletion.id, deletion.version).run();
+  }
+
+  const activeScripts: typeof incomingScripts = [];
   for (const script of incomingScripts) {
+    const tombstone = await env.DB.prepare(
+      "SELECT version FROM deleted_scripts WHERE user_id = ? AND script_id = ?",
+    ).bind(userId, script.id).first<{ version: number }>();
+    if (tombstone && script.version <= tombstone.version) continue;
+    if (tombstone && script.version > tombstone.version) {
+      await env.DB.prepare(
+        "DELETE FROM deleted_scripts WHERE user_id = ? AND script_id = ?",
+      ).bind(userId, script.id).run();
+    }
     if (await hasVersionConflict(env, userId, script)) {
       return json({
         success: false,
@@ -244,8 +280,10 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
         conflictId: script.id,
       }, 409);
     }
+    activeScripts.push(script);
   }
-  const statements: D1PreparedStatement[] = incomingScripts.map((script) => env.DB.prepare(
+
+  const statements: D1PreparedStatement[] = activeScripts.map((script) => env.DB.prepare(
     `INSERT INTO scripts (user_id, script_id, name, version, script_json, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(user_id, script_id) DO UPDATE SET
@@ -253,27 +291,18 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
        WHERE excluded.version > scripts.version`,
   ).bind(userId, script.id, script.name, script.version, script.json, new Date().toISOString()));
   if (statements.length) await env.DB.batch(statements);
-  // Close the race where another device writes the same version after the preflight.
-  // A postflight mismatch is surfaced as a conflict instead of reporting false success.
-  for (const script of incomingScripts) {
-    const stored = await env.DB.prepare(
-      "SELECT version, script_json FROM scripts WHERE user_id = ? AND script_id = ?",
-    ).bind(userId, script.id).first<{ version: number; script_json: string }>();
-    if (stored && stored.version === script.version && stored.script_json !== script.json) {
-      return json({
-        success: false,
-        error: "Workflow version conflict detected during sync. Keep both device copies and resolve the edits before syncing again.",
-        conflictId: script.id,
-      }, 409);
-    }
-  }
+
   const rows = await env.DB.prepare(
     "SELECT script_json FROM scripts WHERE user_id = ? ORDER BY updated_at DESC",
   ).bind(userId).all<{ script_json: string }>();
   const scripts = (rows.results || []).map((row) => {
     try { return JSON.parse(row.script_json); } catch { return null; }
   }).filter(Boolean);
-  return json({ success: true, scripts });
+  const deletedRows = await env.DB.prepare(
+    "SELECT script_id, version FROM deleted_scripts WHERE user_id = ? ORDER BY deleted_at DESC",
+  ).bind(userId).all<{ script_id: string; version: number }>();
+  const deletedScripts = (deletedRows.results || []).map((row) => ({ id: row.script_id, version: row.version }));
+  return json({ success: true, scripts, deletedScripts });
 }
 
 export default {
@@ -329,6 +358,9 @@ export default {
                  name = excluded.name, version = excluded.version, script_json = excluded.script_json, updated_at = excluded.updated_at
                WHERE excluded.version > scripts.version`,
             ).bind(userId, script.id, script.name, script.version, script.json, new Date().toISOString()).run();
+            await env.DB.prepare(
+              "DELETE FROM deleted_scripts WHERE user_id = ? AND script_id = ? AND version < ?",
+            ).bind(userId, script.id, script.version).run();
             response = json({ success: true });
           }
         }
