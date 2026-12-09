@@ -32,6 +32,26 @@ class ScheduleIntervalPolicyTest {
     }
 
     @Test
+    fun `foreground browser requirement propagates through nested steps`() {
+        assertEquals(false, stepsRequireForegroundBrowser(listOf(ScriptStep.XPublishText("Post"))))
+        assertEquals(false, stepsRequireForegroundBrowser(listOf(ScriptStep.AndroidAppAction(
+            operation = AndroidActionOperation.WAIT_FOR_TEXT,
+            targetPackage = "com.example.target",
+            selector = "Continue"
+        ))))
+        val nestedBrowser = ScriptStep.Condition(
+            left = ScriptValue.Bool(true),
+            operator = "==",
+            right = ScriptValue.Bool(true),
+            onTrue = listOf(ScriptStep.Foreach("items", "item", listOf(
+                ScriptStep.BrowserAction(BrowserOperation.READ_TEXT)
+            ))),
+            onFalse = emptyList()
+        )
+        assertEquals(true, stepsRequireForegroundBrowser(listOf(nestedBrowser)))
+    }
+
+    @Test
     fun `interval is clamped to WorkManager minimum`() {
         assertEquals(MIN_SCHEDULE_INTERVAL_MINUTES, normalizeScheduleIntervalMinutes(1L))
         assertEquals(MIN_SCHEDULE_INTERVAL_MINUTES, normalizeScheduleIntervalMinutes(0L))
