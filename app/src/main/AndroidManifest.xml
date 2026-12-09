@@ -7,6 +7,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
+        android:allowBackup="false"
         android:label="AI Automation Hub"
         android:theme="@style/AppTheme"
         android:icon="@mipmap/ic_launcher"

@@ -597,3 +597,8 @@
 ## Android build-toolchain alignment — 2026-12-09
 - [x] Align Android Gradle Plugin with the checked-in Gradle 8.11.1 wrapper (`AGP 8.9.0`), retaining Kotlin 1.9.22 and Compose compiler extension 1.5.10.
 - [ ] Build remains unverified; this is compatibility alignment, not a passing build claim.
+
+
+## Android backup boundary — 2026-12-09
+- [x] Disable OS-managed app backup so local automation definitions, execution history and preference files are not silently copied outside the app's explicit encrypted vault flow.
+- [ ] Verify backup/restore behavior on supported Android versions; this does not replace device testing.
