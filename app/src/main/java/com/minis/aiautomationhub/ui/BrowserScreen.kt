@@ -218,7 +218,7 @@ fun BrowserScreen() {
                     }
                 )
                 runMessage = "${script.name}: ${result.status}" +
-                    (result.error?.let { " · ${it.take(180)}" } ?: "")
+                    (if (result.error != null) " · подробности в журнале выполнения" else "")
             } catch (_: Exception) {
                 runMessage = "Не удалось запустить сценарий"
             } finally {

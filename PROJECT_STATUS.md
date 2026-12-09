@@ -546,3 +546,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Added bounded canonicalization (depth 64, 50,000 nodes), constrained workflow IDs, and strict validation for explicitly supplied versions.
 - Source commits: `75437a98711192f7bafad3613b814dcfc58586c8`, `e73905a8f986e97b88f78d9a90f4bfbfc03b8a83`.
 - Verification: NOT RUN. Pipelines skipped by design to conserve exhausted CI quota; no claim of typecheck/test/build success.
+
+
+## Browser error disclosure hardening — 2026-12-09
+- Browser Manager now displays only the execution status and a generic pointer to history instead of rendering raw exception text in the UI, reducing the chance that URLs or other sensitive request details are shown directly.

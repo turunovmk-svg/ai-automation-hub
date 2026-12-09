@@ -360,3 +360,7 @@
 - Workflow IDs now use a constrained identifier alphabet. Explicit invalid/unsafe/out-of-range versions are rejected; only an omitted legacy version defaults to 1.
 - Commits: `75437a98711192f7bafad3613b814dcfc58586c8` and `e73905a8f986e97b88f78d9a90f4bfbfc03b8a83`.
 - These commits used `[skip ci]`; Worker typecheck/tests were not run. Treat as source changes only, not verified.
+
+
+## Browser error disclosure hardening — 2026-12-09
+- Browser Manager now displays only the execution status and a generic pointer to history instead of rendering raw exception text in the UI, reducing the chance that URLs or other sensitive request details are shown directly.

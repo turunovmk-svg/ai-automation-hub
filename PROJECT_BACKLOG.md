@@ -391,3 +391,8 @@
 - [x] Validate workflow IDs against the same safe character family used by deletion tombstones.
 - [x] Reject malformed/out-of-range explicit workflow versions instead of silently coercing them to version 1; omitted legacy version still defaults to 1.
 - [ ] Add Worker runtime tests and run TypeScript checks; source change is not runtime-verified.
+
+
+## Browser error disclosure hardening
+- [x] Avoid displaying raw execution error text directly in Browser Manager status.
+- [ ] Audit persisted execution-history errors for secret/URL leakage.
