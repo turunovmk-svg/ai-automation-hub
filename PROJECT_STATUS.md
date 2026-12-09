@@ -75,3 +75,6 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Browser Manager now supports manually initiated CSS-selector field filling and click/form-submit actions; click and submit require a confirmation dialog. This remains a user-driven browser tool, not yet a ScriptStep-backed automation executor. Validate selector handling, page behavior, and WebView session isolation in the eventual full test pass.
 
 - Added JVM tests for HTTP cancellation, local-host blocking, private DNS results, empty DNS responses, and safe handling of address-checker exceptions. Backend requests now also reject previously stored non-HTTPS URLs at request time, not only when users change the setting.
+
+- Local script saves no longer spawn untracked network threads or upload incomplete metadata in the background. Sync is explicitly user-triggered and transfers full script definitions.
+- Integrations now has an HTTPS-only backend URL field with validation and clear messaging that a compatible deployed backend is required; this app does not magically provision its own cloud server.

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -67,7 +68,8 @@ fun IntegrationsScreen(
     val client = BackendClient.getInstance(context)
     val secure = SecurePreferences.getInstance(context)
 
-    var backendUrl by remember { mutableStateOf(secure.getString("backend_base_url", "")) }
+    var backendUrl by remember { mutableStateOf(secure.getString("backend_base_url", "") ?: "") }
+    var backendMessage by remember { mutableStateOf<String?>(null) }
     // PC-15: хранение состояний, а не мгновенных «есть/нет»
     val checker = remember { IntegrationChecker(AppSecretsStoreAdapter) }
     var telegramState by remember {
@@ -115,6 +117,40 @@ fun IntegrationsScreen(
                 shape = HubShape.none
             ) {
                 Text("ОТКРЫТЬ BROWSER MANAGER →", style = typography.monoMedium)
+            }
+
+            SectionHeader("Backend API · HTTPS")
+
+            Text(
+                "Адрес сервера синхронизации. Нужен собственный совместимый backend; пример api.example.com не является готовым сервером.",
+                style = typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
+            )
+            TextField(
+                value = backendUrl,
+                onValueChange = { backendUrl = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding),
+                singleLine = true,
+                label = { Text("https://ваш-сервер.example") }
+            )
+            Button(
+                onClick = {
+                    try {
+                        BackendClient.getInstance(context).setBaseUrl(backendUrl)
+                        backendUrl = backendUrl.trim().trimEnd('/')
+                        backendMessage = "HTTPS-адрес сохранён"
+                    } catch (_: IllegalArgumentException) {
+                        backendMessage = "Укажите корректный HTTPS URL без логина, пароля, query и fragment"
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
+                shape = HubShape.none
+            ) { Text("СОХРАНИТЬ BACKEND URL") }
+            backendMessage?.let {
+                Text(it, style = typography.monoSmall, color = if (it.startsWith("HTTPS")) colors.plot else colors.error,
+                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp))
             }
 
             // --- Сервисы (реальные статусы) ---

@@ -59,15 +59,8 @@ class ScriptRepository private constructor(context: Context) {
         // commit() синхронный — гарантирует запись до возврата (apply() асинхронный
         // и может потерять данные при неожиданном завершении процесса)
         val saved = prefs.edit().putString("script_${script.id}", json).commit()
-        // Отправляем на backend в фоновом потоке, чтобы не блокировать UI
-        Thread {
-            backend.saveScript(mapOf(
-                "id" to script.id,
-                "name" to script.name,
-                "steps" to script.steps.size,
-                "version" to script.version
-            ))
-        }.start()
+        // Local save is deliberately offline-first. Network writes happen only
+        // through explicit sync, which transfers the complete script definition.
         return saved
     }
 
