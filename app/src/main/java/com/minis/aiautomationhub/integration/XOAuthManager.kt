@@ -144,9 +144,8 @@ object XOAuthManager {
         val expiresAt = secure.getString("x_token_expires_at", null)?.toLongOrNull()
         if (expiresAt != null && System.currentTimeMillis() < expiresAt - 60_000L) return true
         val refreshToken = AppSecrets.get("X_REFRESH_TOKEN")
-        // Legacy sessions may have no stored expiry. If a refresh token exists, refresh
-        // conservatively instead of treating the access token as immortal.
-        if (expiresAt == null && refreshToken.isNullOrBlank()) return true
+        // Missing expiry metadata is not proof that a legacy access token is valid.
+        // Without a refresh token we cannot safely establish freshness, so require re-auth.
         if (refreshToken.isNullOrBlank()) return false
         val clientId = secure.getString("x_oauth_client_id", null) ?: return false
         val response = HttpEngine().execute(

@@ -798,3 +798,9 @@
 - Commits: `ce6810a22dda2448ddb8648ba6864ed2b05f37da`, `ac1caeddeef899c23862d6e45d3956bd2bf2349e`.
 - Engine now checks for absent/null checkpoint collections before dereferencing them, so a parseable but incomplete JSON checkpoint fails closed instead of throwing an uncontrolled null dereference. Added regression coverage using a checkpoint payload with required collections omitted.
 - Test/build remain unexecuted. Latest branch head should be rechecked; no phone testing, deployment, merge, or release.
+
+
+## OAuth token freshness hardening — 2026-12-09
+- X and TikTok clients no longer treat an access token with missing expiry metadata and no refresh token as indefinitely valid. Such legacy sessions now fail closed and require a fresh provider login; known-fresh tokens still work, and expired tokens with refresh tokens still attempt refresh.
+- Reason: missing local metadata cannot prove provider token validity. This prevents stale credentials being reported as usable indefinitely.
+- Source-only change. Android compile, JVM tests, Worker tests, provider OAuth, and runtime behavior remain unverified; no CI or device test was run.

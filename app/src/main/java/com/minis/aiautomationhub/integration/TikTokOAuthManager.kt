@@ -141,9 +141,8 @@ object TikTokOAuthManager {
         val expiry = secure.getString("tiktok_token_expires_at", null)?.toLongOrNull()
         if (expiry != null && System.currentTimeMillis() < expiry - 60_000L) return true
         val refreshToken = AppSecrets.get("TIKTOK_REFRESH_TOKEN")
-        // An older install may have an access token without expiry metadata. Refresh it
-        // when possible; do not silently treat a known-expired token as usable.
-        if (expiry == null && refreshToken.isNullOrBlank()) return true
+        // Missing expiry metadata is not proof that a legacy access token is valid.
+        // Without a refresh token we cannot safely establish freshness, so require re-auth.
         if (refreshToken.isNullOrBlank()) return false
         val response = BackendClient.getInstance(context).refreshTikTokOAuth(refreshToken)
         if (!response.success || response.body.isNullOrBlank()) return false
