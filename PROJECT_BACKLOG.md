@@ -374,3 +374,8 @@
 - [x] Bound aggregate secret bytes before serialization and reject unsupported control characters.
 - [x] Add regression tests for oversize/control input.
 - [ ] Run codec tests and full build.
+
+
+## Vault codec syntax correction
+- [x] Use a block-bodied validator with exception containment and correct Kotlin character escapes.
+- [ ] Run JVM tests/build.

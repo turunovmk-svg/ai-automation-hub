@@ -36,12 +36,13 @@ object VaultBundleCodec {
         return bundle
     }
 
-    fun isValid(bundle: VaultBundle): Boolean = try {
+    fun isValid(bundle: VaultBundle): Boolean {
+        return try {
         if (bundle.formatVersion != FORMAT_VERSION || bundle.secrets.size > MAX_SECRETS) return false
         var totalSecretBytes = 0L
         for ((name, value) in bundle.secrets) {
             if (!secretName.matches(name) || value == null || value.length > MAX_SECRET_VALUE_CHARS) return false
-            if (value.any { it.code < 0x20 && it !in setOf('\\n', '\\r', '\\t') }) return false
+            if (value.any { it.code < 0x20 && it !in setOf('\n', '\r', '\t') }) return false
             totalSecretBytes += name.toByteArray(Charsets.UTF_8).size + value.toByteArray(Charsets.UTF_8).size
             if (totalSecretBytes > MAX_TOTAL_SECRET_BYTES) return false
         }
@@ -52,7 +53,8 @@ object VaultBundleCodec {
         if (bundle.settings["background_enabled"] !in setOf("true", "false")) return false
         if (bundle.settings["step_timeout_sec"] !in setOf("15", "30", "60")) return false
         true
-    } catch (_: Exception) {
-        false
+        } catch (_: Exception) {
+            false
+        }
     }
 }

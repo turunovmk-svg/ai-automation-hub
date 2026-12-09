@@ -532,3 +532,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Vault bundle size hardening — 2026-12-09
 - Added an aggregate secret-byte cap and rejected unsupported control characters before JSON serialization, limiting memory amplification from unexpectedly large local secrets. Switched the vault-only JSON codec to a dedicated Gson without HTML escaping; the payload remains bounded by the encoded-size limit.
 - Added regression tests for aggregate size and control-character rejection. Not run.
+
+
+## Vault codec syntax correction — 2026-12-09
+- Corrected Kotlin expression-body/return structure in bundle validation and fixed escaped control-character literals in the regression test. The validator now returns false on malformed deserialized bundle state rather than allowing a null-related exception to escape.

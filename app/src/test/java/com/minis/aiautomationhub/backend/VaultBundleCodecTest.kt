@@ -40,7 +40,7 @@ class VaultBundleCodecTest {
     @Test
     fun `bundle rejects oversized aggregate secret data and unsupported control characters`() {
         val large = validBundle().copy(secrets = mapOf("TOKEN" to "x".repeat(100_001)))
-        val control = validBundle().copy(secrets = mapOf("TOKEN" to "bad\\u0001value"))
+        val control = validBundle().copy(secrets = mapOf("TOKEN" to "bad\u0001value"))
         assertFalse(VaultBundleCodec.isValid(large))
         assertFalse(VaultBundleCodec.isValid(control))
     }
