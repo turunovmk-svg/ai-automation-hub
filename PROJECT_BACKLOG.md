@@ -793,3 +793,8 @@
 - Added creator-info/privacy-option loading, video file selection, caption, AI-generated label, explicit confirmation, TikTok FILE_UPLOAD initialization, chunked binary upload through an HTTPS/domain-allowlisted DNS-pinned OkHttp client, and bounded publish-status polling.
 - Video files are staged to cache with a 512 MiB cap and deleted afterward; upload URLs are not logged and redirects are disabled. The UI displays creator privacy choices and defaults to SELF_ONLY when available.
 - Source-only; must verify API schema, upload chunk contract, media metadata handling, privacy options, token refresh, and real TikTok app approval in tests. This flow cannot be considered working until tested with an approved developer app.
+
+
+## TikTok upload URL/chunk policy tests — 2026-12-09
+- Extracted pure validation for TikTok upload URLs and chunk planning; added tests rejecting non-HTTPS, lookalike domains, credentials, nonstandard ports and loopback targets, plus chunk bounds.
+- Tests are unrun; actual TikTok upload contract still needs configured-app integration validation.

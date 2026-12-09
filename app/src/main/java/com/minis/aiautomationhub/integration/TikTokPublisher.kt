@@ -22,6 +22,26 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
+internal fun isAllowedTikTokUploadUrl(rawUrl: String): Boolean {
+    val uri = try { java.net.URI(rawUrl) } catch (_: Exception) { return false }
+    val host = uri.host?.lowercase() ?: return false
+    if (!uri.scheme.equals("https", true) || uri.userInfo != null ||
+        (uri.port != -1 && uri.port != 443) ||
+        !(host == "tiktokapis.com" || host.endsWith(".tiktokapis.com"))) return false
+    return UrlGuard.checkSyntax(rawUrl).valid
+}
+
+internal fun tikTokUploadChunkSize(size: Long): Int? {
+    if (size <= 0L || size > 512L * 1024L * 1024L) return null
+    return if (size < 5L * 1024L * 1024L) size.toInt() else 5 * 1024 * 1024
+}
+
+internal fun tikTokUploadChunkCount(size: Long, chunkSize: Int): Int? {
+    if (chunkSize <= 0 || size <= 0L) return null
+    val count = (size + chunkSize - 1) / chunkSize
+    return count.takeIf { it in 1..1000 }?.toInt()
+}
+
 data class TikTokCreatorInfo(
     val nickname: String,
     val privacyOptions: List<String>,
@@ -107,11 +127,10 @@ object TikTokPublisher {
                 "video/webm" -> "video/webm"
                 else -> return "Поддерживаются видео MP4, QuickTime и WebM."
             }
-            val chunkSize = when {
-                size < MIN_CHUNK_BYTES -> size.toInt()
-                else -> MIN_CHUNK_BYTES.coerceIn(MIN_CHUNK_BYTES, MAX_CHUNK_BYTES)
-            }
-            val chunks = ((size + chunkSize - 1) / chunkSize).toInt()
+            val chunkSize = tikTokUploadChunkSize(size)
+                ?: return "Размер видео должен быть от 1 байта до 512 МБ."
+            val chunks = tikTokUploadChunkCount(size, chunkSize)
+                ?: return "Не удалось безопасно разбить видео на части для загрузки."
             val init = JSONObject()
                 .put("post_info", JSONObject()
                     .put("title", safeTitle)
@@ -217,9 +236,7 @@ object TikTokPublisher {
     private fun uploadChunks(uploadUrl: String, file: File, contentType: String, chunkSize: Int, totalSize: Long) {
         val uri = try { java.net.URI(uploadUrl) } catch (_: Exception) { null }
             ?: throw IllegalStateException("TikTok вернул некорректный адрес загрузки.")
-        if (!uri.scheme.equals("https", true) || uri.userInfo != null || uri.host.isNullOrBlank() ||
-            (uri.port != -1 && uri.port != 443) ||
-            !(uri.host.equals("tiktokapis.com", true) || uri.host.endsWith(".tiktokapis.com", true))) {
+        if (!isAllowedTikTokUploadUrl(uploadUrl)) {
             throw IllegalStateException("TikTok вернул недопустимый адрес загрузки.")
         }
         val host = uri.host
