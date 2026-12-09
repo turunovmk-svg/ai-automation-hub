@@ -75,7 +75,7 @@ fun AppNavigator(activity: ComponentActivity) {
 
     // P0-fix PC-01: prefs должен быть объявлен ДО использования в startRoute
     val prefs: SharedPreferences = context.getSharedPreferences("ai_automation_hub_app", Context.MODE_PRIVATE)
-    val firstRun by remember { mutableStateOf(prefs.getBoolean("first_run", true)) }
+    var firstRun by remember { mutableStateOf(prefs.getBoolean("first_run", true)) }
 
     val startRoute = remember {
         when (prefs.getString("start_route", null)) {
@@ -106,58 +106,60 @@ fun AppNavigator(activity: ComponentActivity) {
     var scenarioIdToView by remember { mutableStateOf<String?>(null) }
     var currentEditingScript by remember { mutableStateOf<ScriptDefinition?>(null) }
 
+    fun ensureWelcomeDemo(): ScriptDefinition? {
+        val repository = ScriptRepository.getInstance(context)
+        val demoId = "demo-welcome"
+        repository.getScriptById(demoId)?.let { return it }
+        val demo = ScriptDefinition(
+            id = demoId,
+            name = "Демо: проверка условия",
+            version = 1,
+            steps = listOf(
+                ScriptStep.SetVariable("score", ScriptValue.Num(42.0), id = "demo-v1"),
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("{{score}}"),
+                    operator = ">=",
+                    right = ScriptValue.Num(30.0),
+                    onTrue = listOf(
+                        ScriptStep.Notification("Демо", "Порог пройден: {{score}}", id = "demo-t1")
+                    ),
+                    onFalse = listOf(
+                        ScriptStep.Notification("Демо", "Порог не пройден: {{score}}", id = "demo-f1")
+                    ),
+                    id = "demo-c1"
+                )
+            ),
+            layout = mapOf(
+                "demo-v1" to NodePosition(24f, 24f),
+                "demo-c1" to NodePosition(24f, 150f),
+                "demo-t1" to NodePosition(280f, 240f),
+                "demo-f1" to NodePosition(24f, 340f)
+            )
+        )
+        return if (repository.saveScript(demo)) demo else repository.getScriptById(demoId)
+    }
+
     if (firstRun) {
         OnboardingScreen(
             onRunDemo = {
-                prefs.edit().putBoolean("first_run", false).apply()
-                // TASK C: создаём реальный демо-сценарий (идемпотентно)
-                val repository = ScriptRepository.getInstance(context)
-                val demoId = "demo-welcome"
-                if (repository.getScriptById(demoId) == null) {
-                    val demo = ScriptDefinition(
-                        id = demoId,
-                        name = "Демо: проверка условия",
-                        version = 1,
-                        steps = listOf(
-                            ScriptStep.SetVariable("score", ScriptValue.Num(42.0), id = "demo-v1"),
-                            ScriptStep.Condition(
-                                left = ScriptValue.Str("{{score}}"),
-                                operator = ">=",
-                                right = ScriptValue.Num(30.0),
-                                onTrue = listOf(
-                                    ScriptStep.Notification("Демо", "Порог пройден: {{score}}", id = "demo-t1")
-                                ),
-                                onFalse = listOf(
-                                    ScriptStep.Notification("Демо", "Порог не пройден: {{score}}", id = "demo-f1")
-                                ),
-                                id = "demo-c1"
-                            )
-                        ),
-                        layout = mapOf(
-                            "demo-v1" to NodePosition(24f, 24f),
-                            "demo-c1" to NodePosition(24f, 150f),
-                            "demo-t1" to NodePosition(280f, 240f),
-                            "demo-f1" to NodePosition(24f, 340f)
-                        )
-                    )
-                    repository.saveScript(demo)
-                }
-                val demoToRun = repository.getScriptById(demoId)
-                if (demoToRun != null) scope.launch {
-                    ScriptRunner(context).run(demoToRun)
-                }
+                prefs.edit().putBoolean("first_run", false).commit()
+                firstRun = false
+                val demo = ensureWelcomeDemo()
+                if (demo != null) scope.launch { ScriptRunner(context).run(demo) }
                 selectedRoute = HubScreenRoute.Home
             },
             onOpenScenario = {
-                val demoId = "demo-welcome"
-                val repository = ScriptRepository.getInstance(context)
-                if (repository.getScriptById(demoId) != null) {
-                    scenarioIdToView = demoId
+                val demo = ensureWelcomeDemo()
+                if (demo != null) {
+                    prefs.edit().putBoolean("first_run", false).commit()
+                    firstRun = false
+                    scenarioIdToView = demo.id
                     selectedRoute = HubScreenRoute.History
                 }
             },
             onSkip = {
-                prefs.edit().putBoolean("first_run", false).apply()
+                prefs.edit().putBoolean("first_run", false).commit()
+                firstRun = false
             }
         )
         return

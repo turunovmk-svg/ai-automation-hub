@@ -502,3 +502,10 @@
 - [x] Browser Manager now rejects HTTP and non-HTTPS URLs for top-level navigation, subresources and typed address navigation; authenticated cookies/session data are not intentionally sent over cleartext HTTP.
 - [x] Add pure URL-scheme regression tests.
 - [ ] This does not solve WebView socket-level DNS pinning; the browser remains not release-secure until that transport boundary is redesigned and tested.
+
+
+## First-run onboarding state fix — 2026-12-09
+- [x] Fix `firstRun` as mutable Compose state; previously callbacks wrote SharedPreferences but never changed the remembered state, so the onboarding screen could remain visible after skip/demo.
+- [x] Centralize idempotent demo creation and ensure “open scenario” works on a fresh install before the demo has been created.
+- [x] Persist first-run completion synchronously and update Compose state for run, open and skip actions.
+- [ ] Verify first-run flow and demo execution in a build/runtime test.
