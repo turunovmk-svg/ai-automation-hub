@@ -161,8 +161,9 @@ sealed class ScriptStep {
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
-            ctx.log("Задержка ${ms} мс")
-            delay(ms)
+            val boundedMs = ms.coerceIn(0L, MAX_DELAY_MS)
+            ctx.log("Задержка ${boundedMs} мс")
+            delay(boundedMs)
             return ToolResult.success(
                 output = "Delay completed: ${ms}ms",
                 metadata = mapOf("durationMs" to ms)
@@ -225,7 +226,7 @@ sealed class ScriptStep {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
             val collection = ctx.variables[collectionVariable]
             val items = when (collection) {
-                is ScriptValue.Str -> collection.value.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                is ScriptValue.Str -> collection.value.take(MAX_COLLECTION_CHARS).split(",").map { it.trim() }.filter { it.isNotEmpty() }
                 else -> emptyList()
             }
             val limited = items.take(MAX_LOOP_ITERATIONS)
@@ -259,7 +260,7 @@ sealed class ScriptStep {
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
-            val iterations = count.coerceAtMost(MAX_LOOP_ITERATIONS)
+            val iterations = count.coerceIn(0, MAX_LOOP_ITERATIONS)
             ctx.log("Цикл: $iterations итераций (лимит $MAX_LOOP_ITERATIONS)")
 
             for (i in 0 until iterations) {
@@ -377,17 +378,19 @@ sealed class ScriptStep {
                 query = resolvedQuery
             )
 
+            val retryLimit = maxRetries.coerceIn(0, MAX_HTTP_RETRIES)
+            val boundedRetryDelay = retryDelayMs.coerceIn(0L, MAX_RETRY_DELAY_MS)
             var attempt = 0
             var lastResult: HttpResult
             while (true) {
                 attempt++
                 ctx.log("HTTP $method ${maskUrlForLog(ctx.resolveMasked(url))} (попытка $attempt)")
                 lastResult = ctx.host.executeHttp(spec)
-                if (lastResult.success || attempt > maxRetries || ctx.isCancelled()) {
-                    break
-                }
-                ctx.log("Повтор через ${retryDelayMs} мс")
-                delay(retryDelayMs)
+                val retryable = !lastResult.success &&
+                    (lastResult.statusCode == 0 || lastResult.statusCode == 429 || lastResult.statusCode in 500..599)
+                if (!retryable || attempt > retryLimit || ctx.isCancelled()) break
+                ctx.log("Повтор через ${boundedRetryDelay} мс")
+                delay(boundedRetryDelay)
             }
 
             val httpResult = ToolResult.fromHttp(lastResult)

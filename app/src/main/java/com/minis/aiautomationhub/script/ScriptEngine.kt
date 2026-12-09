@@ -6,6 +6,10 @@ import kotlinx.coroutines.yield
 
 /** Защита от бесконечных/ресурсоёмких циклов (паспорт §4.1). */
 const val MAX_LOOP_ITERATIONS = 1000
+const val MAX_COLLECTION_CHARS = 100_000
+const val MAX_DELAY_MS = 24L * 60L * 60L * 1000L
+const val MAX_HTTP_RETRIES = 5
+const val MAX_RETRY_DELAY_MS = 60_000L
 
 /** Максимальное число шагов в одном запуске. */
 const val MAX_STEPS_PER_RUN = 10_000

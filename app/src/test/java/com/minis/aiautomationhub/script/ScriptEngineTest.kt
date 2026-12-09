@@ -103,6 +103,32 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun httpRetriesAreBoundedAndClientErrorsAreNotRetried() = runTest {
+        host.nextHttpResult = HttpResult(success = false, statusCode = 503, body = "", errorMessage = "unavailable")
+        val retryScript = ScriptDefinition(
+            id = "retry-bounds", name = "Retry bounds",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET", url = "https://example.com/", maxRetries = 99,
+                retryDelayMs = Long.MAX_VALUE, id = "retry-step"
+            ))
+        )
+        val result = ScriptEngine(host).execute(retryScript)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals(6, host.httpCalls.size)
+
+        host.httpCalls.clear()
+        host.nextHttpResult = HttpResult(success = false, statusCode = 400, body = "", errorMessage = "bad request")
+        val clientErrorScript = ScriptDefinition(
+            id = "no-retry-4xx", name = "No retry 4xx",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET", url = "https://example.com/", maxRetries = 5, retryDelayMs = 0
+            ))
+        )
+        ScriptEngine(host).execute(clientErrorScript)
+        assertEquals(1, host.httpCalls.size)
+    }
+
+    @Test
     fun `http success stores response and status`() = runTest {
         host.nextHttpResult = HttpResult(success = true, statusCode = 200, body = "hello-body")
         val script = ScriptDefinition(

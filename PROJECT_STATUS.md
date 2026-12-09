@@ -88,3 +88,5 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Integration checks now have real user-triggered Telegram getMe and AI-endpoint probes executed off the UI thread. Telegram is only marked connected when HTTP 200 contains an explicit JSON `"ok": true`; merely storing a token no longer paints it as connected.
 
 - Integrations screen now lists X/Twitter, TikTok, and Mastodon credential slots without falsely marking them connected. These are not full OAuth/social publishing integrations yet; current supported path is secret storage plus the configurable HTTP workflow step, subject to each provider's API permissions. AI key status follows the configured secret name rather than hardcoding AI_API_KEY.
+
+- Script execution now clamps imported delay, loop count, collection input, retry count and retry delay. HTTP retries are limited to five and occur only for network failures, HTTP 429, and 5xx; ordinary 4xx responses are not retried. Added regression tests for retry bounds and client-error behavior.
