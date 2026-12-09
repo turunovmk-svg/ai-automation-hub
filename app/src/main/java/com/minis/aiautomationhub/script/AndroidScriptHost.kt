@@ -93,10 +93,11 @@ class AndroidScriptHost(private val context: Context) : ScriptHost {
         }
     }
 
-    override fun executeHttp(request: HttpRequestSpec): HttpResult {
-        // HttpEngine — синхронный (blocking IO); вызывать из фонового потока
-        return httpEngine.execute(request)
-    }
+    override fun executeHttp(request: HttpRequestSpec): HttpResult =
+        httpEngine.execute(request)
+
+    override fun executeHttp(request: HttpRequestSpec, isCancelled: () -> Boolean): HttpResult =
+        httpEngine.execute(request, isCancelled)
 
     override suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult =
         BrowserAutomationCoordinator.execute(request)

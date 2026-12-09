@@ -124,4 +124,37 @@ class HttpEngineTest {
             assertEquals("ok", result.body)
         }
     }
+    @Test fun cancellationInterruptsAnInFlightHttpCall() {
+        ServerSocket(0).use { server ->
+            server.soTimeout = 3000
+            val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+            val serverThread = Thread {
+                try {
+                    server.accept().use { socket ->
+                        Thread.sleep(2500)
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            val engine = HttpEngine(
+                addressChecker = { _, _ -> null },
+                dnsResolver = { listOf(InetAddress.getByName("127.0.0.1")) }
+            )
+            val cancelThread = Thread {
+                try { Thread.sleep(150) } catch (_: InterruptedException) { }
+                cancelled.set(true)
+            }.apply { isDaemon = true; start() }
+            val started = System.currentTimeMillis()
+            val result = engine.execute(
+                request("http://public.example:${server.localPort}/slow").copy(timeoutMs = 5000),
+                isCancelled = { cancelled.get() }
+            )
+            val elapsed = System.currentTimeMillis() - started
+            assertFalse(result.success)
+            assertEquals("Request cancelled", result.errorMessage)
+            assertTrue("Cancellation should abort the active call quickly; elapsed=$elapsed ms", elapsed < 1800)
+            cancelThread.join(1000)
+            serverThread.join(1000)
+        }
+    }
+
 }

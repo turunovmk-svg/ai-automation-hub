@@ -33,6 +33,12 @@ interface ScriptHost {
      */
     fun executeHttp(request: HttpRequestSpec): HttpResult
 
+    /** Cancellation-aware overload. Existing test/dry-run hosts remain source-compatible. */
+    fun executeHttp(request: HttpRequestSpec, isCancelled: () -> Boolean): HttpResult {
+        if (isCancelled()) return HttpResult(false, 0, "", "Request cancelled")
+        return executeHttp(request)
+    }
+
     /** Execute a user-approved action in the currently open authenticated Browser Manager. */
     suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult =
         BrowserActionResult(false, "Browser automation is unavailable in this host")

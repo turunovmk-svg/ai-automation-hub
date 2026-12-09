@@ -434,7 +434,7 @@ sealed class ScriptStep {
             while (true) {
                 attempt++
                 ctx.log("HTTP $method ${maskUrlForLog(ctx.resolveMasked(url))} (попытка $attempt)")
-                lastResult = ctx.host.executeHttp(spec)
+                lastResult = ctx.host.executeHttp(spec) { ctx.isCancelled() }
                 val retryable = !lastResult.success &&
                     (lastResult.statusCode == 0 || lastResult.statusCode == 429 || lastResult.statusCode in 500..599)
                 if (!retryable || attempt > retryLimit || ctx.isCancelled()) break

@@ -13,6 +13,7 @@ import java.net.URI
 import java.net.URLEncoder
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * HTTP-движок с SSRF-защитой.
@@ -105,7 +106,27 @@ class HttpEngine(
                 } else null
                 builder.method(currentMethod, effectiveBody)
 
-                client.newCall(builder.build()).execute().use { response ->
+                val call = client.newCall(builder.build())
+                val requestFinished = AtomicBoolean(false)
+                val cancellationWatcher = Thread {
+                    while (!requestFinished.get()) {
+                        if (isCancelled()) {
+                            call.cancel()
+                            break
+                        }
+                        try {
+                            Thread.sleep(40)
+                        } catch (_: InterruptedException) {
+                            break
+                        }
+                    }
+                }.apply {
+                    name = "hub-http-cancel-watch"
+                    isDaemon = true
+                    start()
+                }
+                try {
+                    call.execute().use { response ->
                     responseCode = response.code
                     val location = response.header("Location")
                     val isRedirect = responseCode in setOf(301, 302, 303, 307, 308) && location != null
@@ -124,10 +145,15 @@ class HttpEngine(
                             readLimited(it, maxResponseBytes, currentUrl)
                         } ?: ""
                     }
+                    }
+                } finally {
+                    requestFinished.set(true)
+                    cancellationWatcher.interrupt()
                 }
             } catch (e: ResponseTooLargeException) {
                 return HttpResult(false, 0, "", e.message ?: "Response too large")
             } catch (e: Exception) {
+                if (isCancelled()) return HttpResult(false, 0, "", "Request cancelled")
                 return HttpResult(false, 0, "", sanitize("Network error", currentUrl, e))
             }
 

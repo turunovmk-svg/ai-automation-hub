@@ -62,6 +62,11 @@ class ScriptRunnerWorker(
         }
     }
 
+    override fun onStopped() {
+        inputData.getString(KEY_SCRIPT_ID)?.let { ScriptRunner(applicationContext).cancel(it) }
+        super.onStopped()
+    }
+
     /** Уведомление «Требуется подтверждение» с переходом в приложение. */
     private fun notifyConfirmationRequired() {
         val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE)
