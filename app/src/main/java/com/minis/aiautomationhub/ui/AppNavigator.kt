@@ -1,4 +1,7 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi::class)
 package com.minis.aiautomationhub.ui
+
+
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -10,30 +13,39 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.tween
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.minis.aiautomationhub.script.NodePosition
+import com.minis.aiautomationhub.ui.hubColors
+import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptRunner
 import com.minis.aiautomationhub.script.ScriptStep
+import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ScriptStatus
 import kotlinx.coroutines.launch
 
@@ -46,27 +58,89 @@ import kotlinx.coroutines.launch
  * - Scaffold (основная структура экрана с contentArea)
  * - Анимации переходов между экранами
  */
+@androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 @Composable
-fun AIAutomationHubApp(activity: ComponentActivity) {
+fun AppNavigator(activity: ComponentActivity) {
     val context: Context = activity.applicationContext
-    val themeMode by rememberThemeMode()
+    // Тема из SharedPreferences с применением при переключении
+    val settingsPrefs = remember { context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE) }
+    val initialThemeMode: ThemeMode = modeFromPrefs(settingsPrefs.getString("theme_mode", "system"))
+    var themeMode = remember { androidx.compose.runtime.mutableStateOf(initialThemeMode) }
     val colors = hubColors()
     val scope = rememberCoroutineScope()
 
     val windowSizeClass = calculateWindowSizeClass(activity)
     val isTablet = windowSizeClass.widthSizeClass == WindowWidthSizeClass.Expanded
 
-    var selectedRoute by remember { mutableStateOf(HubScreenRoute.Home) }
-    var scenarioIdToView by remember { mutableStateOf<String?>(null) }
-    var currentEditingScript by remember { mutableStateOf<ScriptDefinition?>(null) }
-
+    // P0-fix PC-01: prefs должен быть объявлен ДО использования в startRoute
     val prefs: SharedPreferences = context.getSharedPreferences("ai_automation_hub_app", Context.MODE_PRIVATE)
     val firstRun by remember { mutableStateOf(prefs.getBoolean("first_run", true)) }
+
+    val startRoute = remember {
+        when (prefs.getString("start_route", null)) {
+            "confirmations" -> {
+                prefs.edit().remove("start_route").apply()
+                HubScreenRoute.Confirmations
+            }
+            else -> HubScreenRoute.Home
+        }
+    }
+    var selectedRoute by remember { mutableStateOf(startRoute) }
+
+    // PC-17: при живом Activity маршрут из onNewIntent попадает в prefs —
+    // реагируем на его изменение и переключаем экран (одноразово).
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "start_route") {
+                val route = prefs.getString("start_route", null)
+                prefs.edit().remove("start_route").apply()
+                when (route) {
+                    "confirmations" -> selectedRoute = HubScreenRoute.Confirmations
+                }
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    var scenarioIdToView by remember { mutableStateOf<String?>(null) }
+    var currentEditingScript by remember { mutableStateOf<ScriptDefinition?>(null) }
 
     if (firstRun) {
         OnboardingScreen(
             onRunDemo = {
                 prefs.edit().putBoolean("first_run", false).apply()
+                // TASK C: создаём реальный демо-сценарий (идемпотентно)
+                val repository = ScriptRepository.getInstance(context)
+                val demoId = "demo-welcome"
+                if (repository.getScriptById(demoId) == null) {
+                    val demo = ScriptDefinition(
+                        id = demoId,
+                        name = "Демо: проверка условия",
+                        version = 1,
+                        steps = listOf(
+                            ScriptStep.SetVariable("score", ScriptValue.Num(42.0), id = "demo-v1"),
+                            ScriptStep.Condition(
+                                left = ScriptValue.Str("{{score}}"),
+                                operator = ">=",
+                                right = ScriptValue.Num(30.0),
+                                onTrue = listOf(
+                                    ScriptStep.Notification("Демо", "Порог пройден: {{score}}", id = "demo-t1")
+                                ),
+                                onFalse = listOf(
+                                    ScriptStep.Notification("Демо", "Порог не пройден: {{score}}", id = "demo-f1")
+                                ),
+                                id = "demo-c1"
+                            )
+                        ),
+                        layout = mapOf(
+                            "demo-v1" to NodePosition(24f, 24f),
+                            "demo-c1" to NodePosition(24f, 150f),
+                            "demo-t1" to NodePosition(280f, 240f),
+                            "demo-f1" to NodePosition(24f, 340f)
+                        )
+                    )
+                    repository.saveScript(demo)
+                }
                 selectedRoute = HubScreenRoute.Home
             },
             onSkip = {
@@ -83,10 +157,31 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
         }
     }
 
-    HubTheme(themeMode = themeMode) {
+    val switchTheme: () -> Unit = {
+        val current = settingsPrefs.getString("theme_mode", "system") ?: "system"
+        val next = when (current) {
+            "system" -> "light"
+            "light" -> "dark"
+            else -> "system"
+        }
+        settingsPrefs.edit().putString("theme_mode", next).apply()
+        themeMode.value = modeFromPrefs(next)
+    }
+
+    val confirmDecision: (ScriptDefinition, Boolean) -> Unit = { script, approved ->
+        scope.launch {
+            val runner = ScriptRunner(context)
+            if (approved) {
+                runner.approvePending(script)
+            } else {
+                runner.rejectPending(script)
+            }
+        }
+    }
+
+    HubTheme(themeMode = themeMode.value) {
         if (isTablet) {
             TabletLayout(
-                colors = colors,
                 context = context,
                 selectedRoute = selectedRoute,
                 scenarioIdToView = scenarioIdToView,
@@ -95,11 +190,12 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                 onScenarioIdChange = { scenarioIdToView = it },
                 onEditingScriptChange = { currentEditingScript = it },
                 onRunScript = runScript,
+                onThemeSwitch = switchTheme,
+                onConfirmDecision = confirmDecision,
                 prefs = prefs
             )
         } else {
             PhoneLayout(
-                colors = colors,
                 context = context,
                 selectedRoute = selectedRoute,
                 scenarioIdToView = scenarioIdToView,
@@ -108,6 +204,7 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
                 onScenarioIdChange = { scenarioIdToView = it },
                 onEditingScriptChange = { currentEditingScript = it },
                 onRunScript = runScript,
+                onThemeSwitch = switchTheme,
                 prefs = prefs
             )
         }
@@ -117,7 +214,6 @@ fun AIAutomationHubApp(activity: ComponentActivity) {
 /** Макет для планшета: навигация слева, контент справа. */
 @Composable
 private fun TabletLayout(
-    colors: androidx.compose.material3.ColorScheme,
     context: Context,
     selectedRoute: HubScreenRoute,
     scenarioIdToView: String?,
@@ -126,6 +222,8 @@ private fun TabletLayout(
     onScenarioIdChange: (String?) -> Unit,
     onEditingScriptChange: (ScriptDefinition?) -> Unit,
     onRunScript: (ScriptDefinition) -> Unit,
+    onThemeSwitch: () -> Unit,
+    onConfirmDecision: (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
     prefs: SharedPreferences
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
@@ -154,6 +252,8 @@ private fun TabletLayout(
                 onScenarioIdChange = onScenarioIdChange,
                 onEditingScriptChange = onEditingScriptChange,
                 onRunScript = onRunScript,
+                onThemeSwitch = onThemeSwitch,
+                onConfirmDecision = onConfirmDecision,
                 prefs = prefs
             )
         }
@@ -163,7 +263,6 @@ private fun TabletLayout(
 /** Макет для телефона: BottomNavigation снизу, контент сверху. */
 @Composable
 private fun PhoneLayout(
-    colors: androidx.compose.material3.ColorScheme,
     context: Context,
     selectedRoute: HubScreenRoute,
     scenarioIdToView: String?,
@@ -172,11 +271,13 @@ private fun PhoneLayout(
     onScenarioIdChange: (String?) -> Unit,
     onEditingScriptChange: (ScriptDefinition?) -> Unit,
     onRunScript: (ScriptDefinition) -> Unit,
+    onThemeSwitch: () -> Unit,
+    onConfirmDecision: (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
     prefs: SharedPreferences
 ) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = colors.background,
+        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
         bottomBar = {
             BottomNavigationBar(
                 selectedRoute = selectedRoute,
@@ -203,6 +304,8 @@ private fun PhoneLayout(
                 onScenarioIdChange = onScenarioIdChange,
                 onEditingScriptChange = onEditingScriptChange,
                 onRunScript = onRunScript,
+                onThemeSwitch = onThemeSwitch,
+                onConfirmDecision = onConfirmDecision,
                 prefs = prefs
             )
         }
@@ -220,6 +323,8 @@ private fun ScreenContent(
     onScenarioIdChange: (String?) -> Unit,
     onEditingScriptChange: (ScriptDefinition?) -> Unit,
     onRunScript: (ScriptDefinition) -> Unit,
+    onThemeSwitch: () -> Unit,
+    onConfirmDecision: (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
     prefs: SharedPreferences
 ) {
     val colors = hubColors()
@@ -269,7 +374,11 @@ private fun ScreenContent(
                         onRouteChange(HubScreenRoute.History)
                     },
                     onTemplateClick = { onRouteChange(HubScreenRoute.Templates) },
-                    onHistoryClick = { onRouteChange(HubScreenRoute.History) }
+                    onHistoryClick = { onRouteChange(HubScreenRoute.History) },
+                    pendingCount = ScriptRepository.getInstance(context)
+                        .listPendingConfirmations()
+                        .count { it.confirmed == null },
+                    onOpenConfirmations = { onRouteChange(HubScreenRoute.Confirmations) }
                 )
             }
         }
@@ -314,6 +423,7 @@ private fun ScreenContent(
                         }
                     },
                     onRunScript = onRunScript,
+                    onAiGenerate = { onRouteChange(HubScreenRoute.AiGenerate) },
                     onAddStep = {
                         val repository = ScriptRepository.getInstance(context)
                         val scriptToEdit = currentEditingScript
@@ -372,6 +482,7 @@ private fun ScreenContent(
                         }
                     },
                     onRunScript = onRunScript,
+                    onAiGenerate = { onRouteChange(HubScreenRoute.AiGenerate) },
                     onAddStep = {
                         val repository = ScriptRepository.getInstance(context)
                         val scriptToEdit = currentEditingScript
@@ -438,17 +549,9 @@ private fun ScreenContent(
                 IntegrationsScreen(
                     context = context,
                     onAddIntegration = {
-                        val repository = ScriptRepository.getInstance(context)
-                        val newIntegration = ScriptDefinition(
-                            id = "integration-${java.util.UUID.randomUUID()}",
-                            name = "Новая интеграция",
-                            version = 1,
-                            steps = emptyList(),
-                            layout = null
-                        )
-                        repository.saveScript(newIntegration)
-                        onEditingScriptChange(newIntegration)
-                        onRouteChange(HubScreenRoute.Scenarios)
+                        // TASK J: интеграция != сценарий. Реальных учётных данных нет —
+                        // ведём пользователя в «Секреты», где добавляются credentials.
+                        onRouteChange(HubScreenRoute.Secrets)
                     }
                 )
             }
@@ -467,7 +570,7 @@ private fun ScreenContent(
             ) {
                 SettingsScreen(
                     context = context,
-                    onThemeChange = { cycleTheme(context) },
+                    onThemeChange = { onThemeSwitch() },
                     onNotificationsToggle = { enabled -> setNotificationsEnabled(context, enabled) },
                     onLanguageChange = { cycleLanguage(context) },
                     onTimeoutChange = { cycleTimeout(context) },
@@ -485,7 +588,76 @@ private fun ScreenContent(
                         val repository = ScriptRepository.getInstance(context)
                         repository.clearExecutionHistory()
                     },
-                    onAccountClick = { onRouteChange(HubScreenRoute.Account) }
+                    onAccountClick = { onRouteChange(HubScreenRoute.Account) },
+                    onSecretsClick = { onRouteChange(HubScreenRoute.Secrets) },
+                    onSchedulesClick = { onRouteChange(HubScreenRoute.Schedules) },
+                    onConfirmationsClick = { onRouteChange(HubScreenRoute.Confirmations) }
+                )
+            }
+        }
+        HubScreenRoute.Secrets -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)) + slideInHorizontally(
+                    initialOffsetX = { fullWidth -> fullWidth / 8 },
+                    animationSpec = tween(300)
+                ),
+                exit = slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> -fullWidth / 8 },
+                    animationSpec = tween(200)
+                )
+            ) {
+                SecretsScreen(onBack = { onRouteChange(HubScreenRoute.Settings) })
+            }
+        }
+        HubScreenRoute.Schedules -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)) + slideInHorizontally(
+                    initialOffsetX = { fullWidth -> fullWidth / 8 },
+                    animationSpec = tween(300)
+                ),
+                exit = slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> -fullWidth / 8 },
+                    animationSpec = tween(200)
+                )
+            ) {
+                SchedulesScreen()
+            }
+        }
+        HubScreenRoute.AiGenerate -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)) + slideInHorizontally(
+                    initialOffsetX = { fullWidth -> fullWidth / 8 },
+                    animationSpec = tween(300)
+                ),
+                exit = slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> -fullWidth / 8 },
+                    animationSpec = tween(200)
+                )
+            ) {
+                AiScreen(
+                    onDraftSaved = { onRouteChange(HubScreenRoute.Scenarios) }
+                )
+            }
+        }
+        HubScreenRoute.Confirmations -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)) + slideInHorizontally(
+                    initialOffsetX = { fullWidth -> fullWidth / 8 },
+                    animationSpec = tween(300)
+                ),
+                exit = slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> -fullWidth / 8 },
+                    animationSpec = tween(200)
+                )
+            ) {
+                ConfirmationsScreen(
+                    context = context,
+                    onApprove = { script -> onConfirmDecision(script, true) },
+                    onReject = { script -> onConfirmDecision(script, false) }
                 )
             }
         }
@@ -578,12 +750,6 @@ private fun toggleBackground(context: Context) {
     prefs.edit().putBoolean("background_enabled", !current).apply()
 }
 
-/** Сохранение флага первого запуска через rememberSaveable. */
-private val FirstRunSaver: Saver<Boolean, Any> = listSaver(
-    save = { listOf(it) },
-    restore = { list -> list.firstOrNull() ?: true }
-)
-
 /** Заглушка экрана (для неиспользуемых маршрутов). */
 @Composable
 private fun ScreenPlaceholder(
@@ -598,15 +764,15 @@ private fun ScreenPlaceholder(
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
     ) {
         androidx.compose.material3.Icon(
-            imageVector = route.icon(androidx.compose.material.icons.Icons.Default),
+            imageVector = route.icon(androidx.compose.material.icons.Icons.Filled),
             contentDescription = null,
-            tint = colors.primary,
+            tint = colors.plot,
             modifier = Modifier.size(48.dp)
         )
         androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = route.label,
-            style = typography.headlineSmall,
+            style = typography.titleLarge,
             color = colors.onSurface
         )
         androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(8.dp))
@@ -616,4 +782,11 @@ private fun ScreenPlaceholder(
             color = colors.onSurfaceVariant
         )
     }
+}
+
+/** Режим темы из строкового значения preference. */
+private fun modeFromPrefs(value: String?): ThemeMode {
+    if (value == "light") return ThemeMode.Light
+    if (value == "dark") return ThemeMode.Dark
+    return ThemeMode.System
 }

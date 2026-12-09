@@ -2,6 +2,7 @@ package com.minis.aiautomationhub.backend
 
 import android.content.Context
 import com.google.gson.Gson
+import com.minis.aiautomationhub.script.ModelGson
 import com.minis.aiautomationhub.script.ScriptRepository
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
@@ -22,7 +23,7 @@ import java.nio.charset.StandardCharsets
  *
  * Токен и базовый URL хранятся в SharedPreferences.
  */
-class BackendClient private constructor(context: Context) {
+class BackendClient private constructor(private val context: Context) {
 
     companion object {
         @Volatile private var instance: BackendClient? = null
@@ -34,20 +35,16 @@ class BackendClient private constructor(context: Context) {
         }
     }
 
-    private val prefs: SecurePreferences
-    private val gson = Gson()
-    private val context: Context
+    private val prefs: SecurePreferences = SecurePreferences.getInstance(context)
+    private val gson = ModelGson.gson
 
     /** Базовый URL (из шифрованного хранилища). */
-    private val baseUrl: String get() = prefs.getString("backend_base_url", "https://api.example.com")
+    private val baseUrl: String =
+        prefs.getString("backend_base_url", "https://api.example.com") ?: "https://api.example.com"
 
     /** JWT-токен (из шифрованного хранилища). */
     private val authToken: String? get() = prefs.getString("backend_auth_token", null)
 
-    private constructor(context: Context) {
-        this.context = context.applicationContext
-        prefs = SecurePreferences.getInstance(this.context)
-    }
 
     /** Сохранить базовый URL backend. */
     fun setBaseUrl(url: String) {
@@ -65,7 +62,7 @@ class BackendClient private constructor(context: Context) {
     }
 
     /** Проверить, авторизован ли клиент. */
-    fun isAuthenticated(): Boolean = authToken != null && authToken.isNotEmpty()
+    fun isAuthenticated(): Boolean = !authToken.isNullOrEmpty()
 
     /** Выполнить HTTP-запрос с заголовками. */
     private fun request(

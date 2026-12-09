@@ -2,6 +2,8 @@ package com.minis.aiautomationhub.ui
 
 import android.content.Context
 import androidx.compose.foundation.clickable
+import com.minis.aiautomationhub.ui.hubColors
+import com.minis.aiautomationhub.ui.hubTypography
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,13 +21,20 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
+import com.minis.aiautomationhub.ui.RouteStep
+import com.minis.aiautomationhub.ui.CommonIcons
 
 @Composable
 fun ScenarioDetailScreen(
@@ -100,7 +109,10 @@ fun ScenarioDetailScreen(
                 shape = HubShape.none
             ) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material.icons.filled.Save(Icons.Default, contentDescription = null, tint = colors.onSurface)
+                    Icon(
+                        imageVector = commonIcons.routeCheck,
+                        contentDescription = null
+                    )
                     Text(text = "ЭКСПОРТ ЛОГА →", style = typography.monoMedium, color = colors.onSurface)
                 }
             }

@@ -1,204 +1,281 @@
 package com.minis.aiautomationhub.script
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.yield
+
+/** Защита от бесконечных/ресурсоёмких циклов (паспорт §4.1). */
+const val MAX_LOOP_ITERATIONS = 1000
+
+/** Максимальное число шагов в одном запуске. */
+const val MAX_STEPS_PER_RUN = 10_000
 
 /**
- * Хост исполнения — абстракция над платформенными возможностями.
- *
- * Реализация в приложении: [AndroidScriptHost] (уведомления, HTTP, задержки).
- * В тестах: мок-реализация без Android.
+ * Интерфейс запроса подтверждения пользователя (Compose-диалог в UI).
+ * Фоновый режим (Worker) передаёт null — шаг [ScriptStep.UserConfirmation]
+ * завершается явной ошибкой, а не выполняется скрытно.
  */
-interface ScriptHost {
-    /** Показать уведомление пользователю. */
-    fun notify(title: String, text: String)
+typealias UserConfirmationHandler = suspend (prompt: String) -> Boolean
 
-    /** Записать строку в лог выполнения. */
-    fun log(message: String)
+/**
+ * Интерфейс сохранения чекпоинта выполнения (паспорт §4.1 checkpoint/resume).
+ * Вызывается перед каждым шагом верхнего уровня с текущим индексом и переменными.
+ */
+typealias CheckpointListener = (stepIndex: Int, variables: Map<String, ScriptValue>, completedStepIds: Set<String>) -> Unit
 
-    /** Выполнить HTTP-запрос. */
-    suspend fun httpRequest(method: String, url: String, body: String?, headers: Map<String, String>): HttpResult
-
-    /** Текущее время в миллисекундах (для записей журнала). */
-    fun now(): Long
-}
-
-/** Результат HTTP-запроса. */
-data class HttpResult(
-    val statusCode: Int,
-    val body: String?,
-    val error: String? = null
-) {
-    val isSuccess: Boolean get() = statusCode in 200..299
-}
+/**
+ * Чекпоинт выполнения для восстановления (resume).
+ *
+ * PC-11: прогресс хранится как множество завершённых шагов по их УСТОЙЧИВЫМ
+ * UUID (не по индексу), поэтому resume корректен на любой глубине — включая
+ * вложенные condition/loop/foreach. Индекс оставлен для совместимости
+ * прежних записей и логов.
+ */
+data class ExecutionCheckpoint(
+    val scriptId: String,
+    val stepIndex: Int = 0,
+    val variables: Map<String, ScriptValue> = emptyMap(),
+    val completedStepIds: Set<String> = emptySet()
+)
 
 /** Результат исполнения сценария. */
 data class ExecutionResult(
     val status: ScriptStatus,
-    val log: List<String>,
-    val durationMs: Long,
-    val error: String? = null
+    val log: List<String> = emptyList(),
+    val durationMs: Long = 0,
+    val error: String? = null,
+    val toolResults: List<ToolResult> = emptyList()
 )
 
-/**
- * Движок исполнения сценариев.
- *
- * Интерпретирует [ScriptStep] последовательно:
- * - SetVariable / Notification / Delay / Log — линейные шаги
- * - Condition — ветвление (исполняется onTrue или onFalse по результату сравнения)
- * - Foreach — цикл по элементам коллекции (разделённой запятыми)
- * - HttpRequest — сетевой запрос через [ScriptHost]
- *
- * Ошибки: сетевые ошибки и исключения фиксируются в логе и приводят
- * к статусу FAILED. Подстановки {{var}} и {{secret:NAME}} разрешаются
- * через [PlaceholderResolver] до передачи хосту.
- */
-class ScriptEngine(private val host: ScriptHost) {
+/** Движок исполнения сценариев. */
+class ScriptEngine(
+    private val host: ScriptHost,
+    private val confirmationHandler: UserConfirmationHandler? = null,
+    private val isCancelled: () -> Boolean = { false },
+    private val checkpointListener: CheckpointListener? = null
+) {
 
     private val variables = mutableMapOf<String, ScriptValue>()
     private val logLines = mutableListOf<String>()
+    private val toolResults = mutableListOf<ToolResult>()
+    private var stepCount = 0
+    private var currentTopIndex = 0
+    private val completedStepIds = mutableSetOf<String>()
+    /** Переменные, значение которых получено из секрета — маскируются в логах/выводе. */
+    private val secretDerivedVars = mutableSetOf<String>()
 
-    suspend fun execute(script: ScriptDefinition): ExecutionResult {
-        val startTime = host.now()
+    /** Контекст исполнения, передаваемый каждому шагу. */
+    private val context = EngineToolContext()
+
+    private inner class EngineToolContext : ToolExecutionContext {
+        override val host: ScriptHost get() = this@ScriptEngine.host
+        override val variables: MutableMap<String, ScriptValue> get() = this@ScriptEngine.variables
+        override val confirmationHandler: UserConfirmationHandler? get() = this@ScriptEngine.confirmationHandler
+        override fun isCancelled(): Boolean = this@ScriptEngine.isCancelled()
+        override fun log(message: String) = this@ScriptEngine.log(message)
+        override fun resolve(text: String): String = this@ScriptEngine.resolve(text)
+        override fun resolveMasked(text: String): String = this@ScriptEngine.resolveMasked(text)
+        override fun resolveValue(value: ScriptValue): ScriptValue = this@ScriptEngine.resolveValue(value)
+        override fun displayValue(value: ScriptValue): String = this@ScriptEngine.displayValue(value)
+        override fun trackSecretDerivation(name: String, rawValue: ScriptValue) =
+            this@ScriptEngine.trackSecretDerivation(name, rawValue)
+        override fun isSecretDerived(name: String): Boolean =
+            this@ScriptEngine.secretDerivedVars.contains(name)
+        override suspend fun executeNested(steps: List<ScriptStep>) {
+            this@ScriptEngine.executeSteps(steps, isBranch = true)
+        }
+        override suspend fun saveCheckpoint() {
+            this@ScriptEngine.checkpointListener?.invoke(
+                this@ScriptEngine.currentTopIndex,
+                this@ScriptEngine.variables.toMap(),
+                this@ScriptEngine.completedStepIds.toSet()
+            )
+        }
+    }
+
+    suspend fun execute(
+        script: ScriptDefinition,
+        resumeFrom: ExecutionCheckpoint? = null
+    ): ExecutionResult {
+        val startTime = System.currentTimeMillis()
         variables.clear()
+        secretDerivedVars.clear()
         logLines.clear()
+        toolResults.clear()
+        stepCount = 0
+        completedStepIds.clear()
+
+        // Resume: восстанавливаем переменные и множество завершённых шагов
+        if (resumeFrom != null && resumeFrom.scriptId == script.id) {
+            variables.putAll(resumeFrom.variables)
+            completedStepIds.addAll(resumeFrom.completedStepIds)
+            log("Возобновление: завершено шагов ${resumeFrom.completedStepIds.size}")
+        }
+        val startIndex = resumeFrom?.stepIndex ?: 0
 
         return try {
-            executeSteps(script.steps)
+            executeSteps(script.steps, startIndex = startIndex)
             ExecutionResult(
                 status = ScriptStatus.COMPLETED,
                 log = logLines.toList(),
-                durationMs = host.now() - startTime
+                durationMs = System.currentTimeMillis() - startTime,
+                toolResults = toolResults.toList()
             )
         } catch (e: ScriptExecutionException) {
             log("Ошибка: ${e.message}")
             ExecutionResult(
                 status = ScriptStatus.FAILED,
                 log = logLines.toList(),
-                durationMs = host.now() - startTime,
-                error = e.message
+                durationMs = System.currentTimeMillis() - startTime,
+                error = e.message,
+                toolResults = toolResults.toList()
+            )
+        } catch (e: CancellationException) {
+            ExecutionResult(
+                status = ScriptStatus.CANCELLED,
+                log = logLines.toList(),
+                durationMs = System.currentTimeMillis() - startTime,
+                error = e.message ?: "Выполнение отменено",
+                toolResults = toolResults.toList()
+            )
+        } catch (e: ConfirmationRequiredException) {
+            log("Ожидается подтверждение: ${e.prompt}")
+            ExecutionResult(
+                status = ScriptStatus.WAITING_CONFIRMATION,
+                log = logLines.toList(),
+                durationMs = System.currentTimeMillis() - startTime,
+                error = e.prompt,
+                toolResults = toolResults.toList()
             )
         }
     }
 
-    private suspend fun executeSteps(steps: List<ScriptStep>) {
-        steps.forEach { step -> executeStep(step) }
-    }
+    private suspend fun executeSteps(
+        steps: List<ScriptStep>,
+        isBranch: Boolean = false,
+        startIndex: Int = 0
+    ) {
+        steps.forEachIndexed { index, step ->
+            // PC-11: пропуск по УСТОЙЧИВОМУ UUID — работает на любой глубине
+            // (top-level, condition-ветки, loop/foreach body), устаревший
+            // стартовый индекс используется только для прежних чекпоинтов.
+            val alreadyCompleted = step.id in completedStepIds
+            if (alreadyCompleted) return@forEachIndexed
+            if (!isBranch && !alreadyCompleted) currentTopIndex = index
+            if (!isBranch && index < startIndex) return@forEachIndexed
 
-    private suspend fun executeStep(step: ScriptStep) {
-        when (step) {
-            is ScriptStep.SetVariable -> {
-                val value = resolveValue(step.value)
-                variables[step.name] = value
-                log("Переменная ${step.name} = ${value.toLogString()}")
+            stepCount++
+            if (stepCount > MAX_STEPS_PER_RUN) {
+                throw ScriptExecutionException("Превышен лимит шагов за запуск ($MAX_STEPS_PER_RUN)")
             }
-
-            is ScriptStep.Notification -> {
-                val title = resolve(step.title)
-                val text = resolve(step.text)
-                log("Уведомление: $title")
-                host.notify(title, text)
+            if (isCancelled()) {
+                throw kotlinx.coroutines.CancellationException("Выполнение отменено")
             }
-
-            is ScriptStep.Delay -> {
-                log("Задержка ${step.ms} мс")
-                delay(step.ms)
-            }
-
-            is ScriptStep.Log -> {
-                log("Лог: ${resolve(step.message)}")
-                host.log(resolve(step.message))
-            }
-
-            is ScriptStep.HttpRequest -> {
-                val url = resolve(step.url)
-                val body = step.body?.let { resolve(it) }
-                val headers = step.headers.mapValues { resolve(it.value) }
-                log("HTTP ${step.method} $url")
-                val result = host.httpRequest(step.method, url, body, headers)
-                if (result.isSuccess) {
-                    log("HTTP ${result.statusCode} OK")
-                    step.storeResponseAs?.let { name ->
-                        variables[name] = ScriptValue.Str(result.body ?: "")
-                        log("Ответ сохранён в $name (${result.body?.length ?: 0} байт)")
-                    }
-                } else {
-                    throw ScriptExecutionException("HTTP ${result.statusCode}: ${result.error ?: "ошибка запроса"}")
-                }
-            }
-
-            is ScriptStep.Condition -> {
-                val left = resolveValue(step.left)
-                val right = resolveValue(step.right)
-                val passed = compare(left, step.operator, right)
-                val branch = if (passed) step.onTrue else step.onFalse
-                log("Условие ${left.toLogString()} ${step.operator} ${right.toLogString()} -> ${if (passed) "TRUE" else "FALSE"}")
-                executeSteps(branch)
-            }
-
-            is ScriptStep.Foreach -> {
-                val collection = variables[step.collectionVariable]
-                val items = when (collection) {
-                    is ScriptValue.Str -> collection.value.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                    else -> emptyList()
-                }
-                log("Цикл по ${step.collectionVariable}: ${items.size} элементов")
-                items.forEach { item ->
-                    variables[step.itemVariable] = ScriptValue.Str(item)
-                    executeSteps(step.body)
-                }
-            }
+            executeStep(step)
+            // Отмечаем завершение и сохраняем чекпоинт (для ВСЕХ уровней)
+            completedStepIds.add(step.id)
+            checkpointListener?.invoke(currentTopIndex, variables.toMap(), completedStepIds.toSet())
+            yield()
         }
     }
 
-    private fun resolve(text: String): String = PlaceholderResolver.resolve(text, variables)
+    private suspend fun executeStep(step: ScriptStep): ToolResult {
+        val result = step.executeTool(context)
+        toolResults.add(result)
+        return result
+    }
+
+    private fun trackSecretDerivation(name: String, raw: ScriptValue) {
+        val text = when (raw) {
+            is ScriptValue.Str -> raw.value
+            else -> return
+        }
+        val tainted = SECRET_PATTERN.containsMatchIn(text) ||
+            VARIABLE_PATTERN.findAll(text).any { it.groupValues[1] in secretDerivedVars }
+        if (tainted) secretDerivedVars.add(name)
+    }
+
+    private fun displayValue(value: ScriptValue): String = when (value) {
+        is ScriptValue.Str -> resolveMasked(value.value)
+        else -> value.toLogString()
+    }
+
+    /**
+     * PC-09: resolve с маскировкой секретов.
+     * Переменные подставляются значениями; {{secret:NAME}} -> "***" (без раскрытия).
+     * Используется для любых текстов, покидающих движок (уведомление, история, prompt).
+     */
+    private fun resolveMasked(text: String): String {
+        var masked = text
+        SECRET_PATTERN.findAll(text).forEach { match ->
+            val name = match.groupValues[1]
+            val known = host.resolveSecret(name) != null
+            val display = if (known) "***" else "{{не задан}}"
+            masked = masked.replace(match.value, display)
+        }
+        // Переменные, производные от секретов, тоже маскируются.
+        VARIABLE_PATTERN.findAll(masked).forEach { match ->
+            val name = match.groupValues[1]
+            if (name in secretDerivedVars) masked = masked.replace(match.value, "***")
+        }
+        return resolve(masked)
+    }
+
+    private fun resolve(text: String): String {
+        if (text.isEmpty()) return text
+        var result = text
+        // Секреты
+        SECRET_PATTERN.findAll(result).forEach { match ->
+            val name = match.groupValues[1]
+            val secretValue = host.resolveSecret(name)
+                ?: if (host.isSecretCorrupted(name)) {
+                    throw ScriptExecutionException(
+                        "Секрет '$name' повреждён или недоступен (ошибка хранилища). " +
+                            "Пересоздайте секрет на экране «Секреты»."
+                    )
+                } else ""
+            result = result.replace(match.value, secretValue)
+        }
+        // Переменные
+        VARIABLE_PATTERN.findAll(result).forEach { match ->
+            val name = match.groupValues[1]
+            val value = variables[name]?.toDisplayString() ?: ""
+            result = result.replace(match.value, value)
+        }
+        return result
+    }
 
     private fun resolveValue(value: ScriptValue): ScriptValue = when (value) {
         is ScriptValue.Str -> ScriptValue.Str(resolve(value.value))
         else -> value
     }
 
-    private fun compare(left: ScriptValue, operator: String, right: ScriptValue): Boolean {
-        val leftNum = left.toNumberOrNull()
-        val rightNum = right.toNumberOrNull()
-        return if (leftNum != null && rightNum != null) {
-            when (operator) {
-                ">=" -> leftNum >= rightNum
-                "<=" -> leftNum <= rightNum
-                ">" -> leftNum > rightNum
-                "<" -> leftNum < rightNum
-                "==" -> leftNum == rightNum
-                "!=" -> leftNum != rightNum
-                else -> throw ScriptExecutionException("Неизвестный оператор: $operator")
-            }
-        } else {
-            val leftStr = left.toLogString()
-            val rightStr = right.toLogString()
-            when (operator) {
-                "==" -> leftStr == rightStr
-                "!=" -> leftStr != rightStr
-                else -> throw ScriptExecutionException("Сравнение строк с '$operator' не поддерживается")
-            }
-        }
-    }
-
     private fun log(message: String) {
         logLines.add(message)
-        host.log(message)
+    }
+
+    private fun ScriptValue.toDisplayString(): String = when (this) {
+        is ScriptValue.Str -> value
+        is ScriptValue.Num -> if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
+        is ScriptValue.Bool -> value.toString()
+        is ScriptValue.JsonNull -> ""
+    }
+
+    companion object {
+        private val VARIABLE_PATTERN = Regex("""\{\{([A-Za-z_][A-Za-z0-9_]*)}}""")
+        private val SECRET_PATTERN = Regex("""\{\{secret:([^}]+)}}""")
     }
 }
 
 /** Ошибка исполнения сценария. */
 class ScriptExecutionException(message: String) : Exception(message)
 
-/** Значение для лога. */
-internal fun ScriptValue.toLogString(): String = when (this) {
-    is ScriptValue.Str -> value
-    is ScriptValue.Num -> if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
-    is ScriptValue.Bool -> value.toString()
-}
-
-private fun ScriptValue.toNumberOrNull(): Double? = when (this) {
-    is ScriptValue.Num -> value
-    is ScriptValue.Str -> value.trim().toDoubleOrNull()
-    is ScriptValue.Bool -> null
-}
+/**
+ * Требуется подтверждение пользователя (шаг [ScriptStep.UserConfirmation])
+ * в среде без UI-обработчика (фон). Сценарий приостанавливается,
+ * чекпоинт сохраняется для возобновления после решения пользователя.
+ */
+class ConfirmationRequiredException(
+    val prompt: String,
+    val stepId: String?
+) : Exception("Требуется подтверждение пользователя: $prompt")

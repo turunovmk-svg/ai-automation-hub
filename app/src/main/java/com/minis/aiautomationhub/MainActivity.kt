@@ -1,6 +1,10 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi::class)
 package com.minis.aiautomationhub
 
+
+
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -8,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.ui.AppNavigator
 
 class MainActivity : ComponentActivity() {
@@ -19,9 +24,34 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestNotificationPermissionIfNeeded()
+        // Постоянное Keystore-хранилище секретов (in-memory до инициализации)
+        AppSecrets.init(com.minis.aiautomationhub.android.AndroidSecretStore(this))
+
+        handleRouteIntent(intent)
+
         setContent {
             AppNavigator(this)
         }
+    }
+
+    /**
+     * PC-17: обработать маршрут из уведомления подтверждения.
+     * Вызывается из [onCreate] и из [onNewIntent] (когда Activity уже жива):
+     * уведомление использует FLAG_ACTIVITY_CLEAR_TOP, поэтому без onNewIntent
+     * повторный тап терял бы extra-маршрут.
+     */
+    private fun handleRouteIntent(intent: android.content.Intent?) {
+        intent?.getStringExtra("route")?.let { route ->
+            getSharedPreferences("ai_automation_hub_app", Context.MODE_PRIVATE)
+                .edit().putString("start_route", route).apply()
+        }
+    }
+
+    /** PC-17: повторный Intent при живой Activity. */
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleRouteIntent(intent)
     }
 
     /**

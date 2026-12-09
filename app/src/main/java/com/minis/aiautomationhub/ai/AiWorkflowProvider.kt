@@ -1,0 +1,86 @@
+package com.minis.aiautomationhub.ai
+
+import com.minis.aiautomationhub.script.ScriptDefinition
+import com.minis.aiautomationhub.script.ModelGson
+import java.util.UUID
+
+/**
+ * Результат генерации сценария AI-провайдером.
+ */
+sealed class AiResult {
+    data class Success(val script: ScriptDefinition) : AiResult()
+    data class Error(val message: String) : AiResult()
+}
+
+/**
+ * Заменяемый интерфейс AI-провайдера: текстовое описание → черновик сценария.
+ *
+ * Провайдер обязан вернуть валидный [ScriptDefinition] либо [AiResult.Error] —
+ * никогда не бросать исключений наружу и не имитировать генерацию заранее
+ * заданным ответом. Описание пользователя и секреты приложения не должны
+ * отправляться провайдеру без явного согласия пользователя (это контролирует UI).
+ */
+interface AiWorkflowProvider {
+    fun generate(description: String, existingScriptIds: Set<String>): AiResult
+}
+
+/**
+ * Провайдер без настройки: честно сообщает, что AI недоступен.
+ */
+class NoAiProvider : AiWorkflowProvider {
+    override fun generate(description: String, existingScriptIds: Set<String>): AiResult {
+        return AiResult.Error(
+            "AI-провайдер не настроен. Укажите endpoint, модель и секрет с API-ключом " +
+                "в настройках генерации (или создавайте сценарии вручную — приложение полностью работает без AI)."
+        )
+    }
+}
+
+/**
+ * Валидация и нормализация JSON-ответа AI в [ScriptDefinition].
+ */
+object WorkflowValidator {
+
+    /**
+     * Проверяет JSON-структуру сценария (формат приложения: дискриминатор "type"
+     * в шагах, значения ScriptValue). Бросает IllegalArgumentException при проблеме.
+     */
+    fun validate(json: String, existingIds: Set<String>): ScriptDefinition {
+        if (json.isBlank()) {
+            throw IllegalArgumentException("Пустой ответ AI")
+        }
+        val parsed = ScriptDefinition.fromJsonSafe(ModelGson.gson, json)
+            ?: throw IllegalArgumentException("Некорректная структура сценария (нужны id, name, version, steps)")
+        if (parsed.name.isBlank()) {
+            throw IllegalArgumentException("AI вернул сценарий без имени")
+        }
+        if (parsed.steps.isEmpty()) {
+            throw IllegalArgumentException("AI вернул сценарий без шагов")
+        }
+        // Назначаем новый id, не перезаписывая существующий сценарий
+        val baseId = parsed.id.ifBlank { "ai-${UUID.randomUUID().toString().take(8)}" }
+        val id = if (baseId in existingIds) "ai-${UUID.randomUUID().toString().take(8)}" else baseId
+        return parsed.copy(id = id)
+    }
+
+    /**
+     * Извлекает первый JSON-объект сценария из текстового ответа модели
+     * (ответ может содержать markdown-обёртку ```json ... ```).
+     */
+    fun extractJsonObject(text: String): String {
+        val start = text.indexOf('{')
+        if (start < 0) throw IllegalArgumentException("В ответе AI нет JSON-объекта")
+        // Ищем парную закрывающую скобку
+        var depth = 0
+        for (i in start until text.length) {
+            when (text[i]) {
+                '{' -> depth++
+                '}' -> {
+                    depth--
+                    if (depth == 0) return text.substring(start, i + 1)
+                }
+            }
+        }
+        throw IllegalArgumentException("В ответе AI незакрытый JSON-объект")
+    }
+}

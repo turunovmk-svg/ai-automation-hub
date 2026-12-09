@@ -1,0 +1,202 @@
+package com.minis.aiautomationhub.script
+
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * Тесты шага user-confirmation (foreground/background) и AppSecrets.
+ */
+class ScriptConfirmationAndSecretsTest {
+
+    @Before
+    fun setup() {
+        AppSecrets.names().forEach { AppSecrets.delete(it) }
+    }
+
+    @Test
+    fun `background without handler pauses with WAITING_CONFIRMATION`() = runTest {
+        val script = ScriptDefinition(
+            id = "s1", name = "Фон",
+            steps = listOf(
+                ScriptStep.Log("шаг 1", id = "l1"),
+                ScriptStep.UserConfirmation(
+                    prompt = "Удалить файл?",
+                    onConfirm = listOf(ScriptStep.Log("удалено", id = "l2")),
+                    onCancel = emptyList(),
+                    id = "u1"
+                ),
+                ScriptStep.Log("шаг 3", id = "l3")
+            )
+        )
+        val result = ScriptEngine(FakeHost()).execute(script)
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, result.status)
+        assertEquals("Удалить файл?", result.error)
+        // Шаг 3 не выполняется — сценарий приостановлен, а не провален
+        assertFalse(result.log.contains("шаг 3"))
+    }
+
+    @Test
+    fun `background pause saves checkpoint before confirmation step`() = runTest {
+        val checkpoints = mutableListOf<Pair<Int, Map<String, ScriptValue>>>()
+        val script = ScriptDefinition(
+            id = "s1", name = "Фон чекпоинт",
+            steps = listOf(
+                ScriptStep.Log("1", id = "l1"),
+                ScriptStep.UserConfirmation("?", emptyList(), emptyList(), id = "u1")
+            )
+        )
+        ScriptEngine(
+            FakeHost(),
+            checkpointListener = { idx, vars, _ -> checkpoints.add(idx to vars) }
+        ).execute(script)
+        // Чекпоинт сохранён на индексе 1 (сам шаг подтверждения)
+        assertTrue(checkpoints.any { it.first == 1 })
+    }
+
+    @Test
+    fun `resume with approved handler does not re-ask and executes confirm branch`() = runTest {
+        val script = ScriptDefinition(
+            id = "s1", name = "Resume approve",
+            steps = listOf(
+                ScriptStep.Log("1", id = "l1"),
+                ScriptStep.UserConfirmation(
+                    prompt = "Удалить?",
+                    onConfirm = listOf(ScriptStep.Log("удалено", id = "l2")),
+                    onCancel = emptyList(),
+                    id = "u1"
+                ),
+                ScriptStep.Log("3", id = "l3")
+            )
+        )
+        // Resume с чекпоинта на индексе 1 — шаг 1 не повторяется
+        val checkpoint = ExecutionCheckpoint("s1", stepIndex = 1, variables = emptyMap())
+        val result = ScriptEngine(FakeHost(), confirmationHandler = { true })
+            .execute(script, resumeFrom = checkpoint)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertFalse(result.log.contains("1")) // шаг 1 пропущен
+        assertTrue(result.log.contains("удалено")) // onConfirm выполнен
+        assertTrue(result.log.contains("3")) // продолжение после подтверждения
+    }
+
+    @Test
+    fun `resume with rejected handler executes cancel branch`() = runTest {
+        val script = ScriptDefinition(
+            id = "s1", name = "Resume reject",
+            steps = listOf(
+                ScriptStep.UserConfirmation(
+                    prompt = "Удалить?",
+                    onConfirm = listOf(ScriptStep.Log("удалено", id = "l2")),
+                    onCancel = listOf(ScriptStep.Log("отменено", id = "l3")),
+                    id = "u1"
+                )
+            )
+        )
+        val result = ScriptEngine(FakeHost(), confirmationHandler = { false }).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertTrue(result.log.contains("отменено"))
+        assertFalse(result.log.contains("удалено"))
+    }
+
+    @Test
+    fun `pending confirmation model is idempotent by null decision`() {
+        val pending = PendingConfirmation(
+            id = "p1",
+            scriptId = "s1",
+            prompt = "ok?",
+            createdAt = "2026-12-07 10:00:00",
+            confirmed = null
+        )
+        assertNull(pending.confirmed)
+        val decided = pending.copy(confirmed = true)
+        assertTrue(decided.confirmed == true)
+        // Повторное решение другого подтверждения не затрагивает это
+        assertFalse(decided.id == "p2")
+    }
+
+    // --- AppSecrets контракт ---
+
+    @Test
+    fun `app secrets put get delete`() {
+        AppSecrets.put("TOKEN", "abc")
+        assertTrue(AppSecrets.has("TOKEN"))
+        assertEquals("abc", AppSecrets.get("TOKEN"))
+        assertTrue(AppSecrets.names().contains("TOKEN"))
+        AppSecrets.delete("TOKEN")
+        assertFalse(AppSecrets.has("TOKEN"))
+        assertNull(AppSecrets.get("TOKEN"))
+    }
+
+    @Test
+    fun `app secrets can be replaced by persistent store`() {
+        AppSecrets.put("K", "old")
+        val persistent = InMemorySecretStore(mapOf("K" to "new"))
+        AppSecrets.init(persistent)
+        assertEquals("new", AppSecrets.get("K"))
+        AppSecrets.init(InMemorySecretStore()) // сброс для остальных тестов
+    }
+
+    @Test
+    fun `corrupted secret fails step instead of silent empty substitution`() = runTest {
+        val script = ScriptDefinition(
+            id = "s1", name = "Повреждённый секрет",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET",
+                url = "https://x.com/{{secret:BROKEN}}",
+                id = "h1"
+            ))
+        )
+        val result = ScriptEngine(FakeHost(corrupted = setOf("BROKEN"))).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error?.contains("повреждён", ignoreCase = true) == true)
+    }
+
+    @Test
+    fun `missing secret still substitutes empty (not corrupted)`() = runTest {
+        val script = ScriptDefinition(
+            id = "s1", name = "Нет секрета",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET",
+                url = "https://x.com/{{secret:NOT_SET}}",
+                id = "h1"
+            ))
+        )
+        val host = FakeHost()
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals("https://x.com/", host.httpCalls.first().url)
+    }
+
+    @Test
+    fun `engine resolves secrets through host not directly`() = runTest {
+        AppSecrets.put("API_KEY", "secret123")
+        val host = FakeHost()
+        val script = ScriptDefinition(
+            id = "s1", name = "Секрет",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET",
+                url = "https://x.com/{{secret:API_KEY}}",
+                id = "h1"
+            ))
+        )
+        ScriptEngine(host).execute(script)
+        assertEquals("https://x.com/secret123", host.httpCalls.first().url)
+    }
+
+    private class FakeHost(
+        val corrupted: Set<String> = emptySet()
+    ) : ScriptHost {
+        val httpCalls = mutableListOf<HttpRequestSpec>()
+        override fun postNotification(title: String, message: String) = HostResult(true, "ok")
+        override fun launchApp(packageName: String) = HostResult(true, "ok")
+        override fun openUrl(url: String) = HostResult(true, "ok")
+        override fun executeHttp(request: HttpRequestSpec) =
+            HttpResult(true, 200, "{}").also { httpCalls.add(request) }
+        override fun resolveSecret(name: String) = AppSecrets.get(name)
+        override fun isSecretCorrupted(name: String) = name in corrupted
+    }
+}

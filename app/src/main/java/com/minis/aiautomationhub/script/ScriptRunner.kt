@@ -1,45 +1,181 @@
 package com.minis.aiautomationhub.script
 
 import android.content.Context
+import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Запуск сценария с записью результата в историю выполнения.
- *
- * Используется из UI (кнопка «Запустить») и из [ScriptRunnerWorker]
- * (фоновое выполнение по расписанию). После завершения создаётся
- * [ExecutionRecord] с полным логом, статусом и длительностью.
+ * Запуск сценария с записью результата в историю, защитой от дублей,
+ * отменой и checkpoint/resume.
  */
 class ScriptRunner(private val context: Context) {
 
-    /**
-     * Выполнить сценарий и сохранить запись в историю.
-     *
-     * @param script сценарий для исполнения
-     * @return результат исполнения (уже содержащий лог и статус)
-     */
-    suspend fun run(script: ScriptDefinition): ExecutionResult = withContext(Dispatchers.Default) {
-        val host = AndroidScriptHost(context)
-        val engine = ScriptEngine(host)
-        val result = engine.execute(script)
+    companion object {
+        private val running = ConcurrentHashMap<String, AtomicBoolean>()
+    }
 
+    private val prefs = context.getSharedPreferences("ai_automation_hub_checkpoints", Context.MODE_PRIVATE)
+    private val gson = ModelGson.gson
+
+    /** Проверить, выполняется ли сценарий прямо сейчас. */
+    fun isRunning(scriptId: String): Boolean = running[scriptId]?.get() == true
+
+    /** Отменить выполнение сценария. */
+    fun cancel(scriptId: String) {
+        running[scriptId]?.set(true)
+    }
+
+    /**
+     * Выполнить сценарий (или восстановить из чекпоинта).
+     *
+     * @param resume true — восстановить с последнего чекпоинта, если есть
+     * @param confirmationHandler обработчик подтверждений (null в фоне)
+     */
+    suspend fun run(
+        script: ScriptDefinition,
+        resume: Boolean = false,
+        confirmationHandler: UserConfirmationHandler? = null
+    ): ExecutionResult = withContext(Dispatchers.IO) {
+        // Защита от дублирующего исполнения
+        if (running.putIfAbsent(script.id, AtomicBoolean(false))?.get() == true) {
+            return@withContext ExecutionResult(
+                status = ScriptStatus.FAILED,
+                log = listOf("Сценарий уже выполняется"),
+                durationMs = 0,
+                error = "ALREADY_RUNNING"
+            )
+        }
+        val cancelFlag = running[script.id]!!
+
+        try {
+            val host = AndroidScriptHost(context)
+            val engine = ScriptEngine(
+                host = host,
+                confirmationHandler = confirmationHandler,
+                isCancelled = { cancelFlag.get() },
+                checkpointListener = { index, vars, completed ->
+                    saveCheckpoint(script.id, index, vars, completed)
+                }
+            )
+
+            val checkpoint = if (resume) loadCheckpoint(script.id) else null
+            // Чекпоинт НЕ удаляем заранее: если возобновлённый запуск упадёт,
+            // он должен остаться для следующего resume.
+            val result = engine.execute(script, resumeFrom = checkpoint)
+
+            // Успешное завершение — чекпоинт больше не нужен
+            if (result.status == ScriptStatus.COMPLETED) {
+                clearCheckpoint(script.id)
+            }
+
+            recordExecution(script, result)
+            result
+        } finally {
+            running.remove(script.id)
+        }
+    }
+
+    /** Сохранить запись в историю выполнения. */
+    private fun recordExecution(script: ScriptDefinition, result: ExecutionResult) {
         val repository = ScriptRepository.getInstance(context)
+        val now = System.currentTimeMillis()
         repository.saveExecutionRecord(
             ExecutionRecord(
                 id = UUID.randomUUID().toString(),
                 scriptId = script.id,
                 scriptName = script.name,
                 status = result.status,
-                startedAt = formatTimestamp(host.now() - result.durationMs),
-                finishedAt = formatTimestamp(host.now()),
+                startedAt = formatTimestamp(now - result.durationMs),
+                finishedAt = formatTimestamp(now),
                 durationMs = result.durationMs,
                 log = result.log
             )
         )
-        result
+        // Приостановка за подтверждением: сохраняем ожидающее подтверждение
+        if (result.status == ScriptStatus.WAITING_CONFIRMATION) {
+            repository.savePendingConfirmation(
+                PendingConfirmation(
+                    id = UUID.randomUUID().toString(),
+                    scriptId = script.id,
+                    prompt = result.error ?: "Подтвердите действие",
+                    createdAt = formatTimestamp(now),
+                    confirmed = null
+                )
+            )
+        }
     }
+
+    /**
+     * Подтвердить ожидающее действие и возобновить сценарий.
+     * Подтверждение идемпотентно: повторный approve отклоняется, если
+     * подтверждение уже решено (confirmed != null).
+     *
+     * @return реальный результат возобновлённого выполнения (не фиктивный COMPLETED).
+     */
+    suspend fun approvePending(script: ScriptDefinition): ExecutionResult {
+        val repository = ScriptRepository.getInstance(context)
+        val pending = repository.listPendingConfirmations()
+            .firstOrNull { it.scriptId == script.id && it.confirmed == null }
+            ?: return ExecutionResult(
+                status = ScriptStatus.FAILED,
+                log = listOf("Нет ожидающего подтверждения"),
+                durationMs = 0,
+                error = "NO_PENDING_CONFIRMATION"
+            )
+        repository.deletePendingConfirmation(pending.id)
+        // Возобновляем с чекпоинта: handler подтверждает, подтверждение не спрашивается повторно
+        return run(script, resume = hasCheckpoint(script.id), confirmationHandler = { true })
+    }
+
+    /** Отклонить ожидающее действие: сценарий завершается как CANCELLED. */
+    fun rejectPending(script: ScriptDefinition): Boolean {
+        val repository = ScriptRepository.getInstance(context)
+        val pending = repository.listPendingConfirmations()
+            .firstOrNull { it.scriptId == script.id && it.confirmed == null }
+            ?: return false
+        repository.deletePendingConfirmation(pending.id)
+        clearCheckpoint(script.id)
+        recordExecution(
+            script,
+            ExecutionResult(
+                status = ScriptStatus.CANCELLED,
+                log = listOf("Отклонено пользователем: ${pending.prompt}"),
+                durationMs = 0
+            )
+        )
+        return true
+    }
+
+    // --- Checkpoints (SharedPreferences + Gson) ---
+
+    private fun saveCheckpoint(
+        scriptId: String,
+        stepIndex: Int,
+        variables: Map<String, ScriptValue>,
+        completed: Set<String>
+    ) {
+        val checkpoint = ExecutionCheckpoint(scriptId, stepIndex, variables, completed)
+        prefs.edit().putString("cp_$scriptId", gson.toJson(checkpoint)).commit()
+    }
+
+    private fun loadCheckpoint(scriptId: String): ExecutionCheckpoint? {
+        val json = prefs.getString("cp_$scriptId", null) ?: return null
+        return try {
+            gson.fromJson(json, ExecutionCheckpoint::class.java)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun clearCheckpoint(scriptId: String) {
+        prefs.edit().remove("cp_$scriptId").commit()
+    }
+
+    fun hasCheckpoint(scriptId: String): Boolean = prefs.contains("cp_$scriptId")
 
     private fun formatTimestamp(epochMs: Long): String {
         val format = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)

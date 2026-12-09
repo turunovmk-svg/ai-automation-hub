@@ -22,16 +22,27 @@ object BuiltinTemplates {
         telegramNotificationTemplate()
     )
 
-    /** Создать ScenarioDefinition из шаблона с заданными параметрами. */
-    fun createScenario(template: ScenarioTemplate): ScriptDefinition {
-        return when (template.id) {
-            "variable-notification" -> variableNotificationScenario(template.parameters)
-            "delay" -> delayScenario(template.parameters)
-            "conditional-check" -> conditionalCheckScenario(template.parameters)
-            "http-get" -> httpGetScenario(template.parameters)
-            "telegram-notification" -> telegramNotificationScenario(template.parameters)
-            else -> throw IllegalArgumentException("Неизвестный шаблон: ${template.id}")
+    /**
+     * Создать сценарий из шаблона с Пользовательскими параметрами.
+     * Пустой/пробельный ввод трактуется как значение по умолчанию,
+     * отсутствующий ключ — тоже дефолт (валидация выполняется в UI диалоге).
+     */
+    fun createScenarioWithParams(templateId: String, params: Map<String, String>): ScriptDefinition {
+        val effective = params.mapValues { (_, v) -> v.trim() }.filter { it.value.isNotEmpty() }
+        return when (templateId) {
+            "variable-notification" -> variableNotificationScenario(effective)
+            "delay" -> delayScenario(effective)
+            "conditional-check" -> conditionalCheckScenario(effective)
+            "http-get" -> httpGetScenario(effective)
+            "telegram-notification" -> telegramNotificationScenario(effective)
+            else -> throw IllegalArgumentException("Неизвестный шаблон: $templateId")
         }
+    }
+
+    /** Создать сценарий из шаблона с параметрами по умолчанию. */
+    fun createScenario(template: ScenarioTemplate): ScriptDefinition {
+        val defaults = template.parameters.associate { it.id to it.default }
+        return createScenarioWithParams(template.id, defaults)
     }
 
     // --- Шаблон: переменная + уведомление ---
@@ -178,7 +189,7 @@ object BuiltinTemplates {
 
     private fun parseValue(text: String): ScriptValue {
         return when {
-            text.toBooleanOrNull() != null -> ScriptValue.Bool(text.toBoolean())
+            text.toBooleanStrictOrNull() != null -> ScriptValue.Bool(text.toBoolean())
             text.toIntOrNull() != null -> ScriptValue.Num(text.toInt().toDouble())
             text.toDoubleOrNull() != null -> ScriptValue.Num(text.toDouble())
             else -> ScriptValue.Str(text)

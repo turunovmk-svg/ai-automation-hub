@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,12 +13,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Button
@@ -37,12 +40,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.GraphModel
+import com.minis.aiautomationhub.ui.hubColors
+import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.script.NodePosition
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptGraphBuilder
 import com.minis.aiautomationhub.script.ScriptGraphValidator
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStep
+import com.minis.aiautomationhub.script.ScriptTransfer
 import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ValidationIssue
 
@@ -57,6 +63,7 @@ fun RoutesScreen(
     onSaveRoute: () -> Unit = {},
     onAddStep: () -> Unit = {},
     onRunScript: (ScriptDefinition) -> Unit = {},
+    onAiGenerate: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -67,19 +74,58 @@ fun RoutesScreen(
     var editing by remember { mutableStateOf(initialScript ?: scripts.firstOrNull()) }
     var mode by remember { mutableStateOf(EditorMode.Graph) }
     var selectedStepId by remember { mutableStateOf<String?>(null) }
-    var layout by remember { mutableStateOf(editing?.layout ?: emptyMap()) }
+    var stepToEdit by remember { mutableStateOf<ScriptStep?>(null) }
+    var pendingPort by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val runner = remember { com.minis.aiautomationhub.script.ScriptRunner(context) }
+    var runningScriptId by remember { mutableStateOf<String?>(null) }
+
+    /** TASK B: тап по порту выбирает источник связи */
+    fun selectPort(stepId: String, portId: String) {
+        pendingPort = if (pendingPort?.first == stepId && pendingPort?.second == portId) null else (stepId to portId)
+    }
+
     var validationMessage by remember { mutableStateOf<String?>(null) }
+
+    fun persist(updated: ScriptDefinition) {
+        editing = updated
+        repository.saveScript(updated, overwrite = true)
+    }
+
+    /** Тап по узлу завершает связь из выбранного порта (если выбран) */
+    fun connectTo(stepId: String) {
+        val from = pendingPort ?: return
+        val current = editing ?: return
+        if (from.first == stepId) return // самосвязь запрещена
+        val existing = current.connections[from.first] ?: emptyList()
+        if (stepId in existing) {
+            validationMessage = "Связь уже существует"
+            pendingPort = null
+            return
+        }
+        val newConnections = current.connections + (from.first to (existing + stepId))
+        persist(current.copy(connections = newConnections, version = current.version + 1))
+        validationMessage = "Связь ${from.second} → узел сохранена"
+        pendingPort = null
+    }
+
+    /** Удалить связь */
+    fun disconnect(fromId: String, toId: String) {
+        val current = editing ?: return
+        val newTargets = (current.connections[fromId] ?: emptyList()) - toId
+        val newConnections = if (newTargets.isEmpty()) {
+            current.connections - fromId
+        } else {
+            current.connections + (fromId to newTargets)
+        }
+        persist(current.copy(connections = newConnections, version = current.version + 1))
+    }
+    var layout by remember { mutableStateOf(editing?.layout ?: emptyMap()) }
 
     val graph: GraphModel? = remember(editing) {
         editing?.let { ScriptGraphBuilder.build(it) }
     }
     val issues: List<ValidationIssue> = remember(editing) {
         editing?.let { ScriptGraphValidator.validate(it) } ?: emptyList()
-    }
-
-    fun persist(updated: ScriptDefinition) {
-        editing = updated
-        repository.saveScript(updated, overwrite = true)
     }
 
     fun addStepOfType(type: String) {
@@ -233,7 +279,11 @@ fun RoutesScreen(
                                 script = editing!!,
                                 graph = graph,
                                 selectedStepId = selectedStepId,
-                                onStepSelected = { selectedStepId = it },
+                                onStepSelected = { stepId ->
+                                    if (pendingPort != null) connectTo(stepId) else selectedStepId = stepId
+                                },
+                                onPortTap = ::selectPort,
+                                pendingPort = pendingPort,
                                 onNodeMoved = { stepId, x, y ->
                                     val updatedLayout = layout + (stepId to NodePosition(x, y))
                                     layout = updatedLayout
@@ -255,7 +305,7 @@ fun RoutesScreen(
                                     index = index + 1,
                                     step = step,
                                     selected = selectedStepId == step.id,
-                                    onClick = { selectedStepId = step.id },
+                                  onClick = { selectedStepId = step.id; stepToEdit = step },
                                     onMoveUp = { moveStep(index, -1) },
                                     onMoveDown = { moveStep(index, 1) },
                                     onDelete = { deleteStep(step.id) }
@@ -283,6 +333,47 @@ fun RoutesScreen(
                     }
                 }
 
+                // Список связей (TASK B: удаление)
+                val currentEdit = editing
+                if (currentEdit != null && currentEdit.connections.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = "СВЯЗИ (${currentEdit.connections.values.sumOf { it.size }})",
+                            style = typography.monoSmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
+                        currentEdit.connections.forEach { (fromId, targets) ->
+                            targets.forEach { toId ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "$fromId → $toId",
+                                        style = typography.monoSmall,
+                                        color = colors.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = "УДАЛИТЬ",
+                                        style = typography.monoSmall,
+                                        color = colors.error,
+                                        modifier = Modifier
+                                            .clickable { disconnect(fromId, toId) }
+                                            .padding(4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Добавление шагов
                 Row(
                     modifier = Modifier
@@ -296,19 +387,109 @@ fun RoutesScreen(
                     AddStepButton("УСЛОВИЕ") { addStepOfType("condition") }
                 }
 
-                // Запуск сценария
+                // AI-генерация
                 Button(
-                    onClick = { editing?.let { onRunScript(it) } },
+                    onClick = onAiGenerate,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(HubComponent.ghostButtonHeight)
+                        .padding(top = 8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                    shape = HubShape.none
+                ) {
+                    Icon(
+                        imageVector = commonIcons.theme,
+                        contentDescription = null
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("AI-ГЕНЕРАЦИЯ →", style = typography.monoMedium, color = colors.onSurface)
+                }
+
+                // Экспорт / Импорт через буфер обмена
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            val scripts = repository.getScripts()
+                            if (scripts.isEmpty()) {
+                                validationMessage = "Ошибка: нет сценариев для экспорта"
+                            } else {
+                                val json = ScriptTransfer.export(scripts)
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                clipboard.setPrimaryClip(
+                                    android.content.ClipData.newPlainText("AI Automation Hub сценарии", json)
+                                )
+                                validationMessage = "Экспортировано сценариев: ${scripts.size}"
+                            }
+                        },
+                        modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                        shape = HubShape.none
+                    ) {
+                        Text("ЭКСПОРТ →", style = typography.monoMedium, color = colors.onSurface)
+                    }
+                    Button(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            val clip = clipboard.primaryClip
+                            val json = clip?.getItemAt(0)?.text?.toString()
+                            if (json.isNullOrBlank()) {
+                                validationMessage = "Ошибка: буфер обмена пуст"
+                            } else {
+                                try {
+                                    val imported = ScriptTransfer.parse(json)
+                                    imported.forEach { repository.saveScript(it, overwrite = true) }
+                                    validationMessage = "Импортировано сценариев: ${imported.size}"
+                                } catch (e: Exception) {
+                                    validationMessage = "Ошибка импорта: ${e.message}"
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                        shape = HubShape.none
+                    ) {
+                        Text("← ИМПОРТ", style = typography.monoMedium, color = colors.onSurface)
+                    }
+                }
+
+                // PC-03: одна кнопка «Запустить/Остановить» для активного сценария
+                val isThisRunning = runningScriptId == editing?.id
+                Button(
+                    onClick = {
+                        val script = editing ?: return@Button
+                        if (isThisRunning) {
+                            runner.cancel(script.id)
+                            runningScriptId = null
+                        } else {
+                            runningScriptId = script.id
+                            onRunScript(script)
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(HubComponent.buttonHeight)
                         .padding(top = 8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isThisRunning) colors.error else colors.plot,
+                        contentColor = colors.plotInverse
+                    ),
                     shape = HubShape.none
                 ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null, tint = colors.plotInverse)
+                    Icon(
+                        imageVector = if (isThisRunning) commonIcons.sync else commonIcons.routeTg,
+                        contentDescription = null
+                    )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("ЗАПУСТИТЬ СЦЕНАРИЙ", style = typography.monoMedium, color = colors.plotInverse)
+                    Text(
+                        text = if (isThisRunning) "ОСТАНОВИТЬ ВЫПОЛНЕНИЕ" else "ЗАПУСТИТЬ СЦЕНАРИЙ",
+                        style = typography.monoMedium,
+                        color = if (isThisRunning) colors.error else colors.plotInverse
+                    )
                 }
 
                 // Сохранение
@@ -328,11 +509,36 @@ fun RoutesScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
                     shape = HubShape.none
                 ) {
-                    Icon(Icons.Default.Save, contentDescription = null, tint = colors.plotInverse)
+                    Icon(Icons.Filled.Save, contentDescription = null, tint = colors.plotInverse)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("СОХРАНИТЬ МАРШРУТ", style = typography.monoMedium, color = colors.plotInverse)
                 }
             }
+        }
+
+        // Редактор свойств выбранного шага (TASK A)
+        stepToEdit?.let { editingStep ->
+            StepEditDialog(
+                step = editingStep,
+                onDismiss = { stepToEdit = null },
+                onSave = { updatedStep ->
+                    val current = editing
+                    if (current != null) {
+                        val newSteps = current.steps.map { if (it.id == updatedStep.id) updatedStep else it }
+                        val updatedScript = current.copy(
+                            steps = newSteps,
+                            version = current.version + 1
+                        )
+                        if (repository.saveScript(updatedScript, overwrite = true)) {
+                            editing = updatedScript
+                            validationMessage = "Шаг «${stepLabelOf(updatedStep)}» сохранён"
+                        } else {
+                            validationMessage = "Ошибка: шаг не сохранён"
+                        }
+                    }
+                    stepToEdit = null
+                }
+            )
         }
 
         commonDock(
@@ -434,18 +640,23 @@ private fun StepListRow(
         Text("↑", color = colors.onSurfaceVariant, modifier = Modifier.clickable { onMoveUp() }.padding(4.dp))
         Text("↓", color = colors.onSurfaceVariant, modifier = Modifier.clickable { onMoveDown() }.padding(4.dp))
         IconButton(onClick = onDelete) {
-            Icon(Icons.Default.Delete, contentDescription = "Удалить шаг", tint = colors.error)
+            Icon(Icons.Filled.Delete, contentDescription = "Удалить шаг", tint = colors.error)
         }
     }
 }
 
-/** Короткая подпись шага для списка. */
-private fun stepLabel(step: ScriptStep): String = when (step) {
-    is ScriptStep.SetVariable -> "Переменная: ${step.name}"
-    is ScriptStep.Notification -> "Уведомление: ${step.title}"
-    is ScriptStep.Delay -> "Задержка ${step.ms} мс"
-    is ScriptStep.Condition -> "Условие (TRUE/FALSE)"
-    is ScriptStep.Foreach -> "Цикл: ${step.collectionVariable}"
-    is ScriptStep.HttpRequest -> "${step.method} ${step.url.take(40)}"
-    is ScriptStep.Log -> "Лог: ${step.message.take(30)}"
+
+/** Подпись шага для сообщений (общая для UI). */
+internal fun stepLabelOf(step: ScriptStep): String = when (step) {
+    is ScriptStep.SetVariable -> "переменная ${step.name}"
+    is ScriptStep.Notification -> "уведомление"
+    is ScriptStep.Delay -> "задержка"
+    is ScriptStep.Log -> "журнал"
+    is ScriptStep.LaunchApp -> "запуск приложения"
+    is ScriptStep.OpenUrl -> "URL"
+    is ScriptStep.Condition -> "условие"
+    is ScriptStep.UserConfirmation -> "подтверждение"
+    is ScriptStep.Loop -> "цикл"
+    is ScriptStep.Foreach -> "перебор"
+    is ScriptStep.HttpRequest -> "${step.method} ${step.url.take(30)}"
 }

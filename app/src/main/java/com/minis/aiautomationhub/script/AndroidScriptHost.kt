@@ -1,34 +1,33 @@
 package com.minis.aiautomationhub.script
 
 import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.OutputStreamWriter
-import java.net.HttpURLConnection
-import java.net.URL
-import java.nio.charset.StandardCharsets
+import android.app.NotificationChannel
+import android.app.NotificationManager
 
 /**
  * Android-реализация [ScriptHost].
  *
- * - Уведомления через NotificationManager (канал "script_execution")
- * - HTTP через HttpURLConnection с проверкой схемы и таймаутами
- * - Время — System.currentTimeMillis
- *
- * Секреты не логируются: значения подставляются движком, но в лог
- * попадают только имена (см. [PlaceholderResolver]).
+ * - Уведомления: NotificationManager (канал "script_execution")
+ * - launchApp: PackageManager launchIntentForPackage
+ * - openUrl: Intent ACTION_VIEW с проверкой scheme (SSRF-guard через UrlGuard)
+ * - executeHttp: [HttpEngine] — SSRF, DNS-проверка, re-check редиректов,
+ *   таймауты, лимит ответа 2 MiB, маскирование URL в ошибках
+ * - resolveSecret: [SecretStore] (in-memory; Keystore-backed заменяется
+ *   на [com.minis.aiautomationhub.backend.SecurePreferences]-based имплементацию)
  */
 class AndroidScriptHost(private val context: Context) : ScriptHost {
 
     private val notificationManager =
         context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+    private val httpEngine = HttpEngine()
 
     init {
         createNotificationChannel()
@@ -47,69 +46,62 @@ class AndroidScriptHost(private val context: Context) : ScriptHost {
         }
     }
 
-    override fun notify(title: String, text: String) {
+    override fun postNotification(title: String, message: String): HostResult {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED
             ) {
-                // Разрешение не выдано — уведомление не показываем (без ошибки исполнения)
-                return
+                return HostResult(false, "POST_NOTIFICATIONS не выдано")
             }
         }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(title)
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setAutoCancel(true)
             .build()
         notificationManager.notify(System.currentTimeMillis().toInt(), notification)
+        return HostResult(true, "delivered")
     }
 
-    override fun log(message: String) {
-        // Лог исполнения собирается движком напрямую; дублирование не требуется
-    }
-
-    override suspend fun httpRequest(
-        method: String,
-        url: String,
-        body: String?,
-        headers: Map<String, String>
-    ): HttpResult = withContext(Dispatchers.IO) {
-        try {
-            // Проверка схемы до открытия соединения
-            if (!url.startsWith("http://") && !url.startsWith("https://")) {
-                return@withContext HttpResult(
-                    statusCode = -1,
-                    body = null,
-                    error = "Недопустимая схема URL: $url"
-                )
-            }
-            val connection = URL(url).openConnection() as HttpURLConnection
-            connection.requestMethod = method
-            connection.connectTimeout = 10_000
-            connection.readTimeout = 15_000
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            connection.setRequestProperty("Accept", "application/json")
-            headers.forEach { (key, value) -> connection.setRequestProperty(key, value) }
-
-            body?.let {
-                connection.doOutput = true
-                OutputStreamWriter(connection.outputStream, StandardCharsets.UTF_8).use { writer ->
-                    writer.write(it)
-                }
-            }
-
-            val statusCode = connection.responseCode
-            val responseBody = connection.inputStream.use { it.bufferedReader().readText() }
-            connection.disconnect()
-            HttpResult(statusCode = statusCode, body = responseBody)
+    override fun launchApp(packageName: String): HostResult {
+        val intent = context.packageManager.getLaunchIntentForPackage(packageName)
+            ?: return HostResult(false, "Приложение $packageName не установлено")
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            context.startActivity(intent)
+            HostResult(true, "launched")
         } catch (e: Exception) {
-            HttpResult(statusCode = -1, body = null, error = e.message ?: e.javaClass.simpleName)
+            HostResult(false, "Не удалось запустить: ${e.message}")
         }
     }
 
-    override fun now(): Long = System.currentTimeMillis()
+    override fun openUrl(url: String): HostResult {
+        // SSRF-guard: только http/https, без credentials (чистая проверка без сети)
+        val syntax = UrlGuard.checkSyntax(url)
+        if (!syntax.valid) {
+            return HostResult(false, syntax.error ?: "Недопустимый URL")
+        }
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            HostResult(true, "opened")
+        } catch (e: Exception) {
+            HostResult(false, "Нет приложения для открытия URL: ${e.message}")
+        }
+    }
+
+    override fun executeHttp(request: HttpRequestSpec): HttpResult {
+        // HttpEngine — синхронный (blocking IO); вызывать из фонового потока
+        return httpEngine.execute(request)
+    }
+
+    override fun resolveSecret(name: String): String? = AppSecrets.get(name)
+
+    override fun isSecretCorrupted(name: String): Boolean =
+        AppSecrets.corruptedNames().contains(name)
 
     companion object {
         const val CHANNEL_ID = "script_execution"

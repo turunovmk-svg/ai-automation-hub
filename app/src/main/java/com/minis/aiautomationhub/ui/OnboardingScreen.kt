@@ -1,8 +1,37 @@
 package com.minis.aiautomationhub.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import com.minis.aiautomationhub.ui.hubColors
+import com.minis.aiautomationhub.ui.hubTypography
+import com.minis.aiautomationhub.ui.RouteStep
+import com.minis.aiautomationhub.ui.CommonIcons
+import com.minis.aiautomationhub.ui.HubComponent
+import com.minis.aiautomationhub.ui.HubShape
 
 @Composable
 fun OnboardingScreen(
@@ -46,10 +75,6 @@ fun OnboardingScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = HubSpacing.screenPadding, top = 28.dp, end = HubSpacing.screenPadding)
-                    .drawBehind {
-                        val size = size
-                        drawLine(color = colors.outline, start = androidx.compose.ui.graphics.Offset(0f, 0f), end = androidx.compose.ui.graphics.Offset(size.width, 0f), strokeWidth = 1f)
-                    }
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -71,14 +96,17 @@ fun OnboardingScreen(
             Button(
                 onClick = onRunDemo,
                 modifier = Modifier.fillMaxWidth().height(HubComponent.buttonHeight),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                colors = ButtonDefaults.buttonColors(
                     containerColor = colors.plot,
                     contentColor = colors.plotInverse
                 ),
                 shape = HubShape.none
             ) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material.icons.filled.PlayArrow(Icons.Default, contentDescription = null, tint = colors.plotInverse)
+                    Icon(
+                        imageVector = commonIcons.routeTg,
+                        contentDescription = null
+                    )
                     Text(text = "ЗАПУСТИТЬ ДЕМО", style = typography.monoMedium, color = colors.plotInverse)
                 }
             }
@@ -89,7 +117,7 @@ fun OnboardingScreen(
                     .fillMaxWidth()
                     .height(HubComponent.ghostButtonHeight)
                     .padding(top = 10.dp),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                colors = ButtonDefaults.buttonColors(
                     containerColor = Color.Transparent
                 ),
                 shape = HubShape.none
@@ -114,7 +142,7 @@ fun OnboardingScreen(
 }
 
 // =============================================================================
-// Локальные компоненты OnboardingScreen (копия общих элементов из HomeScreen)
+// Локальные компоненты OnboardingScreen
 // =============================================================================
 
 @Composable
@@ -122,14 +150,14 @@ private fun onboardingRow(
     num: String,
     name: String,
     meta: String,
-    icon: androidx.compose.ui.graphics.ImageVector
+    icon: ImageVector
 ) {
     val colors = hubColors()
     val typography = hubTypography()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 15.dp, start = 2.dp, end = 2.dp)
+            .padding(vertical = 15.dp, horizontal = 2.dp)
     ) {
         Text(
             text = num,
@@ -141,22 +169,13 @@ private fun onboardingRow(
         Box(
             modifier = Modifier
                 .size(38.dp)
-                .drawBehind {
-                    drawRoundRect(
-                        color = colors.surfaceElevated,
-                        cornerRadius = RoundedCornerShape(2.dp),
-                        style = androidx.compose.ui.graphics.DrawStyle.Fill
-                    )
-                    drawRoundRect(
-                        color = colors.outlineVariant,
-                        strokeWidth = 1f,
-                        style = androidx.compose.ui.graphics.DrawStyle.Stroke,
-                        cornerRadius = RoundedCornerShape(2.dp)
-                    )
-                },
+                .background(colors.surfaceElevated, RoundedCornerShape(2.dp)),
             contentAlignment = Alignment.Center
         ) {
-            androidx.compose.material.icons.filled.PlayArrow(Icons.Default, contentDescription = null, tint = colors.onSurfaceVariant)
+                    Icon(
+                        imageVector = commonIcons.routeTg,
+                        contentDescription = null
+                    )
         }
 
         Column(modifier = Modifier.weight(1f).padding(horizontal = 13.dp)) {
@@ -181,6 +200,6 @@ private fun dividerRule() {
         modifier = Modifier
             .fillMaxWidth()
             .height(1.dp)
-            .drawBehind { drawRect(color = hubColors().outlineVariant) }
+            .background(hubColors().outlineVariant)
     )
 }

@@ -131,6 +131,10 @@ object ScriptGraphBuilder {
             is ScriptStep.Foreach -> "Цикл: ${step.collectionVariable}"
             is ScriptStep.HttpRequest -> "${step.method} ${step.url.take(40)}"
             is ScriptStep.Log -> "Лог: ${step.message.take(30)}"
+            is ScriptStep.LaunchApp -> "Запуск: ${step.packageName}"
+            is ScriptStep.OpenUrl -> "URL: ${step.url.take(30)}"
+            is ScriptStep.UserConfirmation -> "Подтверждение"
+            is ScriptStep.Loop -> "Цикл ×${step.count}"
         }
     }
 }

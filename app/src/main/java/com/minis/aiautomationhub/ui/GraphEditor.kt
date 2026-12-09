@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -29,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.GraphEdge
+import com.minis.aiautomationhub.ui.hubColors
+import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.script.GraphModel
 import com.minis.aiautomationhub.script.NodePosition
 import com.minis.aiautomationhub.script.ScriptDefinition
@@ -53,6 +56,8 @@ fun GraphEditor(
     selectedStepId: String?,
     onStepSelected: (String) -> Unit,
     onNodeMoved: (String, Float, Float) -> Unit,
+    onPortTap: (stepId: String, portId: String) -> Unit = { _, _ -> },
+    pendingPort: Pair<String, String>? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = hubColors()
@@ -130,6 +135,8 @@ fun GraphEditor(
                 pan = pan,
                 selected = selectedStepId == node.stepId,
                 onSelect = { onStepSelected(node.stepId) },
+                onPortTap = onPortTap,
+                pendingPort = pendingPort,
                 onMoved = { dx, dy ->
                     onNodeMoved(node.stepId, pos.x + dx / scale, pos.y + dy / scale)
                 }
@@ -147,6 +154,8 @@ private fun GraphNodeView(
     pan: Offset,
     selected: Boolean,
     onSelect: () -> Unit,
+    onPortTap: (String, String) -> Unit,
+    pendingPort: Pair<String, String>?,
     onMoved: (Float, Float) -> Unit
 ) {
     val colors = hubColors()
@@ -206,11 +215,12 @@ private fun GraphNodeView(
         // Порты выхода (справа)
         node.ports.forEachIndexed { index, port ->
             val portY = 16 + index * 24
+            val isPending = pendingPort?.first == node.stepId && pendingPort.second == port.id
             Box(
                 modifier = Modifier
-                    .padding(start = 196.dp, top = portY.dp)
-                    .size(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .padding(start = 194.dp, top = portY.dp)
+                    .size(12.dp)
+                    .clip(RoundedCornerShape(6.dp))
                     .background(
                         when (port.id) {
                             "true" -> Color(0xFF34D399)
@@ -218,6 +228,12 @@ private fun GraphNodeView(
                             else -> colors.plot
                         }
                     )
+                    .border(
+                        width = if (isPending) 2.dp else 0.dp,
+                        color = if (isPending) colors.plot else Color.Transparent,
+                        shape = RoundedCornerShape(6.dp)
+                    )
+                    .clickable { onPortTap(node.stepId, port.id) }
             )
         }
 

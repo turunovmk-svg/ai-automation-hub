@@ -17,7 +17,13 @@ import com.minis.aiautomationhub.backend.BackendClient
  */
 class ScriptRepository private constructor(context: Context) {
 
+    private val prefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences("ai_automation_hub_scripts", Context.MODE_PRIVATE)
+
     companion object {
+        /** Разумный лимит истории выполнения (TASK G). */
+        const val MAX_EXECUTION_HISTORY = 1000
+
         @Volatile private var instance: ScriptRepository? = null
 
         fun getInstance(context: Context): ScriptRepository {
@@ -27,13 +33,8 @@ class ScriptRepository private constructor(context: Context) {
         }
     }
 
-    private val prefs: SharedPreferences
-    private val gson = com.google.gson.Gson()
+    private val gson = ModelGson.gson
     private val backend = BackendClient.getInstance(context.applicationContext)
-
-    private constructor(context: Context) {
-        prefs = context.getSharedPreferences("ai_automation_hub_scripts", Context.MODE_PRIVATE)
-    }
 
     /** Все сохранённые сценарии. */
     fun getScripts(): List<ScriptDefinition> {
@@ -103,12 +104,38 @@ class ScriptRepository private constructor(context: Context) {
     /** Сохранить execution record. */
     fun saveExecutionRecord(record: ExecutionRecord): Boolean {
         val json = gson.toJson(record)
-        return prefs.edit().putString("exec_${record.id}", json).commit()
+        val saved = prefs.edit().putString("exec_${record.id}", json).commit()
+        trimExecutionHistoryIfNeeded()
+        return saved
+    }
+
+    /**
+     * TASK G: контролируемо ограничить историю выполнения.
+     * Удаляются только самые старые exec-записи; сценарии и чекпоинты не трогаются.
+     */
+    private fun trimExecutionHistoryIfNeeded() {
+        val keys = prefs.all.keys.filter { it.startsWith("exec_") }
+        if (keys.size <= MAX_EXECUTION_HISTORY) return
+        val entries = keys.mapNotNull { key ->
+            prefs.getString(key, null)?.let { json ->
+                try {
+                    gson.fromJson(json, ExecutionRecord::class.java) to key
+                } catch (e: Exception) {
+                    null
+                }
+            }
+        }.sortedBy { it.first.startedAt }
+        val excess = keys.size - MAX_EXECUTION_HISTORY
+        entries.take(excess).forEach { entry ->
+            prefs.edit().remove(entry.second).apply()
+        }
     }
 
     /** Удалить все execution records. */
     fun clearExecutionHistory(): Boolean {
-        return prefs.edit().removeAll { it.key.startsWith("exec_") }.commit()
+        val editor = prefs.edit()
+        prefs.all.keys.filter { it.startsWith("exec_") }.forEach { editor.remove(it) }
+        return editor.commit()
     }
 
     // --- Backend sync ---
@@ -225,6 +252,15 @@ data class PendingConfirmation(
 )
 
 /** Статус выполнения шага/сценария. */
+/**
+ * PC-04: состояние запланированного запуска (диагностика ожидания сети).
+ */
+enum class ScheduleStatus {
+    PENDING_NETWORK,
+    SCHEDULED,
+    NOT_SCHEDULED
+}
+
 enum class ScriptStatus {
     QUEUED, RUNNING, COMPLETED, FAILED, CANCELLED, WAITING_CONFIRMATION
 }

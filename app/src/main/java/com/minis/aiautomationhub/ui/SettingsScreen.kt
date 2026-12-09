@@ -2,6 +2,8 @@ package com.minis.aiautomationhub.ui
 
 import android.content.Context
 import androidx.compose.foundation.background
+import com.minis.aiautomationhub.ui.hubColors
+import com.minis.aiautomationhub.ui.hubTypography
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +24,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -51,6 +54,9 @@ fun SettingsScreen(
     onSyncToggle: (Boolean) -> Unit = {},
     onClearCache: () -> Unit = {},
     onAccountClick: () -> Unit = {},
+    onSecretsClick: () -> Unit = {},
+    onSchedulesClick: () -> Unit = {},
+    onConfirmationsClick: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -67,6 +73,7 @@ fun SettingsScreen(
     var language by remember { mutableStateOf(prefs.getString("language", "ru") ?: "ru") }
     var timeoutSec by remember { mutableStateOf(prefs.getInt("step_timeout_sec", 15)) }
     var backgroundEnabled by remember { mutableStateOf(prefs.getBoolean("background_enabled", false)) }
+    var pendingConfirmations by remember { mutableStateOf(repository.listPendingConfirmations().count { it.confirmed == null }) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
@@ -110,14 +117,25 @@ fun SettingsScreen(
                 }
             )
 
-            SettingRow(
-                label = "Язык интерфейса",
-                value = if (language == "ru") "Русский" else "English",
-                onClick = {
-                    language = if (language == "ru") "en" else "ru"
-                    onLanguageChange()
-                }
-            )
+            // TASK K: полная локализация вне объёма итерации; не имитируем
+            // поддержку — честно показываем единственный доступный язык.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = HubSpacing.screenPadding, top = 14.dp, end = HubSpacing.screenPadding, bottom = 14.dp)
+            ) {
+                Text(
+                    text = "Язык интерфейса",
+                    style = typography.bodyLarge,
+                    color = colors.onSurface
+                )
+                Text(
+                    text = "Русский (единственный доступный)",
+                    style = typography.monoSmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
 
             SettingRow(
                 label = "Таймаут шага",
@@ -144,8 +162,28 @@ fun SettingsScreen(
                 }
             )
 
+            // --- Дополнительно ---
+            SettingsSection(title = "Дополнительно")
+
+            SettingRow(
+                label = "Секреты {{secret:NAME}}",
+                value = "управление",
+                onClick = onSecretsClick
+            )
+            SettingRow(
+                label = "Расписания сценариев",
+                value = "WorkManager",
+                onClick = onSchedulesClick
+            )
+
             // --- Аккаунт ---
             SettingsSection(title = "Аккаунт")
+
+            SettingRow(
+                label = "Подтверждения",
+                value = if (pendingConfirmations > 0) "ожидают: $pendingConfirmations" else "нет",
+                onClick = onConfirmationsClick
+            )
 
             SettingRow(
                 label = "Аккаунт и синхронизация",

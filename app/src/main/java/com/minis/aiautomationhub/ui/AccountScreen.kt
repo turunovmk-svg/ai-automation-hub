@@ -1,10 +1,17 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi::class)
 package com.minis.aiautomationhub.ui
+
+
 
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.ui.graphics.vector.ImageVector
+
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.material.icons.Icons
@@ -34,6 +42,8 @@ import androidx.compose.material3.TextField
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
+import com.minis.aiautomationhub.ui.HubSpacing
+import com.minis.aiautomationhub.ui.IndexStatus
 
 @Composable
 fun AccountScreen(
@@ -100,7 +110,7 @@ fun AccountScreen(
                     onValueChange = { loginUsername = it },
                     label = { Text(text = "Логин", style = typography.monoSmall, color = colors.onSurfaceVariant) },
                     colors = androidx.compose.material3.TextFieldDefaults.textFieldColors(
-                        backgroundColor = colors.surfaceElevated,
+                        containerColor = colors.surfaceElevated,
                         focusedIndicatorColor = colors.plot,
                         unfocusedIndicatorColor = colors.outlineVariant
                     ),
@@ -111,7 +121,7 @@ fun AccountScreen(
                     onValueChange = { loginPassword = it },
                     label = { Text(text = "Пароль", style = typography.monoSmall, color = colors.onSurfaceVariant) },
                     colors = androidx.compose.material3.TextFieldDefaults.textFieldColors(
-                        backgroundColor = colors.surfaceElevated,
+                        containerColor = colors.surfaceElevated,
                         focusedIndicatorColor = colors.plot,
                         unfocusedIndicatorColor = colors.outlineVariant
                     ),
@@ -150,7 +160,7 @@ fun AccountScreen(
                         Text(text = "ВХОД…", style = typography.monoMedium, color = colors.plotInverse)
                     } else {
                         Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                            PlayArrow(Icons.Default, contentDescription = null, tint = colors.plotInverse)
+                            androidx.compose.material3.Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = colors.plotInverse)
                             Text(text = "ВОЙТИ", style = typography.monoMedium, color = colors.plotInverse)
                         }
                     }
@@ -212,7 +222,7 @@ fun AccountScreen(
                         if (isSyncing) {
                             Text(text = "СИНХРОНИЗАЦИЯ…", style = typography.monoMedium, color = colors.onSurface)
                         } else {
-                            Save(Icons.Default, contentDescription = null, tint = colors.onSurface)
+                            androidx.compose.material3.Icon(Icons.Filled.Save, contentDescription = null, tint = colors.onSurface)
                             Text(text = "СИНХРОНИЗИРОВАТЬ С БЭКЕНДОМ →", style = typography.monoMedium, color = colors.onSurface)
                         }
                     }
@@ -257,8 +267,8 @@ private fun accountEmptyState() {
             .fillMaxWidth()
             .padding(top = 20.dp, start = HubSpacing.screenPadding, end = HubSpacing.screenPadding)
     ) {
-        androidx.compose.material.icons.filled.GridView(
-            Icons.Default,
+        androidx.compose.material3.Icon(
+            imageVector = Icons.Filled.GridView,
             contentDescription = null,
             tint = colors.onSurfaceVariant,
             modifier = Modifier.size(26.dp)
@@ -266,7 +276,10 @@ private fun accountEmptyState() {
         androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = "Вход не выполнен",
-            style = typography.headlineLarge.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.FontWeight.W600),
+            style = typography.headlineLarge.copy(
+                fontSize = 14.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.W600
+            ),
             color = colors.onSurfaceVariant
         )
         androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(6.dp))
@@ -274,7 +287,7 @@ private fun accountEmptyState() {
             text = "В локальном режиме все данные хранятся на устройстве. Синхронизация с сервером недоступна.",
             style = typography.monoSmall,
             color = colors.onSurfaceVariant,
-            lineHeight = 1.6f
+            lineHeight = 1.6.sp
         )
     }
 }
@@ -288,7 +301,7 @@ private fun scriptRow(
     name: String,
     meta: String,
     status: IndexStatus,
-    icon: androidx.compose.ui.graphics.ImageVector,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     active: Boolean = false
 ): ScriptDefinition {
     return ScriptDefinition(
@@ -299,6 +312,7 @@ private fun scriptRow(
             IndexStatus.Ok -> ScriptStatus.RUNNING
             IndexStatus.Error -> ScriptStatus.FAILED
             IndexStatus.Warn -> ScriptStatus.QUEUED
+            else -> ScriptStatus.QUEUED
         },
         version = 1,
         layout = null

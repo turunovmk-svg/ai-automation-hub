@@ -1,0 +1,314 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi::class)
+package com.minis.aiautomationhub.ui
+
+
+import com.minis.aiautomationhub.ui.hubColors
+import com.minis.aiautomationhub.ui.hubTypography
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.minis.aiautomationhub.script.ScriptStep
+import com.minis.aiautomationhub.script.ScriptValue
+
+/**
+ * Редактор свойств шага — фактический диалог поверх реальных моделей.
+ *
+ * Поддержанные типы: SetVariable, Condition, HttpRequest, Notification,
+ * Delay, UserConfirmation, LaunchApp, OpenUrl, Log, Loop, Foreach.
+ * Вложенные шаги (onTrue/onFalse/body/...) редактируются как отдельные
+ * шаги списка (ограничение текущей модели UI).
+ *
+ * Секреты не отображаются и не подставляются: пользователь работает
+ * только с подстановками {{secret:NAME}} / {{var}}.
+ */
+@kotlin.OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun StepEditDialog(
+    step: ScriptStep,
+    onDismiss: () -> Unit,
+    onSave: (ScriptStep) -> Unit,
+) {
+    val colors = hubColors()
+    val typography = hubTypography()
+
+    // Общее текстовое поле-помощник
+    @Composable
+    fun fieldColors() = androidx.compose.material3.TextFieldDefaults.textFieldColors(
+        containerColor = colors.surfaceElevated,
+        focusedIndicatorColor = colors.plot,
+        unfocusedIndicatorColor = colors.outlineVariant
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        titleContentColor = colors.onSurface,
+        textContentColor = colors.onSurface,
+        title = { Text(stepTitle(step), style = typography.titleLarge, color = colors.onSurface) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                when (step) {
+                    is ScriptStep.SetVariable -> {
+                        var name by remember { mutableStateOf(step.name) }
+                        var value by remember { mutableStateOf(step.value.toEditable()) }
+                        LabeledField("Имя переменной", name, { name = it }, fieldColors())
+                        LabeledField("Значение", value, { value = it }, fieldColors())
+                        SaveAction { onSave(step.copy(name = name.trim(), value = value.toScriptValue())) }
+                    }
+
+                    is ScriptStep.Notification -> {
+                        var title by remember { mutableStateOf(step.title) }
+                        var text by remember { mutableStateOf(step.text) }
+                        LabeledField("Заголовок", title, { title = it }, fieldColors())
+                        LabeledField("Текст (можно {{var}} / {{secret:NAME}})", text, { text = it }, fieldColors())
+                        SaveAction { onSave(step.copy(title = title.trim(), text = text)) }
+                    }
+
+                    is ScriptStep.Delay -> {
+                        var ms by remember { mutableStateOf(step.ms.toString()) }
+                        LabeledField("Длительность, мс", ms, { ms = it.filter { c -> c.isDigit() } }, fieldColors())
+                        SaveAction { onSave(step.copy(ms = ms.toLongOrNull()?.coerceAtLeast(0) ?: step.ms)) }
+                    }
+
+                    is ScriptStep.Log -> {
+                        var message by remember { mutableStateOf(step.message) }
+                        LabeledField("Сообщение журнала", message, { message = it }, fieldColors())
+                        SaveAction { onSave(step.copy(message = message)) }
+                    }
+
+                    is ScriptStep.LaunchApp -> {
+                        var packageName by remember { mutableStateOf(step.packageName) }
+                        LabeledField("Пакет приложения (com.example.app)", packageName, { packageName = it.trim() }, fieldColors())
+                        SaveAction { onSave(step.copy(packageName = packageName)) }
+                    }
+
+                    is ScriptStep.OpenUrl -> {
+                        var url by remember { mutableStateOf(step.url) }
+                        LabeledField("URL (http/https)", url, { url = it.trim() }, fieldColors())
+                        SaveAction {
+                            val u = url
+                            if (u.startsWith("http://") || u.startsWith("https://")) {
+                                onSave(step.copy(url = u))
+                            }
+                        }
+                    }
+
+                    is ScriptStep.Condition -> {
+                        var left by remember { mutableStateOf(step.left.toEditable()) }
+                        var operator by remember { mutableStateOf(step.operator) }
+                        var right by remember { mutableStateOf(step.right.toEditable()) }
+                        LabeledField("Левое значение ({{var}} или число)", left, { left = it }, fieldColors())
+                        LabeledField("Оператор (>= <= > < == !=)", operator, { operator = it.trim() }, fieldColors())
+                        LabeledField("Правое значение", right, { right = it }, fieldColors())
+                        Text(
+                            text = "Ветви TRUE/FALSE содержат ${step.onTrue.size} / ${step.onFalse.size} шаг(ов)",
+                            style = typography.monoSmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp, bottom = 6.dp)
+                        )
+                        SaveAction {
+                            val op = if (operator in setOf(">=", "<=", ">", "<", "==", "!=")) operator else "=="
+                            onSave(
+                                step.copy(
+                                    left = left.toScriptValue(),
+                                    operator = op,
+                                    right = right.toScriptValue()
+                                )
+                            )
+                        }
+                    }
+
+                    is ScriptStep.UserConfirmation -> {
+                        var prompt by remember { mutableStateOf(step.prompt) }
+                        LabeledField("Текст запроса подтверждения", prompt, { prompt = it }, fieldColors())
+                        Text(
+                            text = "Ветви: подтвердить (${step.onConfirm.size}), отменить (${step.onCancel.size})",
+                            style = typography.monoSmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp, bottom = 6.dp)
+                        )
+                        SaveAction { onSave(step.copy(prompt = prompt)) }
+                    }
+
+                    is ScriptStep.Loop -> {
+                        var count by remember { mutableStateOf(step.count.toString()) }
+                        LabeledField("Число итераций (≤ 1000)", count, { count = it.filter { c -> c.isDigit() } }, fieldColors())
+                        SaveAction { onSave(step.copy(count = (count.toIntOrNull() ?: step.count).coerceIn(0, 1000))) }
+                    }
+
+                    is ScriptStep.Foreach -> {
+                        var listVariable by remember { mutableStateOf(step.collectionVariable) }
+                        var itemVariable by remember { mutableStateOf(step.itemVariable) }
+                        LabeledField("Переменная-коллекция", listVariable, { listVariable = it.trim() }, fieldColors())
+                        LabeledField("Переменная элемента", itemVariable, { itemVariable = it.trim() }, fieldColors())
+                        SaveAction {
+                            onSave(step.copy(collectionVariable = listVariable, itemVariable = itemVariable))
+                        }
+                    }
+
+                    is ScriptStep.HttpRequest -> {
+                        var method by remember { mutableStateOf(step.method) }
+                        var url by remember { mutableStateOf(step.url) }
+                        var body by remember { mutableStateOf(step.body ?: "") }
+                        var headersText by remember { mutableStateOf(step.headers.entries.joinToString("\n") { "${it.key}: ${it.value}" }) }
+                        var queryText by remember { mutableStateOf(step.query.entries.joinToString("\n") { "${it.key}: ${it.value}" }) }
+                        var timeout by remember { mutableStateOf((step.timeoutMs / 1000).toString()) }
+                        var retries by remember { mutableStateOf(step.maxRetries.toString()) }
+                        var storeAs by remember { mutableStateOf(step.storeResponseAs ?: "") }
+                        var extractText by remember { mutableStateOf(step.extract.entries.joinToString("\n") { "${it.key}=${it.value}" }) }
+                        var failOnError by remember { mutableStateOf(step.failOnHttpError) }
+
+                        LabeledField("Метод (GET/POST/PUT/DELETE)", method, { method = it.trim().uppercase() }, fieldColors())
+                        LabeledField("URL (http/https)", url, { url = it.trim() }, fieldColors())
+                        LabeledField("Тело запроса", body, { body = it }, fieldColors())
+                        LabeledField("Заголовки (по одному в строке: Ключ: Значение)", headersText, { headersText = it }, fieldColors())
+                        LabeledField("Query-параметры (Ключ: Значение)", queryText, { queryText = it }, fieldColors())
+                        LabeledField("Таймаут, сек", timeout, { timeout = it.filter { c -> c.isDigit() } }, fieldColors())
+                        LabeledField("Повторов при ошибке", retries, { retries = it.filter { c -> c.isDigit() } }, fieldColors())
+                        LabeledField("Сохранить ответ в переменную", storeAs, { storeAs = it.trim() }, fieldColors())
+                        LabeledField("Извлечь из JSON (переменная=путь)", extractText, { extractText = it }, fieldColors())
+                        RowToggle("Падать при HTTP-ошибке", failOnError) { failOnError = it }
+
+                        SaveAction {
+                            val validUrl = url.startsWith("http://") || url.startsWith("https://")
+                            if (validUrl) {
+                                onSave(
+                                    step.copy(
+                                        method = method.ifBlank { "GET" },
+                                        url = url,
+                                        body = body.ifBlank { null },
+                                        headers = parsePairs(headersText),
+                                        query = parsePairs(queryText),
+                                        timeoutMs = ((timeout.toIntOrNull() ?: 15).coerceIn(1, 300)) * 1000L,
+                                        maxRetries = (retries.toIntOrNull() ?: 0).coerceIn(0, 5),
+                                        storeResponseAs = storeAs.ifBlank { null },
+                                        extract = parseExtract(extractText),
+                                        failOnHttpError = failOnError
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("ЗАКРЫТЬ", style = typography.monoMedium, color = colors.onSurfaceVariant)
+            }
+        }
+    )
+}
+
+/** Готовое действие «Сохранить шаг» внутри диалога. */
+@Composable
+private fun SaveAction(onSave: () -> Unit) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    TextButton(
+        onClick = {
+            onSave()
+        },
+        modifier = Modifier.padding(top = 10.dp)
+    ) {
+        Text("СОХРАНИТЬ ШАГ", style = typography.monoMedium, color = colors.plot)
+    }
+}
+
+@Composable
+private fun LabeledField(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    colors: androidx.compose.material3.TextFieldColors
+) {
+    val typography = hubTypography()
+    val hubColors = hubColors()
+    TextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label, style = typography.monoSmall, color = hubColors.onSurfaceVariant) },
+        colors = colors,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+    )
+}
+
+@Composable
+private fun RowToggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    androidx.compose.foundation.layout.Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+    ) {
+        Text(label, style = typography.bodyMedium, color = colors.onSurface, modifier = Modifier.weight(1f))
+        androidx.compose.material3.Switch(
+            checked = value,
+            onCheckedChange = onChange,
+            colors = androidx.compose.material3.SwitchDefaults.colors(
+                checkedThumbColor = colors.plotInverse,
+                checkedTrackColor = colors.plot,
+                uncheckedTrackColor = colors.surfaceElevated
+            )
+        )
+    }
+}
+
+/** Заголовок диалога по типу шага. */
+private fun stepTitle(step: ScriptStep): String = when (step) {
+    is ScriptStep.SetVariable -> "Переменная"
+    is ScriptStep.Notification -> "Уведомление"
+    is ScriptStep.Delay -> "Задержка"
+    is ScriptStep.Log -> "Журнал"
+    is ScriptStep.LaunchApp -> "Запуск приложения"
+    is ScriptStep.OpenUrl -> "Открытие URL"
+    is ScriptStep.Condition -> "Условие"
+    is ScriptStep.UserConfirmation -> "Подтверждение"
+    is ScriptStep.Loop -> "Цикл"
+    is ScriptStep.Foreach -> "Перебор коллекции"
+    is ScriptStep.HttpRequest -> "HTTP-запрос"
+}
+
+/** Редактируемое представление значения. */
+private fun ScriptValue.toEditable(): String = when (this) {
+    is ScriptValue.Str -> value
+    is ScriptValue.Num -> if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
+    is ScriptValue.Bool -> value.toString()
+    is ScriptValue.JsonNull -> ""
+}
+
+/** Разбор обратно в значение: bool → num → строка. */
+private fun String.toScriptValue(): ScriptValue {
+    val t = trim()
+    t.toBooleanStrictOrNull()?.let { return ScriptValue.Bool(it) }
+    t.toDoubleOrNull()?.let { return ScriptValue.Num(it) }
+    return ScriptValue.Str(t)
+}
+
+/** Разбор строк «Ключ: Значение» построчно. */
+private fun parsePairs(text: String): Map<String, String> =
+    text.lines()
+        .map { it.split(":", limit = 2) }
+        .filter { it.size == 2 && it[0].isNotBlank() }
+        .associate { it[0].trim() to it[1].trim() }
+
+/** Разбор строк «переменная=путь» построчно. */
+private fun parseExtract(text: String): Map<String, String> =
+    text.lines()
+        .map { it.split("=", limit = 2) }
+        .filter { it.size == 2 && it[0].isNotBlank() }
+        .associate { it[0].trim() to it[1].trim() }

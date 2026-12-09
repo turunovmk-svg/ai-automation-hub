@@ -1,11 +1,19 @@
 package com.minis.aiautomationhub.ui
 
+import androidx.compose.ui.Modifier
 import android.content.Context
+import androidx.compose.foundation.background
+import com.minis.aiautomationhub.ui.hubColors
+import com.minis.aiautomationhub.ui.hubTypography
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -14,14 +22,22 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.script.ScriptStep
+import com.minis.aiautomationhub.ui.RouteStep
+import com.minis.aiautomationhub.ui.TelemetryItem
+import com.minis.aiautomationhub.ui.CommonIcons
+import androidx.compose.foundation.layout.Column
 
 /**
  * Главный экран — «Оперативный лист».
@@ -39,13 +55,28 @@ fun HomeScreen(
     onScriptClick: (ScriptDefinition) -> Unit = {},
     onTemplateClick: () -> Unit = {},
     onHistoryClick: () -> Unit = {},
+    pendingCount: Int = 0,
+    onOpenConfirmations: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
 
     val scripts by remember { mutableStateOf(repository.getScripts()) }
-    val executions by remember { mutableStateOf(repository.getExecutionHistory()) }
+    val runner = remember { com.minis.aiautomationhub.script.ScriptRunner(context) }
+    var runningScriptId by remember { mutableStateOf<String?>(null) }
+    var executionsVersion by remember { mutableStateOf(0) }
+    val executions by remember(executionsVersion) { mutableStateOf(repository.getExecutionHistory()) }
+
+    // TASK D: опрос реального состояния выполнения (без фиктивных статусов)
+    LaunchedEffect(runningScriptId) {
+        val id = runningScriptId ?: return@LaunchedEffect
+        while (runner.isRunning(id)) {
+            delay(700)
+        }
+        runningScriptId = null
+        executionsVersion++  // перечитать историю после завершения
+    }
 
     // Телеметрия из реальной истории выполнения
     val completed = executions.count { it.status == ScriptStatus.COMPLETED }
@@ -73,6 +104,31 @@ fun HomeScreen(
                 subtitle = if (scripts.isEmpty()) "СЦЕНАРИЕВ НЕТ" else "СЦЕНАРИЕВ: ${scripts.size}"
             )
 
+            // Баннер ожидающих подтверждений (реальные данные из репозитория)
+            if (pendingCount > 0) {
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = HubSpacing.screenPadding, top = 12.dp, end = HubSpacing.screenPadding)
+                        .clickable { onOpenConfirmations() }
+                        .background(colors.warning.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    androidx.compose.material3.Text(
+                        text = "ОЖИДАЮТ ПОДТВЕРЖДЕНИЯ: ",
+                        style = typography.monoMedium,
+                        color = colors.warning
+                    )
+                    androidx.compose.material3.Text(
+                        text = "ОТКРЫТЬ →",
+                        style = typography.monoSmall,
+                        color = colors.warning
+                    )
+                }
+            }
+
             if (activeScript != null) {
                 // Блок следующего запуска — реальный сценарий
                 commonRunBlock(
@@ -91,16 +147,29 @@ fun HomeScreen(
                                 is ScriptStep.HttpRequest -> commonIcons.routeApi
                                 is ScriptStep.Notification -> commonIcons.routeTg
                                 is ScriptStep.Delay -> commonIcons.routeJournal
-                                is ScriptStep.Condition -> commonIcons.routeCheck
-                                is ScriptStep.Foreach -> commonIcons.routeCheck
-                                is ScriptStep.Log -> commonIcons.routeJournal
-                                is ScriptStep.SetVariable -> commonIcons.routeJournal
+                                is ScriptStep.Log -> commonIcons.routeCheck
+                                is ScriptStep.Condition -> commonIcons.routeLock
+                                is ScriptStep.Foreach -> commonIcons.routeClock
+                                is ScriptStep.Loop -> commonIcons.routeAi
+                                is ScriptStep.UserConfirmation -> commonIcons.routeCheck
+                                is ScriptStep.SetVariable -> commonIcons.routeCheck
+                                is ScriptStep.LaunchApp -> commonIcons.routeCheck
+                                is ScriptStep.OpenUrl -> commonIcons.routeApi
+                                else -> commonIcons.routeCheck
                             },
                             done = true,
                             active = false
                         )
                     },
-                    onRunNow = { onRunScript(activeScript) },
+                    onRunNow = {
+                        if (runningScriptId == activeScript.id) {
+                            runner.cancel(activeScript.id)
+                            runningScriptId = null
+                        } else {
+                            runningScriptId = activeScript.id
+                            onRunScript(activeScript)
+                        }
+                    },
                     onOpenScenario = { onScriptClick(activeScript) }
                 )
             } else {
@@ -118,7 +187,6 @@ fun HomeScreen(
                     TelemetryItem(avgDuration, "среднее время"),
                     TelemetryItem(failed.toString(), "ошибок")
                 ),
-                sparkPoints = buildSparkline(executions)
             )
 
             // Индекс сценариев — реальные
@@ -140,7 +208,7 @@ fun HomeScreen(
                 shape = HubShape.none
             ) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material.icons.filled.Add(androidx.compose.material.icons.Icons.Default, contentDescription = null, tint = colors.plotInverse)
+                    Text(text = "+", style = typography.headlineLarge, color = colors.plotInverse)
                     Text(text = "СОЗДАТЬ СЦЕНАРИЙ", style = typography.monoMedium, color = colors.plotInverse)
                 }
             }

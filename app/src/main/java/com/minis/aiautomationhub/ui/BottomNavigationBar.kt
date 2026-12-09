@@ -2,6 +2,8 @@ package com.minis.aiautomationhub.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import com.minis.aiautomationhub.ui.hubColors
+import com.minis.aiautomationhub.ui.hubTypography
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +21,11 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
@@ -43,16 +49,20 @@ import androidx.compose.ui.unit.sp
  */
 enum class HubScreenRoute(
     val label: String,
-    val icon: androidx.compose.material.icons.Icons.Default.() -> androidx.compose.ui.graphics.ImageVector
+    val icon: androidx.compose.material.icons.Icons.Filled.() -> androidx.compose.ui.graphics.vector.ImageVector
 ) {
-    Home("Главная", Icons.Default.Home),
-    Routes("Маршруты", Icons.Default.List),
-    Scenarios("Сценарии", Icons.Default.Add),
-    Templates("Шаблоны", Icons.Default.AutoAwesome),
-    History("История", Icons.Default.History),
-    Integrations("Интеграции", Icons.Default.Sync),
-    Settings("Настройки", Icons.Default.Settings),
-    Account("Аккаунт", Icons.Default.AccountCircle)
+    Home("Главная", { Home }),
+    Routes("Маршруты", { List }),
+    Scenarios("Сценарии", { Add }),
+    Templates("Шаблоны", { AutoAwesome }),
+    History("История", { History }),
+    Integrations("Интеграции", { Sync }),
+    Settings("Настройки", { Settings }),
+    Account("Аккаунт", { AccountCircle }),
+    Secrets("Секреты", { Lock }),
+    Schedules("Расписания", { Schedule }),
+    Confirmations("Подтверждения", { Notifications }),
+    AiGenerate("AI", { AutoAwesome })
 }
 
 @Composable
@@ -69,14 +79,14 @@ fun BottomNavigationBar(
         color = colors.surface,
         modifier = Modifier
             .fillMaxWidth()
-            .height(HubComponent.bottomNavHeight)
-            .clip(HubShape.card)
+            .height(HubComponent.dockHeight)
+            .clip(HubShape.large)
             .border(
                 width = 1.dp,
                 color = colors.outlineVariant,
-                shape = HubShape.card
+                shape = HubShape.large
             ),
-        shape = HubShape.card
+        shape = HubShape.large
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -95,7 +105,7 @@ fun BottomNavigationBar(
                 route = HubScreenRoute.Settings,
                 selected = selectedRoute == HubScreenRoute.Settings,
                 label = "Ещё",
-                icon = { Icons.Default.Settings },
+                icon = { Settings },
                 onClick = { onRouteSelected(HubScreenRoute.Settings) }
             )
         }
@@ -103,12 +113,12 @@ fun BottomNavigationBar(
 }
 
 @Composable
-private fun NavigationItem(
+private fun androidx.compose.foundation.layout.RowScope.NavigationItem(
     route: HubScreenRoute,
     selected: Boolean,
     onClick: () -> Unit,
     label: String = route.label,
-    icon: androidx.compose.material.icons.Icons.Default.() -> androidx.compose.ui.graphics.ImageVector = route.icon
+    icon: androidx.compose.material.icons.Icons.Filled.() -> androidx.compose.ui.graphics.vector.ImageVector = route.icon
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -120,21 +130,17 @@ private fun NavigationItem(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
-            imageVector = icon(Icons.Default),
+            imageVector = icon(Icons.Filled),
             contentDescription = null,
-            tint = if (selected) colors.primary else colors.onSurfaceVariant
+            tint = if (selected) colors.plot else colors.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
-            style = typography.caption.copy(
-                color = if (selected) colors.primary else colors.onSurfaceVariant
-            ),
-            fontSize = 10.sp
+            style = typography.monoSmall.copy(
+                color = if (selected) colors.plot else colors.onSurfaceVariant
+            )
         )
     }
 }
 
-// Вспомогательный стиль caption (если нет в типографике)
-private fun TextStyle.caption: TextStyle =
-    TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Normal)

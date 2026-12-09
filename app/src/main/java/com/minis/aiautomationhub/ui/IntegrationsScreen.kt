@@ -5,12 +5,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -20,16 +22,25 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.backend.BackendClient
+import com.minis.aiautomationhub.ui.hubColors
+import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.backend.SecurePreferences
-import com.minis.aiautomationhub.script.SecretStore
+import com.minis.aiautomationhub.integration.IntegrationChecker
+import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.ScriptRepository
+import com.minis.aiautomationhub.ui.IndexStatus
+import com.minis.aiautomationhub.ui.RouteStep
+import com.minis.aiautomationhub.ui.CommonIcons
 
 /**
  * Экран «Интеграции».
@@ -56,9 +67,30 @@ fun IntegrationsScreen(
     val secure = SecurePreferences.getInstance(context)
 
     var backendUrl by remember { mutableStateOf(secure.getString("backend_base_url", "")) }
-    var telegramToken by remember { mutableStateOf(SecretStore.has("BOT_TOKEN")) }
-    var chatId by remember { mutableStateOf(SecretStore.has("CHAT_ID")) }
-    var aiKey by remember { mutableStateOf(SecretStore.has("AI_API_KEY")) }
+    // PC-15: хранение состояний, а не мгновенных «есть/нет»
+    val checker = remember { IntegrationChecker(AppSecretsStoreAdapter) }
+    var telegramState by remember {
+        mutableStateOf(
+            if (AppSecrets.has("BOT_TOKEN")) IntegrationChecker.State.NOT_VERIFIED
+            else IntegrationChecker.State.NOT_CONFIGURED
+        )
+    }
+    var aiState by remember { mutableStateOf(IntegrationChecker.State.NOT_VERIFIED) }
+    var telegramDetail by remember { mutableStateOf("") }
+    var aiDetail by remember { mutableStateOf("") }
+    var chatId by remember { mutableStateOf(AppSecrets.has("CHAT_ID")) }
+    var telegramToken by remember { mutableStateOf(AppSecrets.has("BOT_TOKEN")) }
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("ai_automation_hub_ai", Context.MODE_PRIVATE) }
+    val aiKey = AppSecrets.has("AI_API_KEY")
+
+    fun telegramStatusText(): String = when (telegramState) {
+        IntegrationChecker.State.NOT_CONFIGURED -> "нужен BOT_TOKEN"
+        IntegrationChecker.State.NOT_VERIFIED -> if (chatId) "секрет сохранён, не проверено" else "нужен BOT_TOKEN и CHAT_ID"
+        IntegrationChecker.State.CONNECTED -> if (chatId) "бот активен (getMe ok)" else "бот активен, нет CHAT_ID"
+        IntegrationChecker.State.FAILED -> "ошибка: $telegramDetail"
+    }
+
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
@@ -78,19 +110,24 @@ fun IntegrationsScreen(
 
             IntegrationRow(
                 label = "Telegram Bot",
-                value = if (telegramToken && chatId) "настроено" else "нужен BOT_TOKEN и CHAT_ID",
+                value = telegramStatusText(),
                 status = if (telegramToken && chatId) IndexStatus.Ok else IndexStatus.Warn,
                 icon = commonIcons.routeTg
             )
             IntegrationRow(
                 label = "HTTP API",
-                value = if (backendUrl.isNotBlank()) backendUrl else "URL не задан",
-                status = if (backendUrl.isNotBlank()) IndexStatus.Ok else IndexStatus.Warn,
+                value = backendUrl.orEmpty(),
+                status = if (backendUrl?.isNotBlank() == true) IndexStatus.Ok else IndexStatus.Warn,
                 icon = commonIcons.routeApi
             )
             IntegrationRow(
                 label = "AI Provider",
-                value = if (aiKey) "ключ в защищённом хранилище" else "нужен AI_API_KEY",
+                value = when (aiState) {
+                    IntegrationChecker.State.NOT_CONFIGURED -> "нужен AI_API_KEY"
+                    IntegrationChecker.State.NOT_VERIFIED -> if (aiKey) "не проверено" else "нужен AI_API_KEY"
+                    IntegrationChecker.State.CONNECTED -> "соединение проверено"
+                    IntegrationChecker.State.FAILED -> "ошибка: $aiDetail"
+                },
                 status = if (aiKey) IndexStatus.Ok else IndexStatus.Warn,
                 icon = commonIcons.routeAi
             )
@@ -131,8 +168,8 @@ fun IntegrationsScreen(
                 shape = HubShape.none
             ) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    PlayArrow(Icons.Default, contentDescription = null, tint = colors.onSurface)
-                    Text(text = "ДОБАВИТЬ ИНТЕГРАЦИЮ →", style = typography.monoMedium, color = colors.onSurface)
+                    Spacer(modifier = Modifier.size(24.dp))
+                    Text(text = "ДОБАВИТЬ УЧЁТНЫЕ ДАННЫЕ →", style = typography.monoMedium, color = colors.onSurface)
                 }
             }
         }
@@ -181,7 +218,7 @@ private fun IntegrationRow(
     label: String,
     value: String,
     status: IndexStatus,
-    icon: androidx.compose.ui.graphics.ImageVector
+    icon: ImageVector
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -193,7 +230,7 @@ private fun IntegrationRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-            PlayArrow(icon, contentDescription = null, tint = colors.onSurfaceVariant)
+            Spacer(modifier = Modifier.size(24.dp))
             Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = label,
@@ -219,4 +256,15 @@ private fun IntegrationRow(
             color = stateColor
         )
     }
+}
+
+/**
+ * PC-15: адаптер [AppSecrets] к интерфейсу [com.minis.aiautomationhub.script.SecretStore].
+ * Значения секретов не извлекаются в вызывающий код — только через checker.
+ */
+private object AppSecretsStoreAdapter : com.minis.aiautomationhub.script.SecretStore {
+    override fun get(name: String): String? = AppSecrets.get(name)
+    override fun put(name: String, value: String) = AppSecrets.put(name, value)
+    override fun delete(name: String) = AppSecrets.delete(name)
+    override fun names(): List<String> = AppSecrets.names()
 }

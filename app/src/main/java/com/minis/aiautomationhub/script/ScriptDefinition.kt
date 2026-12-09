@@ -1,5 +1,8 @@
 package com.minis.aiautomationhub.script
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+
 /**
  * Модель сценария автоматизации AI Automation Hub.
  *
@@ -13,6 +16,7 @@ package com.minis.aiautomationhub.script
  * @property steps список шагов верхнего уровня
  * @property status текущий статус (idle, queued, running и т.д.)
  * @property layout позиции узлов для визуального редактора (x, y, width, height)
+ * @property connections связи узлов визуального редактора (источник → цели)
  */
 data class ScriptDefinition(
     val id: String,
@@ -71,6 +75,10 @@ sealed class ScriptValue {
     data class Str(val value: String) : ScriptValue()
     data class Num(val value: Double) : ScriptValue()
     data class Bool(val value: Boolean) : ScriptValue()
+    /** Отсутствующее/нулевое JSON-поле (результат [JsonPath.extract]). */
+    object JsonNull : ScriptValue() {
+        override fun toString(): String = "JsonNull"
+    }
 }
 
 /**
@@ -79,30 +87,103 @@ sealed class ScriptValue {
  * Все шаги поддерживают параметры через подстановки:
  * - {{variableName}} — значение переменной
  * - {{secret:NAME}} — секрет из защищённого хранилища
+ *
+ * Каждый шаг реализует [executeTool] — контракт единого результата
+ * выполнения инструмента (Microsoft Tool Use pattern).
  */
 sealed class ScriptStep {
+
     /** Уникальный идентификатор шага для связей в графе редактора. */
     abstract val id: String
+
+    /**
+     * Выполнить шаг и вернуть ToolResult.
+     *
+     * @param ctx контекст исполнения (хост, переменные, логи, подстановки,
+     *            вложенное выполнение, чекпоинты)
+     * @return ToolResult выполнения шага
+     */
+    abstract suspend fun executeTool(ctx: ToolExecutionContext): ToolResult
+
+    /**
+     * Удобный вызов executeTool без движка: только листовые шаги.
+     * Condition/Loop/Foreach/UserConfirmation требуют полный [ScriptEngine]
+     * (бросают CancellationException).
+     */
+    suspend fun executeTool(host: ScriptHost, variables: MutableMap<String, ScriptValue>): ToolResult =
+        executeTool(SimpleToolContext(host, variables))
 
     /** Установить переменную. */
     data class SetVariable(
         val name: String,
         val value: ScriptValue,
         override val id: String = java.util.UUID.randomUUID().toString()
-    ) : ScriptStep()
+    ) : ScriptStep() {
+        override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            val resolved = ctx.resolveValue(value)
+            ctx.variables[name] = resolved
+            ctx.trackSecretDerivation(name, value)
+            val display = ctx.displayValue(value)
+            ctx.log("Переменная $name = $display")
+            return ToolResult.success(
+                output = "Variable $name set to $display",
+                metadata = mapOf("variableName" to name, "variableValue" to display)
+            )
+        }
+    }
 
     /** Показать уведомление. */
     data class Notification(
         val title: String,
         val text: String,
         override val id: String = java.util.UUID.randomUUID().toString()
-    ) : ScriptStep()
+    ) : ScriptStep() {
+        override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            val resolvedTitle = ctx.resolve(title)
+            val resolvedText = ctx.resolve(text)
+            ctx.log("Уведомление: ${ctx.resolveMasked(title)}")
+            val result = ctx.host.postNotification(resolvedTitle, resolvedText)
+            if (!result.success) {
+                throw ScriptExecutionException("Уведомление не доставлено: ${result.message}")
+            }
+            val maskedTitle = ctx.resolveMasked(title)
+            val maskedText = ctx.resolveMasked(text)
+            return ToolResult.fromHost(result).copy(
+                output = "Notification sent: $maskedTitle",
+                metadata = ToolResult.fromHost(result).metadata + mapOf("title" to maskedTitle, "text" to maskedText)
+            )
+        }
+    }
 
     /** Задержка выполнения. */
     data class Delay(
         val ms: Long,
         override val id: String = java.util.UUID.randomUUID().toString()
-    ) : ScriptStep()
+    ) : ScriptStep() {
+        override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            ctx.log("Задержка ${ms} мс")
+            delay(ms)
+            return ToolResult.success(
+                output = "Delay completed: ${ms}ms",
+                metadata = mapOf("durationMs" to ms)
+            )
+        }
+    }
+
+    /** Запись в журнал выполнения. */
+    data class Log(
+        val message: String,
+        override val id: String = java.util.UUID.randomUUID().toString()
+    ) : ScriptStep() {
+        override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            val masked = ctx.resolveMasked(message)
+            ctx.log(masked)
+            return ToolResult.success(
+                output = masked,
+                metadata = mapOf("message" to masked)
+            )
+        }
+    }
 
     /** Условная проверка с ветвлением. */
     data class Condition(
@@ -112,29 +193,285 @@ sealed class ScriptStep {
         val onTrue: List<ScriptStep>,
         val onFalse: List<ScriptStep>,
         override val id: String = java.util.UUID.randomUUID().toString()
-    ) : ScriptStep()
+    ) : ScriptStep() {
+        override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            val resolvedLeft = ctx.resolveValue(left)
+            val resolvedRight = ctx.resolveValue(right)
+            val passed = compareScriptValues(resolvedLeft, operator, resolvedRight)
+            val branch = if (passed) onTrue else onFalse
+            ctx.log(
+                "Условие ${ctx.displayValue(left)} $operator ${ctx.displayValue(right)} -> ${if (passed) "TRUE" else "FALSE"}"
+            )
+            ctx.executeNested(branch)
+            return ToolResult.success(
+                output = "Condition $operator ${if (passed) "passed" else "failed"}",
+                metadata = mapOf(
+                    "left" to ctx.displayValue(left),
+                    "operator" to operator,
+                    "right" to ctx.displayValue(right),
+                    "result" to passed
+                )
+            )
+        }
+    }
 
-    /** Цикл по коллекции. */
+    /** Цикл по коллекции (значение переменной — элементы через запятую). */
     data class Foreach(
         val collectionVariable: String,
         val itemVariable: String,
         val body: List<ScriptStep>,
         override val id: String = java.util.UUID.randomUUID().toString()
-    ) : ScriptStep()
+    ) : ScriptStep() {
+        override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            val collection = ctx.variables[collectionVariable]
+            val items = when (collection) {
+                is ScriptValue.Str -> collection.value.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                else -> emptyList()
+            }
+            val limited = items.take(MAX_LOOP_ITERATIONS)
+            if (items.size > MAX_LOOP_ITERATIONS) {
+                ctx.log("Цикл ограничен лимитом: ${limited.size} из ${items.size}")
+            }
+            ctx.log("Цикл по $collectionVariable: ${limited.size} элементов")
 
-    /** HTTP-запрос. */
+            limited.forEach { item ->
+                if (ctx.isCancelled()) throw CancellationException("Выполнение отменено")
+                ctx.variables[itemVariable] = ScriptValue.Str(item)
+                ctx.executeNested(body)
+            }
+
+            return ToolResult.success(
+                output = "Foreach loop completed: ${limited.size} items",
+                metadata = mapOf(
+                    "collectionVariable" to collectionVariable,
+                    "itemVariable" to itemVariable,
+                    "itemsProcessed" to limited.size
+                )
+            )
+        }
+    }
+
+    /** Цикл с фиксированным числом итераций (ограничен лимитом движка). */
+    data class Loop(
+        val count: Int,
+        val body: List<ScriptStep>,
+        override val id: String = java.util.UUID.randomUUID().toString()
+    ) : ScriptStep() {
+        override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            val iterations = count.coerceAtMost(MAX_LOOP_ITERATIONS)
+            ctx.log("Цикл: $iterations итераций (лимит $MAX_LOOP_ITERATIONS)")
+
+            for (i in 0 until iterations) {
+                if (ctx.isCancelled()) throw CancellationException("Выполнение отменено")
+                ctx.variables["__loop_index"] = ScriptValue.Num(i.toDouble())
+                ctx.executeNested(body)
+            }
+
+            return ToolResult.success(
+                output = "Loop completed: $iterations iterations",
+                metadata = mapOf("iterations" to iterations)
+            )
+        }
+    }
+
+    /** Запрос подтверждения пользователя с ветками подтвердить/отменить. */
+    data class UserConfirmation(
+        val prompt: String,
+        val onConfirm: List<ScriptStep>,
+        val onCancel: List<ScriptStep>,
+        override val id: String = java.util.UUID.randomUUID().toString()
+    ) : ScriptStep() {
+        override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            ctx.log("Запрос подтверждения: ${ctx.resolveMasked(prompt)}")
+            val handler = ctx.confirmationHandler
+                ?: run {
+                    // Фон без UI: сохраняем чекпоинт на этом шаге и приостанавливаемся.
+                    // Resume не повторяет подтверждение: handler передаётся при возобновлении.
+                    ctx.saveCheckpoint()
+                    throw ConfirmationRequiredException(ctx.resolveMasked(prompt), id)
+                }
+            val confirmed = handler(ctx.resolveMasked(prompt))
+            ctx.log(if (confirmed) "Подтверждено" else "Отменено пользователем")
+            ctx.executeNested(if (confirmed) onConfirm else onCancel)
+
+            return ToolResult.success(
+                output = if (confirmed) "User confirmed" else "User cancelled",
+                metadata = mapOf("confirmed" to confirmed, "prompt" to ctx.resolveMasked(prompt))
+            )
+        }
+    }
+
+    /** Запустить установленное приложение по имени пакета. */
+    data class LaunchApp(
+        val packageName: String,
+        override val id: String = java.util.UUID.randomUUID().toString()
+    ) : ScriptStep() {
+        override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            val resolved = ctx.resolve(packageName)
+            ctx.log("Запуск приложения: ${ctx.resolveMasked(packageName)}")
+            val result = ctx.host.launchApp(resolved)
+            if (!result.success) {
+                throw ScriptExecutionException("Не удалось запустить приложение: ${result.message}")
+            }
+            return ToolResult.fromHost(result).copy(
+                output = "App launched: $resolved",
+                metadata = ToolResult.fromHost(result).metadata + mapOf("packageName" to ctx.resolveMasked(packageName))
+            )
+        }
+    }
+
+    /** Открыть URL во внешнем браузере/приложении по intent. */
+    data class OpenUrl(
+        val url: String,
+        override val id: String = java.util.UUID.randomUUID().toString()
+    ) : ScriptStep() {
+        override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            val resolved = ctx.resolve(url)
+            ctx.log("Открытие URL: ${maskUrlForLog(resolved)}")
+            val result = ctx.host.openUrl(resolved)
+            if (!result.success) {
+                throw ScriptExecutionException("Не удалось открыть URL: ${result.message}")
+            }
+            return ToolResult.fromHost(result).copy(
+                output = "URL opened: ${maskUrlForLog(resolved)}",
+                metadata = ToolResult.fromHost(result).metadata + mapOf("url" to maskUrlForLog(resolved))
+            )
+        }
+    }
+
+    /**
+     * HTTP-запрос с защитой (SSRF через [HttpEngine]).
+     *
+     * Ответ может быть сохранён целиком ([storeResponseAs]), статус —
+     * [storeStatusAs], отдельные JSON-поля — [extract] (путь → переменная).
+     */
     data class HttpRequest(
         val method: String,
         val url: String,
         val body: String? = null,
         val headers: Map<String, String> = emptyMap(),
+        val query: Map<String, String> = emptyMap(),
+        val timeoutMs: Long = 15_000,
+        val maxRetries: Int = 0,
+        val retryDelayMs: Long = 1_000,
         val storeResponseAs: String? = null,
+        val storeStatusAs: String? = null,
+        val extract: Map<String, String> = emptyMap(),
+        val failOnHttpError: Boolean = true,
         override val id: String = java.util.UUID.randomUUID().toString()
-    ) : ScriptStep()
+    ) : ScriptStep() {
+        override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            val resolvedUrl = ctx.resolve(url)
+            val resolvedBody = body?.let { ctx.resolve(it) }
+            val resolvedHeaders = headers.mapValues { ctx.resolve(it.value) }
+            val resolvedQuery = query.mapValues { ctx.resolve(it.value) }
 
-    /** Запись в журнал выполнения. */
-    data class Log(
-        val message: String,
-        override val id: String = java.util.UUID.randomUUID().toString()
-    ) : ScriptStep()
+            val spec = HttpRequestSpec(
+                method = method,
+                url = resolvedUrl,
+                headers = resolvedHeaders,
+                body = resolvedBody,
+                timeoutMs = timeoutMs,
+                query = resolvedQuery
+            )
+
+            var attempt = 0
+            var lastResult: HttpResult
+            while (true) {
+                attempt++
+                ctx.log("HTTP $method ${maskUrlForLog(ctx.resolveMasked(url))} (попытка $attempt)")
+                lastResult = ctx.host.executeHttp(spec)
+                if (lastResult.success || attempt > maxRetries || ctx.isCancelled()) {
+                    break
+                }
+                ctx.log("Повтор через ${retryDelayMs} мс")
+                delay(retryDelayMs)
+            }
+
+            val httpResult = ToolResult.fromHttp(lastResult)
+            if (lastResult.success) {
+                ctx.log("HTTP ${lastResult.statusCode} OK")
+                storeResponseAs?.let { name ->
+                    ctx.variables[name] = ScriptValue.Str(lastResult.body)
+                    ctx.log("Ответ сохранён в $name (${lastResult.body.length} байт)")
+                }
+                storeStatusAs?.let { name ->
+                    ctx.variables[name] = ScriptValue.Num(lastResult.statusCode.toDouble())
+                    ctx.log("Статус сохранён в $name (${lastResult.statusCode})")
+                }
+                extract.forEach { (jsonPath, varName) ->
+                    val extracted = JsonPath.extract(lastResult.body, jsonPath)
+                    // extract возвращает ScriptValue; JSON_NULL означает «поле отсутствует»
+                    if (extracted !is ScriptValue.JsonNull) {
+                        ctx.variables[varName] = extracted
+                        ctx.log("Извлечено $jsonPath -> $varName")
+                    } else {
+                        ctx.log("Поле $jsonPath не найдено в ответе")
+                    }
+                }
+                val extraMetadata = mutableMapOf<String, Any>()
+                storeResponseAs?.let { extraMetadata["storedResponseAs"] = it }
+                storeStatusAs?.let { extraMetadata["storedStatusAs"] = it }
+                if (extract.isNotEmpty()) {
+                    extraMetadata["extractedKeys"] = extract.keys
+                }
+                return httpResult.copy(metadata = httpResult.metadata + extraMetadata)
+            } else {
+                return if (failOnHttpError) {
+                    throw ScriptExecutionException(
+                        "HTTP ${lastResult.statusCode}: ${lastResult.errorMessage ?: "ошибка запроса"}"
+                    )
+                } else {
+                    ctx.log("HTTP ошибка проигнорирована (failOnHttpError=false): ${lastResult.errorMessage}")
+                    httpResult.copy(
+                        metadata = httpResult.metadata + mapOf("failOnHttpError" to false)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Сравнение двух значений по оператору (числа сравниваются как числа,
+ * иначе — как строки).
+ */
+internal fun compareScriptValues(left: ScriptValue, operator: String, right: ScriptValue): Boolean {
+    val leftNum = left.toNumberOrNull()
+    val rightNum = right.toNumberOrNull()
+    return if (leftNum != null && rightNum != null) {
+        when (operator) {
+            ">=" -> leftNum >= rightNum
+            "<=" -> leftNum <= rightNum
+            ">" -> leftNum > rightNum
+            "<" -> leftNum < rightNum
+            "==" -> leftNum == rightNum
+            "!=" -> leftNum != rightNum
+            else -> throw ScriptExecutionException("Неизвестный оператор: $operator")
+        }
+    } else {
+        val leftStr = left.toLogString()
+        val rightStr = right.toLogString()
+        when (operator) {
+            "==" -> leftStr == rightStr
+            "!=" -> leftStr != rightStr
+            else -> throw ScriptExecutionException("Сравнение строк с '$operator' не поддерживается")
+        }
+    }
+}
+
+/** Убирает параметры запроса из URL в логах, чтобы секреты не попадали в журнал. */
+internal fun maskUrlForLog(url: String): String {
+    val qIndex = url.indexOf('?')
+    return if (qIndex >= 0) url.substring(0, qIndex) + "?***" else url
+}
+
+/**
+ * Числовое представление значения (для сравнения).
+ */
+internal fun ScriptValue.toNumberOrNull(): Double? = when (this) {
+    is ScriptValue.Num -> value
+    is ScriptValue.Str -> value.trim().toDoubleOrNull()
+    is ScriptValue.Bool -> null
+    is ScriptValue.JsonNull -> null
 }

@@ -1,12 +1,14 @@
 package com.minis.aiautomationhub.ui
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.FontWeight
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.percent
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.TextUnitType
 
 /**
  * Единая профессиональная дизайн-система приложения AI Automation Hub.
@@ -143,8 +145,8 @@ fun HubTextStyle(
         fontSize = fontSize.sp,
         fontWeight = fontWeight,
         fontFamily = fontFamily,
-        lineHeight = lineHeight?.let { it.sp },
-        letterSpacing = letterSpacing
+        lineHeight = lineHeight?.let { it.sp } ?: TextUnit.Unspecified,
+        letterSpacing = TextUnit(letterSpacing, TextUnitType.Em)
     )
 
 /*
@@ -175,9 +177,31 @@ val LightHubTypography = HubTypography(
 
 val DarkHubTypography = LightHubTypography
 
+/**
+ * CompositionLocal текущей палитры. Подставляется HubTheme через
+ * [androidx.compose.runtime.CompositionLocalProvider].
+ */
+val LocalHubColors = compositionLocalOf { LightHubColors }
+
+/**
+ * CompositionLocal текущей типографики.
+ */
+val LocalHubTypography = compositionLocalOf { LightHubTypography }
+
 // =============================================================================
 // Интервалы (spacing)
 // =============================================================================
+
+/**
+ * Текущая палитра (чтение CompositionLocal).
+ * Доступна на всех экранах: hubColors().plot / .onSurface / …
+ */
+@androidx.compose.runtime.Composable
+fun hubColors(): HubColors = LocalHubColors.current
+
+/** Текущая типографика. */
+@androidx.compose.runtime.Composable
+fun hubTypography(): HubTypography = LocalHubTypography.current
 
 object HubSpacing {
     val xs = 4.dp
@@ -192,6 +216,7 @@ object HubSpacing {
     val bottomNavHeight = 80.dp
     val minTouchTarget = 48.dp
     val ruleHeight = 1.dp
+    val dockHeight = 64.dp
 }
 
 // =============================================================================
@@ -202,7 +227,7 @@ object HubShape {
     val small = RoundedCornerShape(2.dp)
     val medium = RoundedCornerShape(4.dp)
     val large = RoundedCornerShape(8.dp)
-    val full = RoundedCornerShape(50.percent)
+    val full = RoundedCornerShape(50.dp)
     val none = RoundedCornerShape(0.dp)
 }
 
@@ -218,6 +243,7 @@ object HubComponent {
     val buttonHeight = 52.dp
     val ghostButtonHeight = 44.dp
     val dockItemIconSize = 19.dp
+    val dockHeight = 64.dp
 }
 
 // =============================================================================

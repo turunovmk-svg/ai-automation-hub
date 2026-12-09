@@ -24,10 +24,36 @@ import java.util.concurrent.TimeUnit
  */
 class ScheduleManager(private val context: Context) {
 
+    /** PC-04:持久ный статус расписания для UI (PENDING_NETWORK/SCHEDULED/NOT_SCHEDULED). */
+    private val statusPrefs = context.getSharedPreferences("ai_automation_hub_schedule_status", Context.MODE_PRIVATE)
+
+    /** Записать фактическое состояние ожидающего/активного запуска. */
+    fun setStatus(scriptId: String, status: ScheduleStatus) {
+        statusPrefs.edit().putString("status_$scriptId", status.name).apply()
+    }
+
+    /**
+     * PC-04: отметить, что воркер фактически стартовал (ожидание сети завершилось).
+     * Вызывается из [ScriptRunnerWorker.doWork] после успешного запуска.
+     */
+    fun markExecutionStarted(scriptId: String) {
+        if (statusOf(scriptId) == ScheduleStatus.PENDING_NETWORK) {
+            setStatus(scriptId, ScheduleStatus.SCHEDULED)
+        }
+    }
+
+    /** Текущее состояние запуска для пользователя. */
+    fun statusOf(scriptId: String): ScheduleStatus {
+        val raw = statusPrefs.getString("status_$scriptId", ScheduleStatus.NOT_SCHEDULED.name)
+        return ScheduleStatus.values().firstOrNull { it.name == raw } ?: ScheduleStatus.NOT_SCHEDULED
+    }
+
     private val workManager = WorkManager.getInstance(context)
 
     /** Запланировать периодическое выполнение сценария. */
     fun schedulePeriodic(scriptId: String, intervalMinutes: Long, requiresNetwork: Boolean = false) {
+        // PC-04: пользователь видит состояние ДО фактического запуска воркера
+        setStatus(scriptId, if (requiresNetwork) ScheduleStatus.PENDING_NETWORK else ScheduleStatus.SCHEDULED)
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(if (requiresNetwork) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED)
             .build()
@@ -49,13 +75,28 @@ class ScheduleManager(private val context: Context) {
 
     /** Отменить периодическую задачу сценария. */
     fun cancelPeriodic(scriptId: String) {
+        setStatus(scriptId, ScheduleStatus.NOT_SCHEDULED)
         workManager.cancelUniqueWork(periodicWorkName(scriptId))
     }
 
     /** Разовый фоновый запуск сценария. */
     fun runOnce(scriptId: String) {
+        enqueueOnce(scriptId, resume = false)
+    }
+
+    /** Разовый фоновый запуск с восстановлением из чекпоинта. */
+    fun runResume(scriptId: String) {
+        enqueueOnce(scriptId, resume = true)
+    }
+
+    private fun enqueueOnce(scriptId: String, resume: Boolean) {
         val request = OneTimeWorkRequestBuilder<ScriptRunnerWorker>()
-            .setInputData(androidx.work.workDataOf(ScriptRunnerWorker.KEY_SCRIPT_ID to scriptId))
+            .setInputData(
+                androidx.work.workDataOf(
+                    ScriptRunnerWorker.KEY_SCRIPT_ID to scriptId,
+                    ScriptRunnerWorker.KEY_RESUME to resume
+                )
+            )
             .build()
 
         workManager.enqueueUniqueWork(
