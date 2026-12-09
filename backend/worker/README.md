@@ -7,7 +7,8 @@ This Worker implements the API used by the Android app for account login and wor
 - `GET /health` — health probe.
 - `POST /auth/register` — creates a user (`username`, `password`; password must be at least 12 characters), returns a bearer token.
 - `POST /auth/login` — verifies credentials and returns a bearer token.
-- `POST /auth/sync` — merges workflows and returns the server's workflow list. Equal-version divergent edits return HTTP 409 instead of silently overwriting one device's copy.
+- `POST /auth/sync` — merges workflows, accepts optional `deletions: [{id, version}]` tombstones, and returns `scripts` plus `deletedScripts`. Deletions are retained server-side so an old device cannot silently resurrect a deleted workflow.
+- Equal-version divergent edits return HTTP 409 instead of silently overwriting one device's copy. A workflow can be restored only by sending a version greater than its deletion tombstone.
 - Workflow versions must be incremented when editing; same-version byte-different JSON is treated conservatively as a conflict.
 - `GET /api/v1/scripts` — fetches workflows.
 - `POST /api/v1/scripts` — saves one workflow as `{"script": {...}}`.
@@ -22,7 +23,7 @@ Passwords are PBKDF2-HMAC-SHA256 hashed with a random per-user salt (210,000 ite
 2. From this directory, create a D1 database and note its ID:
    `wrangler d1 create ai-automation-hub`
 3. Replace `database_id` in `wrangler.toml` with the returned ID.
-4. Apply the schema:
+4. Apply all schema migrations (including workflow deletion tombstones):
    `wrangler d1 migrations apply ai-automation-hub --remote`
 5. Set a strong signing secret (at least 32 random bytes):
    `wrangler secret put AUTH_SECRET`

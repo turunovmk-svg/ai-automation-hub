@@ -303,6 +303,20 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
   ).bind(userId, script.id, script.name, script.version, script.json, new Date().toISOString()));
   if (statements.length) await env.DB.batch(statements);
 
+  // Recheck after writes so a concurrent equal-version write is surfaced as a conflict.
+  for (const script of activeScripts) {
+    const stored = await env.DB.prepare(
+      "SELECT version, script_json FROM scripts WHERE user_id = ? AND script_id = ?",
+    ).bind(userId, script.id).first<{ version: number; script_json: string }>();
+    if (stored && stored.version === script.version && stored.script_json !== script.json) {
+      return json({
+        success: false,
+        error: "Workflow version conflict detected during sync. Keep both device copies and resolve the edits before syncing again.",
+        conflictId: script.id,
+      }, 409);
+    }
+  }
+
   const rows = await env.DB.prepare(
     "SELECT script_json FROM scripts WHERE user_id = ? ORDER BY updated_at DESC",
   ).bind(userId).all<{ script_json: string }>();
