@@ -34,15 +34,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.minis.aiautomationhub.backend.BackendClient
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.backend.SecurePreferences
 import com.minis.aiautomationhub.integration.IntegrationChecker
 import com.minis.aiautomationhub.script.AppSecrets
-import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.ui.IndexStatus
 import com.minis.aiautomationhub.ui.RouteStep
 import com.minis.aiautomationhub.ui.CommonIcons
@@ -66,10 +63,7 @@ fun IntegrationsScreen(
 ) {
     val colors = hubColors()
     val typography = hubTypography()
-    val repository = ScriptRepository.getInstance(context)
-
     // Реальные проверки состояния
-    val client = BackendClient.getInstance(context)
     val secure = SecurePreferences.getInstance(context)
 
     var backendUrl by remember { mutableStateOf(secure.getString("backend_base_url", "") ?: "") }
@@ -91,7 +85,6 @@ fun IntegrationsScreen(
     var aiDetail by remember { mutableStateOf("") }
     var chatId by remember { mutableStateOf(AppSecrets.has("CHAT_ID")) }
     var telegramToken by remember { mutableStateOf(AppSecrets.has("BOT_TOKEN")) }
-    val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ai_automation_hub_ai", Context.MODE_PRIVATE) }
     val aiKey = AppSecrets.has(prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY")
     val xTokenConfigured = AppSecrets.has("X_ACCESS_TOKEN")

@@ -104,3 +104,5 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Browser session clearing now waits for the asynchronous cookie-removal callback before reporting completion and prevents duplicate clear requests. Added a serialization round-trip regression test for the new BrowserAction workflow step. Changes are committed with CI skipped deliberately to conserve exhausted runner quota; compile/tests remain unverified.
 
 - Browser Manager now validates the initial address and clicked HTTP(S) links/redirects using UrlGuard syntax rules plus DNS-resolved address checks on an IO dispatcher, blocking private/reserved destinations before navigation. This is a defense-in-depth check, not network-layer DNS pinning; WebView still does not provide the same connection-pinning guarantee as HttpEngine.
+
+- Static source audit found and removed a compile blocker in IntegrationsScreen: a local `context` declaration shadowed the function parameter, alongside unused BackendClient/ScriptRepository locals. This is fixed in source but not compiled because GitLab runner quota is exhausted.

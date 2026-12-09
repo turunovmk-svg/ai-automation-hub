@@ -51,3 +51,10 @@
 - [ ] JVM-тесты для правил URL, опасных действий и ключевой логики.
 
 **Не заявлять о готовности продукта только потому, что APK компилируется. Browser Manager обязателен.**
+
+
+## Update 2026-12-09 — code-first recovery pass
+- Current branch `work/recover-local-progress`, latest known HEAD before grouped audit fix `a98f46ee`; subsequent grouped commit will be read from GitLab.
+- Added HTTP security hardening/tests, bounded execution retries, BrowserAction workflow step and Browser Manager UI bridge, safer session clearing, destination checks, Telegram/AI probes, and truthful social API status.
+- Static audit found a real compile blocker in `IntegrationsScreen.kt` (duplicate local `context` declaration); fixed before final build. Build/test status remains **UNVERIFIED** because pipeline #383 was blocked by `ci_quota_exceeded` before runner start.
+- Remaining not-complete items: deployable backend + real cross-device settings/secrets sync; full X/TikTok OAuth; final UI audit; final compile/test/APK verification. Do not claim app ready until these are addressed.
