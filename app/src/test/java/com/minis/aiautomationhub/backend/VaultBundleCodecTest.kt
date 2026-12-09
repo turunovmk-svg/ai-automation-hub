@@ -74,6 +74,9 @@ class VaultBundleCodecTest {
             settings = validBundle().settings + ("ai_base_url" to "https://user:pass@api.example.com")
         )))
         assertFalse(VaultBundleCodec.isValid(validBundle().copy(
+            settings = validBundle().settings + ("ai_base_url" to "http://api.example.com/v1")
+        )))
+        assertFalse(VaultBundleCodec.isValid(validBundle().copy(
             settings = validBundle().settings + ("ai_secret_name" to "bad name")
         )))
     }

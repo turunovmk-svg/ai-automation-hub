@@ -64,7 +64,11 @@ fun DiagnosticsScreen(
                 val backend = BackendClient.getInstance(context)
                 val aiPrefs = context.getSharedPreferences("ai_automation_hub_ai", Context.MODE_PRIVATE)
                 val aiSecretName = (aiPrefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY").trim()
-                val aiConfigured = aiPrefs.getString("base_url", "").orEmpty().isNotBlank() &&
+                val aiEndpoint = runCatching {
+                    java.net.URI(aiPrefs.getString("base_url", "").orEmpty().trim())
+                }.getOrNull()
+                val aiConfigured = aiEndpoint?.scheme.equals("https", ignoreCase = true) &&
+                    !aiEndpoint?.host.isNullOrBlank() &&
                     aiPrefs.getString("model", "").orEmpty().isNotBlank() &&
                     aiSecretName.isNotBlank() && AppSecrets.has(aiSecretName)
                 val enabledServices = runCatching {

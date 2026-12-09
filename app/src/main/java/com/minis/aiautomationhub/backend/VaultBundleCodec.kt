@@ -144,7 +144,7 @@ object VaultBundleCodec {
         if (value.isBlank()) return true
         if (value.length > 2048) return false
         val uri = runCatching { URI(value.trim()) }.getOrNull() ?: return false
-        return (uri.scheme.equals("https", true) || uri.scheme.equals("http", true)) &&
+        return uri.scheme.equals("https", true) &&
             !uri.host.isNullOrBlank() && uri.userInfo == null && uri.query == null && uri.fragment == null &&
             (uri.port == -1 || uri.port in 1..65535)
     }
