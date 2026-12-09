@@ -299,6 +299,6 @@
 - Added pure JVM coverage for the confirmation policy/prompt. Source-only; no tests/build executed because CI quota remains exhausted. WebView DNS socket pinning and comprehensive prompt-injection defense remain unresolved.
 
 
-## Browser confirmation test/source review correction — 2026-12-09
-- Removed a duplicate JUnit import in the new BrowserAutomation test and corrected the confirmation prompt string so it renders line breaks instead of literal `\n` characters.
-- Still source-only; no compiler/test execution.
+## Vault AAD revalidation — 2026-12-09
+- Reapplied AES-GCM additional authenticated data binding the ciphertext to protocol ID `AI-AUTOMATION-HUB-VAULT-v1` and the server-visible vault version. This prevents an attacker or storage bug from changing version metadata without decryption failure.
+- The AAD change was present in an intervening branch commit but was accidentally overwritten by a later source cleanup; it is restored here and the tamper-version regression test is retained. Existing ciphertext created before this AAD format would not decrypt; no deployment/user vault is confirmed, so keep the migration concern explicit before release.

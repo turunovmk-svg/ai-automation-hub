@@ -316,3 +316,9 @@
 ## Vault source cleanup
 - [x] Remove unused state and narrow exception annotation.
 - [ ] Compile/test final vault integration.
+
+
+## Vault AAD binding
+- [x] Bind AES-GCM ciphertext to protocol identifier and vault version.
+- [x] Retain tampered-version regression test.
+- [ ] Before release, version the vault crypto format and define migration if any older encrypted copies exist.

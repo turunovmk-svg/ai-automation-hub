@@ -28,6 +28,7 @@ object VaultCrypto {
         return try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
+            cipher.updateAAD(associatedData(version))
             val ciphertext = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
             EncryptedVaultPayload(
                 version = version,
@@ -40,7 +41,7 @@ object VaultCrypto {
         }
     }
 
-        fun decrypt(payload: EncryptedVaultPayload, passphrase: CharArray): String {
+    fun decrypt(payload: EncryptedVaultPayload, passphrase: CharArray): String {
         require(passphrase.size >= 12) { "Vault passphrase must be at least 12 characters." }
         require(payload.version > 0) { "Invalid vault version." }
         val salt = Base64.getDecoder().decode(payload.salt)
@@ -53,11 +54,16 @@ object VaultCrypto {
         return try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
+            cipher.updateAAD(associatedData(payload.version))
             String(cipher.doFinal(ciphertext), Charsets.UTF_8)
         } finally {
             keyBytes.fill(0)
         }
     }
+
+    /** Bind ciphertext to this app/protocol and the server-visible version metadata. */
+    private fun associatedData(version: Int): ByteArray =
+        "AI-AUTOMATION-HUB-VAULT-v1:$version".toByteArray(Charsets.UTF_8)
 
     private fun deriveKey(passphrase: CharArray, salt: ByteArray): ByteArray {
         val spec = PBEKeySpec(passphrase, salt, KDF_ITERATIONS, KEY_BITS)
