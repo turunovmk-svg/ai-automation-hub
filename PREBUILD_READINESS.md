@@ -88,3 +88,7 @@ Snapshot commit: `ef656ae810d3beeca8f71cfc48eed646342b8b46`
 ## Verification pass requested (2026-12-09)
 - The source changes are now ready for a first integrated verification pass: Android JVM unit tests plus debug APK assembly and Cloudflare Worker tests. This is a verification build only; release packaging and phone installation remain excluded.
 - CI is intentionally triggered by a commit containing `[verify]` because the connected GitLab API rejected pipeline variable injection. Do not treat the trigger as proof until job results are visible.
+
+
+## CI trigger regex correction (2026-12-09)
+- The first commit-message trigger expression was over-escaped and did not create a pipeline for `[verify]`; this has been corrected to match the literal marker. The previous pipelines remain skipped; only the next marked commit can confirm the correction.

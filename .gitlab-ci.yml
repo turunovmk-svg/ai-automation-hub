@@ -7,7 +7,7 @@ workflow:
     # A deliberately marked commit is an auditable, low-friction alternative.
     - if: '$RUN_VERIFICATION == "true"'
       when: always
-    - if: '$CI_COMMIT_MESSAGE =~ /\\[verify\\]/'
+    - if: '$CI_COMMIT_MESSAGE =~ /\[verify\]/'
       when: always
     - if: '$CI_COMMIT_TAG'
       when: always
