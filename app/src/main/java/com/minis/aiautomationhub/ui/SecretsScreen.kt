@@ -59,17 +59,25 @@ import com.minis.aiautomationhub.ui.hubTypography
 
 private fun readVaultSettings(context: Context): Map<String, String> {
     val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+    val aiPrefs = context.getSharedPreferences("ai_automation_hub_ai", Context.MODE_PRIVATE)
+    val secure = com.minis.aiautomationhub.backend.SecurePreferences.getInstance(context)
     return mapOf(
         "theme_mode" to (prefs.getString("theme_mode", "system") ?: "system"),
         "notifications_enabled" to prefs.getBoolean("notifications_enabled", true).toString(),
         "language" to (prefs.getString("language", "ru") ?: "ru"),
         "step_timeout_sec" to prefs.getInt("step_timeout_sec", 15).toString(),
-        "background_enabled" to prefs.getBoolean("background_enabled", false).toString()
+        "background_enabled" to prefs.getBoolean("background_enabled", false).toString(),
+        "ai_base_url" to (aiPrefs.getString("base_url", "") ?: ""),
+        "ai_model" to (aiPrefs.getString("model", "") ?: ""),
+        "ai_secret_name" to (aiPrefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY"),
+        "backend_base_url" to (secure.getString("backend_base_url", "") ?: "")
     )
 }
 
 private fun applyVaultSettings(context: Context, settings: Map<String, String>) {
     val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+    val aiPrefs = context.getSharedPreferences("ai_automation_hub_ai", Context.MODE_PRIVATE)
+    val secure = com.minis.aiautomationhub.backend.SecurePreferences.getInstance(context)
     val saved = prefs.edit()
         .putString("theme_mode", settings.getValue("theme_mode"))
         .putBoolean("notifications_enabled", settings.getValue("notifications_enabled").toBoolean())
@@ -78,6 +86,16 @@ private fun applyVaultSettings(context: Context, settings: Map<String, String>) 
         .putBoolean("background_enabled", settings.getValue("background_enabled").toBoolean())
         .commit()
     if (!saved) throw IllegalStateException("Settings could not be committed")
+    val aiSaved = aiPrefs.edit()
+        .putString("base_url", settings.getValue("ai_base_url"))
+        .putString("model", settings.getValue("ai_model"))
+        .putString("secret_name", settings.getValue("ai_secret_name"))
+        .commit()
+    if (!aiSaved) throw IllegalStateException("AI settings could not be committed")
+    val backendUrl = settings.getValue("backend_base_url")
+    val backendSaved = if (backendUrl.isBlank()) secure.removeSync("backend_base_url")
+        else secure.putStringSync("backend_base_url", backendUrl)
+    if (!backendSaved) throw IllegalStateException("Backend URL could not be committed")
 }
 
 private fun buildVaultBundle(context: Context): VaultBundle? {
@@ -198,15 +216,7 @@ fun SecretsScreen(
                     // SecretStore implementations with atomic replacement avoid leaving a
                     // partially restored set if encryption or persistence fails mid-loop.
                     AppSecrets.replaceAll(bundle.secrets)
-                    val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
-                    val saved = prefs.edit()
-                        .putString("theme_mode", bundle.settings.getValue("theme_mode"))
-                        .putBoolean("notifications_enabled", bundle.settings.getValue("notifications_enabled").toBoolean())
-                        .putString("language", bundle.settings.getValue("language"))
-                        .putInt("step_timeout_sec", bundle.settings.getValue("step_timeout_sec").toInt())
-                        .putBoolean("background_enabled", bundle.settings.getValue("background_enabled").toBoolean())
-                        .commit()
-                    if (!saved) throw IllegalStateException("Settings could not be committed")
+                    applyVaultSettings(context, bundle.settings)
                 }
             } catch (restoreError: Exception) {
                 // Best-effort rollback if device storage fails mid-restore.

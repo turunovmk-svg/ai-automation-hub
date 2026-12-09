@@ -432,3 +432,9 @@
 ## WorkManager isolation and vault input bounds — 2026-12-09
 - Added a dedicated tag to periodic and one-shot script work. `ScheduleManager.cancelAll()` now cancels only tagged workflow jobs and resets persisted schedule status, instead of globally cancelling unrelated WorkManager tasks.
 - Vault decrypt now enforces the same maximum passphrase length as encrypt (12–256 chars); a regression assertion was added. Not tested at runtime.
+
+
+## Vault now includes provider configuration — 2026-12-09
+- Vault bundle format v2 includes AI endpoint, model, configured secret name, and the HTTPS backend URL alongside basic settings and encrypted secret values. The backend auth token remains device-specific and is not copied.
+- Restore applies the expanded settings to the appropriate preference stores; validation rejects unsafe URLs and malformed secret names. Version-1 bundles are validated then migrated with empty endpoint/model/backend URL and default `AI_API_KEY`.
+- Added codec tests for v1 migration and unsafe configuration. Tests not run; cross-device restore is not runtime verified.

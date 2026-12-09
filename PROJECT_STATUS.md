@@ -581,3 +581,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Vault compatibility pass — 2026-12-09
 - Added a narrowly scoped legacy decrypt fallback for ciphertexts written before AES-GCM version AAD was introduced, with a regression test. Current-format encryption remains authenticated and unchanged. No tests were executed.
+
+
+## Cross-device configuration completeness — 2026-12-09
+- Expanded the encrypted vault allowlist to include AI provider endpoint/model/secret-name and backend HTTPS URL, while excluding device-specific login tokens. Introduced vault bundle format v2 with validated v1 migration. This is source-only; tests and a two-device round trip remain outstanding.

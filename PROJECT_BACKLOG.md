@@ -474,3 +474,10 @@
 - [x] Reset persisted schedule statuses when cancelling the app's workflow jobs.
 - [x] Apply the same 12–256 character passphrase bound to vault decryption as encryption and UI validation.
 - [ ] Run JVM/build tests; no verification executed.
+
+
+## Cross-device provider configuration — 2026-12-09
+- [x] Extend encrypted vault bundles to include AI endpoint/model/secret-name configuration and the HTTPS backend URL, while never syncing the device-specific backend auth token.
+- [x] Bump the plaintext bundle format to v2 and migrate validated v1 bundles with safe defaults.
+- [x] Validate endpoint schemes/hosts and reject embedded credentials, query strings and fragments before restoring settings.
+- [ ] Run codec/restore tests and a two-device round trip; not verified.

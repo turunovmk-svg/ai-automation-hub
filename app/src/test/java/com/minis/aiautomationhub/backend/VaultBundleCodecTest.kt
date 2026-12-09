@@ -14,7 +14,11 @@ class VaultBundleCodecTest {
             "notifications_enabled" to "true",
             "language" to "ru",
             "step_timeout_sec" to "30",
-            "background_enabled" to "false"
+            "background_enabled" to "false",
+            "ai_base_url" to "https://api.example.com/v1",
+            "ai_model" to "example-model",
+            "ai_secret_name" to "AI_API_KEY",
+            "backend_base_url" to "https://hub.example.com"
         )
     )
 
@@ -22,6 +26,30 @@ class VaultBundleCodecTest {
     fun `valid bundle round trips`() {
         val decoded = VaultBundleCodec.decode(VaultBundleCodec.encode(validBundle()))
         assertEquals(validBundle(), decoded)
+    }
+
+    @Test
+    fun `legacy version one bundles migrate with safe defaults for new settings`() {
+        val legacy = """{"formatVersion":1,"secrets":{"BOT_TOKEN":"secret-value"},"settings":{"theme_mode":"dark","notifications_enabled":"true","language":"ru","step_timeout_sec":"30","background_enabled":"false"}}"""
+        val migrated = VaultBundleCodec.decode(legacy)
+        assertEquals(VaultBundleCodec.FORMAT_VERSION, migrated.formatVersion)
+        assertEquals("", migrated.settings["ai_base_url"])
+        assertEquals("AI_API_KEY", migrated.settings["ai_secret_name"])
+        assertEquals("", migrated.settings["backend_base_url"])
+        assertTrue(VaultBundleCodec.isValid(migrated))
+    }
+
+    @Test
+    fun `vault rejects invalid endpoint URLs and credential-bearing URLs`() {
+        assertFalse(VaultBundleCodec.isValid(validBundle().copy(
+            settings = validBundle().settings + ("backend_base_url" to "http://hub.example.com")
+        )))
+        assertFalse(VaultBundleCodec.isValid(validBundle().copy(
+            settings = validBundle().settings + ("ai_base_url" to "https://user:pass@api.example.com")
+        )))
+        assertFalse(VaultBundleCodec.isValid(validBundle().copy(
+            settings = validBundle().settings + ("ai_secret_name" to "bad name")
+        )))
     }
 
     @Test
