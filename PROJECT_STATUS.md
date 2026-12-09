@@ -478,3 +478,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Vault codec JVM portability — 2026-12-09
 - Switched vault Base64 encoding/decoding to `java.util.Base64` (available at the app's min SDK 26) so the pure JVM crypto tests do not depend on Android framework stubs.
+
+
+## Vault authenticated-metadata hardening — 2026-12-09
+- AES-GCM now authenticates a protocol identifier and the vault version as additional authenticated data (AAD). Changing the server-visible version field now causes decryption/authentication failure rather than leaving that metadata unauthenticated.
+- Added a JVM regression test that tampers with the encrypted vault version. This is source-only; tests/build are not run because CI quota remains blocked.
+- Compatibility note: ciphertexts created before this AAD change use the same endpoint schema but will fail authentication under the new decoder. Since no deployment or user vault has been confirmed, do not assume existing encrypted backups are compatible; before release, add a format-versioned migration/dual decoder or explicitly bump the vault format and provide a migration strategy.

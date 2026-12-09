@@ -25,6 +25,15 @@ class VaultCryptoTest {
     }
 
     @Test
+    fun `authenticated data binds ciphertext to vault version`() {
+        val payload = VaultCrypto.encrypt("vault data", "correct-long-passphrase".toCharArray(), 3)
+        val tampered = payload.copy(version = 4)
+        assertThrows(Exception::class.java) {
+            VaultCrypto.decrypt(tampered, "correct-long-passphrase".toCharArray())
+        }
+    }
+
+    @Test
     fun `rejects weak passphrases and invalid versions`() {
         assertThrows(IllegalArgumentException::class.java) {
             VaultCrypto.encrypt("data", "short".toCharArray(), 1)
