@@ -79,9 +79,9 @@ class HttpEngine(
                     .dns(pinnedDns)
                     .followRedirects(false)
                     .followSslRedirects(false)
-                    .connectTimeout(request.timeoutMs.coerceAtLeast(1L), TimeUnit.MILLISECONDS)
-                    .readTimeout(request.timeoutMs.coerceAtLeast(1L), TimeUnit.MILLISECONDS)
-                    .callTimeout(request.timeoutMs.coerceAtLeast(1L), TimeUnit.MILLISECONDS)
+                    .connectTimeout(request.timeoutMs.coerceIn(1L, 300_000L), TimeUnit.MILLISECONDS)
+                    .readTimeout(request.timeoutMs.coerceIn(1L, 300_000L), TimeUnit.MILLISECONDS)
+                    .callTimeout(request.timeoutMs.coerceIn(1L, 300_000L), TimeUnit.MILLISECONDS)
                     .build()
 
                 val builder = Request.Builder().url(currentUrl)
@@ -96,7 +96,14 @@ class HttpEngine(
                 ) {
                     builder.header("Content-Type", "application/json; charset=utf-8")
                 }
-                builder.method(currentMethod, body)
+                val effectiveBody = body ?: if (currentMethod in setOf("POST", "PUT", "PATCH", "PROPPATCH", "REPORT")) {
+                    ByteArray(0).toRequestBody(
+                        (currentHeaders.entries.firstOrNull {
+                            it.key.equals("Content-Type", ignoreCase = true)
+                        }?.value ?: "application/octet-stream").toMediaTypeOrNull()
+                    )
+                } else null
+                builder.method(currentMethod, effectiveBody)
 
                 client.newCall(builder.build()).execute().use { response ->
                     responseCode = response.code

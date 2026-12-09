@@ -131,7 +131,8 @@ object UrlGuard {
                 if ((bytes[0].toInt() and 0xFF) == 0x20 &&
                     (bytes[1].toInt() and 0xFF) == 0x01 &&
                     (bytes[2].toInt() and 0xFF) == 0x00 &&
-                    (bytes[3].toInt() and 0xFF) == 0x02) return true
+                    (bytes[3].toInt() and 0xFF) == 0x02 &&
+                    bytes[4] == 0.toByte() && bytes[5] == 0.toByte()) return true
                 if ((bytes[0].toInt() and 0xFF) == 0x20 &&
                     (bytes[1].toInt() and 0xFF) == 0x01 &&
                     (bytes[2].toInt() and 0xFF) == 0x00 &&
@@ -158,8 +159,9 @@ object UrlGuard {
         if (first == 192 && second == 168) return true
         // 100.64.0.0/10 — carrier-grade NAT
         if (first == 100 && second in 64..127) return true
-        // 192.0.0.0/24 — IETF protocol assignments
+        // 192.0.0.0/24 — IETF protocol assignments; 192.0.2.0/24 — documentation
         if (first == 192 && second == 0 && v[2] == 0) return true
+        if (first == 192 && second == 0 && v[2] == 2) return true
         // 198.18.0.0/15 — benchmarking
         if (first == 198 && (second == 18 || second == 19)) return true
         // 192.88.99.0/24 — deprecated 6to4 relay anycast
