@@ -39,8 +39,11 @@ data class BrowserActionRequest(
     val operation: BrowserOperation,
     val selector: String = "",
     val value: String = "",
-    val maxChars: Int = 12_000
+    val maxChars: Int = 12_000,
+    val confirmationAlreadyGranted: Boolean = false,
+    val confirmedOrigin: String? = null
 )
+
 
 data class BrowserActionResult(
     val success: Boolean,
@@ -54,18 +57,26 @@ data class BrowserActionResult(
  */
 object BrowserAutomationCoordinator {
     @Volatile private var owner: Any? = null
+    @Volatile private var originProvider: (() -> String?)? = null
     @Volatile private var executor: (suspend (BrowserActionRequest) -> BrowserActionResult)? = null
 
     @Synchronized
-    fun register(ownerToken: Any, actionExecutor: suspend (BrowserActionRequest) -> BrowserActionResult) {
+    fun register(
+        ownerToken: Any,
+        currentOrigin: () -> String? = { null },
+        actionExecutor: suspend (BrowserActionRequest) -> BrowserActionResult
+    ) {
         owner = ownerToken
+        originProvider = currentOrigin
         executor = actionExecutor
     }
 
+    fun currentOrigin(): String? = runCatching { originProvider?.invoke() }.getOrNull()
     @Synchronized
     fun unregister(ownerToken: Any) {
         if (owner === ownerToken) {
             executor = null
+            originProvider = null
             owner = null
         }
     }

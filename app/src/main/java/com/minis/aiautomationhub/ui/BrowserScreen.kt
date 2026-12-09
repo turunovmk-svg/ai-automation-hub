@@ -172,26 +172,33 @@ fun BrowserScreen() {
         }
     }
     DisposableEffect(browser) {
-        BrowserAutomationCoordinator.register(browser) { request ->
+        BrowserAutomationCoordinator.register(
+            ownerToken = browser,
+            currentOrigin = { secureOrigin(browser.url.orEmpty()) }
+        ) { request ->
             if (!request.operation.requiresExplicitConfirmation()) {
                 executeBrowserRequest(browser, request)
+            } else if (request.confirmationAlreadyGranted) {
+                val activeOrigin = secureOrigin(browser.url.orEmpty())
+                if (activeOrigin == null || request.confirmedOrigin.isNullOrBlank() ||
+                    !request.confirmedOrigin.equals(activeOrigin, ignoreCase = true)) {
+                    BrowserActionResult(false, "Страница изменилась после подтверждения. Запусти шаг заново.")
+                } else executeBrowserRequest(browser, request)
             } else {
                 val deferred = CompletableDeferred<Boolean>()
-                val origin = runCatching { URI(browser.url.orEmpty()).host }.getOrNull() ?: "неизвестный сайт"
+                val origin = secureOrigin(browser.url.orEmpty()) ?: "неизвестный сайт"
                 withContext(Dispatchers.Main.immediate) {
-                    if (confirmationDecision != null) {
-                        deferred.complete(false)
-                    } else {
+                    if (confirmationDecision != null) deferred.complete(false)
+                    else {
                         confirmationPrompt = request.operation.confirmationPrompt(origin, request.selector)
                         confirmationDecision = deferred
                     }
                 }
                 try {
-                    if (!deferred.await()) {
-                        BrowserActionResult(false, "Действие отклонено пользователем")
-                    } else {
-                        executeBrowserRequest(browser, request)
-                    }
+                    if (!deferred.await()) BrowserActionResult(false, "Действие отклонено пользователем")
+                    else if (secureOrigin(browser.url.orEmpty()) != origin) {
+                        BrowserActionResult(false, "Страница изменилась после подтверждения. Действие отменено.")
+                    } else executeBrowserRequest(browser, request)
                 } finally {
                     withContext(Dispatchers.Main.immediate) {
                         if (confirmationDecision === deferred) {
@@ -504,6 +511,14 @@ fun BrowserScreen() {
     }
 }
 
+
+private fun secureOrigin(url: String): String? {
+    val uri = runCatching { URI(url) }.getOrNull() ?: return null
+    if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank() || uri.userInfo != null) return null
+    val host = uri.host.lowercase()
+    val port = if (uri.port == -1 || uri.port == 443) "" else ":${uri.port}"
+    return "https://$host$port"
+}
 
 private fun validateSafeBrowserUrl(url: String): String? {
     if (!isSecureBrowserUrl(url)) return "Browser Manager разрешает только HTTPS: это защищает cookies и учётные данные от передачи по открытому HTTP"
