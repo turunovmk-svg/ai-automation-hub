@@ -549,9 +549,9 @@ sealed class ScriptStep {
             val resolvedQuery = query.mapValues { ctx.resolve(it.value) }
             val templates = buildList {
                 add(url)
-                body?.let(::add)
-                headers.values.forEach(::add)
-                query.values.forEach(::add)
+                body?.let { add(it) }
+                headers.values.forEach { add(it) }
+                query.values.forEach { add(it) }
             }
             val secretDerivedSubstitution = templates.any { template ->
                 hasSecretDerivedSubstitution(template, ctx::isSecretDerived)
