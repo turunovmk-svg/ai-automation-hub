@@ -22,6 +22,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -41,6 +46,13 @@ fun OnboardingScreen(
 ) {
     val colors = hubColors()
     val typography = hubTypography()
+    val context = LocalContext.current
+    val settings = remember {
+        context.getSharedPreferences("ai_automation_hub_settings", android.content.Context.MODE_PRIVATE)
+    }
+    var selectedExperience by remember {
+        mutableStateOf(settings.getString("experience_mode", "simple") ?: "simple")
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
@@ -54,6 +66,63 @@ fun OnboardingScreen(
                 title = "Автоматизация с первого шага",
                 subtitle = "ЛОКАЛЬНЫЙ ДЕМО-СЦЕНАРИЙ БЕЗ ВНЕШНИХ API"
             )
+
+            Text(
+                text = "ВЫБЕРИТЕ РЕЖИМ — ЕГО МОЖНО ПОМЕНЯТЬ ПОЗЖЕ",
+                style = typography.monoSmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(
+                    start = HubSpacing.screenPadding,
+                    top = 12.dp,
+                    end = HubSpacing.screenPadding,
+                    bottom = 6.dp
+                )
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(
+                            if (selectedExperience == "simple") colors.plot.copy(alpha = 0.14f) else colors.surfaceElevated,
+                            RoundedCornerShape(2.dp)
+                        )
+                        .clickable {
+                            selectedExperience = "simple"
+                            settings.edit().putString("experience_mode", "simple").commit()
+                        }
+                        .padding(12.dp)
+                ) {
+                    Text("ПРОСТОЙ", style = typography.monoMedium, color = colors.onSurface)
+                    Text(
+                        "Начните с понятных шагов и подсказок.",
+                        style = typography.bodySmall,
+                        color = colors.onSurfaceVariant
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(
+                            if (selectedExperience == "professional") colors.plot.copy(alpha = 0.14f) else colors.surfaceElevated,
+                            RoundedCornerShape(2.dp)
+                        )
+                        .clickable {
+                            selectedExperience = "professional"
+                            settings.edit().putString("experience_mode", "professional").commit()
+                        }
+                        .padding(12.dp)
+                ) {
+                    Text("ПРОФИ", style = typography.monoMedium, color = colors.onSurface)
+                    Text(
+                        "Схема, связи и расширенные настройки.",
+                        style = typography.bodySmall,
+                        color = colors.onSurfaceVariant
+                    )
+                }
+            }
 
             // Блок демо-сценария
             commonRunBlock(

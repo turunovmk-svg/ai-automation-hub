@@ -638,3 +638,9 @@
 - Professional mode retains graph/list switching, connections, extended step types, and import/export.
 - Both modes use the same underlying scenario and execution engine; no duplicate app or workflow model.
 - Source-only change. Android compile, tests, screen-height/layout checks and usability pass remain unrun. This is a first UX foundation, not the complete beginner/pro workflow.
+
+
+## First-run mode choice — 2026-12-09
+- First-run onboarding now lets the user choose Simple or Professional mode and persists the choice to the same settings key consumed by Settings and RoutesScreen.
+- This keeps one app/workflow engine and makes the two user paths explicit from first launch.
+- Source-only. Layout and interaction need compile/runtime/usability verification; no build run by design pending user's permission.
