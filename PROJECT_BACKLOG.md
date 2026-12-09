@@ -461,3 +461,9 @@
 - [x] Recreate schedule rows after toggles/interval changes so the UI reflects updated persisted preferences and schedule status.
 - [x] Add JVM tests for minimum/maximum interval bounds and supported presets.
 - [ ] Compile/test verification remains pending.
+
+
+## Legacy encrypted-vault compatibility — 2026-12-09
+- [x] Preserve restore compatibility for AES-GCM vault payloads written before version metadata became authenticated AAD; all new encryption continues to bind the version and protocol label.
+- [x] Add a regression test that generates a legacy-format ciphertext and verifies restoration.
+- [ ] Run tests and verify successful restore is followed by re-encryption before next upload; test remains unrun.

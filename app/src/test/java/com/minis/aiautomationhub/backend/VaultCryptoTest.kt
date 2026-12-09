@@ -17,6 +17,34 @@ class VaultCryptoTest {
     }
 
     @Test
+    fun `decrypts legacy payloads created before version AAD was introduced`() {
+        val passphrase = "legacy-vault-passphrase".toCharArray()
+        val salt = ByteArray(16) { (it + 1).toByte() }
+        val iv = ByteArray(12) { (it + 3).toByte() }
+        val spec = javax.crypto.spec.PBEKeySpec(passphrase, salt, VaultCrypto.KDF_ITERATIONS, 256)
+        val key = try {
+            javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+        }
+        val plaintext = """{"formatVersion":1,"secrets":{"BOT_TOKEN":"legacy"},"settings":{}}"""
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            javax.crypto.Cipher.ENCRYPT_MODE,
+            javax.crypto.spec.SecretKeySpec(key, "AES"),
+            javax.crypto.spec.GCMParameterSpec(128, iv)
+        )
+        val legacy = EncryptedVaultPayload(
+            version = 7,
+            salt = java.util.Base64.getEncoder().encodeToString(salt),
+            iv = java.util.Base64.getEncoder().encodeToString(iv),
+            ciphertext = java.util.Base64.getEncoder().encodeToString(cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8)))
+        )
+        key.fill(0)
+        assertEquals(plaintext, VaultCrypto.decrypt(legacy, passphrase))
+    }
+
+    @Test
     fun `wrong passphrase cannot decrypt the vault`() {
         val payload = VaultCrypto.encrypt("vault data", "correct-long-passphrase".toCharArray(), 1)
         assertThrows(Exception::class.java) {

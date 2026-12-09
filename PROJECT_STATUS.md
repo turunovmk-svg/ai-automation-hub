@@ -577,3 +577,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Boot event receiver is non-exported. Vault restore replaces the encrypted secret set with a single persistence transaction and has in-memory regression coverage.
 - Integrations now has a real `/health` probe tied to the saved HTTPS URL; a URL edit invalidates previous status. Settings sync awaits a result and reports conflict/session/network outcomes instead of silently launching work.
 - Latest work is source-only and commits use `[skip ci]`. No Android compile, JVM suite, Worker typecheck, deployed backend test or device test has run. Release blockers remain: WebView socket-level DNS pinning, actual Cloudflare D1/secret deployment verification, and provider OAuth/publishing configuration.
+
+
+## Vault compatibility pass — 2026-12-09
+- Added a narrowly scoped legacy decrypt fallback for ciphertexts written before AES-GCM version AAD was introduced, with a regression test. Current-format encryption remains authenticated and unchanged. No tests were executed.

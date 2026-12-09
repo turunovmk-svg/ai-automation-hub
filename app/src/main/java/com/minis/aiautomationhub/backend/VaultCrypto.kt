@@ -3,6 +3,7 @@ package com.minis.aiautomationhub.backend
 import java.util.Base64
 import java.security.SecureRandom
 import javax.crypto.Cipher
+import javax.crypto.AEADBadTagException
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
@@ -52,10 +53,27 @@ object VaultCrypto {
         }
         val keyBytes = deriveKey(passphrase, salt)
         return try {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
-            cipher.updateAAD(associatedData(payload.version))
-            String(cipher.doFinal(ciphertext), Charsets.UTF_8)
+            val authenticatedCipher = Cipher.getInstance("AES/GCM/NoPadding")
+            authenticatedCipher.init(
+                Cipher.DECRYPT_MODE,
+                SecretKeySpec(keyBytes, "AES"),
+                GCMParameterSpec(GCM_TAG_BITS, iv)
+            )
+            authenticatedCipher.updateAAD(associatedData(payload.version))
+            try {
+                String(authenticatedCipher.doFinal(ciphertext), Charsets.UTF_8)
+            } catch (_: AEADBadTagException) {
+                // Compatibility for encrypted backups created before version metadata
+                // was bound as AES-GCM AAD. Only authentic legacy ciphertext can pass
+                // this second tag check; newly written data always uses authenticated AAD.
+                val legacyCipher = Cipher.getInstance("AES/GCM/NoPadding")
+                legacyCipher.init(
+                    Cipher.DECRYPT_MODE,
+                    SecretKeySpec(keyBytes, "AES"),
+                    GCMParameterSpec(GCM_TAG_BITS, iv)
+                )
+                String(legacyCipher.doFinal(ciphertext), Charsets.UTF_8)
+            }
         } finally {
             keyBytes.fill(0)
         }

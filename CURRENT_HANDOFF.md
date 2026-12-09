@@ -422,3 +422,8 @@
 - ScheduleManager now clamps persisted/imported interval values to 15 minutes–7 days before creating WorkManager requests, avoiding crashes from corrupted preference values. Flex duration is bounded by the interval.
 - SchedulesScreen now keys its rows to the refresh state; toggling or changing an interval refreshes the displayed switch/status rather than incrementing an unread state variable.
 - Added `ScheduleIntervalPolicyTest` for min/max and presets. Not run due to the known CI quota/runner limitation.
+
+
+## Vault ciphertext format compatibility — 2026-12-09
+- `VaultCrypto.decrypt` first verifies the current AES-GCM AAD format, then falls back only on an authentication-tag failure to the prior no-AAD format. The legacy ciphertext still has to pass AES-GCM authentication; all newly encrypted payloads continue using authenticated metadata. This prevents older encrypted copies from becoming unrestorable after the AAD hardening.
+- Added a JVM regression test generating a legacy-format encrypted payload. Not run; UI-level re-encryption behavior still needs verification.
