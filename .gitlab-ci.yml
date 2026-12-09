@@ -18,7 +18,7 @@ cache:
 
 build_debug_apk:
   stage: build
-  image: openjdk:17-jdk
+  image: eclipse-temurin:17-jdk
   before_script:
     - apt-get update -qq && apt-get install -y -qq unzip zip wget curl > /dev/null 2>&1 || true
     - |
@@ -54,7 +54,7 @@ build_debug_apk:
 
 run_unit_tests:
   stage: test
-  image: openjdk:17-jdk
+  image: eclipse-temurin:17-jdk
   before_script:
     - |
       if [ ! -d "$ANDROID_HOME" ]; then
@@ -82,7 +82,7 @@ run_unit_tests:
 
 release_build:
   stage: release
-  image: openjdk:17-jdk
+  image: eclipse-temurin:17-jdk
   before_script:
     - |
       if [ ! -d "$ANDROID_HOME" ]; then
