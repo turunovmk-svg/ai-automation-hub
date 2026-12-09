@@ -15,7 +15,7 @@ This Worker implements the API used by the Android app for account login and wor
 
 Passwords are PBKDF2-HMAC-SHA256 hashed with a random per-user salt (210,000 iterations). API tokens are signed HS256 JWTs with a 30-day expiry. Responses are not cacheable, bodies/workflow sizes are bounded, SQL uses prepared statements, and sync is scoped to the authenticated user. This API is intended for the native Android client and does not enable wildcard browser CORS. The Worker also limits each source IP hash to 10 login attempts and 10 registration attempts per 15-minute bucket using D1. Configure Cloudflare edge rate limiting as an additional layer before exposing this endpoint publicly; IP-based limits alone do not prevent distributed abuse.
 
-**Important limitations:** this API currently syncs workflows only. It does not sync settings or API secrets, and the app must never send plaintext secrets to this server. Cross-device secret sync requires a separately designed client-side encrypted vault and explicit user consent.
+**Encrypted vault:** `GET /auth/vault` and `PUT /auth/vault` store only an opaque client-encrypted blob (version, salt, IV, ciphertext). The Worker validates size/encoding and rejects stale versions but cannot decrypt it. The Android client must derive a key from a user-held vault passphrase and AES-GCM encrypt the allowlisted settings and secrets before upload. The passphrase and plaintext must never be sent to the Worker. If the user forgets the vault passphrase, the encrypted copy cannot be recovered; the UI must state this clearly and require explicit confirmation before overwrite/restore.
 
 ## Deploy
 
@@ -23,7 +23,7 @@ Passwords are PBKDF2-HMAC-SHA256 hashed with a random per-user salt (210,000 ite
 2. From this directory, create a D1 database and note its ID:
    `wrangler d1 create ai-automation-hub`
 3. Replace `database_id` in `wrangler.toml` with the returned ID.
-4. Apply all schema migrations (including workflow deletion tombstones):
+4. Apply all schema migrations (including workflow deletion tombstones and the encrypted-vault table):
    `wrangler d1 migrations apply ai-automation-hub --remote`
 5. Set a strong signing secret (at least 32 random bytes):
    `wrangler secret put AUTH_SECRET`

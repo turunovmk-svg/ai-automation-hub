@@ -300,6 +300,13 @@ class BackendClient private constructor(private val context: Context) {
         }
     }
 
+    /** Fetch encrypted vault metadata and ciphertext; the backend never receives the passphrase or plaintext. */
+    fun fetchEncryptedVault(): BackendResponse = request("GET", "/auth/vault")
+
+    /** Store a client-encrypted vault blob. */
+    fun saveEncryptedVault(vault: EncryptedVaultPayload): BackendResponse =
+        request("PUT", "/auth/vault", body = gson.toJson(vault))
+
     /** Получить список сценариев с сервера. */
     fun fetchScripts(): BackendResponse {
         return request("GET", "/api/v1/scripts")
@@ -408,6 +415,14 @@ internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
         else -> false
     }
 }
+
+/** Opaque client-encrypted settings/secret vault payload. Plaintext is never sent to the Worker. */
+data class EncryptedVaultPayload(
+    val version: Int,
+    val salt: String,
+    val iv: String,
+    val ciphertext: String
+)
 
 /** Ответ от backend API. */
 data class BackendResponse(

@@ -259,3 +259,9 @@
 - [x] Block literal sensitive URL query values at execution validation, including imported workflows.
 - [x] Add literal-vs-placeholder regression test.
 - [ ] Run tests/build.
+
+
+## Encrypted vault backend foundation
+- [x] Add authenticated ciphertext-only vault API with strict payload bounds and version conflict detection.
+- [x] Add D1 schema table and deployment documentation.
+- [ ] Add Android PBKDF2/AES-GCM codec, passphrase UI, restore validation, regression tests and final Worker/runtime verification.

@@ -365,6 +365,77 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
   return json({ success: true, scripts, deletedScripts });
 }
 
+
+function decodeBase64Field(value: string): Uint8Array | null {
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value) || value.length % 4 !== 0) return null;
+  try {
+    return Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+  } catch {
+    return null;
+  }
+}
+
+async function getEncryptedVault(env: Env, userId: string): Promise<Response> {
+  const row = await env.DB.prepare(
+    "SELECT version, salt, iv, ciphertext, updated_at FROM user_vaults WHERE user_id = ?",
+  ).bind(userId).first<{ version: number; salt: string; iv: string; ciphertext: string; updated_at: string }>();
+  if (!row) return json({ success: true, vault: null });
+  return json({
+    success: true,
+    vault: { version: row.version, salt: row.salt, iv: row.iv, ciphertext: row.ciphertext, updatedAt: row.updated_at },
+  });
+}
+
+async function putEncryptedVault(request: Request, env: Env, userId: string): Promise<Response> {
+  const body = await readJson(request);
+  const version = body?.version;
+  const salt = body?.salt;
+  const iv = body?.iv;
+  const ciphertext = body?.ciphertext;
+  if (!Number.isSafeInteger(version) || Number(version) < 1 ||
+      typeof salt !== "string" || typeof iv !== "string" || typeof ciphertext !== "string") {
+    return json({ success: false, error: "Invalid encrypted vault payload." }, 400);
+  }
+  const saltBytes = decodeBase64Field(salt);
+  const ivBytes = decodeBase64Field(iv);
+  const cipherBytes = decodeBase64Field(ciphertext);
+  if (!saltBytes || saltBytes.byteLength !== 16 ||
+      !ivBytes || ivBytes.byteLength !== 12 ||
+      !cipherBytes || cipherBytes.byteLength < 16 || cipherBytes.byteLength > 500_000) {
+    return json({ success: false, error: "Invalid encrypted vault payload." }, 400);
+  }
+
+  const incomingVersion = Number(version);
+  const existing = await env.DB.prepare(
+    "SELECT version, salt, iv, ciphertext FROM user_vaults WHERE user_id = ?",
+  ).bind(userId).first<{ version: number; salt: string; iv: string; ciphertext: string }>();
+  if (existing && incomingVersion <= existing.version) {
+    if (incomingVersion === existing.version && existing.salt === salt && existing.iv === iv && existing.ciphertext === ciphertext) {
+      return json({ success: true, version: existing.version });
+    }
+    return json({ success: false, error: "Encrypted vault version conflict.", currentVersion: existing.version }, 409);
+  }
+
+  await env.DB.prepare(
+    `INSERT INTO user_vaults (user_id, version, salt, iv, ciphertext, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET
+       version = excluded.version, salt = excluded.salt, iv = excluded.iv,
+       ciphertext = excluded.ciphertext, updated_at = excluded.updated_at
+     WHERE excluded.version > user_vaults.version`,
+  ).bind(userId, incomingVersion, salt, iv, ciphertext, new Date().toISOString()).run();
+
+  // Detect a racing write: never report success if another device won the version.
+  const stored = await env.DB.prepare(
+    "SELECT version, salt, iv, ciphertext FROM user_vaults WHERE user_id = ?",
+  ).bind(userId).first<{ version: number; salt: string; iv: string; ciphertext: string }>();
+  if (!stored || stored.version !== incomingVersion || stored.salt !== salt ||
+      stored.iv !== iv || stored.ciphertext !== ciphertext) {
+    return json({ success: false, error: "Encrypted vault version conflict.", currentVersion: stored?.version ?? 0 }, 409);
+  }
+  return json({ success: true, version: incomingVersion });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -379,7 +450,7 @@ export default {
         response = json({ success: true, service: "ai-automation-hub-backend", version: 1 });
       } else if (
         (url.pathname === "/auth/register" || url.pathname === "/auth/login" ||
-         url.pathname === "/auth/sync" || url.pathname === "/api/v1/scripts") &&
+         url.pathname === "/auth/sync" || url.pathname === "/auth/vault" || url.pathname === "/api/v1/scripts") &&
         !authConfigurationIsValid(env)
       ) {
         response = json({ success: false, error: "Authentication service is not configured securely." }, 503);
@@ -391,6 +462,12 @@ export default {
         response = await rateLimitExceeded(request, env, "login")
           ? json({ success: false, error: "Too many login attempts. Try again in 15 minutes." }, 429)
           : await login(request, env);
+      } else if (url.pathname === "/auth/vault" && (request.method === "GET" || request.method === "PUT")) {
+        const userId = await authorizedUser(request, env);
+        if (!userId) response = json({ success: false, error: "Unauthorized" }, 401);
+        else response = request.method === "GET"
+          ? await getEncryptedVault(env, userId)
+          : await putEncryptedVault(request, env, userId);
       } else if (request.method === "POST" && url.pathname === "/auth/sync") {
         const userId = await authorizedUser(request, env);
         response = userId ? await syncScripts(request, env, userId) : json({ success: false, error: "Unauthorized" }, 401);

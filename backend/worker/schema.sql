@@ -44,3 +44,14 @@ CREATE TABLE IF NOT EXISTS auth_rate_limits (
 
 CREATE INDEX IF NOT EXISTS idx_auth_rate_limits_bucket
   ON auth_rate_limits(window_bucket);
+
+
+CREATE TABLE IF NOT EXISTS user_vaults (
+  user_id TEXT PRIMARY KEY NOT NULL,
+  version INTEGER NOT NULL,
+  salt TEXT NOT NULL,
+  iv TEXT NOT NULL,
+  ciphertext TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);

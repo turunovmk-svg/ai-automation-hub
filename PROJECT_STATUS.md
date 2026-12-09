@@ -431,3 +431,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## URL credential validation — 2026-12-09
 - Recursive execution validation now rejects literal sensitive query parameters in HTTP/Open URL steps even when a workflow came from import or sync; exact `{{secret:NAME}}` / `{{var}}` placeholders remain permitted.
 - Added a regression test contrasting a hardcoded access token with a secret placeholder. Test not run.
+
+
+## Encrypted vault backend foundation — 2026-12-09
+- Added authenticated `GET/PUT /auth/vault` endpoints and D1 table for an opaque client-encrypted vault blob. The Worker validates Base64 encoding, salt/IV/ciphertext sizes, enforces monotonic versions and detects racing writes; it never receives a passphrase or plaintext secrets.
+- Added migration `0003_encrypted_vault.sql` next; deployment remains unperformed and requires applying migrations. Android crypto/UI integration is still in progress.
+- No Worker tests/typecheck or deployment were run.
