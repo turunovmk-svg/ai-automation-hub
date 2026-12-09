@@ -284,7 +284,19 @@ class BackendClient private constructor(private val context: Context) {
                 val deletion = raw as? Map<*, *> ?: return@forEach
                 val id = deletion["id"] as? String ?: return@forEach
                 val version = (deletion["version"] as? Number)?.toInt() ?: 1
-                repository.applyRemoteDeletion(id, version)
+                val local = repository.getScriptById(id)
+                if (local != null && local.version > version) {
+                    return BackendResponse(
+                        false, response.statusCode, null,
+                        "Remote deletion conflicts with a newer local workflow; local data was preserved"
+                    )
+                }
+                if (!repository.applyRemoteDeletion(id, version)) {
+                    return BackendResponse(
+                        false, response.statusCode, null,
+                        "Remote deletion could not be applied safely; local data was preserved"
+                    )
+                }
             }
             var needsDeletionResync = false
             val pendingDeletions = repository.getDeletionTombstones()
@@ -292,14 +304,25 @@ class BackendClient private constructor(private val context: Context) {
             remoteScripts.forEach { raw ->
                 val scriptMap = raw as? Map<*, *> ?: return@forEach
                 val id = scriptMap["id"] as? String ?: return@forEach
-                val hasFullDefinition = scriptMap.containsKey("steps")
+                val hasFullDefinition = scriptMap["steps"] is List<*>
+                if (!hasFullDefinition || containsInlineSensitiveHeader(scriptMap)) {
+                    return BackendResponse(
+                        false, response.statusCode, null,
+                        "Server returned an incomplete or unsafe workflow; local data was preserved"
+                    )
+                }
                 val json = gson.toJson(scriptMap)
-                val remote = try {
-                    gson.fromJson(json, com.minis.aiautomationhub.script.ScriptDefinition::class.java)
-                } catch (_: Exception) {
-                    null
-                } ?: return@forEach
-                if (remote.id != id || remote.name.isBlank()) return@forEach
+                val remote = com.minis.aiautomationhub.script.ScriptDefinition.fromJsonSafe(gson, json)
+                    ?: return BackendResponse(
+                        false, response.statusCode, null,
+                        "Server returned an invalid workflow; local data was preserved"
+                    )
+                if (remote.id != id || remote.name.isBlank()) {
+                    return BackendResponse(
+                        false, response.statusCode, null,
+                        "Server workflow identity is invalid; local data was preserved"
+                    )
+                }
 
                 // An explicit local delete is intent, not a missing local record.
                 // If the server copy advanced concurrently, raise the tombstone and
@@ -321,11 +344,16 @@ class BackendClient private constructor(private val context: Context) {
 
                 val existing = repository.getScriptById(id)
                 if (existing == null) {
-                    // Empty workflows are valid drafts. Distinguish them from metadata-only
-                    // responses by requiring the complete definition's `steps` field.
-                    if (hasFullDefinition) repository.saveScript(remote)
-                } else if (remote.version > existing.version && hasFullDefinition) {
-                    repository.saveScript(remote, overwrite = true)
+                    // Empty workflows are valid drafts; save failure must not be reported as sync success.
+                    if (!repository.saveScript(remote)) {
+                        return BackendResponse(false, response.statusCode, null,
+                            "Could not persist a remote workflow locally; retry sync")
+                    }
+                } else if (remote.version > existing.version) {
+                    if (!repository.saveScript(remote, overwrite = true)) {
+                        return BackendResponse(false, response.statusCode, null,
+                            "Could not update the local workflow from the server; local data was preserved")
+                    }
                 }
             }
             if (needsDeletionResync) {

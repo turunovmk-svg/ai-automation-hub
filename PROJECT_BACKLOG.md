@@ -927,3 +927,8 @@
 
 ## Android action graph validation regression — 2026-12-09
 - Added JVM tests for valid Android accessibility steps and rejection of invalid target package, timeout and missing selector. This complements JSON round-trip and AI-generated-step safety coverage.
+
+
+## Sync remote payload and local persistence hardening — 2026-12-09
+- Sync now refuses incomplete/unsafe remote workflow payloads, parses definitions through the null-safe parser, and reports local persistence failures instead of returning success. A remote deletion conflicting with a newer local workflow now fails closed and preserves local data.
+- Requires regression tests and final two-device/Worker verification; tests are unrun.
