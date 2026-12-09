@@ -140,11 +140,29 @@ class BackendClient private constructor(private val context: Context) {
                 output.toString("UTF-8")
             }
             val successful = statusCode in 200..299
+            // Only extract a typed remote workflow from the Worker conflict contract.
+            // Never expose the raw error body to UI/logging.
+            val conflictScript = if (!successful && statusCode == 409 && path == "/auth/sync") {
+                try {
+                    val data = gson.fromJson(responseBody, Map::class.java)
+                    val raw = data?.get("remoteScript") ?: return BackendResponse(
+                        false, statusCode, null,
+                        "Workflow version conflict: remote copy is unavailable; local data was preserved"
+                    )
+                    val remote = gson.fromJson(gson.toJson(raw), com.minis.aiautomationhub.script.ScriptDefinition::class.java)
+                    val conflictId = data["conflictId"] as? String
+                    @Suppress("UNCHECKED_CAST")
+                    val remoteMap = gson.fromJson(gson.toJson(remote), Map::class.java) as? Map<String, Any>
+                    if (remote.id.isBlank() || remote.id != conflictId || remote.name.isBlank() ||
+                        remoteMap == null || containsInlineSensitiveHeader(remoteMap)) null else remote
+                } catch (_: Exception) { null }
+            } else null
             BackendResponse(
                 success = successful,
                 statusCode = statusCode,
                 // Error bodies are untrusted and may echo submitted credentials or payloads.
                 body = responseBody.takeIf { successful },
+                conflictScript = conflictScript,
                 error = when {
                     successful -> null
                     statusCode == 409 && (path == "/auth/sync" || path == "/api/v1/scripts") ->
@@ -351,5 +369,6 @@ data class BackendResponse(
     val success: Boolean,
     val statusCode: Int,
     val body: String?,
-    val error: String?
+    val error: String?,
+    val conflictScript: com.minis.aiautomationhub.script.ScriptDefinition? = null
 )
