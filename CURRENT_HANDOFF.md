@@ -403,3 +403,8 @@
 ## Final source checkpoint for this work pass — 2026-12-09
 - Source checkpoint before this documentation commit: 836701c4d770e6311c0ea178bcce963c45297bf1.
 - Latest pipeline at that checkpoint: 3174239505, skipped. No current build/test proof; deployment and device tests remain deferred.
+
+
+## Browser security warning exposed in UI — 2026-12-09
+- Browser Manager now explicitly tells users that its DNS check does not pin the actual WebView socket destination and warns against internal-network or critical operations until this is resolved.
+- This is disclosure only, not a fix. A socket-pinning-capable proxy/runner architecture remains a release blocker.

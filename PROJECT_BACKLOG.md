@@ -441,3 +441,8 @@
 
 ## Final readiness reminder
 - The source implementation pass is broader, but this is not a ready release until a current build/test pass, Cloudflare deployment/migrations, two-device vault verification, WebView socket-level DNS mitigation/review, and any required X/TikTok OAuth work are complete.
+
+
+## Browser WebView DNS caveat in UI — 2026-12-09
+- [x] Surface the unresolved socket-level DNS-pinning limitation in Browser Manager so the existing DNS check is not mistaken for complete SSRF protection.
+- [ ] Replace the WebView transport boundary with an architecture that can enforce destination pinning before release; warning text is not a security fix.
