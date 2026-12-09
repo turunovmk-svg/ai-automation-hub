@@ -947,3 +947,7 @@
 ## Beginner-mode Android automation entry point — 2026-12-09
 - Simple mode now exposes a direct “Управлять другим приложением” action that opens the configured Android accessibility step editor and installed-app picker, with plain-language safety guidance. The professional mode retains the full step catalog.
 - Verify layout and actual AccessibilityService behavior after build authorization.
+
+
+## Beginner-friendly Android operation labels — 2026-12-09
+- Replaced machine wire names in the Android action dropdown with plain Russian action labels; persisted wire names remain unchanged for compatibility.

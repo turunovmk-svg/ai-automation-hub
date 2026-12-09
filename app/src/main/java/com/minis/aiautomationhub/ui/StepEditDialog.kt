@@ -54,6 +54,17 @@ import com.minis.aiautomationhub.script.ScriptValue
  * только с подстановками {{secret:NAME}} / {{var}}.
  */
 @kotlin.OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+private fun androidActionOperationLabel(operation: AndroidActionOperation): String = when (operation) {
+    AndroidActionOperation.CLICK_TEXT -> "Нажать по тексту"
+    AndroidActionOperation.CLICK_VIEW_ID -> "Нажать по ID элемента"
+    AndroidActionOperation.SET_TEXT_BY_VIEW_ID -> "Ввести текст в поле"
+    AndroidActionOperation.READ_TEXT_BY_VIEW_ID -> "Прочитать текст элемента"
+    AndroidActionOperation.WAIT_FOR_TEXT -> "Дождаться появления текста"
+    AndroidActionOperation.SCROLL_FORWARD -> "Прокрутить вниз"
+    AndroidActionOperation.SCROLL_BACKWARD -> "Прокрутить вверх"
+    AndroidActionOperation.PRESS_BACK -> "Нажать «Назад»"
+}
+
 private data class InstalledAndroidApp(val label: String, val packageName: String)
 
 private fun loadLaunchableApps(context: Context): List<InstalledAndroidApp> {
@@ -221,14 +232,14 @@ fun StepEditDialog(
                         Button(
                             onClick = { operationMenuExpanded = true },
                             colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface)
-                        ) { Text(operation.wireName) }
+                        ) { Text(androidActionOperationLabel(operation)) }
                         DropdownMenu(
                             expanded = operationMenuExpanded,
                             onDismissRequest = { operationMenuExpanded = false }
                         ) {
                             AndroidActionOperation.values().forEach { candidate ->
                                 DropdownMenuItem(
-                                    text = { Text(candidate.wireName) },
+                                    text = { Text(androidActionOperationLabel(candidate)) },
                                     onClick = { operation = candidate; operationMenuExpanded = false }
                                 )
                             }
