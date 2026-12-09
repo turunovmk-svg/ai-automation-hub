@@ -147,13 +147,16 @@ class PinnedWebViewProxy : Closeable {
                     return
                 }
 
+                // Use the normalized authority host, not URI.host from UrlGuard,
+                // because some Android/JDK implementations retain brackets on IPv6 hosts.
+                val destinationHost = target.first.lowercase()
                 val addresses = try {
-                    InetAddress.getAllByName(check.host).toList()
+                    InetAddress.getAllByName(destinationHost).toList()
                 } catch (_: Exception) {
                     writeResponse(socket, 502, "Destination unavailable")
                     return
                 }
-                if (UrlGuard.checkResolvedAddresses(check.host, addresses) != null) {
+                if (UrlGuard.checkResolvedAddresses(destinationHost, addresses) != null) {
                     writeResponse(socket, 403, "Destination address rejected")
                     return
                 }

@@ -729,3 +729,8 @@
 ## IPv6 CONNECT host normalization — 2026-12-09
 - Normalize IPv6 brackets from the parsed CONNECT authority before policy checks and direct socket resolution; formatting re-adds brackets only when constructing a URL for UrlGuard. This keeps the pure parser's host result stable for tests.
 - Source-only; JVM tests remain unexecuted.
+
+
+## IPv6 socket-resolution consistency — 2026-12-09
+- Proxy DNS resolution now uses the normalized CONNECT authority host rather than the URI parser's host field, which may retain IPv6 brackets on some runtimes. The URL guard still validates the constructed HTTPS URL before DNS resolution.
+- Source-only; verify with the JVM policy tests and WebView integration tests.
