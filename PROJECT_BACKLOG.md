@@ -894,3 +894,8 @@
 ## Accessibility step foreground timing — 2026-12-09
 - Android accessibility steps now wait up to the configured timeout for the target package to become foreground before executing. Retries occur only before an action, so a click/text write is never repeated after success; WAIT_FOR_TEXT additionally waits for the element.
 - Added operation wire-name stability tests. No tests/build run yet.
+
+
+## Integration capability copy correction — 2026-12-09
+- Removed stale copy claiming OAuth login is not implemented. The screen now describes the implemented X PKCE/text publishing and TikTok OpenSDK/video publishing flows, plus their provider approval and backend configuration requirements.
+- This is a UI truthfulness fix; real provider credentials and production account/device verification are still external release prerequisites.

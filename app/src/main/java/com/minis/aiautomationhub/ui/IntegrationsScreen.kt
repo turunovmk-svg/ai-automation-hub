@@ -348,7 +348,7 @@ fun IntegrationsScreen(
                 icon = commonIcons.routeApi
             )
             Text(
-                "OAuth-вход внутри приложения пока не реализован. Сохранённые пользовательские токены можно проверить здесь; публикация зависит от выданных провайдером разрешений.",
+                "X: вход OAuth 2.0 с PKCE и публикация текста доступны после регистрации приложения в X Developer Portal. TikTok: официальный OAuth/OpenSDK и публикация видео требуют настроенного HTTPS backend, D1 и одобренных TikTok разрешений. Остальные интеграции подключаются через свои секреты или HTTP-шаги; наличие токена само по себе не означает, что публикация разрешена.",
                 style = typography.bodySmall,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
