@@ -33,4 +33,26 @@ class IntegrationCheckerTest {
         assertFalse(xDetail.contains("Bearer"))
         assertFalse(tikTokDetail.contains("access_token"))
     }
+    @Test
+    fun `X is connected only when users me returns a user id`() {
+        assertTrue(xTokenResponseConfirmsUser(200, """{"data":{"id":"123"}}"""))
+        assertFalse(xTokenResponseConfirmsUser(200, """{"data":{}}"""))
+        assertFalse(xTokenResponseConfirmsUser(401, """{"data":{"id":"123"}}"""))
+        assertFalse(xTokenResponseConfirmsUser(200, "not json"))
+    }
+
+    @Test
+    fun `TikTok is connected only when user info and success code are present`() {
+        assertTrue(tikTokTokenResponseConfirmsUser(
+            200,
+            """{"data":{"user":{"open_id":"abc"}},"error":{"code":"ok"}}"""
+        ))
+        assertFalse(tikTokTokenResponseConfirmsUser(
+            200,
+            """{"data":{"user":{"open_id":"abc"}},"error":{"code":"invalid_token"}}"""
+        ))
+        assertFalse(tikTokTokenResponseConfirmsUser(200, """{"data":{}}"""))
+        assertFalse(tikTokTokenResponseConfirmsUser(403, """{"error":{"code":"ok"}}"""))
+    }
+
 }

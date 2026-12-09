@@ -77,13 +77,7 @@ class IntegrationChecker(
                 timeoutMs = 10_000
             )
         )
-        val confirmed = response.statusCode == 200 && runCatching {
-            val root = com.minis.aiautomationhub.script.ModelGson.gson
-                .fromJson(response.body, Map::class.java)
-            val data = root?.get("data") as? Map<*, *>
-            val id = data?.get("id") as? String
-            !id.isNullOrBlank()
-        }.getOrDefault(false)
+        val confirmed = xTokenResponseConfirmsUser(response.statusCode, response.body)
         return if (confirmed) Result(State.CONNECTED, "X подтвердил пользовательский токен (users/me)")
         else Result(State.FAILED, sanitizedIntegrationFailure("X API", response.statusCode))
     }
@@ -101,14 +95,7 @@ class IntegrationChecker(
                 timeoutMs = 10_000
             )
         )
-        val confirmed = response.statusCode == 200 && runCatching {
-            val root = com.minis.aiautomationhub.script.ModelGson.gson
-                .fromJson(response.body, Map::class.java)
-            val data = root?.get("data") as? Map<*, *>
-            val user = data?.get("user") as? Map<*, *>
-            val error = root?.get("error") as? Map<*, *>
-            user?.get("open_id") is String && error?.get("code") == "ok"
-        }.getOrDefault(false)
+        val confirmed = tikTokTokenResponseConfirmsUser(response.statusCode, response.body)
         return if (confirmed) Result(State.CONNECTED, "TikTok подтвердил OAuth-токен (user/info)")
         else Result(State.FAILED, sanitizedIntegrationFailure("TikTok API", response.statusCode))
     }
@@ -169,4 +156,27 @@ internal fun sanitizedIntegrationFailure(provider: String, statusCode: Int): Str
     }
     return if (statusCode > 0) "$providerLabel request failed (HTTP $statusCode)"
     else "$providerLabel request failed; check network and endpoint settings"
+}
+
+
+/** Strictly validate the provider's successful user-context response, not status alone. */
+internal fun xTokenResponseConfirmsUser(statusCode: Int, body: String): Boolean {
+    if (statusCode != 200) return false
+    return runCatching {
+        val root = com.minis.aiautomationhub.script.ModelGson.gson.fromJson(body, Map::class.java)
+        val data = root?.get("data") as? Map<*, *>
+        val id = data?.get("id") as? String
+        !id.isNullOrBlank()
+    }.getOrDefault(false)
+}
+
+internal fun tikTokTokenResponseConfirmsUser(statusCode: Int, body: String): Boolean {
+    if (statusCode != 200) return false
+    return runCatching {
+        val root = com.minis.aiautomationhub.script.ModelGson.gson.fromJson(body, Map::class.java)
+        val data = root?.get("data") as? Map<*, *>
+        val user = data?.get("user") as? Map<*, *>
+        val error = root?.get("error") as? Map<*, *>
+        (user?.get("open_id") as? String).isNullOrBlank().not() && error?.get("code") == "ok"
+    }.getOrDefault(false)
 }
