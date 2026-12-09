@@ -24,7 +24,7 @@ object JsonPath {
             try {
                 JSONArray(json)
             } catch (e2: Exception) {
-                throw PathException("Response is not valid JSON: ${e.message}")
+                throw PathException("Response is not valid JSON")
             }
         }
         return extract(root, path)

@@ -189,3 +189,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Browser page data redaction — 2026-12-09
 - Text read from authenticated browser pages is now marked sensitive when stored in a workflow variable, so later log steps mask it. Browser action failures and host failure details for notification/launch/open-url no longer propagate arbitrary messages into execution errors. Confirmation prompts mask selector substitutions. Regression test added; not executed.
+
+
+## Backend/import parser error confidentiality — 2026-12-09
+- Failed backend HTTP response bodies are no longer exposed via BackendResponse; invalid auth payloads no longer return raw bodies. JSON-path and workflow-import parse errors no longer echo parser exception details, and account UI catches use generic network/configuration guidance. Regression tests added for sensitive input echoing. Not executed.

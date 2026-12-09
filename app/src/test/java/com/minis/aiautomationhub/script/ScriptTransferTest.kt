@@ -67,6 +67,23 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun invalidJsonErrorDoesNotEchoPayload() {
+        val sensitive = "not-json-private-api-token"
+        val error = assertThrows(JsonPath.PathException::class.java) {
+            JsonPath.extract(sensitive, "token")
+        }
+        assertTrue(!error.message.orEmpty().contains("private-api-token"))
+    }
+
+    @Test
+    fun invalidImportErrorDoesNotEchoPayload() {
+        val sensitive = "not-json-private-api-token"
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(sensitive)
+        }
+        assertTrue(!error.message.orEmpty().contains("private-api-token"))
+    }
+    @Test
     fun `export contains format version`() {
         val json = ScriptTransfer.export(emptyList())
         assertTrue(json.contains(ScriptTransfer.APP_ID))

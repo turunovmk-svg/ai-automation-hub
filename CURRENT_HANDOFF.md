@@ -85,3 +85,7 @@
 
 ## Browser page data redaction — 2026-12-09
 - Browser READ_TEXT output stored in variables is now sensitive by default; failure errors for browser/system host operations are generic, and confirmation prompts mask selector substitutions. Regression test added, not run.
+
+
+## Error payload redaction — 2026-12-09
+- Redacted non-2xx backend response bodies and parser exception details from JSON-path/import errors; login/sync UI no longer surfaces arbitrary exception messages. Added regression tests, not run.

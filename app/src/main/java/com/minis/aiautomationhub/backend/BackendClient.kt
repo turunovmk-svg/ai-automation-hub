@@ -139,11 +139,13 @@ class BackendClient private constructor(private val context: Context) {
                 }
                 output.toString("UTF-8")
             }
+            val successful = statusCode in 200..299
             BackendResponse(
-                success = statusCode in 200..299,
+                success = successful,
                 statusCode = statusCode,
-                body = responseBody,
-                error = if (statusCode in 200..299) null else "Backend request failed (HTTP $statusCode)"
+                // Error bodies are untrusted and may echo submitted credentials or payloads.
+                body = responseBody.takeIf { successful },
+                error = if (successful) null else "Backend request failed (HTTP $statusCode)"
             )
         } catch (_: Exception) {
             BackendResponse(false, -1, null, "Backend request failed; check network and server configuration")
@@ -161,7 +163,7 @@ class BackendClient private constructor(private val context: Context) {
             val data = gson.fromJson(response.body, Map::class.java)
             (data?.get("token") as? String)?.takeIf { it.isNotBlank() }
         } catch (_: Exception) { null }
-        if (token == null) return BackendResponse(false, response.statusCode, response.body,
+        if (token == null) return BackendResponse(false, response.statusCode, null,
             "Ответ сервера не содержит действительный токен авторизации")
         setAuthToken(token)
         return response
@@ -184,7 +186,7 @@ class BackendClient private constructor(private val context: Context) {
             return BackendResponse(
                 success = false,
                 statusCode = response.statusCode,
-                body = response.body,
+                body = null,
                 error = "Ответ сервера не содержит действительный токен авторизации"
             )
         }

@@ -176,7 +176,7 @@ fun AccountScreen(
                                         loginMessage = "Ошибка входа: ${response.error ?: response.statusCode}"
                                     }
                                 } catch (e: Exception) {
-                                    loginMessage = "Ошибка входа: ${e.message ?: "сеть недоступна"}"
+                                    loginMessage = "Не удалось выполнить вход. Проверьте сеть и настройки сервера."
                                 } finally {
                                     isLoggingIn = false
                                 }
@@ -262,7 +262,7 @@ fun AccountScreen(
                                     "Ошибка синхронизации: ${response.error ?: response.statusCode}"
                                 }
                             } catch (e: Exception) {
-                                syncMessage = "Ошибка синхронизации: ${e.message ?: "сеть недоступна"}"
+                                syncMessage = "Не удалось выполнить синхронизацию. Проверьте сеть и настройки сервера."
                             } finally {
                                 isSyncing = false
                             }

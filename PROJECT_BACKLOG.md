@@ -124,3 +124,8 @@
 ## Browser data confidentiality
 - [x] Mask stored authenticated-page text in subsequent workflow logs and avoid exposing arbitrary host error messages.
 - Status: source-only; automated verification pending.
+
+
+## Error detail redaction
+- [x] Prevent backend error bodies and malformed JSON parser messages from echoing potentially sensitive input into UI/errors.
+- Status: source-only, automated verification pending.

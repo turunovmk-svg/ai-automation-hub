@@ -56,7 +56,7 @@ object ScriptTransfer {
         val map: Map<*, *> = try {
             gson.fromJson(json, object : TypeToken<Map<*, *>>() {}.type)
         } catch (e: Exception) {
-            throw IllegalArgumentException("Некорректный JSON: ${e.message}")
+            throw IllegalArgumentException("Некорректный JSON")
         }
 
         val app = map["app"]
