@@ -64,10 +64,13 @@ class HttpAiProvider(
 
         val response = httpEngine.execute(spec)
         if (!response.success) {
-            return AiResult.Error("Ошибка запроса к AI-провайдеру (HTTP ${response.statusCode}): ${response.errorMessage ?: "нет ответа"}")
+            // Не показываем произвольные сетевые ошибки: они могут содержать
+            // фрагменты запроса, заголовки или другие пользовательские данные.
+            return AiResult.Error("Ошибка запроса к AI-провайдеру (HTTP ${response.statusCode})")
         }
         if (response.statusCode >= 400) {
-            return AiResult.Error("AI-провайдер вернул HTTP ${response.statusCode}: ${response.body.take(200)}")
+            // Тело ошибки провайдера может отражать промпт или чувствительные данные.
+            return AiResult.Error("AI-провайдер вернул HTTP ${response.statusCode}")
         }
 
         return try {
@@ -80,7 +83,7 @@ class HttpAiProvider(
             val script = WorkflowValidator.validate(scriptJson, existingScriptIds)
             AiResult.Success(script)
         } catch (e: Exception) {
-            AiResult.Error("AI вернул некорректный ответ: ${e.message}")
+            AiResult.Error("AI вернул некорректный ответ")
         }
     }
 

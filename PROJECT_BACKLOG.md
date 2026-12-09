@@ -114,3 +114,8 @@
 ## HTTP response confidentiality
 - [x] Mark HTTP response bodies and extracted fields as sensitive for subsequent logs; preserve runtime values.
 - Status: code and regression test committed; verification pending.
+
+
+## AI provider error confidentiality
+- [x] Avoid surfacing raw AI-provider error bodies and transport/parser exception messages.
+- Status: committed as source-only; verification pending.

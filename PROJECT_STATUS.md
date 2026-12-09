@@ -181,3 +181,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## HTTP response variable tainting — 2026-12-09
 - HTTP response bodies and extracted JSON fields are now marked sensitive for log masking by default; values remain available to workflow logic. Added regression coverage for a response containing an `access_token`, followed by a log step. Tests not run; CI skipped due quota.
+
+
+## AI provider error redaction — 2026-12-09
+- AI provider failures no longer include arbitrary transport exception text, provider error response bodies, or parser exception messages in user-visible errors. This prevents accidental exposure of echoed prompts and sensitive response details. Source change only; tests/build not run.

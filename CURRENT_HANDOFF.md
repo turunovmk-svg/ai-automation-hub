@@ -77,3 +77,7 @@
 
 ## HTTP response variable tainting — 2026-12-09
 - Treat stored HTTP bodies and extracted response fields as sensitive in logs. Execution values are unchanged; secret-derived placeholders are masked. Regression test added, not executed.
+
+
+## AI provider error redaction — 2026-12-09
+- Removed raw HTTP/provider error body and exception messages from AI generation failures. Errors retain the HTTP status or a generic invalid-response message. Not build/test verified.
