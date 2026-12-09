@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.PlayArrow
@@ -40,6 +41,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import com.minis.aiautomationhub.script.ScriptDefinition
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.ui.HubSpacing
@@ -55,6 +59,7 @@ fun AccountScreen(
     val colors = hubColors()
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
+    val scope = rememberCoroutineScope()
 
     val scripts by remember { mutableStateOf(repository.getScripts()) }
 
@@ -137,15 +142,28 @@ fun AccountScreen(
                 }
                 Button(
                     onClick = {
-                        isLoggingIn = true
-                        loginMessage = null
-                        val response = repository.loginToBackend(loginUsername, loginPassword)
-                        isLoggingIn = false
-                        if (response.success) {
-                            loginMessage = "Вход выполнен успешно"
-                            onLogin()
+                        if (loginUsername.isBlank() || loginPassword.isBlank()) {
+                            loginMessage = "Введите логин и пароль"
                         } else {
-                            loginMessage = "Ошибка входа: ${response.error ?: response.statusCode}"
+                            isLoggingIn = true
+                            loginMessage = null
+                            scope.launch {
+                                try {
+                                    val response = withContext(Dispatchers.IO) {
+                                        repository.loginToBackend(loginUsername.trim(), loginPassword)
+                                    }
+                                    if (response.success) {
+                                        loginMessage = "Вход выполнен успешно"
+                                        onLogin()
+                                    } else {
+                                        loginMessage = "Ошибка входа: ${response.error ?: response.statusCode}"
+                                    }
+                                } catch (e: Exception) {
+                                    loginMessage = "Ошибка входа: ${e.message ?: "сеть недоступна"}"
+                                } finally {
+                                    isLoggingIn = false
+                                }
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(HubComponent.buttonHeight),
@@ -203,12 +221,21 @@ fun AccountScreen(
                     onClick = {
                         isSyncing = true
                         syncMessage = null
-                        val response = repository.syncWithBackend()
-                        isSyncing = false
-                        if (response.success) {
-                            syncMessage = "Синхронизация завершена"
-                        } else {
-                            syncMessage = "Ошибка синхронизации: ${response.error ?: response.statusCode}"
+                        scope.launch {
+                            try {
+                                val response = withContext(Dispatchers.IO) {
+                                    repository.syncWithBackend()
+                                }
+                                syncMessage = if (response.success) {
+                                    "Синхронизация завершена"
+                                } else {
+                                    "Ошибка синхронизации: ${response.error ?: response.statusCode}"
+                                }
+                            } catch (e: Exception) {
+                                syncMessage = "Ошибка синхронизации: ${e.message ?: "сеть недоступна"}"
+                            } finally {
+                                isSyncing = false
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(HubComponent.ghostButtonHeight),
