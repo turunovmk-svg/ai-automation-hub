@@ -918,3 +918,8 @@
 ## Browser DNS rebinding regression coverage — 2026-12-09
 - Added regression coverage that any private/reserved address in a mixed DNS answer rejects the entire destination, plus malformed/multi-target CONNECT authority cases. This verifies the fail-closed policy expected by the socket-pinning proxy.
 - Tests remain unrun pending the user's later build/test authorization.
+
+
+## Accessibility node lifecycle — 2026-12-09
+- Added explicit recycling of AccessibilityNodeInfo roots, search results and parent traversal nodes on all normal/early-return paths to avoid retaining UI-tree snapshots during repeated automation.
+- Runtime behavior and Android API compatibility still need build/device verification; phone tests remain deferred.
