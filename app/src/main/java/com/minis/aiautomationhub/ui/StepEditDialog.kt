@@ -7,6 +7,7 @@ import com.minis.aiautomationhub.ui.hubTypography
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -22,6 +23,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +53,27 @@ import com.minis.aiautomationhub.script.ScriptValue
  * только с подстановками {{secret:NAME}} / {{var}}.
  */
 @kotlin.OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+private data class InstalledAndroidApp(val label: String, val packageName: String)
+
+private fun loadLaunchableApps(context: Context): List<InstalledAndroidApp> {
+    val manager = context.packageManager
+    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    return runCatching {
+        manager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+            .mapNotNull { resolveInfo ->
+                val activity = resolveInfo.activityInfo ?: return@mapNotNull null
+                val packageName = activity.packageName
+                if (!activity.enabled || !activity.applicationInfo.enabled || packageName == context.packageName) {
+                    return@mapNotNull null
+                }
+                val label = resolveInfo.loadLabel(manager).toString().trim()
+                if (label.isBlank()) null else InstalledAndroidApp(label, packageName)
+            }
+            .distinctBy { it.packageName }
+            .sortedBy { it.label.lowercase() }
+    }.getOrDefault(emptyList())
+}
+
 @Composable
 fun StepEditDialog(
     step: ScriptStep,
@@ -54,6 +82,7 @@ fun StepEditDialog(
 ) {
     val colors = hubColors()
     val typography = hubTypography()
+    val context = LocalContext.current
 
     // Общее текстовое поле-помощник
     @Composable
@@ -203,7 +232,58 @@ fun StepEditDialog(
                                 )
                             }
                         }
+                        var showAppPicker by remember { mutableStateOf(false) }
+                        var appSearch by remember { mutableStateOf("") }
+                        val installedApps = remember(context) { loadLaunchableApps(context) }
+                        Button(
+                            onClick = { showAppPicker = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface)
+                        ) { Text("ВЫБРАТЬ УСТАНОВЛЕННОЕ ПРИЛОЖЕНИЕ") }
                         LabeledField("Package name целевого приложения", targetPackage, { targetPackage = it.trim() }, fieldColors())
+                        if (showAppPicker) {
+                            AlertDialog(
+                                onDismissRequest = { showAppPicker = false },
+                                title = { Text("Выбрать Android-приложение") },
+                                text = {
+                                    Column(modifier = Modifier.heightIn(max = 420.dp)) {
+                                        TextField(
+                                            value = appSearch,
+                                            onValueChange = { appSearch = it },
+                                            label = { Text("Поиск по названию или package") },
+                                            singleLine = true
+                                        )
+                                        val filtered = installedApps.filter {
+                                            it.label.contains(appSearch, ignoreCase = true) ||
+                                                it.packageName.contains(appSearch, ignoreCase = true)
+                                        }
+                                        if (filtered.isEmpty()) {
+                                            Text("Приложения не найдены", style = typography.bodySmall, color = colors.onSurfaceVariant)
+                                        } else {
+                                            LazyColumn(modifier = Modifier.weight(1f)) {
+                                                items(filtered, key = { it.packageName }) { app ->
+                                                    TextButton(
+                                                        onClick = {
+                                                            targetPackage = app.packageName
+                                                            showAppPicker = false
+                                                            appSearch = ""
+                                                        },
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                                            Text(app.label, color = colors.onSurface)
+                                                            Text(app.packageName, style = typography.monoSmall, color = colors.onSurfaceVariant)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = { showAppPicker = false }) { Text("Закрыть") }
+                                }
+                            )
+                        }
                         LabeledField("Текст или resource ID элемента", selector, { selector = it }, fieldColors())
                         if (operation == AndroidActionOperation.SET_TEXT_BY_VIEW_ID) {
                             LabeledField("Текст для ввода (поддерживает секреты)", value, { value = it }, fieldColors())

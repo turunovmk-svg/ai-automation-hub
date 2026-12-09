@@ -884,3 +884,8 @@
 ## Accessibility output privacy control — 2026-12-09
 - Android action output is treated as sensitive by default, preventing text read from another app from being sent to external HTTP steps unless a professional user explicitly changes the setting. AI-generated scenarios are forbidden from disabling this protection.
 - Serialization/editor and AI validator tests updated. Tests remain unrun.
+
+
+## Android app picker for accessibility actions — 2026-12-09
+- Added an installed-app picker with search by display name/package so users need not know package IDs. Manifest declares the launcher-intent query required by Android package visibility.
+- Source-only; verify app list, system apps, search and nested dialog layout in final build.
