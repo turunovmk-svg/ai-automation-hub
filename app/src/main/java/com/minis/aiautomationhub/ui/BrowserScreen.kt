@@ -98,6 +98,7 @@ fun BrowserScreen() {
     var proxyReady by remember { mutableStateOf(false) }
     var proxyTransportVerified by remember { mutableStateOf(false) }
     var proxyVerified by remember { mutableStateOf(false) }
+    var pageLoading by remember { mutableStateOf(false) }
     var proxyStatus by remember { mutableStateOf("Подготовка защищённого соединения…") }
     val pinnedProxy = remember { PinnedWebViewProxy() }
 
@@ -188,6 +189,7 @@ fun BrowserScreen() {
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                     // Revalidate the actual network route for each new document before allowing actions.
                     proxyVerified = false
+                    pageLoading = true
                     // Publish the target origin before page scripts can trigger workflow actions.
                     currentUrl = url
                     pageGeneration++
@@ -202,6 +204,7 @@ fun BrowserScreen() {
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
+                    pageLoading = false
                     currentUrl = url
                     address = url
                     pageTitle = view.title?.takeIf { it.isNotBlank() } ?: url
@@ -226,6 +229,34 @@ fun BrowserScreen() {
             }
         }
     }
+    suspend fun executeBrowserRequestWithNavigationWait(request: BrowserActionRequest): BrowserActionResult {
+        if (!proxyReady || !proxyVerified) {
+            return BrowserActionResult(false, "Защищённое соединение текущей страницы не подтверждено.")
+        }
+        val urlBefore = browser.url.orEmpty()
+        val generationBefore = pageGeneration
+        val result = executeBrowserRequest(browser, request)
+        if (!result.success || request.operation !in setOf(BrowserOperation.CLICK, BrowserOperation.SUBMIT)) {
+            return result
+        }
+        // JS can report a successful click before the WebView starts the resulting navigation.
+        // Allow the callback to arrive, then wait for the new document's pinned CONNECT proof.
+        kotlinx.coroutines.delay(500)
+        val navigationPending = pageLoading || !proxyVerified ||
+            pageGeneration != generationBefore || browser.url.orEmpty() != urlBefore
+        if (!navigationPending) return result
+        val ready = kotlinx.coroutines.withTimeoutOrNull(20_000) {
+            while (pageLoading || (!proxyVerified && error == null)) {
+                kotlinx.coroutines.delay(50)
+            }
+            proxyVerified && error == null
+        } ?: false
+        return if (ready) result else BrowserActionResult(
+            false,
+            "Переход не завершился защищённой загрузкой. Следующий шаг остановлен."
+        )
+    }
+
     androidx.compose.runtime.LaunchedEffect(pinnedProxy) {
         try {
             pinnedProxy.install()
@@ -250,13 +281,13 @@ fun BrowserScreen() {
             if (!proxyReady || !proxyVerified) {
                 BrowserActionResult(false, "Закреплённый сетевой путь текущей страницы не подтверждён; действие не выполнено.")
             } else if (!request.operation.requiresExplicitConfirmation()) {
-                executeBrowserRequest(browser, request)
+                executeBrowserRequestWithNavigationWait(request)
             } else if (request.confirmationAlreadyGranted) {
                 val activeOrigin = withContext(Dispatchers.Main.immediate) { secureOrigin(browser.url.orEmpty()) }
                 if (activeOrigin == null || request.confirmedOrigin.isNullOrBlank() ||
                     !request.confirmedOrigin.equals(activeOrigin, ignoreCase = true)) {
                     BrowserActionResult(false, "Страница изменилась после подтверждения. Запусти шаг заново.")
-                } else executeBrowserRequest(browser, request)
+                } else executeBrowserRequestWithNavigationWait(request)
             } else {
                 val deferred = CompletableDeferred<Boolean>()
                 val origin = secureOrigin(browser.url.orEmpty()) ?: "неизвестный сайт"
@@ -271,7 +302,7 @@ fun BrowserScreen() {
                     if (!deferred.await()) BrowserActionResult(false, "Действие отклонено пользователем")
                     else if (withContext(Dispatchers.Main.immediate) { secureOrigin(browser.url.orEmpty()) } != origin) {
                         BrowserActionResult(false, "Страница изменилась после подтверждения. Действие отменено.")
-                    } else executeBrowserRequest(browser, request)
+                    } else executeBrowserRequestWithNavigationWait(request)
                 } finally {
                     withContext(Dispatchers.Main.immediate) {
                         if (confirmationDecision === deferred) {
