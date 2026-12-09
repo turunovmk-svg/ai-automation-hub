@@ -58,6 +58,7 @@ fun DiagnosticsScreen(
         if (busy) return
         scope.launch {
             busy = true
+            try {
             val result = withContext(Dispatchers.IO) {
                 val repository = ScriptRepository.getInstance(context)
                 val backend = BackendClient.getInstance(context)
@@ -160,7 +161,18 @@ fun DiagnosticsScreen(
             }
             items = result
             lastRun = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
-            busy = false
+            } catch (_: Exception) {
+                items = listOf(
+                    DiagnosticItem(
+                        "Диагностика",
+                        "Не завершена",
+                        "Не удалось выполнить одну из проверок. Повторите попытку; содержимое сценариев и значения секретов не выводятся.",
+                        false
+                    )
+                )
+            } finally {
+                busy = false
+            }
         }
     }
 
