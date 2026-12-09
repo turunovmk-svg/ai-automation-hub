@@ -190,6 +190,7 @@ fun AppNavigator(activity: ComponentActivity) {
                 onScenarioIdChange = { scenarioIdToView = it },
                 onEditingScriptChange = { currentEditingScript = it },
                 onThemeSwitch = switchTheme,
+                onSettingsRestored = { themeMode.value = modeFromPrefs(settingsPrefs.getString("theme_mode", "system")) },
                 onConfirmDecision = confirmDecision,
                 prefs = prefs
             )
@@ -203,6 +204,7 @@ fun AppNavigator(activity: ComponentActivity) {
                 onScenarioIdChange = { scenarioIdToView = it },
                 onEditingScriptChange = { currentEditingScript = it },
                 onThemeSwitch = switchTheme,
+                onSettingsRestored = { themeMode.value = modeFromPrefs(settingsPrefs.getString("theme_mode", "system")) },
                 prefs = prefs
             )
         }
@@ -221,6 +223,7 @@ private fun TabletLayout(
     onEditingScriptChange: (ScriptDefinition?) -> Unit,
     onRunScript: (ScriptDefinition) -> Unit,
     onThemeSwitch: () -> Unit,
+    onSettingsRestored: () -> Unit,
     onConfirmDecision: (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
     prefs: SharedPreferences
 ) {
@@ -251,6 +254,7 @@ private fun TabletLayout(
                 onEditingScriptChange = onEditingScriptChange,
                 onRunScript = onRunScript,
                 onThemeSwitch = onThemeSwitch,
+                onSettingsRestored = onSettingsRestored,
                 onConfirmDecision = onConfirmDecision,
                 prefs = prefs
             )
@@ -270,6 +274,7 @@ private fun PhoneLayout(
     onEditingScriptChange: (ScriptDefinition?) -> Unit,
     onRunScript: (ScriptDefinition) -> Unit,
     onThemeSwitch: () -> Unit,
+    onSettingsRestored: () -> Unit,
     onConfirmDecision: (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
     prefs: SharedPreferences
 ) {
@@ -303,6 +308,7 @@ private fun PhoneLayout(
                 onEditingScriptChange = onEditingScriptChange,
                 onRunScript = onRunScript,
                 onThemeSwitch = onThemeSwitch,
+                onSettingsRestored = onSettingsRestored,
                 onConfirmDecision = onConfirmDecision,
                 prefs = prefs
             )
@@ -602,7 +608,11 @@ private fun ScreenContent(
                     animationSpec = tween(200)
                 )
             ) {
-                SecretsScreen(context = context, onBack = { onRouteChange(HubScreenRoute.Settings) })
+                SecretsScreen(
+                    context = context,
+                    onBack = { onRouteChange(HubScreenRoute.Settings) },
+                    onSettingsRestored = onSettingsRestored
+                )
             }
         }
         HubScreenRoute.Schedules -> {

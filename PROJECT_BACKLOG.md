@@ -284,3 +284,9 @@
 - [x] Confirm cloud overwrite and local restore; never persist the passphrase.
 - [x] Exclude backend URL/auth token and validate bundle before applying.
 - [ ] Compile/test the UI and crypto/API integration; review atomic restore behavior.
+
+
+## Vault restore integration review
+- [x] Apply restored theme immediately through the root navigator.
+- [x] Use explicit bundle validation call.
+- [ ] Final build/tests and failure-injection review for partial local restore.

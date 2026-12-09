@@ -99,6 +99,7 @@ private fun parseVaultState(response: BackendResponse): Pair<Int, EncryptedVault
 fun SecretsScreen(
     context: Context,
     onBack: () -> Unit = {},
+    onSettingsRestored: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -186,9 +187,10 @@ fun SecretsScreen(
                 if (!saved) throw IllegalStateException("Settings could not be committed")
             }
             namesVersion++
+            onSettingsRestored()
             vaultMessage = "Зашифрованная копия восстановлена на этом устройстве."
         } catch (_: Exception) {
-            vaultMessage = "Ошибка: не удалось расшифровать или проверить копию. Проверьте passphrase и целостность данных."
+            vaultMessage = "Ошибка: не удалось расшифровать или проверить копию. Проверьте passphrase и целостность данных; если ошибка возникла при записи в хранилище, проверьте локальные секреты."
         } finally {
             passphrase.fill(Char.MIN_VALUE)
             vaultPassphrase = ""

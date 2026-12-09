@@ -262,3 +262,9 @@
 
 ## Encrypted vault UI — 2026-12-09
 - SecretsScreen now offers manual client-encrypted upload/restore, explicit overwrite confirmations, separate passphrase entry, allowlisted settings, and no passphrase persistence. All code is source-only and unverified.
+
+
+## Vault restore integration review — 2026-12-09
+- Restoring a vault now notifies the root navigator to re-read the restored theme preference immediately, rather than leaving the old theme active until restart.
+- Replaced an object callable reference in bundle creation with an explicit validation call to reduce Kotlin compiler ambiguity.
+- Source-only; UI compile and restore rollback behavior remain unverified.

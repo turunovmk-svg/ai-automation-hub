@@ -453,3 +453,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Added manual upload/restore controls on the Secrets screen. The user enters a separate vault passphrase; upload requires confirmation before replacing an existing cloud copy, and restore requires confirmation before replacing local secrets/settings. The passphrase is not persisted and its char array is cleared after use.
 - Bundle includes only secrets and an explicit allowlist of five settings; backend URL and account token are excluded. Upload requires an authenticated account and rejects corrupt local secrets/oversized bundles.
 - Restore validates the decrypted bundle before applying it. Source-only; no compile, crypto tests, network tests, deployment or phone testing has run. Compose and restore atomicity need final audit.
+
+
+## Vault restore integration review — 2026-12-09
+- Restoring a vault now notifies the root navigator to re-read the restored theme preference immediately, rather than leaving the old theme active until restart.
+- Replaced an object callable reference in bundle creation with an explicit validation call to reduce Kotlin compiler ambiguity.
+- Source-only; UI compile and restore rollback behavior remain unverified.
