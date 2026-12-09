@@ -384,3 +384,10 @@
 ## Vault aggregate-size test correction
 - [x] Exercise aggregate secret size across multiple individually valid values.
 - [ ] Run tests.
+
+
+## Worker workflow JSON resource bounds — 2026-12-09
+- [x] Bound canonicalization to maximum nesting depth 64 and 50,000 JSON nodes; oversized structure is rejected by workflow validation instead of reaching persistence.
+- [x] Validate workflow IDs against the same safe character family used by deletion tombstones.
+- [x] Reject malformed/out-of-range explicit workflow versions instead of silently coercing them to version 1; omitted legacy version still defaults to 1.
+- [ ] Add Worker runtime tests and run TypeScript checks; source change is not runtime-verified.
