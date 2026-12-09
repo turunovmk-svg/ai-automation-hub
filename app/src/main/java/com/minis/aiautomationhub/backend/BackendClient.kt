@@ -310,7 +310,7 @@ private fun hasLiteralSensitiveBodyCredential(body: String): Boolean {
     val placeholder = """\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}"""
     val bearerPlaceholder = """(?i)Bearer\s+\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}"""
     val pattern = Regex(
-        """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\s*[:=]\s*["']?((?:Bearer\s+\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}})|\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|[^"'&\\s,}]+)"""
+        """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\s*[:=]\s*["']?((?:Bearer\s+\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}})|\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|[^"'&\s,}]+)"""
     )
     return pattern.findAll(body).any { match ->
         val value = match.groupValues.getOrNull(1)?.trim().orEmpty()
