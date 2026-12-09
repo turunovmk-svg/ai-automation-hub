@@ -490,6 +490,8 @@ internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
     )
     return when (value) {
         is Map<*, *> -> {
+            val unsafeXPost = (value["type"] as? String) == "x-publish-text" &&
+                (value["text"] as? String)?.let { Regex("""(?i)\{\{\s*secret:[A-Za-z0-9_.-]+}}""").containsMatchIn(it) } == true
             val headers = value.entries.firstOrNull {
                 it.key is String && (it.key as String).equals("headers", ignoreCase = true)
             }?.value
@@ -510,7 +512,7 @@ internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
                 (rawName as? String)?.equals("body", ignoreCase = true) == true &&
                     rawValue is String && hasLiteralSensitiveBodyCredential(rawValue)
             }
-            unsafeHeader || unsafeUrl || unsafeBody || value.values.any(::containsInlineSensitiveHeader)
+            unsafeXPost || unsafeHeader || unsafeUrl || unsafeBody || value.values.any(::containsInlineSensitiveHeader)
         }
         is Iterable<*> -> value.any(::containsInlineSensitiveHeader)
         is Array<*> -> value.any(::containsInlineSensitiveHeader)
