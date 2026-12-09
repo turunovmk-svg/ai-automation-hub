@@ -451,6 +451,7 @@ sealed class ScriptStep {
                 ctx.log("Повтор через ${boundedRetryDelay} мс")
                 delay(boundedRetryDelay)
             }
+            if (ctx.isCancelled()) throw CancellationException("Выполнение отменено")
 
             val httpResult = ToolResult.fromHttp(lastResult)
             if (lastResult.success) {
