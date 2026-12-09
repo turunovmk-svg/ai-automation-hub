@@ -23,7 +23,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Unit tests: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/jobs/18790616443
 - Debug APK build: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/jobs/18790616442
 - This proves the test task and debug APK build passed for that SHA. It does not prove release packaging or product readiness.
-- CI optimization pipelines #362 (`3173682200`), #363 (`3173684103`), and #364 (`3173685476`) failed immediately without jobs. Root cause confirmed by GitLab's pipeline API: YAML syntax error on the sdkmanager license line, where the unquoted shell pipe `|` was parsed as a YAML block-scalar marker. The command is now quoted; the verification job itself does not use filtering rules. Release remains manual on branches.
+- CI optimization pipelines #362 (`3173682200`), #363 (`3173684103`), and #364 (`3173685476`) failed immediately without jobs. Root cause confirmed by GitLab's pipeline API: YAML syntax errors in shell commands with YAML-sensitive characters. The license command is quoted, and the sdkmanager package command is now a block scalar; verify YAML with the API before another full CI run. Release remains manual on branches.
 
 ## Recent code changes (verify against current HEAD)
 - `a28a8de1794a59ebd285b53998e426027311e21e` — prevent concurrent duplicate script execution.
