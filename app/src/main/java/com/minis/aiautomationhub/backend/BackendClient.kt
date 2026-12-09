@@ -82,6 +82,26 @@ class BackendClient private constructor(private val context: Context) {
     /** Probe the configured Worker health endpoint without requiring an account token. */
     fun checkHealth(): BackendResponse = request("GET", "/health", requireAuth = false)
 
+    /** Start a TikTok PKCE authorization using the server-side client secret. */
+    fun startTikTokOAuth(state: String, codeVerifier: String): BackendResponse =
+        request("POST", "/oauth/tiktok/start", body = gson.toJson(mapOf(
+            "state" to state,
+            "codeVerifier" to codeVerifier
+        )))
+
+    /** Claim a short-lived, one-time TikTok token response after callback state verification. */
+    fun claimTikTokOAuth(claimCode: String, state: String): BackendResponse =
+        request("POST", "/oauth/tiktok/claim", body = gson.toJson(mapOf(
+            "claimCode" to claimCode,
+            "state" to state
+        )))
+
+    /** Refresh TikTok tokens through the Worker; client secret never leaves the server. */
+    fun refreshTikTokOAuth(refreshToken: String): BackendResponse =
+        request("POST", "/oauth/tiktok/refresh", body = gson.toJson(mapOf(
+            "refreshToken" to refreshToken
+        )))
+
     /** Выполнить HTTP-запрос с заголовками. */
     private fun request(
         method: String,

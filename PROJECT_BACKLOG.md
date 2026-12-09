@@ -777,3 +777,8 @@
 ## TikTok PKCE verifier protection and rate limiting — 2026-12-09
 - The TikTok PKCE verifier is now encrypted with AES-GCM before being stored in D1, bound to the user and state via additional authenticated data. Start and callback endpoints also use the Worker IP rate limiter.
 - Migration 0004/schema and Worker queries updated together. Source-only; migration/test execution remains pending.
+
+
+## TikTok Android PKCE client wiring — 2026-12-09
+- Added BackendClient calls for authenticated start, one-time claim and refresh, plus an Android TikTokOAuthManager that stores state/verifier securely, validates the returned authorization URL and callback state, claims tokens over authenticated HTTPS, and stores access/rotating refresh tokens in the device secret store.
+- The actual callback URI is configured on the Worker, not hardcoded in the app; replace the illustrative constant in UI copy with the runtime backend-configured URI before final release. Source-only; no build or OAuth runtime test.
