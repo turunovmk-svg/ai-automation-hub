@@ -578,9 +578,10 @@ private fun ScreenContent(
                     onSyncToggle = { enabled ->
                         if (enabled) {
                             val repository = ScriptRepository.getInstance(context)
-                            val response = repository.syncWithBackend()
-                            if (!response.success) {
-                                // Ошибка обрабатывается в AccountScreen при следующем открытии
+                            scope.launch {
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    repository.syncWithBackend()
+                                }
                             }
                         }
                     },
