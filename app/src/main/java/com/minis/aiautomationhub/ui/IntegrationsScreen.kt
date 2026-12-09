@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
+import com.minis.aiautomationhub.backend.BackendClient
 import com.minis.aiautomationhub.backend.SecurePreferences
 import com.minis.aiautomationhub.integration.IntegrationChecker
 import com.minis.aiautomationhub.script.AppSecrets
