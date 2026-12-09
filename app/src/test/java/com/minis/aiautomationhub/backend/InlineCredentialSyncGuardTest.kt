@@ -54,6 +54,12 @@ class InlineCredentialSyncGuardTest {
         assertFalse(containsInlineSensitiveHeader(script))
     }
     @Test
+    fun `rejects ordinary variable placeholders in sensitive headers`() {
+        val script = mapOf("headers" to mapOf("Authorization" to "{{tokenVar}}"))
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
     fun `rejects literals even when a placeholder is embedded in the header`() {
         val script = mapOf(
             "steps" to listOf(mapOf(

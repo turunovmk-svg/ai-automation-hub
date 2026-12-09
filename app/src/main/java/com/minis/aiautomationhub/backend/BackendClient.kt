@@ -227,7 +227,7 @@ class BackendClient private constructor(private val context: Context) {
                 success = false,
                 statusCode = 0,
                 body = null,
-                error = "Sync blocked: replace inline HTTP credentials with {{secret:NAME}} or {{var}} before syncing"
+                error = "Sync blocked: replace inline HTTP credentials with {{secret:NAME}} before syncing"
             )
         }
         val repository = ScriptRepository.getInstance(context)
@@ -319,7 +319,7 @@ class BackendClient private constructor(private val context: Context) {
                 success = false,
                 statusCode = 0,
                 body = null,
-                error = "Save blocked: replace inline HTTP credentials with {{secret:NAME}} or {{var}} before syncing"
+                error = "Save blocked: replace inline HTTP credentials with {{secret:NAME}} before syncing"
             )
         }
         // Worker API accepts an envelope to keep single-save and bulk-sync payloads distinct.
@@ -343,10 +343,10 @@ class BackendClient private constructor(private val context: Context) {
  
 
 private fun hasLiteralSensitiveBodyCredential(body: String): Boolean {
-    val placeholder = """\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}"""
-    val bearerPlaceholder = """(?i)Bearer\s+\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}"""
+    val placeholder = """\{\{secret:[A-Za-z0-9_.-]+}}"""
+    val bearerPlaceholder = """(?i)Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}}"""
     val pattern = Regex(
-        """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\s*[:=]\s*["']?((?:Bearer\s+\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}})|\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|[^"'&\s,}]+)"""
+        """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\s*[:=]\s*["']?((?:Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}})|\{\{secret:[A-Za-z0-9_.-]+}}|[^"'&\s,}]+)"""
     )
     return pattern.findAll(body).any { match ->
         val value = match.groupValues.getOrNull(1)?.trim().orEmpty()
@@ -360,7 +360,7 @@ private fun hasLiteralSensitiveQueryCredential(rawUrl: String): Boolean {
         "key", "api_key", "apikey", "x-api-key", "token", "access_token",
         "auth", "authorization", "password", "secret", "client_secret", "session", "cookie"
     )
-    val placeholder = Regex("""\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
+    val placeholder = Regex("""\{\{secret:[A-Za-z0-9_.-]+}}""")
     return query.split('&').any { part ->
         if (part.isBlank()) false else {
             val pieces = part.split('=', limit = 2)
@@ -379,8 +379,8 @@ private fun hasLiteralSensitiveQueryCredential(rawUrl: String): Boolean {
  * HTTP steps may appear inside loop/condition bodies.
  */
 internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
-    val placeholder = Regex("""\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
-    val bearerPlaceholder = Regex("""(?i)Bearer\s+\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
+    val placeholder = Regex("""\{\{secret:[A-Za-z0-9_.-]+}}""")
+    val bearerPlaceholder = Regex("""(?i)Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}}""")
     val sensitiveNames = setOf(
         "authorization", "proxy-authorization", "cookie", "set-cookie",
         "x-api-key", "api-key", "apikey", "api_key", "x_api_key",

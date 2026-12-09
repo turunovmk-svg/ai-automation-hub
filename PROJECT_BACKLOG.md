@@ -401,3 +401,9 @@
 ## Boot event receiver exposure — 2026-12-09
 - [x] Mark the boot event receiver non-exported so third-party apps cannot directly spoof the vendor `QUICKBOOT_POWERON` action to trigger configured workflows.
 - [ ] Verify system boot broadcasts still reach the non-exported receiver on supported Android versions; no device test performed.
+
+
+## Sensitive-field variable-placeholder bypass
+- [x] Require secret-store placeholders, not arbitrary workflow variables, for sensitive HTTP fields.
+- [x] Update editor/sync/runtime validation and regression tests consistently.
+- [ ] Run tests/build.

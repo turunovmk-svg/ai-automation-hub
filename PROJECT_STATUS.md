@@ -550,3 +550,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Browser error disclosure hardening — 2026-12-09
 - Browser Manager now displays only the execution status and a generic pointer to history instead of rendering raw exception text in the UI, reducing the chance that URLs or other sensitive request details are shown directly.
+
+
+## Sensitive-field variable-placeholder bypass closed — 2026-12-09
+- Sensitive HTTP headers, query fields, URL query values and recognizable body credentials now accept only explicit {{secret:NAME}} placeholders (and Bearer {{secret:NAME}} for Authorization). Generic {{var}} placeholders are rejected in sensitive fields because the validator cannot prove the variable is secret-derived.
+- Updated editor, cloud-sync guard and recursive runner validation consistently; added regression cases for ordinary variable placeholders. Tests are unrun.

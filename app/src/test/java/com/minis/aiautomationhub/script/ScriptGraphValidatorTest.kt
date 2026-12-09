@@ -280,6 +280,19 @@ class ScriptGraphValidatorTest {
     }
 
     @Test
+    fun `rejects ordinary variables in sensitive HTTP fields`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "unsafe variable credential",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET", url = "https://example.com/api?access_token={{tokenVar}}",
+                headers = mapOf("Authorization" to "Bearer {{tokenVar}}"),
+                body = """{"token":"{{tokenVar}}"}""", id = "unsafe-var"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).any { it.stepId == "unsafe-var" && it.severity == Severity.ERROR })
+    }
+
+    @Test
     fun `rejects literal credential URL query values but allows secret placeholders`() {
         val literal = ScriptDefinition(
             id = "s1", name = "literal URL token",

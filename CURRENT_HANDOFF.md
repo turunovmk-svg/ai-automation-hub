@@ -369,3 +369,8 @@
 ## Boot event receiver hardening — 2026-12-09
 - Changed `EventTriggerReceiver` to `android:exported="false"`. This reduces the ability of another app to directly invoke the receiver using the vendor quick-boot action and trigger user-configured workflows.
 - Android manifest/device behavior not yet build- or device-verified.
+
+
+## Sensitive-field variable-placeholder bypass closed — 2026-12-09
+- Sensitive HTTP headers, query fields, URL query values and recognizable body credentials now accept only explicit {{secret:NAME}} placeholders (and Bearer {{secret:NAME}} for Authorization). Generic {{var}} placeholders are rejected in sensitive fields because the validator cannot prove the variable is secret-derived.
+- Updated editor, cloud-sync guard and recursive runner validation consistently; added regression cases for ordinary variable placeholders. Tests are unrun.

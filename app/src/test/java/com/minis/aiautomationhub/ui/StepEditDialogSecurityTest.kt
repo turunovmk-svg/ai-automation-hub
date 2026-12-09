@@ -31,9 +31,10 @@ class StepEditDialogSecurityTest {
     }
 
     @Test
-    fun `secret and variable placeholders are accepted instead of inline credentials`() {
-        assertTrue(HEADER_PLACEHOLDER.containsMatchIn("Bearer {{secret:BOT_TOKEN}}"))
-        assertTrue(HEADER_PLACEHOLDER.containsMatchIn("Bearer {{accessToken}}"))
+    fun `only secret placeholders are accepted for sensitive credentials`() {
+        assertTrue(HEADER_PLACEHOLDER.containsMatchIn("{{secret:BOT_TOKEN}}"))
+        assertFalse(HEADER_PLACEHOLDER.containsMatchIn("{{accessToken}}"))
+        assertFalse(HEADER_PLACEHOLDER.containsMatchIn("Bearer {{accessToken}}"))
         assertFalse(HEADER_PLACEHOLDER.containsMatchIn("Bearer pasted-token-value"))
     }
     @Test
@@ -42,6 +43,7 @@ class StepEditDialogSecurityTest {
         assertFalse(isSafeSensitiveHeaderValue("Authorization", "Bearer {{secret:API_TOKEN}} pasted"))
         assertTrue(isSafeSensitiveHeaderValue("Authorization", "Bearer {{secret:API_TOKEN}}"))
         assertTrue(isSafeSensitiveHeaderValue("X-API-Key", "{{secret:API_TOKEN}}"))
+        assertFalse(isSafeSensitiveHeaderValue("X-API-Key", "{{tokenVar}}"))
     }
 
     @Test

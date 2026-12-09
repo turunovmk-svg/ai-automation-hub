@@ -210,7 +210,7 @@ fun StepEditDialog(
                             )
                         }
                         LabeledField("Тело запроса", body, { body = it }, fieldColors())
-                        LabeledField("Заголовки: токены только через {{secret:NAME}} / {{var}}", headersText, { headersText = it; validationMessage = null }, fieldColors())
+                        LabeledField("Заголовки: токены только через {{secret:NAME}}", headersText, { headersText = it; validationMessage = null }, fieldColors())
                         LabeledField("Query-параметры (Ключ: Значение)", queryText, { queryText = it }, fieldColors())
                         LabeledField("Таймаут, сек", timeout, { timeout = it.filter { c -> c.isDigit() } }, fieldColors())
                         LabeledField("Повторов при ошибке", retries, { retries = it.filter { c -> c.isDigit() } }, fieldColors())
@@ -239,7 +239,7 @@ fun StepEditDialog(
                                     validationMessage = urlValidation
                                 }
                                 inlineCredential -> {
-                                    validationMessage = "Не вставляйте ключ или cookie в заголовок напрямую. Используйте {{secret:NAME}} либо {{var}}."
+                                    validationMessage = "Не вставляйте ключ или cookie в заголовок напрямую. Используйте только {{secret:NAME}}."
                                 }
                                 inlineQueryCredential -> {
                                     validationMessage = "Не вставляйте токены и пароли в query-параметры напрямую. Используйте {{secret:NAME}} либо {{var}}."
@@ -486,9 +486,9 @@ private fun String.toScriptValue(): ScriptValue {
     return ScriptValue.Str(t)
 }
 
-/** Sensitive HTTP headers must reference a secret/variable, never embed credentials in script JSON. */
-internal val HEADER_PLACEHOLDER = Regex("""\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
-private val BEARER_PLACEHOLDER = Regex("""(?i)Bearer\s+\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
+/** Sensitive HTTP fields must reference the encrypted secret store; ordinary variables are not accepted as credentials. */
+internal val HEADER_PLACEHOLDER = Regex("""\{\{secret:[A-Za-z0-9_.-]+}}""")
+private val BEARER_PLACEHOLDER = Regex("""(?i)Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}}""")
 
 internal fun isSafeSensitiveHeaderValue(name: String, value: String): Boolean {
     val trimmed = value.trim()
@@ -506,7 +506,7 @@ internal fun isSensitiveHeader(name: String): Boolean {
 
 
 private val SENSITIVE_BODY_FIELD = Regex(
-    """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\s*[:=]\s*["']?(Bearer\s+\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|[^"'\s,}&]+)"""
+    """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\s*[:=]\s*["']?(Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}}|\{\{secret:[A-Za-z0-9_.-]+}}|[^"'\s,}&]+)"""
 )
 
 internal fun hasInlineSensitiveBodyCredential(body: String): Boolean =
@@ -542,7 +542,7 @@ internal fun validateHttpEditorUrl(rawValue: String): String? {
         if (name in sensitiveQueryNames && value.isNotBlank() &&
             !HEADER_PLACEHOLDER.matches(value.trim())
         ) {
-            return "Не вставляйте ключи и токены в URL. Используйте {{secret:NAME}} или {{var}}."
+            return "Не вставляйте ключи и токены в URL. Используйте только {{secret:NAME}}."
         }
     }
     return null
