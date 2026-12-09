@@ -36,13 +36,10 @@ class PinnedWebViewProxyTest {
     @Test
     fun tunnelProofRequiresRecentOrActiveConnectionRatherThanHistoricalConnection() {
         val navigationStartedAt = 1_000L
-        assertEquals(false, tunnelProofIsValid(navigationStartedAt, 999L, false))
-        assertEquals(true, tunnelProofIsValid(navigationStartedAt, 1_001L, false))
-        assertEquals(true, tunnelProofIsValid(navigationStartedAt, 500L, true))
+        assertEquals(false, isTunnelProofValid(navigationStartedAt, 999L, 0))
+        assertEquals(true, isTunnelProofValid(navigationStartedAt, 1_001L, 0))
+        assertEquals(true, isTunnelProofValid(navigationStartedAt, 500L, 1))
     }
-
-    private fun tunnelProofIsValid(navigationStartedAt: Long, lastTunnelAt: Long, active: Boolean): Boolean =
-        lastTunnelAt >= navigationStartedAt || active
 
     @Test
     fun rejectsMalformedOrAmbiguousAuthorities() {

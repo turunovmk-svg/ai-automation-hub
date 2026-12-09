@@ -36,6 +36,9 @@ import kotlin.coroutines.resumeWithException
  * Parse a WebView HTTPS CONNECT authority. This proxy intentionally supports only
  * port 443 so it cannot be used as a general public-port scanner.
  */
+internal fun isTunnelProofValid(navigationStartedAtNanos: Long, lastTunnelAtNanos: Long?, activeTunnelCount: Int): Boolean =
+    (lastTunnelAtNanos != null && lastTunnelAtNanos >= navigationStartedAtNanos) || activeTunnelCount > 0
+
 internal fun parsePinnedProxyAuthority(authority: String): Pair<String, Int>? {
     if (authority.length > 300 || authority.any {
             it <= ' ' || it == '@' || it == '/' || it == '?' || it == '#'
@@ -80,9 +83,11 @@ class PinnedWebViewProxy : Closeable {
     fun hasObservedTunnelFor(host: String?, navigationStartedAtNanos: Long): Boolean {
         if (host.isNullOrBlank()) return false
         val normalized = host.trim().removePrefix("[").removeSuffix("]").lowercase().trimEnd('.')
-        val recent = (lastTunnelAtNanos[normalized] ?: Long.MIN_VALUE) >= navigationStartedAtNanos
-        val active = (activeTunnelCounts[normalized]?.get() ?: 0) > 0
-        return recent || active
+        return isTunnelProofValid(
+            navigationStartedAtNanos,
+            lastTunnelAtNanos[normalized],
+            activeTunnelCounts[normalized]?.get() ?: 0
+        )
     }
 
     suspend fun install() {
@@ -224,8 +229,8 @@ class PinnedWebViewProxy : Closeable {
                             clientToServer.cancel(true)
                         }
                     } finally {
-                        activeTunnelCounts[normalizedHost]?.let { count ->
-                            if (count.decrementAndGet() <= 0) activeTunnelCounts.remove(normalizedHost, count)
+                        activeTunnelCounts.computeIfPresent(normalizedHost) { _, count ->
+                            if (count.decrementAndGet() <= 0) null else count
                         }
                     }
                 }
