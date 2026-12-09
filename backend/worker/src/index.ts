@@ -623,10 +623,11 @@ async function startTikTokOAuth(request: Request, env: Env, userId: string): Pro
   const now = Math.floor(Date.now() / 1000);
   await env.DB.prepare("DELETE FROM tiktok_oauth_states WHERE expires_at <= ?").bind(now).run();
   await env.DB.prepare("DELETE FROM tiktok_oauth_claims WHERE expires_at <= ?").bind(now).run();
+  const encryptedVerifier = await encryptTiktokClaim(env, userId, state, { code_verifier: verifier });
   try {
     await env.DB.prepare(
-      "INSERT INTO tiktok_oauth_states (state, user_id, code_verifier, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
-    ).bind(state, userId, verifier, new Date().toISOString(), now + 600).run();
+      "INSERT INTO tiktok_oauth_states (state, user_id, verifier_iv, verifier_ciphertext, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+    ).bind(state, userId, encryptedVerifier.iv, encryptedVerifier.ciphertext, new Date().toISOString(), now + 600).run();
   } catch {
     return json({ success: false, error: "Could not start TikTok authorization. Try again." }, 409);
   }
@@ -663,8 +664,8 @@ async function completeTikTokOAuthCallback(request: Request, env: Env): Promise<
   const providerError = url.searchParams.get("error");
   if (!/^[A-Za-z0-9_-]{32,128}$/.test(state)) return tiktokAppRedirect({ error: "invalid_state" });
   const row = await env.DB.prepare(
-    "SELECT user_id, code_verifier, expires_at FROM tiktok_oauth_states WHERE state = ?",
-  ).bind(state).first<{ user_id: string; code_verifier: string; expires_at: number }>();
+    "SELECT user_id, verifier_iv, verifier_ciphertext, expires_at FROM tiktok_oauth_states WHERE state = ?",
+  ).bind(state).first<{ user_id: string; verifier_iv: string; verifier_ciphertext: string; expires_at: number }>();
   if (!row || row.expires_at <= Math.floor(Date.now() / 1000)) {
     if (row) await env.DB.prepare("DELETE FROM tiktok_oauth_states WHERE state = ?").bind(state).run();
     return tiktokAppRedirect({ error: "expired", state });
@@ -674,13 +675,19 @@ async function completeTikTokOAuthCallback(request: Request, env: Env): Promise<
     return tiktokAppRedirect({ error: "denied", state });
   }
 
+  const verifierPayload = await decryptTiktokClaim(env, row.user_id, state, row.verifier_iv, row.verifier_ciphertext);
+  const codeVerifier = verifierPayload?.code_verifier;
+  if (typeof codeVerifier !== "string" || !/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier)) {
+    await env.DB.prepare("DELETE FROM tiktok_oauth_states WHERE state = ?").bind(state).run();
+    return tiktokAppRedirect({ error: "invalid_state", state });
+  }
   const form = new URLSearchParams({
     client_key: env.TIKTOK_CLIENT_KEY!,
     client_secret: env.TIKTOK_CLIENT_SECRET!,
     code,
     grant_type: "authorization_code",
     redirect_uri: env.TIKTOK_REDIRECT_URI!,
-    code_verifier: row.code_verifier,
+    code_verifier: codeVerifier,
   });
   let tokenResponse: Response;
   try {
@@ -843,11 +850,17 @@ export default {
         response = json({ success: false, error: "Authentication service is not configured securely." }, 503);
       } else if (request.method === "POST" && url.pathname === "/oauth/tiktok/start") {
         const userId = await authorizedUser(request, env);
-        response = userId
-          ? await startTikTokOAuth(request, env, userId)
-          : json({ success: false, error: "Unauthorized" }, 401);
+        response = !userId
+          ? json({ success: false, error: "Unauthorized" }, 401)
+          : await rateLimitExceeded(request, env, "tiktok-oauth")
+            ? json({ success: false, error: "Too many TikTok OAuth requests. Try again later." }, 429)
+            : await startTikTokOAuth(request, env, userId);
       } else if (request.method === "GET" && url.pathname === "/oauth/tiktok/callback") {
-        response = await completeTikTokOAuthCallback(request, env);
+        response = await rateLimitExceeded(request, env, "tiktok-callback")
+          ? new Response("Too many authorization attempts. Return to the app and try again later.", {
+              status: 429, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+            })
+          : await completeTikTokOAuthCallback(request, env);
       } else if (request.method === "POST" && url.pathname === "/oauth/tiktok/claim") {
         const userId = await authorizedUser(request, env);
         response = userId

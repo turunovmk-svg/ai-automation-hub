@@ -772,3 +772,8 @@
 - Added authenticated PKCE initiation, server-side code exchange with TikTok's client secret kept in Worker secrets, encrypted one-time token claim (AES-GCM), one-time state validation, and refresh proxy endpoints.
 - Added migration 0004 for short-lived state/claim records, updated schema readiness and Worker docs, and added config/PKCE tests. These tests have not run.
 - Deployment requires D1 migration 0004 plus TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET and the exact HTTPS TIKTOK_REDIRECT_URI registered with TikTok. This does not implement TikTok video/photo publishing yet; it only provides OAuth/token lifecycle groundwork.
+
+
+## TikTok PKCE verifier protection and rate limiting — 2026-12-09
+- The TikTok PKCE verifier is now encrypted with AES-GCM before being stored in D1, bound to the user and state via additional authenticated data. Start and callback endpoints also use the Worker IP rate limiter.
+- Migration 0004/schema and Worker queries updated together. Source-only; migration/test execution remains pending.
