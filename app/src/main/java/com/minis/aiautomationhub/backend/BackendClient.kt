@@ -210,14 +210,22 @@ class BackendClient private constructor(private val context: Context) {
                 error = "Sync blocked: replace inline HTTP credentials with {{secret:NAME}} or {{var}} before syncing"
             )
         }
-        val payload = gson.toJson(mapOf("scripts" to localScripts))
+        val repository = ScriptRepository.getInstance(context)
+        val deletions = repository.getDeletionTombstones()
+        val payload = gson.toJson(mapOf("scripts" to localScripts, "deletions" to deletions))
         val response = request("POST", "/auth/sync", body = payload)
         if (!response.success || response.body.isNullOrBlank()) return response
 
         return try {
             val data = gson.fromJson(response.body, Map::class.java)
             val remoteScripts = (data?.get("scripts") as? List<*>) ?: emptyList<Any>()
-            val repository = ScriptRepository.getInstance(context)
+            val remoteDeletions = (data?.get("deletedScripts") as? List<*>) ?: emptyList<Any>()
+            remoteDeletions.forEach { raw ->
+                val deletion = raw as? Map<*, *> ?: return@forEach
+                val id = deletion["id"] as? String ?: return@forEach
+                val version = (deletion["version"] as? Number)?.toInt() ?: 1
+                repository.applyRemoteDeletion(id, version)
+            }
             remoteScripts.forEach { raw ->
                 val scriptMap = raw as? Map<*, *> ?: return@forEach
                 val id = scriptMap["id"] as? String ?: return@forEach
@@ -232,8 +240,10 @@ class BackendClient private constructor(private val context: Context) {
                 if (existing == null) {
                     // Never create an empty placeholder from a metadata-only response.
                     if (remote.steps.isNotEmpty()) repository.saveScript(remote)
+                    repository.clearDeletionTombstone(id)
                 } else if (remote.version > existing.version && remote.steps.isNotEmpty()) {
                     repository.saveScript(remote, overwrite = true)
+                    repository.clearDeletionTombstone(id)
                 }
             }
             response
