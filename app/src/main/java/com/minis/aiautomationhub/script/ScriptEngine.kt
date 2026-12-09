@@ -19,7 +19,7 @@ const val MAX_STEPS_PER_RUN = 10_000
  * Фоновый режим (Worker) передаёт null — шаг [ScriptStep.UserConfirmation]
  * завершается явной ошибкой, а не выполняется скрытно.
  */
-typealias UserConfirmationHandler = suspend (prompt: String) -> Boolean
+typealias UserConfirmationHandler = suspend (stepId: String, prompt: String) -> Boolean
 
 /**
  * Интерфейс сохранения чекпоинта выполнения (паспорт §4.1 checkpoint/resume).
@@ -50,7 +50,9 @@ data class ExecutionResult(
     val log: List<String> = emptyList(),
     val durationMs: Long = 0,
     val error: String? = null,
-    val toolResults: List<ToolResult> = emptyList()
+    val toolResults: List<ToolResult> = emptyList(),
+    /** Exact step that paused for explicit user approval. */
+    val confirmationStepId: String? = null
 )
 
 /** Движок исполнения сценариев. */
@@ -154,7 +156,8 @@ class ScriptEngine(
                 log = logLines.toList(),
                 durationMs = System.currentTimeMillis() - startTime,
                 error = e.prompt,
-                toolResults = toolResults.toList()
+                toolResults = toolResults.toList(),
+                confirmationStepId = e.stepId
             )
         } catch (e: Exception) {
             // Unexpected host/adapter exceptions must become a recorded failure,

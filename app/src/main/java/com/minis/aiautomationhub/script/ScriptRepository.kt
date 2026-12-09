@@ -320,7 +320,9 @@ data class PendingConfirmation(
     val scriptId: String,
     val prompt: String,
     val createdAt: String,
-    val confirmed: Boolean? = null
+    val confirmed: Boolean? = null,
+    /** Null only for legacy records created before per-step confirmation tracking. */
+    val stepId: String? = null
 )
 
 /** Статус выполнения шага/сценария. */

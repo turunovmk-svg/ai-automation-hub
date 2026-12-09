@@ -353,7 +353,7 @@ sealed class ScriptStep {
                     ctx.saveCheckpoint()
                     throw ConfirmationRequiredException(ctx.resolveMasked(prompt), id)
                 }
-            val confirmed = handler(ctx.resolveMasked(prompt))
+            val confirmed = handler(id, ctx.resolveMasked(prompt))
             ctx.log(if (confirmed) "Подтверждено" else "Отменено пользователем")
             ctx.executeNested(if (confirmed) onConfirm else onCancel)
 
@@ -409,7 +409,7 @@ sealed class ScriptStep {
                 ctx.saveCheckpoint()
                 throw ConfirmationRequiredException(prompt, id)
             }
-            if (!handler(prompt)) throw CancellationException("X publication rejected by user")
+            if (!handler(id, prompt)) throw CancellationException("X publication rejected by user")
             val result = ctx.host.publishXText(resolvedText, ctx::isCancelled)
             if (!result.success) throw ScriptExecutionException(result.message)
             ctx.log("X text post published")
@@ -464,7 +464,7 @@ sealed class ScriptStep {
                     ctx.saveCheckpoint()
                     throw ConfirmationRequiredException(prompt, id)
                 }
-                if (!handler(prompt)) throw CancellationException("Android action rejected by user")
+                if (!handler(id, prompt)) throw CancellationException("Android action rejected by user")
             }
             ctx.log("Android action ${operation.wireName} · $packageName · selector=${ctx.resolveMasked(selector).take(100)}")
             val result = AutomationAccessibilityService.execute(
@@ -542,7 +542,7 @@ sealed class ScriptStep {
                 val prompt = operation.confirmationPrompt(origin, ctx.resolveMasked(selector).take(160))
                 val handler = ctx.confirmationHandler
                     ?: throw ConfirmationRequiredException(prompt, id)
-                if (!handler(prompt)) throw CancellationException("Browser action rejected by user")
+                if (!handler(id, prompt)) throw CancellationException("Browser action rejected by user")
                 origin
             } else null
             val resolvedSelector = ctx.resolve(selector)

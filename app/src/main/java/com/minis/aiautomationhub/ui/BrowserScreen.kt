@@ -352,7 +352,7 @@ fun BrowserScreen() {
             try {
                 val result = ScriptRunner(context).run(
                     script,
-                    confirmationHandler = { prompt ->
+                    confirmationHandler = { _, prompt ->
                         val deferred = CompletableDeferred<Boolean>()
                         withContext(Dispatchers.Main.immediate) {
                             confirmationPrompt = prompt

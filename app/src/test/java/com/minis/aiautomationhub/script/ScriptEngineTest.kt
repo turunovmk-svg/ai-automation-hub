@@ -498,7 +498,7 @@ class ScriptEngineTest {
                 )
             )
         )
-        val result = ScriptEngine(host, confirmationHandler = { true }).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertEquals("подтверждено", host.notifications.first().second)
     }

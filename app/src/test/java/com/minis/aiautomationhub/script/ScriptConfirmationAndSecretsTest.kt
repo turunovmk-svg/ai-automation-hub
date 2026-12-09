@@ -75,7 +75,7 @@ class ScriptConfirmationAndSecretsTest {
         )
         // Resume с чекпоинта на индексе 1 — шаг 1 не повторяется
         val checkpoint = ExecutionCheckpoint("s1", stepIndex = 1, variables = emptyMap())
-        val result = ScriptEngine(FakeHost(), confirmationHandler = { true })
+        val result = ScriptEngine(FakeHost(), confirmationHandler = { _, _ -> true })
             .execute(script, resumeFrom = checkpoint)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertFalse(result.log.contains("1")) // шаг 1 пропущен
@@ -96,7 +96,7 @@ class ScriptConfirmationAndSecretsTest {
                 )
             )
         )
-        val result = ScriptEngine(FakeHost(), confirmationHandler = { false }).execute(script)
+        val result = ScriptEngine(FakeHost(), confirmationHandler = { _, _ -> false }).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertTrue(result.log.contains("отменено"))
         assertFalse(result.log.contains("удалено"))
@@ -183,7 +183,7 @@ class ScriptConfirmationAndSecretsTest {
         assertEquals(ScriptStatus.WAITING_CONFIRMATION, waiting.status)
         assertTrue(host.publishedXPosts.isEmpty())
 
-        val approved = ScriptEngine(host, confirmationHandler = { true }).execute(script)
+        val approved = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.COMPLETED, approved.status)
         assertEquals(listOf("Hello from workflow"), host.publishedXPosts)
     }
@@ -199,9 +199,57 @@ class ScriptConfirmationAndSecretsTest {
                 ScriptStep.XPublishText("Value: {{api}}", id = "x-post")
             )
         )
-        val result = ScriptEngine(FakeHost(), confirmationHandler = { true }).execute(script)
+        val result = ScriptEngine(FakeHost(), confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.FAILED, result.status)
         assertTrue(result.error.orEmpty().contains("secret-derived"))
+    }
+
+
+    @Test
+    fun `resuming approval does not auto approve a later confirmation`() = runTest {
+        val host = FakeHost()
+        val script = ScriptDefinition(
+            id = "two-confirmations",
+            name = "Two independent approvals",
+            steps = listOf(
+                ScriptStep.UserConfirmation(
+                    prompt = "Approve first action",
+                    onConfirm = listOf(ScriptStep.Log("first approved", id = "first-effect")),
+                    onCancel = emptyList(),
+                    id = "first-confirmation"
+                ),
+                ScriptStep.UserConfirmation(
+                    prompt = "Approve second action",
+                    onConfirm = listOf(ScriptStep.Log("second approved", id = "second-effect")),
+                    onCancel = emptyList(),
+                    id = "second-confirmation"
+                )
+            )
+        )
+
+        val paused = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, paused.status)
+        assertEquals("first-confirmation", paused.confirmationStepId)
+
+        // Simulate approving only the pending first confirmation. The second one must
+        // pause again rather than inheriting the first approval.
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            variables = emptyMap(),
+            completedStepIds = emptySet()
+        )
+        val resumed = ScriptEngine(
+            host,
+            confirmationHandler = { stepId, prompt ->
+                if (stepId == "first-confirmation") true
+                else throw ConfirmationRequiredException(prompt, stepId)
+            }
+        ).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, resumed.status)
+        assertEquals("second-confirmation", resumed.confirmationStepId)
+        assertEquals("Approve second action", resumed.error)
     }
 
     @Test

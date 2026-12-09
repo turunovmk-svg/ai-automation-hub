@@ -148,7 +148,8 @@ class ScriptRunner(private val context: Context) {
                     scriptId = script.id,
                     prompt = result.error ?: "Подтвердите действие",
                     createdAt = formatTimestamp(now),
-                    confirmed = null
+                    confirmed = null,
+                    stepId = result.confirmationStepId
                 )
             )
         }
@@ -174,10 +175,21 @@ class ScriptRunner(private val context: Context) {
         // Не удаляем подтверждение до попытки возобновления: если сценарий уже
         // выполняется, run() вернёт ALREADY_RUNNING и пользователь не должен
         // потерять своё ожидающее подтверждение.
+        // Old pending records without a step ID cannot be safely matched to a specific
+        // action. Fail closed instead of potentially approving unrelated operations.
+        val approvedStepId = pending.stepId ?: return ExecutionResult(
+            status = ScriptStatus.FAILED,
+            log = listOf("Ожидающее подтверждение не связано с конкретным шагом; отклоните его и запустите сценарий заново"),
+            durationMs = 0,
+            error = "PENDING_CONFIRMATION_STEP_UNKNOWN"
+        )
         val result = run(
             script,
             resume = hasCheckpoint(script.id),
-            confirmationHandler = { true }
+            confirmationHandler = { stepId, prompt ->
+                if (stepId == approvedStepId) true
+                else throw ConfirmationRequiredException(prompt, stepId)
+            }
         )
         if (result.error != "ALREADY_RUNNING") {
             repository.deletePendingConfirmation(pending.id)
