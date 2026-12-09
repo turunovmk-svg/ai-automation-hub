@@ -137,7 +137,8 @@ object XOAuthManager {
     }
 
     /** Refresh the X access token when it is near expiry; no raw response is exposed. */
-    fun refreshIfNeeded(context: Context): Boolean {
+    fun refreshIfNeeded(context: Context, isCancelled: () -> Boolean = { false }): Boolean {
+        if (isCancelled()) return false
         val secure = SecurePreferences.getInstance(context)
         if (!AppSecrets.has("X_ACCESS_TOKEN")) return false
         val expiresAt = secure.getString("x_token_expires_at", null)?.toLongOrNull()
@@ -159,9 +160,10 @@ object XOAuthManager {
                     "client_id" to clientId
                 ),
                 timeoutMs = 15_000
-            )
+            ),
+            isCancelled
         )
-        if (!response.success || response.statusCode !in 200..299) return false
+        if (isCancelled() || !response.success || response.statusCode !in 200..299) return false
         val payload = runCatching { JSONObject(response.body) }.getOrNull() ?: return false
         val accessToken = payload.optString("access_token").takeIf { it.isNotBlank() } ?: return false
         AppSecrets.put("X_ACCESS_TOKEN", accessToken)
@@ -177,7 +179,11 @@ object XOAuthManager {
     fun publishText(context: Context, text: String, isCancelled: () -> Boolean = { false }): String {
         val post = text.trim()
         if (!isValidXPostText(post)) return "Текст должен содержать от 1 до 280 символов."
-        if (!refreshIfNeeded(context)) return "Токен X отсутствует или истёк. Выполните вход заново."
+        if (isCancelled()) return "Публикация отменена до отправки."
+        if (!refreshIfNeeded(context, isCancelled)) {
+            return if (isCancelled()) "Публикация отменена до отправки." else "Токен X отсутствует или истёк. Выполните вход заново."
+        }
+        if (isCancelled()) return "Публикация отменена до отправки."
         val token = AppSecrets.get("X_ACCESS_TOKEN") ?: return "Сначала выполните вход через X."
         val body = JSONObject().put("text", post).toString()
         val response = HttpEngine().execute(
