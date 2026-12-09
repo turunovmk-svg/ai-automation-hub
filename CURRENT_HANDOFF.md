@@ -760,3 +760,10 @@
 ## Rejection persistence guard — 2026-12-09 13:04 UTC
 - `rejectPending` now checks synchronous deletion success before clearing the checkpoint or recording cancellation. If removal fails, it returns false and leaves resume state intact instead of falsely reporting rejection while a stale approval remains actionable.
 - Not compiled/tested.
+
+
+## Sync conflict preflight — 2026-12-09 12:58 UTC
+- Source commit: `a950ecce6eedd81eb9c79e6a0d3ff0f95e3da9f2`.
+- Added a preflight check for equal-version divergent workflow edits before applying deletion tombstones or writing live workflow rows. This prevents a normal 409 version conflict discovered later in a batch from leaving earlier deletions applied as a side effect of a failed sync request.
+- Existing conflict rechecks remain in place for concurrent changes. Full transactional guarantees under races are not claimed.
+- Not compiled or tested. GitLab CI quota remains exhausted; no deployment, phone test, merge, or release.
