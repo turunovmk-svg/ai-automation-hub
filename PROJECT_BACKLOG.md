@@ -253,3 +253,9 @@
 ## Recursive credential regex review
 - [x] Correct raw-string escaping for placeholder and sensitive-body regexes.
 - [ ] Confirm through JVM tests once CI is available.
+
+
+## URL credential validation
+- [x] Block literal sensitive URL query values at execution validation, including imported workflows.
+- [x] Add literal-vs-placeholder regression test.
+- [ ] Run tests/build.

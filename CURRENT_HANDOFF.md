@@ -237,3 +237,8 @@
 
 ## Recursive credential regex review — 2026-12-09
 - Corrected raw-string regex escaping in the recursive validator's credential checks. The source now uses single regex escapes for braces and whitespace, matching the already-tested editor policy's intended syntax. Regression tests remain unrun.
+
+
+## URL credential validation — 2026-12-09
+- Recursive execution validation now rejects literal sensitive query parameters in HTTP/Open URL steps even when a workflow came from import or sync; exact `{{secret:NAME}}` / `{{var}}` placeholders remain permitted.
+- Added a regression test contrasting a hardcoded access token with a secret placeholder. Test not run.

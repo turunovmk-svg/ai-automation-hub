@@ -178,7 +178,7 @@ object ScriptGraphValidator {
                     val normalizedUrl = step.url.replace(Regex("""\{\{[^}]+}}"""), "placeholder")
                     val parsed = runCatching { java.net.URI(normalizedUrl) }.getOrNull()
                     val syntaxCheck = UrlGuard.checkSyntax(normalizedUrl)
-                    if (step.url.isBlank() || parsed == null || !syntaxCheck.valid ||
+                    if (step.url.isBlank() || parsed == null || !syntaxCheck.valid || hasLiteralCredentialInUrl(step.url) ||
                         (parsed.scheme?.lowercase() != "http" && parsed.scheme?.lowercase() != "https") ||
                         parsed.host.isNullOrBlank() || parsed.userInfo != null
                     ) {
@@ -199,7 +199,7 @@ object ScriptGraphValidator {
                     val normalizedUrl = step.url.replace(Regex("""\{\{[^}]+}}"""), "placeholder")
                     val parsed = runCatching { java.net.URI(normalizedUrl) }.getOrNull()
                     val syntaxCheck = UrlGuard.checkSyntax(normalizedUrl)
-                    if (parsed == null || !syntaxCheck.valid ||
+                    if (parsed == null || !syntaxCheck.valid || hasLiteralCredentialInUrl(step.url) ||
                         (parsed.scheme?.lowercase() != "http" && parsed.scheme?.lowercase() != "https") ||
                         parsed.host.isNullOrBlank() || parsed.userInfo != null
                     ) {
@@ -270,6 +270,26 @@ object ScriptGraphValidator {
     private val SENSITIVE_BODY_CREDENTIAL = Regex(
         """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\s*[:=]\s*["']?(Bearer\s+\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|[^"'\s,}&]+)"""
     )
+
+
+    private fun hasLiteralCredentialInUrl(url: String): Boolean {
+        val query = url.substringAfter('?', "").substringBefore('#')
+        if (query.isBlank()) return false
+        val sensitiveNames = setOf(
+            "key", "api_key", "apikey", "x-api-key", "token", "access_token",
+            "refresh_token", "auth", "authorization", "password", "secret",
+            "client_secret", "session", "cookie"
+        )
+        return query.split('&').any { part ->
+            if (part.isBlank()) return@any false
+            val pieces = part.split('=', limit = 2)
+            val name = runCatching {
+                java.net.URLDecoder.decode(pieces[0], Charsets.UTF_8.name())
+            }.getOrDefault(pieces[0]).lowercase()
+            val value = pieces.getOrElse(1) { "" }.trim()
+            name in sensitiveNames && value.isNotBlank() && !CREDENTIAL_PLACEHOLDER.matches(value)
+        }
+    }
 
     private fun isSensitiveCredentialField(name: String): Boolean {
         val key = name.trim().lowercase()

@@ -279,4 +279,18 @@ class ScriptGraphValidatorTest {
         assertTrue(errors.none { it.stepId == "safe-http" })
     }
 
+    @Test
+    fun `rejects literal credential URL query values but allows secret placeholders`() {
+        val literal = ScriptDefinition(
+            id = "s1", name = "literal URL token",
+            steps = listOf(ScriptStep.HttpRequest("GET", "https://example.com/api?access_token=hardcoded", id = "literal"))
+        )
+        val placeholder = ScriptDefinition(
+            id = "s2", name = "placeholder URL token",
+            steps = listOf(ScriptStep.HttpRequest("GET", "https://example.com/api?access_token={{secret:API_TOKEN}}", id = "placeholder"))
+        )
+        assertTrue(ScriptGraphValidator.validate(literal).any { it.stepId == "literal" && it.severity == Severity.ERROR })
+        assertTrue(ScriptGraphValidator.validate(placeholder).none { it.stepId == "placeholder" && it.severity == Severity.ERROR })
+    }
+
 }
