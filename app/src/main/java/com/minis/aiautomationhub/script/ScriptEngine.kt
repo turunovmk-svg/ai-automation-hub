@@ -232,13 +232,14 @@ class ScriptEngine(
     }
 
     private fun trackSecretDerivation(name: String, raw: ScriptValue) {
-        val text = when (raw) {
-            is ScriptValue.Str -> raw.value
-            else -> return
-        }
-        val tainted = SECRET_PATTERN.containsMatchIn(text) ||
-            VARIABLE_PATTERN.findAll(text).any { it.groupValues[1] in secretDerivedVars }
-        if (tainted) secretDerivedVars.add(name)
+        val text = (raw as? ScriptValue.Str)?.value
+        val tainted = text != null && (
+            SECRET_PATTERN.containsMatchIn(text) ||
+                VARIABLE_PATTERN.findAll(text).any { it.groupValues[1] in secretDerivedVars }
+            )
+        // Reassignment must replace the previous taint state, not only add taint.
+        // Otherwise a public value remains masked forever after a secret was overwritten.
+        if (tainted) secretDerivedVars.add(name) else secretDerivedVars.remove(name)
     }
 
     private fun displayValue(value: ScriptValue): String = when (value) {

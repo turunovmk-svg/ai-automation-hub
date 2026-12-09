@@ -229,6 +229,34 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `overwriting secret-derived variable clears its taint`() = runTest {
+        host.nextHttpResult = HttpResult(
+            success = true,
+            statusCode = 200,
+            body = """{"access_token":"server-issued-secret"}"""
+        )
+        val script = ScriptDefinition(
+            id = "secret-taint-reset",
+            name = "Secret taint reset",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api",
+                    extract = mapOf("access_token" to "token"),
+                    id = "http-secret"
+                ),
+                ScriptStep.SetVariable("token", ScriptValue.Str("public-value"), id = "overwrite"),
+                ScriptStep.Log("token={{token}}", id = "log-public-value")
+            )
+        )
+
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertTrue(result.log.any { it == "token=public-value" })
+        assertFalse(result.log.any { it.contains("server-issued-secret") })
+    }
+
+    @Test
     fun `browser page text is masked in subsequent logs`() = runTest {
         host.browserResult = BrowserActionResult(true, "profile-email@example.com session-token-123")
         val script = ScriptDefinition(
