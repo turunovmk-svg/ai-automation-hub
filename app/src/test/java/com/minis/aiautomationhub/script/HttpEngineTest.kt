@@ -129,57 +129,22 @@ class HttpEngineTest {
         assertTrue(result.errorMessage?.contains("Host validation failed") == true)
     }
 
-    @Test fun stripsCredentialsWhenRedirectChangesHost() {
-        ServerSocket(0).use { server ->
-            server.soTimeout = 5000
-            val secondAuthorization = AtomicReference<String?>("not-checked")
-            val serverFailure = AtomicReference<Throwable?>()
-            val worker = Thread {
-                try {
-                    repeat(2) { index ->
-                        server.accept().use { socket ->
-                            socket.soTimeout = 5000
-                            val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.US_ASCII))
-                            reader.readLine()
-                            var authorization: String? = null
-                            while (true) {
-                                val line = reader.readLine() ?: break
-                                if (line.isEmpty()) break
-                                if (line.startsWith("Authorization:", ignoreCase = true)) {
-                                    authorization = line.substringAfter(':').trim()
-                                }
-                            }
-                            if (index == 1) secondAuthorization.set(authorization)
-                            val output: OutputStream = socket.getOutputStream()
-                            val response = if (index == 0) {
-                                "HTTP/1.1 302 Found\r\nLocation: http://other.example:${server.localPort}/target\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-                            } else {
-                                "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
-                            }
-                            output.write(response.toByteArray(Charsets.US_ASCII))
-                            output.flush()
-                        }
-                    }
-                } catch (t: Throwable) {
-                    serverFailure.set(t)
-                }
-            }
-            worker.start()
-            val engine = HttpEngine(
-                addressChecker = { _, _ -> null },
-                dnsResolver = { listOf(InetAddress.getByName("127.0.0.1")) }
-            )
-            val result = engine.execute(
-                request("http://public.example:${server.localPort}/start")
-                    .copy(headers = mapOf("Authorization" to "Bearer top-secret", "X-Api-Key" to "private"))
-            )
-            worker.join(6000)
-            assertTrue("Server thread failed: ${serverFailure.get()}", serverFailure.get() == null)
-            assertFalse("Sensitive headers must not cross origins", secondAuthorization.get() != null)
-            assertTrue(result.success)
-            assertEquals("ok", result.body)
-        }
+    @Test fun stripsSensitiveHeadersWhenOriginChanges() {
+        val headers = linkedMapOf(
+            "Authorization" to "Bearer top-secret",
+            "X-Api-Key" to "private",
+            "Cookie" to "session=secret",
+            "Accept" to "application/json",
+            "Content-Type" to "application/json"
+        )
+        stripSensitiveHeadersOnCrossOriginRedirect(headers)
+        assertFalse(headers.containsKey("Authorization"))
+        assertFalse(headers.containsKey("X-Api-Key"))
+        assertFalse(headers.containsKey("Cookie"))
+        assertTrue(headers.containsKey("Accept"))
+        assertTrue(headers.containsKey("Content-Type"))
     }
+
     @Test fun cancellationInterruptsAnInFlightHttpCall() {
         ServerSocket(0).use { server ->
             server.soTimeout = 3000

@@ -49,6 +49,16 @@ internal fun shouldBlockCrossOriginBodyRedirect(
     return !redirectDropsBody
 }
 
+internal fun stripSensitiveHeadersOnCrossOriginRedirect(headers: MutableMap<String, String>) {
+    headers.keys.filter { key ->
+        val name = key.lowercase()
+        name == "host" || name == "cookie" || name == "proxy-authorization" ||
+            name == "authorization" || name.contains("token") ||
+            name.contains("secret") || name.contains("api-key") ||
+            name.contains("api_key") || name.contains("auth")
+    }.toList().forEach(headers::remove)
+}
+
 class HttpEngine(
     private val addressChecker: (host: String, addresses: List<InetAddress>) -> String? =
         { host, addresses -> UrlGuard.checkResolvedAddresses(host, addresses) },
@@ -221,13 +231,7 @@ class HttpEngine(
             // Never forward credentials to a different origin/host. The target
             // is revalidated at the top of the next iteration before any request.
             if (originChanged) {
-                currentHeaders.keys.filter { key ->
-                    val name = key.lowercase()
-                    name == "host" || name == "cookie" || name == "proxy-authorization" ||
-                        name == "authorization" || name.contains("token") ||
-                        name.contains("secret") || name.contains("api-key") ||
-                        name.contains("api_key") || name.contains("auth")
-                }.toList().forEach(currentHeaders::remove)
+                stripSensitiveHeadersOnCrossOriginRedirect(currentHeaders)
             }
 
             // Browser-compatible redirect semantics: 303 always switches to GET
