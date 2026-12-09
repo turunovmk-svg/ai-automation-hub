@@ -232,6 +232,16 @@ export function containsInlineWorkflowCredential(value: unknown, depth = 0): boo
   if (Array.isArray(value)) return value.some((item) => containsInlineWorkflowCredential(item, depth + 1));
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
+  if (record.type === "open-url" && typeof record.url === "string") {
+    const rawUrl = record.url;
+    const isCleartext = (() => {
+      try { return new URL(rawUrl).protocol === "http:"; } catch { return false; }
+    })();
+    if (isCleartext && (
+      hasLiteralSensitiveUrlQuery(rawUrl) ||
+      /\{\{\s*secret:[A-Za-z0-9_.-]+}}/i.test(rawUrl)
+    )) return true;
+  }
   if (record.type === "http-request") {
     const rawUrl = typeof record.url === "string" ? record.url : "";
     const isCleartext = (() => {

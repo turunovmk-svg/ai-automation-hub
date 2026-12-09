@@ -92,6 +92,14 @@ test("rejects secret-bearing cleartext HTTP workflows before backend persistence
     url: "http://api.example.com/status",
     headers: { Accept: "application/json" },
   })]), false);
+  assert.equal(containsInlineWorkflowCredential([{
+    type: "open-url",
+    url: "http://example.com/?token={{secret:API_TOKEN}}",
+  }]), true);
+  assert.equal(containsInlineWorkflowCredential([{
+    type: "open-url",
+    url: "http://example.com/status",
+  }]), false);
 });
 
 test("rejects literal sensitive query values but accepts secret references", () => {
