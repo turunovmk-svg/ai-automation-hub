@@ -756,3 +756,8 @@
 ## Telegram template correctness — 2026-12-09
 - Fixed the built-in Telegram template: it previously wrapped the configured message as if it were a variable name and hand-built an unescaped form body. It now stores the user text in a workflow variable and passes it through HttpRequest query fields so the HTTP engine encodes it.
 - Added a JVM regression test for non-ASCII text and reserved query characters. Not run.
+
+
+## X OAuth pure-policy regression tests — 2026-12-09
+- Extracted PKCE S256 challenge, constant-time state comparison and Client ID/post bounds into pure helpers. Added an RFC 7636 known-vector test and boundary tests for state and post text.
+- Tests are source-only and unrun.

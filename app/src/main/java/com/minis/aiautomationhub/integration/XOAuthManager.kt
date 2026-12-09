@@ -22,6 +22,25 @@ import org.json.JSONObject
  * No client secret is embedded in the APK. Tokens are stored in the device's
  * Keystore-backed secret store and pending state/verifier values in encrypted prefs.
  */
+internal fun xPkceChallenge(verifier: String): String =
+    Base64.getUrlEncoder().withoutPadding().encodeToString(
+        MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(StandardCharsets.US_ASCII))
+    )
+
+internal fun xStateMatches(expected: String, returned: String): Boolean =
+    expected.isNotBlank() && returned.isNotBlank() && MessageDigest.isEqual(
+        expected.toByteArray(StandardCharsets.UTF_8),
+        returned.toByteArray(StandardCharsets.UTF_8)
+    )
+
+internal fun isValidXClientId(value: String): Boolean =
+    value.trim().matches(Regex("^[A-Za-z0-9_-]{8,200}$"))
+
+internal fun isValidXPostText(value: String): Boolean {
+    val text = value.trim()
+    return text.isNotEmpty() && text.codePointCount(0, text.length) <= 280
+}
+
 object XOAuthManager {
     const val REDIRECT_URI = "aiautomationhub://oauth/x"
     private const val AUTH_URL = "https://twitter.com/i/oauth2/authorize"
@@ -30,15 +49,13 @@ object XOAuthManager {
 
     fun beginAuthorization(context: Context, clientId: String): String {
         val normalizedClientId = clientId.trim()
-        require(normalizedClientId.matches(Regex("^[A-Za-z0-9_-]{8,200}$"))) {
+        require(isValidXClientId(normalizedClientId)) {
             "Введите корректный X OAuth 2.0 Client ID"
         }
         val secure = SecurePreferences.getInstance(context)
         val verifier = randomUrlSafe(48)
         val state = randomUrlSafe(32)
-        val challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(
-            MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(StandardCharsets.US_ASCII))
-        )
+        val challenge = xPkceChallenge(verifier)
         check(secure.putStringSync("x_oauth_client_id", normalizedClientId))
         check(secure.putStringSync("x_oauth_state", state))
         check(secure.putStringSync("x_oauth_verifier", verifier))
@@ -66,12 +83,7 @@ object XOAuthManager {
         val secure = SecurePreferences.getInstance(context)
         val expectedState = secure.getString("x_oauth_state", null).orEmpty()
         val returnedState = callback.getQueryParameter("state").orEmpty()
-        if (expectedState.isBlank() || returnedState.isBlank() ||
-            !MessageDigest.isEqual(
-                expectedState.toByteArray(StandardCharsets.UTF_8),
-                returnedState.toByteArray(StandardCharsets.UTF_8)
-            )
-        ) {
+        if (!xStateMatches(expectedState, returnedState)) {
             return "Проверка state не пройдена. Запустите вход X заново."
         }
 
@@ -159,8 +171,7 @@ object XOAuthManager {
     /** Publish a single text post only after an explicit user confirmation in the UI. */
     fun publishText(context: Context, text: String): String {
         val post = text.trim()
-        val codePoints = post.codePointCount(0, post.length)
-        if (post.isEmpty() || codePoints > 280) return "Текст должен содержать от 1 до 280 символов."
+        if (!isValidXPostText(post)) return "Текст должен содержать от 1 до 280 символов."
         if (!refreshIfNeeded(context)) return "Токен X отсутствует или истёк. Выполните вход заново."
         val token = AppSecrets.get("X_ACCESS_TOKEN") ?: return "Сначала выполните вход через X."
         val body = JSONObject().put("text", post).toString()
