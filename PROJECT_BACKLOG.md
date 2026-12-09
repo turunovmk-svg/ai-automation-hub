@@ -960,3 +960,7 @@
 ## Accessibility resource-ID discovery — 2026-12-09
 - Enabled Android's `flagReportViewIds` in the AccessibilityService configuration. Without this flag, ID-based click/read/text-entry actions may receive no view IDs from target apps.
 - Must be verified against representative apps on a device after the final build is approved.
+
+
+## Accessibility event minimization — 2026-12-09
+- Reduced the service's subscribed event types to window-state changes only. The service does not interpret accessibility events as commands and polls the active tree only for explicit user-configured actions, reducing unnecessary screen-content event delivery.
