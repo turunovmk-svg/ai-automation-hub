@@ -147,6 +147,9 @@ fun RoutesScreen(
             else -> return
         }
         persist(current.copy(steps = current.steps + newStep, version = current.version + 1))
+        // Open the actual property editor immediately; otherwise new blocks keep
+        // placeholder values (for example https://example.com or a fixed delay).
+        stepToEdit = newStep
     }
 
     fun deleteStep(stepId: String) {

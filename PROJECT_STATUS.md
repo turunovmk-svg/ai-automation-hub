@@ -118,3 +118,5 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Fixed a concrete Android/backend contract mismatch: `BackendClient.saveScript()` now sends the `{script: ...}` envelope required by the Worker endpoint. Removed wildcard `Access-Control-Allow-Origin: *`; this native app API does not need browser CORS. These source changes are not yet compiled or exercised against a deployed Worker.
 
 - Added D1-backed rate limiting for account login and registration (10 requests per hashed source IP per 15-minute bucket) and schema migration. The raw IP is not persisted. Edge-level rate limiting is still recommended; this has not been deployed or tested against Cloudflare D1.
+
+- Fixed a real workflow-editor usability defect: newly added blocks now immediately open `StepEditDialog`, so users can configure their URL, method, variables, notification text, conditions, and browser action instead of silently keeping placeholder defaults. This is source-only until final build/tests.
