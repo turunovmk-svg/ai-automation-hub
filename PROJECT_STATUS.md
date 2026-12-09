@@ -90,3 +90,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Integrations screen now lists X/Twitter, TikTok, and Mastodon credential slots without falsely marking them connected. These are not full OAuth/social publishing integrations yet; current supported path is secret storage plus the configurable HTTP workflow step, subject to each provider's API permissions. AI key status follows the configured secret name rather than hardcoding AI_API_KEY.
 
 - Script execution now clamps imported delay, loop count, collection input, retry count and retry delay. HTTP retries are limited to five and occur only for network failures, HTTP 429, and 5xx; ordinary 4xx responses are not retried. Added regression tests for retry bounds and client-error behavior.
+
+
+## CI quota status (2026-12-09)
+- Pipeline #383 / ID `3173759250`, SHA `9ffa1ef38c1289bf8cd3e834e0e744a40e6904a1`: both `verify_and_build_debug` and `release_build` failed before runner start with `ci_quota_exceeded`; duration is null, so no compilation/tests ran. Do not trigger more pipelines until quota is available or a different free runner is deliberately selected.
+- Future intermediate commits must include `[skip ci]`; the intended final test + debug APK verification should be a single run, when an eligible runner is available.
+- Latest code includes unverified changes to HTTP DNS pinning/redirect handling, backend sync, Browser Manager UI foundation, integration checks, workflow retry limits, and new JVM regression tests. Do not claim these compile or pass tests yet.

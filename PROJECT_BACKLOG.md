@@ -7,9 +7,9 @@
 
 | # | Задача | Статус | Что требуется |
 |---|---|---|---|
-| P0-1 | **Browser Manager** | MISSING | Реализовать управляемый Android WebView; ручной вход пользователя; работа ИИ в авторизованной сессии; разделение чтения/записи; подтверждение перед изменяющими действиями; изоляция/очистка сессий; защита от prompt injection; URL-ограничения; UI запуска/паузы/отмены/результатов; интеграция с ToolResult, UrlGuard, AppSecrets и подтверждениями; JVM-тесты. |
-| P0-2 | **Регрессии движка и тесты** | VERIFIED PASS on #360 | Pipeline #360 job `run_unit_tests` passed for SHA `9772cfc3b36780c5211b56e313cdc0638eabee5f`. Add new regression tests alongside subsequent engine/security changes. |
-| P0-3 | **Бесплатная удалённая сборка APK** | PARTIAL | GitLab CI test task and debug APK build passed on #360; retrieve/verify artifact availability. Release packaging was canceled before completion. CI optimization pipelines #362–#364 failed immediately with zero jobs due to YAML parsing the unquoted shell pipe on the sdkmanager license line as a block scalar. The shell commands are being made YAML-safe; validate the configuration before the next full pipeline. |
+| P0-1 | **Browser Manager** | PARTIAL / NOT VERIFIED | Реализовать управляемый Android WebView; ручной вход пользователя; работа ИИ в авторизованной сессии; разделение чтения/записи; подтверждение перед изменяющими действиями; изоляция/очистка сессий; защита от prompt injection; URL-ограничения; UI запуска/паузы/отмены/результатов; интеграция с ToolResult, UrlGuard, AppSecrets и подтверждениями; JVM-тесты. |
+| P0-2 | **Регрессии движка и тесты** | NEW TESTS ADDED / NOT VERIFIED | Pipeline #360 job `run_unit_tests` passed for SHA `9772cfc3b36780c5211b56e313cdc0638eabee5f`. Add new regression tests alongside subsequent engine/security changes. |
+| P0-3 | **Бесплатная удалённая сборка APK** | QUOTA EXHAUSTED / BLOCKED | GitLab CI test task and debug APK build passed on #360; retrieve/verify artifact availability. Release packaging was canceled before completion. Pipelines #362–#364 failed at YAML creation. Pipeline #383 (ID `3173759250`, SHA `9ffa1ef38c1289bf8cd3e834e0e744a40e6904a1`) then failed both jobs before runner start with `ci_quota_exceeded`; no build/test ran. Do not launch more pipelines until quota is available or an alternative free runner is arranged. |
 
 ## P1 — стабильность и аудит
 
@@ -29,7 +29,7 @@
 | P2-3 | Browser Manager → AppSecrets | MISSING | Безопасная работа с пользовательскими секретами; не логировать их значения. |
 | P2-4 | Browser Manager → подтверждения | MISSING | Требовать явное подтверждение перед отправкой форм, публикацией, удалением и другими значимыми побочными эффектами. |
 | P2-5 | MiniCrawl | OPTIONAL | Рассматривать только как дополнение, не замену авторизованному браузеру. |
-| P2-6 | HTTP DNS rebinding hardening | OPEN / SECURITY | Сейчас DNS проверяется перед `URL.openConnection()`, который может разрешить хост повторно. Привязать соединение к проверенному адресу или реализовать эквивалентную защиту с сохранением TLS hostname verification; добавить тесты. |
+| P2-6 | HTTP DNS rebinding hardening | IMPLEMENTED IN CODE / TESTS PENDING | HTTP uses OkHttp DNS pinning to the validated address list and manual redirect revalidation. JVM regression tests were added but cannot yet be run because GitLab CI quota is exhausted. |
 
 ## P3 — полировка
 

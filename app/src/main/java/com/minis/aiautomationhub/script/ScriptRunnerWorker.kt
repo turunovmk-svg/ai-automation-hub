@@ -10,7 +10,9 @@ import androidx.work.workDataOf
  *
  * Гарантии:
  * - запись результата в историю через [ScriptRunner]
- * - повторная попытка при сетевой ошибке (до 3 раз)
+ * - отсутствие скрытого повтора всего сценария после сетевой ошибки:
+ *   повтор HTTP контролируется настройкой maxRetries конкретного шага, иначе
+ *   автоматический retry может повторить уже выполненный внешний эффект
  * - защита от дублирующего выполнения (isRunning в ScriptRunner)
  * - отмена через [ScriptRunner.cancel] при остановке воркера
  * - подтверждения пользователя в фоне: шаг user-confirmation завершается
@@ -51,17 +53,10 @@ class ScriptRunnerWorker(
                 workDataOf(KEY_DURATION to result.durationMs, KEY_STATUS to "cancelled")
             )
             ScriptStatus.FAILED -> {
-                val isNetworkError = result.error?.let { error ->
-                    error.contains("HTTP", ignoreCase = true) ||
-                        error.contains("DNS", ignoreCase = true) ||
-                        error.contains("Unable to resolve host", ignoreCase = true) ||
-                        error.contains("timeout", ignoreCase = true)
-                } ?: false
-                if (isNetworkError && runAttemptCount < MAX_RETRIES) {
-                    Result.retry()
-                } else {
-                    Result.failure(workDataOf(KEY_ERROR to result.error))
-                }
+                // Do not retry the entire workflow automatically. A remote server may
+                // have committed a side effect even if the response was lost. The
+                // HTTP step has its own explicit, bounded retry policy.
+                Result.failure(workDataOf(KEY_ERROR to result.error))
             }
             else -> Result.failure(workDataOf(KEY_ERROR to "Неожиданный статус: ${result.status}"))
         }

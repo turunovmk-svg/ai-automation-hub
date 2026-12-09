@@ -145,11 +145,11 @@
 
 | Компонент | Путь | Статус | Детали |
 |-----------|------|--------|--------|
-| BrowserScreen | `ui/BrowserScreen.kt` | STUB | **Только во втором checkout**, не в рабочей ветке |
-| Browser Manager | — | MISSING | **Не реализован в рабочей ветке** |
+| BrowserScreen | `ui/BrowserScreen.kt` | PARTIAL | Added to working branch: WebView, manual login/navigation, read-only text extraction and user-confirmed CSS selector actions; not yet wired to ScriptStep or AI execution. |
+| Browser Manager | `ui/BrowserScreen.kt` | PARTIAL | UI foundation exists; workflow executor, session isolation and prompt-injection controls remain open. |
 | MiniCrawl | — | STUB | Упоминается в отчётах Phase 1.1, не реализован |
 
-**Риски безопасности:** Браузерный модуль отсутствует в рабочей ветке. Требуется полная реализация с изоляцией профилей, защитой от prompt injection, URL-ограничениями.
+**Риски безопасности:** UI foundation is present but browser actions are not integrated with the workflow engine. Session isolation, prompt-injection defense, and end-to-end action authorization remain incomplete.
 
 ---
 
@@ -232,8 +232,8 @@
 
 **ОБЩИЙ СТАТУС: PARTIAL**
 
-Приложение компилируется и APK собирается, но:
-- Browser Manager не реализован (требуется для Phase 1.3)
+Приложение ранее компилировалось, но текущий код после изменений не проверен из-за исчерпанной GitLab CI квоты. Продукт не готов:
+- Browser Manager реализован только как UI foundation, без ScriptStep executor
 - 2 преду-existing ошибки в тестах
 - Второй checkout требует аудита и возможного слияния
 - Диск требует очистки (17+ ГБ)

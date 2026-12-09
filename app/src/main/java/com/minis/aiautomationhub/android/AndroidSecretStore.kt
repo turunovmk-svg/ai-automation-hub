@@ -42,6 +42,7 @@ class AndroidSecretStore(context: Context) : SecretStore {
     /** Имена секретов с нерасшифровываемым значением. */
     override fun corruptedNames(): Set<String> = synchronized(corrupted) { corrupted.toSet() }
 
+    @Synchronized
     private fun masterKey(): SecretKey {
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let {

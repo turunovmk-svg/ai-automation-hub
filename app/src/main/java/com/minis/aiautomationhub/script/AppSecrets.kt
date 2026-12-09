@@ -10,7 +10,7 @@ package com.minis.aiautomationhub.script
  * Значения не логируются: в лог попадают только имена.
  */
 object AppSecrets {
-    private var delegate: SecretStore = InMemorySecretStore()
+    @Volatile private var delegate: SecretStore = InMemorySecretStore()
 
     /** Инициализировать постоянным хранилищем (вызывать один раз из MainActivity). */
     fun init(store: SecretStore) {
