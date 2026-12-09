@@ -235,7 +235,12 @@ async function login(request: Request, env: Env): Promise<Response> {
   const user = await env.DB.prepare(
     "SELECT id, username, password_salt, password_hash FROM users WHERE username = ? COLLATE NOCASE",
   ).bind(username).first<UserRow>();
-  if (!user) return json({ success: false, error: "Invalid username or password." }, 401);
+  if (!user) {
+    // Keep the missing-user path close to the existing-user path in cost so the
+    // login endpoint does not trivially reveal whether a username is registered.
+    await passwordHash(password, new Uint8Array(16));
+    return json({ success: false, error: "Invalid username or password." }, 401);
+  }
   const expected = decodeBase64url(user.password_hash);
   const actual = await passwordHash(password, decodeBase64url(user.password_salt));
   if (!constantTimeEqual(expected, actual)) return json({ success: false, error: "Invalid username or password." }, 401);
