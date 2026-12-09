@@ -798,3 +798,8 @@
 ## TikTok upload URL/chunk policy tests — 2026-12-09
 - Extracted pure validation for TikTok upload URLs and chunk planning; added tests rejecting non-HTTPS, lookalike domains, credentials, nonstandard ports and loopback targets, plus chunk bounds.
 - Tests are unrun; actual TikTok upload contract still needs configured-app integration validation.
+
+
+## TikTok callback endpoint validation — 2026-12-09
+- Worker configuration now requires the exact HTTPS callback path with no custom port/query/fragment, and the callback request's origin/path must match the configured redirect URI. The Android client also rejects unexpected auth URL ports/fragments.
+- Source-only; verify with configured Worker and provider redirect registration.

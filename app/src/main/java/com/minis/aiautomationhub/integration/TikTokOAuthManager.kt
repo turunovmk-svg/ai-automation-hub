@@ -41,7 +41,7 @@ object TikTokOAuthManager {
         }.getOrNull()
         val uri = authUrl?.let { runCatching { Uri.parse(it) }.getOrNull() }
         if (uri == null || uri.scheme != "https" || uri.host != "www.tiktok.com" ||
-            uri.path != "/v2/auth/authorize/" || uri.userInfo != null) {
+            uri.path != "/v2/auth/authorize/" || uri.userInfo != null || (uri.port != -1 && uri.port != 443) || uri.fragment != null) {
             clearPending(secure)
             throw IllegalStateException("Backend вернул недопустимый URL авторизации TikTok.")
         }

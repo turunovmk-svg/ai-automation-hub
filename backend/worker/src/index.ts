@@ -558,7 +558,7 @@ export function tiktokOAuthConfigurationIsValid(env: Env): boolean {
   try {
     const uri = new URL(env.TIKTOK_REDIRECT_URI);
     return uri.protocol === "https:" && !!uri.hostname && !uri.username && !uri.password &&
-      !uri.search && !uri.hash && uri.pathname.length > 1;
+      !uri.search && !uri.hash && !uri.port && uri.pathname === "/oauth/tiktok/callback";
   } catch { return false; }
 }
 
@@ -659,6 +659,12 @@ async function completeTikTokOAuthCallback(request: Request, env: Env): Promise<
     });
   }
   const url = new URL(request.url);
+  const configuredRedirect = new URL(env.TIKTOK_REDIRECT_URI!);
+  if (url.origin !== configuredRedirect.origin || url.pathname !== configuredRedirect.pathname) {
+    return new Response("Invalid TikTok callback endpoint.", {
+      status: 400, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+    });
+  }
   const state = url.searchParams.get("state") || "";
   const code = url.searchParams.get("code") || "";
   const providerError = url.searchParams.get("error");
