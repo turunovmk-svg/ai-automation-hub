@@ -3,6 +3,17 @@
 **Дата:** 2026-12-09  
 **Ветка:** `work/recover-local-progress`
 
+## Current source-of-truth status — 2026-12-09 12:08 UTC
+This section supersedes conflicting older status rows below; historical notes are retained for audit trail.
+
+- **Browser Manager:** authenticated WebView and PinnedWebViewProxy are implemented in source. CONNECT resolves once, rejects private/reserved/mixed answers and connects to the validated address. Browser actions are confirmation-gated by origin. Runtime proxy override/socket behavior is **not verified**. Background schedules are refused for browser workflows because the authenticated WebView is screen-bound.
+- **Workflow engine/editor:** visual step editing, nested conditions/loops, serialization, run/history and checkpoint flows exist in source. Android Accessibility actions are integrated with installed-app picker, foreground wait, resource-ID reporting, privacy defaults and confirmation. X text publishing is now a deterministic step with mandatory confirmation and secret-taint protection.
+- **Social:** X OAuth 2.0 PKCE and text publishing, plus TikTok OAuth/OpenSDK and video publishing, exist in source. Provider registrations, scopes, credentials and live account publication are not verified. TikTok video publication is currently a UI flow, not a workflow step.
+- **Sync/vault:** Worker/D1 account APIs and client-encrypted vault exist in source. Client validates full sync responses before mutation and reports persistence failures. Real deployment, migration state, two-device script sync and encrypted vault restore are not verified.
+- **Local AI:** a unified Diagnostics screen exists, but native on-device GGUF/llama.cpp/LiteRT-LM inference is **not implemented**. AI workflow generation currently uses a configured OpenAI-compatible HTTP endpoint. Do not describe this as fully local AI.
+- **Verification:** source-only changes are committed to this branch with [skip ci]. No build, JVM tests, Worker tests/typecheck, APK artifact verification, phone test, or two-device round trip has been run on current HEAD. No merge/release.
+- **External dependencies before release:** actual Cloudflare D1 ID, migrations and secrets; X/TikTok provider app configuration and approval; a chosen/compatible on-device LLM runtime if local inference remains a release requirement; then integrated build/test and authorized runtime verification.
+
 ## P0 — критические блокеры
 
 | # | Задача | Статус | Что требуется |
