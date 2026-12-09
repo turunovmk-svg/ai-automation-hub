@@ -61,6 +61,20 @@ class ScriptRunner(private val context: Context) {
         resume: Boolean = false,
         confirmationHandler: UserConfirmationHandler? = null
     ): ExecutionResult = withContext(Dispatchers.IO) {
+        // Validate at the execution boundary too: imports, schedules and background workers
+        // must not bypass the editor's validation gate.
+        val validationErrors = ScriptGraphValidator.validate(script).filter { it.severity == Severity.ERROR }
+        if (validationErrors.isNotEmpty()) {
+            val invalid = ExecutionResult(
+                status = ScriptStatus.FAILED,
+                log = listOf("Сценарий не прошёл проверку: ${validationErrors.size} критических ошибок"),
+                durationMs = 0,
+                error = "VALIDATION_FAILED"
+            )
+            recordExecution(script, invalid)
+            return@withContext invalid
+        }
+
         // Защита от дублирующего исполнения
         // Any existing entry means another invocation owns this script ID.
         // Checking only the existing flag allowed two callers to run concurrently

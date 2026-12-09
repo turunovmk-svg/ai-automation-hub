@@ -402,3 +402,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Run-time validation gate — 2026-12-09
 - Routes now refuses to start a workflow while the recursive graph validator reports any ERROR, instead of allowing an invalid imported or edited scenario to run. The existing HTTP validator message retains lowercase `http` wording expected by its regression test.
 - Source-only; no build/tests executed.
+
+
+## Execution-boundary validation — 2026-12-09
+- Added the same recursive validator at `ScriptRunner.run` entry, not just the UI button. Imported, scheduled and background workflows with critical validation errors now fail with a generic `VALIDATION_FAILED` result recorded in history rather than bypassing the editor gate.
+- Source-only; compile and regression tests are still pending.

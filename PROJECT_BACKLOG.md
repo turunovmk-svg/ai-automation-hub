@@ -225,3 +225,9 @@
 - [x] Prevent starting scenarios with validator errors.
 - [x] Keep validator wording compatible with the existing HTTP scheme test.
 - [ ] Run full JVM tests and compile.
+
+
+## Execution-boundary validation
+- [x] Validate scripts at ScriptRunner entry so background/scheduled execution cannot bypass UI validation.
+- [x] Record a sanitized FAILED result for invalid workflows.
+- [ ] Build/test all existing runner scenarios for compatibility.
