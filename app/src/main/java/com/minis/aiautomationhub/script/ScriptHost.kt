@@ -98,11 +98,8 @@ interface SecretStore {
     fun delete(name: String)
     fun names(): List<String>
 
-    /** Replace all secrets as one logical operation. Implementations should persist atomically. */
-    fun replaceAll(values: Map<String, String>) {
-        names().forEach(::delete)
-        values.forEach { (name, value) -> put(name, value) }
-    }
+    /** Replace all secrets as one logical operation using the implementation's atomic persistence primitive. */
+    fun replaceAll(values: Map<String, String>)
 
     /**
      * Имена секретов, значение которых не удалось прочитать

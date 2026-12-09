@@ -477,4 +477,5 @@ private object AppSecretsStoreAdapter : com.minis.aiautomationhub.script.SecretS
     override fun put(name: String, value: String) = AppSecrets.put(name, value)
     override fun delete(name: String) = AppSecrets.delete(name)
     override fun names(): List<String> = AppSecrets.names()
+    override fun replaceAll(values: Map<String, String>) = AppSecrets.replaceAll(values)
 }
