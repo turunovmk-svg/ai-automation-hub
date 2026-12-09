@@ -508,3 +508,8 @@
 - [x] Preserve configured per-script schedules while globally paused, then re-enqueue enabled schedules when background execution is re-enabled.
 - [x] Gate WorkManager execution and boot-trigger scheduling while background execution is disabled; show an explicit PAUSED status.
 - [ ] Run WorkManager tests and verify pause/resume after reboot; source-only.
+
+
+## Vault restore and background scheduler reconciliation — 2026-12-09
+- [x] Reconcile WorkManager jobs with restored `background_enabled` preference after vault restore; pause tagged/legacy jobs when disabled and resume saved schedules when enabled.
+- [ ] Verify this path using WorkManager tests and a two-device restore.

@@ -44,6 +44,7 @@ import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptRunner
+import com.minis.aiautomationhub.script.ScheduleManager
 import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ScriptStatus
@@ -168,6 +169,16 @@ fun AppNavigator(activity: ComponentActivity) {
         themeMode.value = modeFromPrefs(next)
     }
 
+    val onSettingsRestored: () -> Unit = {
+        themeMode.value = modeFromPrefs(settingsPrefs.getString("theme_mode", "system"))
+        val scheduleManager = ScheduleManager(context)
+        if (settingsPrefs.getBoolean("background_enabled", false)) {
+            scheduleManager.resumeEnabledSchedules()
+        } else {
+            scheduleManager.pauseAll()
+        }
+    }
+
     val confirmDecision: (ScriptDefinition, Boolean) -> Unit = { script, approved ->
         scope.launch {
             val runner = ScriptRunner(context)
@@ -190,7 +201,7 @@ fun AppNavigator(activity: ComponentActivity) {
                 onScenarioIdChange = { scenarioIdToView = it },
                 onEditingScriptChange = { currentEditingScript = it },
                 onThemeSwitch = switchTheme,
-                onSettingsRestored = { themeMode.value = modeFromPrefs(settingsPrefs.getString("theme_mode", "system")) },
+                onSettingsRestored = onSettingsRestored,
                 onConfirmDecision = confirmDecision,
                 prefs = prefs
             )
@@ -204,7 +215,7 @@ fun AppNavigator(activity: ComponentActivity) {
                 onScenarioIdChange = { scenarioIdToView = it },
                 onEditingScriptChange = { currentEditingScript = it },
                 onThemeSwitch = switchTheme,
-                onSettingsRestored = { themeMode.value = modeFromPrefs(settingsPrefs.getString("theme_mode", "system")) },
+                onSettingsRestored = onSettingsRestored,
                 prefs = prefs
             )
         }

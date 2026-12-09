@@ -458,3 +458,7 @@
 ## Background execution toggle now functional — 2026-12-09
 - The global background setting now persists synchronously, pauses tagged script work while retaining each schedule's enabled preference, and re-enqueues enabled periodic jobs when switched back on. `ScheduleStatus.PAUSED` is shown in the schedule UI.
 - `ScriptRunnerWorker` and the boot receiver fail closed while the global toggle is off. No WorkManager runtime/device verification has run.
+
+
+## Restore side-effects reconciliation — 2026-12-09
+- After vault restore, AppNavigator now refreshes the theme and reconciles scheduled jobs with the restored global background setting. Disabled state pauses jobs; enabled state re-enqueues each saved enabled schedule. Not runtime-verified.
