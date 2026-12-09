@@ -265,3 +265,9 @@
 - [x] Add authenticated ciphertext-only vault API with strict payload bounds and version conflict detection.
 - [x] Add D1 schema table and deployment documentation.
 - [ ] Add Android PBKDF2/AES-GCM codec, passphrase UI, restore validation, regression tests and final Worker/runtime verification.
+
+
+## Vault cryptography
+- [x] Add PBKDF2 + AES-256-GCM client-side vault codec.
+- [x] Add JVM tests for round-trip, wrong passphrase and validation.
+- [ ] Add explicit passphrase UI, safe bundle validation/restore, and integration tests.

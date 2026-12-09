@@ -248,3 +248,8 @@
 - Added authenticated `GET/PUT /auth/vault` endpoints and D1 table for an opaque client-encrypted vault blob. The Worker validates Base64 encoding, salt/IV/ciphertext sizes, enforces monotonic versions and detects racing writes; it never receives a passphrase or plaintext secrets.
 - Added migration `0003_encrypted_vault.sql` next; deployment remains unperformed and requires applying migrations. Android crypto/UI integration is still in progress.
 - No Worker tests/typecheck or deployment were run.
+
+
+## Vault cryptography — 2026-12-09
+- Added a client-side codec using PBKDF2-HMAC-SHA256 (310,000 iterations), random 16-byte salt, AES-256-GCM, random 12-byte IV, and authenticated ciphertext. Derived key bytes are cleared after use; passphrases are not stored or sent to the server.
+- Added JVM tests for round-trip encryption, wrong-passphrase rejection and minimum passphrase/version validation. Tests have not run.
