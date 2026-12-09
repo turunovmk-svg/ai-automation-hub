@@ -603,3 +603,11 @@
 - Improved legacy X/TikTok token refresh behavior when older installs lack expiry metadata: if a refresh token exists, refresh rather than treating the access token as immortal.
 - Added/updated regression tests for cleartext credential transport and AI endpoint policy. Tests have NOT been run on this HEAD. GitLab pipelines for commits tagged `[skip ci]` are skipped; CI quota was previously exhausted. The old green pipeline is not evidence for current source.
 - Remaining release blockers are still real: current full Android compile/JVM tests and Worker typecheck/tests unverified; Cloudflare AUTH_SECRET/D1 migrations/deployment not verified; true on-device local LLM runtime not bundled; browser IP pinning implemented in source but needs runtime/build verification and careful bypass review; OAuth and actual publishing need provider credentials/scopes and runtime confirmation; two-device encrypted vault/settings sync needs an end-to-end test; final UX and app-level regression audit remains. Do not claim product complete until these are closed.
+
+
+## Social publishing cancellation + transport follow-up — 2026-12-09 12:22 UTC
+- Observed branch HEAD before this note: `1f61a0946f4ce7d424bc3f262b9bfc5b2ebcb7c6`.
+- X publishing now passes the owning coroutine's cancellation state to `HttpEngine` and exposes an explicit cancel control. The X OAuth callback no longer contains the undefined cancellation call found during source review.
+- TikTok video publishing now propagates cancellation across creator info, video staging, API calls, chunk upload (including cancellation of the active OkHttp call), and status polling; UI exposes a cancel action and warns that a server-accepted publication may still complete. Network aborts are checked against cancellation rather than always reported as a generic failure.
+- Android cleartext-HTTP policy now also blocks literal credential patterns in URL paths, including Telegram bot-token path patterns, with regression tests. Backend sync-side validation applies the same path policy.
+- No current build, JVM test, Worker typecheck/test, runtime OAuth, or publication was executed. Source edits remain unverified until one consolidated verification pass; CI is deliberately skipped during implementation to avoid wasting the known quota. No device testing or release actions.
