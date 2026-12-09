@@ -138,7 +138,9 @@ private fun parseVaultState(response: BackendResponse): Pair<Int, EncryptedVault
         val salt = map["salt"] as? String ?: return null
         val iv = map["iv"] as? String ?: return null
         val ciphertext = map["ciphertext"] as? String ?: return null
-        version to EncryptedVaultPayload(version, salt, iv, ciphertext)
+        val aadVersionLong = (map["aadVersion"] as? Number)?.toLong() ?: 0L // old Worker responses are legacy format
+        if (aadVersionLong !in 0L..1L) return null
+        version to EncryptedVaultPayload(version, salt, iv, ciphertext, aadVersionLong.toInt())
     } catch (_: Exception) { null }
 }
 
