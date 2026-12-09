@@ -96,6 +96,7 @@ fun BrowserScreen() {
     var fillValue by remember { mutableStateOf("") }
     var actionResult by remember { mutableStateOf<String?>(null) }
     var proxyReady by remember { mutableStateOf(false) }
+    var proxyTransportVerified by remember { mutableStateOf(false) }
     var proxyVerified by remember { mutableStateOf(false) }
     var proxyStatus by remember { mutableStateOf("Подготовка защищённого соединения…") }
     val pinnedProxy = remember { PinnedWebViewProxy() }
@@ -198,6 +199,7 @@ fun BrowserScreen() {
                         pinnedProxy.hasObservedTunnelFor(pageHost) && error == null
                     ) {
                         proxyVerified = true
+                        proxyTransportVerified = true
                         proxyStatus = "CONNECT сокета подтверждён для текущего хоста · IP закреплён"
                     } else if (url.startsWith("https://", ignoreCase = true) &&
                         !pinnedProxy.hasObservedTunnelFor(pageHost)
@@ -218,12 +220,14 @@ fun BrowserScreen() {
             pinnedProxy.install()
             proxyReady = true
             proxyVerified = false
-            proxyStatus = "Прокси установлен · ожидается подтверждение CONNECT для открытого сайта"
+            proxyTransportVerified = false
+            proxyStatus = "Прокси установлен · сначала подтвердите реальный CONNECT в браузере"
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             proxyReady = false
             proxyVerified = false
+            proxyTransportVerified = false
             proxyStatus = "Защищённый браузер недоступен: прокси/закрепление IP не поддерживается. Навигация заблокирована."
         }
     }
@@ -386,7 +390,7 @@ fun BrowserScreen() {
                     label = { Text("Адрес сайта") }
                 )
                 Button(
-                    enabled = proxyReady,
+                    enabled = proxyReady && proxyTransportVerified,
                     onClick = {
                         if (!proxyReady) {
                             error = "Переход заблокирован: защищённый сетевой шлюз ещё не готов."
@@ -432,6 +436,26 @@ fun BrowserScreen() {
                         } catch (_: Exception) { "" }
                     }
                 }, enabled = proxyVerified && currentUrl.isNotBlank()) { Text("Читать страницу") }
+            }
+            if (proxyReady && !proxyTransportVerified) {
+                Button(
+                    onClick = {
+                        val probeUrl = "https://example.com/"
+                        error = "Проверяется реальный HTTPS CONNECT через закрепляющий прокси…"
+                        scope.launch {
+                            val problem = withContext(Dispatchers.IO) { validateSafeBrowserUrl(probeUrl) }
+                            if (problem == null && proxyReady) {
+                                address = probeUrl
+                                browser.loadUrl(probeUrl)
+                            } else {
+                                error = "Проверка защищённого канала не пройдена: ${problem ?: "прокси недоступен"}"
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
+                    shape = HubShape.none
+                ) { Text("ПРОВЕРИТЬ ЗАЩИЩЁННЫЙ КАНАЛ") }
             }
             Text(pageTitle, style = typography.titleMedium, color = colors.onSurface,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp))
