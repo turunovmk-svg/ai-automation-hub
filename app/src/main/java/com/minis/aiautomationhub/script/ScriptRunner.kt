@@ -202,6 +202,16 @@ class ScriptRunner(private val context: Context) {
                 error = "RESUME_CHECKPOINT_MISSING_OR_INVALID"
             )
         }
+        // Consume this one-time approval durably before resuming. Deleting it only
+        // after execution leaves a replay window if persistence fails after side effects.
+        if (!repository.deletePendingConfirmation(pending.id)) {
+            return ExecutionResult(
+                status = ScriptStatus.FAILED,
+                log = listOf("Не удалось надёжно использовать одноразовое подтверждение; действие не запускалось"),
+                durationMs = 0,
+                error = "PENDING_CONFIRMATION_CONSUME_FAILED"
+            )
+        }
         val result = run(
             script,
             resume = true,
@@ -210,8 +220,12 @@ class ScriptRunner(private val context: Context) {
                 else throw ConfirmationRequiredException(prompt, stepId)
             }
         )
-        if (result.error != "ALREADY_RUNNING") {
-            repository.deletePendingConfirmation(pending.id)
+        if (result.error == "ALREADY_RUNNING" && !repository.savePendingConfirmation(pending)) {
+            return result.copy(
+                status = ScriptStatus.FAILED,
+                error = "PENDING_CONFIRMATION_RESTORE_FAILED",
+                log = result.log + "Не удалось восстановить подтверждение: сценарий уже выполнялся, автоматическое действие не запускалось"
+            )
         }
         return result
     }
