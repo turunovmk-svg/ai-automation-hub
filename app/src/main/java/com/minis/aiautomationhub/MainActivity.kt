@@ -12,6 +12,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import android.widget.Toast
+import com.minis.aiautomationhub.integration.XOAuthManager
 import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.ui.AppNavigator
 
@@ -28,6 +34,7 @@ class MainActivity : ComponentActivity() {
         AppSecrets.init(com.minis.aiautomationhub.android.AndroidSecretStore(this))
 
         handleRouteIntent(intent)
+        handleOAuthIntent(intent)
 
         setContent {
             AppNavigator(this)
@@ -52,6 +59,19 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleRouteIntent(intent)
+        handleOAuthIntent(intent)
+    }
+
+    private fun handleOAuthIntent(intent: android.content.Intent?) {
+        val callback = intent?.data ?: return
+        if (callback.scheme != "aiautomationhub" || callback.host != "oauth" || callback.path != "/x") return
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { XOAuthManager.completeCallback(this@MainActivity, callback) }
+                    .getOrElse { "Не удалось завершить OAuth-вход X. Проверьте настройки приложения и сеть." }
+            }
+            Toast.makeText(this@MainActivity, result, Toast.LENGTH_LONG).show()
+        }
     }
 
     /**

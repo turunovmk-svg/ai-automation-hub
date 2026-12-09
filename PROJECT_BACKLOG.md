@@ -734,3 +734,9 @@
 ## IPv6 socket-resolution consistency — 2026-12-09
 - Proxy DNS resolution now uses the normalized CONNECT authority host rather than the URI parser's host field, which may retain IPv6 brackets on some runtimes. The URL guard still validates the constructed HTTPS URL before DNS resolution.
 - Source-only; verify with the JVM policy tests and WebView integration tests.
+
+
+## X OAuth callback wiring — 2026-12-09
+- Registered the exact custom-scheme callback in AndroidManifest and wired both cold-start and onNewIntent callback delivery to the PKCE token exchange handler. The result is shown as a safe user-facing toast; provider response bodies are not surfaced.
+- X app must be configured as a public/native OAuth 2.0 client with callback `aiautomationhub://oauth/x` and the requested scopes. No client secret is embedded in the app.
+- Source-only; callback routing, token exchange and publishing require Android build and provider-credential runtime tests.
