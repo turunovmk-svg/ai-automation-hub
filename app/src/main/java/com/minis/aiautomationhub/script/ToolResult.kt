@@ -41,7 +41,10 @@ data class ToolResult(
             return if (httpResult.success) {
                 ToolResult(
                     success = true,
-                    output = httpResult.body,
+                    // Keep response content in explicitly requested workflow variables only.
+                    // ExecutionResult.toolResults may be exposed to UI/consumers, so never
+                    // duplicate arbitrary server bodies there.
+                    output = "HTTP ${httpResult.statusCode} response received (${httpResult.body.length} characters)",
                     metadata = metadata
                 )
             } else {

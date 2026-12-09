@@ -48,7 +48,8 @@ class ToolResultTest {
         val toolResult = ToolResult.fromHttp(httpResult)
         
         assertTrue(toolResult.success)
-        assertEquals("Response body", toolResult.output)
+        assertEquals("HTTP 200 response received (13 characters)", toolResult.output)
+        assertTrue(!toolResult.output.orEmpty().contains("Response body"))
         assertEquals(200, toolResult.metadata["statusCode"])
         assertEquals(13, toolResult.metadata["bodySize"])
     }

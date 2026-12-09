@@ -89,3 +89,7 @@
 
 ## Error payload redaction — 2026-12-09
 - Redacted non-2xx backend response bodies and parser exception details from JSON-path/import errors; login/sync UI no longer surfaces arbitrary exception messages. Added regression tests, not run.
+
+
+## HTTP output confidentiality — 2026-12-09
+- ToolResult now returns a response summary instead of raw HTTP body, preventing unmasked server content from leaking through execution result objects. Test updated, not run.

@@ -193,3 +193,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Backend/import parser error confidentiality — 2026-12-09
 - Failed backend HTTP response bodies are no longer exposed via BackendResponse; invalid auth payloads no longer return raw bodies. JSON-path and workflow-import parse errors no longer echo parser exception details, and account UI catches use generic network/configuration guidance. Regression tests added for sensitive input echoing. Not executed.
+
+
+## HTTP ToolResult body exposure — 2026-12-09
+- Successful HTTP bodies are no longer copied into `ToolResult.output`, because `ExecutionResult.toolResults` may be surfaced to consumers independently of log masking. Only a short status/length summary is returned; workflow data remains available through explicitly configured response variables, which are taint-marked. Test expectation updated; not run.

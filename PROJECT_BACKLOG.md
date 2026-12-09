@@ -129,3 +129,8 @@
 ## Error detail redaction
 - [x] Prevent backend error bodies and malformed JSON parser messages from echoing potentially sensitive input into UI/errors.
 - Status: source-only, automated verification pending.
+
+
+## HTTP output confidentiality
+- [x] Do not duplicate raw HTTP response bodies into ToolResult outputs; keep them in explicit, secret-tainted workflow variables only.
+- Status: source-only; test/build verification pending.
