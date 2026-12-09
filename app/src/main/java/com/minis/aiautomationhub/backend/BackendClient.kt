@@ -145,7 +145,12 @@ class BackendClient private constructor(private val context: Context) {
                 statusCode = statusCode,
                 // Error bodies are untrusted and may echo submitted credentials or payloads.
                 body = responseBody.takeIf { successful },
-                error = if (successful) null else "Backend request failed (HTTP $statusCode)"
+                error = when {
+                    successful -> null
+                    statusCode == 409 && (path == "/auth/sync" || path == "/api/v1/scripts") ->
+                        "Workflow version conflict: another device has different edits at the same version. Keep the local copy and resolve the conflict before retrying."
+                    else -> "Backend request failed (HTTP $statusCode)"
+                }
             )
         } catch (_: Exception) {
             BackendResponse(false, -1, null, "Backend request failed; check network and server configuration")
