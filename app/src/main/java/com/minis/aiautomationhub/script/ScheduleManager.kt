@@ -101,10 +101,11 @@ class ScheduleManager(private val context: Context) {
             workManager.cancelUniqueWork(periodicWorkName(scriptId))
             return
         }
+        val networkRequired = requiresNetwork || script?.let { stepsRequireNetwork(it.steps) } == true
         // PC-04: пользователь видит состояние ДО фактического запуска воркера
-        setStatus(scriptId, if (requiresNetwork) ScheduleStatus.PENDING_NETWORK else ScheduleStatus.SCHEDULED)
+        setStatus(scriptId, if (networkRequired) ScheduleStatus.PENDING_NETWORK else ScheduleStatus.SCHEDULED)
         val constraints = Constraints.Builder()
-            .setRequiredNetworkType(if (requiresNetwork) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED)
+            .setRequiredNetworkType(if (networkRequired) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED)
             .build()
 
         val safeIntervalMinutes = normalizeScheduleIntervalMinutes(intervalMinutes)
