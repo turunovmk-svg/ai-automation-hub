@@ -3,12 +3,12 @@
 Updated: 2026-12-09
 Repository: https://gitlab.com/turunovmk-svg/ai-automation-hub
 Working branch: `work/recover-local-progress`
-Snapshot commit: `ac5463c85fef6cb28dae9c82d17cda524d0527a3`
+Snapshot commit: `fba93936618e3026ced7f035ef73b5b16a4ff722`
 
 ## Policy
 - Do not merge, release, deploy, or test on the user's phone without explicit approval.
 - Do not claim build readiness until current-head Android compilation, JVM tests, and Worker tests have successful evidence.
-- CI is deliberately gated by `RUN_VERIFICATION=true` or a tag. Recent branch pipelines are `skipped`; they are not passing verification.
+- CI is gated by `RUN_VERIFICATION=true`, a commit message containing `[verify]`, or a tag. A verification pipeline was triggered, but every job failed before execution because GitLab reported `ci_quota_exceeded`; there is no passing build/test evidence.
 
 ## Implemented in source in the current branch
 - Workflow execution engine, guarded side effects, checkpoint/resume and explicit confirmation handling.
@@ -67,6 +67,11 @@ Snapshot commit: `ac5463c85fef6cb28dae9c82d17cda524d0527a3`
 - The account screen now reports whether history deletion was actually persisted, instead of closing the confirmation dialog without feedback. The callback returns the repository's Boolean commit result.
 - Source-only change; no compile or test result is implied.
 
+
+## Verification infrastructure correction (2026-12-09 15:32 local)
+- The `[verify]` trigger is active in `.gitlab-ci.yml`; pipeline `3175107262` was created successfully.
+- All jobs were rejected by GitLab because the project exhausted CI quota. This prevents current-head compilation and tests; it is not a source-code pass or failure.
+- Snapshot updated to the actual branch head at the time of this record. No merge, release, deployment, or phone test was performed.
 
 ## Latest super-step changes
 - `5e8ca32d`: a workflow restore and removal of its older tombstone now share one `SharedPreferences` commit, avoiding a split persisted state if the second write would have failed.
