@@ -221,3 +221,10 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Pipeline for `5fbef92c` is explicitly **skipped** (pipeline ID 3174005513); no tests/build were run for these commits. UI syntax and runtime remain unverified until the consolidated final CI pass.
 - Also in this pass: `8976aa96` fixed stale secret-taint state on reassignment; `8e4ea9d3` made `commonIndexBlock` render interactive rows and empty states instead of only headings.
 - Next: audit remaining editor types and nested-step UX, inspect Browser Manager session/selector handling, and check backend sync conflict/deletion semantics before consolidated tests/build. No phone testing, merge, or release before explicit approval.
+
+
+## Continuation handoff — 2026-12-09 09:46 UTC
+- Active branch: `work/recover-local-progress`; latest verified HEAD before this handoff update: `6bc032d61d3ea3a82c46729e806977d52d203061`.
+- Added `StepEditDialogSecurityTest.kt` with JVM regression tests for case-insensitive sensitive-header detection and acceptance of `{{secret:NAME}}` / `{{var}}` placeholders. The helper symbols are internal for testing. The test file and source guard are present at the branch HEAD.
+- Static browser audit: workflow BrowserAction write operations already invoke the run-time confirmation handler; the executor is only registered while Browser Manager is open and has a 30-second timeout. WebView URL/DNS checks remain defense-in-depth only, not socket-level DNS pinning; browser session isolation and prompt-injection handling still require further review.
+- Latest edits remain uncompiled/unexecuted. Intermediate commits intentionally use `[skip ci]`; do not spend the exhausted CI quota on these edits. Continue static review and collect all pending changes for one final verification attempt only when implementation is ready.
