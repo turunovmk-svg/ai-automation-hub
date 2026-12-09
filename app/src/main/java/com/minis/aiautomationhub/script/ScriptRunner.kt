@@ -129,9 +129,18 @@ class ScriptRunner(private val context: Context) {
                 durationMs = 0,
                 error = "NO_PENDING_CONFIRMATION"
             )
-        repository.deletePendingConfirmation(pending.id)
-        // Возобновляем с чекпоинта: handler подтверждает, подтверждение не спрашивается повторно
-        return run(script, resume = hasCheckpoint(script.id), confirmationHandler = { true })
+        // Не удаляем подтверждение до попытки возобновления: если сценарий уже
+        // выполняется, run() вернёт ALREADY_RUNNING и пользователь не должен
+        // потерять своё ожидающее подтверждение.
+        val result = run(
+            script,
+            resume = hasCheckpoint(script.id),
+            confirmationHandler = { true }
+        )
+        if (result.error != "ALREADY_RUNNING") {
+            repository.deletePendingConfirmation(pending.id)
+        }
+        return result
     }
 
     /** Отклонить ожидающее действие: сценарий завершается как CANCELLED. */
