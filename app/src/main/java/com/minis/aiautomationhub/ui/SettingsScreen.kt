@@ -138,7 +138,7 @@ fun SettingsScreen(
             }
 
             SettingRow(
-                label = "Таймаут шага",
+                label = "Макс. HTTP-таймаут",
                 value = "$timeoutSec сек",
                 onClick = {
                     timeoutSec = when (timeoutSec) {
@@ -148,6 +148,12 @@ fun SettingsScreen(
                     }
                     onTimeoutChange()
                 }
+            )
+            Text(
+                text = "Ограничивает длительность каждого HTTP-запроса сверху; если у шага задан меньший таймаут, он сохраняется.",
+                style = typography.monoSmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
             )
 
             // --- Исполнение ---

@@ -513,3 +513,10 @@
 ## Vault restore and background scheduler reconciliation — 2026-12-09
 - [x] Reconcile WorkManager jobs with restored `background_enabled` preference after vault restore; pause tagged/legacy jobs when disabled and resume saved schedules when enabled.
 - [ ] Verify this path using WorkManager tests and a two-device restore.
+
+
+## Global HTTP timeout setting wired to execution — 2026-12-09
+- [x] Convert the formerly preference-only timeout control into a real upper bound for each HTTP request (15/30/60 seconds).
+- [x] Preserve a step's shorter explicit timeout; global setting only caps longer per-step values.
+- [x] Add JVM regression tests for both cap and shorter-timeout behavior.
+- [ ] Run tests/build; not verified.

@@ -103,6 +103,40 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `global HTTP timeout caps longer step timeout`() = runTest {
+        val script = ScriptDefinition(
+            id = "timeout-cap",
+            name = "Timeout cap",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET",
+                url = "https://example.com/",
+                timeoutMs = 120_000L,
+                id = "timeout-step"
+            ))
+        )
+        val result = ScriptEngine(host, maxHttpTimeoutMs = 30_000L).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(30_000L, host.httpCalls.single().timeoutMs)
+    }
+
+    @Test
+    fun `global HTTP timeout does not extend shorter step timeout`() = runTest {
+        val script = ScriptDefinition(
+            id = "timeout-shorter",
+            name = "Short timeout",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET",
+                url = "https://example.com/",
+                timeoutMs = 10_000L,
+                id = "short-timeout-step"
+            ))
+        )
+        val result = ScriptEngine(host, maxHttpTimeoutMs = 60_000L).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(10_000L, host.httpCalls.single().timeoutMs)
+    }
+
+    @Test
     fun httpRetriesAreBoundedAndClientErrorsAreNotRetried() = runTest {
         host.nextHttpResult = HttpResult(success = false, statusCode = 503, body = "", errorMessage = "unavailable")
         val retryScript = ScriptDefinition(

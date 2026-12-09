@@ -59,7 +59,8 @@ class ScriptEngine(
     private val confirmationHandler: UserConfirmationHandler? = null,
     private val isCancelled: () -> Boolean = { false },
     private val checkpointListener: CheckpointListener? = null,
-    private val checkpointStateListener: CheckpointStateListener? = null
+    private val checkpointStateListener: CheckpointStateListener? = null,
+    private val maxHttpTimeoutMs: Long = 60_000L
 ) {
 
     private val variables = mutableMapOf<String, ScriptValue>()
@@ -75,6 +76,7 @@ class ScriptEngine(
     private val context = EngineToolContext()
 
     private inner class EngineToolContext : ToolExecutionContext {
+        override val maxHttpTimeoutMs: Long get() = this@ScriptEngine.maxHttpTimeoutMs
         override val host: ScriptHost get() = this@ScriptEngine.host
         override val variables: MutableMap<String, ScriptValue> get() = this@ScriptEngine.variables
         override val confirmationHandler: UserConfirmationHandler? get() = this@ScriptEngine.confirmationHandler

@@ -93,13 +93,18 @@ class ScriptRunner(private val context: Context) {
 
         try {
             val host = AndroidScriptHost(context)
+            val maxHttpTimeoutMs = context
+                .getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+                .getInt("step_timeout_sec", 15)
+                .coerceIn(15, 60) * 1_000L
             val engine = ScriptEngine(
                 host = host,
                 confirmationHandler = confirmationHandler,
                 isCancelled = { cancelFlag.get() },
                 checkpointStateListener = { index, vars, completed, secretDerived ->
                     saveCheckpoint(script.id, index, vars, completed, secretDerived)
-                }
+                },
+                maxHttpTimeoutMs = maxHttpTimeoutMs
             )
 
             val checkpoint = if (resume) loadCheckpoint(script.id) else null

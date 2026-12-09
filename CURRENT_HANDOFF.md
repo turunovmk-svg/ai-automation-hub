@@ -462,3 +462,8 @@
 
 ## Restore side-effects reconciliation — 2026-12-09
 - After vault restore, AppNavigator now refreshes the theme and reconciles scheduled jobs with the restored global background setting. Disabled state pauses jobs; enabled state re-enqueues each saved enabled schedule. Not runtime-verified.
+
+
+## HTTP timeout setting now affects runtime — 2026-12-09
+- `step_timeout_sec` is now passed from ScriptRunner into ScriptEngine and exposed to HTTP steps as a global maximum. A longer configured HTTP step is capped at 15/30/60 seconds according to Settings; a shorter step timeout remains unchanged.
+- Settings label changed to `Макс. HTTP-таймаут` with explanatory copy. Added two JVM regression tests; not run.

@@ -423,7 +423,10 @@ sealed class ScriptStep {
                 url = resolvedUrl,
                 headers = resolvedHeaders,
                 body = resolvedBody,
-                timeoutMs = timeoutMs,
+                timeoutMs = minOf(
+                    timeoutMs.coerceIn(1L, 300_000L),
+                    ctx.maxHttpTimeoutMs.coerceIn(15_000L, 60_000L)
+                ),
                 query = resolvedQuery
             )
 

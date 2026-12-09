@@ -86,6 +86,8 @@ data class ToolResult(
  * а в JVM-тестах — через [SimpleToolContext].
  */
 interface ToolExecutionContext {
+    /** Global upper bound for each HTTP request; a step may choose a shorter timeout. */
+    val maxHttpTimeoutMs: Long get() = 60_000L
     val host: ScriptHost
     val variables: MutableMap<String, ScriptValue>
     val confirmationHandler: UserConfirmationHandler?
