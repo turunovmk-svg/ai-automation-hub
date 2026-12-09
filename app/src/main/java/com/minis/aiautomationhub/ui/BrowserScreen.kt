@@ -123,6 +123,10 @@ fun BrowserScreen() {
                         error = "Разрешены только HTTP(S)-адреса"
                         return true
                     }
+                    if (!proxyTransportVerified && !request.url.host.equals("example.com", ignoreCase = true)) {
+                        error = "Сначала подтвердите реальный CONNECT через кнопку проверки защищённого канала."
+                        return true
+                    }
                     // Validate clicked links and redirects off the UI thread. A browser
                     // workflow must not be able to read local routers or cloud metadata.
                     scope.launch {
