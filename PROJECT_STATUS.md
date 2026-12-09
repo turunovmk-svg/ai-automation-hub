@@ -35,7 +35,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - `9772cfc3b36780c5211b56e313cdc0638eabee5f` — add a coroutine scope inside `ScreenContent` to fix the prior Kotlin compile failure.
 
 ## Confirmed gaps / security risks
-- **Browser Manager is absent** from the current source tree; search found no `BrowserManager` class or WebView implementation. It remains a critical product requirement.
+- **Browser Manager exists** in `ui/BrowserScreen.kt`: user-controlled WebView session, page-text reading, CSS-selector fill/click/submit with confirmation, scenario execution while the screen is open, and session clearing. It is not a fully isolated browser process; WebView DNS validation is not socket-level DNS pinning, so SSRF/DNS-rebinding protection is not complete.
 - The HTTP engine validates resolved DNS addresses and then opens a URL through `URL.openConnection()`, which can resolve the host again. Treat DNS rebinding / validation-to-connection mismatch as a security risk to harden and test before claiming SSRF protection is complete.
 - Audit workflow editor, integrations, account/backend sync, secrets, and browser behavior for real functionality, not just screen presence.
 - Review cancellation, confirmation/resume, retries, concurrency, and WorkManager lifecycle; add regression tests where feasible.
@@ -264,3 +264,19 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Verification performed: reread the changed Worker and client sources through GitLab; confirmed two strict-version upserts and no remaining `>= scripts.version` clause at the current source revision.
 - **Not verified:** TypeScript compilation, Android compilation, unit tests, deployed D1 schema/configuration, or runtime API behavior. CI was intentionally skipped to conserve quota. Do not treat these commits as release-ready.
 - Remaining sync limitations: no deletion tombstones, no merge/keep-both conflict UI, and no server-provisioned encrypted settings/secret sync. A 409 prevents silent overwrite but user-facing resolution remains incomplete.
+
+
+## Continuation handoff — 2026-12-09 09:57 UTC
+- Working branch: `work/recover-local-progress`.
+- Source checkpoint before this journal update: `2ec982fa72e4f5f3d963cc424ff41f53e16a483a`.
+- Implemented since the previous checkpoint:
+  - Added local deletion tombstones in ScriptRepository and included them in Android sync payloads.
+  - Added D1 `deleted_scripts` table migration `0002_script_deletions.sql`; Worker accepts bounded deletion records, removes older/equal server versions, returns `deletedScripts`, and lets only a higher-version workflow resurrect a deleted ID.
+  - Added strict equal-version conflict detection, remote-copy payload for explicit conflict resolution, Android parsing that refuses remote copies containing inline sensitive HTTP headers/query credentials, and an Account screen dialog to keep the server version or increment and keep the local version.
+  - Tightened inline credential checks: placeholders must represent the whole sensitive value (or `Bearer {{secret:NAME}}` for Authorization); mixed literal+placeholder values are rejected. Legacy workflow URLs with literal credential query parameters are blocked from cloud sync. Added JVM regression tests.
+  - Browser Manager already exists in the current branch; corrected the confirmation title for fill actions. Secret entry is now masked and its storage explanation corrected.
+  - Added missing Compose imports for BrowserScreen and the Browser navigation icon.
+- Verification performed: reread current branch sources and confirmed migration file, tombstone request/response handling, conflict dialog, typed conflict model, and new regression tests are present.
+- **Not verified:** no TypeScript compilation, Android compilation, JVM tests, Worker runtime/D1 migration, or end-to-end sync run. Recent commits use `[skip ci]` to conserve the exhausted CI quota. These changes are not release-ready.
+- Remaining known limitations: settings and secrets are not synced cross-device; secrets intentionally stay local and encrypted. Conflict resolution is explicit but has not been tested end-to-end. Browser WebView DNS validation is not socket-level DNS pinning; do not claim complete SSRF/DNS-rebinding protection. Worker deployment and D1/AUTH_SECRET configuration remain unconfirmed.
+- Next: finish a static pass across routes/settings/integrations/browser/engine; inspect Worker API and migration compatibility; then, only when the implementation pass is complete, attempt one consolidated CI build/test run if the quota permits. No phone test, merge, or release without explicit approval.

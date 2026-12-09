@@ -97,3 +97,11 @@
 
 ## Checkpoint taint regression — 2026-12-09
 - Regression coverage now checks taint metadata survives checkpoint serialization and prevents a restored sensitive variable from appearing in resumed logs. Not run.
+
+
+## 2026-12-09 continuation — sync and security implementation
+- Working branch `work/recover-local-progress`; source checkpoint before this note: `2ec982fa72e4f5f3d963cc424ff41f53e16a483a`.
+- Added D1 deletion tombstones and Android local tombstone persistence, plus sync conflict protection that rejects divergent same-version workflow writes. Android Account UI now offers an explicit local-vs-server choice when a safe remote copy is available.
+- Tightened sensitive credential placeholder matching and blocked legacy literal credentials in sensitive URL query parameters before cloud sync. Added JVM regression cases; they have not been executed.
+- Corrected Browser Manager/secret-screen notes and a browser action confirmation label; added missing Compose imports found during static inspection.
+- No tests/build/Worker runtime were run. CI is still being conserved; this is source-only progress, not verified readiness. Cross-device settings/secret sync remains unimplemented by design until a separately reviewed client-side encrypted-vault protocol exists. Browser URL validation still cannot guarantee DNS pinning inside WebView.
