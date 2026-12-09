@@ -39,9 +39,7 @@ data class BrowserActionRequest(
     val operation: BrowserOperation,
     val selector: String = "",
     val value: String = "",
-    val maxChars: Int = 12_000,
-    /** True only when ScriptStep.BrowserAction already obtained the workflow confirmation. */
-    val confirmationAlreadyGranted: Boolean = false
+    val maxChars: Int = 12_000
 )
 
 data class BrowserActionResult(

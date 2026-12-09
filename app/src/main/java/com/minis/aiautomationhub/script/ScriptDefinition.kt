@@ -374,8 +374,7 @@ sealed class ScriptStep {
                     operation = operation,
                     selector = resolvedSelector,
                     value = resolvedValue,
-                    maxChars = 12_000,
-                    confirmationAlreadyGranted = operation != BrowserOperation.READ_TEXT
+                    maxChars = 12_000
                 )
             )
             if (!result.success) throw ScriptExecutionException("Browser action failed")
