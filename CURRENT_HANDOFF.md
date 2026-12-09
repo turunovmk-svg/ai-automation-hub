@@ -905,3 +905,8 @@
 ## Latest continuation 2026-12-09 13:24
 - Working branch advanced to `ef656ae810d3beeca8f71cfc48eed646342b8b46`.
 - Atomic save/tombstone transition and AccountScreen history-deletion feedback were implemented. No pipeline was triggered because build/verification is intentionally deferred until the user authorizes it; current source remains uncompiled/unverified.
+
+
+## Authoritative correction — vault implementation vs verification (2026-12-09)
+- Older historical notes in this file that say the client-encrypted vault protocol is wholly unimplemented are stale. Current source contains encrypted-vault payload/crypto and backend fetch/save paths.
+- The **end-to-end vault feature is not accepted as complete**: recovery/passphrase UX, deployed backend configuration, and a real two-device encrypt-upload-fetch-decrypt round-trip remain unverified. Do not infer operational readiness from the presence of source code.

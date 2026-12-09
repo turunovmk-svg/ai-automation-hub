@@ -787,3 +787,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Atomic local restore transition (2026-12-09)
 - `ScriptRepository.saveScript()` now writes a restored workflow and removes its older deletion tombstone in the same `SharedPreferences.Editor.commit()`. Previously, separate commits could leave a newer live workflow alongside a stale tombstone if the second commit failed.
 - Source-only change; current-head compilation and tests remain unverified.
+
+
+## Authoritative correction — vault implementation vs verification (2026-12-09)
+- Older historical notes in this file that say the client-encrypted vault protocol is wholly unimplemented are stale. Current source contains encrypted-vault payload/crypto and backend fetch/save paths.
+- The **end-to-end vault feature is not accepted as complete**: recovery/passphrase UX, deployed backend configuration, and a real two-device encrypt-upload-fetch-decrypt round-trip remain unverified. Do not infer operational readiness from the presence of source code.

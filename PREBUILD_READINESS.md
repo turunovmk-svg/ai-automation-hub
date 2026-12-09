@@ -72,3 +72,8 @@ Snapshot commit: `ef656ae810d3beeca8f71cfc48eed646342b8b46`
 - `5e8ca32d`: a workflow restore and removal of its older tombstone now share one `SharedPreferences` commit, avoiding a split persisted state if the second write would have failed.
 - `ef656ae8`: account history deletion now displays success/failure based on the repository's actual persistence result. Both AccountScreen call sites return the commit result.
 - Both are source-only changes. The branch still has no current-head compile/test evidence; these commits intentionally used `[skip ci]` and must not be described as verified.
+
+
+## Authoritative correction — vault implementation vs verification (2026-12-09)
+- Older historical notes in this file that say the client-encrypted vault protocol is wholly unimplemented are stale. Current source contains encrypted-vault payload/crypto and backend fetch/save paths.
+- The **end-to-end vault feature is not accepted as complete**: recovery/passphrase UX, deployed backend configuration, and a real two-device encrypt-upload-fetch-decrypt round-trip remain unverified. Do not infer operational readiness from the presence of source code.
