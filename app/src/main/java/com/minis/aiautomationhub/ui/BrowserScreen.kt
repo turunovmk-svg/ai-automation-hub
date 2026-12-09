@@ -44,6 +44,7 @@ import com.minis.aiautomationhub.script.BrowserAutomationCoordinator
 import com.minis.aiautomationhub.script.BrowserOperation
 import com.minis.aiautomationhub.script.isSecureBrowserUrl
 import com.minis.aiautomationhub.script.ScriptDefinition
+import com.minis.aiautomationhub.script.maskUrlForLog
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptRunner
 import com.minis.aiautomationhub.script.UrlGuard
@@ -492,7 +493,7 @@ fun BrowserScreen() {
                     aiSuggestionBusy = true
                     aiSuggestionMessage = null
                     val taskSnapshot = browserAiTask
-                    val urlSnapshot = currentUrl
+                    val urlSnapshot = maskUrlForLog(currentUrl)
                     val pageTextSnapshot = pageText.take(12_000)
                     scope.launch {
                         try {
