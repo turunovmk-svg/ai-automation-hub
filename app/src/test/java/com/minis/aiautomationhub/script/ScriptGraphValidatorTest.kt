@@ -189,4 +189,54 @@ class ScriptGraphValidatorTest {
         assertTrue("Ожидалась ошибка цикла, получено: $errors",
             errors.any { it.message.contains("цикл", ignoreCase = true) })
     }
+    @Test
+    fun `validates nested HTTP URLs inside loop bodies`() {
+        val nested = ScriptStep.HttpRequest(method = "GET", url = "javascript:alert(1)", id = "nested-http")
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "nested validation",
+            steps = listOf(ScriptStep.Loop(count = 1, body = listOf(nested), id = "loop"))
+        )
+        val issues = ScriptGraphValidator.validate(script)
+        assertTrue(issues.any { it.stepId == "nested-http" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `detects duplicate IDs inside confirmation branches and loop bodies`() {
+        val sharedId = "duplicate"
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "nested duplicate",
+            steps = listOf(
+                ScriptStep.UserConfirmation(
+                    prompt = "Continue?",
+                    onConfirm = listOf(ScriptStep.Log("confirm", id = sharedId)),
+                    onCancel = emptyList(),
+                    id = "confirm"
+                ),
+                ScriptStep.Loop(count = 1, body = listOf(ScriptStep.Log("loop", id = sharedId)), id = "loop")
+            )
+        )
+        val issues = ScriptGraphValidator.validate(script)
+        assertTrue(issues.any { it.stepId == sharedId && it.severity == Severity.ERROR && it.message.contains("Дубликат") })
+    }
+
+    @Test
+    fun `rejects invalid nested variable names`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "nested variable",
+            steps = listOf(
+                ScriptStep.UserConfirmation(
+                    prompt = "Continue?",
+                    onConfirm = listOf(ScriptStep.SetVariable("not valid", ScriptValue.Str("x"), id = "bad-var")),
+                    onCancel = emptyList(),
+                    id = "confirm"
+                )
+            )
+        )
+        val issues = ScriptGraphValidator.validate(script)
+        assertTrue(issues.any { it.stepId == "bad-var" && it.severity == Severity.ERROR })
+    }
+
 }

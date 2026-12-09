@@ -367,3 +367,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Mobile layout adjustment — 2026-12-09
 - Moved the additional-step picker out of the five-button quick-add row into a full-width control so it does not crowd the phone-sized editor.
 - Source-only; visual sizing needs later emulator/device verification, which remains deferred until the product is ready.
+
+
+## Recursive workflow validation — 2026-12-09
+- `ScriptGraphValidator` now recursively validates nested condition branches, confirmation branches, loop bodies and foreach bodies. It validates HTTP/Open URL scheme, host and absence of URL user-info, variable identifiers, browser output-variable names, condition operators, loop bounds and nonblank confirmation prompts.
+- Duplicate step IDs are now detected throughout every nested step container (previously nested Loop and UserConfirmation children were omitted).
+- Added JVM regression tests for unsafe nested HTTP URLs, duplicate nested IDs and invalid nested variable names. Tests have not run because CI quota remains blocked.

@@ -147,38 +147,83 @@ object ScriptGraphValidator {
         val issues = mutableListOf<ValidationIssue>()
         val graph = ScriptGraphBuilder.build(script)
         val nodeIds = graph.nodes.map { it.stepId }.toSet()
+        val allSteps = mutableListOf<ScriptStep>()
 
-        // 1. Проверка обязательных параметров шагов
-        script.steps.forEach { step ->
+        fun collect(steps: List<ScriptStep>) {
+            steps.forEach { step ->
+                allSteps.add(step)
+                when (step) {
+                    is ScriptStep.Condition -> { collect(step.onTrue); collect(step.onFalse) }
+                    is ScriptStep.UserConfirmation -> { collect(step.onConfirm); collect(step.onCancel) }
+                    is ScriptStep.Loop -> collect(step.body)
+                    is ScriptStep.Foreach -> collect(step.body)
+                    else -> Unit
+                }
+            }
+        }
+        collect(script.steps)
+
+        // Validate every nested step, not only top-level steps.
+        allSteps.forEach { step ->
             when (step) {
                 is ScriptStep.BrowserAction -> {
                     if (step.operation != BrowserOperation.READ_TEXT && step.selector.isBlank()) {
                         issues.add(ValidationIssue(Severity.ERROR, step.id, "Browser action: CSS selector is required"))
                     }
+                    if (step.storeAs?.isNotBlank() == true && !VARIABLE_NAME.matches(step.storeAs)) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Browser action: invalid output variable name"))
+                    }
                 }
                 is ScriptStep.HttpRequest -> {
-                    if (step.url.isBlank()) {
-                        issues.add(ValidationIssue(Severity.ERROR, step.id, "HTTP-запрос: URL обязателен"))
+                    val parsed = runCatching {
+                        java.net.URI(step.url.replace(Regex("""\{\{[^}]+}}"""), "placeholder"))
+                    }.getOrNull()
+                    if (step.url.isBlank() || parsed == null ||
+                        (parsed.scheme?.lowercase() != "http" && parsed.scheme?.lowercase() != "https") ||
+                        parsed.host.isNullOrBlank() || parsed.userInfo != null
+                    ) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "HTTP-запрос: укажите корректный HTTP(S) URL без учётных данных"))
                     }
-                    if (!step.url.startsWith("http://") && !step.url.startsWith("https://")) {
-                        issues.add(ValidationIssue(Severity.ERROR, step.id, "HTTP-запрос: URL должен начинаться с http:// или https://"))
+                }
+                is ScriptStep.OpenUrl -> {
+                    val parsed = runCatching {
+                        java.net.URI(step.url.replace(Regex("""\{\{[^}]+}}"""), "placeholder"))
+                    }.getOrNull()
+                    if (parsed == null ||
+                        (parsed.scheme?.lowercase() != "http" && parsed.scheme?.lowercase() != "https") ||
+                        parsed.host.isNullOrBlank() || parsed.userInfo != null
+                    ) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Открытие URL: укажите корректный HTTP(S) URL без учётных данных"))
                     }
                 }
                 is ScriptStep.SetVariable -> {
-                    if (step.name.isBlank()) {
-                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Переменная: имя обязательно"))
+                    if (!VARIABLE_NAME.matches(step.name)) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Переменная: имя должно начинаться с буквы или _ и содержать только буквы, цифры и _"))
                     }
                 }
                 is ScriptStep.Condition -> {
                     if (step.onTrue.isEmpty() && step.onFalse.isEmpty()) {
                         issues.add(ValidationIssue(Severity.ERROR, step.id, "Условие: обе ветви пусты"))
                     }
+                    if (step.operator !in setOf(">=", "<=", ">", "<", "==", "!=")) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Условие: неизвестный оператор сравнения"))
+                    }
+                }
+                is ScriptStep.Loop -> if (step.count !in 0..1000) {
+                    issues.add(ValidationIssue(Severity.ERROR, step.id, "Цикл: число итераций должно быть от 0 до 1000"))
+                }
+                is ScriptStep.Foreach -> {
+                    if (!VARIABLE_NAME.matches(step.collectionVariable) || !VARIABLE_NAME.matches(step.itemVariable)) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Перебор: проверьте имена переменных коллекции и элемента"))
+                    }
+                }
+                is ScriptStep.UserConfirmation -> if (step.prompt.isBlank()) {
+                    issues.add(ValidationIssue(Severity.ERROR, step.id, "Подтверждение: текст запроса обязателен"))
                 }
                 else -> Unit
             }
         }
 
-        // 2. Проверка битых рёбер (connections ссылается на несуществующие шаги)
         script.connections.forEach { (fromId, toIds) ->
             if (fromId !in nodeIds) {
                 issues.add(ValidationIssue(Severity.WARNING, fromId, "Соединение из неизвестного шага $fromId"))
@@ -190,13 +235,11 @@ object ScriptGraphValidator {
             }
         }
 
-        // 3. Обнаружение циклов (DFS по построенному графу)
         val cycleNode = findCycle(graph)
         if (cycleNode != null) {
             issues.add(ValidationIssue(Severity.ERROR, cycleNode, "Обнаружен цикл in graph — выполнение невозможно"))
         }
 
-        // 4. Недостижимые узлы (кроме первого и узлов внутри ветвей от корня)
         val reachable = reachableFromFirst(graph)
         graph.nodes.forEach { node ->
             if (node.stepId !in reachable && !node.isBranchChild) {
@@ -204,28 +247,14 @@ object ScriptGraphValidator {
             }
         }
 
-        // 5. Дубликаты идентификаторов шагов
-        val allStepIds = mutableListOf<String>()
-        fun collect(steps: List<ScriptStep>) {
-            steps.forEach { step ->
-                allStepIds.add(step.id)
-                if (step is ScriptStep.Condition) {
-                    collect(step.onTrue)
-                    collect(step.onFalse)
-                }
-                if (step is ScriptStep.Foreach) {
-                    collect(step.body)
-                }
-            }
-        }
-        collect(script.steps)
-        val duplicates = allStepIds.groupBy { it }.filter { it.value.size > 1 }.keys
+        val duplicates = allSteps.groupBy { it.id }.filter { it.value.size > 1 }.keys
         duplicates.forEach { dup ->
             issues.add(ValidationIssue(Severity.ERROR, dup, "Дубликат идентификатора шага: $dup"))
         }
-
         return issues
     }
+
+    private val VARIABLE_NAME = Regex("""[A-Za-z_][A-Za-z0-9_]*""")
 
     private fun findCycle(graph: GraphModel): String? {
         val adjacency = graph.edges.groupBy({ it.fromStepId }, { it.toStepId })

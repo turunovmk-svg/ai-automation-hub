@@ -184,3 +184,10 @@
 ## Mobile editor layout — 2026-12-09
 - [x] Keep the extended step picker out of the crowded quick-add row.
 - [ ] Verify layout at 360dp and 393dp widths during the final emulator pass.
+
+
+## Recursive workflow validation — 2026-12-09
+- [x] Recursively validate nested steps and duplicate IDs across all supported nested containers.
+- [x] Add regression tests for nested unsafe URL, duplicate ID and invalid variable name.
+- [ ] Run JVM tests/compile once a usable runner/quota is available.
+- Source-only; unverified.
