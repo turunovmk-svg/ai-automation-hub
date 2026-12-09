@@ -9,7 +9,7 @@
 |---|---|---|---|
 | P0-1 | **Browser Manager** | MISSING | Реализовать управляемый Android WebView; ручной вход пользователя; работа ИИ в авторизованной сессии; разделение чтения/записи; подтверждение перед изменяющими действиями; изоляция/очистка сессий; защита от prompt injection; URL-ограничения; UI запуска/паузы/отмены/результатов; интеграция с ToolResult, UrlGuard, AppSecrets и подтверждениями; JVM-тесты. |
 | P0-2 | **Регрессии движка и тесты** | VERIFIED PASS on #360 | Pipeline #360 job `run_unit_tests` passed for SHA `9772cfc3b36780c5211b56e313cdc0638eabee5f`. Add new regression tests alongside subsequent engine/security changes. |
-| P0-3 | **Бесплатная удалённая сборка APK** | PARTIAL | GitLab CI test task and debug APK build passed on #360; retrieve/verify artifact availability. Release packaging was canceled before completion. First CI optimization attempt #362 failed immediately with zero jobs; fix the rules so verification always exists on branch/tag pipelines, then re-verify. |
+| P0-3 | **Бесплатная удалённая сборка APK** | PARTIAL | GitLab CI test task and debug APK build passed on #360; retrieve/verify artifact availability. Release packaging was canceled before completion. CI optimization attempts #362 and #363 failed immediately with zero jobs. Next remove rules from the verification job and verify a real job starts before proceeding. |
 
 ## P1 — стабильность и аудит
 
