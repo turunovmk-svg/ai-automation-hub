@@ -303,3 +303,15 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Latest GitLab pipeline for source SHA `20e829c5` is **skipped** (pipeline 3174073633) because commits use `[skip ci]`; this is not a build/test result. No new pipeline was triggered because the project previously reported exhausted CI quota and user asked to conserve limits.
 - Static source checks confirm the deletion migration, tombstone sync payload, conflict-resolution dialog, credential guards, cancellation watcher, and retry gate are present. **No test/build execution has verified them.**
 - Remaining product gaps: encrypted cross-device settings/secret sync; full end-to-end conflict/tombstone tests; browser WebView DNS pinning is not complete; Worker/D1 deployment configuration is unverified. No phone testing, merge, or release.
+
+
+## Continuation checkpoint — 2026-12-09 10:03 UTC
+- Active branch `work/recover-local-progress`; source HEAD before this journal update: `1146cc88f6ee0d0b8d0affbaeca35b99efbcef7e`.
+- Further sync correctness work:
+  - Workflow JSON is canonicalized by recursively sorting object keys before Worker persistence/comparison, avoiding false equal-version conflicts caused only by property order. Corrupt stored JSON is treated as a conflict rather than silently overwritten.
+  - Explicit local deletion tombstones now advance beyond the current workflow version and cannot be erased by an older server tombstone.
+  - If the server has a newer live copy for a locally deleted ID, Android raises the tombstone above that version and retries sync once instead of silently resurrecting the workflow. Retry is bounded; failure is surfaced.
+  - Tombstone version overflow is guarded.
+- UI fixes: secret-storage card no longer presents inert “run/open” actions; it provides a working navigation action to manage secrets. AI integration initial status now checks the configured secret name rather than always checking `AI_API_KEY`.
+- Static source inspection only. No Android/JVM/TypeScript build, tests, D1 migration or end-to-end sync has run. Commits continue using `[skip ci]` because CI quota had been exhausted. Do not treat skipped pipelines as passing.
+- Remaining release blockers unchanged: secure cross-device settings/secret sync protocol, browser WebView socket-level DNS protection, deployed Worker/D1/AUTH_SECRET confirmation, and one consolidated test/build pass after implementation is complete.

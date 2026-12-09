@@ -119,3 +119,10 @@
 - Added body-level credential detection to prevent legacy HTTP request bodies with obvious literal token/key/password fields from being uploaded; placeholders must occupy the full credential value. Regression test added.
 - The latest pipeline is skipped due `[skip ci]`, not passed. CI quota remains a constraint; no build or tests were run.
 - Outstanding: settings/secret sync via reviewed client-side encryption; end-to-end tests of tombstones and conflict choices; browser WebView socket-level DNS protection; confirm real Worker/D1 configuration. Do not test on phone or merge/release.
+
+
+## 2026-12-09 sync correctness/UI checkpoint
+- Source HEAD before this note: `1146cc88f6ee0d0b8d0affbaeca35b99efbcef7e` on `work/recover-local-progress`.
+- Worker uses stable canonical JSON for workflow equality checks. Android deletion tombstones are versioned above the deleted copy; stale remote tombstones no longer erase newer local deletion intent. A newer server workflow encountered for a locally deleted ID triggers one bounded deletion retry rather than automatic restoration.
+- Replaced inert secret-storage run/open buttons with a direct secrets-management navigation action. AI integration status now uses the configured secret key name.
+- All changes remain unverified by compilation/runtime tests; CI pipelines were skipped. No phone test, merge, or release.
