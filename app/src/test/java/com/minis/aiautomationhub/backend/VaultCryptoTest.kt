@@ -100,3 +100,14 @@ class VaultCryptoTest {
         }
     }
 }
+
+
+    @Test
+    fun `rejects UTF-8 payloads whose byte size exceeds the bound even when character count does not`() {
+        // Each emoji occupies two UTF-16 code units but four UTF-8 bytes.
+        val multibyte = "😀".repeat(100_000)
+        assertTrue(multibyte.length < 350_000)
+        assertThrows(IllegalArgumentException::class.java) {
+            VaultCrypto.encrypt(multibyte, "valid-long-passphrase".toCharArray(), 1)
+        }
+    }

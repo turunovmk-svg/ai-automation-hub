@@ -855,3 +855,8 @@
 ## Settings destructive-action confirmation — 2026-12-09
 - Settings now asks for explicit confirmation before clearing execution history and reports whether the repository confirmed the clear operation. The action explicitly states that scenarios, secrets, schedules, and settings are preserved.
 - UI source change only; Gradle compile and UI behavior are not verified.
+
+
+## Vault UTF-8 size regression — 2026-12-09
+- Added a regression test for multibyte input whose UTF-16 character count is below the bound but UTF-8 byte count exceeds it. This exercises the cleanup path that wipes the temporary buffer before rejecting the payload.
+- Test added, not executed due current verification constraints.
