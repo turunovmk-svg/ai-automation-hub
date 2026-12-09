@@ -803,3 +803,8 @@
 ## TikTok callback endpoint validation — 2026-12-09
 - Worker configuration now requires the exact HTTPS callback path with no custom port/query/fragment, and the callback request's origin/path must match the configured redirect URI. The Android client also rejects unexpected auth URL ports/fragments.
 - Source-only; verify with configured Worker and provider redirect registration.
+
+
+## TikTok callback setup guidance — 2026-12-09
+- Integrations UI now derives and displays the HTTPS callback URI from the configured backend URL, so the user can register the exact same value in TikTok Developer Portal and set it as the Worker secret.
+- Source-only; verify the backend base URL is the Worker root URL and matches the deployed callback host.

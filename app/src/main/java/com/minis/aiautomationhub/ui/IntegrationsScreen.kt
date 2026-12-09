@@ -160,6 +160,8 @@ fun IntegrationsScreen(
     var chatId by remember { mutableStateOf(AppSecrets.has("CHAT_ID")) }
     var telegramToken by remember { mutableStateOf(AppSecrets.has("BOT_TOKEN")) }
     val aiKey = AppSecrets.has(aiSecretName)
+    val tikTokCallbackUri = backendUrl.trim().trimEnd('/').takeIf { it.startsWith("https://") }
+        ?.plus("/oauth/tiktok/callback")
 
     fun telegramStatusText(): String = when (telegramState) {
         IntegrationChecker.State.NOT_CONFIGURED -> "нужен BOT_TOKEN"
@@ -452,7 +454,11 @@ fun IntegrationsScreen(
 
             SectionHeader("TikTok OAuth · подключение")
             Text(
-                "Для входа нужен настроенный Hub backend с TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET и зарегистрированным HTTPS callback. Секрет TikTok хранится только на сервере.",
+                if (tikTokCallbackUri == null) {
+                    "Для входа нужен HTTPS backend и секреты TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET в Worker."
+                } else {
+                    "Зарегистрируйте в TikTok Developer Portal этот HTTPS callback и задайте его как TIKTOK_REDIRECT_URI в Worker: $tikTokCallbackUri. Секрет TikTok хранится только на сервере."
+                },
                 style = typography.bodySmall,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
