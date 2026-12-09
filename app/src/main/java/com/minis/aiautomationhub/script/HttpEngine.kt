@@ -59,6 +59,12 @@ class HttpEngine(
     private val maxRedirects: Int = 3
 ) {
     fun execute(request: HttpRequestSpec, isCancelled: () -> Boolean = { false }): HttpResult {
+        if (requiresHttpsForSensitiveHttpRequest(
+                request.url, request.body, request.headers, request.query, containsSecretDerivedSubstitution = false
+            )
+        ) {
+            return HttpResult(false, 0, "", "Cleartext HTTP blocked for credential-bearing request")
+        }
         var currentUrl = appendQuery(request.url, request.query)
         var currentMethod = request.method.uppercase()
         var currentBody = request.body
