@@ -3,7 +3,7 @@
 Updated: 2026-12-09
 Repository: https://gitlab.com/turunovmk-svg/ai-automation-hub
 Working branch: `work/recover-local-progress`
-Snapshot commit: `53820efde7957189929a87c8a843a70de9990422`
+Snapshot commit: `7189571b02df732bd4caf654ea9f34893500e6b1`
 
 ## Policy
 - Do not merge, release, deploy, or test on the user's phone without explicit approval.
@@ -40,3 +40,9 @@ Snapshot commit: `53820efde7957189929a87c8a843a70de9990422`
 
 ## Status
 **Not build-ready yet.** No current-head compile/test result, deployed backend, real provider round-trip, two-device verification, or on-device browser proof is available. This file is the authoritative current checklist; older historical notes in the handoff may describe earlier states.
+
+
+## Additional sync hardening after the initial checklist snapshot
+- `c0cc9e7b`: Worker preflights deletion intent against current live and tombstone versions; stale deletion requests no longer delete newer workflows.
+- `7189571b`: Worker response assembly prevents contradictory live/deleted IDs from being returned together when older inconsistent rows exist.
+- These changes are source-only and are not covered by a successful current-head Worker test run yet.

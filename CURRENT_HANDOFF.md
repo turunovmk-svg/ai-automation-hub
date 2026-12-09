@@ -870,3 +870,8 @@
 ## Worker sync response normalization — 2026-12-09
 - Sync response assembly now avoids returning a workflow ID as both live and deleted if an older inconsistent row pair already exists: the newer live version wins over an older tombstone; otherwise the tombstone wins. This is defensive response normalization, not a replacement for repairing corrupt persistent rows.
 - No Worker tests have been executed; current-head verification is still pending.
+
+
+## Latest sync hardening — 2026-12-09
+- Worker sync ignores incoming deletion tombstones that are stale relative to a newer live workflow or a newer tombstone, and normalizes response identities so the same ID is not returned as both live and deleted from legacy inconsistent rows.
+- Source-only; no current-head Worker tests or Android compile/tests have run.

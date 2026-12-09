@@ -761,3 +761,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Worker deletion intent preflight
 - Incoming remote deletion records are filtered against existing live and tombstone versions before mutation; stale deletes no longer create contradictory live/tombstone state. Four policy tests were added; execution is pending.
+
+
+## Latest sync safety pass — 2026-12-09
+- Added stale-delete preflight and response normalization to prevent a newer live workflow from being deleted or returned simultaneously with a tombstone. Policy regression tests were added, but execution remains pending.
