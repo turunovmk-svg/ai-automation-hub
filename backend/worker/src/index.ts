@@ -442,6 +442,30 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
   }
   const validDeletions = deletions as Array<{ id: string; version: number }>;
 
+  // Preflight ordinary version conflicts before mutating deletion tombstones or live rows.
+  // Otherwise a 409 returned for a later script could still leave earlier deletions applied.
+  for (const script of incomingScripts) {
+    const incomingDeletion = validDeletions.find((item) => item.id === script.id);
+    if (incomingDeletion && script.version <= incomingDeletion.version) continue;
+    const existingTombstone = await env.DB.prepare(
+      "SELECT version FROM deleted_scripts WHERE user_id = ? AND script_id = ?",
+    ).bind(userId, script.id).first<{ version: number }>();
+    if (existingTombstone && script.version <= existingTombstone.version) continue;
+    if (await hasVersionConflict(env, userId, script)) {
+      const existing = await env.DB.prepare(
+        "SELECT script_json FROM scripts WHERE user_id = ? AND script_id = ?",
+      ).bind(userId, script.id).first<{ script_json: string }>();
+      let remoteScript: unknown = null;
+      try { remoteScript = existing ? JSON.parse(existing.script_json) : null; } catch { remoteScript = null; }
+      return json({
+        success: false,
+        error: "Workflow version conflict. Choose which device copy to keep.",
+        conflictId: script.id,
+        remoteScript,
+      }, 409);
+    }
+  }
+
   // Persist deletion intent before merging live workflows. A newer live version may
   // explicitly resurrect a workflow; stale copies must never undo a deletion.
   for (const deletion of validDeletions) {
