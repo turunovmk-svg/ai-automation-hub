@@ -52,7 +52,8 @@ import kotlin.coroutines.resume
 /**
  * User-controlled authenticated WebView. It deliberately exposes no JavaScript bridge:
  * page content is read-only and no site script can call native app APIs.
- * This is the first browser foundation; workflow-step execution is not wired yet.
+ * Workflow browser steps are dispatched through the coordinator; all mutating operations
+ * require an explicit in-app confirmation before the WebView executes them.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -152,7 +153,34 @@ fun BrowserScreen() {
     }
     DisposableEffect(browser) {
         BrowserAutomationCoordinator.register(browser) { request ->
-            executeBrowserRequest(browser, request)
+            if (!request.operation.requiresExplicitConfirmation()) {
+                executeBrowserRequest(browser, request)
+            } else {
+                val deferred = CompletableDeferred<Boolean>()
+                val origin = runCatching { URI(browser.url.orEmpty()).host }.getOrNull() ?: "неизвестный сайт"
+                withContext(Dispatchers.Main.immediate) {
+                    if (confirmationDecision != null) {
+                        deferred.complete(false)
+                    } else {
+                        confirmationPrompt = request.operation.confirmationPrompt(origin, request.selector)
+                        confirmationDecision = deferred
+                    }
+                }
+                try {
+                    if (!deferred.await()) {
+                        BrowserActionResult(false, "Действие отклонено пользователем")
+                    } else {
+                        executeBrowserRequest(browser, request)
+                    }
+                } finally {
+                    withContext(Dispatchers.Main.immediate) {
+                        if (confirmationDecision === deferred) {
+                            confirmationDecision = null
+                            confirmationPrompt = null
+                        }
+                    }
+                }
+            }
         }
         onDispose {
             BrowserAutomationCoordinator.unregister(browser)

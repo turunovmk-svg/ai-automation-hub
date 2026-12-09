@@ -16,6 +16,20 @@ enum class BrowserOperation(val wireName: String) {
     }
 }
 
+/** Mutating browser operations must never run silently from a workflow. */
+fun BrowserOperation.requiresExplicitConfirmation(): Boolean = this != BrowserOperation.READ_TEXT
+
+/** The prompt intentionally omits any field value or page-derived content. */
+fun BrowserOperation.confirmationPrompt(origin: String, selector: String): String {
+    val action = when (this) {
+        BrowserOperation.READ_TEXT -> "прочитать текст страницы"
+        BrowserOperation.FILL -> "изменить поле ввода"
+        BrowserOperation.CLICK -> "нажать элемент страницы"
+        BrowserOperation.SUBMIT -> "отправить форму"
+    }
+    return "Сценарий запрашивает действие: $action.\\nСайт: ${origin.take(200)}\\nСелектор: ${selector.take(300)}\\n\\nСодержимое страницы считается недоверенным. Продолжай только если ожидаешь это действие."
+}
+
 data class BrowserActionRequest(
     val operation: BrowserOperation,
     val selector: String = "",

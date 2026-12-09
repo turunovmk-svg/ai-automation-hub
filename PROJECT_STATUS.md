@@ -482,3 +482,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Vault source cleanup — 2026-12-09
 - Removed an unused settings-preference local from bundle creation, replaced a callable reference with an explicit delete lambda, and removed an overly narrow checked-exception annotation from authenticated decryption (which may throw other validation/crypto exceptions).
+
+
+## Browser workflow side-effect confirmation — 2026-12-09
+- Browser Manager workflow requests now use the same explicit confirmation dialog for FILL, CLICK and SUBMIT operations; READ_TEXT remains read-only and does not require confirmation.
+- Confirmation identifies the current site origin and bounded selector, but deliberately omits the value being typed and page-derived instructions. If another confirmation is already pending, the mutating request fails closed.
+- Added pure JVM coverage for the confirmation policy/prompt. Source-only; no tests/build executed because CI quota remains exhausted. WebView DNS socket pinning and comprehensive prompt-injection defense remain unresolved.
