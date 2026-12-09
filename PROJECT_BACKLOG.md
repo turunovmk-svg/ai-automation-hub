@@ -197,3 +197,8 @@
 - [x] Block obvious literal credentials in HTTP body and separate query fields from the editor; allow exact placeholders.
 - [x] Add regression tests for body and query credential detection.
 - [ ] Run tests/build; scanner remains heuristic, not a universal secret detector.
+
+
+## Credential scanner follow-up
+- [x] Correct raw-regex escaping in body credential detection.
+- [ ] Execute the existing regression tests when CI is available.

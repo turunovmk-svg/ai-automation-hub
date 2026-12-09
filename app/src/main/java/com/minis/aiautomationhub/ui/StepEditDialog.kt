@@ -457,7 +457,7 @@ internal fun isSensitiveHeader(name: String): Boolean {
 
 
 private val SENSITIVE_BODY_FIELD = Regex(
-    """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\\s*[:=]\\s*["']?(Bearer\\s+\\{\\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|\\{\\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|[^"'\\s,}&]+)"""
+    """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\s*[:=]\s*["']?(Bearer\s+\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|[^"'\s,}&]+)"""
 )
 
 internal fun hasInlineSensitiveBodyCredential(body: String): Boolean =

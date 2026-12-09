@@ -379,3 +379,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Step editor now applies the credential placeholder policy to sensitive query fields and obvious credential fields in request bodies as well as headers and URL query strings. Literal credentials are rejected; exact secret/variable placeholders are accepted.
 - Added JVM regression cases for body tokens/passwords, safe placeholders and sensitive query field names. The body scanner is intentionally heuristic and is not proof that arbitrary payloads contain no secrets; cloud sync still applies its own guard.
 - Not compiled or test-run due the known CI quota block.
+
+
+## Credential scanner syntax review — 2026-12-09
+- Corrected the Kotlin raw-regex escape sequence in the HTTP-body credential scanner so whitespace and placeholder delimiters are interpreted by the regex engine rather than as literal backslash characters. Tests remain unrun.
