@@ -89,7 +89,7 @@ class ScriptRepository private constructor(context: Context) {
         val existing = getScriptById(id)
         val tombstone = mapOf(
             "id" to id,
-            "version" to ((existing?.version ?: 0) + 1),
+            "version" to (existing?.version?.let { if (it == Int.MAX_VALUE) Int.MAX_VALUE else it + 1 } ?: 1),
             "deletedAt" to System.currentTimeMillis()
         )
         val editor = prefs.edit().remove("script_$id")
