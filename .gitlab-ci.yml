@@ -2,8 +2,7 @@
 # Выполняется в облаке GitLab Runner, не требует локальной сборки
 
 stages:
-  - build
-  - test
+  - verify
   - release
 
 variables:
@@ -17,7 +16,7 @@ cache:
     - .gradle-clean/
 
 build_debug_apk:
-  stage: build
+  stage: verify
   image: gradle:8.11.1-jdk17
   before_script:
     - apt-get update -qq && apt-get install -y -qq unzip zip wget curl > /dev/null 2>&1 || true
@@ -52,7 +51,7 @@ build_debug_apk:
         - ".gitlab-ci.yml"
 
 run_unit_tests:
-  stage: test
+  stage: verify
   image: gradle:8.11.1-jdk17
   before_script:
     - apt-get update -qq && apt-get install -y -qq unzip zip wget curl > /dev/null 2>&1 || true
@@ -78,9 +77,15 @@ run_unit_tests:
         - "app/src/test/**/*.kt"
         - "app/build.gradle.kts"
         - "build.gradle.kts"
+        - ".gitlab-ci.yml"
 
 release_build:
   stage: release
+  needs:
+    - job: build_debug_apk
+      artifacts: false
+    - job: run_unit_tests
+      artifacts: false
   image: gradle:8.11.1-jdk17
   before_script:
     - apt-get update -qq && apt-get install -y -qq unzip zip wget curl > /dev/null 2>&1 || true
