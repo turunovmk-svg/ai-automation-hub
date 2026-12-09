@@ -431,7 +431,7 @@ fun BrowserScreen() {
                             org.json.JSONTokener(raw ?: "\"\"").nextValue() as? String ?: ""
                         } catch (_: Exception) { "" }
                     }
-                }, enabled = proxyReady && currentUrl.isNotBlank()) { Text("Читать страницу") }
+                }, enabled = proxyVerified && currentUrl.isNotBlank()) { Text("Читать страницу") }
             }
             Text(pageTitle, style = typography.titleMedium, color = colors.onSurface,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp))
@@ -484,11 +484,11 @@ fun BrowserScreen() {
                 ) { Text("Заполнить…") }
                 Button(
                     onClick = { pendingAction = "click" },
-                    enabled = proxyReady && currentUrl.isNotBlank() && selector.isNotBlank()
+                    enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank()
                 ) { Text("Нажать…") }
                 Button(
                     onClick = { pendingAction = "submit" },
-                    enabled = currentUrl.isNotBlank() && selector.isNotBlank()
+                    enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank()
                 ) { Text("Отправить…") }
             }
             actionResult?.let {
