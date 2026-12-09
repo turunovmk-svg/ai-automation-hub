@@ -31,6 +31,22 @@ class InlineCredentialSyncGuardTest {
     }
 
     @Test
+    fun `blocks secret placeholders in X post text before cloud sync`() {
+        assertTrue(containsInlineSensitiveHeader(mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "x-publish-text",
+                "text" to "Key: {{secret:API_KEY}}"
+            ))
+        )))
+        assertFalse(containsInlineSensitiveHeader(mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "x-publish-text",
+                "text" to "Hello from workflow"
+            ))
+        )))
+    }
+
+    @Test
     fun `checks nested workflow steps`() {
         val script = mapOf(
             "steps" to listOf(mapOf(
