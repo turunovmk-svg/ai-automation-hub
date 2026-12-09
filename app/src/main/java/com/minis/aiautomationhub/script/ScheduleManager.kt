@@ -29,6 +29,17 @@ internal fun stepsRequireNetwork(steps: List<ScriptStep>): Boolean = steps.any {
     }
 }
 
+internal fun stepsRequireForegroundBrowser(steps: List<ScriptStep>): Boolean = steps.any { step ->
+    when (step) {
+        is ScriptStep.BrowserAction -> true
+        is ScriptStep.Condition -> stepsRequireForegroundBrowser(step.onTrue) || stepsRequireForegroundBrowser(step.onFalse)
+        is ScriptStep.UserConfirmation -> stepsRequireForegroundBrowser(step.onConfirm) || stepsRequireForegroundBrowser(step.onCancel)
+        is ScriptStep.Loop -> stepsRequireForegroundBrowser(step.body)
+        is ScriptStep.Foreach -> stepsRequireForegroundBrowser(step.body)
+        else -> false
+    }
+}
+
 /**
  * Управление расписанием фонового выполнения сценариев.
  *
@@ -79,6 +90,12 @@ class ScheduleManager(private val context: Context) {
 
     /** Запланировать периодическое выполнение сценария. */
     fun schedulePeriodic(scriptId: String, intervalMinutes: Long, requiresNetwork: Boolean = false) {
+        val script = ScriptRepository.getInstance(context).getScriptById(scriptId)
+        if (script != null && stepsRequireForegroundBrowser(script.steps)) {
+            setStatus(scriptId, ScheduleStatus.PAUSED)
+            workManager.cancelUniqueWork(periodicWorkName(scriptId))
+            return
+        }
         if (!backgroundExecutionEnabled()) {
             setStatus(scriptId, ScheduleStatus.PAUSED)
             workManager.cancelUniqueWork(periodicWorkName(scriptId))
@@ -124,7 +141,17 @@ class ScheduleManager(private val context: Context) {
     }
 
     private fun enqueueOnce(scriptId: String, resume: Boolean) {
+        val script = ScriptRepository.getInstance(context).getScriptById(scriptId)
+        if (script != null && stepsRequireForegroundBrowser(script.steps)) {
+            setStatus(scriptId, ScheduleStatus.PAUSED)
+            return
+        }
+        val requiresNetwork = script?.let { stepsRequireNetwork(it.steps) } == true
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(if (requiresNetwork) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED)
+            .build()
         val request = OneTimeWorkRequestBuilder<ScriptRunnerWorker>()
+            .setConstraints(constraints)
             .setInputData(
                 androidx.work.workDataOf(
                     ScriptRunnerWorker.KEY_SCRIPT_ID to scriptId,

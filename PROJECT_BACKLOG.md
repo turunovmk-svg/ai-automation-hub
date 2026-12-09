@@ -987,3 +987,8 @@
 
 ## X publishing scheduling network constraints — 2026-12-09
 - X text publishing is now marked as network-dependent in both WorkManager constraint selection and the Schedules screen summary. Added a regression assertion for X publishing steps.
+
+
+## Scheduler-level guard for foreground browser sessions — 2026-12-09
+- Enforced the Browser Manager limitation in ScheduleManager itself: both periodic and one-time background requests containing BrowserAction are refused and marked PAUSED because the authenticated WebView exists only while the browser screen is active. One-time background workflows now also receive CONNECTED network constraints when their steps need network.
+- This prevents a caller from bypassing the UI guard and queuing unsupported headless browser actions.
