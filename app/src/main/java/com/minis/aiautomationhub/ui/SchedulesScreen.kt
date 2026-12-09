@@ -19,6 +19,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
@@ -70,6 +71,29 @@ fun SchedulesScreen() {
         return stepsNeed(script.steps)
     }
 
+    fun requiresOpenBrowser(script: ScriptDefinition): Boolean {
+        fun contains(steps: List<ScriptStep>): Boolean = steps.any { step ->
+            when (step) {
+                is ScriptStep.BrowserAction -> true
+                is ScriptStep.Condition -> contains(step.onTrue) || contains(step.onFalse)
+                is ScriptStep.UserConfirmation -> contains(step.onConfirm) || contains(step.onCancel)
+                is ScriptStep.Loop -> contains(step.body)
+                is ScriptStep.Foreach -> contains(step.body)
+                else -> false
+            }
+        }
+        return contains(script.steps)
+    }
+
+    // Old schedules from a previous version must not keep retrying browser steps in a headless worker.
+    LaunchedEffect(scripts) {
+        scripts.filter { requiresOpenBrowser(it) && enabled(it.id) }.forEach { script ->
+            prefs.edit().putBoolean("enabled_${script.id}", false).commit()
+            scheduleManager.cancelPeriodic(script.id)
+        }
+        refreshKey++
+    }
+
     // Интервалы: scriptId -> минуты
     fun intervals(id: String): Long = com.minis.aiautomationhub.script.normalizeScheduleIntervalMinutes(
         prefs.getLong("interval_$id", 60L)
@@ -103,7 +127,9 @@ fun SchedulesScreen() {
                     enabled = enabled(script.id),
                     intervalMinutes = intervals(script.id),
                     scheduleStatus = scheduleManager.statusOf(script.id),
+                    requiresOpenBrowser = requiresOpenBrowser(script),
                     onToggle = { newValue ->
+                        if (newValue && requiresOpenBrowser(script)) return@ScheduleRow
                         prefs.edit().putBoolean("enabled_${script.id}", newValue).apply()
                         if (newValue) {
                             scheduleManager.schedulePeriodic(
@@ -151,6 +177,7 @@ private fun ScheduleRow(
     enabled: Boolean,
     intervalMinutes: Long,
     scheduleStatus: ScheduleStatus = ScheduleStatus.NOT_SCHEDULED,
+    requiresOpenBrowser: Boolean = false,
     onToggle: (Boolean) -> Unit,
     onIntervalChange: (Long) -> Unit
 ) {
@@ -196,6 +223,7 @@ private fun ScheduleRow(
             Switch(
                 checked = enabled,
                 onCheckedChange = onToggle,
+                enabled = !requiresOpenBrowser,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = colors.plotInverse,
                     checkedTrackColor = colors.plot,
@@ -204,8 +232,17 @@ private fun ScheduleRow(
             )
         }
 
+        if (requiresOpenBrowser) {
+            Text(
+                "Фоновое расписание недоступно: шаги браузера требуют открытого Browser Manager и авторизованной сессии. Запускайте этот сценарий из браузера.",
+                style = typography.bodySmall,
+                color = colors.warning,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+
         // Выбор интервала (только когда включено)
-        if (enabled) {
+        if (enabled && !requiresOpenBrowser) {
             Row(
                 modifier = Modifier.padding(top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)

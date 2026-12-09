@@ -964,3 +964,8 @@
 
 ## Accessibility event minimization — 2026-12-09
 - Reduced the service's subscribed event types to window-state changes only. The service does not interpret accessibility events as commands and polls the active tree only for explicit user-configured actions, reducing unnecessary screen-content event delivery.
+
+
+## Browser workflow scheduling safety — 2026-12-09
+- Disabled background scheduling for workflows containing BrowserAction, because the current authenticated WebView and pinned proxy are owned by the visible Browser Manager and do not exist in a headless WorkManager worker. Legacy enabled schedules containing browser steps are cancelled on opening Schedules. UI explains that these scenarios must be launched from Browser Manager.
+- This is an explicit safe limitation, not background browser support; a future persistent foreground-browser architecture would be required to enable scheduled browser execution.
