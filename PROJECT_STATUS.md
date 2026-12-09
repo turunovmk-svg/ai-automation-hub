@@ -162,3 +162,5 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Audit found execution checkpoints were serialized to ordinary private SharedPreferences, including runtime variables that can contain secret-derived values. `ScriptRunner` now stores checkpoint JSON in Keystore-backed `SecurePreferences`; synchronous commit/remove semantics are preserved for checkpoint transitions. Added sync write/remove methods to the secure preferences wrapper.
 - Migration note: pre-existing plaintext checkpoints under `ai_automation_hub_checkpoints` are no longer read; a pending old checkpoint may need the workflow to restart rather than resume. Old plaintext entries are not automatically deleted in this change and should be considered for a safe cleanup migration.
 - Source-only; no build/tests or phone test. CI remains skipped due quota.
+
+- Follow-up in `ScriptRunner`: added a one-time migration of legacy `cp_*` checkpoint values. Each is removed from the old plaintext preference file only after an encrypted copy exists or is durably written, preserving resumability where possible.

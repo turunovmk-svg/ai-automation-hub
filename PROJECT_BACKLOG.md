@@ -91,3 +91,5 @@
 - [x] Move workflow execution checkpoints from plaintext private SharedPreferences into Keystore-backed encrypted preferences; preserve synchronous checkpoint writes/removal.
 - [ ] Decide and implement safe cleanup/migration for legacy plaintext checkpoint entries.
 - Status: source-only, not build/runtime verified; CI quota remains exhausted.
+
+- [x] Add safe one-time migration of old plaintext checkpoints to encrypted storage; remove plaintext entries only after encrypted persistence is confirmed.

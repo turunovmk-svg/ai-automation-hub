@@ -58,3 +58,5 @@
 ## Encrypted workflow checkpoints — 2026-12-09
 - Checkpoint JSON (including execution variables) previously lived in ordinary app-private SharedPreferences. It is now written/read through Keystore-backed `SecurePreferences`, with synchronous persistence preserved for save/clear operations.
 - Existing checkpoints in the old plaintext preference file are not migrated or automatically removed by this source change; legacy pending resumes may be unavailable and a follow-up cleanup/migration should be considered. Build/tests remain unverified; no phone test, merge, or release.
+
+- Follow-up: legacy `cp_*` entries are migrated to encrypted storage before resume and removed from plaintext storage only after successful encrypted persistence (or when an encrypted copy already exists).

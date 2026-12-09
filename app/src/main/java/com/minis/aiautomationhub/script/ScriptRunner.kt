@@ -23,6 +23,25 @@ class ScriptRunner(private val context: Context) {
     private val prefs = SecurePreferences.getInstance(context)
     private val gson = ModelGson.gson
 
+    init {
+        migrateLegacyCheckpoints(context.applicationContext)
+    }
+
+    /**
+     * Migrate old plaintext checkpoints into encrypted storage before they can be resumed.
+     * Remove each legacy entry only after an encrypted copy is durably committed.
+     */
+    private fun migrateLegacyCheckpoints(context: Context) {
+        val legacy = context.getSharedPreferences("ai_automation_hub_checkpoints", Context.MODE_PRIVATE)
+        legacy.all.keys.filter { it.startsWith("cp_") }.forEach { key ->
+            val value = legacy.getString(key, null) ?: return@forEach
+            if (prefs.getString(key, null) == null && !prefs.putStringSync(key, value)) {
+                return@forEach
+            }
+            legacy.edit().remove(key).commit()
+        }
+    }
+
     /** Проверить, выполняется ли сценарий прямо сейчас. */
     fun isRunning(scriptId: String): Boolean = running.containsKey(scriptId)
 
