@@ -98,6 +98,12 @@ class AndroidScriptHost(private val context: Context) : ScriptHost {
     override fun executeHttp(request: HttpRequestSpec, isCancelled: () -> Boolean): HttpResult =
         httpEngine.execute(request, isCancelled)
 
+    override suspend fun publishXText(text: String): HostResult =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val message = com.minis.aiautomationhub.integration.XOAuthManager.publishText(context, text)
+            HostResult(message.startsWith("Публикация создана в X"), message)
+        }
+
     override suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult =
         BrowserAutomationCoordinator.execute(request)
 

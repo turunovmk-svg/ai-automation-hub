@@ -343,6 +343,38 @@ sealed class ScriptStep {
     }
 
     /**
+     * Publishes a single text post through the user's connected X account.
+     * Every run requires an explicit user confirmation; secrets are not allowed in post text.
+     */
+    data class XPublishText(
+        val text: String,
+        override val id: String = java.util.UUID.randomUUID().toString()
+    ) : ScriptStep() {
+        override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            if (text.contains("{{secret:", ignoreCase = true)) {
+                throw ScriptExecutionException("X post text cannot contain secret placeholders")
+            }
+            val resolvedText = ctx.resolve(text).trim()
+            if (resolvedText.isEmpty() || resolvedText.codePointCount(0, resolvedText.length) > 280) {
+                throw ScriptExecutionException("X post text must contain 1–280 Unicode code points")
+            }
+            val prompt = "Опубликовать эту запись в X?\n\n$resolvedText"
+            val handler = ctx.confirmationHandler ?: run {
+                ctx.saveCheckpoint()
+                throw ConfirmationRequiredException(prompt, id)
+            }
+            if (!handler(prompt)) throw CancellationException("X publication rejected by user")
+            val result = ctx.host.publishXText(resolvedText)
+            if (!result.success) throw ScriptExecutionException(result.message)
+            ctx.log("X text post published")
+            return ToolResult.success(
+                output = "X post published",
+                metadata = mapOf("platform" to "x", "status" to "published")
+            )
+        }
+    }
+
+    /**
      * Explicit user-configured accessibility action in one named Android package.
      * Sensitive operations require foreground confirmation by default.
      */

@@ -969,3 +969,8 @@
 ## Browser workflow scheduling safety — 2026-12-09
 - Disabled background scheduling for workflows containing BrowserAction, because the current authenticated WebView and pinned proxy are owned by the visible Browser Manager and do not exist in a headless WorkManager worker. Legacy enabled schedules containing browser steps are cancelled on opening Schedules. UI explains that these scenarios must be launched from Browser Manager.
 - This is an explicit safe limitation, not background browser support; a future persistent foreground-browser architecture would be required to enable scheduled browser execution.
+
+
+## X publishing as a deterministic workflow step — 2026-12-09
+- Added `x-publish-text` to the script model and JSON adapter. It validates 1–280 Unicode code points, refuses secret placeholders in post text, always requests a user confirmation, then calls the native X OAuth/publishing integration. A run fails if the provider does not confirm creation.
+- Editor, AI prompt, graph labels, summaries, and tests still need wiring before this feature is considered complete. No build/test run.

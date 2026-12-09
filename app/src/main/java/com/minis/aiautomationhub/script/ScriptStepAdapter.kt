@@ -84,6 +84,7 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
             is ScriptStep.Delay -> out.name("ms").value(step.ms)
             is ScriptStep.Log -> out.name("message").value(step.message)
             is ScriptStep.LaunchApp -> out.name("packageName").value(step.packageName)
+            is ScriptStep.XPublishText -> out.name("text").value(step.text)
             is ScriptStep.AndroidAppAction -> {
                 out.name("operation").value(step.operation.wireName)
                 out.name("targetPackage").value(step.targetPackage)
@@ -156,6 +157,7 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
             "delay" -> ScriptStep.Delay(long("ms"), id)
             "log" -> ScriptStep.Log(str("message") ?: "", id)
             "launch-app" -> ScriptStep.LaunchApp(str("packageName") ?: "", id)
+            "x-publish-text" -> ScriptStep.XPublishText(str("text") ?: "", id)
             "android-app-action" -> ScriptStep.AndroidAppAction(
                 operation = try { AndroidActionOperation.fromWireName(str("operation") ?: "") }
                     catch (_: Exception) { throw com.google.gson.JsonParseException("Invalid Android action operation") },
@@ -200,6 +202,7 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
         is ScriptStep.Delay -> "delay"
         is ScriptStep.Log -> "log"
         is ScriptStep.LaunchApp -> "launch-app"
+        is ScriptStep.XPublishText -> "x-publish-text"
         is ScriptStep.AndroidAppAction -> "android-app-action"
         is ScriptStep.OpenUrl -> "open-url"
         is ScriptStep.Condition -> "condition"

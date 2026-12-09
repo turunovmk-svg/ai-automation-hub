@@ -39,6 +39,10 @@ interface ScriptHost {
         return executeHttp(request)
     }
 
+    /** Publish text to X only after the workflow engine has obtained user confirmation. */
+    suspend fun publishXText(text: String): HostResult =
+        HostResult(false, "UNSUPPORTED_STEP: X publishing requires the Android integration host")
+
     /** Execute a user-approved action in the currently open authenticated Browser Manager. */
     suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult =
         BrowserActionResult(false, "Browser automation is unavailable in this host")
