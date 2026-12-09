@@ -93,7 +93,10 @@ fun IntegrationsScreen(
     var telegramToken by remember { mutableStateOf(AppSecrets.has("BOT_TOKEN")) }
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ai_automation_hub_ai", Context.MODE_PRIVATE) }
-    val aiKey = AppSecrets.has("AI_API_KEY")
+    val aiKey = AppSecrets.has(prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY")
+    val xTokenConfigured = AppSecrets.has("X_ACCESS_TOKEN")
+    val tiktokTokenConfigured = AppSecrets.has("TIKTOK_ACCESS_TOKEN")
+    val mastodonTokenConfigured = AppSecrets.has("MASTODON_ACCESS_TOKEN")
 
     fun telegramStatusText(): String = when (telegramState) {
         IntegrationChecker.State.NOT_CONFIGURED -> "нужен BOT_TOKEN"
@@ -187,6 +190,31 @@ fun IntegrationsScreen(
                 status = when (aiState) { IntegrationChecker.State.CONNECTED -> IndexStatus.Ok; IntegrationChecker.State.FAILED -> IndexStatus.Error; else -> IndexStatus.Warn },
                 icon = commonIcons.routeAi
             )
+            IntegrationRow(
+                label = "X / Twitter API",
+                value = if (xTokenConfigured) "X_ACCESS_TOKEN есть · не проверен" else "нужен X_ACCESS_TOKEN",
+                status = IndexStatus.Warn,
+                icon = commonIcons.routeApi
+            )
+            IntegrationRow(
+                label = "TikTok API",
+                value = if (tiktokTokenConfigured) "TIKTOK_ACCESS_TOKEN есть · не проверен" else "нужен TIKTOK_ACCESS_TOKEN",
+                status = IndexStatus.Warn,
+                icon = commonIcons.routeApi
+            )
+            IntegrationRow(
+                label = "Mastodon API",
+                value = if (mastodonTokenConfigured) "MASTODON_ACCESS_TOKEN есть · не проверен" else "не настроено",
+                status = IndexStatus.Warn,
+                icon = commonIcons.routeApi
+            )
+            Text(
+                "Социальные API пока не проходят OAuth-проверку внутри приложения. Токены можно хранить в «Секретах» и использовать в HTTP-шаге; доступ к публикации зависит от разрешений провайдера.",
+                style = typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
+            )
+
             IntegrationRow(
                 label = "Событийные триггеры",
                 value = "триггеров: ${repository.listEventTriggers().size}",

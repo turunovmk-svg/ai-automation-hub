@@ -86,3 +86,5 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Final HTTP review bounded all timeouts to 5 minutes and supports empty POST/PUT/PATCH-style request bodies. Reserved IPv4/IPv6 ranges were tightened; regression tests include documentation and benchmarking addresses.
 
 - Integration checks now have real user-triggered Telegram getMe and AI-endpoint probes executed off the UI thread. Telegram is only marked connected when HTTP 200 contains an explicit JSON `"ok": true`; merely storing a token no longer paints it as connected.
+
+- Integrations screen now lists X/Twitter, TikTok, and Mastodon credential slots without falsely marking them connected. These are not full OAuth/social publishing integrations yet; current supported path is secret storage plus the configurable HTTP workflow step, subject to each provider's API permissions. AI key status follows the configured secret name rather than hardcoding AI_API_KEY.
