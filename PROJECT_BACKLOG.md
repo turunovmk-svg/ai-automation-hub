@@ -109,3 +109,8 @@
 ## HTTP error confidentiality
 - [x] Redact arbitrary transport error details from workflow execution logs and error results; add regression test.
 - Status: source change only; tests not executed.
+
+
+## HTTP response confidentiality
+- [x] Mark HTTP response bodies and extracted fields as sensitive for subsequent logs; preserve runtime values.
+- Status: code and regression test committed; verification pending.

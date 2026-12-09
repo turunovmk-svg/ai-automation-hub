@@ -444,6 +444,9 @@ sealed class ScriptStep {
                 ctx.log("HTTP ${lastResult.statusCode} OK")
                 storeResponseAs?.let { name ->
                     ctx.variables[name] = ScriptValue.Str(lastResult.body)
+                    // Ответ может содержать токены/персональные данные; держим его и
+                    // производные подстановки замаскированными в журналах.
+                    ctx.markSecretDerived(name)
                     ctx.log("Ответ сохранён в $name (${lastResult.body.length} байт)")
                 }
                 storeStatusAs?.let { name ->
@@ -455,6 +458,8 @@ sealed class ScriptStep {
                     // extract возвращает ScriptValue; JSON_NULL означает «поле отсутствует»
                     if (extracted !is ScriptValue.JsonNull) {
                         ctx.variables[varName] = extracted
+                        // Поля из HTTP-ответа также считаются чувствительными по умолчанию.
+                        ctx.markSecretDerived(varName)
                         ctx.log("Извлечено $jsonPath -> $varName")
                     } else {
                         ctx.log("Поле $jsonPath не найдено в ответе")

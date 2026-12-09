@@ -200,6 +200,35 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `http response variables are masked when later logged`() = runTest {
+        host.nextHttpResult = HttpResult(
+            success = true,
+            statusCode = 200,
+            body = """{"access_token":"server-issued-secret"}"""
+        )
+        val script = ScriptDefinition(
+            id = "http-response-secret",
+            name = "HTTP response masking",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api",
+                    extract = mapOf("access_token" to "token"),
+                    storeResponseAs = "response",
+                    id = "http-response-step"
+                ),
+                ScriptStep.Log("token={{token}} response={{response}}", id = "log-http-response")
+            )
+        )
+
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertFalse(result.log.any { it.contains("server-issued-secret") })
+        assertTrue(result.log.any { it.contains("token=***") })
+        assertTrue(result.log.any { it.contains("response=***") })
+    }
+
+    @Test
     fun `http failure fails execution`() = runTest {
         host.nextHttpResult = HttpResult(success = false, statusCode = 500, body = "", errorMessage = "Internal error")
         val script = ScriptDefinition(

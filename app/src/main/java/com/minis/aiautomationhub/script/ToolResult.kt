@@ -98,6 +98,8 @@ interface ToolExecutionContext {
     /** Показовое (маскированное) представление значения без раскрытия секретов. */
     fun displayValue(value: ScriptValue): String
     fun trackSecretDerivation(name: String, rawValue: ScriptValue)
+    /** Пометить значение как чувствительное даже если секретность пришла из HTTP-ответа. */
+    fun markSecretDerived(name: String)
     fun isSecretDerived(name: String): Boolean
 
     /** Выполнить вложенные шаги (ветки Condition, тело Loop/Foreach, ветки подтверждения). */
@@ -158,7 +160,11 @@ class SimpleToolContext(
     }
 
     override fun trackSecretDerivation(name: String, rawValue: ScriptValue) {
-        // Контекст без движка не отслеживает тainted-переменные.
+        // Контекст без движка не отслеживает tainted-переменные.
+    }
+
+    override fun markSecretDerived(name: String) {
+        // Контекст без движка не ведёт журнал секретности.
     }
 
     override fun isSecretDerived(name: String): Boolean = false

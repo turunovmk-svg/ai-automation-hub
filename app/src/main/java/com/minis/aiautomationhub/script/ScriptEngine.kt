@@ -86,6 +86,9 @@ class ScriptEngine(
         override fun displayValue(value: ScriptValue): String = this@ScriptEngine.displayValue(value)
         override fun trackSecretDerivation(name: String, rawValue: ScriptValue) =
             this@ScriptEngine.trackSecretDerivation(name, rawValue)
+        override fun markSecretDerived(name: String) {
+            this@ScriptEngine.secretDerivedVars.add(name)
+        }
         override fun isSecretDerived(name: String): Boolean =
             this@ScriptEngine.secretDerivedVars.contains(name)
         override suspend fun executeNested(steps: List<ScriptStep>, trackCompletion: Boolean) {

@@ -177,3 +177,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## HTTP error-history redaction — 2026-12-09
 - HTTP step failures previously propagated arbitrary `HttpResult.errorMessage` values into `ScriptExecutionException` or the persisted execution log when errors were ignored. Since transport implementations may include sensitive request details, these outputs now retain only status and a generic failure description. Added a regression test using a token-like transport error. Source-only; tests not run.
+
+
+## HTTP response variable tainting — 2026-12-09
+- HTTP response bodies and extracted JSON fields are now marked sensitive for log masking by default; values remain available to workflow logic. Added regression coverage for a response containing an `access_token`, followed by a log step. Tests not run; CI skipped due quota.

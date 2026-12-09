@@ -73,3 +73,7 @@
 
 ## HTTP error-history redaction — 2026-12-09
 - Prevented arbitrary transport error details from being persisted in workflow history. HTTP failures now log status only and use a generic exception description; regression test verifies a token-like error string is not present in logs or result error. Not build/test verified.
+
+
+## HTTP response variable tainting — 2026-12-09
+- Treat stored HTTP bodies and extracted response fields as sensitive in logs. Execution values are unchanged; secret-derived placeholders are masked. Regression test added, not executed.
