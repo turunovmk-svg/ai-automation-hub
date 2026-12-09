@@ -27,6 +27,38 @@ class ScriptGraphValidatorTest {
     }
 
     @Test
+    fun `Android action validates package timeout and required selector`() {
+        val valid = ScriptDefinition(
+            id = "android-valid",
+            name = "Android action",
+            steps = listOf(
+                ScriptStep.AndroidAppAction(
+                    operation = AndroidActionOperation.WAIT_FOR_TEXT,
+                    targetPackage = "com.example.target",
+                    selector = "Continue",
+                    timeoutMs = 5_000,
+                    id = "android-step"
+                )
+            )
+        )
+        assertTrue(ScriptGraphValidator.validate(valid).none { it.severity == Severity.ERROR })
+
+        val invalid = valid.copy(steps = listOf(
+            ScriptStep.AndroidAppAction(
+                operation = AndroidActionOperation.CLICK_TEXT,
+                targetPackage = "com..target",
+                selector = "",
+                timeoutMs = 60_000,
+                id = "android-invalid"
+            )
+        ))
+        val errors = ScriptGraphValidator.validate(invalid).filter { it.severity == Severity.ERROR }
+        assertTrue(errors.any { it.message.contains("package", ignoreCase = true) })
+        assertTrue(errors.any { it.message.contains("timeout", ignoreCase = true) })
+        assertTrue(errors.any { it.message.contains("selector", ignoreCase = true) })
+    }
+
+    @Test
     fun `http request without url produces error`() {
         val script = ScriptDefinition(
             id = "s1",

@@ -923,3 +923,7 @@
 ## Accessibility node lifecycle — 2026-12-09
 - Added explicit recycling of AccessibilityNodeInfo roots, search results and parent traversal nodes on all normal/early-return paths to avoid retaining UI-tree snapshots during repeated automation.
 - Runtime behavior and Android API compatibility still need build/device verification; phone tests remain deferred.
+
+
+## Android action graph validation regression — 2026-12-09
+- Added JVM tests for valid Android accessibility steps and rejection of invalid target package, timeout and missing selector. This complements JSON round-trip and AI-generated-step safety coverage.
