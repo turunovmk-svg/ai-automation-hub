@@ -745,3 +745,8 @@
 ## Pending-confirmation persistence failure — 2026-12-09 12:57 UTC
 - `ScriptRunner.recordExecution` now checks the synchronous save result for pending approvals. If persistence fails, the run is recorded/returned as `FAILED` with `PENDING_CONFIRMATION_PERSISTENCE_FAILED` rather than falsely reporting an actionable wait state.
 - Source-only; CI/build/tests not run.
+
+
+## Return durable confirmation-persistence result — 2026-12-09 13:02 UTC
+- Follow-up source audit found the run path was persisting the converted FAILED result if pending-confirmation storage failed, but then discarding that return value and returning the original WAITING_CONFIRMATION result. Fixed run() to return recordExecution(...), so callers see the fail-closed result.
+- This is source reviewed, not compiled or executed.

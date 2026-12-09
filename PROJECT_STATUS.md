@@ -710,3 +710,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Pending approval durability — 2026-12-09
 - A workflow no longer reports `WAITING_CONFIRMATION` if the pending approval record failed to commit. It returns a generic failure state instead. Not compiled/tested.
+
+
+## Confirmation persistence result propagation — 2026-12-09
+- Fixed the execution return path to propagate the persisted result. A failed pending-confirmation save can no longer be converted to FAILED only in history while the caller still receives WAITING_CONFIRMATION. Unverified without CI.

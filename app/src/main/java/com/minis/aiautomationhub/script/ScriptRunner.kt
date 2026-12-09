@@ -117,7 +117,7 @@ class ScriptRunner(private val context: Context) {
                 clearCheckpoint(script.id)
             }
 
-            recordExecution(script, result)
+            return@withContext recordExecution(script, result)
         } finally {
             running.remove(script.id)
         }
