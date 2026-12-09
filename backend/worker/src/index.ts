@@ -176,7 +176,7 @@ function stableJson(value: unknown, depth = 0, budget: { nodes: number } = { nod
 const SECRET_VALUE_PLACEHOLDER = /^\{\{secret:[A-Za-z0-9_.-]+}}$/;
 const BEARER_SECRET_PLACEHOLDER = /^Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}}$/i;
 const SENSITIVE_CREDENTIAL_NAMES = new Set([
-  "authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key", "api-key",
+  "authorization", "proxy-authorization", "proxy_authorization", "cookie", "set-cookie", "x-api-key", "api-key",
   "api_key", "token", "access_token", "refresh_token", "client_secret", "password", "secret",
   "session", "access-key", "x-access-key", "x-auth-token",
 ]);
@@ -240,8 +240,8 @@ function containsInlineWorkflowCredential(value: unknown, depth = 0): boolean {
     if (query && typeof query === "object" && !Array.isArray(query)) {
       for (const [name, queryValue] of Object.entries(query as Record<string, unknown>)) {
         if (isSensitiveCredentialName(name) &&
-            typeof queryValue === "string" && queryValue.trim() &&
-            !SECRET_VALUE_PLACEHOLDER.test(queryValue.trim())) return true;
+            (typeof queryValue !== "string" ||
+              (queryValue.trim() && !SECRET_VALUE_PLACEHOLDER.test(queryValue.trim())))) return true;
       }
     }
     if (typeof record.url === "string" && hasLiteralSensitiveUrlQuery(record.url)) return true;
