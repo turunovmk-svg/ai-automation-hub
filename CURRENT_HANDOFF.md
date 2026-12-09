@@ -81,3 +81,7 @@
 
 ## AI provider error redaction — 2026-12-09
 - Removed raw HTTP/provider error body and exception messages from AI generation failures. Errors retain the HTTP status or a generic invalid-response message. Not build/test verified.
+
+
+## Browser page data redaction — 2026-12-09
+- Browser READ_TEXT output stored in variables is now sensitive by default; failure errors for browser/system host operations are generic, and confirmation prompts mask selector substitutions. Regression test added, not run.

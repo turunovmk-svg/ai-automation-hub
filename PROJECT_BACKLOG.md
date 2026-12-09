@@ -119,3 +119,8 @@
 ## AI provider error confidentiality
 - [x] Avoid surfacing raw AI-provider error bodies and transport/parser exception messages.
 - Status: committed as source-only; verification pending.
+
+
+## Browser data confidentiality
+- [x] Mask stored authenticated-page text in subsequent workflow logs and avoid exposing arbitrary host error messages.
+- Status: source-only; automated verification pending.

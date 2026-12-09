@@ -229,6 +229,28 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `browser page text is masked in subsequent logs`() = runTest {
+        host.browserResult = BrowserActionResult(true, "profile-email@example.com session-token-123")
+        val script = ScriptDefinition(
+            id = "browser-page-mask",
+            name = "Browser page masking",
+            steps = listOf(
+                ScriptStep.BrowserAction(
+                    operation = BrowserOperation.READ_TEXT,
+                    storeAs = "page",
+                    id = "browser-read"
+                ),
+                ScriptStep.Log("page={{page}}", id = "log-page")
+            )
+        )
+
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertFalse(result.log.any { it.contains("profile-email@example.com") || it.contains("session-token-123") })
+        assertTrue(result.log.any { it.contains("page=***") })
+    }
+
+    @Test
     fun `http failure fails execution`() = runTest {
         host.nextHttpResult = HttpResult(success = false, statusCode = 500, body = "", errorMessage = "Internal error")
         val script = ScriptDefinition(
@@ -504,6 +526,7 @@ class ScriptEngineTest {
         var nextHttpResult: HttpResult = HttpResult(success = true, statusCode = 200, body = "mock")
         var launchResult: HostResult = HostResult(false, "not installed")
         var openUrlResult: HostResult = HostResult(false, "no browser")
+        var browserResult: BrowserActionResult = BrowserActionResult(false, "browser unavailable")
 
         override fun postNotification(title: String, message: String): HostResult {
             notifications.add(title to message)
@@ -524,6 +547,8 @@ class ScriptEngineTest {
             httpCalls.add(request)
             return nextHttpResult
         }
+
+        override suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult = browserResult
 
         override fun resolveSecret(name: String): String? = AppSecrets.get(name)
     }

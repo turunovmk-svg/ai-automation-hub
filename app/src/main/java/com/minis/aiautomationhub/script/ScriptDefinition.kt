@@ -144,7 +144,7 @@ sealed class ScriptStep {
             ctx.log("Уведомление: ${ctx.resolveMasked(title)}")
             val result = ctx.host.postNotification(resolvedTitle, resolvedText)
             if (!result.success) {
-                throw ScriptExecutionException("Уведомление не доставлено: ${result.message}")
+                throw ScriptExecutionException("Уведомление не доставлено")
             }
             val maskedTitle = ctx.resolveMasked(title)
             val maskedText = ctx.resolveMasked(text)
@@ -314,7 +314,7 @@ sealed class ScriptStep {
             ctx.log("Запуск приложения: ${ctx.resolveMasked(packageName)}")
             val result = ctx.host.launchApp(resolved)
             if (!result.success) {
-                throw ScriptExecutionException("Не удалось запустить приложение: ${result.message}")
+                throw ScriptExecutionException("Не удалось запустить приложение")
             }
             return ToolResult.fromHost(result).copy(
                 output = "App launched: $resolved",
@@ -333,7 +333,7 @@ sealed class ScriptStep {
             ctx.log("Открытие URL: ${maskUrlForLog(resolved)}")
             val result = ctx.host.openUrl(resolved)
             if (!result.success) {
-                throw ScriptExecutionException("Не удалось открыть URL: ${result.message}")
+                throw ScriptExecutionException("Не удалось открыть URL")
             }
             return ToolResult.fromHost(result).copy(
                 output = "URL opened: ${maskUrlForLog(resolved)}",
@@ -358,7 +358,7 @@ sealed class ScriptStep {
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
             if (operation != BrowserOperation.READ_TEXT) {
-                val prompt = "Browser action ${operation.wireName} on selector '${selector.take(160)}'. Confirm before changing the authenticated website."
+                val prompt = "Browser action ${operation.wireName} on selector '${ctx.resolveMasked(selector).take(160)}'. Confirm before changing the authenticated website."
                 val handler = ctx.confirmationHandler
                     ?: throw ConfirmationRequiredException(prompt, id)
                 if (!handler(prompt)) throw CancellationException("Browser action rejected by user")
@@ -376,9 +376,11 @@ sealed class ScriptStep {
                     maxChars = 12_000
                 )
             )
-            if (!result.success) throw ScriptExecutionException(result.output)
+            if (!result.success) throw ScriptExecutionException("Browser action failed")
             if (operation == BrowserOperation.READ_TEXT && !storeAs.isNullOrBlank()) {
                 ctx.variables[storeAs] = ScriptValue.Str(result.output.take(12_000))
+                // Page text can contain authenticated account data and tokens.
+                ctx.markSecretDerived(storeAs)
             }
             // Never place form values or page contents in the execution log.
             val summary = if (operation == BrowserOperation.READ_TEXT) {
