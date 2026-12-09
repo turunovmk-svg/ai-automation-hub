@@ -63,11 +63,13 @@ class ScriptRunner(private val context: Context) {
     ): ExecutionResult = withContext(Dispatchers.IO) {
         // Validate at the execution boundary too: imports, schedules and background workers
         // must not bypass the editor's validation gate.
-        val validationErrors = ScriptGraphValidator.validate(script).filter { it.severity == Severity.ERROR }
-        if (validationErrors.isNotEmpty()) {
+        val validationIssues = runCatching { ScriptGraphValidator.validate(script) }.getOrNull()
+        val validationErrors = validationIssues?.filter { it.severity == Severity.ERROR }.orEmpty()
+        if (validationIssues == null || validationErrors.isNotEmpty()) {
+            val errorCount = validationIssues?.let { validationErrors.size } ?: 1
             val invalid = ExecutionResult(
                 status = ScriptStatus.FAILED,
-                log = listOf("Сценарий не прошёл проверку: ${validationErrors.size} критических ошибок"),
+                log = listOf("Сценарий не прошёл проверку: $errorCount критических ошибок"),
                 durationMs = 0,
                 error = "VALIDATION_FAILED"
             )

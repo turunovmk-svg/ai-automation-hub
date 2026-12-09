@@ -333,3 +333,8 @@
 ## Vault version range
 - [x] Keep server/client vault version ranges consistent and reject overflow.
 - [ ] Test version boundary and concurrent update behavior.
+
+
+## Validator failure containment
+- [x] Fail closed if graph validation throws in editor or runner.
+- [ ] Add malformed-import regression and run full suite.

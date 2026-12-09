@@ -49,6 +49,7 @@ import com.minis.aiautomationhub.script.NodePosition
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptGraphBuilder
 import com.minis.aiautomationhub.script.ScriptGraphValidator
+import com.minis.aiautomationhub.script.Severity
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptTransfer
@@ -174,7 +175,8 @@ fun RoutesScreen(
         editing?.let { ScriptGraphBuilder.build(it) }
     }
     val issues: List<ValidationIssue> = remember(editing) {
-        editing?.let { ScriptGraphValidator.validate(it) } ?: emptyList()
+        if (editing == null) emptyList() else runCatching { ScriptGraphValidator.validate(editing!!) }
+            .getOrElse { listOf(ValidationIssue(Severity.ERROR, null, "Не удалось проверить сценарий. Проверьте импортированные данные.")) }
     }
 
     fun addStepOfType(type: String) {

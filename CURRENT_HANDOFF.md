@@ -317,3 +317,8 @@
 
 ## Vault version range guard — 2026-12-09
 - Capped Worker vault versions to the Android `Int` range and made the client reject out-of-range version metadata instead of silently wrapping it during parsing.
+
+
+## Validator failure containment — 2026-12-09
+- Both editor diagnostics and the execution boundary now fail closed if validation itself throws on malformed imported data. The UI shows a generic validation error; scheduled/background execution records a sanitized FAILED result rather than crashing out of the runner.
+- Source-only; no tests/build run.
