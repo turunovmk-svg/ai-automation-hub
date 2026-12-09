@@ -214,11 +214,11 @@ fun AiScreen(
                         busy = true
                         error = null
                         val provider: com.minis.aiautomationhub.ai.AiWorkflowProvider =
-                            if (AppSecrets.has(secretName)) {
+                            if (AppSecrets.has(secretName.trim())) {
                                 HttpAiProvider(
                                     baseUrl = baseUrl,
                                     model = model,
-                                    apiKeySecretName = secretName,
+                                    apiKeySecretName = secretName.trim(),
                                     secretStore = object : com.minis.aiautomationhub.script.SecretStore {
                                         override fun get(name: String) = AppSecrets.get(name)
                                         override fun put(name: String, value: String) = AppSecrets.put(name, value)

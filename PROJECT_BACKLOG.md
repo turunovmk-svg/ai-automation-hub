@@ -678,3 +678,8 @@
 - In Simple mode, provider setup is tucked behind an explicit setup action; generation is disabled until endpoint, model, and key are configured. The screen explicitly explains that a built-in local inference engine is not yet connected rather than implying offline AI exists.
 - Provider/transport exceptions now show a generic actionable error instead of reflecting raw exception text into the UI.
 - Source-only; validate Compose structure, preview/save behavior, and settings persistence during permission-gated build/tests.
+
+
+## AI secret-name normalization — 2026-12-09
+- The AI generation path now uses the trimmed secret identifier consistently for the preflight check and provider construction, matching the value persisted in settings.
+- Source-only; no tests/build run.
