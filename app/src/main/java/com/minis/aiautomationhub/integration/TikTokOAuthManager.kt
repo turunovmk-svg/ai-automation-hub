@@ -138,9 +138,13 @@ object TikTokOAuthManager {
     fun refreshIfNeeded(context: Context): Boolean {
         val secure = SecurePreferences.getInstance(context)
         if (!AppSecrets.has("TIKTOK_ACCESS_TOKEN")) return false
-        val expiry = secure.getString("tiktok_token_expires_at", null)?.toLongOrNull() ?: return true
-        if (System.currentTimeMillis() < expiry - 60_000L) return true
-        val refreshToken = AppSecrets.get("TIKTOK_REFRESH_TOKEN") ?: return false
+        val expiry = secure.getString("tiktok_token_expires_at", null)?.toLongOrNull()
+        if (expiry != null && System.currentTimeMillis() < expiry - 60_000L) return true
+        val refreshToken = AppSecrets.get("TIKTOK_REFRESH_TOKEN")
+        // An older install may have an access token without expiry metadata. Refresh it
+        // when possible; do not silently treat a known-expired token as usable.
+        if (expiry == null && refreshToken.isNullOrBlank()) return true
+        if (refreshToken.isNullOrBlank()) return false
         val response = BackendClient.getInstance(context).refreshTikTokOAuth(refreshToken)
         if (!response.success || response.body.isNullOrBlank()) return false
         val payload = runCatching { JsonParser.parseString(response.body).asJsonObject }.getOrNull() ?: return false

@@ -139,9 +139,14 @@ object XOAuthManager {
     /** Refresh the X access token when it is near expiry; no raw response is exposed. */
     fun refreshIfNeeded(context: Context): Boolean {
         val secure = SecurePreferences.getInstance(context)
-        val expiresAt = secure.getString("x_token_expires_at", null)?.toLongOrNull() ?: return AppSecrets.has("X_ACCESS_TOKEN")
-        if (System.currentTimeMillis() < expiresAt - 60_000L) return AppSecrets.has("X_ACCESS_TOKEN")
-        val refreshToken = AppSecrets.get("X_REFRESH_TOKEN") ?: return false
+        if (!AppSecrets.has("X_ACCESS_TOKEN")) return false
+        val expiresAt = secure.getString("x_token_expires_at", null)?.toLongOrNull()
+        if (expiresAt != null && System.currentTimeMillis() < expiresAt - 60_000L) return true
+        val refreshToken = AppSecrets.get("X_REFRESH_TOKEN")
+        // Legacy sessions may have no stored expiry. If a refresh token exists, refresh
+        // conservatively instead of treating the access token as immortal.
+        if (expiresAt == null && refreshToken.isNullOrBlank()) return true
+        if (refreshToken.isNullOrBlank()) return false
         val clientId = secure.getString("x_oauth_client_id", null) ?: return false
         val response = HttpEngine().execute(
             HttpRequestSpec(
