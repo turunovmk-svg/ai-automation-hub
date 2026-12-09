@@ -122,6 +122,20 @@ class ScriptDefinitionSerializationTest {
     }
 
     @Test
+    fun `excessively nested JSON is rejected before Gson parsing`() {
+        val deeplyNested = """{"id":"deep","name":"Deep","steps":""" +
+            "[".repeat(80) + "null" + "]".repeat(80) + "}"
+        assertNull(ScriptDefinition.fromJsonSafe(gson, deeplyNested))
+    }
+
+    @Test
+    fun `brackets and quotes inside JSON strings do not count as nesting`() {
+        val json = """{"id":"safe","name":"Brackets [ and { in text","steps":[{"type":"notification","title":"x","message":"quoted \\"[\\"]"}]}"""
+        val parsed = ScriptDefinition.fromJsonSafe(gson, json)
+        assertEquals("safe", parsed?.id)
+    }
+
+    @Test
     fun `null top level steps reject the scenario`() {
         assertNull(ScriptDefinition.fromJsonSafe(gson, """{"id":"bad-top-level","name":"Broken","steps":[null]}"""))
     }

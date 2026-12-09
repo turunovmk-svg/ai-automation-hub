@@ -39,10 +39,44 @@ data class ScriptDefinition(
          * значения по умолчанию, битые записи (без id/name) отбрасываются.
          */
         private const val MAX_SERIALIZED_SCRIPT_CHARS = 1_000_000
+        private const val MAX_JSON_NESTING_DEPTH = 64
+
+        /**
+         * A byte/character limit alone does not stop a small, adversarially deeply nested
+         * JSON document from exhausting the parser stack. Scan structural nesting while
+         * respecting quoted strings and escapes before invoking Gson.
+         */
+        private fun hasSafeJsonNesting(json: String): Boolean {
+            var depth = 0
+            var inString = false
+            var escaped = false
+            for (char in json) {
+                if (inString) {
+                    when {
+                        escaped -> escaped = false
+                        char == '\\\\' -> escaped = true
+                        char == '"' -> inString = false
+                    }
+                    continue
+                }
+                when (char) {
+                    '"' -> inString = true
+                    '{', '[' -> {
+                        depth++
+                        if (depth > MAX_JSON_NESTING_DEPTH) return false
+                    }
+                    '}', ']' -> {
+                        depth--
+                        if (depth < 0) return false
+                    }
+                }
+            }
+            return depth == 0 && !inString
+        }
 
         fun fromJsonSafe(gson: com.google.gson.Gson, json: String): ScriptDefinition? {
-            // Scenarios can arrive from imported files or remote sync. Bound input before Gson allocates the object graph.
-            if (json.length > MAX_SERIALIZED_SCRIPT_CHARS) return null
+            // Bound input and structural depth before Gson allocates the object graph.
+            if (json.length > MAX_SERIALIZED_SCRIPT_CHARS || !hasSafeJsonNesting(json)) return null
             return try {
                 val parsed = gson.fromJson(json, ScriptDefinition::class.java) ?: return null
                 val steps = parsed.steps ?: emptyList()
