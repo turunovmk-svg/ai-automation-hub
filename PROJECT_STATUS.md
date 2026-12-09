@@ -130,3 +130,5 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Editor improvement fixes the default-placeholder trap, but UI still needs a final audit for editing existing steps in graph mode, fresh script list state, and end-to-end execution behavior.
 
 - Hardened Worker request parsing to enforce the 1 MB cap while streaming the body, before buffering the full payload; this protects unauthenticated login/registration endpoints from oversized chunked bodies. Worker typecheck/runtime remains unverified.
+
+- Fixed two editor navigation/state defects found during source audit: (1) creating a workflow from the empty Routes screen now reinitializes the editor when the parent supplies the newly created script; (2) the script selector refreshes after saves, and tapping a graph node now opens its property editor unless the user is actively connecting ports. These are not yet build-verified.

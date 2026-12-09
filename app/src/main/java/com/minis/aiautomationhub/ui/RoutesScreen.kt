@@ -69,9 +69,10 @@ fun RoutesScreen(
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
 
-    val scripts by remember { mutableStateOf(repository.getScripts()) }
+    var scripts by remember(initialScript) { mutableStateOf(repository.getScripts()) }
 
-    var editing by remember { mutableStateOf(initialScript ?: scripts.firstOrNull()) }
+    // Reinitialize when the parent creates/selects a script while this route stays mounted.
+    var editing by remember(initialScript) { mutableStateOf(initialScript ?: scripts.firstOrNull()) }
     var mode by remember { mutableStateOf(EditorMode.Graph) }
     var selectedStepId by remember { mutableStateOf<String?>(null) }
     var stepToEdit by remember { mutableStateOf<ScriptStep?>(null) }
@@ -87,8 +88,12 @@ fun RoutesScreen(
     var validationMessage by remember { mutableStateOf<String?>(null) }
 
     fun persist(updated: ScriptDefinition) {
-        editing = updated
-        repository.saveScript(updated, overwrite = true)
+        if (repository.saveScript(updated, overwrite = true)) {
+            editing = updated
+            scripts = repository.getScripts()
+        } else {
+            validationMessage = "Ошибка: сценарий не сохранён"
+        }
     }
 
     /** Тап по узлу завершает связь из выбранного порта (если выбран) */
@@ -284,7 +289,12 @@ fun RoutesScreen(
                                 graph = graph,
                                 selectedStepId = selectedStepId,
                                 onStepSelected = { stepId ->
-                                    if (pendingPort != null) connectTo(stepId) else selectedStepId = stepId
+                                    if (pendingPort != null) {
+                                        connectTo(stepId)
+                                    } else {
+                                        selectedStepId = stepId
+                                        editing?.steps?.firstOrNull { it.id == stepId }?.let { stepToEdit = it }
+                                    }
                                 },
                                 onPortTap = ::selectPort,
                                 pendingPort = pendingPort,
