@@ -656,3 +656,8 @@
 ## Pinned proxy lifecycle hardening — 2026-12-09
 - Removed the per-request header timeout after a successful CONNECT, bounded active client sockets, and close all tracked sockets during teardown to avoid idle tunnel disconnects and leaked connections.
 - Source-only correction; proxy protocol tests and runtime browser traffic must verify behavior before this is considered resolved.
+
+
+## Pinned proxy static review — 2026-12-09
+- Corrected CONNECT authority parsing to use a block-bodied Kotlin function so early rejection returns are legal Kotlin syntax.
+- This source review is not a substitute for the permission-gated Android build and proxy integration tests.

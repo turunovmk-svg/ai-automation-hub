@@ -172,16 +172,18 @@ class PinnedWebViewProxy : Closeable {
         }
     }
 
-    private fun parseAuthority(authority: String): Pair<String, Int>? = try {
-        if (authority.length > 300 || authority.any { it <= ' ' || it == '@' || it == '/' || it == '?' || it == '#' }) {
-            return null
+    private fun parseAuthority(authority: String): Pair<String, Int>? {
+        if (authority.length > 300 || authority.any {
+                it <= ' ' || it == '@' || it == '/' || it == '?' || it == '#'
+            }) return null
+        return try {
+            val uri = URI("https://$authority")
+            val host = uri.host?.takeIf { it.isNotBlank() } ?: return null
+            val port = if (uri.port == -1) 443 else uri.port
+            if (port !in 1..65535 || uri.rawUserInfo != null) null else host to port
+        } catch (_: Exception) {
+            null
         }
-        val uri = URI("https://$authority")
-        val host = uri.host?.takeIf { it.isNotBlank() } ?: return null
-        val port = if (uri.port == -1) 443 else uri.port
-        if (port !in 1..65535 || uri.rawUserInfo != null) null else host to port
-    } catch (_: Exception) {
-        null
     }
 
     private fun formatHost(host: String): String =
