@@ -202,7 +202,7 @@ fun StepEditDialog(
                             )
                         }
                         LabeledField("Тело запроса", body, { body = it }, fieldColors())
-                        LabeledField("Заголовки (по одному в строке: Ключ: Значение)", headersText, { headersText = it }, fieldColors())
+                        LabeledField("Заголовки: токены только через {{secret:NAME}} / {{var}}", headersText, { headersText = it; validationMessage = null }, fieldColors())
                         LabeledField("Query-параметры (Ключ: Значение)", queryText, { queryText = it }, fieldColors())
                         LabeledField("Таймаут, сек", timeout, { timeout = it.filter { c -> c.isDigit() } }, fieldColors())
                         LabeledField("Повторов при ошибке", retries, { retries = it.filter { c -> c.isDigit() } }, fieldColors())
@@ -215,12 +215,19 @@ fun StepEditDialog(
                             val allowedMethods = setOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
                             val validUrl = url.trim().startsWith("http://", ignoreCase = true) ||
                                 url.trim().startsWith("https://", ignoreCase = true)
+                            val parsedHeaders = parsePairs(headersText)
+                            val inlineCredential = parsedHeaders.any { (name, value) ->
+                                isSensitiveHeader(name) && !HEADER_PLACEHOLDER.containsMatchIn(value)
+                            }
                             when {
                                 normalizedMethod !in allowedMethods -> {
                                     validationMessage = "Выберите поддерживаемый HTTP-метод."
                                 }
                                 !validUrl -> {
                                     validationMessage = "Укажите полный URL, начинающийся с http:// или https://."
+                                }
+                                inlineCredential -> {
+                                    validationMessage = "Не вставляйте ключ или cookie напрямую. Используйте {{secret:NAME}} либо {{var}}."
                                 }
                                 else -> {
                                     validationMessage = null
@@ -229,7 +236,7 @@ fun StepEditDialog(
                                         method = normalizedMethod,
                                         url = url.trim(),
                                         body = body.ifBlank { null },
-                                        headers = parsePairs(headersText),
+                                        headers = parsedHeaders,
                                         query = parsePairs(queryText),
                                         timeoutMs = ((timeout.toIntOrNull() ?: 15).coerceIn(1, 300)) * 1000L,
                                         maxRetries = (retries.toIntOrNull() ?: 0).coerceIn(0, 5),
@@ -337,6 +344,15 @@ private fun String.toScriptValue(): ScriptValue {
     t.toBooleanStrictOrNull()?.let { return ScriptValue.Bool(it) }
     t.toDoubleOrNull()?.let { return ScriptValue.Num(it) }
     return ScriptValue.Str(t)
+}
+
+/** Sensitive HTTP headers must reference a secret/variable, never embed credentials in script JSON. */
+private val HEADER_PLACEHOLDER = Regex("""\{\{(?:secret:[^}]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
+
+private fun isSensitiveHeader(name: String): Boolean {
+    val key = name.trim().lowercase()
+    return key in setOf("authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key", "api-key", "apikey") ||
+        key.contains("token") || key.contains("secret") || key.contains("password")
 }
 
 /** Разбор строк «Ключ: Значение» построчно. */
