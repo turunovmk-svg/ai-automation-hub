@@ -39,6 +39,8 @@ import com.minis.aiautomationhub.script.BrowserOperation
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptRunner
+import com.minis.aiautomationhub.script.UrlGuard
+import java.net.InetAddress
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -93,8 +95,23 @@ fun BrowserScreen() {
             }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val target = request.url.toString()
                     val scheme = request.url.scheme?.lowercase()
-                    return scheme != "http" && scheme != "https"
+                    if (scheme != "http" && scheme != "https") {
+                        error = "Разрешены только HTTP(S)-адреса"
+                        return true
+                    }
+                    // Validate clicked links and redirects off the UI thread. A browser
+                    // workflow must not be able to read local routers or cloud metadata.
+                    scope.launch {
+                        val problem = withContext(Dispatchers.IO) { validateSafeBrowserUrl(target) }
+                        if (problem == null) {
+                            view.post { if (view.url != target) view.loadUrl(target) }
+                        } else {
+                            error = "Переход заблокирован: $problem"
+                        }
+                    }
+                    return true
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
@@ -233,8 +250,17 @@ fun BrowserScreen() {
                         ) {
                             error = "Нужен корректный HTTP(S)-адрес без логина и пароля в URL"
                         } else {
-                            error = null
-                            browser.loadUrl(uri.toASCIIString())
+                            val target = uri.toASCIIString()
+                            error = "Проверка адреса…"
+                            scope.launch {
+                                val problem = withContext(Dispatchers.IO) { validateSafeBrowserUrl(target) }
+                                if (problem == null) {
+                                    error = null
+                                    browser.loadUrl(target)
+                                } else {
+                                    error = "Переход заблокирован: $problem"
+                                }
+                            }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse)
@@ -395,6 +421,18 @@ fun BrowserScreen() {
     }
 }
 
+
+private fun validateSafeBrowserUrl(url: String): String? {
+    val syntax = UrlGuard.checkSyntax(url)
+    if (!syntax.valid) return syntax.error ?: "Некорректный URL"
+    val host = syntax.host ?: return "В URL отсутствует хост"
+    return try {
+        val addresses = InetAddress.getAllByName(host).toList()
+        UrlGuard.checkResolvedAddresses(host, addresses)
+    } catch (_: Exception) {
+        "Не удалось проверить DNS-адрес"
+    }
+}
 
 private fun decodeJsString(raw: String?): String {
     if (raw.isNullOrBlank() || raw == "null") return "Нет ответа от страницы"
