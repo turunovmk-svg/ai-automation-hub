@@ -755,3 +755,8 @@
 ## Fail-closed resume checkpoint requirement — 2026-12-09 13:03 UTC
 - `approvePending` now requires a successfully parsed checkpoint before resuming. Missing/corrupt checkpoints return `RESUME_CHECKPOINT_MISSING_OR_INVALID` and preserve the pending record; the runner does not start the workflow from step zero under an approval token.
 - Prevents accidental replay of earlier side effects when a resume checkpoint has been lost/corrupted. Not compiled/tested.
+
+
+## Rejection persistence guard — 2026-12-09 13:04 UTC
+- `rejectPending` now checks synchronous deletion success before clearing the checkpoint or recording cancellation. If removal fails, it returns false and leaves resume state intact instead of falsely reporting rejection while a stale approval remains actionable.
+- Not compiled/tested.

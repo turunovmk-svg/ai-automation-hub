@@ -222,7 +222,9 @@ class ScriptRunner(private val context: Context) {
         val pending = repository.listPendingConfirmations()
             .firstOrNull { it.scriptId == script.id && it.confirmed == null }
             ?: return false
-        repository.deletePendingConfirmation(pending.id)
+        // Keep both the pending record and checkpoint if the rejection cannot be
+        // durably recorded; otherwise a stale approval could survive a reported cancel.
+        if (!repository.deletePendingConfirmation(pending.id)) return false
         clearCheckpoint(script.id)
         recordExecution(
             script,

@@ -718,3 +718,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Approval resume must have a valid checkpoint — 2026-12-09
 - `approvePending` fails closed when the stored checkpoint is absent or unparsable rather than replaying the workflow from the beginning. No CI execution available.
+
+
+## Rejection storage result handling — 2026-12-09
+- Pending-confirmation rejection now fails closed when durable deletion fails, and does not clear the resume checkpoint in that case. Unverified source change.
