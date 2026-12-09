@@ -379,3 +379,7 @@
 ## Vault restore persistence hardening — 2026-12-09
 - Added `SecretStore.replaceAll` and an Android implementation that encrypts all values before a single `SharedPreferences.commit()`. Vault restore and rollback now replace the secret set rather than issuing many asynchronous writes, reducing partial-restore risk.
 - Added JVM tests for `InMemorySecretStore.replaceAll`. Not run; Android Keystore/storage failure injection remains outstanding. Secrets and settings live in separate preference files, so cross-file rollback is still best-effort, not a true database transaction.
+
+
+## Vault passphrase lifecycle — 2026-12-09
+- Passphrase state is also cleared when remote-vault lookup fails or no remote copy exists, not only after crypto operations or confirmation cancellation.

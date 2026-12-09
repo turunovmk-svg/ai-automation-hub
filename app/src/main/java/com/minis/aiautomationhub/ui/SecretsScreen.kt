@@ -306,6 +306,8 @@ fun SecretsScreen(
                             if (state != null) {
                                 if (state.second == null) uploadVaultForExpectedVersion(0)
                                 else { pendingVaultUploadVersion = state.first; showVaultUploadConfirm = true }
+                            } else {
+                                vaultPassphrase = ""
                             }
                         }
                     },
@@ -321,9 +323,11 @@ fun SecretsScreen(
                             val state = try { fetchVaultState() } catch (_: Exception) {
                                 vaultMessage = "Ошибка: сервер зашифрованной копии недоступен."; null
                             } finally { vaultBusy = false }
-                            if (state == null) return@launch
-                            if (state.second == null) vaultMessage = "Облачной копии ещё нет. Сначала сохраните её с другого устройства."
-                            else { pendingVaultRestore = state.second; showVaultRestoreConfirm = true }
+                            if (state == null) { vaultPassphrase = ""; return@launch }
+                            if (state.second == null) {
+                                vaultMessage = "Облачной копии ещё нет. Сначала сохраните её с другого устройства."
+                                vaultPassphrase = ""
+                            } else { pendingVaultRestore = state.second; showVaultRestoreConfirm = true }
                         }
                     },
                     enabled = !vaultBusy && backend.isAuthenticated(),

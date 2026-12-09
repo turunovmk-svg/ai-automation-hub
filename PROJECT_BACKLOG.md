@@ -414,3 +414,8 @@
 - [x] Route vault restore and rollback through replacement instead of repeated asynchronous per-secret writes.
 - [x] Add JVM coverage for in-memory replacement semantics.
 - [ ] Run tests/build and failure-injection checks; atomicity across the separate secret and settings preference files still relies on best-effort rollback.
+
+
+## Vault passphrase lifecycle
+- [x] Clear passphrase on failed/no-copy lookup paths.
+- [ ] Verify final UI interactions in the deferred build/device test.

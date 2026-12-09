@@ -555,3 +555,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Sensitive-field variable-placeholder bypass closed — 2026-12-09
 - Sensitive HTTP headers, query fields, URL query values and recognizable body credentials now accept only explicit {{secret:NAME}} placeholders (and Bearer {{secret:NAME}} for Authorization). Generic {{var}} placeholders are rejected in sensitive fields because the validator cannot prove the variable is secret-derived.
 - Updated editor, cloud-sync guard and recursive runner validation consistently; added regression cases for ordinary variable placeholders. Tests are unrun.
+
+
+## Vault passphrase lifecycle — 2026-12-09
+- Passphrase state is also cleared when remote-vault lookup fails or no remote copy exists, not only after crypto operations or confirmation cancellation.
