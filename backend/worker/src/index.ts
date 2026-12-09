@@ -250,7 +250,7 @@ export function containsInlineWorkflowCredential(value: unknown, depth = 0): boo
   return Object.values(record).some((item) => containsInlineWorkflowCredential(item, depth + 1));
 }
 
-function validateScript(value: unknown): { id: string; name: string; version: number; json: string } | null {
+export function validateScript(value: unknown): { id: string; name: string; version: number; json: string } | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const item = value as Record<string, unknown>;
   if (typeof item.id !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(item.id)) return null;

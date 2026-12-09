@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { containsInlineWorkflowCredential } from "../src/index.ts";
+import { containsInlineWorkflowCredential, validateScript } from "../src/index.ts";
 
 const step = (overrides = {}) => ({
   type: "http-request",
@@ -64,6 +64,25 @@ test("walks nested workflow branches and rejects malformed sensitive query value
   assert.equal(containsInlineWorkflowCredential([step({
     query: { token: { unexpected: "shape" } },
   })]), true);
+});
+
+test("the actual Worker workflow validator rejects inline credentials before persistence", () => {
+  const unsafe = validateScript({
+    id: "scenario-1",
+    name: "unsafe",
+    version: 1,
+    steps: [step({ headers: { Authorization: "Bearer literal-token" } })],
+  });
+  assert.equal(unsafe, null);
+
+  const safe = validateScript({
+    id: "scenario-2",
+    name: "safe",
+    version: 1,
+    steps: [step({ headers: { Authorization: "Bearer {{secret:API_TOKEN}}" } })],
+  });
+  assert.ok(safe);
+  assert.equal(safe.id, "scenario-2");
 });
 
 test("does not scan unrelated non-HTTP data as credentials", () => {
