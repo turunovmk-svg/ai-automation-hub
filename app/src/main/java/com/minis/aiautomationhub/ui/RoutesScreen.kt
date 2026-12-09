@@ -88,8 +88,16 @@ fun RoutesScreen(
     var validationMessage by remember { mutableStateOf<String?>(null) }
 
     fun persist(updated: ScriptDefinition) {
-        if (repository.saveScript(updated, overwrite = true)) {
-            editing = updated
+        val currentVersion = editing?.version ?: 0
+        // Every persisted change, including graph-layout-only changes, must advance
+        // the version so backend sync can detect and propagate it.
+        val versioned = if (updated.version <= currentVersion) {
+            updated.copy(version = currentVersion + 1)
+        } else {
+            updated
+        }
+        if (repository.saveScript(versioned, overwrite = true)) {
+            editing = versioned
             scripts = repository.getScripts()
         } else {
             validationMessage = "Ошибка: сценарий не сохранён"
