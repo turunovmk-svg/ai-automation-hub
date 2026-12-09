@@ -281,12 +281,38 @@ class ScriptRunner(private val context: Context) {
                 checkpoint.completedStepIds == null ||
                 checkpoint.secretDerivedVariables == null ||
                 checkpoint.variables.keys.any { it.isBlank() } ||
-                !checkpoint.variables.keys.containsAll(checkpoint.secretDerivedVariables)
+                !checkpoint.variables.keys.containsAll(checkpoint.secretDerivedVariables) ||
+                !collectKnownStepIds(script.steps).containsAll(checkpoint.completedStepIds)
             ) return null
             checkpoint
         } catch (_: Exception) {
             null
         }
+    }
+
+    /** Collect valid IDs recursively so corrupt checkpoints cannot skip real steps. */
+    private fun collectKnownStepIds(steps: List<ScriptStep>): Set<String> {
+        val ids = linkedSetOf<String>()
+        fun visit(items: List<ScriptStep>) {
+            for (step in items) {
+                ids += step.id
+                when (step) {
+                    is ScriptStep.Condition -> {
+                        visit(step.onTrue)
+                        visit(step.onFalse)
+                    }
+                    is ScriptStep.Foreach -> visit(step.body)
+                    is ScriptStep.Loop -> visit(step.body)
+                    is ScriptStep.UserConfirmation -> {
+                        visit(step.onConfirm)
+                        visit(step.onCancel)
+                    }
+                    else -> Unit
+                }
+            }
+        }
+        visit(steps)
+        return ids
     }
 
     fun clearCheckpoint(scriptId: String) {
