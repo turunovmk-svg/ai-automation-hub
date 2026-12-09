@@ -85,20 +85,7 @@ class HttpAiProvider(
         }
         val content = JSONObject(response.body).getJSONArray("choices")
             .getJSONObject(0).getJSONObject("message").getString("content")
-        val json = WorkflowValidator.extractJsonObject(content)
-        val result = JSONObject(json)
-        val operation = result.optString("operation")
-        val selector = result.optString("selector")
-        val value = result.optString("value")
-        val explanation = result.optString("explanation")
-        require(operation in setOf("read-text", "click", "fill", "submit")) { "AI вернул неизвестное действие" }
-        require(selector.length <= 500 && value.length <= 4_000 && explanation.length <= 500) { "AI вернул слишком длинное действие" }
-        if (operation in setOf("click", "fill", "submit")) require(selector.isNotBlank()) { "AI не указал CSS-селектор" }
-        if (operation == "fill") require(value.isNotEmpty()) { "AI не указал значение для заполнения" }
-        require(!selector.contains("{{secret:", ignoreCase = true) && !value.contains("{{secret:", ignoreCase = true)) {
-            "AI не может использовать секреты в браузерном действии"
-        }
-        return BrowserActionSuggestion(operation, selector, value, explanation)
+        return parseBrowserActionSuggestion(content)
     }
 
     override fun generate(description: String, existingScriptIds: Set<String>): AiResult {
@@ -197,4 +184,21 @@ class HttpAiProvider(
             Используй только эти типы шагов.
         """.trimIndent()
     }
+}
+
+internal fun parseBrowserActionSuggestion(content: String): BrowserActionSuggestion {
+    val json = WorkflowValidator.extractJsonObject(content)
+    val result = JSONObject(json)
+    val operation = result.optString("operation")
+    val selector = result.optString("selector")
+    val value = result.optString("value")
+    val explanation = result.optString("explanation")
+    require(operation in setOf("read-text", "click", "fill", "submit")) { "AI вернул неизвестное действие" }
+    require(selector.length <= 500 && value.length <= 4_000 && explanation.length <= 500) { "AI вернул слишком длинное действие" }
+    if (operation in setOf("click", "fill", "submit")) require(selector.isNotBlank()) { "AI не указал CSS-селектор" }
+    if (operation == "fill") require(value.isNotEmpty()) { "AI не указал значение для заполнения" }
+    require(!selector.contains("{{secret:", ignoreCase = true) && !value.contains("{{secret:", ignoreCase = true)) {
+        "AI не может использовать секреты в браузерном действии"
+    }
+    return BrowserActionSuggestion(operation, selector, value, explanation)
 }
