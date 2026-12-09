@@ -48,18 +48,10 @@ verify_and_build_debug:
       - app/build/outputs/apk/debug/app-debug.apk
     expire_in: 1 week
   rules:
-    - changes:
-        - "app/src/main/**/*.kt"
-        - "app/src/main/res/**/*"
-        - "app/src/main/AndroidManifest.xml"
-        - "app/src/test/**/*.kt"
-        - "app/build.gradle.kts"
-        - "build.gradle.kts"
-        - "settings.gradle.kts"
-        - "gradle.properties"
-        - "gradle/wrapper/**/*"
-        - "gradlew"
-        - ".gitlab-ci.yml"
+    # Always create the verification job for branch and tag pipelines.
+    # This also guarantees release_build's needs dependency exists.
+    - if: '$CI_COMMIT_BRANCH'
+    - if: '$CI_COMMIT_TAG'
 
 release_build:
   extends: .android_setup

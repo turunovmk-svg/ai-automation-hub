@@ -23,6 +23,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Unit tests: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/jobs/18790616443
 - Debug APK build: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/jobs/18790616442
 - This proves the test task and debug APK build passed for that SHA. It does not prove release packaging or product readiness.
+- CI optimization commit `95979cb38a7cb49f82bfb78987b9df705069bec9` created pipeline #362 (`3173682200`), which failed immediately without creating jobs. Root cause: the `rules:changes` gate excluded the verification job while the manual release job depended on it. Follow-up removes the changes gate so every branch/tag pipeline has a verification job.
 
 ## Recent code changes (verify against current HEAD)
 - `a28a8de1794a59ebd285b53998e426027311e21e` — prevent concurrent duplicate script execution.
@@ -42,10 +43,10 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Current handoff
 - **Checked (UTC):** 2026-12-09, after pipeline #360 verification jobs completed.
-- **Branch / last verified code HEAD:** `work/recover-local-progress` / `9772cfc3b36780c5211b56e313cdc0638eabee5f`.
+- **Branch / last verified code HEAD before CI follow-up:** `work/recover-local-progress` / `95979cb38a7cb49f82bfb78987b9df705069bec9`.
 - **CI evidence:** unit tests passed; debug APK build passed; release job intentionally canceled with the pipeline.
-- **Changes in the current work chunk:** optimize CI to run tests and debug build in one job; make branch release packaging manual; update this handoff/backlog with verified evidence.
-- **Next concrete actions:** verify the CI configuration change; then harden HTTP DNS validation and implement Browser Manager in a staged, tested way.
+- **Changes in the current work chunk:** optimize CI to run tests and debug build in one job; make branch release packaging manual; fix the first CI config attempt after pipeline #362 created no jobs; update this handoff/backlog with verified evidence.
+- **Next concrete actions:** verify the corrected CI configuration; then harden HTTP DNS validation and implement Browser Manager in a staged, tested way.
 - **Do not repeat:** do not launch separate test/build/release jobs on every small commit; do not test on the phone until product readiness; no merge/release without approval.
 
 ## Instructions for MiniS
