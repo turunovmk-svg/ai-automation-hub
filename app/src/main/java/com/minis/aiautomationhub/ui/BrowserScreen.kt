@@ -371,7 +371,15 @@ fun BrowserScreen() {
     pendingAction?.let { action ->
         AlertDialog(
             onDismissRequest = { pendingAction = null },
-            title = { Text(if (action == "submit") "Отправить форму?" else "Нажать элемент?") },
+            title = {
+                Text(
+                    when (action) {
+                        "fill" -> "Заполнить поле?"
+                        "submit" -> "Отправить форму?"
+                        else -> "Нажать элемент?"
+                    }
+                )
+            },
             text = {
                 Text("Селектор: $selector\n\n${if (action == "fill") "Будет изменено значение поля (само значение здесь не отображается)." else "Это действие выполняется в открытой авторизованной сессии сайта. Проверь последствия перед продолжением."}")
             },
