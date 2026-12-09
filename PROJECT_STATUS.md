@@ -146,3 +146,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Browser action result handling — 2026-12-09 09:22 UTC
 - Source audit found a correctness bug in Browser Manager: when WebView `evaluateJavascript` returned null (including page-side JS exceptions such as invalid CSS selectors), the decoder produced a normal-looking message and the action could be reported as successful. Updated the decoder to return an explicit error for missing/unparseable results so `executeBrowserRequest` fails closed.
 - Commit: `19a0d5d226c0e4206ffe9b4caa892c854465e445` (source only, `[skip ci]`). No compilation/runtime verification due CI quota; continue audit.
+
+
+## Notification privacy hardening — 2026-12-09
+- Background workflow confirmation notifications no longer display the workflow name or user-defined confirmation prompt on the lock screen. The notification now uses generic text and opens the app for details, reducing accidental disclosure of private workflow context.
+- Source change only; no build/test or phone test. Latest expected source checkpoint is this commit; CI remains intentionally skipped due quota exhaustion.

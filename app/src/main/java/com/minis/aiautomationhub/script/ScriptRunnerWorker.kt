@@ -44,7 +44,7 @@ class ScriptRunnerWorker(
                 workDataOf(KEY_DURATION to result.durationMs)
             )
             ScriptStatus.WAITING_CONFIRMATION -> {
-                notifyConfirmationRequired(script.name, result.error ?: "Требуется подтверждение")
+                notifyConfirmationRequired()
                 Result.success(
                     workDataOf(KEY_STATUS to "waiting_confirmation", KEY_DURATION to result.durationMs)
                 )
@@ -63,7 +63,7 @@ class ScriptRunnerWorker(
     }
 
     /** Уведомление «Требуется подтверждение» с переходом в приложение. */
-    private fun notifyConfirmationRequired(scriptName: String, prompt: String) {
+    private fun notifyConfirmationRequired() {
         val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE)
             as android.app.NotificationManager
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -74,8 +74,6 @@ class ScriptRunnerWorker(
             )
             nm.createNotificationChannel(channel)
         }
-        // Секреты не раскрываем: prompt — пользовательский текст шага
-        val safePrompt = prompt.take(120)
         val intent = android.content.Intent(
             applicationContext,
             com.minis.aiautomationhub.MainActivity::class.java
@@ -93,7 +91,7 @@ class ScriptRunnerWorker(
         val notification = androidx.core.app.NotificationCompat.Builder(applicationContext, "script_confirmation")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Требуется подтверждение")
-            .setContentText("Сценарий «$scriptName»: $safePrompt")
+            .setContentText("Откройте приложение, чтобы проверить запрос.")
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build()

@@ -43,3 +43,8 @@
 - Latest code commit: `19a0d5d226c0e4206ffe9b4caa892c854465e445`.
 - Fixed false-success reporting when WebView JavaScript evaluation returns null or an unparseable response. Such cases now become explicit errors, not successful browser actions.
 - No CI or phone testing. Latest source remains unverified.
+
+
+## Notification privacy hardening — 2026-12-09
+- Updated `ScriptRunnerWorker`: confirmation notifications no longer expose workflow names or user-authored prompt text in notification previews; generic text directs the user to open the app.
+- Source-only change; no compile/test verification. CI quota remains blocked; no phone test, merge, or release.

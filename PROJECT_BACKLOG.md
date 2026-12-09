@@ -75,3 +75,8 @@
 ## Browser execution result correctness — 2026-12-09
 - Fixed in source: missing/null/unparseable `evaluateJavascript` responses no longer look like successful actions. Invalid selectors/page-side JS errors should fail closed rather than produce a success result.
 - Status: SOURCE CHANGE / NOT COMPILED OR RUNTIME-VERIFIED. Keep browser execution partial pending tests.
+
+
+## Notification privacy — 2026-12-09
+- [x] Remove user-controlled workflow name/prompt from background confirmation notification preview; use generic text instead.
+- Status: source-only, not compile/runtime verified. CI intentionally skipped because quota remains exhausted.
