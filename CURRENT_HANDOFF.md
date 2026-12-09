@@ -712,3 +712,10 @@
 - Added a pre-Gson structural scan that rejects scenario JSON with nesting depth above 64, while correctly ignoring brackets inside quoted strings and honoring JSON backslash escapes. Added JVM regression cases for excessive depth and bracket characters in ordinary text.
 - Latest HEAD: `4ed2d2b191a72690313438c1d71663cf4186e6a9`.
 - Not compiled or executed; no build/test result implied. CI remains skipped due exhausted quota. No phone test, deployment, merge or release.
+
+
+## Checkpoint durability guard — 2026-12-09 12:50 UTC
+- Source commit: `9919d8d917d07a54ceb4141be6833561efbe3ecb`.
+- `ScriptRunner.saveCheckpoint` now checks the synchronous encrypted-preferences commit result. If persistence fails, it raises a generic internal failure that the engine records as a failed run instead of continuing while falsely implying resume state is durable.
+- Latest source checkpoint: `9919d8d917d07a54ceb4141be6833561efbe3ecb`.
+- Source-only; compile/tests NOT RUN due exhausted CI quota. No phone test, deployment, merge or release.

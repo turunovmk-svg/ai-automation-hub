@@ -684,3 +684,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Latest source checkpoint: `4ed2d2b191a72690313438c1d71663cf4186e6a9`.
 - Scenario JSON now has both a 1,000,000-character bound and a structural nesting-depth limit of 64 before Gson parsing. Added tests for deep nesting and bracket characters inside text.
 - Source-only and NOT VERIFIED; no build/tests or phone test. CI quota remains exhausted.
+
+
+## Checkpoint persistence failure handling — 2026-12-09 12:50 UTC
+- Latest HEAD: `9919d8d917d07a54ceb4141be6833561efbe3ecb`.
+- Workflow execution now stops with a generic recorded failure if an encrypted checkpoint cannot be committed, rather than silently continuing without reliable resume state.
+- Not compiled or tested; CI remains skipped due exhausted quota. No phone test, merge or release.
