@@ -115,6 +115,22 @@ class ScriptEngine(
         stepCount = 0
         completedStepIds.clear()
 
+        // Never reinterpret a checkpoint from another workflow or an impossible
+        // position as a valid resume; doing so can skip or repeat external side effects.
+        if (resumeFrom != null && (
+                resumeFrom.scriptId != script.id ||
+                resumeFrom.stepIndex !in script.steps.indices ||
+                resumeFrom.variables.keys.any { it.isBlank() } ||
+                !resumeFrom.variables.keys.containsAll(resumeFrom.secretDerivedVariables)
+            )) {
+            return ExecutionResult(
+                status = ScriptStatus.FAILED,
+                log = listOf("Контрольная точка не соответствует сценарию или содержит некорректное состояние; продолжение остановлено"),
+                durationMs = System.currentTimeMillis() - startTime,
+                error = "INVALID_RESUME_CHECKPOINT"
+            )
+        }
+
         // Resume: восстанавливаем переменные и множество завершённых шагов
         if (resumeFrom != null && resumeFrom.scriptId == script.id) {
             variables.putAll(resumeFrom.variables)
