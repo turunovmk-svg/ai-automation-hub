@@ -719,3 +719,10 @@
 - `ScriptRunner.saveCheckpoint` now checks the synchronous encrypted-preferences commit result. If persistence fails, it raises a generic internal failure that the engine records as a failed run instead of continuing while falsely implying resume state is durable.
 - Latest source checkpoint: `9919d8d917d07a54ceb4141be6833561efbe3ecb`.
 - Source-only; compile/tests NOT RUN due exhausted CI quota. No phone test, deployment, merge or release.
+
+
+## HTTP secret-taint transport guard — 2026-12-09 12:51 UTC
+- Source commit: `6198ac072fcefa64110cdbb24be99527192820e5`.
+- Fixed a defense-in-depth gap: after a workflow resolves a secret-derived template, the HTTP transport previously received only resolved strings and independently rechecked cleartext requests with taint hardcoded false. `HttpRequestSpec` now carries `containsSecretDerivedSubstitution` from the step to `HttpEngine`; the transport rejects secret-derived cleartext before DNS resolution. Added JVM regression test.
+- Latest source checkpoint: `6198ac072fcefa64110cdbb24be99527192820e5`.
+- Not compiled/tested; CI quota exhausted. No phone test, deployment, merge or release.

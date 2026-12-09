@@ -690,3 +690,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Latest HEAD: `9919d8d917d07a54ceb4141be6833561efbe3ecb`.
 - Workflow execution now stops with a generic recorded failure if an encrypted checkpoint cannot be committed, rather than silently continuing without reliable resume state.
 - Not compiled or tested; CI remains skipped due exhausted quota. No phone test, merge or release.
+
+
+## HTTP transport secret-taint defense-in-depth — 2026-12-09 12:51 UTC
+- Latest source checkpoint: `6198ac072fcefa64110cdbb24be99527192820e5`.
+- Secret-derived template taint is now propagated in the HTTP request specification and independently enforced at the transport boundary before DNS resolution. Regression test added.
+- Source-only, NOT VERIFIED; no build/test run due exhausted CI quota.
