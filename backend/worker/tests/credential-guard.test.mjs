@@ -1,6 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { containsInlineWorkflowCredential, validateScript } from "../src/index.ts";
+import { authConfigurationIsValid, containsInlineWorkflowCredential, validateScript } from "../src/index.ts";
+
+test("rejects missing, short, low-diversity and whitespace-padded auth secrets", () => {
+  assert.equal(authConfigurationIsValid({ AUTH_SECRET: "" }), false);
+  assert.equal(authConfigurationIsValid({ AUTH_SECRET: "short" }), false);
+  assert.equal(authConfigurationIsValid({ AUTH_SECRET: "A".repeat(64) }), false);
+  assert.equal(authConfigurationIsValid({ AUTH_SECRET: "aB3! ".repeat(8) }), false);
+});
+
+test("accepts a sufficiently long, diverse, unpadded auth secret", () => {
+  assert.equal(authConfigurationIsValid({
+    AUTH_SECRET: "Q8!mZ4#rV2@pL9$xT6^wN3&bK7*eH5?s",
+  }), true);
+});
 
 const step = (overrides = {}) => ({
   type: "http-request",

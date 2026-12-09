@@ -19,7 +19,7 @@ const MAX_SCRIPT_BYTES = 200_000;
 const TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 /** Fail closed when JWT signing is misconfigured; never issue predictable tokens. */
-function authConfigurationIsValid(env: Env): boolean {
+export function authConfigurationIsValid(env: Env): boolean {
   if (typeof env.AUTH_SECRET !== "string") return false;
   const secret = env.AUTH_SECRET;
   if (encoder.encode(secret).byteLength < 32 || secret !== secret.trim()) return false;

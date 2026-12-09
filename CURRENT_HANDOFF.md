@@ -524,3 +524,8 @@
 ## Browser TLS failure handling — 2026-12-09
 - [x] Explicitly cancel WebView navigation on TLS/certificate errors and surface a generic warning; no “continue anyway” bypass is offered for authenticated sessions.
 - [ ] Device/browser runtime test remains pending; DNS socket pinning is still an unresolved release blocker.
+
+
+## Worker authentication configuration regression tests — 2026-12-09
+- [x] Exported the pure auth-secret sanity validator for unit tests and added coverage for missing/short secrets, repeated-character low entropy, padded whitespace and a valid diverse secret.
+- [ ] Node Worker tests have not been executed in this environment; deployment secret must still be independently generated and configured in Cloudflare.
