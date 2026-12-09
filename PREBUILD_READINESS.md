@@ -3,7 +3,7 @@
 Updated: 2026-12-09
 Repository: https://gitlab.com/turunovmk-svg/ai-automation-hub
 Working branch: `work/recover-local-progress`
-Snapshot commit: `5e8ca32d94908a7ea6f52d82d98b2afcdcfbe1c5`
+Snapshot commit: `ef656ae810d3beeca8f71cfc48eed646342b8b46`
 
 ## Policy
 - Do not merge, release, deploy, or test on the user's phone without explicit approval.
@@ -66,3 +66,9 @@ Snapshot commit: `5e8ca32d94908a7ea6f52d82d98b2afcdcfbe1c5`
 ## Account history deletion feedback (2026-12-09)
 - The account screen now reports whether history deletion was actually persisted, instead of closing the confirmation dialog without feedback. The callback returns the repository's Boolean commit result.
 - Source-only change; no compile or test result is implied.
+
+
+## Latest super-step changes
+- `5e8ca32d`: a workflow restore and removal of its older tombstone now share one `SharedPreferences` commit, avoiding a split persisted state if the second write would have failed.
+- `ef656ae8`: account history deletion now displays success/failure based on the repository's actual persistence result. Both AccountScreen call sites return the commit result.
+- Both are source-only changes. The branch still has no current-head compile/test evidence; these commits intentionally used `[skip ci]` and must not be described as verified.
