@@ -5,12 +5,18 @@ package com.minis.aiautomationhub.ui
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -29,8 +35,7 @@ import com.minis.aiautomationhub.script.ScriptValue
  *
  * Поддержанные типы: SetVariable, Condition, HttpRequest, Notification,
  * Delay, UserConfirmation, LaunchApp, OpenUrl, Log, Loop, Foreach.
- * Вложенные шаги (onTrue/onFalse/body/...) редактируются как отдельные
- * шаги списка (ограничение текущей модели UI).
+ * Вложенные шаги ветвей и циклов можно добавлять, редактировать и удалять прямо из диалога.
  *
  * Секреты не отображаются и не подставляются: пользователь работает
  * только с подстановками {{secret:NAME}} / {{var}}.
@@ -111,22 +116,22 @@ fun StepEditDialog(
                         var left by remember { mutableStateOf(step.left.toEditable()) }
                         var operator by remember { mutableStateOf(step.operator) }
                         var right by remember { mutableStateOf(step.right.toEditable()) }
+                        var trueSteps by remember { mutableStateOf(step.onTrue) }
+                        var falseSteps by remember { mutableStateOf(step.onFalse) }
                         LabeledField("Левое значение ({{var}} или число)", left, { left = it }, fieldColors())
                         LabeledField("Оператор (>= <= > < == !=)", operator, { operator = it.trim() }, fieldColors())
                         LabeledField("Правое значение", right, { right = it }, fieldColors())
-                        Text(
-                            text = "Ветви TRUE/FALSE содержат ${step.onTrue.size} / ${step.onFalse.size} шаг(ов)",
-                            style = typography.monoSmall,
-                            color = colors.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 6.dp, bottom = 6.dp)
-                        )
+                        NestedStepsEditor("ВЕТВЬ TRUE", trueSteps, { trueSteps = it })
+                        NestedStepsEditor("ВЕТВЬ FALSE", falseSteps, { falseSteps = it })
                         SaveAction {
                             val op = if (operator in setOf(">=", "<=", ">", "<", "==", "!=")) operator else "=="
                             onSave(
                                 step.copy(
                                     left = left.toScriptValue(),
                                     operator = op,
-                                    right = right.toScriptValue()
+                                    right = right.toScriptValue(),
+                                    onTrue = trueSteps,
+                                    onFalse = falseSteps
                                 )
                             )
                         }
@@ -134,29 +139,31 @@ fun StepEditDialog(
 
                     is ScriptStep.UserConfirmation -> {
                         var prompt by remember { mutableStateOf(step.prompt) }
+                        var confirmSteps by remember { mutableStateOf(step.onConfirm) }
+                        var cancelSteps by remember { mutableStateOf(step.onCancel) }
                         LabeledField("Текст запроса подтверждения", prompt, { prompt = it }, fieldColors())
-                        Text(
-                            text = "Ветви: подтвердить (${step.onConfirm.size}), отменить (${step.onCancel.size})",
-                            style = typography.monoSmall,
-                            color = colors.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 6.dp, bottom = 6.dp)
-                        )
-                        SaveAction { onSave(step.copy(prompt = prompt)) }
+                        NestedStepsEditor("ПОСЛЕ ПОДТВЕРЖДЕНИЯ", confirmSteps, { confirmSteps = it })
+                        NestedStepsEditor("ПОСЛЕ ОТКЛОНЕНИЯ", cancelSteps, { cancelSteps = it })
+                        SaveAction { onSave(step.copy(prompt = prompt, onConfirm = confirmSteps, onCancel = cancelSteps)) }
                     }
 
                     is ScriptStep.Loop -> {
                         var count by remember { mutableStateOf(step.count.toString()) }
+                        var bodySteps by remember { mutableStateOf(step.body) }
                         LabeledField("Число итераций (≤ 1000)", count, { count = it.filter { c -> c.isDigit() } }, fieldColors())
-                        SaveAction { onSave(step.copy(count = (count.toIntOrNull() ?: step.count).coerceIn(0, 1000))) }
+                        NestedStepsEditor("ТЕЛО ЦИКЛА", bodySteps, { bodySteps = it })
+                        SaveAction { onSave(step.copy(count = (count.toIntOrNull() ?: step.count).coerceIn(0, 1000), body = bodySteps)) }
                     }
 
                     is ScriptStep.Foreach -> {
                         var listVariable by remember { mutableStateOf(step.collectionVariable) }
                         var itemVariable by remember { mutableStateOf(step.itemVariable) }
+                        var bodySteps by remember { mutableStateOf(step.body) }
                         LabeledField("Переменная-коллекция", listVariable, { listVariable = it.trim() }, fieldColors())
                         LabeledField("Переменная элемента", itemVariable, { itemVariable = it.trim() }, fieldColors())
+                        NestedStepsEditor("ТЕЛО ПЕРЕБОРА", bodySteps, { bodySteps = it })
                         SaveAction {
-                            onSave(step.copy(collectionVariable = listVariable, itemVariable = itemVariable))
+                            onSave(step.copy(collectionVariable = listVariable, itemVariable = itemVariable, body = bodySteps))
                         }
                     }
 
@@ -309,6 +316,80 @@ private fun RowToggle(label: String, value: Boolean, onChange: (Boolean) -> Unit
                 checkedTrackColor = colors.plot,
                 uncheckedTrackColor = colors.surfaceElevated
             )
+        )
+    }
+}
+
+
+/**
+ * Inline editor for nested workflow steps. Each nested step uses the same validated
+ * property dialog, so condition branches, confirmation branches and loop bodies are
+ * genuinely editable rather than displaying counts only.
+ */
+@Composable
+private fun NestedStepsEditor(
+    title: String,
+    steps: List<ScriptStep>,
+    onChange: (List<ScriptStep>) -> Unit
+) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    var selectedStep by remember { mutableStateOf<ScriptStep?>(null) }
+
+    Column(modifier = androidx.compose.ui.Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp)) {
+        Text(title, style = typography.monoMedium, color = colors.plot)
+        if (steps.isEmpty()) {
+            Text("Нет вложенных шагов", style = typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+        steps.forEachIndexed { index, nested ->
+            Row(
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "${index + 1}. ${stepTitle(nested)}",
+                    style = typography.bodySmall,
+                    color = colors.onSurface,
+                    modifier = androidx.compose.ui.Modifier.weight(1f).padding(top = 8.dp)
+                )
+                TextButton(onClick = { selectedStep = nested }) { Text("Изменить") }
+                TextButton(onClick = { onChange(steps.filterNot { it.id == nested.id }) }) { Text("Удалить") }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = {
+                val next = ScriptStep.Delay(1000L)
+                onChange(steps + next)
+                selectedStep = next
+            }) { Text("+ Задержка") }
+            TextButton(onClick = {
+                val next = ScriptStep.Notification("Уведомление", "Текст")
+                onChange(steps + next)
+                selectedStep = next
+            }) { Text("+ Уведомление") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = {
+                val next = ScriptStep.HttpRequest(method = "GET", url = "https://example.com")
+                onChange(steps + next)
+                selectedStep = next
+            }) { Text("+ HTTP") }
+            TextButton(onClick = {
+                val next = ScriptStep.Log("Сообщение журнала")
+                onChange(steps + next)
+                selectedStep = next
+            }) { Text("+ Журнал") }
+        }
+    }
+
+    selectedStep?.let { nested ->
+        StepEditDialog(
+            step = nested,
+            onDismiss = { selectedStep = null },
+            onSave = { updated ->
+                onChange(steps.map { if (it.id == updated.id) updated else it })
+                selectedStep = null
+            }
         )
     }
 }

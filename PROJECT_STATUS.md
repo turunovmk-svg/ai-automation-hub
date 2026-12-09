@@ -350,3 +350,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Static audit follow-up — 2026-12-09
 - Removed obsolete `onRunScript` arguments from both RoutesScreen call sites after the editor began owning its cancellable execution lifecycle. Parent navigation components still retain their own runner callback for other screens.
 - This was caught by source-level call-site audit; no compiler has verified the complete patch set yet.
+
+
+## Nested workflow editor — 2026-12-09
+- Condition TRUE/FALSE branches, user-confirmation accept/cancel branches, fixed-loop bodies, and foreach bodies can now add, edit, and delete nested steps using the same step-property dialog. The prior UI exposed only branch/body counts, which was insufficient for a real workflow builder.
+- Supported nested additions in this editor: delay, notification, HTTP request, and log; once added, each opens the validated property editor.
+- Source-only implementation. Compose recursion and API compatibility still require the consolidated compile/test pass; no phone testing.

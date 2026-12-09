@@ -167,3 +167,9 @@
 ## Static call-site audit — 2026-12-09
 - [x] Remove stale `onRunScript` arguments from RoutesScreen call sites after callback removal.
 - [ ] Full compile remains required; source inspection is not a substitute.
+
+
+## Nested workflow editing — 2026-12-09
+- [x] Replace branch/body count-only display with add/edit/delete nested-step editor for Condition, UserConfirmation, Loop and Foreach.
+- [ ] Verify recursive Compose dialog behavior and all supported nested types with unit/UI tests and compile.
+- Source-only; not yet compiled.
