@@ -80,3 +80,5 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Integrations now has an HTTPS-only backend URL field with validation and clear messaging that a compatible deployed backend is required; this app does not magically provision its own cloud server.
 
 - Settings now writes the requested background-execution toggle value instead of blindly inverting a stored preference. Account status is no longer hardcoded; successful login updates UI state, sync is disabled while logged out, and an explicit logout clears the stored backend token without deleting local workflows.
+
+- HTTP redirect handling now strips generic credential-like headers on origin changes, handles only standard redirect status codes, and appends query parameters before URL fragments. A local-server regression test asserts Authorization is not forwarded across hosts; all tests remain unexecuted until the planned final verification pass.

@@ -59,7 +59,6 @@ class HttpEngine(
             }
 
             var redirectTo: String? = null
-            var redirectCode = 0
             var responseCode = 0
             var redirectStatus = 0
             var responseText = ""
@@ -102,7 +101,7 @@ class HttpEngine(
                 client.newCall(builder.build()).execute().use { response ->
                     responseCode = response.code
                     val location = response.header("Location")
-                    val isRedirect = responseCode in 300..399 && location != null
+                    val isRedirect = responseCode in setOf(301, 302, 303, 307, 308) && location != null
                     if (isRedirect) {
                         redirectStatus = responseCode
                         if (++redirects > maxRedirects) {
@@ -147,10 +146,12 @@ class HttpEngine(
                 effectivePort(oldUri) != effectivePort(newUri) ||
                 !oldUri.scheme.equals(newUri.scheme, ignoreCase = true)
             ) {
-                currentHeaders.keys.filter {
-                    it.equals("Authorization", true) ||
-                    it.equals("Cookie", true) ||
-                    it.equals("Proxy-Authorization", true)
+                currentHeaders.keys.filter { key ->
+                    val name = key.lowercase()
+                    name == "host" || name == "cookie" || name == "proxy-authorization" ||
+                        name == "authorization" || name.contains("token") ||
+                        name.contains("secret") || name.contains("api-key") ||
+                        name.contains("api_key") || name.contains("auth")
                 }.toList().forEach(currentHeaders::remove)
             }
 
@@ -186,15 +187,18 @@ class HttpEngine(
 
     private fun appendQuery(url: String, query: Map<String, String>): String {
         if (query.isEmpty()) return url
-        val sb = StringBuilder(url)
-        sb.append(if (url.contains('?')) '&' else '?')
-        query.forEach { (k, v) ->
-            sb.append(URLEncoder.encode(k, "UTF-8"))
+        val fragmentIndex = url.indexOf('#')
+        val base = if (fragmentIndex >= 0) url.substring(0, fragmentIndex) else url
+        val fragment = if (fragmentIndex >= 0) url.substring(fragmentIndex) else ""
+        val sb = StringBuilder(base)
+        sb.append(if (base.contains('?')) '&' else '?')
+        query.entries.forEachIndexed { index, entry ->
+            if (index > 0) sb.append('&')
+            sb.append(URLEncoder.encode(entry.key, "UTF-8"))
             sb.append('=')
-            sb.append(URLEncoder.encode(v, "UTF-8"))
-            sb.append('&')
+            sb.append(URLEncoder.encode(entry.value, "UTF-8"))
         }
-        return sb.removeSuffix("&").toString()
+        return sb.toString() + fragment
     }
 
     private fun readLimited(stream: java.io.InputStream, maxBytes: Int, url: String): String {
