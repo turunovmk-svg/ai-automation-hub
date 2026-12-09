@@ -343,3 +343,9 @@
 ## Credential regex correction
 - [x] Fix raw-regex escape count in recursive validator.
 - [ ] Confirm with JVM tests.
+
+
+## Vault passphrase bounds
+- [x] Enforce 12–256 character passphrase range in UI and crypto layer.
+- [x] Add oversized-passphrase regression test.
+- [ ] Run JVM suite/build.

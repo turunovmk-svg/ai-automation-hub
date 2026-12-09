@@ -20,7 +20,7 @@ object VaultCrypto {
     private const val GCM_TAG_BITS = 128
 
     fun encrypt(plaintext: String, passphrase: CharArray, version: Int): EncryptedVaultPayload {
-        require(passphrase.size >= 12) { "Vault passphrase must be at least 12 characters." }
+        require(passphrase.size in 12..256) { "Vault passphrase must be 12 to 256 characters." }
         require(version > 0) { "Vault version must be positive." }
         val salt = ByteArray(SALT_BYTES).also(SecureRandom()::nextBytes)
         val iv = ByteArray(IV_BYTES).also(SecureRandom()::nextBytes)

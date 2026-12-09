@@ -39,6 +39,9 @@ class VaultCryptoTest {
             VaultCrypto.encrypt("data", "short".toCharArray(), 1)
         }
         assertThrows(IllegalArgumentException::class.java) {
+            VaultCrypto.encrypt("data", CharArray(257) { 'x' }, 1)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
             VaultCrypto.encrypt("data", "long-enough-passphrase".toCharArray(), 0)
         }
     }

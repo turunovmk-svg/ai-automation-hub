@@ -326,3 +326,7 @@
 
 ## Credential regex correction — 2026-12-09
 - Corrected the recursive validator's placeholder and body-field raw regexes to single regex escapes; a source-level read showed the previous cleanup still emitted double escapes. This restores matching of `{{secret:NAME}}`, `{{var}}`, and whitespace-delimited credential fields. Tests remain unrun.
+
+
+## Vault passphrase bounds — 2026-12-09
+- Capped vault passphrases to 12–256 characters in the crypto codec and UI; the field truncates longer input and the crypto boundary independently enforces the limit. Added a regression test for oversized passphrases.

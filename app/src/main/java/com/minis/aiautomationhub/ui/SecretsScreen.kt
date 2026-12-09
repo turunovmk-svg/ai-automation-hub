@@ -155,7 +155,7 @@ fun SecretsScreen(
         val passphrase = vaultPassphrase.toCharArray()
         try {
             if (!backend.isAuthenticated()) { vaultMessage = "Ошибка: сначала войдите в аккаунт."; return }
-            if (passphrase.size < 12) { vaultMessage = "Ошибка: пароль хранилища должен содержать не менее 12 символов."; return }
+            if (passphrase.size !in 12..256) { vaultMessage = "Ошибка: пароль хранилища должен содержать от 12 до 256 символов."; return }
             val remoteState = fetchVaultState() ?: return
             if (remoteState.first != expectedVersion) {
                 vaultMessage = "Ошибка: облачная копия изменилась на другом устройстве. Обновите состояние и повторите."
@@ -188,7 +188,7 @@ fun SecretsScreen(
         vaultBusy = true
         val passphrase = vaultPassphrase.toCharArray()
         try {
-            if (passphrase.size < 12) { vaultMessage = "Ошибка: введите пароль хранилища длиной не менее 12 символов."; return }
+            if (passphrase.size !in 12..256) { vaultMessage = "Ошибка: введите пароль хранилища длиной от 12 до 256 символов."; return }
             val plaintext = withContext(Dispatchers.Default) { VaultCrypto.decrypt(payload, passphrase) }
             val bundle = VaultBundleCodec.decode(plaintext)
             val previousSecrets = AppSecrets.names().mapNotNull { name -> AppSecrets.get(name)?.let { name to it } }.toMap()
@@ -286,12 +286,12 @@ fun SecretsScreen(
             ) {
                 Text("ЗАШИФРОВАННАЯ КОПИЯ МЕЖДУ УСТРОЙСТВАМИ", style = typography.monoMedium, color = colors.plot)
                 Text(
-                    "Настройки и секреты шифруются на устройстве. Сервер хранит только шифротекст. Используйте отдельную фразу от 12 символов, не пароль аккаунта. Если забудете фразу, восстановить копию нельзя.",
+                    "Настройки и секреты шифруются на устройстве. Сервер хранит только шифротекст. Используйте отдельную фразу от 12 до 256 символов, не пароль аккаунта. Если забудете фразу, восстановить копию нельзя.",
                     style = typography.bodySmall, color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
                 )
                 TextField(
-                    value = vaultPassphrase, onValueChange = { vaultPassphrase = it },
+                    value = vaultPassphrase, onValueChange = { vaultPassphrase = it.take(256) },
                     label = { Text("Пароль зашифрованной копии") },
                     visualTransformation = PasswordVisualTransformation(), singleLine = true,
                     modifier = Modifier.fillMaxWidth()
