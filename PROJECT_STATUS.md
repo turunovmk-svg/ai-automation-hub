@@ -442,3 +442,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Vault cryptography — 2026-12-09
 - Added a client-side codec using PBKDF2-HMAC-SHA256 (310,000 iterations), random 16-byte salt, AES-256-GCM, random 12-byte IV, and authenticated ciphertext. Derived key bytes are cleared after use; passphrases are not stored or sent to the server.
 - Added JVM tests for round-trip encryption, wrong-passphrase rejection and minimum passphrase/version validation. Tests have not run.
+
+
+## Vault bundle schema — 2026-12-09
+- Added a strict local bundle codec for secrets plus an explicit allowlist of five non-authentication settings. Backend URL, login token and other auth state are excluded. Restore rejects unexpected settings, invalid secret names, unsupported values and oversized bundles.
+- Added JVM tests for bundle round-trip and rejection of invalid fields. Not run.

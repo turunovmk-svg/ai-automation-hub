@@ -271,3 +271,9 @@
 - [x] Add PBKDF2 + AES-256-GCM client-side vault codec.
 - [x] Add JVM tests for round-trip, wrong passphrase and validation.
 - [ ] Add explicit passphrase UI, safe bundle validation/restore, and integration tests.
+
+
+## Vault bundle schema
+- [x] Define an allowlisted vault bundle schema and reject unsafe/unexpected settings on restore.
+- [x] Add codec regression tests.
+- [ ] Integrate UI upload/restore and run tests.
