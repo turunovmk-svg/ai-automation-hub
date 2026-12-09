@@ -109,7 +109,6 @@ object XOAuthManager {
             "code_verifier" to verifier,
             "client_id" to clientId
         )
-        if (isCancelled()) return "Публикация отменена до отправки."
         val response = HttpEngine().execute(
             HttpRequestSpec(
                 method = "POST",
