@@ -422,7 +422,10 @@ fun IntegrationsScreen(
                     onClick = {
                         checkingX = true
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) { checker.checkX() }
+                            val result = withContext(Dispatchers.IO) {
+                                if (AppSecrets.has("X_REFRESH_TOKEN")) XOAuthManager.refreshIfNeeded(context)
+                                checker.checkX()
+                            }
                             xState = result.state
                             xDetail = result.detail
                             checkingX = false

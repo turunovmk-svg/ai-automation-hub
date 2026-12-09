@@ -183,7 +183,10 @@ object XOAuthManager {
                 else -> "Публикация не подтверждена (HTTP ${response.statusCode}). Проверьте журнал и права X."
             }
         }
-        val postId = runCatching { JSONObject(response.body).optJSONObject("data")?.optString("id") }.getOrNull()
+        val postId = runCatching {
+            JSONObject(response.body).optJSONObject("data")?.optString("id")
+                ?.takeIf { it.matches(Regex("^[0-9]{1,40}$")) }
+        }.getOrNull()
         if (postId.isNullOrBlank()) return "X не подтвердил созданную публикацию."
         return "Публикация создана в X (ID: ${postId.take(24)})."
     }

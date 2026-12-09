@@ -746,3 +746,8 @@
 - Added an X OAuth 2.0 PKCE public-client flow, state verification, token/refresh-token storage in Keystore-backed secrets, access-token refresh, and bounded text-post publishing via X API. User publication requires an explicit confirmation dialog.
 - Added X Client ID setup, OAuth launch, text composer, publish action, callback-result refresh on resume, and safe status messaging.
 - Requires X developer-console registration of `aiautomationhub://oauth/x` and requested scopes. Source-only; compile, provider OAuth callback, token refresh, post publishing, revoked scopes, and failure tests remain pending. TikTok OAuth/publishing is still not implemented.
+
+
+## X token refresh and publication response validation — 2026-12-09
+- The X connection check now attempts a refresh when a refresh token is available. A successful publish response must contain a numeric post ID before the UI reports success.
+- Source-only; provider API contract and refresh/revocation paths remain to be verified with a configured X app.
