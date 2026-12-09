@@ -464,3 +464,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Navigator callback wiring correction — 2026-12-09
 - Added the restored-settings callback to `ScreenContent`'s own signature; the first propagation pass had added it to phone/tablet wrappers but missed the content function. Static call-site review caught this before any build.
 - No build/tests run.
+
+
+## Vault restore failure handling — 2026-12-09
+- Restore now snapshots readable local secrets and the allowlisted settings before applying the decrypted bundle, and attempts a best-effort rollback if device storage fails partway through. Corrupted old secrets cannot be reconstructed, but successful restore replaces them.
+- This is still source-only and needs failure-injection tests; rollback cannot be guaranteed if the local Keystore itself is failing.

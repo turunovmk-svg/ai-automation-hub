@@ -57,6 +57,29 @@ import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 
 
+private fun readVaultSettings(context: Context): Map<String, String> {
+    val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+    return mapOf(
+        "theme_mode" to (prefs.getString("theme_mode", "system") ?: "system"),
+        "notifications_enabled" to prefs.getBoolean("notifications_enabled", true).toString(),
+        "language" to (prefs.getString("language", "ru") ?: "ru"),
+        "step_timeout_sec" to prefs.getInt("step_timeout_sec", 15).toString(),
+        "background_enabled" to prefs.getBoolean("background_enabled", false).toString()
+    )
+}
+
+private fun applyVaultSettings(context: Context, settings: Map<String, String>) {
+    val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+    val saved = prefs.edit()
+        .putString("theme_mode", settings.getValue("theme_mode"))
+        .putBoolean("notifications_enabled", settings.getValue("notifications_enabled").toBoolean())
+        .putString("language", settings.getValue("language"))
+        .putInt("step_timeout_sec", settings.getValue("step_timeout_sec").toInt())
+        .putBoolean("background_enabled", settings.getValue("background_enabled").toBoolean())
+        .commit()
+    if (!saved) throw IllegalStateException("Settings could not be committed")
+}
+
 private fun buildVaultBundle(context: Context): VaultBundle? {
     if (AppSecrets.corruptedNames().isNotEmpty()) return null
     val secrets = linkedMapOf<String, String>()
@@ -64,13 +87,7 @@ private fun buildVaultBundle(context: Context): VaultBundle? {
     val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
     val bundle = VaultBundle(
         secrets = secrets,
-        settings = mapOf(
-            "theme_mode" to (prefs.getString("theme_mode", "system") ?: "system"),
-            "notifications_enabled" to prefs.getBoolean("notifications_enabled", true).toString(),
-            "language" to (prefs.getString("language", "ru") ?: "ru"),
-            "step_timeout_sec" to prefs.getInt("step_timeout_sec", 15).toString(),
-            "background_enabled" to prefs.getBoolean("background_enabled", false).toString()
-        )
+        settings = readVaultSettings(context)
     )
     return bundle.takeIf(VaultBundleCodec::isValid)
 }
@@ -173,18 +190,32 @@ fun SecretsScreen(
             if (passphrase.size < 12) { vaultMessage = "Ошибка: введите пароль хранилища длиной не менее 12 символов."; return }
             val plaintext = withContext(Dispatchers.Default) { VaultCrypto.decrypt(payload, passphrase) }
             val bundle = VaultBundleCodec.decode(plaintext)
-            withContext(Dispatchers.IO) {
-                AppSecrets.names().filterNot { it in bundle.secrets }.forEach(AppSecrets::delete)
-                bundle.secrets.forEach { (name, value) -> AppSecrets.put(name, value) }
-                val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
-                val saved = prefs.edit()
-                    .putString("theme_mode", bundle.settings.getValue("theme_mode"))
-                    .putBoolean("notifications_enabled", bundle.settings.getValue("notifications_enabled").toBoolean())
-                    .putString("language", bundle.settings.getValue("language"))
-                    .putInt("step_timeout_sec", bundle.settings.getValue("step_timeout_sec").toInt())
-                    .putBoolean("background_enabled", bundle.settings.getValue("background_enabled").toBoolean())
-                    .commit()
-                if (!saved) throw IllegalStateException("Settings could not be committed")
+            val previousSecrets = AppSecrets.names().mapNotNull { name -> AppSecrets.get(name)?.let { name to it } }.toMap()
+            val previousSettings = readVaultSettings(context)
+            try {
+                withContext(Dispatchers.IO) {
+                    AppSecrets.names().filterNot { it in bundle.secrets }.forEach(AppSecrets::delete)
+                    bundle.secrets.forEach { (name, value) -> AppSecrets.put(name, value) }
+                    val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+                    val saved = prefs.edit()
+                        .putString("theme_mode", bundle.settings.getValue("theme_mode"))
+                        .putBoolean("notifications_enabled", bundle.settings.getValue("notifications_enabled").toBoolean())
+                        .putString("language", bundle.settings.getValue("language"))
+                        .putInt("step_timeout_sec", bundle.settings.getValue("step_timeout_sec").toInt())
+                        .putBoolean("background_enabled", bundle.settings.getValue("background_enabled").toBoolean())
+                        .commit()
+                    if (!saved) throw IllegalStateException("Settings could not be committed")
+                }
+            } catch (restoreError: Exception) {
+                // Best-effort rollback if device storage fails mid-restore.
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        AppSecrets.names().forEach(AppSecrets::delete)
+                        previousSecrets.forEach { (name, value) -> AppSecrets.put(name, value) }
+                    }
+                    runCatching { applyVaultSettings(context, previousSettings) }
+                }
+                throw restoreError
             }
             namesVersion++
             onSettingsRestored()

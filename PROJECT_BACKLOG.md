@@ -295,3 +295,8 @@
 ## Navigator callback wiring
 - [x] Pass restored-settings callback through TabletLayout, PhoneLayout and ScreenContent.
 - [ ] Verify all Compose call sites at compile time.
+
+
+## Vault restore failure handling
+- [x] Snapshot readable local state and attempt rollback on storage failure.
+- [ ] Add failure-injection tests and confirm the restore flow under device Keystore errors.
