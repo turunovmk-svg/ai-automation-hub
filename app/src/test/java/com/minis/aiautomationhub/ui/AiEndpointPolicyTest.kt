@@ -31,7 +31,7 @@ class AiEndpointPolicyTest {
         assertEquals("Endpoint должен использовать HTTP или HTTPS",
             validateAiEndpointConfiguration("file:///tmp/key", "model-x", "AI_API_KEY"))
         assertEquals("Некорректный endpoint URL",
-            validateAiEndpointConfiguration("https://", "model-x", "AI_API_KEY"))
+            validateAiEndpointConfiguration("https://[", "model-x", "AI_API_KEY"))
         assertEquals("Имя секрета: латинские буквы, цифры и _ (до 128 символов)",
             validateAiEndpointConfiguration("https://api.example.com", "model-x", "bad name"))
     }

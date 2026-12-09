@@ -333,8 +333,9 @@ internal fun validateAiEndpointConfiguration(baseUrl: String, model: String, sec
     if (!uri.scheme.equals("http", true) && !uri.scheme.equals("https", true)) {
         return "Endpoint должен использовать HTTP или HTTPS"
     }
-    if (uri.host.isNullOrBlank() || uri.userInfo != null || uri.query != null || uri.fragment != null) {
-        return "Endpoint должен содержать хост без логина, пароля, query и fragment"
+    if (uri.host.isNullOrBlank() || uri.userInfo != null || uri.query != null || uri.fragment != null ||
+        (uri.port != -1 && uri.port !in 1..65535)) {
+        return "Endpoint должен содержать корректный хост и порт без логина, пароля, query и fragment"
     }
     if (model.isBlank() || model.trim().length > 256 || model.any { it.code < 0x20 }) {
         return "Укажите модель длиной до 256 символов без управляющих символов"
