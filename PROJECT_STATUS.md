@@ -499,3 +499,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Updated Browser Manager integration rows to distinguish code present from security/test gaps: ToolResult and mutating-action confirmations exist in source, AppSecrets integration is partial, and WebView DNS/socket pinning remains an open P0 security blocker.
 - Marked Android encrypted-vault codec/UI/bundle regression-test source as implemented while keeping Worker deployment/runtime verification and ciphertext-format compatibility strategy open.
 - No tests/build run; no pipeline triggered.
+
+
+## Browser confirmation formatting follow-up — 2026-12-09
+- Corrected the Kotlin string escaping so the mutating-action confirmation displays actual line breaks in the dialog. This was caught by checking the committed source after the first correction.
+- No build/tests run; pipeline skipped by design.

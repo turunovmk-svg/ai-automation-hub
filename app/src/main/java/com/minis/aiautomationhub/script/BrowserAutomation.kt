@@ -27,7 +27,7 @@ fun BrowserOperation.confirmationPrompt(origin: String, selector: String): Strin
         BrowserOperation.CLICK -> "нажать элемент страницы"
         BrowserOperation.SUBMIT -> "отправить форму"
     }
-    return "Сценарий запрашивает действие: $action.\\nСайт: ${origin.take(200)}\\nСелектор: ${selector.take(300)}\\n\\nСодержимое страницы считается недоверенным. Продолжай только если ожидаешь это действие."
+    return "Сценарий запрашивает действие: $action.\nСайт: ${origin.take(200)}\nСелектор: ${selector.take(300)}\n\nСодержимое страницы считается недоверенным. Продолжай только если ожидаешь это действие."
 }
 
 data class BrowserActionRequest(
