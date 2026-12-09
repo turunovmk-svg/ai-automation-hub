@@ -109,6 +109,7 @@ fun IntegrationsScreen(
     var showXDisconnectConfirmation by remember { mutableStateOf(false) }
     var showTikTokDisconnectConfirmation by remember { mutableStateOf(false) }
     var xPublishing by remember { mutableStateOf(false) }
+    var xPublishJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var startingTikTokOAuth by remember { mutableStateOf(false) }
     var tikTokOAuthMessage by remember { mutableStateOf<String?>(null) }
     var tikTokVideoUri by remember { mutableStateOf<Uri?>(null) }
@@ -451,6 +452,16 @@ fun IntegrationsScreen(
                 Text(it, style = typography.monoSmall,
                     color = if (it.startsWith("Публикация создана")) colors.plot else colors.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp))
+            }
+            if (xPublishing) {
+                TextButton(
+                    onClick = {
+                        xPublishMessage = "Отмена запрошена. Проверьте профиль X: если сервер уже принял запрос, запись могла быть опубликована."
+                        xPublishJob?.cancel()
+                    },
+                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding),
+                    enabled = xPublishJob?.isActive == true
+                ) { Text("ОТМЕНИТЬ ПУБЛИКАЦИЮ") }
             }
             if (AppSecrets.has("X_ACCESS_TOKEN") || AppSecrets.has("X_REFRESH_TOKEN")) {
                 TextButton(
@@ -847,13 +858,20 @@ fun IntegrationsScreen(
                         showXPublishConfirmation = false
                         xPublishing = true
                         scope.launch {
+                            val publishJob = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+                            xPublishJob = publishJob
                             xPublishMessage = try {
                                 withContext(Dispatchers.IO) {
-                                    XOAuthManager.publishText(context, xPostText)
+                                    XOAuthManager.publishText(
+                                        context, xPostText, isCancelled = { publishJob?.isActive == false }
+                                    )
                                 }
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
                             } catch (_: Exception) {
                                 "Публикация не подтверждена. Проверьте токен, разрешения и сеть."
                             } finally {
+                                xPublishJob = null
                                 xPublishing = false
                             }
                             if (xPublishMessage?.startsWith("Публикация создана") == true) xPostText = ""
