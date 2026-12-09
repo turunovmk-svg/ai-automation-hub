@@ -37,6 +37,7 @@ import com.minis.aiautomationhub.script.BrowserActionRequest
 import com.minis.aiautomationhub.script.BrowserActionResult
 import com.minis.aiautomationhub.script.BrowserAutomationCoordinator
 import com.minis.aiautomationhub.script.BrowserOperation
+import com.minis.aiautomationhub.script.isSecureBrowserUrl
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptRunner
