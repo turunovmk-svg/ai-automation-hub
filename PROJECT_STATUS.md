@@ -141,3 +141,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Security review found the WebView request interceptor skipped every non-main-frame request, leaving subresources and page fetch/XHR requests outside the explicit URL/DNS policy. Updated `BrowserScreen.kt` to validate intercepted HTTP(S) requests regardless of frame and return a no-store 403 for blocked/non-HTTP(S) requests. This is defense-in-depth only: WebView still does not pin the checked DNS answers to the actual socket, and runtime compatibility/performance is unverified.
 - Commit: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/commit/4761125c5dd67e560c1a42cb0e9313c85be10374
 - No pipeline started (`[skip ci]`); do not treat as compiled/tested. Continue static audit, then one consolidated verification attempt when a free runner is available.
+
+
+## Browser action result handling — 2026-12-09 09:22 UTC
+- Source audit found a correctness bug in Browser Manager: when WebView `evaluateJavascript` returned null (including page-side JS exceptions such as invalid CSS selectors), the decoder produced a normal-looking message and the action could be reported as successful. Updated the decoder to return an explicit error for missing/unparseable results so `executeBrowserRequest` fails closed.
+- Commit: `19a0d5d226c0e4206ffe9b4caa892c854465e445` (source only, `[skip ci]`). No compilation/runtime verification due CI quota; continue audit.

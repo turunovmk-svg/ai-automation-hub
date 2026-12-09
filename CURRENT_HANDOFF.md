@@ -37,3 +37,9 @@
 - `BrowserScreen.kt` now checks intercepted HTTP(S) requests for subresources as well as main-frame requests; blocked/non-HTTP(S) targets receive a no-store 403 response. This closes the obvious policy bypass where a public page could issue embedded requests to private destinations, but does not provide socket-level DNS pinning.
 - Commit: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/commit/4761125c5dd67e560c1a42cb0e9313c85be10374
 - No CI or phone testing. Latest source remains unverified; continue audit and batch verification later.
+
+
+## Browser action result handling — 2026-12-09 09:22 UTC
+- Latest code commit: `19a0d5d226c0e4206ffe9b4caa892c854465e445`.
+- Fixed false-success reporting when WebView JavaScript evaluation returns null or an unparseable response. Such cases now become explicit errors, not successful browser actions.
+- No CI or phone testing. Latest source remains unverified.

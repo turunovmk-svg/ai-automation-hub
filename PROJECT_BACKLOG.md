@@ -70,3 +70,8 @@
 ## Browser SSRF policy audit — 2026-12-09
 - Source-only change at HEAD `4761125c5dd67e560c1a42cb0e9313c85be10374`: WebView interception now applies URL/DNS validation to subresource requests too, rather than returning early for non-main-frame requests. This reduces private-network probing through embedded resources/fetches but is not socket-level DNS pinning.
 - Status: IMPLEMENTED IN SOURCE / NOT COMPILED OR RUNTIME-VERIFIED. Keep Browser Manager P0 partial until final verification and session/prompt-injection review.
+
+
+## Browser execution result correctness — 2026-12-09
+- Fixed in source: missing/null/unparseable `evaluateJavascript` responses no longer look like successful actions. Invalid selectors/page-side JS errors should fail closed rather than produce a success result.
+- Status: SOURCE CHANGE / NOT COMPILED OR RUNTIME-VERIFIED. Keep browser execution partial pending tests.
