@@ -2,6 +2,8 @@ package com.minis.aiautomationhub.script
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
+import java.net.InetAddress
 import org.junit.Test
 
 class PinnedWebViewProxyTest {
@@ -15,13 +17,20 @@ class PinnedWebViewProxyTest {
     @Test
     fun rejectsProxyAuthoritiesThatCouldEscapeThePinnedHttpsTunnel() {
         listOf(
-            "127.0.0.1:443",
-            "[::1]:443",
             "example.com:444",
             "example.com:443,evil.example:443",
             "example.com\\t:443",
             "example.com:443\\r\\nHost: evil.example"
         ).forEach { assertNull("must reject $it", parsePinnedProxyAuthority(it)) }
+    }
+
+    @Test
+    fun parsesPrivateAddressesSyntacticallyButNetworkPolicyMustRejectThem() {
+        // Authority parsing is syntax-only; UrlGuard and the proxy's resolved-address
+        // check enforce the private/reserved-address policy before socket connection.
+        assertEquals("127.0.0.1" to 443, parsePinnedProxyAuthority("127.0.0.1:443"))
+        assertEquals("::1" to 443, parsePinnedProxyAuthority("[::1]:443"))
+        assertNotNull(UrlGuard.checkResolvedAddresses("127.0.0.1", listOf(InetAddress.getByName("127.0.0.1"))))
     }
 
     @Test
