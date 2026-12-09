@@ -191,6 +191,7 @@ fun HomeScreen(
                                 is ScriptStep.UserConfirmation -> commonIcons.routeCheck
                                 is ScriptStep.SetVariable -> commonIcons.routeCheck
                                 is ScriptStep.LaunchApp -> commonIcons.routeCheck
+                                is ScriptStep.XPublishText -> commonIcons.routeTg
                                 is ScriptStep.OpenUrl -> commonIcons.routeApi
                                 else -> commonIcons.routeCheck
                             },
