@@ -502,7 +502,7 @@ fun SecretsScreen(
         AlertDialog(
             onDismissRequest = { showVaultUploadConfirm = false; vaultPassphrase = "" },
             title = { Text("Заменить облачную копию?") },
-            text = { Text("Зашифрованная копия будет заменена снимком настроек и секретов этого устройства. Убедитесь, что passphrase сохранена в памяти.") },
+            text = { Text("Зашифрованная копия будет заменена снимком секретов, настроек и конфигурации провайдеров этого устройства. Passphrase не хранится в приложении: запишите её в надёжном месте, иначе восстановить копию будет невозможно.") },
             confirmButton = { TextButton(onClick = {
                 val expected = pendingVaultUploadVersion
                 showVaultUploadConfirm = false
@@ -515,7 +515,7 @@ fun SecretsScreen(
         AlertDialog(
             onDismissRequest = { showVaultRestoreConfirm = false; vaultPassphrase = "" },
             title = { Text("Перезаписать локальные данные?") },
-            text = { Text("Секреты и выбранные настройки на этом устройстве будут заменены содержимым облачной копии.") },
+            text = { Text("Секреты, базовые настройки, AI endpoint/model и HTTPS URL backend на этом устройстве будут заменены содержимым копии. Токен входа не переносится — на этом устройстве потребуется войти отдельно.") },
             confirmButton = { TextButton(onClick = {
                 val payload = pendingVaultRestore
                 showVaultRestoreConfirm = false
