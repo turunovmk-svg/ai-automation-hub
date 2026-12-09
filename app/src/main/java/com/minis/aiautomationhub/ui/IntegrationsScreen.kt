@@ -26,6 +26,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -72,13 +76,17 @@ fun IntegrationsScreen(
     var backendMessage by remember { mutableStateOf<String?>(null) }
     // PC-15: хранение состояний, а не мгновенных «есть/нет»
     val checker = remember { IntegrationChecker(AppSecretsStoreAdapter) }
+    val scope = rememberCoroutineScope()
+    var checkingTelegram by remember { mutableStateOf(false) }
+    var checkingAi by remember { mutableStateOf(false) }
+    var integrationMessage by remember { mutableStateOf<String?>(null) }
     var telegramState by remember {
         mutableStateOf(
             if (AppSecrets.has("BOT_TOKEN")) IntegrationChecker.State.NOT_VERIFIED
             else IntegrationChecker.State.NOT_CONFIGURED
         )
     }
-    var aiState by remember { mutableStateOf(IntegrationChecker.State.NOT_VERIFIED) }
+    var aiState by remember { mutableStateOf(if (AppSecrets.has("AI_API_KEY")) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
     var telegramDetail by remember { mutableStateOf("") }
     var aiDetail by remember { mutableStateOf("") }
     var chatId by remember { mutableStateOf(AppSecrets.has("CHAT_ID")) }
@@ -159,7 +167,7 @@ fun IntegrationsScreen(
             IntegrationRow(
                 label = "Telegram Bot",
                 value = telegramStatusText(),
-                status = if (telegramToken && chatId) IndexStatus.Ok else IndexStatus.Warn,
+                status = when (telegramState) { IntegrationChecker.State.CONNECTED -> IndexStatus.Ok; IntegrationChecker.State.FAILED -> IndexStatus.Error; else -> IndexStatus.Warn },
                 icon = commonIcons.routeTg
             )
             IntegrationRow(
@@ -176,7 +184,7 @@ fun IntegrationsScreen(
                     IntegrationChecker.State.CONNECTED -> "соединение проверено"
                     IntegrationChecker.State.FAILED -> "ошибка: $aiDetail"
                 },
-                status = if (aiKey) IndexStatus.Ok else IndexStatus.Warn,
+                status = when (aiState) { IntegrationChecker.State.CONNECTED -> IndexStatus.Ok; IntegrationChecker.State.FAILED -> IndexStatus.Error; else -> IndexStatus.Warn },
                 icon = commonIcons.routeAi
             )
             IntegrationRow(
@@ -185,6 +193,53 @@ fun IntegrationsScreen(
                 status = IndexStatus.Ok,
                 icon = commonIcons.routeCheck
             )
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = {
+                        checkingTelegram = true
+                        integrationMessage = null
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) { checker.checkTelegram() }
+                            telegramState = result.state
+                            telegramDetail = result.detail
+                            checkingTelegram = false
+                            integrationMessage = "Telegram: ${result.detail}"
+                        }
+                    },
+                    enabled = !checkingTelegram,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse)
+                ) { Text(if (checkingTelegram) "ПРОВЕРКА…" else "ПРОВЕРИТЬ TELEGRAM") }
+                Button(
+                    onClick = {
+                        checkingAi = true
+                        integrationMessage = null
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                checker.checkAiEndpoint(
+                                    prefs.getString("base_url", "") ?: "",
+                                    prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY"
+                                )
+                            }
+                            aiState = result.state
+                            aiDetail = result.detail
+                            checkingAi = false
+                            integrationMessage = "AI endpoint: ${result.detail}"
+                        }
+                    },
+                    enabled = !checkingAi,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface)
+                ) { Text(if (checkingAi) "ПРОВЕРКА…" else "ПРОВЕРИТЬ AI") }
+            }
+            integrationMessage?.let {
+                Text(it, style = typography.monoSmall, color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp))
+            }
 
             // --- Безопасность секретов ---
             SectionHeader("Безопасность")

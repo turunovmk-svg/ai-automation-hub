@@ -54,21 +54,14 @@ class IntegrationChecker(
                 timeoutMs = 10_000
             )
         )
-        if (!response.success) {
-            // Успех по HTTP-коду 200 и наличию "ok":true
-            val ok = response.statusCode == 200 &&
-                response.body.contains("\"ok\"", ignoreCase = true) &&
-                response.body.contains("true", ignoreCase = true)
-            return if (ok) {
-                Result(State.CONNECTED, "getMe: ok (HTTP 200)")
-            } else {
-                Result(
-                    State.FAILED,
-                    "HTTP ${response.statusCode}: " + response.errorMessage.orEmpty().take(80)
-                )
-            }
-        }
-        return Result(State.CONNECTED, "getMe: ok")
+        val confirmedOk = response.statusCode == 200 &&
+            Regex("\"ok\"\\s*:\\s*true", RegexOption.IGNORE_CASE).containsMatchIn(response.body)
+        if (confirmedOk) return Result(State.CONNECTED, "Telegram getMe подтвердил токен")
+        return Result(
+            State.FAILED,
+            if (response.statusCode in 200..299) "Неожиданный ответ Telegram API"
+            else "HTTP ${response.statusCode}: " + response.errorMessage.orEmpty().take(80)
+        )
     }
 
     /**

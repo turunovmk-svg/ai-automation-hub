@@ -84,3 +84,5 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - HTTP redirect handling now strips generic credential-like headers on origin changes, handles only standard redirect status codes, and appends query parameters before URL fragments. A local-server regression test asserts Authorization is not forwarded across hosts; all tests remain unexecuted until the planned final verification pass.
 
 - Final HTTP review bounded all timeouts to 5 minutes and supports empty POST/PUT/PATCH-style request bodies. Reserved IPv4/IPv6 ranges were tightened; regression tests include documentation and benchmarking addresses.
+
+- Integration checks now have real user-triggered Telegram getMe and AI-endpoint probes executed off the UI thread. Telegram is only marked connected when HTTP 200 contains an explicit JSON `"ok": true`; merely storing a token no longer paints it as connected.
