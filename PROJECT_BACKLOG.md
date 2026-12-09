@@ -587,3 +587,8 @@
 ## Scenario detail execution feedback — 2026-12-09
 - [x] Detail-screen Run now awaits the actual execution result, disables duplicate taps while running, displays the returned status and refreshes the persisted execution history/log on completion.
 - [ ] Verify Compose compilation and execution-state behavior in the final build; not run yet.
+
+
+## SSRF reserved-address coverage — 2026-12-09
+- [x] Expanded URL guard to reject additional special-purpose IPv4 anycast ranges, ORCHIDv2 IPv6, and NAT64 destinations that embed private/reserved IPv4 addresses.
+- [x] Added regression cases to `UrlGuardTest`; execution still pending.

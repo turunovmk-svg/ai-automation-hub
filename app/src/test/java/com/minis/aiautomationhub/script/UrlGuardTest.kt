@@ -44,7 +44,8 @@ class UrlGuardTest {
         listOf(
             "127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.254",
             "192.168.1.1", "100.64.0.1", "198.18.0.1", "203.0.113.10",
-            "224.0.0.1", "0.0.0.0", "192.88.99.1", "192.0.2.1"
+            "224.0.0.1", "0.0.0.0", "192.88.99.1", "192.0.2.1",
+            "192.31.196.1", "192.52.193.1", "192.175.48.1"
         ).forEach { ip ->
             assertTrue("Should block $ip", UrlGuard.isBlockedAddress(InetAddress.getByName(ip)))
         }
@@ -64,7 +65,10 @@ class UrlGuardTest {
             "2001:db8::1",
             "2001:2::1",
             "2001:0::1",
-            "2002:7f00:1::"
+            "2002:7f00:1::",
+            "2001:20::1",
+            "64:ff9b::a00:1",
+            "64:ff9b:1::a00:1"
         ).forEach { ip ->
             assertTrue("Should block $ip", UrlGuard.isBlockedAddress(InetAddress.getByName(ip)))
         }

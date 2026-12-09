@@ -122,6 +122,17 @@ object UrlGuard {
                     val v4 = ByteArray(4) { bytes[12 + it] }
                     return isBlockedIpv4(v4)
                 }
+                // NAT64 well-known prefix (64:ff9b::/96): validate the embedded IPv4 destination.
+                val isWellKnownNat64 = bytes[0] == 0x00.toByte() &&
+                    bytes[1] == 0x64.toByte() && bytes[2] == 0xFF.toByte() &&
+                    bytes[3] == 0x9B.toByte() && (4..11).all { bytes[it] == 0.toByte() }
+                if (isWellKnownNat64) return isBlockedIpv4(ByteArray(4) { bytes[12 + it] })
+                // Local-use NAT64 (64:ff9b:1::/48) is never a public target.
+                val isLocalUseNat64 = bytes[0] == 0x00.toByte() &&
+                    bytes[1] == 0x64.toByte() && bytes[2] == 0xFF.toByte() &&
+                    bytes[3] == 0x9B.toByte() && bytes[4] == 0x00.toByte() &&
+                    bytes[5] == 0x01.toByte()
+                if (isLocalUseNat64) return true
                 // Teredo (2001:0000::/32) and 6to4 (2002::/16) can tunnel to
                 // embedded IPv4 destinations, so reject them instead of trying to
                 // infer the tunneled destination from the outer IPv6 address.
@@ -133,8 +144,8 @@ object UrlGuard {
                 if (isTeredo || isSixToFour) return true
                 // Unique-local (fc00::/7).
                 if ((bytes[0].toInt() and 0xFE) == 0xFC) return true
-                // IPv6 documentation (2001:db8::/32), benchmarking (2001:2::/48)
-                // and deprecated ORCHID range (2001:10::/28) are not public targets.
+                // IPv6 documentation (2001:db8::/32), benchmarking (2001:2::/48),
+                // and deprecated/current ORCHID ranges are not public targets.
                 if ((bytes[0].toInt() and 0xFF) == 0x20 &&
                     (bytes[1].toInt() and 0xFF) == 0x01 &&
                     (bytes[2].toInt() and 0xFF) == 0x0D &&
@@ -148,6 +159,11 @@ object UrlGuard {
                     (bytes[1].toInt() and 0xFF) == 0x01 &&
                     (bytes[2].toInt() and 0xFF) == 0x00 &&
                     (bytes[3].toInt() and 0xF0) == 0x10) return true
+                // ORCHIDv2: 2001:20::/28.
+                if ((bytes[0].toInt() and 0xFF) == 0x20 &&
+                    (bytes[1].toInt() and 0xFF) == 0x01 &&
+                    (bytes[2].toInt() and 0xFF) == 0x00 &&
+                    (bytes[3].toInt() and 0xF0) == 0x20) return true
                 // Неуказанный адрес :: 
                 var allZero = true
                 for (b in bytes) if (b.toInt() != 0) { allZero = false; break }
@@ -177,6 +193,10 @@ object UrlGuard {
         if (first == 198 && (second == 18 || second == 19)) return true
         // 192.88.99.0/24 — deprecated 6to4 relay anycast
         if (first == 192 && second == 88 && v[2] == 99) return true
+        // Globally routable but special-purpose anycast ranges are not valid automation targets.
+        if (first == 192 && second == 31 && v[2] == 196) return true
+        if (first == 192 && second == 52 && v[2] == 193) return true
+        if (first == 192 && second == 175 && v[2] == 48) return true
         // 198.51.100.0/24, 203.0.113.0/24 — documentation
         if (first == 198 && second == 51 && v[2] == 100) return true
         if (first == 203 && second == 0 && v[2] == 113) return true
