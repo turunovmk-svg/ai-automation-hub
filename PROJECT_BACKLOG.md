@@ -494,3 +494,10 @@
 - [x] Reject obvious literal HTTP credentials at the Worker API boundary so a modified/untrusted Android client cannot upload them to D1 despite client-side guards.
 - [x] Apply checks recursively to nested steps; enforce exact secret placeholders for sensitive headers/query values and detect obvious URL/body credential fields.
 - [ ] Add executable Worker unit tests and run TypeScript verification; this guard is source-only and its free-form body scan is heuristic.
+
+
+## Worker credential-guard test harness — 2026-12-09
+- [x] Add a dependency-free Node.js test harness for Worker-side credential rejection.
+- [x] Cover sensitive headers, secret placeholders, URL/query credentials, request bodies, nested branches and malformed credential query values.
+- [x] Add a separate lightweight GitLab CI job using Node 22; it does not require the Android SDK or Gradle setup.
+- [ ] Run when a GitLab runner/quota is available; this commit is not a passing test result.

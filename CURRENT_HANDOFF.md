@@ -448,3 +448,8 @@
 ## Worker-side inline-credential rejection — 2026-12-09
 - Added recursive server-side validation before workflow persistence. HTTP sensitive headers/query fields and URL query parameters reject literal credential values; recognizable token/key/password fields in HTTP bodies are also rejected. Exact `{{secret:NAME}}` placeholders are permitted, with `Bearer {{secret:NAME}}` allowed only for Authorization headers.
 - This mirrors Android guards but does not prove arbitrary free-form bodies contain no secret. No Worker TypeScript test/build ran; backend test infrastructure remains a release blocker.
+
+
+## Backend unit-test harness — 2026-12-09
+- Added `backend/worker/package.json` and Node 22 built-in tests for `containsInlineWorkflowCredential`, and added a dedicated `backend_unit_tests` CI job that does not install Android SDK packages.
+- Tests cover literal sensitive headers, exact secret placeholders, URL/query/body credentials, nested branches, malformed query values and avoiding false positives on unrelated workflow data. Not run in this environment; Node's built-in TypeScript stripping is used to avoid external dependencies.

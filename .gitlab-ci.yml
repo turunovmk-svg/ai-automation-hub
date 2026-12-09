@@ -36,6 +36,13 @@ cache:
     - |
       "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0" >/dev/null
 
+backend_unit_tests:
+  image: node:22-alpine
+  stage: verify
+  script:
+    - cd backend/worker
+    - npm test
+
 verify_and_build_debug:
   extends: .android_setup
   stage: verify

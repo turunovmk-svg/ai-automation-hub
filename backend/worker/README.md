@@ -48,3 +48,8 @@ Do not commit `AUTH_SECRET`, passwords, access tokens, or the D1 database ID for
 
 
 Workflow payloads are also checked server-side for obvious literal credentials inside HTTP-step headers, query parameters, URLs and request bodies. Sensitive values must be exact `{{secret:NAME}}` references (or `Bearer {{secret:NAME}}` for Authorization). This is defense-in-depth; body scanning is heuristic and does not guarantee detection of arbitrary secrets in free-form content.
+
+
+## Backend unit-test harness — 2026-12-09
+- Added `backend/worker/package.json` and Node 22 built-in tests for `containsInlineWorkflowCredential`, and added a dedicated `backend_unit_tests` CI job that does not install Android SDK packages.
+- Tests cover literal sensitive headers, exact secret placeholders, URL/query/body credentials, nested branches, malformed query values and avoiding false positives on unrelated workflow data. Not run in this environment; Node's built-in TypeScript stripping is used to avoid external dependencies.

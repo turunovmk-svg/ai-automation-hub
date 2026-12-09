@@ -593,3 +593,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Backend storage credential boundary — 2026-12-09
 - Worker `validateScript` now rejects obvious inline HTTP credentials before scripts can be stored in D1, independently of Android-side checks. Regression coverage and TypeScript verification still need an executable Worker test harness.
+
+
+## Worker testability — 2026-12-09
+- Added a dependency-free Node 22 test harness and CI job for the server-side credential gate. This enables targeted backend regression testing without Gradle/Android SDK setup. The job has not run.

@@ -224,7 +224,7 @@ function hasLiteralSensitiveUrlQuery(rawUrl: string): boolean {
  * Reject obvious inline credentials before persisting workflows in D1.
  * Android has matching editor/sync guards, but the API must not trust clients.
  */
-function containsInlineWorkflowCredential(value: unknown, depth = 0): boolean {
+export function containsInlineWorkflowCredential(value: unknown, depth = 0): boolean {
   if (depth > 64) return true;
   if (Array.isArray(value)) return value.some((item) => containsInlineWorkflowCredential(item, depth + 1));
   if (!value || typeof value !== "object") return false;
