@@ -73,9 +73,10 @@ fun DiagnosticsScreen(
                         Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
                     ).orEmpty().split(':').mapNotNull { ComponentName.unflattenFromString(it) }
                 }.getOrDefault(emptyList())
+                val accessibilityClassName = AutomationAccessibilityService::class.java.name.substringAfterLast('.')
                 val accessibilityEnabled = enabledServices.any {
                     it.packageName == context.packageName &&
-                        it.className == AutomationAccessibilityService::class.java.name
+                        it.className.substringAfterLast('.') == accessibilityClassName
                 }
                 val notificationsEnabled = Build.VERSION.SDK_INT < 33 ||
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
