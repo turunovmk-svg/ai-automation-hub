@@ -662,3 +662,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Scenario JSON input bound — 2026-12-09 12:44 UTC
 - Source checkpoint: `602da47633d8a40dc56c7991e2bef36e34233799` on `work/recover-local-progress`.
 - Added a pre-deserialization size cap and a regression test for oversized scenario JSON. Source-only, NOT VERIFIED.
+
+
+## Vault AEAD downgrade fix — 2026-12-09 12:45 UTC
+- Source checkpoint: `7e79f3a93cc02a9d707869b18dd843faa81e1790` on `work/recover-local-progress`.
+- Fixed legacy fallback after AES-GCM AAD failure; added explicit `aadVersion` marker and Worker/D1 persistence for cross-device restore. Migration `0006_vault_aad_version.sql` is required on deployed D1. Regression test added, NOT RUN.

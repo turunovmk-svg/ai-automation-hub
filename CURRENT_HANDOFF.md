@@ -686,3 +686,9 @@
 - Source commit: `602da47633d8a40dc56c7991e2bef36e34233799`.
 - `ScriptDefinition.fromJsonSafe` now rejects serialized scenario input larger than 1,000,000 characters before passing it to Gson. Added a JVM regression test for oversized imported/synced JSON.
 - Verification remains NOT RUN due exhausted CI quota; no compile/test result is implied.
+
+
+## Vault authentication downgrade fix — 2026-12-09 12:45 UTC
+- Source commits: `67f904e179dea87cfd7bae9f881d539fc2b9d1c3`, `d4c077201f548d1ebf7535acd702961d7a26470f`, `7e79f3a93cc02a9d707869b18dd843faa81e1790`.
+- Audit found a real crypto issue: decrypt tried legacy no-AAD mode after AES-GCM AAD failure, which could allow a version-field tamper/downgrade. New payloads now explicitly set `aadVersion=1`; decrypt selects legacy mode only for explicit/missing legacy marker and never falls back after an authenticated tag failure. Worker GET/PUT and D1 migration `0006_vault_aad_version.sql` persist that marker across devices. Added regression assertion for AAD downgrade.
+- Existing D1 deployments must apply migration 0006 before deploying this Worker revision. This change is source-only and NOT VERIFIED; no build/tests ran because CI quota is exhausted.
