@@ -155,6 +155,8 @@ fun BrowserScreen() {
                 }
 
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    // Publish the target origin before page scripts can trigger workflow actions.
+                    currentUrl = url
                     // Clear the previous navigation's message before attempting the new
                     // document. Do not clear it in onPageFinished: WebView may finish an
                     // interstitial/error page after onReceivedSslError has cancelled TLS.
@@ -174,12 +176,12 @@ fun BrowserScreen() {
     DisposableEffect(browser) {
         BrowserAutomationCoordinator.register(
             ownerToken = browser,
-            currentOrigin = { secureOrigin(browser.url.orEmpty()) }
+            currentOrigin = { secureOrigin(currentUrl) }
         ) { request ->
             if (!request.operation.requiresExplicitConfirmation()) {
                 executeBrowserRequest(browser, request)
             } else if (request.confirmationAlreadyGranted) {
-                val activeOrigin = secureOrigin(browser.url.orEmpty())
+                val activeOrigin = withContext(Dispatchers.Main.immediate) { secureOrigin(browser.url.orEmpty()) }
                 if (activeOrigin == null || request.confirmedOrigin.isNullOrBlank() ||
                     !request.confirmedOrigin.equals(activeOrigin, ignoreCase = true)) {
                     BrowserActionResult(false, "Страница изменилась после подтверждения. Запусти шаг заново.")
@@ -196,7 +198,7 @@ fun BrowserScreen() {
                 }
                 try {
                     if (!deferred.await()) BrowserActionResult(false, "Действие отклонено пользователем")
-                    else if (secureOrigin(browser.url.orEmpty()) != origin) {
+                    else if (withContext(Dispatchers.Main.immediate) { secureOrigin(browser.url.orEmpty()) } != origin) {
                         BrowserActionResult(false, "Страница изменилась после подтверждения. Действие отменено.")
                     } else executeBrowserRequest(browser, request)
                 } finally {
