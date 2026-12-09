@@ -251,3 +251,16 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - SQL upserts now update only when incoming version is strictly greater; identical same-version payloads are idempotent.
 - This is a data-loss guard, not a complete conflict-resolution UI. The Android client currently exposes only a generic HTTP error and does not yet offer a merge/keep-both workflow.
 - Automated tests/build were not run in this change chunk to conserve CI quota. Do not claim runtime validation.
+
+
+## Continuation handoff — 2026-12-09 09:52 UTC
+- Active branch: `work/recover-local-progress`; current commit expected: `7e3b6f2019f7216d01f4f5297ab571b921576627`.
+- Sync safety changes in this chunk:
+  - Worker checks existing records before writes and returns HTTP 409 when the same workflow version contains different JSON.
+  - Both bulk sync and single-save only update an existing row when the incoming version is strictly greater; identical same-version saves are idempotent.
+  - Bulk sync rechecks stored records after its write batch to detect a concurrent equal-version write that races the preflight.
+  - Android backend errors now explain HTTP 409 workflow conflicts without exposing untrusted server error bodies.
+- Commits: `05809ece` (conflict checks and strict version update), `7aa383c7` (scope correction), `d0c9a077` (race postflight), `7e3b6f20` (client conflict message).
+- Verification performed: reread the changed Worker and client sources through GitLab; confirmed two strict-version upserts and no remaining `>= scripts.version` clause at the current source revision.
+- **Not verified:** TypeScript compilation, Android compilation, unit tests, deployed D1 schema/configuration, or runtime API behavior. CI was intentionally skipped to conserve quota. Do not treat these commits as release-ready.
+- Remaining sync limitations: no deletion tombstones, no merge/keep-both conflict UI, and no server-provisioned encrypted settings/secret sync. A 409 prevents silent overwrite but user-facing resolution remains incomplete.
