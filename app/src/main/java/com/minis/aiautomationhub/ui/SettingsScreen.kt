@@ -69,6 +69,7 @@ fun SettingsScreen(
     var language by remember { mutableStateOf(prefs.getString("language", "ru") ?: "ru") }
     var timeoutSec by remember { mutableStateOf(prefs.getInt("step_timeout_sec", 15)) }
     var backgroundEnabled by remember { mutableStateOf(prefs.getBoolean("background_enabled", false)) }
+    var experienceMode by remember { mutableStateOf(prefs.getString("experience_mode", "simple") ?: "simple") }
     var pendingConfirmations by remember { mutableStateOf(repository.listPendingConfirmations().count { it.confirmed == null }) }
     val scope = rememberCoroutineScope()
     var syncing by remember { mutableStateOf(false) }
@@ -151,6 +152,28 @@ fun SettingsScreen(
             )
             Text(
                 text = "Ограничивает длительность каждого HTTP-запроса сверху; если у шага задан меньший таймаут, он сохраняется.",
+                style = typography.monoSmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
+            )
+
+            // --- Режим интерфейса: один движок, разная глубина управления ---
+            SettingsSection(title = "Режим работы")
+
+            SettingRow(
+                label = "Режим интерфейса",
+                value = if (experienceMode == "professional") "Профессиональный" else "Простой",
+                onClick = {
+                    experienceMode = if (experienceMode == "simple") "professional" else "simple"
+                    prefs.edit().putString("experience_mode", experienceMode).commit()
+                }
+            )
+            Text(
+                text = if (experienceMode == "simple") {
+                    "Простой режим скрывает часть технических элементов редактора. Сценарии и движок остаются теми же; переключиться можно здесь в любой момент."
+                } else {
+                    "Профессиональный режим показывает схему, связи, расширенные типы шагов и импорт/экспорт сценариев."
+                },
                 style = typography.monoSmall,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)

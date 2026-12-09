@@ -630,3 +630,11 @@
 - [x] Propagate versioned editor changes to AppNavigator and use the shared persistence path for step edits.
 - [x] Add tests for successful and malformed X/TikTok user-token response bodies.
 - [ ] Still required: compile and run all regression suites at one integrated HEAD before release.
+
+
+## Dual-mode UX foundation — 2026-12-09
+- Added a persisted Simple/Professional interface mode in Settings.
+- Simple mode opens the workflow editor in the step-list view, explains how to add/configure steps, and hides graph connections, the extended step picker, and clipboard import/export controls.
+- Professional mode retains graph/list switching, connections, extended step types, and import/export.
+- Both modes use the same underlying scenario and execution engine; no duplicate app or workflow model.
+- Source-only change. Android compile, tests, screen-height/layout checks and usability pass remain unrun. This is a first UX foundation, not the complete beginner/pro workflow.

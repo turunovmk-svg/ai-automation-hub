@@ -111,7 +111,13 @@ fun RoutesScreen(
             initialScript?.id?.let(repository::getScriptById) ?: initialScript ?: scripts.firstOrNull()
         )
     }
-    var mode by remember { mutableStateOf(EditorMode.Graph) }
+    val experienceMode = remember {
+        context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+            .getString("experience_mode", "simple") ?: "simple"
+    }
+    var mode by remember(experienceMode) {
+        mutableStateOf(if (experienceMode == "professional") EditorMode.Graph else EditorMode.List)
+    }
     var selectedStepId by remember { mutableStateOf<String?>(null) }
     var stepToEdit by remember { mutableStateOf<ScriptStep?>(null) }
     var pendingPort by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -272,18 +278,35 @@ fun RoutesScreen(
                         color = colors.onSurfaceVariant
                     )
                 }
-                Row {
-                    ModeButton(mode = EditorMode.Graph, current = mode, label = "СХЕМА") {
-                        mode = EditorMode.Graph
+                if (experienceMode == "professional") {
+                    Row {
+                        ModeButton(mode = EditorMode.Graph, current = mode, label = "СХЕМА") {
+                            mode = EditorMode.Graph
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        ModeButton(mode = EditorMode.List, current = mode, label = "СПИС") {
+                            mode = EditorMode.List
+                        }
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    ModeButton(mode = EditorMode.List, current = mode, label = "СПИС") {
-                        mode = EditorMode.List
-                    }
+                } else {
+                    Text(
+                        text = "ПРОСТОЙ РЕЖИМ · СПИСОК ШАГОВ",
+                        style = typography.monoSmall,
+                        color = colors.plot
+                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+
+            if (experienceMode == "simple") {
+                Text(
+                    text = "Добавляйте шаги снизу и нажимайте на шаг, чтобы настроить его. Перед запуском проверьте предупреждения.",
+                    style = typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
 
             // Сообщения валидации и сохранения
             validationMessage?.let { msg ->
@@ -409,6 +432,7 @@ fun RoutesScreen(
                     }
                 }
 
+                if (experienceMode == "professional") {
                 // Список связей (TASK B: удаление)
                 val currentEdit = editing
                 if (currentEdit != null && currentEdit.connections.isNotEmpty()) {
@@ -450,6 +474,8 @@ fun RoutesScreen(
                     }
                 }
 
+                }
+
                 // Добавление шагов
                 Row(
                     modifier = Modifier
@@ -463,12 +489,14 @@ fun RoutesScreen(
                     AddStepButton("БРАУЗЕР") { addStepOfType("browser") }
                     AddStepButton("УСЛОВИЕ") { addStepOfType("condition") }
                 }
-                Button(
-                    onClick = { showMoreStepTypes = true },
-                    modifier = Modifier.fillMaxWidth().height(HubComponent.ghostButtonHeight),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                    shape = HubShape.none
-                ) { Text("ДРУГИЕ ТИПЫ ШАГОВ +", style = typography.monoMedium, color = colors.onSurface) }
+                if (experienceMode == "professional") {
+                    Button(
+                        onClick = { showMoreStepTypes = true },
+                        modifier = Modifier.fillMaxWidth().height(HubComponent.ghostButtonHeight),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                        shape = HubShape.none
+                    ) { Text("ДРУГИЕ ТИПЫ ШАГОВ +", style = typography.monoMedium, color = colors.onSurface) }
+                }
 
                 // AI-генерация
                 Button(
@@ -488,6 +516,7 @@ fun RoutesScreen(
                     Text("AI-ГЕНЕРАЦИЯ →", style = typography.monoMedium, color = colors.onSurface)
                 }
 
+                if (experienceMode == "professional") {
                 // Экспорт / Импорт через буфер обмена
                 Row(
                     modifier = Modifier
@@ -620,6 +649,8 @@ fun RoutesScreen(
                 }
             }
         }
+
+                }
 
         if (showMoreStepTypes) {
             AlertDialog(
