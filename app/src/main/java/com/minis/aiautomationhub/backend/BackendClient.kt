@@ -308,9 +308,9 @@ private fun hasLiteralSensitiveQueryCredential(rawUrl: String): Boolean {
 }
 
 /**
- * Reject syncing credentials embedded directly in HTTP header values. Workflow JSON is
- * cloud-synced, while secret values belong in the device's encrypted secret store.
- * Walk nested maps/lists because HTTP steps may appear inside loop/condition bodies.
+ * Reject inline credentials in sensitive HTTP headers and credential query parameters before cloud sync.
+ * Secret values belong in the device's encrypted secret store. Walk nested maps/lists because
+ * HTTP steps may appear inside loop/condition bodies.
  */
 internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
     val placeholder = Regex("""\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")

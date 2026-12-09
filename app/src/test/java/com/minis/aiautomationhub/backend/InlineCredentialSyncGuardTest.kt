@@ -63,4 +63,18 @@ class InlineCredentialSyncGuardTest {
         assertTrue(containsInlineSensitiveHeader(script))
     }
 
+    @Test
+    fun `blocks legacy literal credential query values before cloud sync`() {
+        val literal = mapOf("steps" to listOf(mapOf(
+            "type" to "http-request",
+            "url" to "https://example.com/api?access_token=hardcoded"
+        )))
+        val templated = mapOf("steps" to listOf(mapOf(
+            "type" to "http-request",
+            "url" to "https://example.com/api?access_token={{secret:API_TOKEN}}"
+        )))
+        assertTrue(containsInlineSensitiveHeader(literal))
+        assertFalse(containsInlineSensitiveHeader(templated))
+    }
+
 }
