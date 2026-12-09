@@ -58,6 +58,29 @@ import kotlinx.coroutines.launch
 
 private enum class EditorMode { Graph, List }
 
+/** Replace a step by ID at any nesting depth, preserving all other branch/body data. */
+internal fun replaceStepRecursively(steps: List<ScriptStep>, updated: ScriptStep): List<ScriptStep> =
+    steps.map { current ->
+        if (current.id == updated.id) {
+            updated
+        } else {
+            when (current) {
+                is ScriptStep.Condition -> current.copy(
+                    onTrue = replaceStepRecursively(current.onTrue, updated),
+                    onFalse = replaceStepRecursively(current.onFalse, updated)
+                )
+                is ScriptStep.UserConfirmation -> current.copy(
+                    onConfirm = replaceStepRecursively(current.onConfirm, updated),
+                    onCancel = replaceStepRecursively(current.onCancel, updated)
+                )
+                is ScriptStep.Loop -> current.copy(body = replaceStepRecursively(current.body, updated))
+                is ScriptStep.Foreach -> current.copy(body = replaceStepRecursively(current.body, updated))
+                else -> current
+            }
+        }
+    }
+
+
 @Composable
 fun RoutesScreen(
     context: Context,
@@ -615,7 +638,7 @@ fun RoutesScreen(
                 onSave = { updatedStep ->
                     val current = editing
                     if (current != null) {
-                        val newSteps = current.steps.map { if (it.id == updatedStep.id) updatedStep else it }
+                        val newSteps = replaceStepRecursively(current.steps, updatedStep)
                         val updatedScript = current.copy(
                             steps = newSteps,
                             version = current.version + 1

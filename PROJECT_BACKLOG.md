@@ -202,3 +202,9 @@
 ## Credential scanner follow-up
 - [x] Correct raw-regex escaping in body credential detection.
 - [ ] Execute the existing regression tests when CI is available.
+
+
+## Nested-step persistence — 2026-12-09
+- [x] Save nested step edits recursively through all nested container types.
+- [x] Add regression tests ensuring sibling branches and unrelated nested steps are preserved.
+- [ ] Compile/test after implementation pass; tests remain unexecuted.
