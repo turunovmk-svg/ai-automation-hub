@@ -177,7 +177,7 @@ const healthyEnv = (tableNames, authSecret = "Q8!mZ4#rV2@pL9$xT6^wN3&bK7*eH5?s")
           return {
             async all() {
               assert.match(sql, /sqlite_master/);
-              assert.equal(args.length, 7);
+              assert.equal(args.length, 8);
               return { results: tableNames.map((name) => ({ name })) };
             },
           };
@@ -188,7 +188,7 @@ const healthyEnv = (tableNames, authSecret = "Q8!mZ4#rV2@pL9$xT6^wN3&bK7*eH5?s")
 });
 
 test("health endpoint only reports ready after all migrations and auth configuration are valid", async () => {
-  const tables = ["users", "scripts", "deleted_scripts", "auth_rate_limits", "user_vaults", "tiktok_oauth_states", "tiktok_oauth_claims"];
+  const tables = ["users", "scripts", "deleted_scripts", "auth_rate_limits", "user_vaults", "tiktok_oauth_states", "tiktok_oauth_claims", "tiktok_user_tokens"];
   const ready = await worker.fetch(new Request("https://worker.example/health"), healthyEnv(tables));
   assert.equal(ready.status, 200);
   assert.equal((await ready.json()).success, true);
@@ -202,6 +202,12 @@ test("health endpoint only reports ready after all migrations and auth configura
     success: false,
     error: "Backend is not configured correctly.",
   });
+
+  const missingTikTokBindingMigration = await worker.fetch(
+    new Request("https://worker.example/health"),
+    healthyEnv(tables.filter((name) => name !== "tiktok_user_tokens")),
+  );
+  assert.equal(missingTikTokBindingMigration.status, 503);
 
   const badSecret = await worker.fetch(
     new Request("https://worker.example/health"),
