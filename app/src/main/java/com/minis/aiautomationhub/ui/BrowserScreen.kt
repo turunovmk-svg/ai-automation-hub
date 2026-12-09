@@ -154,11 +154,19 @@ fun BrowserScreen() {
                     error = "TLS-соединение отклонено: сертификат сайта недействителен или не доверен. Продолжение заблокировано."
                 }
 
+                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    // Clear the previous navigation's message before attempting the new
+                    // document. Do not clear it in onPageFinished: WebView may finish an
+                    // interstitial/error page after onReceivedSslError has cancelled TLS.
+                    error = null
+                }
+
                 override fun onPageFinished(view: WebView, url: String) {
                     currentUrl = url
                     address = url
                     pageTitle = view.title?.takeIf { it.isNotBlank() } ?: url
-                    error = null
+                    // Keep errors raised during this navigation visible, especially TLS
+                    // certificate failures. A finished error page is not a successful load.
                 }
             }
         }
