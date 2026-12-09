@@ -1,8 +1,6 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -469,14 +467,18 @@ fun IntegrationsScreen(
                     tikTokOAuthMessage = null
                     scope.launch {
                         try {
-                            val authUrl = withContext(Dispatchers.IO) {
+                            val config = withContext(Dispatchers.IO) {
                                 TikTokOAuthManager.prepareAuthorization(context)
                             }
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse(authUrl))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                            tikTokOAuthMessage = "Откройте TikTok и подтвердите доступ. Вернитесь сюда после завершения."
+                            val activity = context as? android.app.Activity
+                                ?: throw IllegalStateException("TikTok OpenSDK requires an Activity context.")
+                            val launched = TikTokOAuthManager.authorize(activity, config)
+                            if (!launched) {
+                                TikTokOAuthManager.clearPending(context)
+                                tikTokOAuthMessage = "Не удалось открыть TikTok. Установите приложение и проверьте регистрацию Client Key, redirect URI и подписи APK."
+                            } else {
+                                tikTokOAuthMessage = "Подтвердите доступ в TikTok. Вернитесь сюда после завершения."
+                            }
                         } catch (_: Exception) {
                             tikTokOAuthMessage = "Не удалось начать вход TikTok. Проверьте HTTPS backend, аккаунт Hub и секреты Worker."
                         } finally {

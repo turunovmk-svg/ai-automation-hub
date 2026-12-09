@@ -63,6 +63,19 @@ class MainActivity : ComponentActivity() {
         handleOAuthIntent(intent)
     }
 
+    @Deprecated("TikTok OpenSDK 2.2.0 currently returns native authorization through startActivityForResult.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 0) return
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { TikTokOAuthManager.completeSdkResult(this@MainActivity, data) }
+                    .getOrElse { "Не удалось завершить вход TikTok. Проверьте разрешения и настройки backend." }
+            }
+            if (result != null) Toast.makeText(this@MainActivity, result, Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun handleOAuthIntent(intent: android.content.Intent?) {
         val callback = intent?.data ?: return
         if (callback.scheme != "aiautomationhub" || callback.host != "oauth" ||

@@ -842,3 +842,9 @@
 ## Official TikTok OpenSDK dependency — 2026-12-09
 - Added the official Bytedance AwemeOpenSDK Maven repository, TikTok OpenSDK core/auth 2.2.0 dependencies, and Android 11+ package visibility declarations for TikTok app package variants.
 - This is source wiring only; dependency resolution and compatibility with current AGP/Kotlin must be confirmed by the first permitted build.
+
+
+## TikTok OpenSDK Activity-result integration — 2026-12-09
+- Replaced direct browser launching with the official OpenSDK AuthApi/AuthRequest flow and wired native authorization results through MainActivity. Chrome Custom Tabs fallback continues to use the Worker callback/claim path.
+- Added the Bytedance Maven repository to project dependency resolution (not only buildscript repositories).
+- Source-only; SDK resolution, package signature registration, TikTok app-to-app callback, ChromeTab fallback and OAuth exchange are all pending build/runtime verification.
