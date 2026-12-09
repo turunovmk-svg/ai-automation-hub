@@ -42,7 +42,7 @@ internal fun parsePinnedProxyAuthority(authority: String): Pair<String, Int>? {
         }) return null
     return try {
         val uri = URI("https://$authority")
-        val host = uri.host?.takeIf { it.isNotBlank() } ?: return null
+        val host = uri.host?.removePrefix("[")?.removeSuffix("]")?.takeIf { it.isNotBlank() } ?: return null
         val port = if (uri.port == -1) 443 else uri.port
         if (port != 443 || uri.rawUserInfo != null) null else host to port
     } catch (_: Exception) {

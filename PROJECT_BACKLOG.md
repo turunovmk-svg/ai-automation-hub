@@ -724,3 +724,8 @@
 ## Pinned proxy authority regression coverage — 2026-12-09
 - Extracted the HTTPS CONNECT authority parser into a pure helper and added JVM tests for DNS names, IPv6 literals, malformed authorities, userinfo, path/query injection, invalid ports, and rejection of non-443 ports.
 - Tests are source-only and have not run; actual proxy socket/WebView integration remains unverified.
+
+
+## IPv6 CONNECT host normalization — 2026-12-09
+- Normalize IPv6 brackets from the parsed CONNECT authority before policy checks and direct socket resolution; formatting re-adds brackets only when constructing a URL for UrlGuard. This keeps the pure parser's host result stable for tests.
+- Source-only; JVM tests remain unexecuted.
