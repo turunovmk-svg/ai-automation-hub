@@ -19,9 +19,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +34,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -40,6 +46,7 @@ import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.backend.BackendClient
 import com.minis.aiautomationhub.backend.SecurePreferences
 import com.minis.aiautomationhub.integration.IntegrationChecker
+import com.minis.aiautomationhub.integration.XOAuthManager
 import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.ModelGson
 import com.minis.aiautomationhub.ui.IndexStatus
@@ -89,6 +96,22 @@ fun IntegrationsScreen(
     var xDetail by remember { mutableStateOf("") }
     var tikTokDetail by remember { mutableStateOf("") }
     var integrationMessage by remember { mutableStateOf<String?>(null) }
+    var xClientId by remember { mutableStateOf(secure.getString("x_oauth_client_id", "") ?: "") }
+    var xPostText by remember { mutableStateOf("") }
+    var showXPublishConfirmation by remember { mutableStateOf(false) }
+    var xPublishing by remember { mutableStateOf(false) }
+    var xPublishMessage by remember { mutableStateOf<String?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && AppSecrets.has("X_ACCESS_TOKEN")) {
+                xState = IntegrationChecker.State.NOT_VERIFIED
+                xDetail = "OAuth-токен сохранён; проверьте подключение"
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var telegramState by remember {
         mutableStateOf(
             if (AppSecrets.has("BOT_TOKEN")) IntegrationChecker.State.NOT_VERIFIED
@@ -344,6 +367,53 @@ fun IntegrationsScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface)
                 ) { Text(if (checkingAi) "ПРОВЕРКА…" else "ПРОВЕРИТЬ AI") }
             }
+            SectionHeader("X OAuth 2.0 · публикация текста")
+            Text(
+                "Для входа зарегистрируйте X OAuth 2.0 public/native app и укажите callback: ${XOAuthManager.REDIRECT_URI}. Нужны разрешения tweet.read, tweet.write, users.read и offline.access.",
+                style = typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
+            )
+            TextField(
+                value = xClientId,
+                onValueChange = { xClientId = it; xPublishMessage = null },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding),
+                singleLine = true,
+                label = { Text("X OAuth Client ID") }
+            )
+            Button(
+                onClick = {
+                    try {
+                        xPublishMessage = XOAuthManager.beginAuthorization(context, xClientId)
+                    } catch (_: Exception) {
+                        xPublishMessage = "Не удалось начать OAuth X. Проверьте Client ID и настройки приложения."
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
+                shape = HubShape.none
+            ) { Text("ВОЙТИ ЧЕРЕЗ X →") }
+            TextField(
+                value = xPostText,
+                onValueChange = { xPostText = it; xPublishMessage = null },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding),
+                label = { Text("Текст публикации (до 280 символов)") },
+                minLines = 2
+            )
+            Button(
+                onClick = { showXPublishConfirmation = true },
+                enabled = AppSecrets.has("X_ACCESS_TOKEN") && xPostText.isNotBlank() &&
+                    xPostText.codePointCount(0, xPostText.length) <= 280 && !xPublishing,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
+                shape = HubShape.none
+            ) { Text(if (xPublishing) "ПУБЛИКАЦИЯ…" else "ОПУБЛИКОВАТЬ В X") }
+            xPublishMessage?.let {
+                Text(it, style = typography.monoSmall,
+                    color = if (it.startsWith("Публикация создана")) colors.plot else colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp))
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -442,6 +512,40 @@ fun IntegrationsScreen(
                 DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = true),
                 DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = false)
             )
+        )
+    }
+    if (showXPublishConfirmation) {
+        AlertDialog(
+            onDismissRequest = { if (!xPublishing) showXPublishConfirmation = false },
+            title = { Text("Опубликовать запись в X?") },
+            text = { Text(xPostText.trim()) },
+            confirmButton = {
+                TextButton(
+                    enabled = !xPublishing,
+                    onClick = {
+                        showXPublishConfirmation = false
+                        xPublishing = true
+                        scope.launch {
+                            xPublishMessage = try {
+                                withContext(Dispatchers.IO) {
+                                    XOAuthManager.publishText(context, xPostText)
+                                }
+                            } catch (_: Exception) {
+                                "Публикация не подтверждена. Проверьте токен, разрешения и сеть."
+                            } finally {
+                                xPublishing = false
+                            }
+                            if (xPublishMessage?.startsWith("Публикация создана") == true) xPostText = ""
+                        }
+                    }
+                ) { Text("Опубликовать") }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !xPublishing,
+                    onClick = { showXPublishConfirmation = false }
+                ) { Text("Отмена") }
+            }
         )
     }
 }

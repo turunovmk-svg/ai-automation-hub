@@ -740,3 +740,9 @@
 - Registered the exact custom-scheme callback in AndroidManifest and wired both cold-start and onNewIntent callback delivery to the PKCE token exchange handler. The result is shown as a safe user-facing toast; provider response bodies are not surfaced.
 - X app must be configured as a public/native OAuth 2.0 client with callback `aiautomationhub://oauth/x` and the requested scopes. No client secret is embedded in the app.
 - Source-only; callback routing, token exchange and publishing require Android build and provider-credential runtime tests.
+
+
+## X native OAuth and text publishing UI — 2026-12-09
+- Added an X OAuth 2.0 PKCE public-client flow, state verification, token/refresh-token storage in Keystore-backed secrets, access-token refresh, and bounded text-post publishing via X API. User publication requires an explicit confirmation dialog.
+- Added X Client ID setup, OAuth launch, text composer, publish action, callback-result refresh on resume, and safe status messaging.
+- Requires X developer-console registration of `aiautomationhub://oauth/x` and requested scopes. Source-only; compile, provider OAuth callback, token refresh, post publishing, revoked scopes, and failure tests remain pending. TikTok OAuth/publishing is still not implemented.
