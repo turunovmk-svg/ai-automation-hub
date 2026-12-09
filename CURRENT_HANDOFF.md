@@ -555,3 +555,12 @@
 - Current working branch: `work/recover-local-progress`; source checkpoint `7fa50c9736a2b2515d7c747ea96010956a4a3aa3`.
 - Recent implementation: Android accessibility action editor/picker/serialization/AI safety/validation, foreground wait and AccessibilityNodeInfo lifecycle; browser proxy DNS pinning regression cases; X/TikTok local disconnect controls; schedule network-classifier parity.
 - Keep doing integrated source work; do not launch CI/build/device tests until the user approves the readiness/build stage. Current code and tests are not verified by compilation.
+
+
+## Integrated security follow-up — 2026-12-09 11:58 UTC
+- Latest confirmed source HEAD before this handoff update: `f147316b46f06ba6e307c0c4de1dddea1aadb281` on `work/recover-local-progress`.
+- `PinnedWebViewProxy.kt` now implements a loopback HTTPS CONNECT proxy. It resolves each CONNECT host once, rejects the full answer if any IP is private/reserved, then connects to the validated `InetAddress` object without a second DNS lookup. WebView proxy override is fail-closed; no direct fallback. Parser regression tests exist. **Not yet compiled or runtime-verified**; confirm WebView proxy support, lifecycle teardown, and actual subresource behavior in the final verification stage.
+- TikTok upload URL policy now accepts only the official `open-upload.tiktokapis.com` host rather than arbitrary subdomains of `tiktokapis.com`; added regression tests for evil subdomains and the bare API root.
+- TikTok Worker OAuth claim consumption now uses a conditional `DELETE … RETURNING` after state validation, so concurrent requests cannot both receive the same one-time claim. The `claim` and `refresh` endpoints now also use rate limits. OAuth callback and native code-exchange state rows are consumed atomically before the one-time token exchange, closing SELECT/DELETE race windows.
+- These changes are source commits only; no Android compile, JVM tests, Worker tests/typecheck, deployment, or phone test was run. CI quota remains constrained; do not trigger pipelines until the implementation is batched and an approved final verification window is available.
+- Still not release-ready: current-source build/tests are unverified; Cloudflare D1 migrations and secrets are not deployed/verified; actual two-device encrypted vault restore/sync is unverified; real X/TikTok provider credentials/callback registration and end-to-end publishing are not verified; no merge/release. Continue the integrated audit rather than treating this checkpoint as completion.
