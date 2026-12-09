@@ -69,12 +69,20 @@ class PinnedWebViewProxy : Closeable {
     var establishedTunnelCount: Long = 0L
         private set
 
-    private val observedTunnelHosts = ConcurrentHashMap.newKeySet<String>()
+    private val activeTunnelCounts = ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>()
+    private val lastTunnelAtNanos = ConcurrentHashMap<String, Long>()
 
-    fun hasObservedTunnelFor(host: String?): Boolean {
+    /**
+     * Proof for the current navigation: either a CONNECT was established after it began,
+     * or WebView is reusing a currently active CONNECT tunnel to the same normalized host.
+     * A historical tunnel alone is not sufficient proof for a later page load.
+     */
+    fun hasObservedTunnelFor(host: String?, navigationStartedAtNanos: Long): Boolean {
         if (host.isNullOrBlank()) return false
         val normalized = host.trim().removePrefix("[").removeSuffix("]").lowercase().trimEnd('.')
-        return observedTunnelHosts.contains(normalized)
+        val recent = (lastTunnelAtNanos[normalized] ?: Long.MIN_VALUE) >= navigationStartedAtNanos
+        val active = (activeTunnelCounts[normalized]?.get() ?: 0) > 0
+        return recent || active
     }
 
     suspend fun install() {
@@ -193,24 +201,32 @@ class PinnedWebViewProxy : Closeable {
                 }
                 remote.use {
                     socket.soTimeout = 0
-                    observedTunnelHosts.add(destinationHost.trimEnd('.'))
+                    val normalizedHost = destinationHost.trimEnd('.')
+                    activeTunnelCounts.computeIfAbsent(normalizedHost) { java.util.concurrent.atomic.AtomicInteger() }.incrementAndGet()
+                    lastTunnelAtNanos[normalizedHost] = System.nanoTime()
                     establishedTunnelCount += 1L
-                    val output = BufferedOutputStream(socket.getOutputStream())
-                    output.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: AI-Automation-Hub\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
-                    output.flush()
-                    val clientToServer = workers.submit {
-                        try {
-                            copyStream(socket.getInputStream(), remote.getOutputStream())
-                        } finally {
-                            runCatching { remote.shutdownOutput() }
-                        }
-                    }
                     try {
-                        copyStream(remote.getInputStream(), socket.getOutputStream())
+                        val output = BufferedOutputStream(socket.getOutputStream())
+                        output.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: AI-Automation-Hub\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
+                        output.flush()
+                        val clientToServer = workers.submit {
+                            try {
+                                copyStream(socket.getInputStream(), remote.getOutputStream())
+                            } finally {
+                                runCatching { remote.shutdownOutput() }
+                            }
+                        }
+                        try {
+                            copyStream(remote.getInputStream(), socket.getOutputStream())
+                        } finally {
+                            runCatching { socket.shutdownOutput() }
+                            runCatching { socket.close() }
+                            clientToServer.cancel(true)
+                        }
                     } finally {
-                        runCatching { socket.shutdownOutput() }
-                        runCatching { socket.close() }
-                        clientToServer.cancel(true)
+                        activeTunnelCounts[normalizedHost]?.let { count ->
+                            if (count.decrementAndGet() <= 0) activeTunnelCounts.remove(normalizedHost, count)
+                        }
                     }
                 }
             }

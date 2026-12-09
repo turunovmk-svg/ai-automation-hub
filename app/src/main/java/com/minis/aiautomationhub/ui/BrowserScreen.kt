@@ -88,6 +88,7 @@ fun BrowserScreen() {
     var pageTitle by remember { mutableStateOf("Готов к переходу") }
     var pageText by remember { mutableStateOf("") }
     var pageGeneration by remember { mutableStateOf(0) }
+    var navigationStartedAtNanos by remember { mutableStateOf(System.nanoTime()) }
     var error by remember { mutableStateOf<String?>(null) }
     var showClearConfirmation by remember { mutableStateOf(false) }
     var clearingSession by remember { mutableStateOf(false) }
@@ -207,6 +208,7 @@ fun BrowserScreen() {
                     // Revalidate the actual network route for each new document before allowing actions.
                     proxyVerified = false
                     pageLoading = true
+                    navigationStartedAtNanos = System.nanoTime()
                     // Publish the target origin before page scripts can trigger workflow actions.
                     currentUrl = url
                     pageGeneration++
@@ -227,13 +229,13 @@ fun BrowserScreen() {
                     pageTitle = view.title?.takeIf { it.isNotBlank() } ?: url
                     val pageHost = runCatching { URI(url).host }.getOrNull()
                     if (url.startsWith("https://", ignoreCase = true) &&
-                        pinnedProxy.hasObservedTunnelFor(pageHost) && error == null
+                        pinnedProxy.hasObservedTunnelFor(pageHost, navigationStartedAtNanos) && error == null
                     ) {
                         proxyVerified = true
                         proxyTransportVerified = true
                         proxyStatus = "CONNECT сокета подтверждён для текущего хоста · IP закреплён"
                     } else if (url.startsWith("https://", ignoreCase = true) &&
-                        !pinnedProxy.hasObservedTunnelFor(pageHost)
+                        !pinnedProxy.hasObservedTunnelFor(pageHost, navigationStartedAtNanos)
                     ) {
                         proxyVerified = false
                         proxyReady = false
