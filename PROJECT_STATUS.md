@@ -112,3 +112,5 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Added an initial deployable Cloudflare Worker + D1 backend API (registration/login, per-user workflow sync, bounded payloads, PBKDF2 password hashing, expiring signed tokens, prepared statements) and deployment instructions. It currently syncs workflows only; encrypted cross-device settings/secrets are still unimplemented. Worker deployment and Android registration wiring remain pending; no CI run was started.
 
 - Account UI now supports switching between login and registration, validates the Worker username/password policy, masks the password field, and clears the password after success. This connects the app to the new Cloudflare registration endpoint; compile and end-to-end backend behavior remain unverified.
+
+- Account session summary now reflects whether an HTTPS backend endpoint is actually configured instead of always reporting “not configured”.

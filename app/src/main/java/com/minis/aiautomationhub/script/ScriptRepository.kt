@@ -155,6 +155,9 @@ class ScriptRepository private constructor(context: Context) {
     /** Проверить, авторизован ли пользователь в backend. */
     fun isBackendAuthenticated(): Boolean = backend.isAuthenticated()
 
+    /** Проверить, настроен ли HTTPS endpoint синхронизации. */
+    fun isBackendConfigured(): Boolean = backend.isConfigured()
+
     /** Выйти из backend. */
     fun logoutFromBackend() {
         backend.clearAuthToken()

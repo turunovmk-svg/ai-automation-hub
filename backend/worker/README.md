@@ -11,7 +11,7 @@ This Worker implements the API used by the Android app for account login and wor
 - `GET /api/v1/scripts` — fetches workflows.
 - `POST /api/v1/scripts` — saves one workflow as `{"script": {...}}`.
 
-Passwords are PBKDF2-HMAC-SHA256 hashed with a random per-user salt (210,000 iterations). API tokens are signed HS256 JWTs with a 30-day expiry. Responses are not cacheable, bodies/workflow sizes are bounded, SQL uses prepared statements, and sync is scoped to the authenticated user.
+Passwords are PBKDF2-HMAC-SHA256 hashed with a random per-user salt (210,000 iterations). API tokens are signed HS256 JWTs with a 30-day expiry. Responses are not cacheable, bodies/workflow sizes are bounded, SQL uses prepared statements, and sync is scoped to the authenticated user. Configure Cloudflare rate limiting for `/auth/login` and `/auth/register` before exposing this endpoint publicly; application-level account lockout/rate limiting is not implemented yet.
 
 **Important limitations:** this API currently syncs workflows only. It does not sync settings or API secrets, and the app must never send plaintext secrets to this server. Cross-device secret sync requires a separately designed client-side encrypted vault and explicit user consent.
 

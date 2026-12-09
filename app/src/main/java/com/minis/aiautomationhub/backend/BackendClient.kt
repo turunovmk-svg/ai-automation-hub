@@ -47,6 +47,13 @@ class BackendClient private constructor(private val context: Context) {
     private val authToken: String? get() = prefs.getString("backend_auth_token", null)
 
 
+    /** Истина только когда настроен валидный HTTPS endpoint. */
+    fun isConfigured(): Boolean {
+        val uri = try { java.net.URI(baseUrl) } catch (_: Exception) { null }
+        return uri != null && uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() &&
+            uri.userInfo == null && uri.query == null && uri.fragment == null
+    }
+
     /** Сохранить базовый URL backend. */
     fun setBaseUrl(url: String) {
         val normalized = url.trim().trimEnd('/')

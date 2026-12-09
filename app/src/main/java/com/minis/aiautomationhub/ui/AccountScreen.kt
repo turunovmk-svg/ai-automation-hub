@@ -97,7 +97,12 @@ fun AccountScreen(
                 scripts = listOf(
                     scriptRow("01", "Пользователь", if (isAuthenticated) "авторизован" else "не авторизован · локальный режим", if (isAuthenticated) IndexStatus.Ok else IndexStatus.Warn, commonIcons.theme, active = false),
                     scriptRow("02", "Синхронизация", if (isAuthenticated) "аккаунт подключён" else "нужен вход", if (isAuthenticated) IndexStatus.Ok else IndexStatus.Warn, commonIcons.sync, active = false),
-                    scriptRow("03", "Backend API", "не настроен · локально", IndexStatus.Ok, commonIcons.routeApi, active = true),
+                    scriptRow(
+                        "03", "Backend API",
+                        if (repository.isBackendConfigured()) "HTTPS endpoint настроен" else "не настроен · локально",
+                        if (repository.isBackendConfigured()) IndexStatus.Ok else IndexStatus.Warn,
+                        commonIcons.routeApi, active = true
+                    ),
                 ),
                 onScriptClick = {}
             )
