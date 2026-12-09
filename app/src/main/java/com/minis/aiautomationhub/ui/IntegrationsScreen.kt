@@ -40,6 +40,7 @@ import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.backend.SecurePreferences
 import com.minis.aiautomationhub.integration.IntegrationChecker
 import com.minis.aiautomationhub.script.AppSecrets
+import com.minis.aiautomationhub.script.ModelGson
 import com.minis.aiautomationhub.ui.IndexStatus
 import com.minis.aiautomationhub.ui.RouteStep
 import com.minis.aiautomationhub.ui.CommonIcons
@@ -68,6 +69,10 @@ fun IntegrationsScreen(
 
     var backendUrl by remember { mutableStateOf(secure.getString("backend_base_url", "") ?: "") }
     var backendMessage by remember { mutableStateOf<String?>(null) }
+    var checkingBackend by remember { mutableStateOf(false) }
+    var backendState by remember {
+        mutableStateOf(if (backendUrl.isBlank()) IntegrationChecker.State.NOT_CONFIGURED else IntegrationChecker.State.NOT_VERIFIED)
+    }
     // PC-15: хранение состояний, а не мгновенных «есть/нет»
     val checker = remember { IntegrationChecker(AppSecretsStoreAdapter) }
     val scope = rememberCoroutineScope()
@@ -143,7 +148,8 @@ fun IntegrationsScreen(
                     try {
                         BackendClient.getInstance(context).setBaseUrl(backendUrl)
                         backendUrl = backendUrl.trim().trimEnd('/')
-                        backendMessage = "HTTPS-адрес сохранён"
+                        backendState = IntegrationChecker.State.NOT_VERIFIED
+                        backendMessage = "HTTPS-адрес сохранён; доступность сервера ещё не проверена"
                     } catch (_: IllegalArgumentException) {
                         backendMessage = "Укажите корректный HTTPS URL без логина, пароля, query и fragment"
                     }
@@ -166,10 +172,46 @@ fun IntegrationsScreen(
                 status = when (telegramState) { IntegrationChecker.State.CONNECTED -> IndexStatus.Ok; IntegrationChecker.State.FAILED -> IndexStatus.Error; else -> IndexStatus.Warn },
                 icon = commonIcons.routeTg
             )
+            Button(
+                onClick = {
+                    if (!checkingBackend) {
+                        checkingBackend = true
+                        scope.launch {
+                            val response = withContext(Dispatchers.IO) {
+                                BackendClient.getInstance(context).checkHealth()
+                            }
+                            val service = try {
+                                (ModelGson.gson.fromJson(response.body, Map::class.java)?.get("service") as? String)
+                            } catch (_: Exception) { null }
+                            val healthy = response.success && service == "ai-automation-hub-backend"
+                            backendState = if (healthy) IntegrationChecker.State.CONNECTED else IntegrationChecker.State.FAILED
+                            backendMessage = if (healthy) {
+                                "Backend доступен по HTTPS"
+                            } else {
+                                "Проверка не пройдена. Проверьте URL, Worker и D1-конфигурацию."
+                            }
+                            checkingBackend = false
+                        }
+                    }
+                },
+                enabled = !checkingBackend && backendUrl.isNotBlank(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surface, contentColor = colors.onSurface),
+                shape = HubShape.none
+            ) { Text(if (checkingBackend) "ПРОВЕРКА BACKEND…" else "ПРОВЕРИТЬ BACKEND") }
             IntegrationRow(
                 label = "HTTP API",
-                value = backendUrl.orEmpty(),
-                status = if (backendUrl?.isNotBlank() == true) IndexStatus.Ok else IndexStatus.Warn,
+                value = when (backendState) {
+                    IntegrationChecker.State.NOT_CONFIGURED -> "HTTPS URL не задан"
+                    IntegrationChecker.State.NOT_VERIFIED -> "URL задан, соединение не проверено"
+                    IntegrationChecker.State.CONNECTED -> "health endpoint отвечает"
+                    IntegrationChecker.State.FAILED -> "сервер недоступен или вернул неверный ответ"
+                },
+                status = when (backendState) {
+                    IntegrationChecker.State.CONNECTED -> IndexStatus.Ok
+                    IntegrationChecker.State.FAILED -> IndexStatus.Error
+                    else -> IndexStatus.Warn
+                },
                 icon = commonIcons.routeApi
             )
             IntegrationRow(

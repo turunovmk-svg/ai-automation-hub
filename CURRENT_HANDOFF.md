@@ -383,3 +383,8 @@
 
 ## Vault passphrase lifecycle — 2026-12-09
 - Passphrase state is also cleared when remote-vault lookup fails or no remote copy exists, not only after crypto operations or confirmation cancellation.
+
+
+## Backend connectivity status — 2026-12-09
+- Added `BackendClient.checkHealth()` and a user-triggered Integrations health probe. A configured URL is no longer shown as connected until `/health` returns the expected `ai-automation-hub-backend` service identity; error detail remains generic.
+- Source-only; no Android build or deployed Worker test has run.

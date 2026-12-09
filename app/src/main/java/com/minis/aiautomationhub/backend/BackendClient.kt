@@ -78,6 +78,9 @@ class BackendClient private constructor(private val context: Context) {
     /** Проверить, авторизован ли клиент. */
     fun isAuthenticated(): Boolean = !authToken.isNullOrEmpty()
 
+    /** Probe the configured Worker health endpoint without requiring an account token. */
+    fun checkHealth(): BackendResponse = request("GET", "/health", requireAuth = false)
+
     /** Выполнить HTTP-запрос с заголовками. */
     private fun request(
         method: String,

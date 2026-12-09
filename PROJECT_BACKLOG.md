@@ -419,3 +419,9 @@
 ## Vault passphrase lifecycle
 - [x] Clear passphrase on failed/no-copy lookup paths.
 - [ ] Verify final UI interactions in the deferred build/device test.
+
+
+## Backend health status honesty — 2026-12-09
+- [x] Add an explicit HTTPS `/health` probe from the Integrations screen.
+- [x] Mark the backend connected only when the expected Worker service identity is returned; merely saving a URL stays unverified.
+- [ ] Verify Compose compilation and run a Worker/client smoke test against a disposable deployment.
