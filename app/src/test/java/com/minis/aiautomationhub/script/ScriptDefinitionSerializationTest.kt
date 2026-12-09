@@ -91,6 +91,31 @@ class ScriptDefinitionSerializationTest {
     }
 
     @Test
+    fun browserActionSurvivesRoundTrip() {
+        val script = ScriptDefinition(
+            id = "browser-script",
+            name = "Browser automation",
+            steps = listOf(
+                ScriptStep.BrowserAction(
+                    operation = BrowserOperation.FILL,
+                    selector = "input[name='email']",
+                    value = "{{email}}",
+                    storeAs = "pageText",
+                    id = "browser-step"
+                )
+            )
+        )
+        val json = gson.toJson(script)
+        val parsed = ScriptDefinition.fromJsonSafe(gson, json)
+        val action = parsed?.steps?.single() as? ScriptStep.BrowserAction
+        assertEquals(BrowserOperation.FILL, action?.operation)
+        assertEquals("input[name='email']", action?.selector)
+        assertEquals("{{email}}", action?.value)
+        assertEquals("pageText", action?.storeAs)
+        assertEquals("browser-step", action?.id)
+    }
+
+    @Test
     fun `condition steps survive round trip`() {
         val condition = ScriptStep.Condition(
             left = ScriptValue.Str("{{score}}"),

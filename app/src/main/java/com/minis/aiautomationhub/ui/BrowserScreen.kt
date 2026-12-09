@@ -71,6 +71,7 @@ fun BrowserScreen() {
     var pageText by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var showClearConfirmation by remember { mutableStateOf(false) }
+    var clearingSession by remember { mutableStateOf(false) }
     var pendingAction by remember { mutableStateOf<String?>(null) }
     var selector by remember { mutableStateOf("") }
     var fillValue by remember { mutableStateOf("") }
@@ -364,21 +365,28 @@ fun BrowserScreen() {
             title = { Text("Очистить браузерную сессию?") },
             text = { Text("Будут удалены cookies, локальное хранилище сайтов и кэш. Возможно, потребуется войти на сайты заново.") },
             confirmButton = {
-                TextButton(onClick = {
-                    showClearConfirmation = false
-                    CookieManager.getInstance().removeAllCookies {
-                        CookieManager.getInstance().flush()
+                TextButton(
+                    enabled = !clearingSession,
+                    onClick = {
+                        clearingSession = true
+                        CookieManager.getInstance().removeAllCookies {
+                            CookieManager.getInstance().flush()
+                            WebStorage.getInstance().deleteAllData()
+                            browser.post {
+                                browser.clearCache(true)
+                                browser.clearHistory()
+                                browser.loadUrl("about:blank")
+                                currentUrl = ""
+                                address = "https://example.com"
+                                pageTitle = "Сессия очищена"
+                                pageText = ""
+                                error = null
+                                clearingSession = false
+                                showClearConfirmation = false
+                            }
+                        }
                     }
-                    WebStorage.getInstance().deleteAllData()
-                    browser.clearCache(true)
-                    browser.clearHistory()
-                    browser.loadUrl("about:blank")
-                    currentUrl = ""
-                    address = "https://example.com"
-                    pageTitle = "Сессия очищена"
-                    pageText = ""
-                    error = null
-                }) { Text("Очистить") }
+                ) { Text(if (clearingSession) "ОЧИСТКА…" else "Очистить") }
             },
             dismissButton = {
                 TextButton(onClick = { showClearConfirmation = false }) { Text("Отмена") }
