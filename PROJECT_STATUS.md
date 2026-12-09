@@ -315,3 +315,12 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - UI fixes: secret-storage card no longer presents inert “run/open” actions; it provides a working navigation action to manage secrets. AI integration initial status now checks the configured secret name rather than always checking `AI_API_KEY`.
 - Static source inspection only. No Android/JVM/TypeScript build, tests, D1 migration or end-to-end sync has run. Commits continue using `[skip ci]` because CI quota had been exhausted. Do not treat skipped pipelines as passing.
 - Remaining release blockers unchanged: secure cross-device settings/secret sync protocol, browser WebView socket-level DNS protection, deployed Worker/D1/AUTH_SECRET confirmation, and one consolidated test/build pass after implementation is complete.
+
+
+## Security/UI continuation — 2026-12-09
+- Source HEAD before this note: `48a44e048205ca4543ead6dbae82d13f161e3809` on `work/recover-local-progress`.
+- Backend now fails closed for authentication/sync/script API routes when `AUTH_SECRET` is missing or shorter than 32 UTF-8 bytes; it returns a generic 503 and does not issue tokens with weak configuration.
+- `UrlGuard` now blocks IPv6 Teredo (`2001:0000::/32`) and 6to4 (`2002::/16`) transition ranges, which can tunnel to embedded IPv4 destinations. Regression cases were added to `UrlGuardTest`; they have not been run.
+- Integrations UI no longer shows a misleading “Mastodon API” row; it now accurately identifies the generic HTTP API/Webhook path. Social APIs still do not claim OAuth support that is not implemented.
+- No build, tests, migration, deployment, or device test was run. Latest source changes are committed with `[skip ci]` due to CI quota constraints. Browser WebView still performs DNS checks but cannot pin the actual WebView socket destination; this remains a documented security limitation, not considered fixed.
+- Cross-device secret/settings sync remains intentionally unimplemented until a client-side encrypted vault protocol, recovery behavior, and explicit user-consent flow are designed and tested.

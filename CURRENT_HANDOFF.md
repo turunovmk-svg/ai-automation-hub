@@ -126,3 +126,12 @@
 - Worker uses stable canonical JSON for workflow equality checks. Android deletion tombstones are versioned above the deleted copy; stale remote tombstones no longer erase newer local deletion intent. A newer server workflow encountered for a locally deleted ID triggers one bounded deletion retry rather than automatic restoration.
 - Replaced inert secret-storage run/open buttons with a direct secrets-management navigation action. AI integration status now uses the configured secret key name.
 - All changes remain unverified by compilation/runtime tests; CI pipelines were skipped. No phone test, merge, or release.
+
+
+## Security/UI continuation — 2026-12-09
+- Source HEAD before this note: `48a44e048205ca4543ead6dbae82d13f161e3809` on `work/recover-local-progress`.
+- Backend now fails closed for authentication/sync/script API routes when `AUTH_SECRET` is missing or shorter than 32 UTF-8 bytes; it returns a generic 503 and does not issue tokens with weak configuration.
+- `UrlGuard` now blocks IPv6 Teredo (`2001:0000::/32`) and 6to4 (`2002::/16`) transition ranges, which can tunnel to embedded IPv4 destinations. Regression cases were added to `UrlGuardTest`; they have not been run.
+- Integrations UI no longer shows a misleading “Mastodon API” row; it now accurately identifies the generic HTTP API/Webhook path. Social APIs still do not claim OAuth support that is not implemented.
+- No build, tests, migration, deployment, or device test was run. Latest source changes are committed with `[skip ci]` due to CI quota constraints. Browser WebView still performs DNS checks but cannot pin the actual WebView socket destination; this remains a documented security limitation, not considered fixed.
+- Cross-device secret/settings sync remains intentionally unimplemented until a client-side encrypted vault protocol, recovery behavior, and explicit user-consent flow are designed and tested.
