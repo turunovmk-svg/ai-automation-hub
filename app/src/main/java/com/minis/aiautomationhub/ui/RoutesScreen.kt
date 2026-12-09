@@ -424,8 +424,13 @@ fun RoutesScreen(
                     AddStepButton("HTTP") { addStepOfType("http") }
                     AddStepButton("БРАУЗЕР") { addStepOfType("browser") }
                     AddStepButton("УСЛОВИЕ") { addStepOfType("condition") }
-                    AddStepButton("ЕЩЁ ШАГИ +") { showMoreStepTypes = true }
                 }
+                Button(
+                    onClick = { showMoreStepTypes = true },
+                    modifier = Modifier.fillMaxWidth().height(HubComponent.ghostButtonHeight),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                    shape = HubShape.none
+                ) { Text("ДРУГИЕ ТИПЫ ШАГОВ +", style = typography.monoMedium, color = colors.onSurface) }
 
                 // AI-генерация
                 Button(

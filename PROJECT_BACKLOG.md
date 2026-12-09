@@ -179,3 +179,8 @@
 - [x] Expose previously hidden top-level step types via a secondary picker.
 - [ ] Compile and test every step type, validation, save/reopen and execution path.
 - Source-only; not yet verified.
+
+
+## Mobile editor layout — 2026-12-09
+- [x] Keep the extended step picker out of the crowded quick-add row.
+- [ ] Verify layout at 360dp and 393dp widths during the final emulator pass.

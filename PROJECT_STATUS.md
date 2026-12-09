@@ -362,3 +362,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Added a secondary step picker so top-level workflows can create variables, log steps, loops, foreach, user confirmations, app launch, and open-URL actions in addition to delay/notification/HTTP/browser/condition.
 - Each newly created step still opens the property editor immediately. Nested branch/body editor supports delay, notification, HTTP, and log additions.
 - Source-only; compile/test and UX sizing remain to be verified.
+
+
+## Mobile layout adjustment — 2026-12-09
+- Moved the additional-step picker out of the five-button quick-add row into a full-width control so it does not crowd the phone-sized editor.
+- Source-only; visual sizing needs later emulator/device verification, which remains deferred until the product is ready.
