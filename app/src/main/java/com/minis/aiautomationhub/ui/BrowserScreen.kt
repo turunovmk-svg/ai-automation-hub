@@ -501,7 +501,8 @@ fun BrowserScreen() {
                     aiSuggestionBusy = true
                     aiSuggestionMessage = null
                     val taskSnapshot = browserAiTask
-                    val urlSnapshot = maskUrlForLog(currentUrl)
+                    val currentUrlSnapshot = currentUrl
+                    val urlSnapshot = maskUrlForLog(currentUrlSnapshot)
                     val pageTextSnapshot = pageText.take(12_000)
                     val pageGenerationSnapshot = pageGeneration
                     scope.launch {
@@ -522,7 +523,7 @@ fun BrowserScreen() {
                                 )
                                 provider.suggestBrowserAction(taskSnapshot, urlSnapshot, pageTextSnapshot) { requestJob?.isActive != true }
                             }
-                            if (pageGeneration != pageGenerationSnapshot || currentUrl != urlSnapshot) {
+                            if (pageGeneration != pageGenerationSnapshot || currentUrl != currentUrlSnapshot) {
                                 aiSuggestionMessage = "Страница изменилась во время анализа. Запросите предложение заново для текущей страницы."
                             } else {
                                 selector = suggestion.selector
