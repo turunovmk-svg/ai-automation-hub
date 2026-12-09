@@ -346,6 +346,10 @@ fun BrowserScreen() {
                 Button(
                     enabled = proxyReady,
                     onClick = {
+                        if (!proxyReady) {
+                            error = "Переход заблокирован: защищённый сетевой шлюз ещё не готов."
+                            return@Button
+                        }
                         val entered = address.trim().let {
                             if (it.startsWith("http://", true) || it.startsWith("https://", true)) it else "https://$it"
                         }
