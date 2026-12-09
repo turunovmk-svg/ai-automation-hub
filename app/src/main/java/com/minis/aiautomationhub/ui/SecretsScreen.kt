@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,7 +47,7 @@ import com.minis.aiautomationhub.ui.hubTypography
  * Экран «Секреты» — управление {{secret:NAME}} для шагов сценариев.
  *
  * Значения не отображаются и не логируются: показываются только имена.
- * Хранилище in-memory (ограничение: теряется при перезапуске процесса).
+ * Значения сохраняются через AndroidSecretStore (Keystore + AES-GCM) после инициализации приложения.
  */
 @Composable
 fun SecretsScreen(
@@ -138,6 +139,7 @@ fun SecretsScreen(
                     value = newValue,
                     onValueChange = { newValue = it },
                     label = { Text("Значение", style = typography.monoSmall, color = colors.onSurfaceVariant) },
+                    visualTransformation = PasswordVisualTransformation(),
                     colors = androidx.compose.material3.TextFieldDefaults.textFieldColors(
                         containerColor = colors.surfaceElevated,
                         focusedIndicatorColor = colors.plot,
