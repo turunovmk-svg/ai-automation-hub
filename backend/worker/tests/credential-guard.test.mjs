@@ -79,6 +79,21 @@ test("accepts exact secret references in sensitive headers", () => {
   })]), false);
 });
 
+test("rejects secret-bearing cleartext HTTP workflows before backend persistence", () => {
+  assert.equal(containsInlineWorkflowCredential([step({
+    url: "http://api.example.com/v1",
+    headers: { Authorization: "Bearer {{secret:API_TOKEN}}" },
+  })]), true);
+  assert.equal(containsInlineWorkflowCredential([step({
+    url: "http://api.example.com/v1",
+    headers: { "X-Custom-Value": "{{secret:API_KEY}}" },
+  })]), true);
+  assert.equal(containsInlineWorkflowCredential([step({
+    url: "http://api.example.com/status",
+    headers: { Accept: "application/json" },
+  })]), false);
+});
+
 test("rejects literal sensitive query values but accepts secret references", () => {
   assert.equal(containsInlineWorkflowCredential([step({
     query: { access_token: "real-token" },

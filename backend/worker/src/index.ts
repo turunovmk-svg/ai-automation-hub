@@ -233,6 +233,32 @@ export function containsInlineWorkflowCredential(value: unknown, depth = 0): boo
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
   if (record.type === "http-request") {
+    const rawUrl = typeof record.url === "string" ? record.url : "";
+    const isCleartext = (() => {
+      try { return new URL(rawUrl).protocol === "http:"; } catch { return false; }
+    })();
+    if (isCleartext) {
+      const headersForTransport = record.headers && typeof record.headers === "object" && !Array.isArray(record.headers)
+        ? Object.entries(record.headers as Record<string, unknown>) : [];
+      const queryForTransport = record.query && typeof record.query === "object" && !Array.isArray(record.query)
+        ? Object.entries(record.query as Record<string, unknown>) : [];
+      const credentialHeader = headersForTransport.some(([name, value]) =>
+        isSensitiveCredentialName(name) && typeof value === "string" && value.trim().length > 0
+      );
+      const credentialQuery = queryForTransport.some(([name, value]) =>
+        isSensitiveCredentialName(name) && typeof value === "string" && value.trim().length > 0
+      );
+      const templates = [
+        rawUrl,
+        typeof record.body === "string" ? record.body : "",
+        ...headersForTransport.map(([, value]) => typeof value === "string" ? value : ""),
+        ...queryForTransport.map(([, value]) => typeof value === "string" ? value : ""),
+      ];
+      const containsSecretReference = templates.some((item) => /\\{\\{\\s*secret:[A-Za-z0-9_.-]+}}/i.test(item));
+      if (credentialHeader || credentialQuery || hasLiteralSensitiveUrlQuery(rawUrl) ||
+          (typeof record.body === "string" && hasLiteralSensitiveBodyCredential(record.body)) ||
+          containsSecretReference) return true;
+    }
     const headers = record.headers;
     if (headers && typeof headers === "object" && !Array.isArray(headers)) {
       for (const [name, headerValue] of Object.entries(headers as Record<string, unknown>)) {
