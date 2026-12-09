@@ -816,6 +816,7 @@ internal fun stepLabelOf(step: ScriptStep): String = when (step) {
     is ScriptStep.Delay -> "задержка"
     is ScriptStep.Log -> "журнал"
     is ScriptStep.LaunchApp -> "запуск приложения"
+    is ScriptStep.AndroidAppAction -> "Android · ${step.operation.wireName}"
     is ScriptStep.OpenUrl -> "URL"
     is ScriptStep.Condition -> "условие"
     is ScriptStep.UserConfirmation -> "подтверждение"

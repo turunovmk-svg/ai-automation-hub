@@ -46,6 +46,23 @@ class ScriptStepSerializationRoundTripTest {
     }
 
     @Test
+    fun `Android accessibility action round trip`() {
+        val step = ScriptStep.AndroidAppAction(
+            operation = AndroidActionOperation.SET_TEXT_BY_VIEW_ID,
+            targetPackage = "com.example.target",
+            selector = "com.example.target:id/input",
+            value = "{{secret:FORM_VALUE}}",
+            storeAs = "fieldText",
+            timeoutMs = 4_000,
+            requireConfirmation = true,
+            allowPasswordField = false,
+            id = "android-action-1"
+        )
+        val restored = gson.fromJson(gson.toJson(step), ScriptStep::class.java) as ScriptStep.AndroidAppAction
+        assertEquals(step, restored)
+    }
+
+    @Test
     fun `string value round trip`() {
         val step = ScriptStep.SetVariable("s", ScriptValue.Str("hello"), id = "v2")
         val back = gson.fromJson(gson.toJson(step), ScriptStep::class.java) as ScriptStep.SetVariable

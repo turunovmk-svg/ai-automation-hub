@@ -859,3 +859,8 @@
 ## Android accessibility step serialization, validation and editor — 2026-12-09
 - Wired AndroidAppAction into JSON serialization/deserialization, graph labels/validation, scenario summaries and the professional step picker/editor. The editor exposes operation, package, selector, text, output variable, timeout, confirmation and password-field opt-in.
 - End-to-end workflow step is now represented in the app model; compile, JSON round-trip, confirmation/checkpoint behavior and real AccessibilityService execution still need tests.
+
+
+## Android action serialization regression and UI labels — 2026-12-09
+- Added AndroidAppAction JSON round-trip coverage and a readable label in the route editor. The editor and adapter use the same operation wire names and preserve the default-confirmation/password flags.
+- Test not run.
