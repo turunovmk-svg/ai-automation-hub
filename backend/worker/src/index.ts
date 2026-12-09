@@ -824,8 +824,14 @@ async function claimTikTokOAuth(request: Request, env: Env, userId: string): Pro
       !constantTimeEqual(encoder.encode(payload.state), encoder.encode(state))) {
     return json({ success: false, error: "TikTok authorization state mismatch." }, 403);
   }
-  await env.DB.prepare("DELETE FROM tiktok_oauth_claims WHERE claim_code = ? AND user_id = ?")
-    .bind(claimCode, userId).run();
+  // Consume atomically after state validation. A SELECT followed by DELETE permits
+  // two concurrent requests to both receive the same one-time OAuth token payload.
+  const consumed = await env.DB.prepare(
+    "DELETE FROM tiktok_oauth_claims WHERE claim_code = ? AND user_id = ? AND ciphertext = ? AND expires_at > ? RETURNING claim_code",
+  ).bind(claimCode, userId, row.ciphertext, Math.floor(Date.now() / 1000)).first<{ claim_code: string }>();
+  if (!consumed) {
+    return json({ success: false, error: "TikTok authorization result was already consumed or expired." }, 410);
+  }
   return json({
     success: true,
     access_token: payload.access_token,
@@ -944,14 +950,18 @@ export default {
             : await exchangeTikTokOAuthCode(request, env, userId);
       } else if (request.method === "POST" && url.pathname === "/oauth/tiktok/claim") {
         const userId = await authorizedUser(request, env);
-        response = userId
-          ? await claimTikTokOAuth(request, env, userId)
-          : json({ success: false, error: "Unauthorized" }, 401);
+        response = !userId
+          ? json({ success: false, error: "Unauthorized" }, 401)
+          : await rateLimitExceeded(request, env, "tiktok-oauth-claim")
+            ? json({ success: false, error: "Too many TikTok claim attempts." }, 429)
+            : await claimTikTokOAuth(request, env, userId);
       } else if (request.method === "POST" && url.pathname === "/oauth/tiktok/refresh") {
         const userId = await authorizedUser(request, env);
-        response = userId
-          ? await refreshTikTokOAuth(request, env)
-          : json({ success: false, error: "Unauthorized" }, 401);
+        response = !userId
+          ? json({ success: false, error: "Unauthorized" }, 401)
+          : await rateLimitExceeded(request, env, "tiktok-oauth-refresh")
+            ? json({ success: false, error: "Too many TikTok refresh attempts." }, 429)
+            : await refreshTikTokOAuth(request, env);
       } else if (request.method === "POST" && url.pathname === "/auth/register") {
         response = await rateLimitExceeded(request, env, "register")
           ? json({ success: false, error: "Too many account requests. Try again in 15 minutes." }, 429)
