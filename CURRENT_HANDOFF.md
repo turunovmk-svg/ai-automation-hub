@@ -836,3 +836,8 @@
 - Worker now rejects duplicate live IDs, duplicate tombstone IDs, and IDs listed as both live and deleted before any D1 writes. The guard is a pure exported function with four regression tests.
 - This closes a server-side gap complementary to the Android client guard. It does not replace database transaction/concurrency tests, which remain required.
 - No Worker tests or Android build have been run in this environment. CI pipelines are skipped due exhausted quota; no successful current-head verification is claimed.
+
+
+## Compile blocker found and fixed in source — 2026-12-09
+- AppNavigator's history-detail callback attempted to assign to the immutable scenarioIdToView parameter of ScreenContent. Replaced that assignment with the existing onScenarioIdChange(null) state callback.
+- This was a concrete Kotlin compile blocker found by source audit. The fix is not compile-verified because current CI remains skipped; continue auditing before attempting the final build.

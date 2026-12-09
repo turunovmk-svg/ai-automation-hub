@@ -372,7 +372,7 @@ private fun ScreenContent(
                 onEditingScriptChange(script)
                 onRouteChange(HubScreenRoute.Scenarios)
             },
-            onBackToHistory = { scenarioIdToView = null }
+            onBackToHistory = { onScenarioIdChange(null) }
         )
         return
     }

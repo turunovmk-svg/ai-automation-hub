@@ -738,3 +738,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Server-side sync identity validation — 2026-12-09
 - Cloudflare Worker sync now rejects duplicate/contradictory workflow identities before mutating D1, and unit coverage checks duplicate live IDs, duplicate deletion IDs, live/deletion overlap, and valid disjoint identities.
 - Verification is pending: current-head Worker tests and Android compile/tests have not run. Do not call the branch build-ready until verification succeeds.
+
+
+## Source audit finding — 2026-12-09
+- Fixed a definite Kotlin compile error in AppNavigator.kt: the history back callback now calls onScenarioIdChange(null) instead of assigning to a val function parameter.
+- Current branch is still not verified by Gradle; this source fix must be confirmed by a current-head build.
