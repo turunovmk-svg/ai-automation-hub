@@ -278,16 +278,51 @@ class BackendClient private constructor(private val context: Context) {
 
         return try {
             val data = gson.fromJson(response.body, Map::class.java)
-            val remoteScripts = (data?.get("scripts") as? List<*>) ?: emptyList<Any>()
-            val remoteDeletions = (data?.get("deletedScripts") as? List<*>) ?: emptyList<Any>()
-            remoteDeletions.forEach { raw ->
-                val deletion = raw as? Map<*, *> ?: return@forEach
-                val id = deletion["id"] as? String ?: return@forEach
-                val version = (deletion["version"] as? Number)?.toInt() ?: 1
+            val remoteScriptsRaw = data?.get("scripts") as? List<*>
+                ?: return BackendResponse(false, response.statusCode, null, "Server synchronization response is incomplete")
+            val remoteDeletionsRaw = data["deletedScripts"] as? List<*>
+                ?: return BackendResponse(false, response.statusCode, null, "Server deletion list is invalid")
+
+            // Validate the complete response before mutating any local script/deletion state.
+            val parsedDeletions = remoteDeletionsRaw.map { raw ->
+                val deletion = raw as? Map<*, *>
+                    ?: return BackendResponse(false, response.statusCode, null, "Server deletion record is invalid")
+                val id = deletion["id"] as? String
+                    ?: return BackendResponse(false, response.statusCode, null, "Server deletion identity is invalid")
+                val versionNumber = deletion["version"] as? Number
+                    ?: return BackendResponse(false, response.statusCode, null, "Server deletion version is invalid")
+                val versionLong = versionNumber.toLong()
+                if (!id.matches(Regex("^[A-Za-z0-9_.:-]{1,128}$")) ||
+                    versionLong !in 1L..Int.MAX_VALUE.toLong() || versionNumber.toDouble() != versionLong.toDouble()) {
+                    return BackendResponse(false, response.statusCode, null, "Server deletion record is invalid")
+                }
+                id to versionLong.toInt()
+            }
+            val parsedScripts = remoteScriptsRaw.map { raw ->
+                val scriptMap = raw as? Map<*, *>
+                    ?: return BackendResponse(false, response.statusCode, null, "Server workflow record is invalid")
+                val id = scriptMap["id"] as? String
+                    ?: return BackendResponse(false, response.statusCode, null, "Server workflow identity is invalid")
+                if (scriptMap["steps"] !is List<*> || containsInlineSensitiveHeader(scriptMap)) {
+                    return BackendResponse(false, response.statusCode, null,
+                        "Server returned an incomplete or unsafe workflow; local data was preserved")
+                }
+                val remote = com.minis.aiautomationhub.script.ScriptDefinition.fromJsonSafe(gson, gson.toJson(scriptMap))
+                    ?: return BackendResponse(false, response.statusCode, null,
+                        "Server returned an invalid workflow; local data was preserved")
+                if (remote.id != id || remote.name.isBlank() ||
+                    !id.matches(Regex("^[A-Za-z0-9_.:-]{1,128}$")) || remote.version <= 0) {
+                    return BackendResponse(false, response.statusCode, null,
+                        "Server workflow identity or version is invalid; local data was preserved")
+                }
+                remote
+            }
+
+            remoteDeletionsLoop@ for ((id, version) in parsedDeletions) {
                 val localTombstoneVersion = repository.getDeletionTombstones()
                     .firstOrNull { it["id"] == id }?.get("version") as? Number
                 if (localTombstoneVersion != null && localTombstoneVersion.toInt() > version) {
-                    return@forEach // stale server tombstone; keep the newer local delete intent
+                    continue@remoteDeletionsLoop // stale server tombstone; keep the newer local delete intent
                 }
                 val local = repository.getScriptById(id)
                 if (local != null && local.version > version) {
@@ -306,29 +341,8 @@ class BackendClient private constructor(private val context: Context) {
             var needsDeletionResync = false
             val pendingDeletions = repository.getDeletionTombstones()
                 .associateBy { it["id"] as? String ?: "" }
-            remoteScripts.forEach { raw ->
-                val scriptMap = raw as? Map<*, *> ?: return@forEach
-                val id = scriptMap["id"] as? String ?: return@forEach
-                val hasFullDefinition = scriptMap["steps"] is List<*>
-                if (!hasFullDefinition || containsInlineSensitiveHeader(scriptMap)) {
-                    return BackendResponse(
-                        false, response.statusCode, null,
-                        "Server returned an incomplete or unsafe workflow; local data was preserved"
-                    )
-                }
-                val json = gson.toJson(scriptMap)
-                val remote = com.minis.aiautomationhub.script.ScriptDefinition.fromJsonSafe(gson, json)
-                    ?: return BackendResponse(
-                        false, response.statusCode, null,
-                        "Server returned an invalid workflow; local data was preserved"
-                    )
-                if (remote.id != id || remote.name.isBlank()) {
-                    return BackendResponse(
-                        false, response.statusCode, null,
-                        "Server workflow identity is invalid; local data was preserved"
-                    )
-                }
-
+            for (remote in parsedScripts) {
+                val id = remote.id
                 // An explicit local delete is intent, not a missing local record.
                 // If the server copy advanced concurrently, raise the tombstone and
                 // retry sync once rather than silently resurrecting the deleted workflow.
@@ -344,12 +358,11 @@ class BackendClient private constructor(private val context: Context) {
                         }
                         needsDeletionResync = true
                     }
-                    return@forEach
+                    continue
                 }
 
                 val existing = repository.getScriptById(id)
                 if (existing == null) {
-                    // Empty workflows are valid drafts; save failure must not be reported as sync success.
                     if (!repository.saveScript(remote)) {
                         return BackendResponse(false, response.statusCode, null,
                             "Could not persist a remote workflow locally; retry sync")

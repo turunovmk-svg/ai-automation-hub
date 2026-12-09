@@ -932,3 +932,8 @@
 ## Sync remote payload and local persistence hardening — 2026-12-09
 - Sync now refuses incomplete/unsafe remote workflow payloads, parses definitions through the null-safe parser, and reports local persistence failures instead of returning success. A remote deletion conflicting with a newer local workflow now fails closed and preserves local data.
 - Requires regression tests and final two-device/Worker verification; tests are unrun.
+
+
+## Validate complete sync response before applying changes — 2026-12-09
+- Reworked Android sync to validate every remote script and deletion record before mutating local state. Missing arrays, malformed identities/versions, incomplete workflow definitions and inline credentials now reject the response before deletion/import processing begins.
+- Local writes can still fail mid-application because Android SharedPreferences and D1 are not a distributed transaction; failures are surfaced and local data is preserved wherever the individual operation permits. Tests remain unrun.
