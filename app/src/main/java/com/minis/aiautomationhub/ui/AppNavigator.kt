@@ -189,7 +189,6 @@ fun AppNavigator(activity: ComponentActivity) {
                 onRouteChange = { selectedRoute = it },
                 onScenarioIdChange = { scenarioIdToView = it },
                 onEditingScriptChange = { currentEditingScript = it },
-                onRunScript = runScript,
                 onThemeSwitch = switchTheme,
                 onConfirmDecision = confirmDecision,
                 prefs = prefs
@@ -203,7 +202,6 @@ fun AppNavigator(activity: ComponentActivity) {
                 onRouteChange = { selectedRoute = it },
                 onScenarioIdChange = { scenarioIdToView = it },
                 onEditingScriptChange = { currentEditingScript = it },
-                onRunScript = runScript,
                 onThemeSwitch = switchTheme,
                 prefs = prefs
             )
@@ -576,7 +574,6 @@ private fun ScreenContent(
                     onTimeoutChange = { cycleTimeout(context) },
                     onBackgroundEnable = { enabled -> setBackgroundEnabled(context, enabled) },
                     onSyncToggle = { enabled ->
-                        settingsPrefs.edit().putBoolean("sync_enabled", enabled).apply()
                         if (enabled) {
                             val repository = ScriptRepository.getInstance(context)
                             scope.launch {

@@ -67,7 +67,6 @@ fun SettingsScreen(
     var language by remember { mutableStateOf(prefs.getString("language", "ru") ?: "ru") }
     var timeoutSec by remember { mutableStateOf(prefs.getInt("step_timeout_sec", 15)) }
     var backgroundEnabled by remember { mutableStateOf(prefs.getBoolean("background_enabled", false)) }
-    var syncEnabled by remember { mutableStateOf(prefs.getBoolean("sync_enabled", false) && repository.isBackendAuthenticated()) }
     var pendingConfirmations by remember { mutableStateOf(repository.listPendingConfirmations().count { it.confirmed == null }) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -157,13 +156,10 @@ fun SettingsScreen(
                 }
             )
             if (repository.isBackendAuthenticated()) {
-                SwitchRow(
-                    label = "Синхронизация сценариев",
-                    value = syncEnabled,
-                    onChange = { enabled ->
-                        syncEnabled = enabled
-                        onSyncToggle(enabled)
-                    }
+                SettingRow(
+                    label = "Синхронизировать сценарии",
+                    value = "выполнить сейчас",
+                    onClick = { onSyncToggle(true) }
                 )
             } else {
                 SettingRow(

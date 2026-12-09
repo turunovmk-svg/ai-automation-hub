@@ -64,7 +64,6 @@ fun RoutesScreen(
     onCreateScript: () -> Unit = {},
     onSaveRoute: () -> Unit = {},
     onAddStep: () -> Unit = {},
-    onRunScript: (ScriptDefinition) -> Unit = {},
     onAiGenerate: () -> Unit = {},
 ) {
     val colors = hubColors()

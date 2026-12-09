@@ -156,3 +156,9 @@
 - [x] Route explicit Save through versioned persistence and report save failure accurately.
 - [x] Refresh imported scenarios and report partial persistence failures.
 - Status: source-only, not compiled/tested.
+
+
+## UI contract correction — 2026-12-09
+- [x] Remove obsolete run callback and align sync control wording with its one-shot behavior.
+- [ ] Automatic/background sync is not claimed as implemented; verify and design separately if required.
+- Source-only; build/test pending.

@@ -150,3 +150,9 @@
 - The explicit Save action now uses the version-advancing persistence path and only reports success when the repository save succeeds; this preserves sync version semantics.
 - Import now refreshes the scenario list and reports partial save failures instead of claiming every imported workflow was saved.
 - Source-only, no compile/tests due the known CI quota issue. No phone testing, merge, or release.
+
+
+## UI contract correction — 2026-12-09
+- Removed the obsolete RoutesScreen run callback after execution ownership moved into the screen so it can observe completion and cancellation; this avoids a dead callback path.
+- Corrected Settings sync affordance to say “sync now” rather than imply a persistent on/off switch. It invokes the existing authenticated one-shot sync; it does not claim background/continuous sync is implemented.
+- Source-only; no build/test run.
