@@ -125,8 +125,10 @@ fun BrowserScreen() {
                         error = "Разрешены только HTTP(S)-адреса"
                         return true
                     }
-                    if (!proxyTransportVerified && !request.url.host.equals("example.com", ignoreCase = true)) {
-                        error = "Переход заблокирован: сначала подтвердите реальный CONNECT через проверку защищённого канала."
+                    // Installation readiness permits a navigation attempt; transport proof
+                    // is reset per document and must be re-established before browser actions.
+                    if (!proxyReady) {
+                        error = "Переход заблокирован: защищённый прокси ещё не установлен."
                         return true
                     }
                     // Validate clicked links and redirects off the UI thread. A browser
@@ -207,6 +209,7 @@ fun BrowserScreen() {
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                     // Revalidate the actual network route for each new document before allowing actions.
                     proxyVerified = false
+                    proxyTransportVerified = false
                     pageLoading = true
                     navigationStartedAtNanos = System.nanoTime()
                     // Publish the target origin before page scripts can trigger workflow actions.

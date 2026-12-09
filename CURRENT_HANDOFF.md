@@ -804,3 +804,9 @@
 - X and TikTok clients no longer treat an access token with missing expiry metadata and no refresh token as indefinitely valid. Such legacy sessions now fail closed and require a fresh provider login; known-fresh tokens still work, and expired tokens with refresh tokens still attempt refresh.
 - Reason: missing local metadata cannot prove provider token validity. This prevents stale credentials being reported as usable indefinitely.
 - Source-only change. Android compile, JVM tests, Worker tests, provider OAuth, and runtime behavior remain unverified; no CI or device test was run.
+
+
+## Browser navigation proof reset — 2026-12-09
+- Browser Manager no longer reuses the previous page's `proxyTransportVerified` flag to authorize navigation to a different host. Navigation is allowed only after the proxy installation is ready; each new document resets transport proof, and mutating/browser automation remains blocked until a matching CONNECT tunnel is observed for that navigation.
+- DNS/URL policy checks remain defense in depth. Actual WebView proxy override behavior still needs device-level verification; this source change is not proof of runtime socket pinning.
+- Source-only; no Android build, JVM tests, device test, or CI run.
