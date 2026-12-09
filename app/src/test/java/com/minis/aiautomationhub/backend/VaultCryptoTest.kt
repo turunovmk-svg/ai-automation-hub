@@ -61,6 +61,10 @@ class VaultCryptoTest {
         assertThrows(Exception::class.java) {
             VaultCrypto.decrypt(tampered, "correct-long-passphrase".toCharArray())
         }
+        val downgraded = payload.copy(aadVersion = 0)
+        assertThrows(Exception::class.java) {
+            VaultCrypto.decrypt(downgraded, "correct-long-passphrase".toCharArray())
+        }
     }
 
     @Test
