@@ -17,8 +17,6 @@ import java.util.Base64
  * code back to the app; access/refresh tokens are delivered over authenticated HTTPS.
  */
 object TikTokOAuthManager {
-    const val REDIRECT_URI = "https://<configured-worker-host>/oauth/tiktok/callback"
-
     fun prepareAuthorization(context: Context): String {
         val backend = BackendClient.getInstance(context)
         require(backend.isConfigured() && backend.isAuthenticated()) {

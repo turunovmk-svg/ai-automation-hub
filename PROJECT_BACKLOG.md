@@ -782,3 +782,8 @@
 ## TikTok Android PKCE client wiring — 2026-12-09
 - Added BackendClient calls for authenticated start, one-time claim and refresh, plus an Android TikTokOAuthManager that stores state/verifier securely, validates the returned authorization URL and callback state, claims tokens over authenticated HTTPS, and stores access/rotating refresh tokens in the device secret store.
 - The actual callback URI is configured on the Worker, not hardcoded in the app; replace the illustrative constant in UI copy with the runtime backend-configured URI before final release. Source-only; no build or OAuth runtime test.
+
+
+## TikTok OAuth callback and integrations UI — 2026-12-09
+- Added the TikTok custom-scheme claim callback route to AndroidManifest/MainActivity, and an integrations UI action that starts the authenticated Worker-backed PKCE flow. On resume, the screen refreshes token status; connection checks attempt server-side refresh first.
+- TikTok callback HTTPS URI is configured in Cloudflare Worker secrets and must exactly match TikTok Developer Portal. This flow requires a Hub backend account; local-only scenarios remain independent. TikTok video/photo publishing is still open.

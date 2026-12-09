@@ -1,6 +1,8 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +49,7 @@ import com.minis.aiautomationhub.backend.BackendClient
 import com.minis.aiautomationhub.backend.SecurePreferences
 import com.minis.aiautomationhub.integration.IntegrationChecker
 import com.minis.aiautomationhub.integration.XOAuthManager
+import com.minis.aiautomationhub.integration.TikTokOAuthManager
 import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.ModelGson
 import com.minis.aiautomationhub.ui.IndexStatus
@@ -100,13 +103,21 @@ fun IntegrationsScreen(
     var xPostText by remember { mutableStateOf("") }
     var showXPublishConfirmation by remember { mutableStateOf(false) }
     var xPublishing by remember { mutableStateOf(false) }
+    var startingTikTokOAuth by remember { mutableStateOf(false) }
+    var tikTokOAuthMessage by remember { mutableStateOf<String?>(null) }
     var xPublishMessage by remember { mutableStateOf<String?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && AppSecrets.has("X_ACCESS_TOKEN")) {
-                xState = IntegrationChecker.State.NOT_VERIFIED
-                xDetail = "OAuth-токен сохранён; проверьте подключение"
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (AppSecrets.has("X_ACCESS_TOKEN")) {
+                    xState = IntegrationChecker.State.NOT_VERIFIED
+                    xDetail = "OAuth-токен сохранён; проверьте подключение"
+                }
+                if (AppSecrets.has("TIKTOK_ACCESS_TOKEN")) {
+                    tikTokState = IntegrationChecker.State.NOT_VERIFIED
+                    tikTokDetail = "OAuth-токен сохранён; проверьте подключение"
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -414,6 +425,44 @@ fun IntegrationsScreen(
                     modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp))
             }
 
+            SectionHeader("TikTok OAuth · подключение")
+            Text(
+                "Для входа нужен настроенный Hub backend с TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET и зарегистрированным HTTPS callback. Секрет TikTok хранится только на сервере.",
+                style = typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
+            )
+            Button(
+                onClick = {
+                    startingTikTokOAuth = true
+                    tikTokOAuthMessage = null
+                    scope.launch {
+                        try {
+                            val authUrl = withContext(Dispatchers.IO) {
+                                TikTokOAuthManager.prepareAuthorization(context)
+                            }
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(authUrl))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                            tikTokOAuthMessage = "Откройте TikTok и подтвердите доступ. Вернитесь сюда после завершения."
+                        } catch (_: Exception) {
+                            tikTokOAuthMessage = "Не удалось начать вход TikTok. Проверьте HTTPS backend, аккаунт Hub и секреты Worker."
+                        } finally {
+                            startingTikTokOAuth = false
+                        }
+                    }
+                },
+                enabled = !startingTikTokOAuth,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
+                shape = HubShape.none
+            ) { Text(if (startingTikTokOAuth) "ПОДГОТОВКА…" else "ВОЙТИ ЧЕРЕЗ TIKTOK →") }
+            tikTokOAuthMessage?.let {
+                Text(it, style = typography.monoSmall, color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp))
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -440,7 +489,10 @@ fun IntegrationsScreen(
                     onClick = {
                         checkingTikTok = true
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) { checker.checkTikTok() }
+                            val result = withContext(Dispatchers.IO) {
+                                if (AppSecrets.has("TIKTOK_REFRESH_TOKEN")) TikTokOAuthManager.refreshIfNeeded(context)
+                                checker.checkTikTok()
+                            }
                             tikTokState = result.state
                             tikTokDetail = result.detail
                             checkingTikTok = false

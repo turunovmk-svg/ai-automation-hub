@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.widget.Toast
 import com.minis.aiautomationhub.integration.XOAuthManager
+import com.minis.aiautomationhub.integration.TikTokOAuthManager
 import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.ui.AppNavigator
 
@@ -64,17 +65,25 @@ class MainActivity : ComponentActivity() {
 
     private fun handleOAuthIntent(intent: android.content.Intent?) {
         val callback = intent?.data ?: return
-        if (callback.scheme != "aiautomationhub" || callback.host != "oauth" || callback.path != "/x") return
+        if (callback.scheme != "aiautomationhub" || callback.host != "oauth" ||
+            callback.path !in setOf("/x", "/tiktok")) return
         if (callback.toString().length > 8192) {
             intent.data = null
             return
         }
-        // Consume the deep link immediately so Activity recreation cannot replay the code.
+        // Consume the deep link immediately so Activity recreation cannot replay a code.
         intent.data = null
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { XOAuthManager.completeCallback(this@MainActivity, callback) }
-                    .getOrElse { "Не удалось завершить OAuth-вход X. Проверьте настройки приложения и сеть." }
+                runCatching {
+                    when (callback.path) {
+                        "/x" -> XOAuthManager.completeCallback(this@MainActivity, callback)
+                        "/tiktok" -> TikTokOAuthManager.completeCallback(this@MainActivity, callback)
+                        else -> "Callback авторизации отклонён."
+                    }
+                }.getOrElse {
+                    "Не удалось завершить OAuth-вход. Проверьте настройки провайдера и backend."
+                }
             }
             Toast.makeText(this@MainActivity, result, Toast.LENGTH_LONG).show()
         }
