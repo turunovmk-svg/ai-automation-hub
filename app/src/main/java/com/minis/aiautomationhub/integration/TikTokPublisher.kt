@@ -166,8 +166,10 @@ object TikTokPublisher {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: IllegalStateException) {
+            if (isCancelled()) throw CancellationException("TikTok publishing cancelled")
             error.message ?: "TikTok не смог обработать публикацию."
         } catch (_: Exception) {
+            if (isCancelled()) throw CancellationException("TikTok publishing cancelled")
             "Публикация TikTok не подтверждена. Проверьте подключение, разрешения и состояние публикации в TikTok."
         } finally {
             stagedFile?.let { runCatching { it.delete() } }
@@ -202,6 +204,7 @@ object TikTokPublisher {
             ),
             isCancelled
         )
+        if (isCancelled()) throw CancellationException("TikTok publishing cancelled")
         if (!response.success || response.statusCode !in 200..299) {
             when (response.statusCode) {
                 401 -> throw IllegalStateException("TikTok отклонил токен. Выполните вход заново.")
