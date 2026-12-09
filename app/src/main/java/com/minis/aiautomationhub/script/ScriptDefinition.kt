@@ -317,7 +317,8 @@ sealed class ScriptStep {
                 throw ScriptExecutionException("Не удалось запустить приложение")
             }
             return ToolResult.fromHost(result).copy(
-                output = "App launched: $resolved",
+                // Do not echo the fully resolved package name: templates may contain secrets.
+                output = "App launched",
                 metadata = ToolResult.fromHost(result).metadata + mapOf("packageName" to ctx.resolveMasked(packageName))
             )
         }
