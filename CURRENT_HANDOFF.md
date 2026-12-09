@@ -218,3 +218,8 @@
 ## Execution-boundary validation — 2026-12-09
 - Added the same recursive validator at `ScriptRunner.run` entry, not just the UI button. Imported, scheduled and background workflows with critical validation errors now fail with a generic `VALIDATION_FAILED` result recorded in history rather than bypassing the editor gate.
 - Source-only; compile and regression tests are still pending.
+
+
+## Empty-workflow sync correction — 2026-12-09
+- Sync now imports and updates valid empty workflow drafts when the server payload includes the complete `steps` field. It still avoids creating placeholder scripts from metadata-only records that omit the field.
+- Source-only; sync integration tests/build remain pending.

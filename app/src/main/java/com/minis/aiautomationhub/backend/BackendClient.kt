@@ -252,6 +252,7 @@ class BackendClient private constructor(private val context: Context) {
             remoteScripts.forEach { raw ->
                 val scriptMap = raw as? Map<*, *> ?: return@forEach
                 val id = scriptMap["id"] as? String ?: return@forEach
+                val hasFullDefinition = scriptMap.containsKey("steps")
                 val json = gson.toJson(scriptMap)
                 val remote = try {
                     gson.fromJson(json, com.minis.aiautomationhub.script.ScriptDefinition::class.java)
@@ -280,9 +281,10 @@ class BackendClient private constructor(private val context: Context) {
 
                 val existing = repository.getScriptById(id)
                 if (existing == null) {
-                    // Never create an empty placeholder from a metadata-only response.
-                    if (remote.steps.isNotEmpty()) repository.saveScript(remote)
-                } else if (remote.version > existing.version && remote.steps.isNotEmpty()) {
+                    // Empty workflows are valid drafts. Distinguish them from metadata-only
+                    // responses by requiring the complete definition's `steps` field.
+                    if (hasFullDefinition) repository.saveScript(remote)
+                } else if (remote.version > existing.version && hasFullDefinition) {
                     repository.saveScript(remote, overwrite = true)
                 }
             }

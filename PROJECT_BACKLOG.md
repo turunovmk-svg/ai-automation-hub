@@ -231,3 +231,8 @@
 - [x] Validate scripts at ScriptRunner entry so background/scheduled execution cannot bypass UI validation.
 - [x] Record a sanitized FAILED result for invalid workflows.
 - [ ] Build/test all existing runner scenarios for compatibility.
+
+
+## Empty workflow sync
+- [x] Distinguish a legitimate empty draft from a metadata-only response by checking presence of the full `steps` field.
+- [ ] Verify sync behavior with Worker/D1 integration tests.
