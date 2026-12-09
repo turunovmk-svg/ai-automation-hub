@@ -525,7 +525,9 @@ data class EncryptedVaultPayload(
     val version: Int,
     val salt: String,
     val iv: String,
-    val ciphertext: String
+    val ciphertext: String,
+    /** 0 = legacy ciphertext without AAD; 1 = AES-GCM authenticated version metadata. */
+    val aadVersion: Int = 0
 )
 
 /** Ответ от backend API. */

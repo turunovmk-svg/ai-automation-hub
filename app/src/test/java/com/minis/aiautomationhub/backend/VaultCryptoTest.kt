@@ -38,7 +38,8 @@ class VaultCryptoTest {
             version = 7,
             salt = java.util.Base64.getEncoder().encodeToString(salt),
             iv = java.util.Base64.getEncoder().encodeToString(iv),
-            ciphertext = java.util.Base64.getEncoder().encodeToString(cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8)))
+            ciphertext = java.util.Base64.getEncoder().encodeToString(cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))),
+            aadVersion = 0
         )
         key.fill(0)
         assertEquals(plaintext, VaultCrypto.decrypt(legacy, passphrase))
@@ -55,6 +56,7 @@ class VaultCryptoTest {
     @Test
     fun `authenticated data binds ciphertext to vault version`() {
         val payload = VaultCrypto.encrypt("vault data", "correct-long-passphrase".toCharArray(), 3)
+        assertEquals(1, payload.aadVersion)
         val tampered = payload.copy(version = 4)
         assertThrows(Exception::class.java) {
             VaultCrypto.decrypt(tampered, "correct-long-passphrase".toCharArray())

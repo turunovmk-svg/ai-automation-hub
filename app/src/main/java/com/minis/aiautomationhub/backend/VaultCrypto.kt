@@ -40,7 +40,8 @@ object VaultCrypto {
                 version = version,
                 salt = Base64.getEncoder().encodeToString(salt),
                 iv = Base64.getEncoder().encodeToString(iv),
-                ciphertext = Base64.getEncoder().encodeToString(ciphertext)
+                ciphertext = Base64.getEncoder().encodeToString(ciphertext),
+                aadVersion = 1
             )
         } finally {
             keyBytes.fill(0)
@@ -63,27 +64,17 @@ object VaultCrypto {
         }
         val keyBytes = deriveKey(passphrase, salt)
         return try {
-            val authenticatedCipher = Cipher.getInstance("AES/GCM/NoPadding")
-            authenticatedCipher.init(
+            require(payload.aadVersion in 0..1) { "Unsupported vault authentication format." }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(
                 Cipher.DECRYPT_MODE,
                 SecretKeySpec(keyBytes, "AES"),
                 GCMParameterSpec(GCM_TAG_BITS, iv)
             )
-            authenticatedCipher.updateAAD(associatedData(payload.version))
-            try {
-                authenticatedCipher.doFinal(ciphertext).toVaultPlaintext()
-            } catch (_: AEADBadTagException) {
-                // Compatibility for encrypted backups created before version metadata
-                // was bound as AES-GCM AAD. Only authentic legacy ciphertext can pass
-                // this second tag check; newly written data always uses authenticated AAD.
-                val legacyCipher = Cipher.getInstance("AES/GCM/NoPadding")
-                legacyCipher.init(
-                    Cipher.DECRYPT_MODE,
-                    SecretKeySpec(keyBytes, "AES"),
-                    GCMParameterSpec(GCM_TAG_BITS, iv)
-                )
-                legacyCipher.doFinal(ciphertext).toVaultPlaintext()
-            }
+            // Never fall back from authenticated ciphertext to legacy mode after an
+            // authentication failure: doing so would let a modified version field pass.
+            if (payload.aadVersion == 1) cipher.updateAAD(associatedData(payload.version))
+            cipher.doFinal(ciphertext).toVaultPlaintext()
         } finally {
             keyBytes.fill(0)
         }
