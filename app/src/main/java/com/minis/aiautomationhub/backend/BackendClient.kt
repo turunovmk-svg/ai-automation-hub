@@ -196,7 +196,16 @@ class BackendClient private constructor(private val context: Context) {
 
     /** Синхронизация с сервером: передаёт полные сценарии, а не только их счётчики. */
     fun sync(): BackendResponse {
-        val payload = gson.toJson(mapOf("scripts" to listLocalScripts()))
+        val localScripts = listLocalScripts()
+        if (localScripts.any(::containsInlineSensitiveHeader)) {
+            return BackendResponse(
+                success = false,
+                statusCode = 0,
+                body = null,
+                error = "Sync blocked: replace inline HTTP credentials with {{secret:NAME}} or {{var}} before syncing"
+            )
+        }
+        val payload = gson.toJson(mapOf("scripts" to localScripts))
         val response = request("POST", "/auth/sync", body = payload)
         if (!response.success || response.body.isNullOrBlank()) return response
 
@@ -236,6 +245,14 @@ class BackendClient private constructor(private val context: Context) {
 
     /** Сохранить сценарий на сервере. */
     fun saveScript(script: Map<String, Any>): BackendResponse {
+        if (containsInlineSensitiveHeader(script)) {
+            return BackendResponse(
+                success = false,
+                statusCode = 0,
+                body = null,
+                error = "Save blocked: replace inline HTTP credentials with {{secret:NAME}} or {{var}} before syncing"
+            )
+        }
         // Worker API accepts an envelope to keep single-save and bulk-sync payloads distinct.
         val payload = gson.toJson(mapOf("script" to script))
         return request("POST", "/api/v1/scripts", body = payload)
@@ -255,6 +272,38 @@ class BackendClient private constructor(private val context: Context) {
     }
 }
  
+
+/**
+ * Reject syncing credentials embedded directly in HTTP header values. Workflow JSON is
+ * cloud-synced, while secret values belong in the device's encrypted secret store.
+ * Walk nested maps/lists because HTTP steps may appear inside loop/condition bodies.
+ */
+internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
+    val placeholder = Regex("""\{\{(?:secret:[^}]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
+    val sensitiveNames = setOf(
+        "authorization", "proxy-authorization", "cookie", "set-cookie",
+        "x-api-key", "api-key", "apikey"
+    )
+    return when (value) {
+        is Map<*, *> -> {
+            val headers = value.entries.firstOrNull {
+                it.key is String && (it.key as String).equals("headers", ignoreCase = true)
+            }?.value
+            val unsafeHeader = (headers as? Map<*, *>)?.entries?.any { (rawName, rawValue) ->
+                val name = (rawName as? String)?.trim()?.lowercase().orEmpty()
+                val text = rawValue as? String
+                val sensitive = name in sensitiveNames ||
+                    name.contains("token") || name.contains("secret") || name.contains("password")
+                sensitive && !text.isNullOrBlank() && !placeholder.containsMatchIn(text)
+            } == true
+            unsafeHeader || value.values.any(::containsInlineSensitiveHeader)
+        }
+        is Iterable<*> -> value.any(::containsInlineSensitiveHeader)
+        is Array<*> -> value.any(::containsInlineSensitiveHeader)
+        else -> false
+    }
+}
+
 /** Ответ от backend API. */
 data class BackendResponse(
     val success: Boolean,

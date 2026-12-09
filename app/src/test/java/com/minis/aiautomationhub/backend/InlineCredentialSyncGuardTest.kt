@@ -1,0 +1,56 @@
+package com.minis.aiautomationhub.backend
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class InlineCredentialSyncGuardTest {
+    @Test
+    fun `detects inline authorization headers`() {
+        val script = mapOf(
+            "id" to "one",
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("Authorization" to "Bearer pasted-token")
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `allows secret placeholders in sensitive headers`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "headers" to mapOf(
+                    "Authorization" to "Bearer {{secret:API_TOKEN}}",
+                    "X-Session-Token" to "{{sessionToken}}"
+                )
+            ))
+        )
+        assertFalse(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `checks nested workflow steps`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "loop",
+                "body" to listOf(mapOf(
+                    "type" to "http-request",
+                    "headers" to mapOf("X-API-Key" to "hardcoded-key")
+                ))
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `ignores ordinary non-sensitive headers`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "headers" to mapOf("Content-Type" to "application/json", "Accept" to "*/*")
+            ))
+        )
+        assertFalse(containsInlineSensitiveHeader(script))
+    }
+}
