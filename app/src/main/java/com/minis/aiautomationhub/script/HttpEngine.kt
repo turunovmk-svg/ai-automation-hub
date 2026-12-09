@@ -23,6 +23,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  * и соединением, сохраняя исходное имя хоста для TLS/SNI и проверки сертификата.
  * Перенаправления обрабатываются вручную и проходят полную проверку заново.
  */
+internal fun isHttpsDowngradeRedirect(oldUri: URI, newUri: URI): Boolean =
+    oldUri.scheme.equals("https", ignoreCase = true) &&
+        newUri.scheme.equals("http", ignoreCase = true)
+
 class HttpEngine(
     private val addressChecker: (host: String, addresses: List<InetAddress>) -> String? =
         { host, addresses -> UrlGuard.checkResolvedAddresses(host, addresses) },
@@ -171,6 +175,12 @@ class HttpEngine(
                 newUri.host.isNullOrBlank() || newUri.userInfo != null
             ) {
                 return HttpResult(false, responseCode, "", "Invalid redirect target")
+            }
+
+            // A downgrade can leak request bodies on 307/308 even after headers
+            // are stripped. Never follow HTTPS redirects to cleartext HTTP.
+            if (isHttpsDowngradeRedirect(oldUri, newUri)) {
+                return HttpResult(false, responseCode, "", "HTTPS downgrade redirect blocked")
             }
 
             // Never forward credentials to a different origin/host. The target

@@ -20,6 +20,21 @@ class HttpEngineTest {
         timeoutMs = 1000
     )
 
+    @Test fun httpsDowngradeRedirectsAreRejected() {
+        assertTrue(isHttpsDowngradeRedirect(
+            java.net.URI("https://api.example.com/start"),
+            java.net.URI("http://api.example.com/target")
+        ))
+        assertFalse(isHttpsDowngradeRedirect(
+            java.net.URI("https://api.example.com/start"),
+            java.net.URI("https://api.example.com/target")
+        ))
+        assertFalse(isHttpsDowngradeRedirect(
+            java.net.URI("http://api.example.com/start"),
+            java.net.URI("https://api.example.com/target")
+        ))
+    }
+
     @Test fun cancellationStopsBeforeDnsLookup() {
         var lookups = 0
         val engine = HttpEngine(dnsResolver = {
