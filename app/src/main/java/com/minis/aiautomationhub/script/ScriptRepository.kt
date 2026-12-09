@@ -59,6 +59,20 @@ class ScriptRepository private constructor(context: Context) {
         // commit() синхронный — гарантирует запись до возврата (apply() асинхронный
         // и может потерять данные при неожиданном завершении процесса)
         val saved = prefs.edit().putString("script_${script.id}", json).commit()
+        if (saved) {
+            // A restored workflow must advance beyond its tombstone before it can
+            // be synchronized; once that happens, stop resending the stale deletion.
+            val tombstoneJson = prefs.getString("deleted_script_${script.id}", null)
+            val tombstoneVersion = tombstoneJson?.let { raw ->
+                try {
+                    val data = gson.fromJson(raw, Map::class.java)
+                    (data?.get("version") as? Number)?.toInt()
+                } catch (_: Exception) { null }
+            }
+            if (tombstoneVersion != null && script.version > tombstoneVersion) {
+                prefs.edit().remove("deleted_script_${script.id}").commit()
+            }
+        }
         // Local save is deliberately offline-first. Network writes happen only
         // through explicit sync, which transfers the complete script definition.
         return saved
