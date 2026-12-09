@@ -99,7 +99,6 @@ class VaultCryptoTest {
             VaultCrypto.encrypt("data", "long-enough-passphrase".toCharArray(), 0)
         }
     }
-}
 
 
     @Test
@@ -111,3 +110,4 @@ class VaultCryptoTest {
             VaultCrypto.encrypt(multibyte, "valid-long-passphrase".toCharArray(), 1)
         }
     }
+}
