@@ -743,3 +743,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Source audit finding — 2026-12-09
 - Fixed a definite Kotlin compile error in AppNavigator.kt: the history back callback now calls onScenarioIdChange(null) instead of assigning to a val function parameter.
 - Current branch is still not verified by Gradle; this source fix must be confirmed by a current-head build.
+
+
+## Vault memory hardening — 2026-12-09
+- VaultCrypto zeroizes temporary plaintext byte arrays after encryption/decryption and on key-derivation failure. This is best-effort memory hygiene, not a claim that immutable JVM Strings can be erased.
+- Current-head compile and VaultCryptoTest remain unverified.

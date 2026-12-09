@@ -29,7 +29,13 @@ object VaultCrypto {
         require(plaintextBytes.size <= MAX_PLAINTEXT_BYTES) { "Vault plaintext is too large." }
         val salt = ByteArray(SALT_BYTES).also(SecureRandom()::nextBytes)
         val iv = ByteArray(IV_BYTES).also(SecureRandom()::nextBytes)
-        val keyBytes = deriveKey(passphrase, salt)
+        val keyBytes = try {
+            deriveKey(passphrase, salt)
+        } catch (error: Throwable) {
+            // The UTF-8 buffer contains secrets even when key derivation fails.
+            plaintextBytes.fill(0)
+            throw error
+        }
         return try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
@@ -44,6 +50,8 @@ object VaultCrypto {
             )
         } finally {
             keyBytes.fill(0)
+            // Minimize the lifetime of the serialized secrets in mutable memory.
+            plaintextBytes.fill(0)
         }
     }
 
@@ -73,7 +81,13 @@ object VaultCrypto {
             // Never fall back from authenticated ciphertext to legacy mode after an
             // authentication failure: doing so would let a modified version field pass.
             if (payload.aadVersion == 1) cipher.updateAAD(associatedData(payload.version))
-            cipher.doFinal(ciphertext).toVaultPlaintext()
+            val plaintextBytes = cipher.doFinal(ciphertext)
+            try {
+                plaintextBytes.toVaultPlaintext()
+            } finally {
+                // The returned String is immutable, but the temporary byte buffer can be wiped.
+                plaintextBytes.fill(0)
+            }
         } finally {
             keyBytes.fill(0)
         }

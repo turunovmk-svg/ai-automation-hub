@@ -841,3 +841,8 @@
 ## Compile blocker found and fixed in source — 2026-12-09
 - AppNavigator's history-detail callback attempted to assign to the immutable scenarioIdToView parameter of ScreenContent. Replaced that assignment with the existing onScenarioIdChange(null) state callback.
 - This was a concrete Kotlin compile blocker found by source audit. The fix is not compile-verified because current CI remains skipped; continue auditing before attempting the final build.
+
+
+## Vault plaintext buffer zeroization — 2026-12-09
+- VaultCrypto now wipes the temporary UTF-8 plaintext buffer after AES-GCM encryption and wipes decrypted plaintext bytes immediately after converting them to the String needed for decoding. It also wipes the encryption buffer if key derivation fails.
+- This reduces plaintext lifetime in mutable byte arrays; it cannot erase immutable JVM Strings or guarantee physical-memory erasure. Existing crypto round-trip/tamper tests cover behavior, but tests have not been run on this branch.
