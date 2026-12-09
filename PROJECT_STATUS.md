@@ -73,3 +73,5 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - This is **not yet full workflow browser automation**: no selector-based click/fill/submit executor is exposed to ScriptStep, and session isolation needs review. Do not mark the mandatory browser automation feature complete.
 
 - Browser Manager now supports manually initiated CSS-selector field filling and click/form-submit actions; click and submit require a confirmation dialog. This remains a user-driven browser tool, not yet a ScriptStep-backed automation executor. Validate selector handling, page behavior, and WebView session isolation in the eventual full test pass.
+
+- Added JVM tests for HTTP cancellation, local-host blocking, private DNS results, empty DNS responses, and safe handling of address-checker exceptions. Backend requests now also reject previously stored non-HTTPS URLs at request time, not only when users change the setting.

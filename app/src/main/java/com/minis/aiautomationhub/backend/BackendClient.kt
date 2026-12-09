@@ -84,6 +84,14 @@ class BackendClient private constructor(private val context: Context) {
         if (baseUrl.isBlank()) {
             return BackendResponse(false, 0, null, "Backend URL is not configured")
         }
+        val configuredUri = try { java.net.URI(baseUrl) } catch (_: Exception) { null }
+        if (configuredUri == null ||
+            !configuredUri.scheme.equals("https", ignoreCase = true) ||
+            configuredUri.host.isNullOrBlank() || configuredUri.userInfo != null ||
+            configuredUri.query != null || configuredUri.fragment != null
+        ) {
+            return BackendResponse(false, 0, null, "Backend must use a valid HTTPS URL; reconfigure it in settings")
+        }
 
         var connection: HttpURLConnection? = null
         return try {
