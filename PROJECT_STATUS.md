@@ -570,3 +570,10 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Source checkpoint before this documentation commit: 836701c4d770e6311c0ea178bcce963c45297bf1.
 - Latest pipeline at that checkpoint: 3174239505, skipped by [skip ci]. Current code remains unbuilt and untested.
 - Implementation work continued across workflow editing/validation, HTTP credential handling, browser action confirmation, encrypted vault API/client UI, and backend connection-state handling. No deployment, phone test, merge or release.
+
+
+## Consolidated security and UX follow-up — 2026-12-09
+- Worker canonical JSON now rejects over-depth/over-budget workflow structures, invalid IDs and malformed explicit versions; auth configuration rejects obvious low-entropy signing secrets and unknown-user login attempts perform dummy PBKDF2 work.
+- Boot event receiver is non-exported. Vault restore replaces the encrypted secret set with a single persistence transaction and has in-memory regression coverage.
+- Integrations now has a real `/health` probe tied to the saved HTTPS URL; a URL edit invalidates previous status. Settings sync awaits a result and reports conflict/session/network outcomes instead of silently launching work.
+- Latest work is source-only and commits use `[skip ci]`. No Android compile, JVM suite, Worker typecheck, deployed backend test or device test has run. Release blockers remain: WebView socket-level DNS pinning, actual Cloudflare D1/secret deployment verification, and provider OAuth/publishing configuration.

@@ -408,3 +408,11 @@
 ## Browser security warning exposed in UI — 2026-12-09
 - Browser Manager now explicitly tells users that its DNS check does not pin the actual WebView socket destination and warns against internal-network or critical operations until this is resolved.
 - This is disclosure only, not a fix. A socket-pinning-capable proxy/runner architecture remains a release blocker.
+
+
+## Backend security and connectivity follow-up — 2026-12-09
+- Worker auth configuration now rejects low-diversity placeholder secrets (a sanity check only; still use a cryptographically random secret). Login for an unknown username performs dummy PBKDF2 work before returning the same generic 401 message.
+- Added explicit `/health` check UI. The button only probes the saved URL; edits invalidate old status, and the row stays unverified until the expected Worker service identity is returned.
+- Settings sync now awaits and displays generic result states, including directing 409 conflicts to Account.
+- `SecretStore.replaceAll` is now an explicit contract implemented by Android Keystore storage, in-memory storage, and delegating adapters. Vault restore uses the atomic Android preference replacement path.
+- Source review only. CI pipeline remains skipped; do not mark build/tests/runtime as passed.

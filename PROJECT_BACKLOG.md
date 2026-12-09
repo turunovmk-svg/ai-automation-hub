@@ -446,3 +446,11 @@
 ## Browser WebView DNS caveat in UI — 2026-12-09
 - [x] Surface the unresolved socket-level DNS-pinning limitation in Browser Manager so the existing DNS check is not mistaken for complete SSRF protection.
 - [ ] Replace the WebView transport boundary with an architecture that can enforce destination pinning before release; warning text is not a security fix.
+
+
+## Backend auth and health UX follow-up — 2026-12-09
+- [x] Reject obvious low-entropy signing-secret configurations and equalize the missing-user login path with a dummy PBKDF2 operation.
+- [x] Add a backend `/health` probe and do not show configured-but-unchecked URLs as connected.
+- [x] Prevent health-check status from applying to an unsaved/changed URL.
+- [x] Surface one-shot sync outcomes in Settings and prevent duplicate taps.
+- [ ] Run all checks when a usable CI runner/quota is available; these are not build-verified.
