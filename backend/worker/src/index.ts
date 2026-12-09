@@ -213,6 +213,17 @@ async function login(request: Request, env: Env): Promise<Response> {
 /** Equal versions must identify the exact same saved workflow. Otherwise two devices
  * edited the same version independently; reject rather than silently applying last-write-wins.
  */
+async function hasDeletionConflict(
+  env: Env,
+  userId: string,
+  script: { id: string; version: number },
+): Promise<boolean> {
+  const tombstone = await env.DB.prepare(
+    "SELECT version FROM deleted_scripts WHERE user_id = ? AND script_id = ?",
+  ).bind(userId, script.id).first<{ version: number }>();
+  return !!tombstone && script.version <= tombstone.version;
+}
+
 async function hasVersionConflict(
   env: Env,
   userId: string,
@@ -344,7 +355,13 @@ export default {
           const body = await readJson(request);
           const script = validateScript(body?.script);
           if (!script) response = json({ success: false, error: "Invalid workflow payload." }, 400);
-          else if (await hasVersionConflict(env, userId, script)) {
+          else if (await hasDeletionConflict(env, userId, script)) {
+            response = json({
+              success: false,
+              error: "Workflow was deleted on another device. Create a new workflow or restore it with a higher version.",
+              conflictId: script.id,
+            }, 409);
+          } else if (await hasVersionConflict(env, userId, script)) {
             response = json({
               success: false,
               error: "Workflow version conflict. Keep both device copies and resolve the edits before saving again.",
