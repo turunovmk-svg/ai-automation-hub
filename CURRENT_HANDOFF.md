@@ -611,3 +611,12 @@
 - TikTok video publishing now propagates cancellation across creator info, video staging, API calls, chunk upload (including cancellation of the active OkHttp call), and status polling; UI exposes a cancel action and warns that a server-accepted publication may still complete. Network aborts are checked against cancellation rather than always reported as a generic failure.
 - Android cleartext-HTTP policy now also blocks literal credential patterns in URL paths, including Telegram bot-token path patterns, with regression tests. Backend sync-side validation applies the same path policy.
 - No current build, JVM test, Worker typecheck/test, runtime OAuth, or publication was executed. Source edits remain unverified until one consolidated verification pass; CI is deliberately skipped during implementation to avoid wasting the known quota. No device testing or release actions.
+
+
+## Browser socket-verification hardening — 2026-12-09 12:25 UTC
+- Observed HEAD before this note: `f3fe98ec251e613f8adf5c2530f8c7294c8d987a`.
+- Browser Manager now records successful CONNECT tunnels at the actual proxy socket boundary and tracks which destination hosts have established a pinned connection. A page is not considered verified merely because `ProxyController.setProxyOverride` returned: the current page host must have been observed through the local proxy before page reading, AI suggestions, form actions, or workflow BrowserAction execution are enabled.
+- A page navigation resets the verified state; TLS errors invalidate it; failed proof disables navigation and browser actions. IPv6 host brackets are normalized for host matching. This is a source-level safety gate, not yet runtime proof that all WebView traffic uses the proxy; the final device/runtime test is still required.
+- Browser AI requests, browser action execution, scenario runs and proxy setup now propagate coroutine cancellation instead of swallowing it as a generic exception.
+- Social publishing has explicit X/TikTok cancel controls and cancellation reaches network/upload operations. If a platform already accepted a publish request, cancellation cannot guarantee that the remote post will be withdrawn; the UI says to check platform status.
+- No build/test was run; commits still skip CI due prior quota exhaustion. Do not phone-test, merge, or release before the consolidated verification pass and explicit user approval.
