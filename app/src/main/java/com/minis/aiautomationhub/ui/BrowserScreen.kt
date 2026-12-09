@@ -116,8 +116,18 @@ fun BrowserScreen() {
 
                 @Suppress("DEPRECATION")
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
-                    if (!request.isForMainFrame) return null
+                    // Apply the same network-target policy to subresources, XHR/fetch,
+                    // and frames—not only top-level navigation. Otherwise a public page
+                    // could still probe routers or cloud metadata through embedded requests.
                     val target = request.url.toString()
+                    val scheme = request.url.scheme?.lowercase()
+                    if (scheme != "http" && scheme != "https") {
+                        return android.webkit.WebResourceResponse(
+                            "text/plain", "utf-8", 403, "Forbidden",
+                            mapOf("Cache-Control" to "no-store"),
+                            java.io.ByteArrayInputStream("Blocked by browser URL policy".toByteArray(Charsets.UTF_8))
+                        )
+                    }
                     val problem = validateSafeBrowserUrl(target)
                     if (problem == null) return null
                     return android.webkit.WebResourceResponse(
