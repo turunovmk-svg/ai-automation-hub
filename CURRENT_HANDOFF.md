@@ -767,3 +767,9 @@
 - Added a preflight check for equal-version divergent workflow edits before applying deletion tombstones or writing live workflow rows. This prevents a normal 409 version conflict discovered later in a batch from leaving earlier deletions applied as a side effect of a failed sync request.
 - Existing conflict rechecks remain in place for concurrent changes. Full transactional guarantees under races are not claimed.
 - Not compiled or tested. GitLab CI quota remains exhausted; no deployment, phone test, merge, or release.
+
+
+## One-time approval consumption — 2026-12-09 12:59 UTC
+- Source commit: `bf0df95fc5b6c1e7380e26aaa384d9d70910a880`.
+- Closed a replay window in `approvePending`: previously the pending approval was deleted only after the resumed workflow returned, so a failed durable delete could leave an old approval actionable after a side effect. The runner now durably consumes the approval before resuming; it restores it only when the runner reports `ALREADY_RUNNING`, and fails closed if restoration itself fails.
+- Source reviewed only; Android compilation and tests not run because CI quota remains exhausted. No phone test, deployment, merge, or release.
