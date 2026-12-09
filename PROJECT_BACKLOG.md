@@ -904,3 +904,7 @@
 ## Social account disconnect controls — 2026-12-09
 - Added explicit, confirmation-gated local token deletion for X and TikTok, including refresh tokens, expiries, and pending OAuth metadata. UI clearly distinguishes local deletion from revoking provider-side app permissions.
 - Source-only; compile and exercise the dialogs after the integrated implementation pass.
+
+
+## Step summary exhaustive branch — 2026-12-09
+- Added AndroidAppAction to AiScreen's sealed-step summary mapping. Static source audit found this branch was missed while wiring the new step type; compile is still intentionally deferred until the integrated pass is complete.
