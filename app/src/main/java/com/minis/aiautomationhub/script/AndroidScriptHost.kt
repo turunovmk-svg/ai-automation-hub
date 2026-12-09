@@ -19,8 +19,7 @@ import android.app.NotificationManager
  * - openUrl: Intent ACTION_VIEW с проверкой scheme (SSRF-guard через UrlGuard)
  * - executeHttp: [HttpEngine] — SSRF, DNS-проверка, re-check редиректов,
  *   таймауты, лимит ответа 2 MiB, маскирование URL в ошибках
- * - resolveSecret: [SecretStore] (in-memory; Keystore-backed заменяется
- *   на [com.minis.aiautomationhub.backend.SecurePreferences]-based имплементацию)
+ * - resolveSecret: [AppSecrets], backed by Android Keystore/AES-GCM after app initialization
  */
 class AndroidScriptHost(private val context: Context) : ScriptHost {
 
