@@ -951,3 +951,7 @@
 
 ## Beginner-friendly Android operation labels — 2026-12-09
 - Replaced machine wire names in the Android action dropdown with plain Russian action labels; persisted wire names remain unchanged for compatibility.
+
+
+## Context-aware Android selector fields — 2026-12-09
+- The step editor now changes selector guidance based on the chosen action, explains full Android resource IDs, and hides the irrelevant selector for Back navigation. This reduces the guesswork for first-time users.

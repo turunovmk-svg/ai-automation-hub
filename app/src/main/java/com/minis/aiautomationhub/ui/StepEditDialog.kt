@@ -296,7 +296,22 @@ fun StepEditDialog(
                                 }
                             )
                         }
-                        LabeledField("Текст или resource ID элемента", selector, { selector = it }, fieldColors())
+                        if (operation != AndroidActionOperation.PRESS_BACK) {
+                            LabeledField(
+                                when (operation) {
+                                    AndroidActionOperation.CLICK_TEXT, AndroidActionOperation.WAIT_FOR_TEXT -> "Текст элемента на экране"
+                                    AndroidActionOperation.CLICK_VIEW_ID,
+                                    AndroidActionOperation.SET_TEXT_BY_VIEW_ID,
+                                    AndroidActionOperation.READ_TEXT_BY_VIEW_ID -> "Полный resource ID (например package:id/name)"
+                                    AndroidActionOperation.SCROLL_FORWARD,
+                                    AndroidActionOperation.SCROLL_BACKWARD -> "Resource ID контейнера прокрутки (необязательно)"
+                                    AndroidActionOperation.PRESS_BACK -> "Не требуется"
+                                },
+                                selector,
+                                { selector = it },
+                                fieldColors()
+                            )
+                        }
                         if (operation == AndroidActionOperation.SET_TEXT_BY_VIEW_ID) {
                             LabeledField("Текст для ввода (поддерживает секреты)", value, { value = it }, fieldColors())
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
