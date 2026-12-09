@@ -493,3 +493,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Vault AAD revalidation — 2026-12-09
 - Reapplied AES-GCM additional authenticated data binding the ciphertext to protocol ID `AI-AUTOMATION-HUB-VAULT-v1` and the server-visible vault version. This prevents an attacker or storage bug from changing version metadata without decryption failure.
 - The AAD change was present in an intervening branch commit but was accidentally overwritten by a later source cleanup; it is restored here and the tamper-version regression test is retained. Existing ciphertext created before this AAD format would not decrypt; no deployment/user vault is confirmed, so keep the migration concern explicit before release.
+
+
+## Backlog status reconciliation — 2026-12-09
+- Updated Browser Manager integration rows to distinguish code present from security/test gaps: ToolResult and mutating-action confirmations exist in source, AppSecrets integration is partial, and WebView DNS/socket pinning remains an open P0 security blocker.
+- Marked Android encrypted-vault codec/UI/bundle regression-test source as implemented while keeping Worker deployment/runtime verification and ciphertext-format compatibility strategy open.
+- No tests/build run; no pipeline triggered.

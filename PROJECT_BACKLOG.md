@@ -24,10 +24,10 @@
 
 | # | Задача | Статус | Что требуется |
 |---|---|---|---|
-| P2-1 | Browser Manager → ToolResult | MISSING | Каждый браузерный шаг возвращает структурированный ToolResult. |
-| P2-2 | Browser Manager → UrlGuard | MISSING | Защита URL/редиректов; блокировка локальных и служебных адресов; защита от DNS rebinding. |
-| P2-3 | Browser Manager → AppSecrets | MISSING | Безопасная работа с пользовательскими секретами; не логировать их значения. |
-| P2-4 | Browser Manager → подтверждения | MISSING | Требовать явное подтверждение перед отправкой форм, публикацией, удалением и другими значимыми побочными эффектами. |
+| P2-1 | Browser Manager → ToolResult | IMPLEMENTED IN SOURCE / TESTS PENDING | BrowserAction возвращает безопасный summary через ToolResult; страница/форма не копируются в логи и metadata. Нужны сборка и runtime-проверка. |
+| P2-2 | Browser Manager → UrlGuard | PARTIAL / SECURITY BLOCKER | Проверяются URL верхнего уровня и subresource-запросы; локальные/служебные адреса блокируются. WebView не закрепляет проверенный IP на уровне сокета, поэтому DNS rebinding для браузерного трафика не закрыт. |
+| P2-3 | Browser Manager → AppSecrets | PARTIAL / NOT VERIFIED | Секреты могут подставляться в значения браузерного шага, а вывод страницы маркируется как чувствительный; значения не пишутся в логи. Нужны runtime-тесты и проверка всех путей вывода. |
+| P2-4 | Browser Manager → подтверждения | IMPLEMENTED IN SOURCE / TESTS PENDING | Browser workflow FILL/CLICK/SUBMIT требует явного подтверждения в Browser Manager; READ_TEXT не требует подтверждения. В сценарном шаге также есть подтверждение — сейчас возможен двойной запрос, UX нужно унифицировать после тестов. |
 | P2-5 | MiniCrawl | OPTIONAL | Рассматривать только как дополнение, не замену авторизованному браузеру. |
 | P2-6 | HTTP DNS rebinding hardening | IMPLEMENTED IN CODE / TESTS PENDING | HTTP uses OkHttp DNS pinning to the validated address list and manual redirect revalidation. JVM regression tests were added but cannot yet be run because GitLab CI quota is exhausted. |
 
@@ -47,7 +47,7 @@
 - [ ] Защита от prompt injection: содержимое страницы считается недоверенными данными, а не инструкциями системе.
 - [ ] URL/редиректы ограничены; SSRF/DNS rebinding риски обработаны.
 - [ ] UI запуска, паузы, подтверждения, отмены и просмотра результата.
-- [ ] Интеграция с ToolResult, UrlGuard, AppSecrets и системой подтверждений.
+- [x] Структурированный ToolResult и подтверждения подключены в исходниках; [ ] UrlGuard для WebView требует решения DNS/socket pinning; [ ] AppSecrets-пути и всё поведение нуждаются в тестах.
 - [ ] JVM-тесты для правил URL, опасных действий и ключевой логики.
 
 **Не заявлять о готовности продукта только потому, что APK компилируется. Browser Manager обязателен.**
@@ -264,13 +264,13 @@
 ## Encrypted vault backend foundation
 - [x] Add authenticated ciphertext-only vault API with strict payload bounds and version conflict detection.
 - [x] Add D1 schema table and deployment documentation.
-- [ ] Add Android PBKDF2/AES-GCM codec, passphrase UI, restore validation, regression tests and final Worker/runtime verification.
+- [x] Add Android PBKDF2/AES-GCM codec, passphrase UI, restore validation and JVM regression tests; [ ] final Worker/runtime verification and AAD format-compatibility strategy.
 
 
 ## Vault cryptography
 - [x] Add PBKDF2 + AES-256-GCM client-side vault codec.
 - [x] Add JVM tests for round-trip, wrong passphrase and validation.
-- [ ] Add explicit passphrase UI, safe bundle validation/restore, and integration tests.
+- [x] Add explicit passphrase UI and safe bundle validation/restore; [ ] integration tests and Worker/runtime verification.
 
 
 ## Vault bundle schema
