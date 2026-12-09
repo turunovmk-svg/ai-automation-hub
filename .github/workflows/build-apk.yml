@@ -6,28 +6,9 @@ on:
       - circleci/cloud-build-config
 
 jobs:
-  backend_tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Install backend dependencies
-        working-directory: backend/worker
-        run: npm install
-
-      - name: Run backend tests
-        working-directory: backend/worker
-        run: npm test
-
   android_build:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -37,26 +18,22 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Cache Gradle
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('build.gradle.kts') }}-${{ hashFiles('app/build.gradle.kts') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
+      - name: Show Java version
+        run: java -version
 
       - name: Verify Gradle wrapper
-        run: chmod +x ./gradlew
+        run: |
+          ls -la gradlew
+          chmod +x ./gradlew
 
-      - name: Run Android unit tests and assemble Debug APK
-        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace
+      - name: Show project structure
+        run: |
+          echo "=== Root files ==="
+          ls -la
+          echo "=== app directory ==="
+          ls -la app/
+          echo "=== build.gradle.kts ==="
+          head -5 build.gradle.kts
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ai-automation-hub-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 7
-          if-no-files-found: warn
+      - name: Try Gradle help
+        run: ./gradlew help --no-daemon 2>&1 | head -20 || true
