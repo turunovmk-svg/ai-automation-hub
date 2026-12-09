@@ -850,3 +850,8 @@
 
 ## Vault buffer cleanup edge case — 2026-12-09
 - Extended VaultCrypto encryption cleanup so the temporary plaintext byte array is wiped even if the UTF-8 byte-size bound fails or cipher/key setup throws. Existing round-trip and oversized-input tests should cover behavior, but have not been run on the current branch.
+
+
+## Settings destructive-action confirmation — 2026-12-09
+- Settings now asks for explicit confirmation before clearing execution history and reports whether the repository confirmed the clear operation. The action explicitly states that scenarios, secrets, schedules, and settings are preserved.
+- UI source change only; Gradle compile and UI behavior are not verified.

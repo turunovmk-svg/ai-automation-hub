@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Switch
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,7 +58,7 @@ fun SettingsScreen(
     onTimeoutChange: () -> Unit = {},
     onBackgroundEnable: (Boolean) -> Unit = {},
     onSyncToggle: suspend (Boolean) -> String? = { null },
-    onClearCache: () -> Unit = {},
+    onClearCache: () -> Boolean = { false },
     onAccountClick: () -> Unit = {},
     onSecretsClick: () -> Unit = {},
     onSchedulesClick: () -> Unit = {},
@@ -84,6 +86,8 @@ fun SettingsScreen(
     var syncing by remember { mutableStateOf(false) }
     var syncMessage by remember { mutableStateOf<String?>(null) }
     var backgroundMessage by remember { mutableStateOf<String?>(null) }
+    var showClearHistoryConfirm by remember { mutableStateOf(false) }
+    var clearHistoryMessage by remember { mutableStateOf<String?>(null) }
     var accessibilityEnabled by remember { mutableStateOf(isAccessibilityServiceEnabled(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -324,9 +328,17 @@ fun SettingsScreen(
 
             SettingRow(
                 label = "Очистить историю выполнения",
-                value = "хранилище",
-                onClick = onClearCache
+                value = "только записи запусков",
+                onClick = { showClearHistoryConfirm = true }
             )
+            clearHistoryMessage?.let { message ->
+                Text(
+                    text = message,
+                    style = typography.monoSmall,
+                    color = if (message.startsWith("Ошибка")) colors.error else colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
+                )
+            }
         }
 
         commonDock(
@@ -339,6 +351,34 @@ fun SettingsScreen(
             )
         )
     }
+    
+    if (showClearHistoryConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearHistoryConfirm = false },
+            containerColor = colors.surface,
+            title = { Text("Очистить историю выполнения?", color = colors.onSurface, style = typography.titleLarge) },
+            text = {
+                Text(
+                    "Удалятся только записи о запусках. Сценарии, секреты, расписания и настройки останутся на устройстве.",
+                    color = colors.onSurfaceVariant,
+                    style = typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cleared = runCatching { onClearCache() }.getOrDefault(false)
+                    clearHistoryMessage = if (cleared) "История выполнения очищена." else "Ошибка: историю выполнения не удалось полностью очистить."
+                    showClearHistoryConfirm = false
+                }) { Text("Очистить", color = colors.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearHistoryConfirm = false }) {
+                    Text("Отмена", color = colors.onSurfaceVariant)
+                }
+            }
+        )
+    }
+
 }
 
 /** Заголовок секции настроек. */

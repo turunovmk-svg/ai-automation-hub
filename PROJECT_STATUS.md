@@ -752,3 +752,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Vault cleanup edge case
 - Encryption now wipes the serialized plaintext buffer on all exits, including the UTF-8 size-limit failure path and failures during key/cipher setup. Verification remains pending.
+
+
+## Settings safety UX
+- Clearing execution history from Settings now requires confirmation and reports persistence success/failure instead of deleting immediately on a single tap. Scenarios/secrets are not part of this action.
+- No compile or UI test has been run for the current branch.
