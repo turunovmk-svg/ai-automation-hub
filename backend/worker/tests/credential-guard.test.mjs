@@ -100,6 +100,10 @@ test("rejects secret-bearing cleartext HTTP workflows before backend persistence
     type: "open-url",
     url: "http://example.com/status",
   }]), false);
+  assert.equal(containsInlineWorkflowCredential([{
+    type: "open-url",
+    url: "http://api.telegram.org/bot123456:ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890/sendMessage",
+  }]), true);
 });
 
 test("rejects literal sensitive query values but accepts secret references", () => {

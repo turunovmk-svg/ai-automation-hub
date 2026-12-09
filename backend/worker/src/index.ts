@@ -223,6 +223,21 @@ function hasLiteralSensitiveUrlQuery(rawUrl: string): boolean {
   return false;
 }
 
+function hasLiteralSensitiveUrlPath(rawUrl: string): boolean {
+  let pathname = "";
+  try { pathname = new URL(rawUrl).pathname; } catch { return false; }
+  if (/\/bot[0-9]{6,}:[A-Za-z0-9_-]{20,}/i.test(pathname)) return true;
+  const segments = pathname.split("/").filter(Boolean);
+  for (let index = 0; index < segments.length - 1; index++) {
+    let name = segments[index];
+    try { name = decodeURIComponent(name); } catch { /* keep raw segment */ }
+    if (!/^(?:access[_-]?token|refresh[_-]?token|api[_-]?key|secret|password)$/i.test(name)) continue;
+    const value = segments[index + 1];
+    if (value && !SECRET_VALUE_PLACEHOLDER.test(value)) return true;
+  }
+  return false;
+}
+
 /**
  * Reject obvious inline credentials before persisting workflows in D1.
  * Android has matching editor/sync guards, but the API must not trust clients.
@@ -241,6 +256,7 @@ export function containsInlineWorkflowCredential(value: unknown, depth = 0): boo
     })();
     if (isCleartext && (
       hasLiteralSensitiveUrlQuery(rawUrl) ||
+      hasLiteralSensitiveUrlPath(rawUrl) ||
       /\{\{\s*secret:[A-Za-z0-9_.-]+}}/i.test(rawUrl)
     )) return true;
   }
@@ -267,7 +283,7 @@ export function containsInlineWorkflowCredential(value: unknown, depth = 0): boo
         ...queryForTransport.map(([, value]) => typeof value === "string" ? value : ""),
       ];
       const containsSecretReference = templates.some((item) => /\{\{\s*secret:[A-Za-z0-9_.-]+}}/i.test(item));
-      if (credentialHeader || credentialQuery || hasLiteralSensitiveUrlQuery(rawUrl) ||
+      if (credentialHeader || credentialQuery || hasLiteralSensitiveUrlQuery(rawUrl) || hasLiteralSensitiveUrlPath(rawUrl) ||
           (typeof record.body === "string" && hasLiteralSensitiveBodyCredential(record.body)) ||
           containsSecretReference) return true;
     }
