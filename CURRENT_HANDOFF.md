@@ -529,3 +529,8 @@
 ## Worker authentication configuration regression tests — 2026-12-09
 - [x] Exported the pure auth-secret sanity validator for unit tests and added coverage for missing/short secrets, repeated-character low entropy, padded whitespace and a valid diverse secret.
 - [ ] Node Worker tests have not been executed in this environment; deployment secret must still be independently generated and configured in Cloudflare.
+
+
+## Scenario detail execution feedback — 2026-12-09
+- [x] Detail-screen Run now awaits the actual execution result, disables duplicate taps while running, displays the returned status and refreshes the persisted execution history/log on completion.
+- [ ] Verify Compose compilation and execution-state behavior in the final build; not run yet.
