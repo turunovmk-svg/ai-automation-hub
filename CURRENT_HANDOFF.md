@@ -620,3 +620,10 @@
 - Browser AI requests, browser action execution, scenario runs and proxy setup now propagate coroutine cancellation instead of swallowing it as a generic exception.
 - Social publishing has explicit X/TikTok cancel controls and cancellation reaches network/upload operations. If a platform already accepted a publish request, cancellation cannot guarantee that the remote post will be withdrawn; the UI says to check platform status.
 - No build/test was run; commits still skip CI due prior quota exhaustion. Do not phone-test, merge, or release before the consolidated verification pass and explicit user approval.
+
+
+## Browser first-connection fail-closed check — 2026-12-09 12:27 UTC
+- Observed HEAD before this note: `e11f46a1b8985d5979e6c5f26a5384d07c5af855`.
+- Added an explicit user-triggered WebView proxy self-test before the first user-supplied URL can be opened. It loads only `https://example.com/`, and initial redirects/subresources to other hosts are blocked until the local proxy records a successful CONNECT for that host. The user-entered GO control remains disabled until the test has proved that WebView traffic reached the proxy socket. The active site must independently be observed through CONNECT before browser actions or workflow BrowserAction steps are allowed.
+- This reduces the risk of exposing an arbitrary user-supplied URL if WebView proxy override is ineffective; only the fixed public test host is used for the first probe. The implementation remains unverified until build/runtime testing proves Android WebView behavior on the supported WebView versions.
+- Current source remains unbuilt and tests remain unrun. No phone test, merge, or release.
