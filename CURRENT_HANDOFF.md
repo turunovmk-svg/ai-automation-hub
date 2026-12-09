@@ -810,3 +810,9 @@
 - Browser Manager no longer reuses the previous page's `proxyTransportVerified` flag to authorize navigation to a different host. Navigation is allowed only after the proxy installation is ready; each new document resets transport proof, and mutating/browser automation remains blocked until a matching CONNECT tunnel is observed for that navigation.
 - DNS/URL policy checks remain defense in depth. Actual WebView proxy override behavior still needs device-level verification; this source change is not proof of runtime socket pinning.
 - Source-only; no Android build, JVM tests, device test, or CI run.
+
+
+## Client sync semantic-conflict preflight — 2026-12-09
+- BackendClient now checks every validated remote deletion against the current local workflow/tombstone state before applying any remote deletion. A later stale-deletion conflict therefore cannot leave earlier remote deletions partially applied.
+- It also detects same-version divergent local/remote workflow content before mutation instead of silently keeping whichever copy happens to be local.
+- This is a source-level guard, not a full SQLite transaction across all sync writes. Persistence failures during a later write can still require recovery; no compile/test/device/CI verification was performed.

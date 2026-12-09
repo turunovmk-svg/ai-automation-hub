@@ -328,6 +328,39 @@ class BackendClient private constructor(private val context: Context) {
                 remote
             }
 
+            // Preflight semantic conflicts for the entire validated response before applying
+            // any remote tombstone. Otherwise a conflict on a later deletion could leave
+            // earlier local workflows deleted even though sync returns failure.
+            for ((id, version) in parsedDeletions) {
+                val localTombstoneVersion = repository.getDeletionTombstones()
+                    .firstOrNull { it["id"] == id }?.get("version") as? Number
+                if (localTombstoneVersion != null && localTombstoneVersion.toInt() > version) {
+                    continue
+                }
+                val local = repository.getScriptById(id)
+                if (local != null && local.version > version) {
+                    return BackendResponse(
+                        false, response.statusCode, null,
+                        "Remote deletion conflicts with a newer local workflow; local data was preserved"
+                    )
+                }
+            }
+
+            // Equal versions are only safe when they describe the same workflow. Detect
+            // divergent edits before applying deletions or saving any other remote row.
+            val localTombstonesBeforeApply = repository.getDeletionTombstones()
+                .associateBy { it["id"] as? String ?: "" }
+            for (remote in parsedScripts) {
+                if (remote.id in localTombstonesBeforeApply) continue
+                val local = repository.getScriptById(remote.id) ?: continue
+                if (local.version == remote.version && gson.toJson(local) != gson.toJson(remote)) {
+                    return BackendResponse(
+                        false, response.statusCode, null,
+                        "Workflow version conflict; local data was preserved"
+                    )
+                }
+            }
+
             remoteDeletionsLoop@ for ((id, version) in parsedDeletions) {
                 val localTombstoneVersion = repository.getDeletionTombstones()
                     .firstOrNull { it["id"] == id }?.get("version") as? Number
