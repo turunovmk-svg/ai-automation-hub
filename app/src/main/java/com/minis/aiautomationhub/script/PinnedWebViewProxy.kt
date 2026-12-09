@@ -160,7 +160,7 @@ class PinnedWebViewProxy : Closeable {
                 remote.use {
                     socket.soTimeout = 0
                     val output = BufferedOutputStream(socket.getOutputStream())
-                    output.write("HTTP/1.1 200 Connection Established\\r\\nProxy-Agent: AI-Automation-Hub\\r\\n\\r\\n".toByteArray(StandardCharsets.US_ASCII))
+                    output.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: AI-Automation-Hub\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
                     output.flush()
                     val clientToServer = workers.submit {
                         try {

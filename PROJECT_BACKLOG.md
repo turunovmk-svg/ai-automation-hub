@@ -709,3 +709,8 @@
 ## Browser proxy teardown ordering — 2026-12-09
 - Consolidated proxy cleanup with BrowserScreen teardown so WebView loading is stopped and the WebView is destroyed before the process-wide proxy override is cleared. Cancellation during pending installation still uses the proxy's cancellation cleanup.
 - Source-only; lifecycle must be verified with navigation/disposal runtime tests.
+
+
+## CONNECT response framing correction — 2026-12-09
+- Corrected the proxy's successful CONNECT response to emit actual CRLF header delimiters rather than literal backslash-r/backslash-n characters.
+- Source-only; proxy handshake must be exercised by integration tests.
