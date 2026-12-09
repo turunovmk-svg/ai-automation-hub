@@ -726,3 +726,11 @@
 - Fixed a defense-in-depth gap: after a workflow resolves a secret-derived template, the HTTP transport previously received only resolved strings and independently rechecked cleartext requests with taint hardcoded false. `HttpRequestSpec` now carries `containsSecretDerivedSubstitution` from the step to `HttpEngine`; the transport rejects secret-derived cleartext before DNS resolution. Added JVM regression test.
 - Latest source checkpoint: `6198ac072fcefa64110cdbb24be99527192820e5`.
 - Not compiled/tested; CI quota exhausted. No phone test, deployment, merge or release.
+
+
+## Per-step confirmation security — 2026-12-09 12:54 UTC
+- Source commit: `6c84c6fc33fdf4d73bfa3bdcd6e9fd4983acf84f`.
+- Approval now carries the exact workflow step ID; pending-confirmation records persist it. `approvePending` authorizes only that step. If execution reaches a second confirmation, it throws a new pause instead of approving it. Legacy pending records without a step ID fail closed.
+- Added a regression test for two sequential confirmations. Updated UI and workflow confirmation handlers for the step-ID contract.
+- Active execution routes `UserConfirmation` through `ScriptDefinition.kt`; the similarly named direct handler in `ScriptEngine.kt.backup` is an inactive backup and was not changed.
+- Not compiled or executed. CI quota remains exhausted; no phone test, deployment, merge or release.

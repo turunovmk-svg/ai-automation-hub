@@ -696,3 +696,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Latest source checkpoint: `6198ac072fcefa64110cdbb24be99527192820e5`.
 - Secret-derived template taint is now propagated in the HTTP request specification and independently enforced at the transport boundary before DNS resolution. Regression test added.
 - Source-only, NOT VERIFIED; no build/test run due exhausted CI quota.
+
+
+## Per-step approval boundary — 2026-12-09
+- Source commit: `6c84c6fc33fdf4d73bfa3bdcd6e9fd4983acf84f` adds per-step confirmation IDs and a regression test to prevent one approval from implicitly authorizing a later confirmation.
+- The active UserConfirmation handler in `ScriptDefinition.kt` receives the step ID; `approvePending` only approves the matching step and pauses again when a different confirmation is reached. Legacy pending records without a step ID fail closed.
+- Verification remains pending: CI quota exhausted; no build/test/device verification.
