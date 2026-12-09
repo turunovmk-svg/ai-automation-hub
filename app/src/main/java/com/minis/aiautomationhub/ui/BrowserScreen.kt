@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.ui
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebStorage
@@ -33,6 +34,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import java.net.URI
+import com.minis.aiautomationhub.ai.HttpAiProvider
+import com.minis.aiautomationhub.ai.BrowserActionSuggestion
+import com.minis.aiautomationhub.script.AppSecrets
+import com.minis.aiautomationhub.script.SecretStore
 import com.minis.aiautomationhub.script.PinnedWebViewProxy
 import com.minis.aiautomationhub.script.BrowserActionRequest
 import com.minis.aiautomationhub.script.BrowserActionResult
@@ -65,6 +70,11 @@ fun BrowserScreen() {
     val typography = hubTypography()
     val repository = remember { ScriptRepository.getInstance(context) }
     val scope = rememberCoroutineScope()
+    val aiPrefs = remember { context.getSharedPreferences("ai_automation_hub_ai", Context.MODE_PRIVATE) }
+    var browserAiTask by remember { mutableStateOf("") }
+    var showAiPageConsent by remember { mutableStateOf(false) }
+    var aiSuggestionBusy by remember { mutableStateOf(false) }
+    var aiSuggestionMessage by remember { mutableStateOf<String?>(null) }
     var availableScripts by remember { mutableStateOf(repository.getScripts()) }
     var showScripts by remember { mutableStateOf(false) }
     var runningScriptId by remember { mutableStateOf<String?>(null) }
@@ -394,6 +404,28 @@ fun BrowserScreen() {
             Text(pageTitle, style = typography.titleMedium, color = colors.onSurface,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp))
             error?.let { Text(it, color = colors.error, modifier = Modifier.padding(horizontal = HubSpacing.screenPadding)) }
+            Text("ПОМОЩЬ AI ПО ТЕКУЩЕЙ СТРАНИЦЕ", style = typography.monoMedium, color = colors.plot,
+                modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 10.dp))
+            TextField(
+                value = browserAiTask,
+                onValueChange = { browserAiTask = it.take(1_000) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding),
+                label = { Text("Что нужно сделать на этой странице?") },
+                minLines = 2,
+                maxLines = 3
+            )
+            Button(
+                onClick = { showAiPageConsent = true },
+                enabled = proxyReady && currentUrl.startsWith("https://", ignoreCase = true) &&
+                    pageText.isNotBlank() && browserAiTask.isNotBlank() && !aiSuggestionBusy,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
+                shape = HubShape.none
+            ) { Text(if (aiSuggestionBusy) "AI АНАЛИЗИРУЕТ СТРАНИЦУ…" else "ПРЕДЛОЖИТЬ СЛЕДУЮЩЕЕ ДЕЙСТВИЕ") }
+            aiSuggestionMessage?.let {
+                Text(it, style = typography.bodySmall, color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp))
+            }
             Text("ДЕЙСТВИЯ ПО CSS-СЕЛЕКТОРУ", style = typography.monoMedium, color = colors.plot,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 10.dp))
             TextField(
@@ -448,6 +480,50 @@ fun BrowserScreen() {
                 shape = HubShape.none
             ) { Text("ОЧИСТИТЬ ДАННЫЕ БРАУЗЕРА") }
         }
+    }
+
+    if (showAiPageConsent) {
+        AlertDialog(
+            onDismissRequest = { showAiPageConsent = false },
+            title = { Text("Передать текст страницы AI-провайдеру?") },
+            text = { Text("Будут отправлены задача, URL и до 12 000 символов видимого текста текущей страницы на настроенный AI endpoint. Страница может содержать личные данные. Сайт рассматривается как недоверенный источник; AI только предложит действие, ничего не нажмёт и не отправит автоматически.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showAiPageConsent = false
+                    aiSuggestionBusy = true
+                    aiSuggestionMessage = null
+                    scope.launch {
+                        try {
+                            val suggestion = withContext(Dispatchers.IO) {
+                                val provider = HttpAiProvider(
+                                    baseUrl = aiPrefs.getString("base_url", "").orEmpty(),
+                                    model = aiPrefs.getString("model", "").orEmpty(),
+                                    apiKeySecretName = aiPrefs.getString("secret_name", "AI_API_KEY").orEmpty(),
+                                    secretStore = object : SecretStore {
+                                        override fun get(name: String) = AppSecrets.get(name)
+                                        override fun put(name: String, value: String) = AppSecrets.put(name, value)
+                                        override fun delete(name: String) = AppSecrets.delete(name)
+                                        override fun names() = AppSecrets.names()
+                                        override fun replaceAll(values: Map<String, String>) = AppSecrets.replaceAll(values)
+                                    }
+                                )
+                                provider.suggestBrowserAction(browserAiTask, currentUrl, pageText.take(12_000))
+                            }
+                            selector = suggestion.selector
+                            fillValue = suggestion.value
+                            aiSuggestionMessage = "Предложение AI: ${suggestion.operation} · ${suggestion.explanation}. Селектор заполнен, действие НЕ выполнено. Проверьте его и нажмите нужную кнопку."
+                        } catch (_: Exception) {
+                            aiSuggestionMessage = "AI не смог предложить действие. Проверьте endpoint, модель, ключ и содержимое страницы."
+                        } finally {
+                            aiSuggestionBusy = false
+                        }
+                    }
+                }) { Text("Передать текст и предложить действие") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAiPageConsent = false }) { Text("Не отправлять") }
+            }
+        )
     }
 
     pendingAction?.let { action ->

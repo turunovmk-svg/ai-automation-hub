@@ -1024,3 +1024,8 @@ This section supersedes conflicting older status rows below; historical notes ar
 ## Open URL credential leakage prevention — 2026-12-09
 - OpenUrl now rejects direct/secret-derived substitutions and sensitive credential query parameters regardless of HTTP/HTTPS. HTTPS alone does not make credentials in browser URLs safe because they may enter history, logs or Referer headers.
 - Added policy tests; not run.
+
+
+## Page-aware AI browser assistance — 2026-12-09
+- Added a user-consented page-aware AI action suggester in Browser Manager. It sends the task, HTTPS URL and capped visible page text only after an explicit dialog; page content is treated as untrusted. AI returns one validated CSS action suggestion, fills the selector/value fields, and never executes the action automatically. Existing click/fill/submit confirmation remains mandatory.
+- Uses configured OpenAI-compatible endpoint and existing secret storage. No request/test/build run; ensure user-visible page data handling and prompt-injection defenses are validated before release.
