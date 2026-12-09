@@ -461,11 +461,13 @@ private fun validateSafeBrowserUrl(url: String): String? {
 }
 
 private fun decodeJsString(raw: String?): String {
-    if (raw.isNullOrBlank() || raw == "null") return "Нет ответа от страницы"
+    // evaluateJavascript returns null when the page-side expression throws
+    // (for example, an invalid CSS selector). Never turn that into a success.
+    if (raw.isNullOrBlank() || raw == "null") return "ERROR:Страница не вернула результат (проверь CSS-селектор)"
     return try {
-        org.json.JSONTokener(raw).nextValue() as? String ?: raw
+        org.json.JSONTokener(raw).nextValue() as? String ?: "ERROR:Неожиданный ответ страницы"
     } catch (_: Exception) {
-        raw
+        "ERROR:Не удалось разобрать ответ страницы"
     }.take(500)
 }
 
