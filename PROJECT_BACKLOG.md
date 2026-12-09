@@ -248,3 +248,8 @@
 - [x] Apply URL policy and obvious credential checks in recursive validation, not only in the editor.
 - [x] Add unsafe-literal vs safe-placeholder regression cases.
 - [ ] Run test suite/build; regex and URI behavior remain unverified at runtime.
+
+
+## Recursive credential regex review
+- [x] Correct raw-string escaping for placeholder and sensitive-body regexes.
+- [ ] Confirm through JVM tests once CI is available.

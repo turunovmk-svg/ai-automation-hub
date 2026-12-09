@@ -422,3 +422,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Imported-workflow credential gate — 2026-12-09
 - Recursive validation now uses `UrlGuard` syntax policy for HTTP/Open URL steps and rejects obvious literal credentials in HTTP headers, sensitive query fields and request bodies. Exact secret/variable placeholders remain allowed. This closes the editor-bypass gap for imported and scheduled workflows when `ScriptRunner` validates before execution.
 - Added regression tests for unsafe and placeholder-based HTTP credentials. These tests are source-only and unrun.
+
+
+## Recursive credential regex review — 2026-12-09
+- Corrected raw-string regex escaping in the recursive validator's credential checks. The source now uses single regex escapes for braces and whitespace, matching the already-tested editor policy's intended syntax. Regression tests remain unrun.

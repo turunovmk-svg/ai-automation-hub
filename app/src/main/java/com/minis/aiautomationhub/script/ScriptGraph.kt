@@ -265,10 +265,10 @@ object ScriptGraphValidator {
     }
 
 
-    private val CREDENTIAL_PLACEHOLDER = Regex("""\\{\\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
-    private val BEARER_CREDENTIAL_PLACEHOLDER = Regex("""(?i)Bearer\\s+\\{\\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
+    private val CREDENTIAL_PLACEHOLDER = Regex("""\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
+    private val BEARER_CREDENTIAL_PLACEHOLDER = Regex("""(?i)Bearer\s+\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
     private val SENSITIVE_BODY_CREDENTIAL = Regex(
-        """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\\s*[:=]\\s*["']?(Bearer\\s+\\{\\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|\\{\\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|[^"'\\s,}&]+)"""
+        """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\s*[:=]\s*["']?(Bearer\s+\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}|[^"'\s,}&]+)"""
     )
 
     private fun isSensitiveCredentialField(name: String): Boolean {
