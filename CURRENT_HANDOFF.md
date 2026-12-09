@@ -549,3 +549,9 @@
 ## Android backup boundary — 2026-12-09
 - [x] Disable OS-managed app backup so local automation definitions, execution history and preference files are not silently copied outside the app's explicit encrypted vault flow.
 - [ ] Verify backup/restore behavior on supported Android versions; this does not replace device testing.
+
+
+## Continuation handoff — 2026-12-09 11:56 UTC
+- Current working branch: `work/recover-local-progress`; source checkpoint `7fa50c9736a2b2515d7c747ea96010956a4a3aa3`.
+- Recent implementation: Android accessibility action editor/picker/serialization/AI safety/validation, foreground wait and AccessibilityNodeInfo lifecycle; browser proxy DNS pinning regression cases; X/TikTok local disconnect controls; schedule network-classifier parity.
+- Keep doing integrated source work; do not launch CI/build/device tests until the user approves the readiness/build stage. Current code and tests are not verified by compilation.

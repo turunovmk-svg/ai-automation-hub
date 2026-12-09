@@ -622,3 +622,12 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Editor state: `RoutesScreen` now reloads the latest persisted script by ID when a stale parent object is passed back in, reports persisted edits to `AppNavigator`, and saves edited steps through the common versioned persistence path. This prevents parent/editor state drift after navigating between screens.
 - Added explicit response-shape regression tests for X and TikTok read-only token checks.
 - Current branch HEAD after these source changes: `e25c54bf709500976a0e099bae0af7d593e0c422`. Documentation update follows separately. No build or test execution has occurred.
+
+
+## Integrated continuation checkpoint — 2026-12-09 11:56 UTC
+- Active branch: `work/recover-local-progress`; source HEAD before this journal commit: `7fa50c9736a2b2515d7c747ea96010956a4a3aa3`.
+- Android accessibility actions are now exposed in the step editor and installed-app picker, serialized to/from JSON, included in graph and AI summaries, guarded against AI disabling confirmation/password/output privacy, and wait for the target app foreground. Accessibility node snapshots are recycled. Regression tests were added for JSON round-trip, validator, AI safety, wire names and offline scheduling; none run yet.
+- Browser socket pinning exists in `PinnedWebViewProxy`: WebView's CONNECT tunnel resolves once, rejects any mixed/private/reserved answer, and connects to the exact validated address object; no direct fallback when proxy installation fails. Added parser/mixed-DNS regression coverage; runtime WebView proxy support still unverified.
+- X PKCE/text publishing and TikTok OpenSDK/video publishing are present in source; added local token disconnect controls and removed stale UI copy claiming OAuth is absent. Provider app registrations, permissions and actual account publication are not verified.
+- Schedule UI now matches network dependency rules for browser/URL steps. No Android build, JVM suite, Worker tests/typecheck, deployment, or two-device round trip executed. GitLab commits continue to use `[skip ci]` to preserve quota. No phone testing, merge or release.
+- External blockers remain: actual Cloudflare D1 ID/secrets/migrations and deployed Worker; provider-side credentials/approval; real two-device sync verification; integrated build/test pass after the implementation audit.
