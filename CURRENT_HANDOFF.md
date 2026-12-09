@@ -438,3 +438,8 @@
 - Vault bundle format v2 includes AI endpoint, model, configured secret name, and the HTTPS backend URL alongside basic settings and encrypted secret values. The backend auth token remains device-specific and is not copied.
 - Restore applies the expanded settings to the appropriate preference stores; validation rejects unsafe URLs and malformed secret names. Version-1 bundles are validated then migrated with empty endpoint/model/backend URL and default `AI_API_KEY`.
 - Added codec tests for v1 migration and unsafe configuration. Tests not run; cross-device restore is not runtime verified.
+
+
+## AI endpoint configuration validation — 2026-12-09
+- AI configuration now validates URL syntax and HTTP(S) scheme, requires a host, rejects embedded credentials/query/fragment, bounds model length, and validates the secret-name identifier before persisting settings or sending a key. Values are trimmed before save. Plain HTTP remains explicitly warned for user-chosen local endpoints.
+- Added `AiEndpointPolicyTest`; not run due the CI quota limitation.

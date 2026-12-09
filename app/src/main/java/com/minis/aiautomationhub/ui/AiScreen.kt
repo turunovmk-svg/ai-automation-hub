@@ -172,18 +172,19 @@ fun AiScreen(
                             return@Button
                         }
                         val trimmedBase = baseUrl.trim()
-                        if (!trimmedBase.startsWith("http://") && !trimmedBase.startsWith("https://")) {
-                            error = "Endpoint должен начинаться с http:// или https://"
+                        val validationError = validateAiEndpointConfiguration(trimmedBase, model, secretName)
+                        if (validationError != null) {
+                            error = validationError
                             return@Button
                         }
-                        if (trimmedBase.startsWith("http://")) {
+                        if (trimmedBase.startsWith("http://", ignoreCase = true)) {
                             error = "Предупреждение: http:// передаёт API-ключ незашифрованным"
-                            // не блокируем — пользователь может сознательно использовать локальный endpoint
+                            // Deliberately permitted only for a user-configured local/LAN endpoint.
                         }
                         prefs.edit()
-                            .putString("base_url", baseUrl)
-                            .putString("model", model)
-                            .putString("secret_name", secretName)
+                            .putString("base_url", trimmedBase)
+                            .putString("model", model.trim())
+                            .putString("secret_name", secretName.trim())
                             .apply()
                         busy = true
                         error = null
@@ -322,4 +323,24 @@ internal fun stepLabel(step: ScriptStep): String = when (step) {
     is ScriptStep.LaunchApp -> "Запуск: ${step.packageName}"
     is ScriptStep.OpenUrl -> "URL: ${step.url.take(40)}"
     is ScriptStep.Log -> "Лог: ${step.message.take(30)}"
+}
+
+/** Validate user-configured OpenAI-compatible endpoint settings before persisting or sending a key. */
+internal fun validateAiEndpointConfiguration(baseUrl: String, model: String, secretName: String): String? {
+    if (baseUrl.isBlank() || baseUrl.length > 2048) return "Укажите endpoint длиной до 2048 символов"
+    val uri = try { java.net.URI(baseUrl) } catch (_: Exception) { null }
+        ?: return "Некорректный endpoint URL"
+    if (!uri.scheme.equals("http", true) && !uri.scheme.equals("https", true)) {
+        return "Endpoint должен использовать HTTP или HTTPS"
+    }
+    if (uri.host.isNullOrBlank() || uri.userInfo != null || uri.query != null || uri.fragment != null) {
+        return "Endpoint должен содержать хост без логина, пароля, query и fragment"
+    }
+    if (model.isBlank() || model.trim().length > 256 || model.any { it.code < 0x20 }) {
+        return "Укажите модель длиной до 256 символов без управляющих символов"
+    }
+    if (!Regex("""[A-Za-z_][A-Za-z0-9_]{0,127}""").matches(secretName.trim())) {
+        return "Имя секрета: латинские буквы, цифры и _ (до 128 символов)"
+    }
+    return null
 }

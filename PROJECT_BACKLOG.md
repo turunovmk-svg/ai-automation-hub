@@ -481,3 +481,10 @@
 - [x] Bump the plaintext bundle format to v2 and migrate validated v1 bundles with safe defaults.
 - [x] Validate endpoint schemes/hosts and reject embedded credentials, query strings and fragments before restoring settings.
 - [ ] Run codec/restore tests and a two-device round trip; not verified.
+
+
+## AI endpoint credential-safety validation — 2026-12-09
+- [x] Validate AI provider URL syntax, scheme, host and absence of URL user-info/query/fragment before saving provider configuration.
+- [x] Validate model and secret-name length/format; persist trimmed values only.
+- [x] Add JVM tests for valid configuration and unsafe URLs/secret names.
+- [ ] Run tests/build; not verified.

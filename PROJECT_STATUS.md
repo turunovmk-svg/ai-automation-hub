@@ -585,3 +585,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Cross-device configuration completeness — 2026-12-09
 - Expanded the encrypted vault allowlist to include AI provider endpoint/model/secret-name and backend HTTPS URL, while excluding device-specific login tokens. Introduced vault bundle format v2 with validated v1 migration. This is source-only; tests and a two-device round trip remain outstanding.
+
+
+## AI endpoint safety — 2026-12-09
+- Hardened the AI provider setup screen against credential-bearing or malformed endpoint URLs and invalid secret identifiers. Added JVM policy tests; source-only and unverified by build.
