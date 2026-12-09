@@ -270,14 +270,15 @@ fun AccountScreen(
                                         "Синхронизация завершена"
                                     } else {
                                         val remote = response.conflictScript
-                                    val local = remote?.let { repository.getScriptById(it.id) }
-                                    if (response.statusCode == 409 && remote != null && local != null) {
-                                        conflictRemoteScript = remote
-                                        conflictLocalScript = local
-                                        showConflictDialog = true
-                                        "Конфликт сценария «${local.name}»: выбери, какую версию оставить"
-                                    } else {
-                                        "Ошибка синхронизации: ${response.error ?: response.statusCode}"
+                                        val local = remote?.let { repository.getScriptById(it.id) }
+                                        if (response.statusCode == 409 && remote != null && local != null) {
+                                            conflictRemoteScript = remote
+                                            conflictLocalScript = local
+                                            showConflictDialog = true
+                                            "Конфликт сценария «${local.name}»: выбери, какую версию оставить"
+                                        } else {
+                                            "Ошибка синхронизации: ${response.error ?: response.statusCode}"
+                                        }
                                     }
                                 }
                             } catch (e: Exception) {
