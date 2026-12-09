@@ -340,3 +340,8 @@
 
 ## Vault failure-state refresh — 2026-12-09
 - The Secrets screen now refreshes the displayed secret list and active theme even after a failed restore/rollback attempt, so UI state reflects whatever local state remains after a storage failure.
+
+
+## Vault bundle size hardening — 2026-12-09
+- Added an aggregate secret-byte cap and rejected unsupported control characters before JSON serialization, limiting memory amplification from unexpectedly large local secrets. Switched the vault-only JSON codec to a dedicated Gson without HTML escaping; the payload remains bounded by the encoded-size limit.
+- Added regression tests for aggregate size and control-character rejection. Not run.

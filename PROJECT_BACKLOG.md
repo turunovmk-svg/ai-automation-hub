@@ -368,3 +368,9 @@
 - [ ] Browser WebView socket-level DNS protection or an explicitly reviewed safe architecture; do not mark Browser Manager security complete until then.
 - [ ] Implement full X/TikTok OAuth/publishing if required by release scope.
 - [ ] Final UI audit at phone widths, then build/test. No phone testing, merge or release until the user approves readiness.
+
+
+## Vault bundle size hardening
+- [x] Bound aggregate secret bytes before serialization and reject unsupported control characters.
+- [x] Add regression tests for oversize/control input.
+- [ ] Run codec tests and full build.
