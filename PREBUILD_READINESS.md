@@ -1,0 +1,42 @@
+# Pre-build readiness — authoritative snapshot
+
+Updated: 2026-12-09
+Repository: https://gitlab.com/turunovmk-svg/ai-automation-hub
+Working branch: `work/recover-local-progress`
+Snapshot commit: `53820efde7957189929a87c8a843a70de9990422`
+
+## Policy
+- Do not merge, release, deploy, or test on the user's phone without explicit approval.
+- Do not claim build readiness until current-head Android compilation, JVM tests, and Worker tests have successful evidence.
+- CI is deliberately gated by `RUN_VERIFICATION=true` or a tag. Recent branch pipelines are `skipped`; they are not passing verification.
+
+## Implemented in source in the current branch
+- Workflow execution engine, guarded side effects, checkpoint/resume and explicit confirmation handling.
+- Local encrypted secret storage and a client-encrypted cross-device vault protocol; vault plaintext byte buffers are now wiped on encryption/decryption paths where mutable buffers exist.
+- Android and Worker validation of sync-batch workflow identities, deletion tombstones, versions, and conflicts.
+- OAuth/token freshness checks and social-provider source paths for X and TikTok; provider registration, permissions, secrets, and live end-to-end behavior are not verified.
+- HTTPS-only Browser Manager with a local CONNECT proxy that validates destination DNS answers and connects to a validated address object without a second destination lookup. Actual WebView proxy routing and runtime behavior are not verified.
+- Settings history deletion now requires explicit confirmation and reports whether the repository confirms persistence.
+- Fixed a definite Kotlin source error in the history back callback: it calls the state-change callback instead of assigning to an immutable function parameter.
+- Added regression tests for duplicate sync identities and multibyte vault plaintext bounds.
+
+## Required before declaring “only build remains”
+1. **Current-head verification:** run `gradle testDebugUnitTest assembleDebug` and Worker `npm test` on the exact snapshot; fix every compiler/test failure and repeat until green.
+2. **Backend deployment:** provision D1, apply all migrations, configure strong `AUTH_SECRET` and provider secrets, deploy the Worker, and configure its HTTPS URL. No real deployment was performed.
+3. **External provider setup:** confirm X/TikTok developer app settings, redirect URIs, review/permissions, OAuth, and publishing behavior with real provider accounts.
+4. **Cross-device behavior:** validate encrypted vault upload/restore and workflow sync/conflict/tombstone behavior across two independent devices or a reliable integration environment.
+5. **Browser safety:** verify WebView actually uses the installed proxy and that CONNECT pinning is observed per navigation. If runtime proxy behavior cannot be demonstrated, retain fail-closed behavior and do not claim this requirement is complete.
+6. **Local model requirement:** native on-device GGUF/llama.cpp inference is not implemented; the current AI path uses a configured HTTP provider. If local inference is mandatory for product acceptance, it must be implemented and verified before build-only status.
+7. **Release configuration:** inspect signing and release artifact settings. The current release task produces an unsigned APK unless signing is explicitly configured.
+
+## Latest source changes (not verified by a build)
+- `74af86e3`: reject ambiguous sync identities in Android client and add tests.
+- `9c736d0b`: clarify browser proxy source implementation versus runtime proof.
+- `a48679eb`: reject duplicate workflow identities in Worker sync before database writes and add tests.
+- `0c6efb6f`: fix immutable history navigation parameter assignment.
+- `8baae952` / `6175c561`: zeroize temporary vault plaintext byte buffers, including failure paths.
+- `e02df3a1`: confirm history deletion and report persistence result.
+- `dab2addb` / `53820efd`: add/fix the multibyte vault size regression test.
+
+## Status
+**Not build-ready yet.** No current-head compile/test result, deployed backend, real provider round-trip, two-device verification, or on-device browser proof is available. This file is the authoritative current checklist; older historical notes in the handoff may describe earlier states.
