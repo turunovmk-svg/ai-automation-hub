@@ -172,6 +172,22 @@ class ScriptConfirmationAndSecretsTest {
     }
 
     @Test
+    fun `X publishing rejects secret-derived variables before confirmation`() = runTest {
+        AppSecrets.put("API_KEY", "secret123")
+        val script = ScriptDefinition(
+            id = "x-secret-post",
+            name = "Secret must not be published",
+            steps = listOf(
+                ScriptStep.SetVariable("api", ScriptValue.Str("{{secret:API_KEY}}"), id = "set-secret"),
+                ScriptStep.XPublishText("Value: {{api}}", id = "x-post")
+            )
+        )
+        val result = ScriptEngine(FakeHost(), confirmationHandler = { true }).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error.orEmpty().contains("secret-derived"))
+    }
+
+    @Test
     fun `engine resolves secrets through host not directly`() = runTest {
         AppSecrets.put("API_KEY", "secret123")
         val host = FakeHost()
