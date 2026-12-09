@@ -26,31 +26,31 @@ object VaultCrypto {
         require(version > 0) { "Vault version must be positive." }
         require(plaintext.length <= MAX_PLAINTEXT_BYTES) { "Vault plaintext is too large." }
         val plaintextBytes = plaintext.toByteArray(Charsets.UTF_8)
-        require(plaintextBytes.size <= MAX_PLAINTEXT_BYTES) { "Vault plaintext is too large." }
-        val salt = ByteArray(SALT_BYTES).also(SecureRandom()::nextBytes)
-        val iv = ByteArray(IV_BYTES).also(SecureRandom()::nextBytes)
-        val keyBytes = try {
-            deriveKey(passphrase, salt)
-        } catch (error: Throwable) {
-            // The UTF-8 buffer contains secrets even when key derivation fails.
+        if (plaintextBytes.size > MAX_PLAINTEXT_BYTES) {
             plaintextBytes.fill(0)
-            throw error
+            throw IllegalArgumentException("Vault plaintext is too large.")
         }
-        return try {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
-            cipher.updateAAD(associatedData(version))
-            val ciphertext = cipher.doFinal(plaintextBytes)
-            EncryptedVaultPayload(
-                version = version,
-                salt = Base64.getEncoder().encodeToString(salt),
-                iv = Base64.getEncoder().encodeToString(iv),
-                ciphertext = Base64.getEncoder().encodeToString(ciphertext),
-                aadVersion = 1
-            )
+        try {
+            val salt = ByteArray(SALT_BYTES).also(SecureRandom()::nextBytes)
+            val iv = ByteArray(IV_BYTES).also(SecureRandom()::nextBytes)
+            val keyBytes = deriveKey(passphrase, salt)
+            try {
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
+                cipher.updateAAD(associatedData(version))
+                val ciphertext = cipher.doFinal(plaintextBytes)
+                EncryptedVaultPayload(
+                    version = version,
+                    salt = Base64.getEncoder().encodeToString(salt),
+                    iv = Base64.getEncoder().encodeToString(iv),
+                    ciphertext = Base64.getEncoder().encodeToString(ciphertext),
+                    aadVersion = 1
+                )
+            } finally {
+                keyBytes.fill(0)
+            }
         } finally {
-            keyBytes.fill(0)
-            // Minimize the lifetime of the serialized secrets in mutable memory.
+            // The serialized bundle contains credentials; wipe the temporary UTF-8 buffer on every exit path.
             plaintextBytes.fill(0)
         }
     }

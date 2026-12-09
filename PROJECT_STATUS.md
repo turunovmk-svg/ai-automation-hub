@@ -748,3 +748,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Vault memory hardening — 2026-12-09
 - VaultCrypto zeroizes temporary plaintext byte arrays after encryption/decryption and on key-derivation failure. This is best-effort memory hygiene, not a claim that immutable JVM Strings can be erased.
 - Current-head compile and VaultCryptoTest remain unverified.
+
+
+## Vault cleanup edge case
+- Encryption now wipes the serialized plaintext buffer on all exits, including the UTF-8 size-limit failure path and failures during key/cipher setup. Verification remains pending.

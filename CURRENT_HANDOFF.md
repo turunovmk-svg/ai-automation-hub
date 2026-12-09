@@ -846,3 +846,7 @@
 ## Vault plaintext buffer zeroization — 2026-12-09
 - VaultCrypto now wipes the temporary UTF-8 plaintext buffer after AES-GCM encryption and wipes decrypted plaintext bytes immediately after converting them to the String needed for decoding. It also wipes the encryption buffer if key derivation fails.
 - This reduces plaintext lifetime in mutable byte arrays; it cannot erase immutable JVM Strings or guarantee physical-memory erasure. Existing crypto round-trip/tamper tests cover behavior, but tests have not been run on this branch.
+
+
+## Vault buffer cleanup edge case — 2026-12-09
+- Extended VaultCrypto encryption cleanup so the temporary plaintext byte array is wiped even if the UTF-8 byte-size bound fails or cipher/key setup throws. Existing round-trip and oversized-input tests should cover behavior, but have not been run on the current branch.
