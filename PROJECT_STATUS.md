@@ -17,8 +17,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Current repository state (verified 2026-12-09)
 - GitLab project: https://gitlab.com/turunovmk-svg/ai-automation-hub (project ID 89953405; private).
 - Active branch: work/recover-local-progress.
-- Latest source checkpoint before this documentation refresh: 9a764329cf9c7a88fab1388cbf5ef6213f274ae9; this documentation commit will advance the branch.
-- Latest pipeline on the active branch: 3174213347, status skipped by [skip ci]. No build/tests have run for the current source changes.
+- Latest source checkpoint before this documentation refresh: 836701c4d770e6311c0ea178bcce963c45297bf1; this documentation commit will advance the branch.
+- Latest pipeline on the active branch: 3174239505, status skipped by [skip ci]. No build/tests have run for the current source changes.
 - Last known green baseline is pipeline #360 / ID 3173659473 at the older SHA 9772cfc3b36780c5211b56e313cdc0638eabee5f (unit tests and debug APK passed there). That result does not verify the current source.
 - CI quota has been exhausted on recent attempts. Keep intermediate commits skipped and do not trigger another pipeline until the implementation pass is complete and a viable quota/runner is available.
 - No phone testing, merge, deployment, or release has been performed.
@@ -564,3 +564,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Sensitive query/header name consistency — 2026-12-09
 - Aligned the editor, cloud-sync guard and recursive validator on a broader set of sensitive HTTP field names, including refresh tokens, API-key variants, proxy authorization, access keys and session/cookie fields.
 - Added regression assertions for refresh-token query values and access-key headers. Not run.
+
+
+## Final source checkpoint for this work pass — 2026-12-09
+- Source checkpoint before this documentation commit: 836701c4d770e6311c0ea178bcce963c45297bf1.
+- Latest pipeline at that checkpoint: 3174239505, skipped by [skip ci]. Current code remains unbuilt and untested.
+- Implementation work continued across workflow editing/validation, HTTP credential handling, browser action confirmation, encrypted vault API/client UI, and backend connection-state handling. No deployment, phone test, merge or release.

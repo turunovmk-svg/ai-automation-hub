@@ -4,8 +4,8 @@
 
 - Repo: turunovmk-svg/ai-automation-hub (GitLab project ID 89953405).
 - Branch: work/recover-local-progress.
-- Latest source checkpoint before this handoff refresh: 9a764329cf9c7a88fab1388cbf5ef6213f274ae9.
-- Latest pipeline: 3174213347, skipped by [skip ci]; no build/tests have run for the current source.
+- Latest source checkpoint before this handoff refresh: 836701c4d770e6311c0ea178bcce963c45297bf1.
+- Latest pipeline: 3174239505, skipped by [skip ci]; no build/tests have run for the current source.
 - Older green baseline: pipeline #360 at SHA 9772cfc3b36780c5211b56e313cdc0638eabee5f; not proof for current code.
 - Implemented in source during the current pass: nested workflow editor/persistence, recursive validation and HTTP credential guards, runner validation/status handling, ciphertext-only Worker vault API + D1 migration, Android PBKDF2/AES-GCM vault codec and manual encrypted settings/secrets backup/restore UI, browser mutation confirmation.
 - Still blocking readiness: no current compile/test proof; Worker/D1/AUTH_SECRET deployment not verified; Browser WebView cannot pin its socket destination; X/TikTok OAuth/publishing incomplete; encrypted vault is not runtime-verified on two devices.
@@ -398,3 +398,8 @@
 ## Settings sync action result — 2026-12-09
 - The Settings sync row now awaits the backend result instead of launching a fire-and-forget coroutine. It disables duplicate requests while running and surfaces generic success, conflict guidance to Account, expired-session, or network/configuration feedback without echoing raw backend details.
 - Source-only; no Compose compile or runtime sync test has run.
+
+
+## Final source checkpoint for this work pass — 2026-12-09
+- Source checkpoint before this documentation commit: 836701c4d770e6311c0ea178bcce963c45297bf1.
+- Latest pipeline at that checkpoint: 3174239505, skipped. No current build/test proof; deployment and device tests remain deferred.

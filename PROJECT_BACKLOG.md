@@ -437,3 +437,7 @@
 - [x] Make the Settings one-shot sync action await the actual backend response and show success, version-conflict, expired-session, or generic failure feedback.
 - [x] Prevent duplicate taps while the sync request is running.
 - [ ] Verify Compose callback types and run a sync conflict smoke test.
+
+
+## Final readiness reminder
+- The source implementation pass is broader, but this is not a ready release until a current build/test pass, Cloudflare deployment/migrations, two-device vault verification, WebView socket-level DNS mitigation/review, and any required X/TikTok OAuth work are complete.
