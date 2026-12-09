@@ -18,7 +18,12 @@ class VaultBundleCodecTest {
             "ai_base_url" to "https://api.example.com/v1",
             "ai_model" to "example-model",
             "ai_secret_name" to "AI_API_KEY",
-            "backend_base_url" to "https://hub.example.com"
+            "backend_base_url" to "https://hub.example.com",
+            "experience_mode" to "professional",
+            "x_oauth_client_id" to "clientID_123456",
+            "x_token_expires_at" to "1799999999000",
+            "tiktok_token_expires_at" to "1799999999000",
+            "tiktok_refresh_expires_at" to "1800000000000"
         )
     )
 
@@ -37,6 +42,27 @@ class VaultBundleCodecTest {
         assertEquals("AI_API_KEY", migrated.settings["ai_secret_name"])
         assertEquals("", migrated.settings["backend_base_url"])
         assertTrue(VaultBundleCodec.isValid(migrated))
+    }
+
+    @Test
+    fun `legacy version two bundles migrate with safe defaults for new settings`() {
+        val legacy = """{"formatVersion":2,"secrets":{"BOT_TOKEN":"secret-value"},"settings":{"theme_mode":"dark","notifications_enabled":"true","language":"ru","step_timeout_sec":"30","background_enabled":"false","ai_base_url":"https://api.example.com/v1","ai_model":"example-model","ai_secret_name":"AI_API_KEY","backend_base_url":"https://hub.example.com"}}"""
+        val migrated = VaultBundleCodec.decode(legacy)
+        assertEquals(VaultBundleCodec.FORMAT_VERSION, migrated.formatVersion)
+        assertEquals("simple", migrated.settings["experience_mode"])
+        assertEquals("", migrated.settings["x_oauth_client_id"])
+        assertEquals("", migrated.settings["x_token_expires_at"])
+        assertTrue(VaultBundleCodec.isValid(migrated))
+    }
+
+    @Test
+    fun `vault rejects invalid experience mode and OAuth metadata`() {
+        assertFalse(VaultBundleCodec.isValid(validBundle().copy(
+            settings = validBundle().settings + ("experience_mode" to "expert")
+        )))
+        assertFalse(VaultBundleCodec.isValid(validBundle().copy(
+            settings = validBundle().settings + ("x_token_expires_at" to "not-a-timestamp")
+        )))
     }
 
     @Test

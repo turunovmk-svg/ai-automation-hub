@@ -808,3 +808,8 @@
 ## TikTok callback setup guidance — 2026-12-09
 - Integrations UI now derives and displays the HTTPS callback URI from the configured backend URL, so the user can register the exact same value in TikTok Developer Portal and set it as the Worker secret.
 - Source-only; verify the backend base URL is the Worker root URL and matches the deployed callback host.
+
+
+## Cross-device vault metadata and compatibility — 2026-12-09
+- Bumped encrypted vault bundle format to v3 with migration paths from v1 and v2. Added Simple/Professional mode, X Client ID, and X/TikTok token-expiry metadata to the encrypted allowlist so device restore preserves UI mode and token-refresh behavior.
+- Restore validates mode/timestamp fields and writes metadata through encrypted preferences. Added v2 migration and invalid-metadata tests. Tests are unrun; compatibility with real old vault backups must be confirmed in final verification.

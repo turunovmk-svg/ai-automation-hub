@@ -67,10 +67,15 @@ private fun readVaultSettings(context: Context): Map<String, String> {
         "language" to (prefs.getString("language", "ru") ?: "ru"),
         "step_timeout_sec" to prefs.getInt("step_timeout_sec", 15).toString(),
         "background_enabled" to prefs.getBoolean("background_enabled", false).toString(),
+        "experience_mode" to (prefs.getString("experience_mode", "simple") ?: "simple"),
         "ai_base_url" to (aiPrefs.getString("base_url", "") ?: ""),
         "ai_model" to (aiPrefs.getString("model", "") ?: ""),
         "ai_secret_name" to (aiPrefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY"),
-        "backend_base_url" to (secure.getString("backend_base_url", "") ?: "")
+        "backend_base_url" to (secure.getString("backend_base_url", "") ?: ""),
+        "x_oauth_client_id" to (secure.getString("x_oauth_client_id", "") ?: ""),
+        "x_token_expires_at" to (secure.getString("x_token_expires_at", "") ?: ""),
+        "tiktok_token_expires_at" to (secure.getString("tiktok_token_expires_at", "") ?: ""),
+        "tiktok_refresh_expires_at" to (secure.getString("tiktok_refresh_expires_at", "") ?: "")
     )
 }
 
@@ -84,6 +89,7 @@ private fun applyVaultSettings(context: Context, settings: Map<String, String>) 
         .putString("language", settings.getValue("language"))
         .putInt("step_timeout_sec", settings.getValue("step_timeout_sec").toInt())
         .putBoolean("background_enabled", settings.getValue("background_enabled").toBoolean())
+        .putString("experience_mode", settings.getValue("experience_mode"))
         .commit()
     if (!saved) throw IllegalStateException("Settings could not be committed")
     val aiSaved = aiPrefs.edit()
@@ -96,6 +102,17 @@ private fun applyVaultSettings(context: Context, settings: Map<String, String>) 
     val backendSaved = if (backendUrl.isBlank()) secure.removeSync("backend_base_url")
         else secure.putStringSync("backend_base_url", backendUrl)
     if (!backendSaved) throw IllegalStateException("Backend URL could not be committed")
+
+    val secureMetadata = mapOf(
+        "x_oauth_client_id" to settings.getValue("x_oauth_client_id"),
+        "x_token_expires_at" to settings.getValue("x_token_expires_at"),
+        "tiktok_token_expires_at" to settings.getValue("tiktok_token_expires_at"),
+        "tiktok_refresh_expires_at" to settings.getValue("tiktok_refresh_expires_at")
+    )
+    secureMetadata.forEach { (key, value) ->
+        val saved = if (value.isBlank()) secure.removeSync(key) else secure.putStringSync(key, value)
+        if (!saved) throw IllegalStateException("OAuth metadata could not be committed")
+    }
 }
 
 private fun buildVaultBundle(context: Context): VaultBundle? {
