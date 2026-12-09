@@ -193,13 +193,10 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    // This API is consumed by the native Android client; it does not need browser CORS.
+    // Do not advertise wildcard cross-origin access to authenticated account data.
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: {
-        "access-control-allow-origin": "*",
-        "access-control-allow-methods": "GET,POST,OPTIONS",
-        "access-control-allow-headers": "Authorization,Content-Type",
-        "access-control-max-age": "86400",
-      }});
+      return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
     }
     let response: Response;
     try {
@@ -245,9 +242,6 @@ export default {
     } catch {
       response = json({ success: false, error: "Internal server error" }, 500);
     }
-    const headers = new Headers(response.headers);
-    headers.set("access-control-allow-origin", "*");
-    headers.set("vary", "Origin");
-    return new Response(response.body, { status: response.status, headers });
+    return response;
   },
 };

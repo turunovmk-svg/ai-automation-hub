@@ -114,3 +114,5 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Account UI now supports switching between login and registration, validates the Worker username/password policy, masks the password field, and clears the password after success. This connects the app to the new Cloudflare registration endpoint; compile and end-to-end backend behavior remain unverified.
 
 - Account session summary now reflects whether an HTTPS backend endpoint is actually configured instead of always reporting “not configured”.
+
+- Fixed a concrete Android/backend contract mismatch: `BackendClient.saveScript()` now sends the `{script: ...}` envelope required by the Worker endpoint. Removed wildcard `Access-Control-Allow-Origin: *`; this native app API does not need browser CORS. These source changes are not yet compiled or exercised against a deployed Worker.

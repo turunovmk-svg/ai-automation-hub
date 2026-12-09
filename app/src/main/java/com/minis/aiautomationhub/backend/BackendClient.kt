@@ -234,7 +234,8 @@ class BackendClient private constructor(private val context: Context) {
 
     /** Сохранить сценарий на сервере. */
     fun saveScript(script: Map<String, Any>): BackendResponse {
-        val payload = gson.toJson(script)
+        // Worker API accepts an envelope to keep single-save and bulk-sync payloads distinct.
+        val payload = gson.toJson(mapOf("script" to script))
         return request("POST", "/api/v1/scripts", body = payload)
     }
 
