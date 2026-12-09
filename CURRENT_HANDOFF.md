@@ -491,3 +491,8 @@
 - [x] Correct the welcome screen so its demo description matches the actual local variable/condition/notification workflow instead of claiming HTTP/Telegram calls.
 - [x] Make “run demo” actually execute the local demo after ensuring it exists; make “open scenario” navigate to the actual scenario history/detail screen.
 - [ ] Verify first-run flow and execution in Android build/runtime tests.
+
+
+## Vault restore success reporting — 2026-12-09
+- [x] Keep a successful vault restore marked as successful if follow-up UI/scheduler reconciliation fails; surface a separate warning instead of reporting decryption/restore failure after data was already committed.
+- [ ] Failure-injection test and runtime verification remain pending.

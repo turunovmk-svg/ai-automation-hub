@@ -227,8 +227,12 @@ fun SecretsScreen(
                 throw restoreError
             }
             namesVersion++
-            onSettingsRestored()
-            vaultMessage = "Зашифрованная копия восстановлена на этом устройстве."
+            val reconciliationFailed = runCatching { onSettingsRestored() }.isFailure
+            vaultMessage = if (reconciliationFailed) {
+                "Копия восстановлена, но не все настройки интерфейса или расписания удалось применить. Перезапустите приложение и проверьте фоновые расписания."
+            } else {
+                "Зашифрованная копия восстановлена на этом устройстве."
+            }
         } catch (_: Exception) {
             namesVersion++
             // Do not reconcile theme or scheduled jobs when restore failed or was rolled back.
