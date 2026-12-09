@@ -254,7 +254,7 @@ export function containsInlineWorkflowCredential(value: unknown, depth = 0): boo
         ...headersForTransport.map(([, value]) => typeof value === "string" ? value : ""),
         ...queryForTransport.map(([, value]) => typeof value === "string" ? value : ""),
       ];
-      const containsSecretReference = templates.some((item) => /\\{\\{\\s*secret:[A-Za-z0-9_.-]+}}/i.test(item));
+      const containsSecretReference = templates.some((item) => /\{\{\s*secret:[A-Za-z0-9_.-]+}}/i.test(item));
       if (credentialHeader || credentialQuery || hasLiteralSensitiveUrlQuery(rawUrl) ||
           (typeof record.body === "string" && hasLiteralSensitiveBodyCredential(record.body)) ||
           containsSecretReference) return true;
