@@ -31,6 +31,7 @@ fun ScenarioDetailScreen(
     onExportLog: () -> Unit = {},
     onRunNow: (ScriptDefinition) -> Unit = {},
     onOpenEditor: (ScriptDefinition) -> Unit = {},
+    onBackToHistory: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -50,6 +51,14 @@ fun ScenarioDetailScreen(
                 subtitle = if (script == null) "ЗАПИСЬ НЕДОСТУПНА" else
                     "${script.steps.size} ШАГОВ · ВЕРСИЯ ${script.version}"
             )
+            Button(
+                onClick = onBackToHistory,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated),
+                shape = RoundedCornerShape(2.dp)
+            ) {
+                Text("← В ЖУРНАЛ", style = typography.monoSmall, color = colors.onSurface)
+            }
 
             if (script == null) {
                 commonEmptyState(

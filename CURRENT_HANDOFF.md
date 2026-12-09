@@ -509,3 +509,8 @@
 - [x] Centralize idempotent demo creation and ensure “open scenario” works on a fresh install before the demo has been created.
 - [x] Persist first-run completion synchronously and update Compose state for run, open and skip actions.
 - [ ] Verify first-run flow and demo execution in a build/runtime test.
+
+
+## Scenario detail navigation escape — 2026-12-09
+- [x] Add an explicit return-to-journal action so opening a scenario detail does not trap the user on a screen whose decorative dock has no navigation callbacks.
+- [ ] Verify navigation and screen state restoration in the final UI test.
