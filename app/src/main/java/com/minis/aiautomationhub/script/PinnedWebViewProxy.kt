@@ -64,6 +64,16 @@ class PinnedWebViewProxy : Closeable {
     var localPort: Int = -1
         private set
 
+    /** Successful HTTPS CONNECT tunnels observed at the actual socket boundary. */
+    @Volatile
+    var establishedTunnelCount: Long = 0L
+        private set
+
+    private val observedTunnelHosts = ConcurrentHashMap.newKeySet<String>()
+
+    fun hasObservedTunnelFor(host: String?): Boolean =
+        !host.isNullOrBlank() && observedTunnelHosts.contains(host.trim().lowercase().trimEnd('.'))
+
     suspend fun install() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
             throw IllegalStateException("WebView proxy override is not supported")
@@ -180,6 +190,8 @@ class PinnedWebViewProxy : Closeable {
                 }
                 remote.use {
                     socket.soTimeout = 0
+                    observedTunnelHosts.add(destinationHost.trimEnd('.'))
+                    establishedTunnelCount += 1L
                     val output = BufferedOutputStream(socket.getOutputStream())
                     output.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: AI-Automation-Hub\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
                     output.flush()

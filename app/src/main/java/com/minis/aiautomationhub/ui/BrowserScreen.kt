@@ -96,6 +96,7 @@ fun BrowserScreen() {
     var fillValue by remember { mutableStateOf("") }
     var actionResult by remember { mutableStateOf<String?>(null) }
     var proxyReady by remember { mutableStateOf(false) }
+    var proxyVerified by remember { mutableStateOf(false) }
     var proxyStatus by remember { mutableStateOf("Подготовка защищённого соединения…") }
     val pinnedProxy = remember { PinnedWebViewProxy() }
 
@@ -168,10 +169,13 @@ fun BrowserScreen() {
                     // Never offer an override for certificate errors: this browser may
                     // hold authenticated sessions and run user-approved mutations.
                     handler.cancel()
+                    proxyVerified = false
                     error = "TLS-соединение отклонено: сертификат сайта недействителен или не доверен. Продолжение заблокировано."
                 }
 
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    // Revalidate the actual network route for each new document before allowing actions.
+                    proxyVerified = false
                     // Publish the target origin before page scripts can trigger workflow actions.
                     currentUrl = url
                     pageGeneration++
@@ -189,6 +193,20 @@ fun BrowserScreen() {
                     currentUrl = url
                     address = url
                     pageTitle = view.title?.takeIf { it.isNotBlank() } ?: url
+                    val pageHost = runCatching { URI(url).host }.getOrNull()
+                    if (url.startsWith("https://", ignoreCase = true) &&
+                        pinnedProxy.hasObservedTunnelFor(pageHost) && error == null
+                    ) {
+                        proxyVerified = true
+                        proxyStatus = "CONNECT сокета подтверждён для текущего хоста · IP закреплён"
+                    } else if (url.startsWith("https://", ignoreCase = true) &&
+                        !pinnedProxy.hasObservedTunnelFor(pageHost)
+                    ) {
+                        proxyVerified = false
+                        proxyReady = false
+                        proxyStatus = "Реальный CONNECT текущего сайта через закрепляющий прокси не подтверждён. Навигация заблокирована."
+                        error = "Нельзя подтвердить, что WebView использовал закреплённый IP для этого хоста. Перезапустите Browser Manager."
+                    }
                     // Keep errors raised during this navigation visible, especially TLS
                     // certificate failures. A finished error page is not a successful load.
                 }
@@ -199,11 +217,13 @@ fun BrowserScreen() {
         try {
             pinnedProxy.install()
             proxyReady = true
-            proxyStatus = "Защищённый сетевой шлюз активен · HTTPS DNS закрепляется при CONNECT"
+            proxyVerified = false
+            proxyStatus = "Прокси установлен · ожидается подтверждение CONNECT для открытого сайта"
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             proxyReady = false
+            proxyVerified = false
             proxyStatus = "Защищённый браузер недоступен: прокси/закрепление IP не поддерживается. Навигация заблокирована."
         }
     }
@@ -313,7 +333,7 @@ fun BrowserScreen() {
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
             )
-            Text(proxyStatus, style = typography.monoSmall, color = if (proxyReady) colors.plot else colors.warning, modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp))
+            Text(proxyStatus, style = typography.monoSmall, color = if (proxyVerified) colors.plot else colors.warning, modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp))
             Button(
                 onClick = {
                     availableScripts = repository.getScripts()
@@ -401,8 +421,8 @@ fun BrowserScreen() {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(onClick = { if (browser.canGoBack()) browser.goBack() }, enabled = proxyReady && browser.canGoBack()) { Text("Назад") }
-                Button(onClick = { browser.reload() }, enabled = proxyReady && currentUrl.isNotBlank()) { Text("Обновить") }
+                Button(onClick = { if (browser.canGoBack()) browser.goBack() }, enabled = proxyVerified && browser.canGoBack()) { Text("Назад") }
+                Button(onClick = { browser.reload() }, enabled = proxyVerified && currentUrl.isNotBlank()) { Text("Обновить") }
                 Button(onClick = {
                     browser.evaluateJavascript(
                         "(function(){return document.body ? document.body.innerText.slice(0,12000) : '';})()"
@@ -428,7 +448,7 @@ fun BrowserScreen() {
             )
             Button(
                 onClick = { showAiPageConsent = true },
-                enabled = proxyReady && currentUrl.startsWith("https://", ignoreCase = true) &&
+                enabled = proxyVerified && currentUrl.startsWith("https://", ignoreCase = true) &&
                     pageText.isNotBlank() && browserAiTask.isNotBlank() && !aiSuggestionBusy,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
@@ -459,7 +479,7 @@ fun BrowserScreen() {
             ) {
                 Button(
                     onClick = { pendingAction = "fill" },
-                    enabled = proxyReady && currentUrl.isNotBlank() && selector.isNotBlank(),
+                    enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse)
                 ) { Text("Заполнить…") }
                 Button(
