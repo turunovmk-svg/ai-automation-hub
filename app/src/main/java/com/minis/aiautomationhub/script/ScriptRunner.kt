@@ -22,7 +22,7 @@ class ScriptRunner(private val context: Context) {
     private val gson = ModelGson.gson
 
     /** Проверить, выполняется ли сценарий прямо сейчас. */
-    fun isRunning(scriptId: String): Boolean = running[scriptId]?.get() == true
+    fun isRunning(scriptId: String): Boolean = running.containsKey(scriptId)
 
     /** Отменить выполнение сценария. */
     fun cancel(scriptId: String) {
