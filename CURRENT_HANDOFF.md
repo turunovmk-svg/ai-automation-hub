@@ -645,3 +645,11 @@
 - Observed HEAD before this note: `458504214c7049bfc81e98fa38f7df9131eaa25f`.
 - Added main-frame WebView network-error and HTTP-error handlers. Failed navigation, TLS errors, or HTTP status >= 400 invalidate the active-page verification so browser actions and workflow steps cannot operate on a WebView error/interstitial page just because a CONNECT tunnel existed.
 - The current Browser Manager policy is intentionally strict: initial fixed-host proxy self-test; HTTPS-only browsing; socket-level destination IP pinning; current-host CONNECT verification; origin-bound confirmation for mutations; wait for verified navigation after click/submit; and fail closed on unverified/error pages. These remain source-only until runtime validation.
+
+
+## Final source review checkpoint — 2026-12-09 12:30 UTC
+- Observed HEAD before this note: `91d960fc7606993bb66a223a8db8c41779228e45`.
+- X refresh requests now receive the same cancellation callback as X post requests, so cancellation can stop the HTTP call instead of waiting through a separate token-refresh request first.
+- The most recent integrated pass also adds Browser Manager first-use proxy self-test, per-host socket tunnel tracking, navigation waits between click/submit steps, main-frame HTTP/network error guards, and explicit X/TikTok publishing cancellation controls.
+- No current-head compile or test evidence exists. The current branch is intentionally using `[skip ci]` while the implementation pass is being batched. The known prior GitLab/GitHub CI quota issues still apply; do not treat skipped pipelines as tests.
+- Not ready for final build approval: the true local GGUF/llama.cpp runtime is not integrated; toolchain compatibility requires a planned Kotlin/AGP/Compose migration. Cloudflare deployment secrets/D1 migrations and actual OAuth/publishing still require external setup; cross-device vault needs end-to-end testing; current Android and Worker source needs a consolidated build/test pass.
