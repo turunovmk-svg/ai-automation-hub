@@ -393,3 +393,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Nested step catalog — 2026-12-09
 - Expanded the nested-step picker to expose variable, browser action, condition, loop, foreach, user confirmation, app launch and open-URL types in addition to delay, notification, HTTP and log. Newly added nested steps open the same editor immediately.
 - Source-only; nested dialog recursion and phone-sized layout still need the deferred final compile/emulator pass.
+
+
+## Import consistency review — 2026-12-09
+- Added the explicit BrowserOperation import used by the expanded nested-step picker. Static review is continuing; compilation remains unverified.

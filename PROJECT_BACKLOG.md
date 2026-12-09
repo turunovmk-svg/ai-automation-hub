@@ -214,3 +214,8 @@
 - [x] Expose all major step families in nested branches/bodies.
 - [ ] Verify deeply nested editor interaction, state retention, and phone layout during final test pass.
 - Source-only; unverified.
+
+
+## Import consistency review
+- [x] Add BrowserOperation import required by nested step catalog.
+- [ ] Final compile/test still required.

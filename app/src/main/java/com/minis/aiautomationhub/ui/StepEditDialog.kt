@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.script.ScriptStep
+import com.minis.aiautomationhub.script.BrowserOperation
 import com.minis.aiautomationhub.script.ScriptValue
 
 /**
