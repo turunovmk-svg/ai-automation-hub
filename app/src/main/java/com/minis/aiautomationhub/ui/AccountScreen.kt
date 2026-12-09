@@ -40,6 +40,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.minis.aiautomationhub.script.ScriptDefinition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -68,6 +70,7 @@ fun AccountScreen(
     var loginUsername by remember { mutableStateOf("") }
     var loginPassword by remember { mutableStateOf("") }
     var isLoggingIn by remember { mutableStateOf(false) }
+    var isRegisterMode by remember { mutableStateOf(false) }
     var loginMessage by remember { mutableStateOf<String?>(null) }
 
     // Состояние синхронизации
@@ -106,7 +109,7 @@ fun AccountScreen(
                     .padding(start = HubSpacing.screenPadding, top = 20.dp, end = HubSpacing.screenPadding)
             ) {
                 Text(
-                    text = "Вход в аккаунт",
+                    text = if (isRegisterMode) "Создать аккаунт" else "Вход в аккаунт",
                     style = typography.titleLarge,
                     color = colors.onSurface,
                     modifier = Modifier.padding(bottom = 12.dp)
@@ -126,6 +129,7 @@ fun AccountScreen(
                     value = loginPassword,
                     onValueChange = { loginPassword = it },
                     label = { Text(text = "Пароль", style = typography.monoSmall, color = colors.onSurfaceVariant) },
+                    visualTransformation = PasswordVisualTransformation(),
                     colors = androidx.compose.material3.TextFieldDefaults.textFieldColors(
                         containerColor = colors.surfaceElevated,
                         focusedIndicatorColor = colors.plot,
@@ -145,17 +149,23 @@ fun AccountScreen(
                     onClick = {
                         if (loginUsername.isBlank() || loginPassword.isBlank()) {
                             loginMessage = "Введите логин и пароль"
+                        } else if (isRegisterMode &&
+                            (!Regex("^[A-Za-z0-9_.-]{3,64}$").matches(loginUsername.trim()) || loginPassword.length < 12)
+                        ) {
+                            loginMessage = "Для регистрации: логин 3–64 символа, пароль не короче 12 символов"
                         } else {
                             isLoggingIn = true
                             loginMessage = null
                             scope.launch {
                                 try {
                                     val response = withContext(Dispatchers.IO) {
-                                        repository.loginToBackend(loginUsername.trim(), loginPassword)
+                                        if (isRegisterMode) repository.registerWithBackend(loginUsername.trim(), loginPassword)
+                                        else repository.loginToBackend(loginUsername.trim(), loginPassword)
                                     }
                                     if (response.success) {
                                         isAuthenticated = true
-                                        loginMessage = "Вход выполнен успешно"
+                                        loginMessage = if (isRegisterMode) "Аккаунт создан, вход выполнен" else "Вход выполнен успешно"
+                                        loginPassword = ""
                                         onLogin()
                                     } else {
                                         loginMessage = "Ошибка входа: ${response.error ?: response.statusCode}"
@@ -177,13 +187,26 @@ fun AccountScreen(
                     shape = HubShape.none
                 ) {
                     if (isLoggingIn) {
-                        Text(text = "ВХОД…", style = typography.monoMedium, color = colors.plotInverse)
+                        Text(text = if (isRegisterMode) "СОЗДАНИЕ…" else "ВХОД…", style = typography.monoMedium, color = colors.plotInverse)
                     } else {
                         Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = colors.plotInverse)
-                            Text(text = "ВОЙТИ", style = typography.monoMedium, color = colors.plotInverse)
+                            Text(text = if (isRegisterMode) "СОЗДАТЬ АККАУНТ" else "ВОЙТИ", style = typography.monoMedium, color = colors.plotInverse)
                         }
                     }
+                }
+                TextButton(
+                    onClick = {
+                        isRegisterMode = !isRegisterMode
+                        loginMessage = null
+                    },
+                    enabled = !isLoggingIn,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                ) {
+                    Text(
+                        if (isRegisterMode) "Уже есть аккаунт? Войти" else "Нет аккаунта? Создать",
+                        color = colors.plot
+                    )
                 }
             }
 
