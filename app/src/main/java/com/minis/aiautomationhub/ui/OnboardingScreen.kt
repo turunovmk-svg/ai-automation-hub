@@ -59,7 +59,7 @@ fun OnboardingScreen(
         commonStatusBar()
 
         // Основное полотно
-        commonSheet {
+        commonSheet(scrollable = true) {
             commonMarginalia("ЛИСТ 000 · ПУСК · HUB/07")
 
             commonMasthead(

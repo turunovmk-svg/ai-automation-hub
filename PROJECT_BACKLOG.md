@@ -661,3 +661,8 @@
 ## Pinned proxy static review — 2026-12-09
 - Corrected CONNECT authority parsing to use a block-bodied Kotlin function so early rejection returns are legal Kotlin syntax.
 - This source review is not a substitute for the permission-gated Android build and proxy integration tests.
+
+
+## Onboarding small-screen overflow — 2026-12-09
+- Enabled vertical scrolling only for the onboarding sheet so the new mode selector and demo controls remain reachable on short phones without nesting scroll behavior into screens that contain LazyColumn.
+- Source-only; validate at 360dp/393dp during final UI pass.

@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,11 +48,12 @@ fun commonStatusBar() {
 }
 
 @Composable
-fun commonSheet(content: @Composable () -> Unit) {
+fun commonSheet(scrollable: Boolean = false, content: @Composable () -> Unit) {
+    val base = Modifier
+        .fillMaxSize()
+        .padding(bottom = HubSpacing.dockHeight)
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(bottom = HubSpacing.dockHeight)
+        modifier = if (scrollable) base.verticalScroll(rememberScrollState()) else base
     ) {
         content()
     }
