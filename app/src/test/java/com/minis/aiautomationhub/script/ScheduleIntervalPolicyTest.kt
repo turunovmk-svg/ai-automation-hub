@@ -11,6 +11,11 @@ class ScheduleIntervalPolicyTest {
         assertEquals(true, stepsRequireNetwork(listOf(ScriptStep.BrowserAction(BrowserOperation.READ_TEXT))))
         assertEquals(true, stepsRequireNetwork(listOf(ScriptStep.HttpRequest(method = "GET", url = "https://example.com"))))
         assertEquals(false, stepsRequireNetwork(listOf(ScriptStep.Notification("title", "message"))))
+        assertEquals(false, stepsRequireNetwork(listOf(ScriptStep.AndroidAppAction(
+            operation = AndroidActionOperation.WAIT_FOR_TEXT,
+            targetPackage = "com.example.target",
+            selector = "Continue"
+        ))))
     }
 
     @Test

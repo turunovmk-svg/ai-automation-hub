@@ -864,3 +864,8 @@
 ## Android action serialization regression and UI labels — 2026-12-09
 - Added AndroidAppAction JSON round-trip coverage and a readable label in the route editor. The editor and adapter use the same operation wire names and preserve the default-confirmation/password flags.
 - Test not run.
+
+
+## Offline Android action schedule policy — 2026-12-09
+- Added a policy regression asserting that local AccessibilityService steps do not require network connectivity; HTTP/browser steps still do.
+- Test not run.
