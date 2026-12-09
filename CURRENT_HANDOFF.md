@@ -322,3 +322,7 @@
 ## Validator failure containment — 2026-12-09
 - Both editor diagnostics and the execution boundary now fail closed if validation itself throws on malformed imported data. The UI shows a generic validation error; scheduled/background execution records a sanitized FAILED result rather than crashing out of the runner.
 - Source-only; no tests/build run.
+
+
+## Credential regex correction — 2026-12-09
+- Corrected the recursive validator's placeholder and body-field raw regexes to single regex escapes; a source-level read showed the previous cleanup still emitted double escapes. This restores matching of `{{secret:NAME}}`, `{{var}}`, and whitespace-delimited credential fields. Tests remain unrun.

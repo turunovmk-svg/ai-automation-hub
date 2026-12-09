@@ -338,3 +338,8 @@
 ## Validator failure containment
 - [x] Fail closed if graph validation throws in editor or runner.
 - [ ] Add malformed-import regression and run full suite.
+
+
+## Credential regex correction
+- [x] Fix raw-regex escape count in recursive validator.
+- [ ] Confirm with JVM tests.
