@@ -48,12 +48,21 @@ fun commonStatusBar() {
 }
 
 @Composable
-fun commonSheet(scrollable: Boolean = false, content: @Composable () -> Unit) {
-    val base = Modifier
-        .fillMaxSize()
-        .padding(bottom = HubSpacing.dockHeight)
+fun androidx.compose.foundation.layout.ColumnScope.commonSheet(
+    scrollable: Boolean = false,
+    fillAvailableHeight: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    // Screens with a bottom dock must yield space for it instead of consuming the
+    // entire parent height. Standalone scrolling screens can opt out of weight.
+    val base = if (fillAvailableHeight) {
+        Modifier.fillMaxWidth().weight(1f)
+    } else {
+        Modifier.fillMaxSize()
+    }
+    val padded = base.padding(bottom = if (fillAvailableHeight) 0.dp else HubSpacing.dockHeight)
     Column(
-        modifier = if (scrollable) base.verticalScroll(rememberScrollState()) else base
+        modifier = if (scrollable) padded.verticalScroll(rememberScrollState()) else padded
     ) {
         content()
     }

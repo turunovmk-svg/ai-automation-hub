@@ -278,7 +278,7 @@ fun BrowserScreen() {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
     ) {
         commonStatusBar()
-        commonSheet {
+        commonSheet(fillAvailableHeight = false) {
             commonMarginalia("ЛИСТ 015 · BROWSER MANAGER · USER SESSION")
             commonMasthead(
                 title = "Browser Manager",

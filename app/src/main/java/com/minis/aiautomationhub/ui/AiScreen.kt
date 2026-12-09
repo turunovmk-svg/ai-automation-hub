@@ -100,7 +100,7 @@ fun AiScreen(
         .verticalScroll(rememberScrollState())) {
         commonStatusBar()
 
-        commonSheet {
+        commonSheet(fillAvailableHeight = false) {
             commonMarginalia("ЛИСТ 014 · AI-ГЕНЕРАЦИЯ · HUB/07")
 
             commonMasthead(

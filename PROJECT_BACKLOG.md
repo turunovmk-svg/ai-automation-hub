@@ -693,3 +693,9 @@
 ## Home screen small-phone reachability — 2026-12-09
 - Made the Home sheet vertically scrollable so the new Simple-mode task actions do not push existing scenario/history content below the viewport on short devices.
 - Source-only; verify no nested scrolling/layout regressions at 360dp and 393dp.
+
+
+## Shared screen layout and bottom navigation — 2026-12-09
+- Corrected the shared sheet sizing: screens with a dock now use the remaining Column height instead of consuming the whole viewport and pushing the dock off-screen. Only the standalone vertically scrolling AI and Browser screens opt out of weighted sizing.
+- Kept scrollable content enabled for onboarding and Home so the dock remains visible while the sheet itself can scroll.
+- Source-only; compile and visual checks are still required to validate all call sites and screen sizes.
