@@ -96,9 +96,9 @@ class HttpEngineTest {
                             if (index == 1) secondAuthorization.set(authorization)
                             val output: OutputStream = socket.getOutputStream()
                             val response = if (index == 0) {
-                                "HTTP/1.1 302 Found\\r\\nLocation: http://other.example:${server.localPort}/target\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n"
+                                "HTTP/1.1 302 Found\r\nLocation: http://other.example:${server.localPort}/target\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                             } else {
-                                "HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\nok"
+                                "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
                             }
                             output.write(response.toByteArray(Charsets.US_ASCII))
                             output.flush()
