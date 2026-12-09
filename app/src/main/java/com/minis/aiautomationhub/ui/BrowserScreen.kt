@@ -119,6 +119,13 @@ fun BrowserScreen() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val target = request.url.toString()
                     val scheme = request.url.scheme?.lowercase()
+                    if (!proxyTransportVerified && !request.url.host.equals("example.com", ignoreCase = true)) {
+                        return android.webkit.WebResourceResponse(
+                            "text/plain", "utf-8", 403, "Forbidden",
+                            mapOf("Cache-Control" to "no-store"),
+                            java.io.ByteArrayInputStream("Proxy self-test required".toByteArray(Charsets.UTF_8))
+                        )
+                    }
                     if (scheme != "http" && scheme != "https") {
                         error = "Разрешены только HTTP(S)-адреса"
                         return true
