@@ -18,6 +18,12 @@ const MAX_SCRIPTS = 500;
 const MAX_SCRIPT_BYTES = 200_000;
 const TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
 
+/** Fail closed when JWT signing is misconfigured; never issue predictable tokens. */
+function authConfigurationIsValid(env: Env): boolean {
+  return typeof env.AUTH_SECRET === "string" &&
+    new TextEncoder().encode(env.AUTH_SECRET).byteLength >= 32;
+}
+
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -371,6 +377,12 @@ export default {
     try {
       if (request.method === "GET" && url.pathname === "/health") {
         response = json({ success: true, service: "ai-automation-hub-backend", version: 1 });
+      } else if (
+        (url.pathname === "/auth/register" || url.pathname === "/auth/login" ||
+         url.pathname === "/auth/sync" || url.pathname === "/api/v1/scripts") &&
+        !authConfigurationIsValid(env)
+      ) {
+        response = json({ success: false, error: "Authentication service is not configured securely." }, 503);
       } else if (request.method === "POST" && url.pathname === "/auth/register") {
         response = await rateLimitExceeded(request, env, "register")
           ? json({ success: false, error: "Too many account requests. Try again in 15 minutes." }, 429)
