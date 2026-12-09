@@ -750,3 +750,8 @@
 ## Return durable confirmation-persistence result — 2026-12-09 13:02 UTC
 - Follow-up source audit found the run path was persisting the converted FAILED result if pending-confirmation storage failed, but then discarding that return value and returning the original WAITING_CONFIRMATION result. Fixed run() to return recordExecution(...), so callers see the fail-closed result.
 - This is source reviewed, not compiled or executed.
+
+
+## Fail-closed resume checkpoint requirement — 2026-12-09 13:03 UTC
+- `approvePending` now requires a successfully parsed checkpoint before resuming. Missing/corrupt checkpoints return `RESUME_CHECKPOINT_MISSING_OR_INVALID` and preserve the pending record; the runner does not start the workflow from step zero under an approval token.
+- Prevents accidental replay of earlier side effects when a resume checkpoint has been lost/corrupted. Not compiled/tested.

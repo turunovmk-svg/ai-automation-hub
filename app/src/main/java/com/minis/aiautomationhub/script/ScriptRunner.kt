@@ -192,9 +192,19 @@ class ScriptRunner(private val context: Context) {
             durationMs = 0,
             error = "PENDING_CONFIRMATION_STEP_UNKNOWN"
         )
+        // Approval must resume from the exact saved execution state. Falling back to
+        // a fresh run could repeat earlier side effects before reaching the approved step.
+        if (loadCheckpoint(script.id) == null) {
+            return ExecutionResult(
+                status = ScriptStatus.FAILED,
+                log = listOf("Нет корректной контрольной точки для безопасного продолжения; подтверждение сохранено без выполнения"),
+                durationMs = 0,
+                error = "RESUME_CHECKPOINT_MISSING_OR_INVALID"
+            )
+        }
         val result = run(
             script,
-            resume = hasCheckpoint(script.id),
+            resume = true,
             confirmationHandler = { stepId, prompt ->
                 if (stepId == approvedStepId) true
                 else throw ConfirmationRequiredException(prompt, stepId)
