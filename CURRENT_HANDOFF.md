@@ -586,3 +586,9 @@
 - Branch: `work/recover-local-progress`; source HEAD before this note: `f16dcdfa066e27e1ecdf7e7065136b0f2f31163f`.
 - X publishing is wired as a deterministic workflow step; browser-only workflows are blocked from headless scheduling; sync response application is hardened; diagnostics validates workflow structure; Accessibility resource IDs and lifecycle are fixed.
 - The app is not ready to build/release: native local Llama inference is still absent, and external backend/provider setup plus runtime verification are outstanding. Continue source work; do not run build/tests/device checks until the user authorizes that stage.
+
+
+## Latest continuation handoff — 2026-12-09 12:10 UTC
+- Source HEAD before this checkpoint: `982e77a2dbb21d635b51b7cb8abb7a115d20b2b9`, branch `work/recover-local-progress`.
+- X publishing step is now wired through the workflow engine with mandatory approval and secret-taint protections; Android action editor is beginner-accessible; scheduler refuses headless authenticated-browser actions; sync validates complete remote responses before applying changes.
+- Keep the build gate closed until the code-only pass is finished and the user explicitly authorizes building. Current HEAD is not compiled/tested. Native local LLM runtime and external Cloudflare/provider setup are outstanding.

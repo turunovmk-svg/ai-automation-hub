@@ -642,3 +642,12 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Android Accessibility step now has resource-ID reporting enabled, reduced event subscription, lifecycle cleanup, target app picker, beginner entry point and Russian operation/selector labels.
 - No compile, JVM tests, Worker tests/typecheck, deployment, device test, or two-device round trip has run. Build is intentionally deferred per project instruction; all new code/tests remain unverified by compilation.
 - Remaining release blockers: actual local model runtime, configured/deployed Cloudflare Worker/D1 and secrets, provider registration/approval and live OAuth/publishing, integrated build/test pass, and two-device sync/vault verification.
+
+
+## Latest implementation checkpoint — 2026-12-09 12:10 UTC
+- Branch `work/recover-local-progress`; pre-checkpoint HEAD `982e77a2dbb21d635b51b7cb8abb7a115d20b2b9`.
+- Added X text publishing as a deterministic scenario step: editor and simple-mode entry point, AI schema, graph/summary/serialization, mandatory confirmation, 280-code-point validation, secret/secret-derived text rejection, HTTP network constraints, and sync-boundary guards on both Android and Worker. Regression tests were added but not run.
+- Scheduler core now blocks both periodic and one-time background BrowserAction workflows, derives network constraints from stored scripts, and keeps the UI from leaving legacy browser schedules active.
+- Added Android Accessibility resource-ID reporting, reduced event subscription, app picker, foreground wait, node cleanup, and diagnostics for workflow structural errors.
+- Current source still lacks native on-device LLM inference; Diagnostics accurately labels this gap. Cloudflare D1 deployment, provider approvals/credentials, current-HEAD compilation/tests, real browser socket behavior and two-device sync remain unverified.
+- No build/test/device/merge/release actions were performed; commits use `[skip ci]`.
