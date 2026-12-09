@@ -84,7 +84,6 @@ private fun buildVaultBundle(context: Context): VaultBundle? {
     if (AppSecrets.corruptedNames().isNotEmpty()) return null
     val secrets = linkedMapOf<String, String>()
     for (name in AppSecrets.names()) secrets[name] = AppSecrets.get(name) ?: return null
-    val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
     val bundle = VaultBundle(
         secrets = secrets,
         settings = readVaultSettings(context)
@@ -194,7 +193,7 @@ fun SecretsScreen(
             val previousSettings = readVaultSettings(context)
             try {
                 withContext(Dispatchers.IO) {
-                    AppSecrets.names().filterNot { it in bundle.secrets }.forEach(AppSecrets::delete)
+                    AppSecrets.names().filterNot { it in bundle.secrets }.forEach { name -> AppSecrets.delete(name) }
                     bundle.secrets.forEach { (name, value) -> AppSecrets.put(name, value) }
                     val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
                     val saved = prefs.edit()

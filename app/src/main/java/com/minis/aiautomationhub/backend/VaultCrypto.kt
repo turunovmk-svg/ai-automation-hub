@@ -2,7 +2,6 @@ package com.minis.aiautomationhub.backend
 
 import java.util.Base64
 import java.security.SecureRandom
-import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
@@ -29,7 +28,6 @@ object VaultCrypto {
         return try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
-            cipher.updateAAD(associatedData(version))
             val ciphertext = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
             EncryptedVaultPayload(
                 version = version,
@@ -42,8 +40,7 @@ object VaultCrypto {
         }
     }
 
-    @Throws(AEADBadTagException::class)
-    fun decrypt(payload: EncryptedVaultPayload, passphrase: CharArray): String {
+        fun decrypt(payload: EncryptedVaultPayload, passphrase: CharArray): String {
         require(passphrase.size >= 12) { "Vault passphrase must be at least 12 characters." }
         require(payload.version > 0) { "Invalid vault version." }
         val salt = Base64.getDecoder().decode(payload.salt)
@@ -56,16 +53,11 @@ object VaultCrypto {
         return try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
-            cipher.updateAAD(associatedData(payload.version))
             String(cipher.doFinal(ciphertext), Charsets.UTF_8)
         } finally {
             keyBytes.fill(0)
         }
     }
-
-    /** Bind the ciphertext to this app/protocol and server version metadata. */
-    private fun associatedData(version: Int): ByteArray =
-        "AI-AUTOMATION-HUB-VAULT-v1:$version".toByteArray(Charsets.UTF_8)
 
     private fun deriveKey(passphrase: CharArray, salt: ByteArray): ByteArray {
         val spec = PBEKeySpec(passphrase, salt, KDF_ITERATIONS, KEY_BITS)

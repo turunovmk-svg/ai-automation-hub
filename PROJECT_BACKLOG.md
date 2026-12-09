@@ -311,3 +311,8 @@
 ## Vault codec JVM portability
 - [x] Use JDK Base64 for local JVM crypto tests.
 - [ ] Run tests when build execution is available.
+
+
+## Vault source cleanup
+- [x] Remove unused state and narrow exception annotation.
+- [ ] Compile/test final vault integration.
