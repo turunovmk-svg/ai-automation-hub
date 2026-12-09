@@ -1,0 +1,250 @@
+package com.minis.aiautomationhub.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.minis.aiautomationhub.script.GraphEdge
+import com.minis.aiautomationhub.ui.hubColors
+import com.minis.aiautomationhub.ui.hubTypography
+import com.minis.aiautomationhub.script.GraphModel
+import com.minis.aiautomationhub.script.NodePosition
+import com.minis.aiautomationhub.script.ScriptDefinition
+import com.minis.aiautomationhub.script.ScriptStep
+
+/**
+ * Визуальный редактор графа сценария.
+ *
+ * - Перемещение узлов: перетаскивание (drag)
+ * - Масштаб и панорамирование: жесты transformable
+ * - Порты Condition: отдельные выходы TRUE / FALSE
+ * - Позиции узлов хранятся в [ScriptDefinition.layout] (NodePosition в dp)
+ *
+ * Состояния выполнения на узлах НЕ отображаются: движок исполнения
+ * (ScriptEngine) отсутствует в проекте. Это зафиксированный блокер
+ * до реализации Этапа F.
+ */
+@Composable
+fun GraphEditor(
+    script: ScriptDefinition,
+    graph: GraphModel,
+    selectedStepId: String?,
+    onStepSelected: (String) -> Unit,
+    onNodeMoved: (String, Float, Float) -> Unit,
+    onPortTap: (stepId: String, portId: String) -> Unit = { _, _ -> },
+    pendingPort: Pair<String, String>? = null,
+    modifier: Modifier = Modifier
+) {
+    val colors = hubColors()
+
+    // Масштаб и смещение рабочей области
+    var scale by remember { mutableStateOf(1f) }
+    var pan by remember { mutableStateOf(Offset.Zero) }
+
+    // Автоматическая раскладка по умолчанию, если layout пуст
+    val layout = remember(script.id, script.steps.size) {
+        val map = mutableMapOf<String, NodePosition>()
+        script.steps.forEachIndexed { index, step ->
+            map[step.id] = NodePosition(x = 24f, y = index * 160f)
+            if (step is ScriptStep.Condition) {
+                step.onTrue.forEachIndexed { i, child ->
+                    map[child.id] = NodePosition(x = 260f, y = index * 160f + 90f + i * 80f)
+                }
+                step.onFalse.forEachIndexed { i, child ->
+                    map[child.id] = NodePosition(x = 24f, y = index * 160f + 90f + i * 80f)
+                }
+            }
+        }
+        map
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .pointerInput(Unit) {
+                detectTransformGestures(
+                    onGesture = { _, gesturePan, gestureZoom, _ ->
+                        scale = (scale * gestureZoom).coerceIn(0.4f, 2.5f)
+                        pan = pan + gesturePan
+                    }
+                )
+            }
+    ) {
+        // Слой соединений
+        androidx.compose.foundation.Canvas(
+            modifier = Modifier.fillMaxSize()
+        ) {
+            graph.edges.forEach { edge ->
+                val fromPos = layout[edge.fromStepId]
+                val toPos = layout[edge.toStepId]
+                if (fromPos != null && toPos != null) {
+                    val startX = (fromPos.x + 200f + pan.x) * scale
+                    val startY = (fromPos.y + 40f + pan.y) * scale
+                    val endX = (toPos.x + pan.x + 100f) * scale
+                    val endY = (toPos.y + 40f + pan.y) * scale
+                    val color = when (edge.fromPortId) {
+                        "true" -> Color(0xFF34D399)
+                        "false" -> Color(0xFFFF6A55)
+                        else -> Color(0xFFC6F24E)
+                    }
+                    drawLine(
+                        color = color,
+                        start = Offset(startX, startY),
+                        end = Offset(endX, endY),
+                        strokeWidth = 1.5f
+                    )
+                    // Точка в конечной точке
+                    drawCircle(color = color, radius = 3f, center = Offset(endX, endY))
+                }
+            }
+        }
+
+        // Узлы
+        graph.nodes.forEach { node ->
+            val pos = layout[node.stepId] ?: NodePosition(24f, 0f)
+            GraphNodeView(
+                node = node,
+                pos = pos,
+                scale = scale,
+                pan = pan,
+                selected = selectedStepId == node.stepId,
+                onSelect = { onStepSelected(node.stepId) },
+                onPortTap = onPortTap,
+                pendingPort = pendingPort,
+                onMoved = { dx, dy ->
+                    onNodeMoved(node.stepId, pos.x + dx / scale, pos.y + dy / scale)
+                }
+            )
+        }
+    }
+}
+
+/** Один узел графа. */
+@Composable
+private fun GraphNodeView(
+    node: com.minis.aiautomationhub.script.GraphNode,
+    pos: NodePosition,
+    scale: Float,
+    pan: Offset,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    onPortTap: (String, String) -> Unit,
+    pendingPort: Pair<String, String>?,
+    onMoved: (Float, Float) -> Unit
+) {
+    val colors = hubColors()
+    val borderColor = if (selected) colors.plot else colors.outlineVariant
+    val branchColor = when (node.branchLabel) {
+        "TRUE" -> Color(0xFF34D399)
+        "FALSE" -> Color(0xFFFF6A55)
+        else -> colors.plot
+    }
+
+    Box(
+        modifier = Modifier
+            .padding(
+                start = (pos.x + pan.x / scale).dp.coerceAtLeast(4.dp),
+                top = (pos.y + pan.y / scale).dp.coerceAtLeast(4.dp)
+            )
+            .width((200f * scale).coerceIn(120f, 320f).dp)
+            .height(80.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(colors.surfaceElevated)
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = borderColor,
+                shape = RoundedCornerShape(2.dp)
+            )
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { onSelect() })
+            }
+            .pointerInput(Unit) {
+                detectDragGestures { _, dragAmount -> onMoved(dragAmount.x, dragAmount.y) }
+            }
+    ) {
+        // Заголовок узла
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = if (node.isBranchChild) 10.dp else 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+        ) {
+            if (node.branchLabel != null) {
+                Text(
+                    text = node.branchLabel,
+                    color = branchColor,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.W700,
+                    modifier = Modifier.padding(bottom = 2.dp)
+                )
+            }
+            Text(
+                text = node.label,
+                color = colors.onSurface,
+                fontSize = (12f * scale).coerceIn(10f, 16f).sp,
+                maxLines = 2,
+                fontWeight = if (selected) FontWeight.W600 else FontWeight.W500
+            )
+        }
+
+        // Порты выхода (справа)
+        node.ports.forEachIndexed { index, port ->
+            val portY = 16 + index * 24
+            val isPending = pendingPort?.first == node.stepId && pendingPort.second == port.id
+            Box(
+                modifier = Modifier
+                    .padding(start = 194.dp, top = portY.dp)
+                    .size(12.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(
+                        when (port.id) {
+                            "true" -> Color(0xFF34D399)
+                            "false" -> Color(0xFFFF6A55)
+                            else -> colors.plot
+                        }
+                    )
+                    .border(
+                        width = if (isPending) 2.dp else 0.dp,
+                        color = if (isPending) colors.plot else Color.Transparent,
+                        shape = RoundedCornerShape(6.dp)
+                    )
+                    .clickable { onPortTap(node.stepId, port.id) }
+            )
+        }
+
+        // Индикатор выделения
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(2.dp)
+                    .border(1.dp, colors.plot.copy(alpha = 0.4f), RoundedCornerShape(2.dp))
+            )
+        }
+    }
+}

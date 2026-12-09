@@ -1,0 +1,349 @@
+package com.minis.aiautomationhub.script
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Unit-тесты валидатора графа сценария.
+ *
+ * Запускаются на JVM (./gradlew testDebugUnitTest).
+ * Проверяют: обязательные параметры, циклы, битые соединения, дубликаты ID.
+ */
+class ScriptGraphValidatorTest {
+
+    private fun delay(id: String) = ScriptStep.Delay(1000L, id = id)
+
+    @Test
+    fun `valid script has no errors`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Валидный сценарий",
+            steps = listOf(delay("d1"), delay("d2"))
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue("Ожидалось отсутствие ошибок, найдено: $errors", errors.isEmpty())
+    }
+
+    @Test
+    fun `X publishing step rejects empty or oversized posts`() {
+        val valid = ScriptDefinition("x-valid", "X post", steps = listOf(ScriptStep.XPublishText("Hello", id = "x1")))
+        assertTrue(ScriptGraphValidator.validate(valid).none { it.severity == Severity.ERROR })
+        val invalid = ScriptDefinition("x-invalid", "X post", steps = listOf(ScriptStep.XPublishText("x".repeat(281), id = "x2")))
+        assertTrue(ScriptGraphValidator.validate(invalid).any { it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `Android action validates package timeout and required selector`() {
+        val valid = ScriptDefinition(
+            id = "android-valid",
+            name = "Android action",
+            steps = listOf(
+                ScriptStep.AndroidAppAction(
+                    operation = AndroidActionOperation.WAIT_FOR_TEXT,
+                    targetPackage = "com.example.target",
+                    selector = "Continue",
+                    timeoutMs = 5_000,
+                    id = "android-step"
+                )
+            )
+        )
+        assertTrue(ScriptGraphValidator.validate(valid).none { it.severity == Severity.ERROR })
+
+        val invalid = valid.copy(steps = listOf(
+            ScriptStep.AndroidAppAction(
+                operation = AndroidActionOperation.CLICK_TEXT,
+                targetPackage = "com..target",
+                selector = "",
+                timeoutMs = 60_000,
+                id = "android-invalid"
+            )
+        ))
+        val errors = ScriptGraphValidator.validate(invalid).filter { it.severity == Severity.ERROR }
+        assertTrue(errors.any { it.message.contains("package", ignoreCase = true) })
+        assertTrue(errors.any { it.message.contains("timeout", ignoreCase = true) })
+        assertTrue(errors.any { it.message.contains("selector", ignoreCase = true) })
+    }
+
+    @Test
+    fun `http request without url produces error`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Битый HTTP",
+            steps = listOf(ScriptStep.HttpRequest(method = "GET", url = "", id = "h1"))
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue(errors.any { it.message.contains("URL") })
+    }
+
+    @Test
+    fun `http request with non-http scheme produces error`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "FTP HTTP",
+            steps = listOf(ScriptStep.HttpRequest(method = "GET", url = "ftp://example.com", id = "h1"))
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue(errors.any { it.message.contains("http") })
+    }
+
+    @Test
+    fun `set variable without name produces error`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Битая переменная",
+            steps = listOf(ScriptStep.SetVariable(name = "", value = ScriptValue.Str("0"), id = "v1"))
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue(errors.any { it.message.contains("имя") })
+    }
+
+    @Test
+    fun `cycle through connections produces error`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Цикл",
+            steps = listOf(delay("d1"), delay("d2")),
+            connections = mapOf("d1" to listOf("d2"), "d2" to listOf("d1"))
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue("Ожидалась ошибка цикла, получено: $errors", errors.any { it.message.contains("цикл", ignoreCase = true) })
+    }
+
+    @Test
+    fun `broken connection to missing step produces warning`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Битая связь",
+            steps = listOf(delay("d1")),
+            connections = mapOf("d1" to listOf("missing-step"))
+        )
+        val warnings = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.WARNING }
+        assertTrue("Ожидалось предупреждение о битой связи, получено: $warnings",
+            warnings.any { it.message.contains("неизвестный", ignoreCase = true) })
+    }
+
+    @Test
+    fun `condition with empty branches produces error`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Пустое условие",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("{{x}}"),
+                    operator = ">=",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(),
+                    onFalse = emptyList(),
+                    id = "c1"
+                )
+            )
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue(errors.any { it.message.contains("ветви") })
+    }
+
+    @Test
+    fun `graph builder creates true and false ports for condition`() {
+        val condition = ScriptStep.Condition(
+            left = ScriptValue.Str("{{x}}"),
+            operator = ">=",
+            right = ScriptValue.Num(1.0),
+            onTrue = listOf(delay("t1")),
+            onFalse = listOf(delay("f1")),
+            id = "c1"
+        )
+        val script = ScriptDefinition(id = "s1", name = "Условие", steps = listOf(condition))
+        val graph = ScriptGraphBuilder.build(script)
+
+        val conditionNode = graph.nodes.first { it.stepId == "c1" }
+        assertEquals(listOf("true", "false"), conditionNode.ports.map { it.id })
+
+        val trueEdge = graph.edges.firstOrNull { it.fromStepId == "c1" && it.fromPortId == "true" }
+        val falseEdge = graph.edges.firstOrNull { it.fromStepId == "c1" && it.fromPortId == "false" }
+        assertEquals("t1", trueEdge?.toStepId)
+        assertEquals("f1", falseEdge?.toStepId)
+
+        val branchLabels = graph.nodes.filter { it.isBranchChild }.map { it.branchLabel }.toSet()
+        assertTrue(branchLabels.contains("TRUE"))
+        assertTrue(branchLabels.contains("FALSE"))
+    }
+
+    @Test
+    fun `sequential steps are connected in order`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Последовательность",
+            steps = listOf(delay("d1"), delay("d2"), delay("d3"))
+        )
+        val graph = ScriptGraphBuilder.build(script)
+        val sequential = graph.edges.filter { it.fromPortId == "out" }
+        assertEquals(2, sequential.size)
+        assertEquals("d2", sequential[0].toStepId)
+        assertEquals("d3", sequential[1].toStepId)
+    }
+
+    @Test
+    fun `duplicate step ids produce error`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Дубликаты",
+            steps = listOf(delay("dup"), delay("dup"))
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue("Ожидалась ошибка дубликата, получено: $errors", errors.any { it.message.contains("Дубликат") })
+    }
+
+    @Test
+    fun `manual connections do not create false cycle`() {
+        // Сценарий с последовательностью + ручной связью вперёд — циклов быть не должно
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "С прямой связью",
+            steps = listOf(delay("d1"), delay("d2"), delay("d3")),
+            connections = mapOf("d1" to listOf("d3"))
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue("Ложное срабатывание цикла: $errors", errors.isEmpty())
+    }
+
+    @Test
+    fun `self connection produces cycle error`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Самоссылка",
+            steps = listOf(delay("d1")),
+            connections = mapOf("d1" to listOf("d1"))
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue("Ожидалась ошибка цикла, получено: $errors",
+            errors.any { it.message.contains("цикл", ignoreCase = true) })
+    }
+    @Test
+    fun `validates nested HTTP URLs inside loop bodies`() {
+        val nested = ScriptStep.HttpRequest(method = "GET", url = "javascript:alert(1)", id = "nested-http")
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "nested validation",
+            steps = listOf(ScriptStep.Loop(count = 1, body = listOf(nested), id = "loop"))
+        )
+        val issues = ScriptGraphValidator.validate(script)
+        assertTrue(issues.any { it.stepId == "nested-http" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `detects duplicate IDs inside confirmation branches and loop bodies`() {
+        val sharedId = "duplicate"
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "nested duplicate",
+            steps = listOf(
+                ScriptStep.UserConfirmation(
+                    prompt = "Continue?",
+                    onConfirm = listOf(ScriptStep.Log("confirm", id = sharedId)),
+                    onCancel = emptyList(),
+                    id = "confirm"
+                ),
+                ScriptStep.Loop(count = 1, body = listOf(ScriptStep.Log("loop", id = sharedId)), id = "loop")
+            )
+        )
+        val issues = ScriptGraphValidator.validate(script)
+        assertTrue(issues.any { it.stepId == sharedId && it.severity == Severity.ERROR && it.message.contains("Дубликат") })
+    }
+
+    @Test
+    fun `rejects invalid nested variable names`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "nested variable",
+            steps = listOf(
+                ScriptStep.UserConfirmation(
+                    prompt = "Continue?",
+                    onConfirm = listOf(ScriptStep.SetVariable("not valid", ScriptValue.Str("x"), id = "bad-var")),
+                    onCancel = emptyList(),
+                    id = "confirm"
+                )
+            )
+        )
+        val issues = ScriptGraphValidator.validate(script)
+        assertTrue(issues.any { it.stepId == "bad-var" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `rejects inline credentials in imported HTTP headers query and body`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "inline credentials",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "POST",
+                    url = "https://example.com/api",
+                    headers = mapOf("Authorization" to "Bearer hardcoded"),
+                    query = mapOf("access_token" to "hardcoded"),
+                    body = """{"password":"hardcoded"}""",
+                    id = "unsafe-http"
+                )
+            )
+        )
+        val errors = ScriptGraphValidator.validate(script).filter { it.severity == Severity.ERROR }
+        assertTrue(errors.any { it.stepId == "unsafe-http" && it.message.contains("учётные данные") })
+    }
+
+    @Test
+    fun `allows HTTP credential placeholders in header query and body`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "placeholder credentials",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "POST",
+                    url = "https://example.com/api",
+                    headers = mapOf("Authorization" to "Bearer {{secret:API_TOKEN}}"),
+                    query = mapOf("access_token" to "{{secret:API_TOKEN}}"),
+                    body = """{"password":"{{secret:LOGIN_PASSWORD}}"}""",
+                    id = "safe-http"
+                )
+            )
+        )
+        val errors = ScriptGraphValidator.validate(script).filter { it.severity == Severity.ERROR }
+        assertTrue(errors.none { it.stepId == "safe-http" })
+    }
+
+    @Test
+    fun `rejects ordinary variables in sensitive HTTP fields`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "unsafe variable credential",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET", url = "https://example.com/api?access_token={{tokenVar}}",
+                headers = mapOf("Authorization" to "Bearer {{tokenVar}}"),
+                body = """{"token":"{{tokenVar}}"}""", id = "unsafe-var"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).any { it.stepId == "unsafe-var" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `rejects literal credential URL query values but allows secret placeholders`() {
+        val literal = ScriptDefinition(
+            id = "s1", name = "literal URL token",
+            steps = listOf(ScriptStep.HttpRequest("GET", "https://example.com/api?access_token=hardcoded", id = "literal"))
+        )
+        val placeholder = ScriptDefinition(
+            id = "s2", name = "placeholder URL token",
+            steps = listOf(ScriptStep.HttpRequest("GET", "https://example.com/api?access_token={{secret:API_TOKEN}}", id = "placeholder"))
+        )
+        assertTrue(ScriptGraphValidator.validate(literal).any { it.stepId == "literal" && it.severity == Severity.ERROR })
+        assertTrue(ScriptGraphValidator.validate(placeholder).none { it.stepId == "placeholder" && it.severity == Severity.ERROR })
+    }
+
+}

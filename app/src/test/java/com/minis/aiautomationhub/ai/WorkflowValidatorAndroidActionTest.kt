@@ -1,0 +1,35 @@
+package com.minis.aiautomationhub.ai
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WorkflowValidatorAndroidActionTest {
+    @Test
+    fun aiWorkflowCanCreateXPublishingStepButCannotPublishSecrets() {
+        val valid = """{"id":"ai-x-post","name":"Post","version":1,"steps":[{"type":"x-publish-text","text":"Hello world"}]}"""
+        assertTrue(WorkflowValidator.validate(valid, emptySet()).steps.single() is com.minis.aiautomationhub.script.ScriptStep.XPublishText)
+        val unsafe = """{"id":"ai-x-secret","name":"Unsafe post","version":1,"steps":[{"type":"x-publish-text","text":"{{secret:API_KEY}}"}]}"""
+        assertTrue(runCatching { WorkflowValidator.validate(unsafe, emptySet()) }.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test
+    fun aiWorkflowCanCreateConfirmedAndroidAction() {
+        val json = """{"id":"ai-android","name":"Wait for button","version":1,"steps":[{"type":"android-app-action","operation":"wait-for-text","targetPackage":"com.example.target","selector":"Continue","timeoutMs":5000,"requireConfirmation":true,"allowPasswordField":false,"sensitiveOutput":true}]}"""
+        val script = WorkflowValidator.validate(json, emptySet())
+        assertEquals(1, script.steps.size)
+        assertTrue(script.steps.single() is com.minis.aiautomationhub.script.ScriptStep.AndroidAppAction)
+    }
+
+    @Test
+    fun aiWorkflowCannotDisableAndroidConfirmationOrAllowPasswordInput() {
+        val unsafe = listOf(
+            """{"id":"unsafe1","name":"Unsafe","version":1,"steps":[{"type":"android-app-action","operation":"click-text","targetPackage":"com.example.target","selector":"Pay","requireConfirmation":false}]}""",
+            """{"id":"unsafe2","name":"Unsafe","version":1,"steps":[{"type":"android-app-action","operation":"set-text-by-view-id","targetPackage":"com.example.target","selector":"com.example.target:id/password","value":"{{secret:PASSWORD}}","requireConfirmation":true,"allowPasswordField":true}]}"""
+        )
+        unsafe.forEach { json ->
+            val rejected = runCatching { WorkflowValidator.validate(json, emptySet()) }.exceptionOrNull()
+            assertTrue(rejected is IllegalArgumentException)
+        }
+    }
+}

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AI Automation Hub</string>
+    <string name="accessibility_service_label">AI Automation Hub — управление приложениями</string>
+    <string name="accessibility_service_description">Выполняет только явно настроенные действия сценариев в выбранном приложении, когда оно находится на переднем плане. Не анализирует экран как инструкции и не выполняет действия самостоятельно.</string>
 </resources>

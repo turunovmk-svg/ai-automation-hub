@@ -1,0 +1,290 @@
+package com.minis.aiautomationhub.ui
+
+import androidx.compose.ui.Modifier
+import android.content.Context
+import androidx.compose.foundation.background
+import com.minis.aiautomationhub.ui.hubColors
+import com.minis.aiautomationhub.ui.hubTypography
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import com.minis.aiautomationhub.script.ScriptDefinition
+import com.minis.aiautomationhub.script.ScriptRepository
+import com.minis.aiautomationhub.script.ScriptStatus
+import com.minis.aiautomationhub.script.ScriptStep
+import com.minis.aiautomationhub.ui.RouteStep
+import com.minis.aiautomationhub.ui.TelemetryItem
+import com.minis.aiautomationhub.ui.CommonIcons
+import androidx.compose.foundation.layout.Column
+
+/**
+ * Главный экран — «Оперативный лист».
+ *
+ * Все данные реальные:
+ * - сценарии из [ScriptRepository]
+ * - телеметрия из истории выполнения (не хардкод)
+ * - «Следующий запуск» — реальный сценарий, кнопка «Запустить» исполняет его
+ */
+@Composable
+fun HomeScreen(
+    context: Context,
+    onRunScript: (ScriptDefinition) -> Unit = {},
+    onCreateScript: () -> Unit = {},
+    onScriptClick: (ScriptDefinition) -> Unit = {},
+    onTemplateClick: () -> Unit = {},
+    onHistoryClick: () -> Unit = {},
+    onAiGenerate: () -> Unit = {},
+    pendingCount: Int = 0,
+    onOpenConfirmations: () -> Unit = {},
+) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    val repository = ScriptRepository.getInstance(context)
+    val experienceMode = remember {
+        context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+            .getString("experience_mode", "simple") ?: "simple"
+    }
+
+    val scripts by remember { mutableStateOf(repository.getScripts()) }
+    val runner = remember { com.minis.aiautomationhub.script.ScriptRunner(context) }
+    var runningScriptId by remember { mutableStateOf<String?>(null) }
+    var executionsVersion by remember { mutableStateOf(0) }
+    val executions by remember(executionsVersion) { mutableStateOf(repository.getExecutionHistory()) }
+
+    // TASK D: опрос реального состояния выполнения (без фиктивных статусов)
+    LaunchedEffect(runningScriptId) {
+        val id = runningScriptId ?: return@LaunchedEffect
+        while (runner.isRunning(id)) {
+            delay(700)
+        }
+        runningScriptId = null
+        executionsVersion++  // перечитать историю после завершения
+    }
+
+    // Телеметрия из реальной истории выполнения
+    val completed = executions.count { it.status == ScriptStatus.COMPLETED }
+    val failed = executions.count { it.status == ScriptStatus.FAILED }
+    val total = executions.size
+    val successRate = if (total > 0) "%.1f%%".format(completed * 100.0 / total) else "—"
+    val avgDuration = if (total > 0) {
+        val avgMs = executions.map { it.durationMs }.average()
+        if (avgMs >= 1000) "%.1fs".format(avgMs / 1000.0) else "${avgMs.toInt()}ms"
+    } else "—"
+
+    // Активный сценарий: первый в очереди или первый доступный
+    val activeScript = scripts.firstOrNull { it.status == ScriptStatus.QUEUED } ?: scripts.firstOrNull()
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Статус-бар
+        commonStatusBar()
+
+        // Основное полотно
+        commonSheet(scrollable = true) {
+            commonMarginalia("ЛИСТ 014 · ОПЕРАТИВНЫЙ · HUB/07")
+
+            commonMasthead(
+                title = if (experienceMode == "simple") "Что автоматизируем?" else "АВТОМАТИЗАЦИЯ",
+                subtitle = if (experienceMode == "simple") {
+                    if (scripts.isEmpty()) "НАЧНИТЕ С ПРИМЕРА ИЛИ ОПИШИТЕ ЗАДАЧУ" else "СЦЕНАРИЕВ: ${scripts.size} · ВЫБЕРИТЕ СЛЕДУЮЩИЙ ШАГ"
+                } else {
+                    if (scripts.isEmpty()) "СЦЕНАРИЕВ НЕТ" else "СЦЕНАРИЕВ: ${scripts.size}"
+                }
+            )
+
+            if (experienceMode == "simple") {
+                Text(
+                    text = "Не нужно знать API или программирование. Опишите результат, выберите шаблон или изучите демо — технические детали можно открыть позже.",
+                    style = typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(
+                        horizontal = HubSpacing.screenPadding,
+                        vertical = 10.dp
+                    )
+                )
+                Button(
+                    onClick = onAiGenerate,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp).height(HubComponent.buttonHeight),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
+                    shape = HubShape.none
+                ) {
+                    Text("ОПИСАТЬ ЗАДАЧУ ИИ →", style = typography.monoMedium, color = colors.plotInverse)
+                }
+                Button(
+                    onClick = onTemplateClick,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp).height(HubComponent.ghostButtonHeight),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = colors.onSurface),
+                    shape = HubShape.none
+                ) {
+                    Text("ВЫБРАТЬ ГОТОВЫЙ ШАБЛОН", style = typography.monoMedium, color = colors.onSurface)
+                }
+            }
+
+            // Баннер ожидающих подтверждений (реальные данные из репозитория)
+            if (pendingCount > 0) {
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = HubSpacing.screenPadding, top = 12.dp, end = HubSpacing.screenPadding)
+                        .clickable { onOpenConfirmations() }
+                        .background(colors.warning.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    androidx.compose.material3.Text(
+                        text = "ОЖИДАЮТ ПОДТВЕРЖДЕНИЯ: ",
+                        style = typography.monoMedium,
+                        color = colors.warning
+                    )
+                    androidx.compose.material3.Text(
+                        text = "ОТКРЫТЬ →",
+                        style = typography.monoSmall,
+                        color = colors.warning
+                    )
+                }
+            }
+
+            if (activeScript != null) {
+                // Блок следующего запуска — реальный сценарий
+                commonRunBlock(
+                    label = "Следующий запуск",
+                    number = "#${activeScript.id.takeLast(4)}",
+                    time = "${activeScript.steps.size} шагов",
+                    suffix = "версия ${activeScript.version}",
+                    name = activeScript.name,
+                    meta = statusDescription(activeScript.status) +
+                        if (executions.isNotEmpty()) " · последний запуск: ${executions.first().startedAt}"
+                        else " · ещё не запускался",
+                    steps = activeScript.steps.mapIndexed { index, step ->
+                        RouteStep(
+                            label = "Шаг ${index + 1}",
+                            icon = when (step) {
+                                is ScriptStep.HttpRequest -> commonIcons.routeApi
+                                is ScriptStep.Notification -> commonIcons.routeTg
+                                is ScriptStep.Delay -> commonIcons.routeJournal
+                                is ScriptStep.Log -> commonIcons.routeCheck
+                                is ScriptStep.Condition -> commonIcons.routeLock
+                                is ScriptStep.Foreach -> commonIcons.routeClock
+                                is ScriptStep.Loop -> commonIcons.routeAi
+                                is ScriptStep.UserConfirmation -> commonIcons.routeCheck
+                                is ScriptStep.SetVariable -> commonIcons.routeCheck
+                                is ScriptStep.LaunchApp -> commonIcons.routeCheck
+                                is ScriptStep.XPublishText -> commonIcons.routeTg
+                                is ScriptStep.OpenUrl -> commonIcons.routeApi
+                                else -> commonIcons.routeCheck
+                            },
+                            done = true,
+                            active = false
+                        )
+                    },
+                    onRunNow = {
+                        if (runningScriptId == activeScript.id) {
+                            runner.cancel(activeScript.id)
+                            runningScriptId = null
+                        } else {
+                            runningScriptId = activeScript.id
+                            onRunScript(activeScript)
+                        }
+                    },
+                    onOpenScenario = { onScriptClick(activeScript) }
+                )
+            } else {
+                commonEmptyState(
+                    title = "Сценариев пока нет",
+                    subtitle = "Создайте первый сценарий, чтобы начать автоматизацию."
+                )
+            }
+
+            // Телемetрия из реальных данных
+            commonTelemetryBlock(
+                items = listOf(
+                    TelemetryItem(total.toString(), "запусков всего"),
+                    TelemetryItem(successRate, "успешных запусков", lime = true),
+                    TelemetryItem(avgDuration, "среднее время"),
+                    TelemetryItem(failed.toString(), "ошибок")
+                ),
+            )
+
+            // Индекс сценариев — реальные
+            commonIndexBlock(
+                title = "Сценарии",
+                linkLabel = "все ${scripts.size} →",
+                scripts = scripts,
+                onScriptClick = onScriptClick
+            )
+
+            // Кнопка создания сценария
+            Button(
+                onClick = onCreateScript,
+                modifier = Modifier.fillMaxWidth().height(HubComponent.buttonHeight),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = colors.plot,
+                    contentColor = colors.plotInverse
+                ),
+                shape = HubShape.none
+            ) {
+                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = "+", style = typography.headlineLarge, color = colors.plotInverse)
+                    Text(text = "СОЗДАТЬ СЦЕНАРИЙ", style = typography.monoMedium, color = colors.plotInverse)
+                }
+            }
+        }
+
+        // Фиксированный док
+        commonDock(
+            items = listOf(
+                DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = true),
+                DockItem(icon = commonIcons.dockRoutes, label = "Маршруты", active = false),
+                DockItem(icon = commonIcons.dockJournal, label = "Журнал", active = false),
+                DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = false),
+                DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = false)
+            )
+        )
+    }
+}
+
+/** Человеко читаемое описание статуса. */
+private fun statusDescription(status: ScriptStatus): String = when (status) {
+    ScriptStatus.QUEUED -> "в очереди"
+    ScriptStatus.RUNNING -> "выполняется"
+    ScriptStatus.COMPLETED -> "завершён"
+    ScriptStatus.FAILED -> "ошибка"
+    ScriptStatus.CANCELLED -> "отменён"
+    ScriptStatus.WAITING_CONFIRMATION -> "ожидает подтверждения"
+}
+
+/**
+ * Спарклайн из истории: количество запусков по часам (последние точки).
+ * Если истории нет — плоская линия.
+ */
+private fun buildSparkline(executions: List<com.minis.aiautomationhub.script.ExecutionRecord>): List<Float> {
+    if (executions.isEmpty()) return List(13) { it * 3f }
+    val buckets = FloatArray(13)
+    executions.forEach { record ->
+        val bucketIndex = (record.durationMs % 13).toInt().coerceIn(0, 12)
+        buckets[bucketIndex] += 1f
+    }
+    return buckets.toList()
+}

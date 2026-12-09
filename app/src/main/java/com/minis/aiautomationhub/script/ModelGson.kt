@@ -1,0 +1,59 @@
+package com.minis.aiautomationhub.script
+
+import com.google.gson.Gson
+import com.google.gson.GsonBuilder
+import com.google.gson.JsonDeserializationContext
+import com.google.gson.JsonDeserializer
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
+import com.google.gson.reflect.TypeToken
+import java.lang.reflect.Type
+
+/**
+ * Единый Gson с адаптером sealed-модели ([ScriptStepTypeAdapterFactory]).
+ *
+ * Без адаптера сериализация сценариев с шагами не Round-Trip'ится
+ * (Gson создаёт LinkedTreeMap вместо sealed-классов).
+ * Использовать везде вместо `Gson()`.
+ */
+object ModelGson {
+    val gson: Gson = GsonBuilder()
+        .registerTypeAdapterFactory(ScriptStepTypeAdapterFactory())
+        .registerTypeAdapter(
+            object : TypeToken<ExecutionCheckpoint>() {}.type,
+            ExecutionCheckpointDeserializer()
+        )
+        .create()
+}
+
+/**
+ * Десериализатор [ExecutionCheckpoint] с обратной совместимостью:
+ * для старых чекпоинтов (без поля `completedStepIds`) заполняет пустое множество,
+ * чтобы избежать NPE при доступе к `completedStepIds.isEmpty()`.
+ */
+private class ExecutionCheckpointDeserializer : JsonDeserializer<ExecutionCheckpoint> {
+    override fun deserialize(
+        json: JsonElement,
+        typeOfT: Type,
+        context: JsonDeserializationContext
+    ): ExecutionCheckpoint {
+        val obj = json.asJsonObject
+        val scriptId: String = obj.get("scriptId").asString
+        val stepIndex: Int = obj.get("stepIndex").asInt
+        val variablesType = object : TypeToken<Map<String, ScriptValue>>() {}.type
+        val variables: Map<String, ScriptValue> = context.deserialize(obj.get("variables"), variablesType)
+        val completedStepIds: Set<String> = if (obj.has("completedStepIds") && !obj.get("completedStepIds").isJsonNull) {
+            val idsType = object : TypeToken<Set<String>>() {}.type
+            context.deserialize(obj.get("completedStepIds"), idsType)
+        } else {
+            emptySet<String>()
+        }
+        val secretDerivedVariables: Set<String> = if (obj.has("secretDerivedVariables") && !obj.get("secretDerivedVariables").isJsonNull) {
+            val namesType = object : TypeToken<Set<String>>() {}.type
+            context.deserialize(obj.get("secretDerivedVariables"), namesType)
+        } else {
+            emptySet<String>()
+        }
+        return ExecutionCheckpoint(scriptId, stepIndex, variables, completedStepIds, secretDerivedVariables)
+    }
+}

@@ -1,0 +1,228 @@
+package com.minis.aiautomationhub.script
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
+
+internal const val MIN_SCHEDULE_INTERVAL_MINUTES = 15L
+internal const val MAX_SCHEDULE_INTERVAL_MINUTES = 10_080L // 7 days
+
+/** Clamp persisted/imported intervals to the bounds accepted by WorkManager. */
+internal fun normalizeScheduleIntervalMinutes(value: Long): Long =
+    value.coerceIn(MIN_SCHEDULE_INTERVAL_MINUTES, MAX_SCHEDULE_INTERVAL_MINUTES)
+
+/** Recursively identify steps that need an available network before background execution. */
+internal fun stepsRequireNetwork(steps: List<ScriptStep>): Boolean = steps.any { step ->
+    when (step) {
+        is ScriptStep.HttpRequest, is ScriptStep.OpenUrl, is ScriptStep.BrowserAction, is ScriptStep.XPublishText -> true
+        is ScriptStep.Condition -> stepsRequireNetwork(step.onTrue) || stepsRequireNetwork(step.onFalse)
+        is ScriptStep.UserConfirmation -> stepsRequireNetwork(step.onConfirm) || stepsRequireNetwork(step.onCancel)
+        is ScriptStep.Loop -> stepsRequireNetwork(step.body)
+        is ScriptStep.Foreach -> stepsRequireNetwork(step.body)
+        else -> false
+    }
+}
+
+internal fun stepsRequireForegroundBrowser(steps: List<ScriptStep>): Boolean = steps.any { step ->
+    when (step) {
+        is ScriptStep.BrowserAction -> true
+        is ScriptStep.Condition -> stepsRequireForegroundBrowser(step.onTrue) || stepsRequireForegroundBrowser(step.onFalse)
+        is ScriptStep.UserConfirmation -> stepsRequireForegroundBrowser(step.onConfirm) || stepsRequireForegroundBrowser(step.onCancel)
+        is ScriptStep.Loop -> stepsRequireForegroundBrowser(step.body)
+        is ScriptStep.Foreach -> stepsRequireForegroundBrowser(step.body)
+        else -> false
+    }
+}
+
+/**
+ * Управление расписанием фонового выполнения сценариев.
+ *
+ * - [schedulePeriodic] — уникальная периодическая задача по scriptId
+ * - [cancel] — отмена по имени задачи
+ * - [runOnce] — разовый запуск (кнопка «Запустить в фоне»)
+ * - [cancelAll] — отмена всех задач (при выходе/очистке)
+ *
+ * Именование задач: "script_<id>_periodic" / "script_<id>_once" —
+ * гарантирует отсутствие дублей: ExistingPeriodicWorkPolicy.UPDATE
+ * заменяет старую задачу вместо создания второй.
+ */
+class ScheduleManager(private val context: Context) {
+
+    companion object {
+        private const val WORK_TAG = "ai_automation_hub_script_work"
+    }
+
+    /** PC-04:持久ный статус расписания для UI (PENDING_NETWORK/SCHEDULED/NOT_SCHEDULED). */
+    private val statusPrefs = context.getSharedPreferences("ai_automation_hub_schedule_status", Context.MODE_PRIVATE)
+
+    /** Записать фактическое состояние ожидающего/активного запуска. */
+    fun setStatus(scriptId: String, status: ScheduleStatus) {
+        statusPrefs.edit().putString("status_$scriptId", status.name).apply()
+    }
+
+    /**
+     * PC-04: отметить, что воркер фактически стартовал (ожидание сети завершилось).
+     * Вызывается из [ScriptRunnerWorker.doWork] после успешного запуска.
+     */
+    fun markExecutionStarted(scriptId: String) {
+        if (statusOf(scriptId) == ScheduleStatus.PENDING_NETWORK) {
+            setStatus(scriptId, ScheduleStatus.SCHEDULED)
+        }
+    }
+
+    /** Текущее состояние запуска для пользователя. */
+    fun statusOf(scriptId: String): ScheduleStatus {
+        val raw = statusPrefs.getString("status_$scriptId", ScheduleStatus.NOT_SCHEDULED.name)
+        return ScheduleStatus.values().firstOrNull { it.name == raw } ?: ScheduleStatus.NOT_SCHEDULED
+    }
+
+    private val workManager = WorkManager.getInstance(context)
+
+    private fun backgroundExecutionEnabled(): Boolean =
+        context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+            .getBoolean("background_enabled", false)
+
+    /** Запланировать периодическое выполнение сценария. */
+    fun schedulePeriodic(scriptId: String, intervalMinutes: Long, requiresNetwork: Boolean = false) {
+        val script = ScriptRepository.getInstance(context).getScriptById(scriptId)
+        if (script != null && stepsRequireForegroundBrowser(script.steps)) {
+            setStatus(scriptId, ScheduleStatus.PAUSED)
+            workManager.cancelUniqueWork(periodicWorkName(scriptId))
+            return
+        }
+        if (!backgroundExecutionEnabled()) {
+            setStatus(scriptId, ScheduleStatus.PAUSED)
+            workManager.cancelUniqueWork(periodicWorkName(scriptId))
+            return
+        }
+        val networkRequired = requiresNetwork || script?.let { stepsRequireNetwork(it.steps) } == true
+        // PC-04: пользователь видит состояние ДО фактического запуска воркера
+        setStatus(scriptId, if (networkRequired) ScheduleStatus.PENDING_NETWORK else ScheduleStatus.SCHEDULED)
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(if (networkRequired) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED)
+            .build()
+
+        val safeIntervalMinutes = normalizeScheduleIntervalMinutes(intervalMinutes)
+        val request = PeriodicWorkRequestBuilder<ScriptRunnerWorker>(
+            safeIntervalMinutes, TimeUnit.MINUTES,
+            minOf(5L, safeIntervalMinutes), TimeUnit.MINUTES // flex must not exceed the interval
+        )
+            .setConstraints(constraints)
+            .setInputData(androidx.work.workDataOf(ScriptRunnerWorker.KEY_SCRIPT_ID to scriptId))
+            .addTag(WORK_TAG)
+            .build()
+
+        workManager.enqueueUniquePeriodicWork(
+            periodicWorkName(scriptId),
+            ExistingPeriodicWorkPolicy.UPDATE,
+            request
+        )
+    }
+
+    /** Отменить периодическую задачу сценария. */
+    fun cancelPeriodic(scriptId: String) {
+        setStatus(scriptId, ScheduleStatus.NOT_SCHEDULED)
+        workManager.cancelUniqueWork(periodicWorkName(scriptId))
+    }
+
+    /** Разовый фоновый запуск сценария. */
+    fun runOnce(scriptId: String) {
+        enqueueOnce(scriptId, resume = false)
+    }
+
+    /** Разовый фоновый запуск с восстановлением из чекпоинта. */
+    fun runResume(scriptId: String) {
+        enqueueOnce(scriptId, resume = true)
+    }
+
+    private fun enqueueOnce(scriptId: String, resume: Boolean) {
+        val script = ScriptRepository.getInstance(context).getScriptById(scriptId)
+        if (script != null && stepsRequireForegroundBrowser(script.steps)) {
+            setStatus(scriptId, ScheduleStatus.PAUSED)
+            return
+        }
+        val requiresNetwork = script?.let { stepsRequireNetwork(it.steps) } == true
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(if (requiresNetwork) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED)
+            .build()
+        val request = OneTimeWorkRequestBuilder<ScriptRunnerWorker>()
+            .setConstraints(constraints)
+            .setInputData(
+                androidx.work.workDataOf(
+                    ScriptRunnerWorker.KEY_SCRIPT_ID to scriptId,
+                    ScriptRunnerWorker.KEY_RESUME to resume
+                )
+            )
+            .addTag(WORK_TAG)
+            .build()
+
+        workManager.enqueueUniqueWork(
+            onceWorkName(scriptId),
+            ExistingWorkPolicy.KEEP,
+            request
+        )
+    }
+
+    /** Pause all workflow jobs while preserving each schedule's enabled preference. */
+    fun pauseAll() {
+        val statusEditor = statusPrefs.edit()
+        statusPrefs.all.keys
+            .filter { it.startsWith("status_") }
+            .forEach { key -> statusEditor.putString(key, ScheduleStatus.PAUSED.name) }
+        statusEditor.commit()
+
+        // Also cancel unique names from earlier app versions that predate WORK_TAG.
+        ScriptRepository.getInstance(context).getScripts().forEach { script ->
+            workManager.cancelUniqueWork(periodicWorkName(script.id))
+            workManager.cancelUniqueWork(onceWorkName(script.id))
+        }
+        workManager.cancelAllWorkByTag(WORK_TAG)
+    }
+
+    /** Re-create enabled periodic jobs after global background execution is re-enabled. */
+    fun resumeEnabledSchedules() {
+        if (!backgroundExecutionEnabled()) return
+        val repository = ScriptRepository.getInstance(context)
+        val prefs = context.getSharedPreferences("ai_automation_hub_schedules", Context.MODE_PRIVATE)
+        val scripts = repository.getScripts().associateBy { it.id }
+        prefs.all.keys.filter { it.startsWith("enabled_") }.forEach { key ->
+            if (prefs.getBoolean(key, false)) {
+                val scriptId = key.removePrefix("enabled_")
+                val script = scripts[scriptId] ?: return@forEach
+                schedulePeriodic(
+                    scriptId,
+                    normalizeScheduleIntervalMinutes(prefs.getLong("interval_$scriptId", 60L)),
+                    requiresNetwork = stepsRequireNetwork(script.steps)
+                )
+            }
+        }
+    }
+
+    /** Cancel only this app's script jobs; preserve unrelated WorkManager work. */
+    fun cancelAll() {
+        val statusEditor = statusPrefs.edit()
+        statusPrefs.all.keys
+            .filter { it.startsWith("status_") }
+            .forEach { key -> statusEditor.putString(key, ScheduleStatus.NOT_SCHEDULED.name) }
+        statusEditor.commit()
+
+        // Keep the visible per-script switches consistent with the cancelled jobs.
+        val schedulePrefs = context.getSharedPreferences("ai_automation_hub_schedules", Context.MODE_PRIVATE)
+        val scheduleEditor = schedulePrefs.edit()
+        schedulePrefs.all.keys
+            .filter { it.startsWith("enabled_") }
+            .forEach { key -> scheduleEditor.putBoolean(key, false) }
+        scheduleEditor.commit()
+
+        workManager.cancelAllWorkByTag(WORK_TAG)
+    }
+
+    private fun periodicWorkName(scriptId: String) = "script_${scriptId}_periodic"
+    private fun onceWorkName(scriptId: String) = "script_${scriptId}_once"
+}

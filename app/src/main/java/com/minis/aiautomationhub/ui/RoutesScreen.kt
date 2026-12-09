@@ -1,0 +1,852 @@
+package com.minis.aiautomationhub.ui
+
+import android.content.Context
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.minis.aiautomationhub.script.GraphModel
+import com.minis.aiautomationhub.ui.hubColors
+import com.minis.aiautomationhub.ui.hubTypography
+import com.minis.aiautomationhub.script.NodePosition
+import com.minis.aiautomationhub.script.ScriptDefinition
+import com.minis.aiautomationhub.script.ScriptGraphBuilder
+import com.minis.aiautomationhub.script.ScriptGraphValidator
+import com.minis.aiautomationhub.script.Severity
+import com.minis.aiautomationhub.script.ScriptRepository
+import com.minis.aiautomationhub.script.ScriptStep
+import com.minis.aiautomationhub.script.ScriptTransfer
+import com.minis.aiautomationhub.script.ScriptValue
+import com.minis.aiautomationhub.script.ValidationIssue
+import kotlinx.coroutines.launch
+
+private enum class EditorMode { Graph, List }
+
+internal fun nextScriptVersion(currentVersion: Int, proposedVersion: Int): Int? {
+    if (currentVersion == Int.MAX_VALUE && proposedVersion <= currentVersion) return null
+    return if (proposedVersion <= currentVersion) currentVersion + 1 else proposedVersion
+}
+
+/** Replace a step by ID at any nesting depth, preserving all other branch/body data. */
+internal fun replaceStepRecursively(steps: List<ScriptStep>, updated: ScriptStep): List<ScriptStep> =
+    steps.map { current ->
+        if (current.id == updated.id) {
+            updated
+        } else {
+            when (current) {
+                is ScriptStep.Condition -> current.copy(
+                    onTrue = replaceStepRecursively(current.onTrue, updated),
+                    onFalse = replaceStepRecursively(current.onFalse, updated)
+                )
+                is ScriptStep.UserConfirmation -> current.copy(
+                    onConfirm = replaceStepRecursively(current.onConfirm, updated),
+                    onCancel = replaceStepRecursively(current.onCancel, updated)
+                )
+                is ScriptStep.Loop -> current.copy(body = replaceStepRecursively(current.body, updated))
+                is ScriptStep.Foreach -> current.copy(body = replaceStepRecursively(current.body, updated))
+                else -> current
+            }
+        }
+    }
+
+
+@Composable
+fun RoutesScreen(
+    context: Context,
+    initialScript: ScriptDefinition? = null,
+    onScriptClick: (ScriptDefinition) -> Unit = {},
+    onCreateScript: () -> Unit = {},
+    onSaveRoute: () -> Unit = {},
+    onAddStep: () -> Unit = {},
+    onAiGenerate: () -> Unit = {},
+    onScriptChanged: (ScriptDefinition) -> Unit = {},
+) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    val repository = ScriptRepository.getInstance(context)
+
+    var scripts by remember(initialScript) { mutableStateOf(repository.getScripts()) }
+
+    // Reinitialize when the parent selects a script, but prefer the freshest persisted
+    // copy so a stale parent object cannot roll the editor back after navigating away.
+    var editing by remember(initialScript) {
+        mutableStateOf(
+            initialScript?.id?.let(repository::getScriptById) ?: initialScript ?: scripts.firstOrNull()
+        )
+    }
+    val experienceMode = remember {
+        context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+            .getString("experience_mode", "simple") ?: "simple"
+    }
+    var mode by remember(experienceMode) {
+        mutableStateOf(if (experienceMode == "professional") EditorMode.Graph else EditorMode.List)
+    }
+    var selectedStepId by remember { mutableStateOf<String?>(null) }
+    var stepToEdit by remember { mutableStateOf<ScriptStep?>(null) }
+    var pendingPort by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val runner = remember { com.minis.aiautomationhub.script.ScriptRunner(context) }
+    val runScope = rememberCoroutineScope()
+    var runningScriptId by remember { mutableStateOf<String?>(null) }
+
+    /** TASK B: тап по порту выбирает источник связи */
+    fun selectPort(stepId: String, portId: String) {
+        pendingPort = if (pendingPort?.first == stepId && pendingPort?.second == portId) null else (stepId to portId)
+    }
+
+    var validationMessage by remember { mutableStateOf<String?>(null) }
+    var showMoreStepTypes by remember { mutableStateOf(false) }
+
+    fun persist(updated: ScriptDefinition): Boolean {
+        val currentVersion = editing?.version ?: 0
+        // Every persisted change, including graph-layout-only changes, must advance
+        // the version so backend sync can detect and propagate it.
+        val nextVersion = nextScriptVersion(currentVersion, updated.version)
+        if (nextVersion == null) {
+            validationMessage = "Ошибка: достигнут предел версии сценария; экспортируйте его и создайте копию"
+            return false
+        }
+        val versioned = updated.copy(version = nextVersion)
+        if (repository.saveScript(versioned, overwrite = true)) {
+            editing = versioned
+            scripts = repository.getScripts()
+            onScriptChanged(versioned)
+            return true
+        } else {
+            validationMessage = "Ошибка: сценарий не сохранён"
+            return false
+        }
+    }
+
+    /** Тап по узлу завершает связь из выбранного порта (если выбран) */
+    fun connectTo(stepId: String) {
+        val from = pendingPort ?: return
+        val current = editing ?: return
+        if (from.first == stepId) return // самосвязь запрещена
+        val existing = current.connections[from.first] ?: emptyList()
+        if (stepId in existing) {
+            validationMessage = "Связь уже существует"
+            pendingPort = null
+            return
+        }
+        val newConnections = current.connections + (from.first to (existing + stepId))
+        persist(current.copy(connections = newConnections, version = current.version + 1))
+        validationMessage = "Связь ${from.second} → узел сохранена"
+        pendingPort = null
+    }
+
+    /** Удалить связь */
+    fun disconnect(fromId: String, toId: String) {
+        val current = editing ?: return
+        val newTargets = (current.connections[fromId] ?: emptyList()) - toId
+        val newConnections = if (newTargets.isEmpty()) {
+            current.connections - fromId
+        } else {
+            current.connections + (fromId to newTargets)
+        }
+        persist(current.copy(connections = newConnections, version = current.version + 1))
+    }
+    var layout by remember(editing?.id) { mutableStateOf(editing?.layout ?: emptyMap()) }
+
+    val graph: GraphModel? = remember(editing) {
+        editing?.let { ScriptGraphBuilder.build(it) }
+    }
+    val issues: List<ValidationIssue> = remember(editing) {
+        if (editing == null) emptyList() else runCatching { ScriptGraphValidator.validate(editing!!) }
+            .getOrElse { listOf(ValidationIssue(Severity.ERROR, null, "Не удалось проверить сценарий. Проверьте импортированные данные.")) }
+    }
+
+    fun addStepOfType(type: String) {
+        val current = editing ?: return
+        val newStep: ScriptStep = when (type) {
+            "delay" -> ScriptStep.Delay(1000L)
+            "notification" -> ScriptStep.Notification("Уведомление", "Текст уведомления")
+            "http" -> ScriptStep.HttpRequest(method = "GET", url = "https://example.com")
+            "browser" -> ScriptStep.BrowserAction(operation = com.minis.aiautomationhub.script.BrowserOperation.READ_TEXT, storeAs = "pageText")
+            "condition" -> ScriptStep.Condition(
+                left = ScriptValue.Str("{{value}}"),
+                operator = ">=",
+                right = ScriptValue.Num(30.0),
+                onTrue = listOf(ScriptStep.Notification("Результат", "Порог пройден")),
+                onFalse = listOf(ScriptStep.Notification("Результат", "Порог не пройден"))
+            )
+            "log" -> ScriptStep.Log("Сообщение в журнал")
+            "variable" -> ScriptStep.SetVariable("myVar", ScriptValue.Str("0"))
+            "loop" -> ScriptStep.Loop(count = 3, body = listOf(ScriptStep.Log("Итерация {{__loop_index}}")))
+            "foreach" -> ScriptStep.Foreach(collectionVariable = "items", itemVariable = "item", body = listOf(ScriptStep.Log("{{item}}")))
+            "confirmation" -> ScriptStep.UserConfirmation(
+                prompt = "Продолжить выполнение?",
+                onConfirm = listOf(ScriptStep.Log("Пользователь подтвердил")),
+                onCancel = listOf(ScriptStep.Log("Пользователь отменил"))
+            )
+            "launchApp" -> ScriptStep.LaunchApp("com.example.app")
+            "xPublish" -> ScriptStep.XPublishText("Текст публикации")
+            "androidAction" -> ScriptStep.AndroidAppAction(
+                operation = com.minis.aiautomationhub.script.AndroidActionOperation.WAIT_FOR_TEXT,
+                targetPackage = "com.example.app", selector = "Continue"
+            )
+            "openUrl" -> ScriptStep.OpenUrl("https://example.com")
+            else -> return
+        }
+        persist(current.copy(steps = current.steps + newStep, version = current.version + 1))
+        // Open the actual property editor immediately; otherwise new blocks keep
+        // placeholder values (for example https://example.com or a fixed delay).
+        stepToEdit = newStep
+    }
+
+    fun deleteStep(stepId: String) {
+        val current = editing ?: return
+        persist(
+            current.copy(
+                steps = current.steps.filterNot { it.id == stepId },
+                connections = current.connections.filterNot { it.key == stepId || it.value.contains(stepId) },
+                version = current.version + 1
+            )
+        )
+        if (selectedStepId == stepId) selectedStepId = null
+    }
+
+    fun moveStep(index: Int, direction: Int) {
+        val current = editing ?: return
+        val steps = current.steps.toMutableList()
+        val target = index + direction
+        if (target in steps.indices) {
+            steps.add(target, steps.removeAt(index))
+            persist(current.copy(steps = steps.toList(), version = current.version + 1))
+        }
+    }
+
+    Column(modifier = Modifier
+        .fillMaxSize()
+        .background(colors.background)) {
+        commonStatusBar()
+
+        // Полотно
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(start = 22.dp, end = 20.dp)
+        ) {
+            // Мастхед + переключатель режима
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Column {
+                    commonMarginalia("ЛИСТ 014 · МАРШРУТЫ · HUB/07")
+                    Text(
+                        text = "МАРШРУТЫ",
+                        style = typography.displayLarge,
+                        color = colors.onSurface
+                    )
+                    Text(
+                        text = editing?.name ?: "НЕТ АКТИВНОГО СЦЕНАРИЯ",
+                        style = typography.monoMedium,
+                        color = colors.onSurfaceVariant
+                    )
+                }
+                if (experienceMode == "professional") {
+                    Row {
+                        ModeButton(mode = EditorMode.Graph, current = mode, label = "СХЕМА") {
+                            mode = EditorMode.Graph
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        ModeButton(mode = EditorMode.List, current = mode, label = "СПИС") {
+                            mode = EditorMode.List
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "ПРОСТОЙ РЕЖИМ · СПИСОК ШАГОВ",
+                        style = typography.monoSmall,
+                        color = colors.plot
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (experienceMode == "simple") {
+                Text(
+                    text = "Добавляйте шаги снизу и нажимайте на шаг, чтобы настроить его. Перед запуском проверьте предупреждения.",
+                    style = typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
+
+            // Сообщения валидации и сохранения
+            validationMessage?.let { msg ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                        .background(
+                            if (msg.startsWith("Ошибка")) colors.error.copy(alpha = 0.12f) else colors.plot.copy(alpha = 0.12f),
+                            RoundedCornerShape(2.dp)
+                        )
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = msg,
+                        style = typography.monoSmall,
+                        color = if (msg.startsWith("Ошибка")) colors.error else colors.plot
+                    )
+                }
+            }
+
+            if (editing == null) {
+                // Пустое состояние — нет сценариев
+                commonEmptyState(
+                    title = "Нет сценариев",
+                    subtitle = "Создайте новый сценарий, чтобы начать редактирование."
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = onCreateScript,
+                    modifier = Modifier.fillMaxWidth().height(HubComponent.buttonHeight),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
+                    shape = HubShape.none
+                ) {
+                    Text("СОЗДАТЬ СЦЕНАРИЙ", style = typography.monoMedium, color = colors.plotInverse)
+                }
+            } else {
+                // Переключатель сценариев (если их несколько)
+                if (scripts.size > 1) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(72.dp)
+                            .padding(bottom = 8.dp)
+                    ) {
+                        itemsIndexed(scripts) { _, script ->
+                            Text(
+                                text = if (script.id == editing?.id) "▸ ${script.name}" else script.name,
+                                style = typography.monoSmall,
+                                color = if (script.id == editing?.id) colors.plot else colors.onSurfaceVariant,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { editing = script; selectedStepId = null }
+                                    .padding(vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+
+                when (mode) {
+                    EditorMode.Graph -> {
+                        if (graph != null) {
+                            GraphEditor(
+                                script = editing!!,
+                                graph = graph,
+                                selectedStepId = selectedStepId,
+                                onStepSelected = { stepId ->
+                                    if (pendingPort != null) {
+                                        connectTo(stepId)
+                                    } else {
+                                        selectedStepId = stepId
+                                        editing?.steps?.firstOrNull { it.id == stepId }?.let { stepToEdit = it }
+                                    }
+                                },
+                                onPortTap = ::selectPort,
+                                pendingPort = pendingPort,
+                                onNodeMoved = { stepId, x, y ->
+                                    val updatedLayout = layout + (stepId to NodePosition(x, y))
+                                    layout = updatedLayout
+                                    editing?.let {
+                                        persist(it.copy(layout = updatedLayout))
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .background(colors.surface, RoundedCornerShape(2.dp))
+                            )
+                        }
+                    }
+                    EditorMode.List -> {
+                        LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                            itemsIndexed(editing!!.steps) { index, step ->
+                                StepListRow(
+                                    index = index + 1,
+                                    step = step,
+                                    selected = selectedStepId == step.id,
+                                  onClick = { selectedStepId = step.id; stepToEdit = step },
+                                    onMoveUp = { moveStep(index, -1) },
+                                    onMoveDown = { moveStep(index, 1) },
+                                    onDelete = { deleteStep(step.id) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Валидация
+                if (issues.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp)
+                    ) {
+                        issues.take(5).forEach { issue ->
+                            Text(
+                                text = "${if (issue.severity.name == "ERROR") "✗" else "⚠"} ${issue.message}",
+                                style = typography.monoSmall,
+                                color = if (issue.severity.name == "ERROR") colors.error else colors.warning,
+                                modifier = Modifier.padding(vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (experienceMode == "professional") {
+                // Список связей (TASK B: удаление)
+                val currentEdit = editing
+                if (currentEdit != null && currentEdit.connections.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = "СВЯЗИ (${currentEdit.connections.values.sumOf { it.size }})",
+                            style = typography.monoSmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
+                        currentEdit.connections.forEach { (fromId, targets) ->
+                            targets.forEach { toId ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "$fromId → $toId",
+                                        style = typography.monoSmall,
+                                        color = colors.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = "УДАЛИТЬ",
+                                        style = typography.monoSmall,
+                                        color = colors.error,
+                                        modifier = Modifier
+                                            .clickable { disconnect(fromId, toId) }
+                                            .padding(4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                }
+
+                // Добавление шагов
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    AddStepButton("ЗАДЕРЖКА") { addStepOfType("delay") }
+                    AddStepButton("УВЕД") { addStepOfType("notification") }
+                    AddStepButton("HTTP") { addStepOfType("http") }
+                    AddStepButton("БРАУЗЕР") { addStepOfType("browser") }
+                    AddStepButton("УСЛОВИЕ") { addStepOfType("condition") }
+                }
+                if (experienceMode == "simple") {
+                    Button(
+                        onClick = { addStepOfType("xPublish") },
+                        modifier = Modifier.fillMaxWidth().height(HubComponent.ghostButtonHeight),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
+                        shape = HubShape.none
+                    ) { Text("СОЗДАТЬ ПУБЛИКАЦИЮ В X →", style = typography.monoMedium) }
+                    Button(
+                        onClick = { addStepOfType("androidAction") },
+                        modifier = Modifier.fillMaxWidth().height(HubComponent.ghostButtonHeight),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
+                        shape = HubShape.none
+                    ) {
+                        Text("УПРАВЛЯТЬ ДРУГИМ ПРИЛОЖЕНИЕМ →", style = typography.monoMedium)
+                    }
+                    Text(
+                        "Выбери установленное приложение и укажи, какой элемент нажать или заполнить. Перед каждым действием будет подтверждение.",
+                        style = typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                }
+                if (experienceMode == "professional") {
+                    Button(
+                        onClick = { showMoreStepTypes = true },
+                        modifier = Modifier.fillMaxWidth().height(HubComponent.ghostButtonHeight),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                        shape = HubShape.none
+                    ) { Text("ДРУГИЕ ТИПЫ ШАГОВ +", style = typography.monoMedium, color = colors.onSurface) }
+                }
+
+                // AI-генерация
+                Button(
+                    onClick = onAiGenerate,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(HubComponent.ghostButtonHeight)
+                        .padding(top = 8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                    shape = HubShape.none
+                ) {
+                    Icon(
+                        imageVector = commonIcons.theme,
+                        contentDescription = null
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("AI-ГЕНЕРАЦИЯ →", style = typography.monoMedium, color = colors.onSurface)
+                }
+
+                if (experienceMode == "professional") {
+                // Экспорт / Импорт через буфер обмена
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            val scripts = repository.getScripts()
+                            if (scripts.isEmpty()) {
+                                validationMessage = "Ошибка: нет сценариев для экспорта"
+                            } else {
+                                val json = ScriptTransfer.export(scripts)
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                clipboard.setPrimaryClip(
+                                    android.content.ClipData.newPlainText("AI Automation Hub сценарии", json)
+                                )
+                                validationMessage = "Экспортировано сценариев: ${scripts.size}"
+                            }
+                        },
+                        modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                        shape = HubShape.none
+                    ) {
+                        Text("ЭКСПОРТ →", style = typography.monoMedium, color = colors.onSurface)
+                    }
+                    Button(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            val clip = clipboard.primaryClip
+                            val json = clip?.getItemAt(0)?.text?.toString()
+                            if (json.isNullOrBlank()) {
+                                validationMessage = "Ошибка: буфер обмена пуст"
+                            } else {
+                                try {
+                                    val imported = ScriptTransfer.parse(json)
+                                    val failed = imported.count { !repository.saveScript(it, overwrite = true) }
+                                    scripts = repository.getScripts()
+                                    editing = scripts.firstOrNull { current -> current.id == editing?.id } ?: editing ?: scripts.firstOrNull()
+                                    validationMessage = if (failed == 0) {
+                                        "Импортировано сценариев: ${imported.size}"
+                                    } else {
+                                        "Импортировано: ${imported.size - failed}; не сохранено: $failed"
+                                    }
+                                } catch (e: Exception) {
+                                    validationMessage = "Ошибка импорта: формат или содержимое сценария недопустимо"
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                        shape = HubShape.none
+                    ) {
+                        Text("← ИМПОРТ", style = typography.monoMedium, color = colors.onSurface)
+                    }
+                }
+
+                // PC-03: одна кнопка «Запустить/Остановить» для активного сценария
+                val isThisRunning = runningScriptId == editing?.id
+                Button(
+                    onClick = {
+                        val script = editing ?: return@Button
+                        if (isThisRunning) {
+                            runner.cancel(script.id)
+                            validationMessage = "Отправлен запрос на остановку сценария"
+                        } else if (issues.any { it.severity.name == "ERROR" }) {
+                            validationMessage = "Ошибка: исправьте критические проблемы сценария перед запуском"
+                        } else {
+                            runningScriptId = script.id
+                            validationMessage = "Сценарий запущен: " + script.name
+                            runScope.launch {
+                                try {
+                                    val result = runner.run(script)
+                                    validationMessage = "Выполнение завершено: " + result.status.name
+                                } catch (_: kotlinx.coroutines.CancellationException) {
+                                    validationMessage = "Выполнение отменено"
+                                } catch (_: Exception) {
+                                    validationMessage = "Ошибка выполнения сценария"
+                                } finally {
+                                    if (runningScriptId == script.id) runningScriptId = null
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(HubComponent.buttonHeight)
+                        .padding(top = 8.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isThisRunning) colors.error else colors.plot,
+                        contentColor = colors.plotInverse
+                    ),
+                    shape = HubShape.none
+                ) {
+                    Icon(
+                        imageVector = if (isThisRunning) commonIcons.sync else commonIcons.routeTg,
+                        contentDescription = null
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (isThisRunning) "ОСТАНОВИТЬ ВЫПОЛНЕНИЕ" else "ЗАПУСТИТЬ СЦЕНАРИЙ",
+                        style = typography.monoMedium,
+                        color = if (isThisRunning) colors.error else colors.plotInverse
+                    )
+                }
+
+                // Сохранение
+                Button(
+                    onClick = {
+                        val errors = issues.filter { it.severity.name == "ERROR" }
+                        if (errors.isNotEmpty()) {
+                            validationMessage = "Ошибка: сценарий не сохранён (${errors.size} критических проблем)"
+                        } else {
+                            val current = editing
+                            if (current != null && persist(current.copy(layout = layout, version = current.version + 1))) {
+                                validationMessage = "Сценарий сохранён"
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(HubComponent.buttonHeight),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
+                    shape = HubShape.none
+                ) {
+                    Icon(Icons.Filled.Save, contentDescription = null, tint = colors.plotInverse)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("СОХРАНИТЬ МАРШРУТ", style = typography.monoMedium, color = colors.plotInverse)
+                }
+            }
+        }
+
+                }
+
+        if (showMoreStepTypes) {
+            AlertDialog(
+                onDismissRequest = { showMoreStepTypes = false },
+                title = { Text("ДОПОЛНИТЕЛЬНЫЕ ШАГИ", style = typography.titleLarge, color = colors.onSurface) },
+                text = {
+                    Column {
+                        listOf(
+                            "variable" to "Переменная",
+                            "log" to "Запись в журнал",
+                            "loop" to "Цикл",
+                            "foreach" to "Перебор коллекции",
+                            "confirmation" to "Подтверждение пользователя",
+                            "launchApp" to "Запуск приложения",
+                            "xPublish" to "Публикация текста в X",
+                            "androidAction" to "Действие Android-приложения",
+                            "openUrl" to "Открыть URL"
+                        ).forEach { (type, label) ->
+                            TextButton(
+                                onClick = { addStepOfType(type); showMoreStepTypes = false },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(label, color = colors.plot) }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showMoreStepTypes = false }) { Text("Закрыть") } }
+            )
+        }
+
+        // Редактор свойств выбранного шага (TASK A)
+        stepToEdit?.let { editingStep ->
+            StepEditDialog(
+                step = editingStep,
+                onDismiss = { stepToEdit = null },
+                onSave = { updatedStep ->
+                    val current = editing
+                    if (current != null) {
+                        val newSteps = replaceStepRecursively(current.steps, updatedStep)
+                        if (persist(current.copy(
+                            steps = newSteps,
+                            version = current.version + 1
+                        ))) {
+                            validationMessage = "Шаг «${stepLabelOf(updatedStep)}» сохранён"
+                        }
+                    }
+                    stepToEdit = null
+                }
+            )
+        }
+
+        commonDock(
+            items = listOf(
+                DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
+                DockItem(icon = commonIcons.dockRoutes, label = "Маршруты", active = true),
+                DockItem(icon = commonIcons.dockJournal, label = "Журнал", active = false),
+                DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = false),
+                DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = false)
+            )
+        )
+    }
+}
+
+/** Кнопка переключения режима редактора. */
+@Composable
+private fun ModeButton(
+    mode: EditorMode,
+    current: EditorMode,
+    label: String,
+    onClick: () -> Unit
+) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    val active = mode == current
+    Box(
+        modifier = Modifier
+            .background(
+                if (active) colors.plot else colors.surfaceElevated,
+                RoundedCornerShape(2.dp)
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = label,
+            style = typography.monoSmall,
+            color = if (active) colors.plotInverse else colors.onSurfaceVariant,
+            fontWeight = FontWeight.W700
+        )
+    }
+}
+
+/** Кнопка добавления шага определённого типа. */
+@Composable
+private fun AddStepButton(label: String, onClick: () -> Unit) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    Box(
+        modifier = Modifier
+            .background(colors.surfaceElevated, RoundedCornerShape(2.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Text(text = label, style = typography.monoSmall, color = colors.onSurface)
+    }
+}
+
+/** Строка списка шагов. */
+@Composable
+private fun StepListRow(
+    index: Int,
+    step: ScriptStep,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .width(2.dp)
+                .height(40.dp)
+                .background(if (selected) colors.plot else colors.outlineVariant)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = "$index",
+            style = typography.monoSmall,
+            color = colors.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stepLabel(step),
+                style = typography.bodyLarge,
+                color = colors.onSurface,
+                maxLines = 1
+            )
+        }
+        Text("↑", color = colors.onSurfaceVariant, modifier = Modifier.clickable { onMoveUp() }.padding(4.dp))
+        Text("↓", color = colors.onSurfaceVariant, modifier = Modifier.clickable { onMoveDown() }.padding(4.dp))
+        IconButton(onClick = onDelete) {
+            Icon(Icons.Filled.Delete, contentDescription = "Удалить шаг", tint = colors.error)
+        }
+    }
+}
+
+
+/** Подпись шага для сообщений (общая для UI). */
+internal fun stepLabelOf(step: ScriptStep): String = when (step) {
+    is ScriptStep.SetVariable -> "переменная ${step.name}"
+    is ScriptStep.Notification -> "уведомление"
+    is ScriptStep.Delay -> "задержка"
+    is ScriptStep.Log -> "журнал"
+    is ScriptStep.LaunchApp -> "запуск приложения"
+    is ScriptStep.XPublishText -> "публикация в X"
+    is ScriptStep.AndroidAppAction -> "Android · ${step.operation.wireName}"
+    is ScriptStep.OpenUrl -> "URL"
+    is ScriptStep.Condition -> "условие"
+    is ScriptStep.UserConfirmation -> "подтверждение"
+    is ScriptStep.Loop -> "цикл"
+    is ScriptStep.Foreach -> "перебор"
+    is ScriptStep.HttpRequest -> "${step.method} ${step.url.take(30)}"
+    is ScriptStep.BrowserAction -> "браузер ${step.operation.wireName}"
+}
