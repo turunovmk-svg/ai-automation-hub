@@ -1015,3 +1015,7 @@ This section supersedes conflicting older status rows below; historical notes ar
 
 ## Cancellation-aware X publishing — 2026-12-09
 - Wired workflow cancellation through the X publishing host into HttpEngine's cancellation-aware request path. Cancellation is checked before sending and can cancel the in-flight HTTP call; an already accepted post cannot be undone, so the workflow never automatically retries uncertain publication results.
+
+
+## Diagnostics one-tap accessibility setup — 2026-12-09
+- When diagnostics finds Accessibility disabled, it now offers a direct action to Android's accessibility settings, reducing setup friction for beginners.

@@ -2,6 +2,7 @@ package com.minis.aiautomationhub.ui
 
 import android.Manifest
 import android.content.ComponentName
+import android.content.Intent
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -258,6 +259,18 @@ fun DiagnosticsScreen(
                     modifier = Modifier.padding(horizontal = HubSpacing.screenPadding),
                     color = colors.outlineVariant
                 )
+            }
+            if (items.any { it.title == "Android Accessibility" && it.healthy == false }) {
+                Button(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
+                    shape = HubShape.none
+                ) { Text("ОТКРЫТЬ НАСТРОЙКИ СПЕЦИАЛЬНЫХ ВОЗМОЖНОСТЕЙ") }
             }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(
