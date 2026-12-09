@@ -278,6 +278,16 @@ class ScriptConfirmationAndSecretsTest {
         val positionResult = ScriptEngine(FakeHost()).execute(script, resumeFrom = invalidPosition)
         assertEquals(ScriptStatus.FAILED, positionResult.status)
         assertEquals("INVALID_RESUME_CHECKPOINT", positionResult.error)
+
+        val unknownCompletedStep = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            variables = emptyMap(),
+            completedStepIds = setOf("not-a-step-in-this-workflow")
+        )
+        val unknownStepResult = ScriptEngine(FakeHost()).execute(script, resumeFrom = unknownCompletedStep)
+        assertEquals(ScriptStatus.FAILED, unknownStepResult.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", unknownStepResult.error)
     }
 
     @Test
