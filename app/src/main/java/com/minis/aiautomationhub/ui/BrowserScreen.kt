@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import java.net.URI
 import com.minis.aiautomationhub.ai.HttpAiProvider
-import com.minis.aiautomationhub.ai.BrowserActionSuggestion
 import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.SecretStore
 import com.minis.aiautomationhub.script.PinnedWebViewProxy
@@ -492,6 +491,9 @@ fun BrowserScreen() {
                     showAiPageConsent = false
                     aiSuggestionBusy = true
                     aiSuggestionMessage = null
+                    val taskSnapshot = browserAiTask
+                    val urlSnapshot = currentUrl
+                    val pageTextSnapshot = pageText.take(12_000)
                     scope.launch {
                         try {
                             val suggestion = withContext(Dispatchers.IO) {
@@ -507,7 +509,7 @@ fun BrowserScreen() {
                                         override fun replaceAll(values: Map<String, String>) = AppSecrets.replaceAll(values)
                                     }
                                 )
-                                provider.suggestBrowserAction(browserAiTask, currentUrl, pageText.take(12_000))
+                                provider.suggestBrowserAction(taskSnapshot, urlSnapshot, pageTextSnapshot)
                             }
                             selector = suggestion.selector
                             fillValue = suggestion.value
