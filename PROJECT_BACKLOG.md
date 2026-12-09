@@ -937,3 +937,8 @@
 ## Validate complete sync response before applying changes — 2026-12-09
 - Reworked Android sync to validate every remote script and deletion record before mutating local state. Missing arrays, malformed identities/versions, incomplete workflow definitions and inline credentials now reject the response before deletion/import processing begins.
 - Local writes can still fail mid-application because Android SharedPreferences and D1 are not a distributed transaction; failures are surfaced and local data is preserved wherever the individual operation permits. Tests remain unrun.
+
+
+## Expired backend session handling — 2026-12-09
+- Any authenticated backend request returning HTTP 401 now clears the stale encrypted session token. The UI can require a fresh login instead of leaving the device in a false authenticated state.
+- Runtime and UI state refresh still require final tests.

@@ -156,6 +156,10 @@ class BackendClient private constructor(private val context: Context) {
             }
 
             val statusCode = connection.responseCode
+            if (statusCode == 401 && requireAuth) {
+                // Do not keep presenting an expired/revoked session as authenticated.
+                clearAuthToken()
+            }
             if (statusCode in 300..399) {
                 return BackendResponse(false, statusCode, null,
                     "Backend redirects are not followed for security; verify the configured HTTPS URL")
