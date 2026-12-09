@@ -832,3 +832,8 @@
 ## TikTok OAuth configuration hardening — 2026-12-09
 - Reject obvious placeholder values for TikTok client credentials and require the exact callback route, with regression tests for both cases.
 - Tests remain unrun.
+
+
+## TikTok OpenSDK native result exchange — 2026-12-09
+- Worker start now returns the configured Client Key and exact HTTPS redirect URI to the authenticated app; added a one-time authenticated code-exchange endpoint for native OpenSDK results, using the encrypted server-side PKCE verifier and keeping the TikTok client secret in Worker secrets.
+- This supplements the browser callback/claim fallback. Official Android OpenSDK integration is being wired next; provider setup and runtime tests remain pending.

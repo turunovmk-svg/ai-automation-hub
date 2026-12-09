@@ -642,7 +642,7 @@ async function startTikTokOAuth(request: Request, env: Env, userId: string): Pro
   authorize.searchParams.set("state", state);
   authorize.searchParams.set("code_challenge", challenge);
   authorize.searchParams.set("code_challenge_method", "S256");
-  return json({ success: true, authUrl: authorize.toString() });
+  return json({ success: true, authUrl: authorize.toString(), clientKey: env.TIKTOK_CLIENT_KEY, redirectUri: env.TIKTOK_REDIRECT_URI });
 }
 
 function tiktokAppRedirect(params: Record<string, string>): Response {
@@ -736,6 +736,72 @@ async function completeTikTokOAuthCallback(request: Request, env: Env): Promise<
   ).bind(claimCode, row.user_id, encrypted.iv, encrypted.ciphertext, new Date().toISOString(), now + 180).run();
   await env.DB.prepare("DELETE FROM tiktok_oauth_states WHERE state = ?").bind(state).run();
   return tiktokAppRedirect({ claim: claimCode, state });
+}
+
+
+async function exchangeTikTokOAuthCode(request: Request, env: Env, userId: string): Promise<Response> {
+  if (!tiktokOAuthConfigurationIsValid(env)) {
+    return json({ success: false, error: "TikTok OAuth is not configured on this backend." }, 503);
+  }
+  const body = await readJson(request);
+  const state = body?.state;
+  const code = body?.code;
+  if (typeof state !== "string" || !/^[A-Za-z0-9_-]{32,128}$/.test(state) ||
+      typeof code !== "string" || code.length < 8 || code.length > 4096) {
+    return json({ success: false, error: "Invalid TikTok authorization response." }, 400);
+  }
+  const row = await env.DB.prepare(
+    "SELECT user_id, verifier_iv, verifier_ciphertext, expires_at FROM tiktok_oauth_states WHERE state = ? AND user_id = ?",
+  ).bind(state, userId).first<{ user_id: string; verifier_iv: string; verifier_ciphertext: string; expires_at: number }>();
+  if (!row || row.expires_at <= Math.floor(Date.now() / 1000)) {
+    if (row) await env.DB.prepare("DELETE FROM tiktok_oauth_states WHERE state = ?").bind(state).run();
+    return json({ success: false, error: "TikTok authorization state expired. Start again." }, 410);
+  }
+  const verifierPayload = await decryptTiktokClaim(env, row.user_id, state, row.verifier_iv, row.verifier_ciphertext);
+  const codeVerifier = verifierPayload?.code_verifier;
+  if (typeof codeVerifier !== "string" || !/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier)) {
+    await env.DB.prepare("DELETE FROM tiktok_oauth_states WHERE state = ?").bind(state).run();
+    return json({ success: false, error: "TikTok authorization state invalid." }, 403);
+  }
+  // Consume the one-time state before making the token exchange request.
+  await env.DB.prepare("DELETE FROM tiktok_oauth_states WHERE state = ? AND user_id = ?")
+    .bind(state, userId).run();
+  const form = new URLSearchParams({
+    client_key: env.TIKTOK_CLIENT_KEY!,
+    client_secret: env.TIKTOK_CLIENT_SECRET!,
+    code,
+    grant_type: "authorization_code",
+    redirect_uri: env.TIKTOK_REDIRECT_URI!,
+    code_verifier: codeVerifier,
+  });
+  let tokenResponse: Response;
+  try {
+    tokenResponse = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", "cache-control": "no-cache" },
+      body: form.toString(),
+      redirect: "error",
+    });
+  } catch {
+    return json({ success: false, error: "TikTok token exchange failed." }, 502);
+  }
+  const tokenBody = await tokenResponse.json().catch(() => null) as Record<string, unknown> | null;
+  const accessToken = tokenBody?.access_token;
+  const refreshToken = tokenBody?.refresh_token;
+  if (!tokenResponse.ok || typeof accessToken !== "string" || !accessToken ||
+      typeof refreshToken !== "string" || !refreshToken) {
+    return json({ success: false, error: "TikTok token exchange failed." }, 502);
+  }
+  return json({
+    success: true,
+    access_token: accessToken,
+    refresh_token: refreshToken,
+    open_id: typeof tokenBody.open_id === "string" ? tokenBody.open_id : "",
+    scope: typeof tokenBody.scope === "string" ? tokenBody.scope : "",
+    expires_in: Number(tokenBody.expires_in) || 0,
+    refresh_expires_in: Number(tokenBody.refresh_expires_in) || 0,
+    token_type: typeof tokenBody.token_type === "string" ? tokenBody.token_type : "Bearer",
+  });
 }
 
 async function claimTikTokOAuth(request: Request, env: Env, userId: string): Promise<Response> {
@@ -851,7 +917,7 @@ export default {
       } else if (
         (url.pathname === "/auth/register" || url.pathname === "/auth/login" ||
          url.pathname === "/auth/sync" || url.pathname === "/auth/vault" || url.pathname === "/api/v1/scripts" ||
-         url.pathname === "/oauth/tiktok/start" || url.pathname === "/oauth/tiktok/claim" ||
+         url.pathname === "/oauth/tiktok/start" || url.pathname === "/oauth/tiktok/exchange" || url.pathname === "/oauth/tiktok/claim" ||
          url.pathname === "/oauth/tiktok/refresh" || url.pathname === "/oauth/tiktok/callback") &&
         !authConfigurationIsValid(env)
       ) {
@@ -869,6 +935,13 @@ export default {
               status: 429, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
             })
           : await completeTikTokOAuthCallback(request, env);
+      } else if (request.method === "POST" && url.pathname === "/oauth/tiktok/exchange") {
+        const userId = await authorizedUser(request, env);
+        response = !userId
+          ? json({ success: false, error: "Unauthorized" }, 401)
+          : await rateLimitExceeded(request, env, "tiktok-oauth-exchange")
+            ? json({ success: false, error: "Too many TikTok OAuth exchanges." }, 429)
+            : await exchangeTikTokOAuthCode(request, env, userId);
       } else if (request.method === "POST" && url.pathname === "/oauth/tiktok/claim") {
         const userId = await authorizedUser(request, env);
         response = userId
