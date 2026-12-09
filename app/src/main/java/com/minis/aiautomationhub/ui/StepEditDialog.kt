@@ -213,6 +213,35 @@ fun StepEditDialog(
                         }
                     }
 
+                    is ScriptStep.XPublishText -> {
+                        var postText by remember { mutableStateOf(step.text) }
+                        Text(
+                            "Публикация всегда требует отдельного подтверждения при запуске. Подключите X в разделе «Интеграции». Секреты в тексте запрещены.",
+                            style = typography.bodySmall,
+                            color = colors.onSurfaceVariant
+                        )
+                        TextField(
+                            value = postText,
+                            onValueChange = { postText = it.take(2000) },
+                            label = { Text("Текст публикации в X") },
+                            minLines = 3,
+                            maxLines = 6,
+                            colors = fieldColors(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            "${postText.codePointCount(0, postText.length)} / 280 символов",
+                            style = typography.monoSmall,
+                            color = if (postText.codePointCount(0, postText.length) > 280) colors.error else colors.onSurfaceVariant
+                        )
+                        SaveAction {
+                            if (postText.trim().isNotEmpty() &&
+                                postText.codePointCount(0, postText.length) <= 280 &&
+                                !postText.contains("{{secret:", ignoreCase = true)
+                            ) onSave(step.copy(text = postText.trim()))
+                        }
+                    }
+
                     is ScriptStep.AndroidAppAction -> {
                         var operation by remember { mutableStateOf(step.operation) }
                         var operationMenuExpanded by remember { mutableStateOf(false) }
@@ -644,6 +673,7 @@ private fun stepTitle(step: ScriptStep): String = when (step) {
     is ScriptStep.Delay -> "Задержка"
     is ScriptStep.Log -> "Журнал"
     is ScriptStep.LaunchApp -> "Запуск приложения"
+    is ScriptStep.XPublishText -> "Публикация текста в X"
     is ScriptStep.AndroidAppAction -> "Действие Android-приложения"
     is ScriptStep.OpenUrl -> "Открытие URL"
     is ScriptStep.Condition -> "Условие"

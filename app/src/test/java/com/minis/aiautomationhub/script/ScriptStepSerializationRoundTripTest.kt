@@ -46,6 +46,13 @@ class ScriptStepSerializationRoundTripTest {
     }
 
     @Test
+    fun `X publishing step round trip`() {
+        val step = ScriptStep.XPublishText(text = "Hello from a workflow", id = "x-post-1")
+        val restored = gson.fromJson(gson.toJson(step), ScriptStep::class.java) as ScriptStep.XPublishText
+        assertEquals(step, restored)
+    }
+
+    @Test
     fun `Android accessibility action round trip`() {
         val step = ScriptStep.AndroidAppAction(
             operation = AndroidActionOperation.SET_TEXT_BY_VIEW_ID,

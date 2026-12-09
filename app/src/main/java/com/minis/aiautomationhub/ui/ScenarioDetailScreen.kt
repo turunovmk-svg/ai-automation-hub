@@ -260,6 +260,7 @@ private fun stepTitle(step: ScriptStep): String = when (step) {
     is ScriptStep.Loop -> "Цикл · ${step.count} итераций"
     is ScriptStep.UserConfirmation -> "Подтверждение пользователя"
     is ScriptStep.LaunchApp -> "Запуск приложения"
+    is ScriptStep.XPublishText -> "Публикация текста в X"
     is ScriptStep.AndroidAppAction -> "Действие Android · ${step.operation.wireName}"
     is ScriptStep.OpenUrl -> "Открыть URL"
     is ScriptStep.BrowserAction -> "Действие браузера · ${step.operation}"

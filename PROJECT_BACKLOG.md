@@ -974,3 +974,8 @@
 ## X publishing as a deterministic workflow step — 2026-12-09
 - Added `x-publish-text` to the script model and JSON adapter. It validates 1–280 Unicode code points, refuses secret placeholders in post text, always requests a user confirmation, then calls the native X OAuth/publishing integration. A run fails if the provider does not confirm creation.
 - Editor, AI prompt, graph labels, summaries, and tests still need wiring before this feature is considered complete. No build/test run.
+
+
+## X publishing step editor and AI wiring — 2026-12-09
+- Added the X post step to the beginner/professional step menus, Russian editor and summaries, and AI workflow schema. AI-generated posts are rejected if empty/over 280 code points or containing secret placeholders. Every execution still prompts for confirmation.
+- Added JSON, graph-validator and AI-validator regression tests; none run.

@@ -67,6 +67,14 @@ object WorkflowValidator {
     private fun validateAiSafety(steps: List<com.minis.aiautomationhub.script.ScriptStep>) {
         steps.forEach { step ->
             when (step) {
+                is com.minis.aiautomationhub.script.ScriptStep.XPublishText -> {
+                    require(step.text.isNotBlank() && step.text.codePointCount(0, step.text.length) <= 280) {
+                        "AI-сценарий содержит некорректный текст публикации X"
+                    }
+                    require(!step.text.contains("{{secret:", ignoreCase = true)) {
+                        "AI-сценарий не может публиковать секреты в X"
+                    }
+                }
                 is com.minis.aiautomationhub.script.ScriptStep.AndroidAppAction -> {
                     require(step.requireConfirmation) { "AI-сценарий не может отключать подтверждение действий Android" }
                     require(!step.allowPasswordField) { "AI-сценарий не может разрешать ввод в поля пароля" }

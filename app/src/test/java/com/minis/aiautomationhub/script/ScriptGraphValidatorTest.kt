@@ -27,6 +27,14 @@ class ScriptGraphValidatorTest {
     }
 
     @Test
+    fun `X publishing step rejects empty or oversized posts`() {
+        val valid = ScriptDefinition("x-valid", "X post", steps = listOf(ScriptStep.XPublishText("Hello", id = "x1")))
+        assertTrue(ScriptGraphValidator.validate(valid).none { it.severity == Severity.ERROR })
+        val invalid = ScriptDefinition("x-invalid", "X post", steps = listOf(ScriptStep.XPublishText("x".repeat(281), id = "x2")))
+        assertTrue(ScriptGraphValidator.validate(invalid).any { it.severity == Severity.ERROR })
+    }
+
+    @Test
     fun `Android action validates package timeout and required selector`() {
         val valid = ScriptDefinition(
             id = "android-valid",

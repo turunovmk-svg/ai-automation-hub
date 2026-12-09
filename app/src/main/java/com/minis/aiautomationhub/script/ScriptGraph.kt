@@ -133,6 +133,7 @@ object ScriptGraphBuilder {
             is ScriptStep.BrowserAction -> "Браузер: ${step.operation.wireName}"
             is ScriptStep.Log -> "Лог: ${step.message.take(30)}"
             is ScriptStep.LaunchApp -> "Запуск: ${step.packageName}"
+            is ScriptStep.XPublishText -> "Публикация X: ${step.text.take(24)}"
             is ScriptStep.AndroidAppAction -> "Android: ${step.operation.wireName} · ${step.targetPackage}"
             is ScriptStep.OpenUrl -> "URL: ${step.url.take(30)}"
             is ScriptStep.UserConfirmation -> "Подтверждение"

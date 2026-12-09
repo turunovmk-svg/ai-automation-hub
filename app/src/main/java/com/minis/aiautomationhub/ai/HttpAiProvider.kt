@@ -105,6 +105,7 @@ class HttpAiProvider(
             - {"type":"http-request","method":"GET","url":"https://...","headers":{"K":"V"},"body":"...","timeoutMs":15000,"maxRetries":0,"storeResponseAs":"resp","storeStatusAs":"status","extract":{"имя":"путь.a.0.b"},"failOnHttpError":true}
               В url/headers/body можно {{переменная}} и {{secret:имяСекрета}}.
             - {"type":"launch-app","packageName":"com.example.app"}
+            - {"type":"x-publish-text","text":"Текст публикации (1–280 символов; без секретов; пользователь всегда подтвердит публикацию)"}
             - {"type":"browser-action","operation":"read-text|click|fill|submit","selector":"...","value":"...","storeAs":"pageText","timeoutMs":10000,"requireConfirmation":true}
             - {"type":"android-app-action","operation":"click-text|click-view-id|set-text-by-view-id|read-text-by-view-id|wait-for-text|scroll-forward|scroll-backward|press-back","targetPackage":"полное.имя.пакета","selector":"текст или package:id/name","value":"...","storeAs":"result","timeoutMs":5000,"requireConfirmation":true,"allowPasswordField":false,"sensitiveOutput":true}
             - {"type":"user-confirmation","prompt":"...","onConfirm":[шаги],"onCancel":[шаги]}

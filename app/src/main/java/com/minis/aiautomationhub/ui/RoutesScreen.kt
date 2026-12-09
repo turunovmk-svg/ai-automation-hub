@@ -216,6 +216,7 @@ fun RoutesScreen(
                 onCancel = listOf(ScriptStep.Log("Пользователь отменил"))
             )
             "launchApp" -> ScriptStep.LaunchApp("com.example.app")
+            "xPublish" -> ScriptStep.XPublishText("Текст публикации")
             "androidAction" -> ScriptStep.AndroidAppAction(
                 operation = com.minis.aiautomationhub.script.AndroidActionOperation.WAIT_FOR_TEXT,
                 targetPackage = "com.example.app", selector = "Continue"
@@ -495,6 +496,12 @@ fun RoutesScreen(
                 }
                 if (experienceMode == "simple") {
                     Button(
+                        onClick = { addStepOfType("xPublish") },
+                        modifier = Modifier.fillMaxWidth().height(HubComponent.ghostButtonHeight),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
+                        shape = HubShape.none
+                    ) { Text("СОЗДАТЬ ПУБЛИКАЦИЮ В X →", style = typography.monoMedium) }
+                    Button(
                         onClick = { addStepOfType("androidAction") },
                         modifier = Modifier.fillMaxWidth().height(HubComponent.ghostButtonHeight),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
@@ -685,6 +692,7 @@ fun RoutesScreen(
                             "foreach" to "Перебор коллекции",
                             "confirmation" to "Подтверждение пользователя",
                             "launchApp" to "Запуск приложения",
+                            "xPublish" to "Публикация текста в X",
                             "androidAction" to "Действие Android-приложения",
                             "openUrl" to "Открыть URL"
                         ).forEach { (type, label) ->
@@ -832,6 +840,7 @@ internal fun stepLabelOf(step: ScriptStep): String = when (step) {
     is ScriptStep.Delay -> "задержка"
     is ScriptStep.Log -> "журнал"
     is ScriptStep.LaunchApp -> "запуск приложения"
+    is ScriptStep.XPublishText -> "публикация в X"
     is ScriptStep.AndroidAppAction -> "Android · ${step.operation.wireName}"
     is ScriptStep.OpenUrl -> "URL"
     is ScriptStep.Condition -> "условие"
