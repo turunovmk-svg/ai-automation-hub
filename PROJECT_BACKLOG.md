@@ -623,3 +623,10 @@
 - [ ] P0: run an integrated Android build + JVM suite and Worker test/typecheck when CI capacity is available; current code is source-only.
 - [ ] P1: deploy Cloudflare Worker with real D1 ID, apply migrations and verify account/vault/script round trips on two devices.
 - [ ] P1: implement provider-authorized X/TikTok OAuth flows and publishing with registered app credentials/scopes; manual token validation is not OAuth sign-in.
+
+
+## Editor state consistency follow-up — 2026-12-09
+- [x] Reload latest persisted script by ID rather than trust stale parent state.
+- [x] Propagate versioned editor changes to AppNavigator and use the shared persistence path for step edits.
+- [x] Add tests for successful and malformed X/TikTok user-token response bodies.
+- [ ] Still required: compile and run all regression suites at one integrated HEAD before release.

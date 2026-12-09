@@ -614,3 +614,11 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Secrets UI: clarified that plaintext file export is disabled but the encrypted cross-device vault below is the supported transfer path.
 - Latest source HEAD: `ad29cc26a66485a7039dcd0e3de1eb083a19771f`. A later test-only and wording update was included in the branch; this note should be refreshed after the next HEAD check.
 - Verification status unchanged: no current-HEAD Android build/JVM tests/Worker tests have run. CI remains intentionally skipped to conserve quota. The app is not release-ready; WebView socket-level DNS pinning, deployed Cloudflare configuration, true social OAuth/publishing and end-to-end two-device restore still block completion.
+
+
+## Correction and editor continuity — 2026-12-09
+
+- Browser confirmation no longer needs a second, duplicate confirmation dialog for workflow actions: the first confirmation is bound to the full HTTPS origin and the action is rejected if the active WebView origin changes. WebView URL reads used for the post-confirmation check run on the UI thread. This is an additional guard, not socket-level DNS pinning.
+- Editor state: `RoutesScreen` now reloads the latest persisted script by ID when a stale parent object is passed back in, reports persisted edits to `AppNavigator`, and saves edited steps through the common versioned persistence path. This prevents parent/editor state drift after navigating between screens.
+- Added explicit response-shape regression tests for X and TikTok read-only token checks.
+- Current branch HEAD after these source changes: `e25c54bf709500976a0e099bae0af7d593e0c422`. Documentation update follows separately. No build or test execution has occurred.
