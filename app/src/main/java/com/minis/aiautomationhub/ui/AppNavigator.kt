@@ -577,12 +577,16 @@ private fun ScreenContent(
                     onTimeoutChange = { cycleTimeout(context) },
                     onBackgroundEnable = { enabled -> setBackgroundEnabled(context, enabled) },
                     onSyncToggle = { enabled ->
-                        if (enabled) {
+                        if (!enabled) null else {
                             val repository = ScriptRepository.getInstance(context)
-                            scope.launch {
-                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                    repository.syncWithBackend()
-                                }
+                            val response = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                repository.syncWithBackend()
+                            }
+                            when {
+                                response.success -> "Синхронизация завершена."
+                                response.statusCode == 409 -> "Конфликт версий. Откройте «Аккаунт», чтобы выбрать локальную или серверную копию."
+                                response.statusCode == 401 -> "Ошибка: сессия истекла. Войдите в аккаунт повторно."
+                                else -> "Ошибка: синхронизация не завершена. Проверьте HTTPS backend и подключение."
                             }
                         }
                     },

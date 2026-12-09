@@ -431,3 +431,9 @@
 - [x] Align sensitive header/query-name sets across editor, sync and runtime validation.
 - [x] Add refresh-token and access-key regression assertions.
 - [ ] Run tests.
+
+
+## Settings sync feedback — 2026-12-09
+- [x] Make the Settings one-shot sync action await the actual backend response and show success, version-conflict, expired-session, or generic failure feedback.
+- [x] Prevent duplicate taps while the sync request is running.
+- [ ] Verify Compose callback types and run a sync conflict smoke test.

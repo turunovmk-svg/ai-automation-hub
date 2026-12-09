@@ -21,6 +21,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,7 +47,7 @@ fun SettingsScreen(
     onLanguageChange: () -> Unit = {},
     onTimeoutChange: () -> Unit = {},
     onBackgroundEnable: (Boolean) -> Unit = {},
-    onSyncToggle: (Boolean) -> Unit = {},
+    onSyncToggle: suspend (Boolean) -> String? = { null },
     onClearCache: () -> Unit = {},
     onAccountClick: () -> Unit = {},
     onSecretsClick: () -> Unit = {},
@@ -68,6 +70,9 @@ fun SettingsScreen(
     var timeoutSec by remember { mutableStateOf(prefs.getInt("step_timeout_sec", 15)) }
     var backgroundEnabled by remember { mutableStateOf(prefs.getBoolean("background_enabled", false)) }
     var pendingConfirmations by remember { mutableStateOf(repository.listPendingConfirmations().count { it.confirmed == null }) }
+    val scope = rememberCoroutineScope()
+    var syncing by remember { mutableStateOf(false) }
+    var syncMessage by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
@@ -158,9 +163,30 @@ fun SettingsScreen(
             if (repository.isBackendAuthenticated()) {
                 SettingRow(
                     label = "Синхронизировать сценарии",
-                    value = "выполнить сейчас",
-                    onClick = { onSyncToggle(true) }
+                    value = if (syncing) "выполняется…" else "выполнить сейчас",
+                    onClick = {
+                        if (!syncing) {
+                            syncing = true
+                            scope.launch {
+                                syncMessage = try {
+                                    onSyncToggle(true) ?: "Синхронизация не вернула результат."
+                                } catch (_: Exception) {
+                                    "Ошибка: синхронизация не завершена. Проверьте подключение и аккаунт."
+                                } finally {
+                                    syncing = false
+                                }
+                            }
+                        }
+                    }
                 )
+                syncMessage?.let { message ->
+                    Text(
+                        text = message,
+                        style = typography.monoSmall,
+                        color = if (message.startsWith("Ошибка")) colors.error else colors.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
+                    )
+                }
             } else {
                 SettingRow(
                     label = "Синхронизация сценариев",

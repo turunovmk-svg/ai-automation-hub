@@ -393,3 +393,8 @@
 ## Sensitive query/header name consistency — 2026-12-09
 - Aligned the editor, cloud-sync guard and recursive validator on a broader set of sensitive HTTP field names, including refresh tokens, API-key variants, proxy authorization, access keys and session/cookie fields.
 - Added regression assertions for refresh-token query values and access-key headers. Not run.
+
+
+## Settings sync action result — 2026-12-09
+- The Settings sync row now awaits the backend result instead of launching a fire-and-forget coroutine. It disables duplicate requests while running and surfaces generic success, conflict guidance to Account, expired-session, or network/configuration feedback without echoing raw backend details.
+- Source-only; no Compose compile or runtime sync test has run.
