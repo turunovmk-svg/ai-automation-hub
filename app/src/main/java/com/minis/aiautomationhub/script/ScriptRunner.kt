@@ -41,7 +41,10 @@ class ScriptRunner(private val context: Context) {
         confirmationHandler: UserConfirmationHandler? = null
     ): ExecutionResult = withContext(Dispatchers.IO) {
         // Защита от дублирующего исполнения
-        if (running.putIfAbsent(script.id, AtomicBoolean(false))?.get() == true) {
+        // Any existing entry means another invocation owns this script ID.
+        // Checking only the existing flag allowed two callers to run concurrently
+        // while the first invocation had not yet requested cancellation.
+        if (running.putIfAbsent(script.id, AtomicBoolean(false)) != null) {
             return@withContext ExecutionResult(
                 status = ScriptStatus.FAILED,
                 log = listOf("Сценарий уже выполняется"),
