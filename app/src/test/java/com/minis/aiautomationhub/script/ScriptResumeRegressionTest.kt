@@ -138,17 +138,43 @@ class ScriptResumeRegressionTest {
             scriptId = "s4",
             stepIndex = 2,
             variables = mapOf("score" to ScriptValue.Num(42.0), "name" to ScriptValue.Str("abc")),
-            completedStepIds = setOf("a", "b", "t1")
+            completedStepIds = setOf("a", "b", "t1"),
+            secretDerivedVariables = setOf("token")
         )
         val json = ModelGson.gson.toJson(original)
         val back = ModelGson.gson.fromJson(json, ExecutionCheckpoint::class.java)
         assertEquals("s4", back.scriptId)
         assertEquals(2, back.stepIndex)
         assertEquals(setOf("a", "b", "t1"), back.completedStepIds)
+        assertEquals(setOf("token"), back.secretDerivedVariables)
         assertEquals(42.0, (back.variables["score"] as ScriptValue.Num).value, 0.0001)
         assertEquals("abc", (back.variables["name"] as ScriptValue.Str).value)
     }
 
+    @Test
+    fun resumePreservesSecretTaintAndMasksRestoredValuesInLogs() = runTest {
+        val secretValue = "server-issued-token-987"
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = "secret-resume",
+            stepIndex = 0,
+            variables = mapOf("token" to ScriptValue.Str(secretValue)),
+            completedStepIds = emptySet(),
+            secretDerivedVariables = setOf("token")
+        )
+        val script = ScriptDefinition(
+            id = "secret-resume",
+            name = "Secret resume",
+            steps = listOf(ScriptStep.Log("token={{token}}", id = "log-token"))
+        )
+
+        val json = ModelGson.gson.toJson(checkpoint)
+        val restored = ModelGson.gson.fromJson(json, ExecutionCheckpoint::class.java)
+        val result = ScriptEngine(CountingHost()).execute(script, resumeFrom = restored)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertFalse(result.log.any { it.contains(secretValue) })
+        assertTrue(result.log.any { it.contains("token=***") })
+    }
     @Test
     fun `old checkpoint format without completed ids resumes safely`() {
         // Старый формат: только scriptId/stepIndex/variables (без completedStepIds)

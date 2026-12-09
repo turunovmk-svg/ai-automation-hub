@@ -197,3 +197,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## HTTP ToolResult body exposure — 2026-12-09
 - Successful HTTP bodies are no longer copied into `ToolResult.output`, because `ExecutionResult.toolResults` may be surfaced to consumers independently of log masking. Only a short status/length summary is returned; workflow data remains available through explicitly configured response variables, which are taint-marked. Test expectation updated; not run.
+
+
+## Checkpoint secret-taint regression — 2026-12-09
+- Expanded checkpoint serialization coverage for `secretDerivedVariables` and added a resume regression that restores a token-derived variable and asserts logs still show `***`. Test source added; not executed.

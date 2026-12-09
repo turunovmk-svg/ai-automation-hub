@@ -134,3 +134,8 @@
 ## HTTP output confidentiality
 - [x] Do not duplicate raw HTTP response bodies into ToolResult outputs; keep them in explicit, secret-tainted workflow variables only.
 - Status: source-only; test/build verification pending.
+
+
+## Checkpoint masking regression
+- [x] Add automated coverage for secret-derived variable masking after resume/checkpoint round-trip.
+- Status: source-only; tests/build not yet run.

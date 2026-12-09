@@ -93,3 +93,7 @@
 
 ## HTTP output confidentiality — 2026-12-09
 - ToolResult now returns a response summary instead of raw HTTP body, preventing unmasked server content from leaking through execution result objects. Test updated, not run.
+
+
+## Checkpoint taint regression — 2026-12-09
+- Regression coverage now checks taint metadata survives checkpoint serialization and prevents a restored sensitive variable from appearing in resumed logs. Not run.
