@@ -55,13 +55,25 @@ class ToolResultTest {
     }
 
     @Test
+    fun `HttpResult error details are not exposed in ToolResult`() {
+        val secretLikeError = "request failed with Authorization: Bearer token-secret"
+        val result = ToolResult.fromHttp(
+            HttpResult(success = false, statusCode = 503, body = "", errorMessage = secretLikeError)
+        )
+        assertTrue(!result.success)
+        assertEquals("HTTP 503: request failed", result.error)
+        assertTrue(!result.error.orEmpty().contains("token-secret"))
+    }
+
+    @Test
     fun `HostResult to ToolResult conversion`() {
-        val hostResult = HostResult(success = true, message = "Notification sent")
+        val hostResult = HostResult(success = true, message = "profile@example.com token-secret")
         val toolResult = ToolResult.fromHost(hostResult)
-        
+
         assertTrue(toolResult.success)
-        assertEquals("Notification sent", toolResult.output)
-        assertEquals("Notification sent", toolResult.metadata["message"])
+        assertEquals("Host operation completed", toolResult.output)
+        assertTrue(!toolResult.output.orEmpty().contains("token-secret"))
+        assertTrue(!toolResult.metadata.containsKey("message"))
     }
 
     @Test
