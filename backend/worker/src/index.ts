@@ -142,6 +142,18 @@ async function authorizedUser(request: Request, env: Env): Promise<string | null
   return user?.id || null;
 }
 
+/** Stable serialization prevents property-order-only false sync conflicts. */
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
+  if (value !== null && typeof value === "object") {
+    const object = value as Record<string, unknown>;
+    return "{" + Object.keys(object).sort().map((key) =>
+      JSON.stringify(key) + ":" + stableJson(object[key])
+    ).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+
 function validateScript(value: unknown): { id: string; name: string; version: number; json: string } | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const item = value as Record<string, unknown>;
@@ -149,7 +161,7 @@ function validateScript(value: unknown): { id: string; name: string; version: nu
   if (typeof item.name !== "string" || !item.name.trim() || item.name.length > 200) return null;
   if (!Array.isArray(item.steps) || item.steps.length > 10_000) return null;
   const version = Number.isInteger(item.version) && Number(item.version) > 0 ? Number(item.version) : 1;
-  const serialized = JSON.stringify(item);
+  const serialized = stableJson(item);
   if (encoder.encode(serialized).byteLength > MAX_SCRIPT_BYTES) return null;
   return { id: item.id, name: item.name.trim(), version, json: serialized };
 }
@@ -232,7 +244,13 @@ async function hasVersionConflict(
   const existing = await env.DB.prepare(
     "SELECT version, script_json FROM scripts WHERE user_id = ? AND script_id = ?",
   ).bind(userId, script.id).first<{ version: number; script_json: string }>();
-  return !!existing && existing.version === script.version && existing.script_json !== script.json;
+  if (!existing || existing.version !== script.version) return false;
+  try {
+    return stableJson(JSON.parse(existing.script_json)) !== script.json;
+  } catch {
+    // Corrupt persisted data is a conflict; never overwrite it silently.
+    return true;
+  }
 }
 
 async function syncScripts(request: Request, env: Env, userId: string): Promise<Response> {
@@ -314,7 +332,11 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
     const stored = await env.DB.prepare(
       "SELECT version, script_json FROM scripts WHERE user_id = ? AND script_id = ?",
     ).bind(userId, script.id).first<{ version: number; script_json: string }>();
-    if (stored && stored.version === script.version && stored.script_json !== script.json) {
+    const storedDiffers = stored && stored.version === script.version && (() => {
+      try { return stableJson(JSON.parse(stored.script_json)) !== script.json; }
+      catch { return true; }
+    })();
+    if (storedDiffers) {
       return json({
         success: false,
         error: "Workflow version conflict detected during sync. Choose which device copy to keep.",
