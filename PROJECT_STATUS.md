@@ -280,3 +280,16 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - **Not verified:** no TypeScript compilation, Android compilation, JVM tests, Worker runtime/D1 migration, or end-to-end sync run. Recent commits use `[skip ci]` to conserve the exhausted CI quota. These changes are not release-ready.
 - Remaining known limitations: settings and secrets are not synced cross-device; secrets intentionally stay local and encrypted. Conflict resolution is explicit but has not been tested end-to-end. Browser WebView DNS validation is not socket-level DNS pinning; do not claim complete SSRF/DNS-rebinding protection. Worker deployment and D1/AUTH_SECRET configuration remain unconfirmed.
 - Next: finish a static pass across routes/settings/integrations/browser/engine; inspect Worker API and migration compatibility; then, only when the implementation pass is complete, attempt one consolidated CI build/test run if the quota permits. No phone test, merge, or release without explicit approval.
+
+
+## Continuation handoff — 2026-12-09 09:59 UTC
+- Active branch: `work/recover-local-progress`; source checkpoint before this note: `5e44b4d8e34d42645638f3e713190124aad9468d`.
+- Additional runtime-safety work in this pass:
+  - WorkManager `onStopped()` now signals the shared ScriptRunner cancellation flag.
+  - Cancellation is passed through the ScriptHost HTTP API into HttpEngine. An active OkHttp call is cancelled by a short-lived watcher when the run is cancelled, rather than waiting for the request timeout. Cancelled HTTP steps now preserve the CANCELLED status instead of being misreported as FAILED.
+  - HTTP retries remain bounded, but POST/PATCH retries now require an explicit nonblank `Idempotency-Key`; GET/HEAD/OPTIONS/PUT/DELETE retain bounded retries for retryable statuses. Added regression tests for active-call cancellation, cancellation status, and idempotency-key gating.
+  - Restoring a workflow at a version greater than its local deletion tombstone clears that stale tombstone.
+- Static review found and fixed missing Compose imports in BrowserScreen/navigation, duplicate imports in Account/Settings screens, and a misleading old secret-store implementation comment.
+- **Still unverified:** no JVM tests, Android build, TypeScript compile, D1 migration execution, or deployed Worker integration test. CI remains skipped to avoid consuming the exhausted quota. Source checks are not a substitute for compilation.
+- Browser Manager is present and has an authenticated WebView, page text reading, selector actions, explicit action confirmation, scenario execution while open, and session clearing. WebView DNS checks do not pin the socket destination, so SSRF/DNS-rebinding protection remains incomplete for browser traffic; the separate HTTP engine does pin validated DNS addresses.
+- Still outstanding: settings sync and secret sync across devices (secrets intentionally not uploaded in plaintext; a client-side encrypted vault needs a separate passphrase/key protocol), complete end-to-end conflict tests, and final consolidated CI/test/build attempt when the implementation pass is finished and quota permits.

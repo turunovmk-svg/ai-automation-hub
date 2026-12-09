@@ -105,3 +105,10 @@
 - Tightened sensitive credential placeholder matching and blocked legacy literal credentials in sensitive URL query parameters before cloud sync. Added JVM regression cases; they have not been executed.
 - Corrected Browser Manager/secret-screen notes and a browser action confirmation label; added missing Compose imports found during static inspection.
 - No tests/build/Worker runtime were run. CI is still being conserved; this is source-only progress, not verified readiness. Cross-device settings/secret sync remains unimplemented by design until a separately reviewed client-side encrypted-vault protocol exists. Browser URL validation still cannot guarantee DNS pinning inside WebView.
+
+
+## 2026-12-09 runtime-safety pass
+- Source checkpoint before this note: `5e44b4d8e34d42645638f3e713190124aad9468d` on `work/recover-local-progress`.
+- WorkManager stop now signals ScriptRunner cancellation; cancellation propagates into HttpEngine and aborts an active OkHttp call. HTTP cancellation preserves CANCELLED status. POST/PATCH retries require an Idempotency-Key; added regression coverage but did not run tests.
+- Workflow deletion tombstones, equal-version conflict protection and local/server resolution UI remain source-only and untested. Browser Manager exists, but WebView DNS validation is not socket-level pinning.
+- No build, tests, migration execution, deployment, phone test, merge, or release. Cross-device settings/secret sync remains unimplemented.
