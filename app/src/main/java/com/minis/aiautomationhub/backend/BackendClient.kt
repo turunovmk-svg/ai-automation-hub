@@ -284,6 +284,11 @@ class BackendClient private constructor(private val context: Context) {
                 val deletion = raw as? Map<*, *> ?: return@forEach
                 val id = deletion["id"] as? String ?: return@forEach
                 val version = (deletion["version"] as? Number)?.toInt() ?: 1
+                val localTombstoneVersion = repository.getDeletionTombstones()
+                    .firstOrNull { it["id"] == id }?.get("version") as? Number
+                if (localTombstoneVersion != null && localTombstoneVersion.toInt() > version) {
+                    return@forEach // stale server tombstone; keep the newer local delete intent
+                }
                 val local = repository.getScriptById(id)
                 if (local != null && local.version > version) {
                     return BackendResponse(
