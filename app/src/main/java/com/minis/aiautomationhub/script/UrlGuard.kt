@@ -67,6 +67,9 @@ object UrlGuard {
         if (uri.userInfo != null) {
             return UrlCheck(false, "URL must not contain embedded credentials")
         }
+        if (uri.port != -1 && uri.port !in 1..65535) {
+            return UrlCheck(false, "URL port must be between 1 and 65535")
+        }
         val host = uri.host
         if (host.isNullOrBlank()) {
             return UrlCheck(false, "URL must contain a host")

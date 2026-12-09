@@ -36,6 +36,12 @@ class UrlGuardTest {
         assertFalse(UrlGuard.checkSyntax("https://[::1]/").valid)
     }
 
+    @Test fun rejectsInvalidPorts() {
+        assertFalse(UrlGuard.checkSyntax("https://example.com:0/").valid)
+        assertFalse(UrlGuard.checkSyntax("https://example.com:65536/").valid)
+        assertTrue(UrlGuard.checkSyntax("https://example.com:65535/").valid)
+    }
+
     @Test fun blocksLocalAndInternalHostnames() {
         listOf(
             "http://localhost/",
