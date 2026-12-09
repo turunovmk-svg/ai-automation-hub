@@ -780,3 +780,9 @@
 - Runner now rejects saved checkpoints whose embedded workflow ID differs from the requested workflow, whose top-level step index is outside the current workflow, or whose secret-derived variable set is inconsistent. Engine also independently fails closed for foreign-workflow or out-of-range checkpoints, preventing callers that bypass the runner from skipping/replaying steps.
 - Added regression coverage for foreign workflow ID and impossible step index. Test is committed but has NOT been executed; no compilation claim.
 - CI quota/access remains unavailable. No phone testing, deployment, merge, or release.
+
+
+## Checkpoint completed-step validation — 2026-12-09 13:01 UTC
+- Commits: `f60ca11313d82da354711a2596677c585222f3ca`, `54569ae360936bb27647fafeed2626df5b207fe0`.
+- Checkpoint validation now verifies every recorded completed step ID belongs to the current workflow, recursively including Condition branches, Loop/Foreach bodies, and UserConfirmation branches. This prevents a malformed checkpoint from marking a real side-effect step as already completed and silently skipping it.
+- Added a regression assertion for an unknown completed step ID. Test remains unexecuted due CI quota/access limits.
