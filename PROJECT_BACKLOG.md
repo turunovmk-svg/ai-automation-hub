@@ -396,3 +396,8 @@
 ## Browser error disclosure hardening
 - [x] Avoid displaying raw execution error text directly in Browser Manager status.
 - [ ] Audit persisted execution-history errors for secret/URL leakage.
+
+
+## Boot event receiver exposure — 2026-12-09
+- [x] Mark the boot event receiver non-exported so third-party apps cannot directly spoof the vendor `QUICKBOOT_POWERON` action to trigger configured workflows.
+- [ ] Verify system boot broadcasts still reach the non-exported receiver on supported Android versions; no device test performed.

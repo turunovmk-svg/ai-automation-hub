@@ -28,7 +28,7 @@
         <!-- Событийный триггер: выполнение сценариев после загрузки устройства -->
         <receiver
             android:name=".script.EventTriggerReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />

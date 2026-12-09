@@ -364,3 +364,8 @@
 
 ## Browser error disclosure hardening — 2026-12-09
 - Browser Manager now displays only the execution status and a generic pointer to history instead of rendering raw exception text in the UI, reducing the chance that URLs or other sensitive request details are shown directly.
+
+
+## Boot event receiver hardening — 2026-12-09
+- Changed `EventTriggerReceiver` to `android:exported="false"`. This reduces the ability of another app to directly invoke the receiver using the vendor quick-boot action and trigger user-configured workflows.
+- Android manifest/device behavior not yet build- or device-verified.
