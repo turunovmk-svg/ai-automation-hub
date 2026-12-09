@@ -869,3 +869,8 @@
 ## Offline Android action schedule policy — 2026-12-09
 - Added a policy regression asserting that local AccessibilityService steps do not require network connectivity; HTTP/browser steps still do.
 - Test not run.
+
+
+## Accessibility permission onboarding — 2026-12-09
+- Added a Settings entry that opens Android Accessibility settings, detects whether the Hub service is enabled on resume, and explains the foreground-package safety rule.
+- Source-only; verify status refresh and Settings navigation on Android after build approval.

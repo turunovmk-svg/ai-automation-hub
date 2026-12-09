@@ -1,6 +1,14 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
+import android.content.ComponentName
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.minis.aiautomationhub.android.AutomationAccessibilityService
 import androidx.compose.foundation.background
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
@@ -75,6 +83,17 @@ fun SettingsScreen(
     var syncing by remember { mutableStateOf(false) }
     var syncMessage by remember { mutableStateOf<String?>(null) }
     var backgroundMessage by remember { mutableStateOf<String?>(null) }
+    var accessibilityEnabled by remember { mutableStateOf(isAccessibilityServiceEnabled(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                accessibilityEnabled = isAccessibilityServiceEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
@@ -213,6 +232,25 @@ fun SettingsScreen(
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
             )
+            SettingRow(
+                label = "Управление Android-приложениями",
+                value = if (accessibilityEnabled) "служба включена" else "нужно разрешение",
+                onClick = {
+                    runCatching {
+                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    }
+                }
+            )
+            Text(
+                text = if (accessibilityEnabled) {
+                    "Служба выполняет только явно настроенные действия и проверяет, что целевое приложение на переднем плане."
+                } else {
+                    "Для шагов управления другими приложениями включите AI Automation Hub в системных настройках специальных возможностей."
+                },
+                style = typography.monoSmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
+            )
             if (repository.isBackendAuthenticated()) {
                 SettingRow(
                     label = "Синхронизировать сценарии",
@@ -297,6 +335,17 @@ fun SettingsScreen(
 }
 
 /** Заголовок секции настроек. */
+private fun isAccessibilityServiceEnabled(context: Context): Boolean {
+    val expected = ComponentName(context, AutomationAccessibilityService::class.java).flattenToString()
+    val enabledServices = Settings.Secure.getString(
+        context.contentResolver,
+        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+    ).orEmpty()
+    return enabledServices.split(':').any { flattened ->
+        ComponentName.unflattenFromString(flattened)?.flattenToString() == expected
+    }
+}
+
 @Composable
 private fun SettingsSection(title: String) {
     val colors = hubColors()
