@@ -58,6 +58,7 @@ fun AccountScreen(
     onContinueLocal: () -> Unit = {},
     onClearCache: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenSecrets: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -327,8 +328,28 @@ fun AccountScreen(
                     scriptRow("05", "Очистить историю выполнения", "удалить записи запусков · сценарии сохранятся", IndexStatus.Warn, commonIcons.trash, active = true),
                 ),
                 onScriptClick = { item ->
-                    if (item.id == "05") showClearHistoryConfirm = true
+                    when (item.id) {
+                        "04" -> onOpenSecrets()
+                        "05" -> showClearHistoryConfirm = true
+                    }
                 }
+            )
+            Button(
+                onClick = onOpenSecrets,
+                modifier = Modifier.fillMaxWidth().padding(
+                    start = HubSpacing.screenPadding, top = 8.dp,
+                    end = HubSpacing.screenPadding, bottom = 12.dp
+                ),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
+                shape = HubShape.none
+            ) {
+                Text("ЗАШИФРОВАННЫЙ ПЕРЕНОС НАСТРОЕК И КЛЮЧЕЙ →", style = typography.monoMedium)
+            }
+            Text(
+                "Сценарии синхронизируются отдельно. Настройки и секреты переносятся в зашифрованном vault с отдельной фразой-паролем.",
+                style = typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp)
             )
         }
 

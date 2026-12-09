@@ -734,7 +734,8 @@ private fun ScreenContent(
                         val repository = ScriptRepository.getInstance(context)
                         repository.clearExecutionHistory()
                     },
-                    onOpenSettings = { onRouteChange(HubScreenRoute.Settings) }
+                    onOpenSettings = { onRouteChange(HubScreenRoute.Settings) },
+                    onOpenSecrets = { onRouteChange(HubScreenRoute.Secrets) }
                 )
             }
         }

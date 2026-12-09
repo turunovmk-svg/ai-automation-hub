@@ -813,3 +813,8 @@
 ## Cross-device vault metadata and compatibility — 2026-12-09
 - Bumped encrypted vault bundle format to v3 with migration paths from v1 and v2. Added Simple/Professional mode, X Client ID, and X/TikTok token-expiry metadata to the encrypted allowlist so device restore preserves UI mode and token-refresh behavior.
 - Restore validates mode/timestamp fields and writes metadata through encrypted preferences. Added v2 migration and invalid-metadata tests. Tests are unrun; compatibility with real old vault backups must be confirmed in final verification.
+
+
+## Account-to-vault discoverability — 2026-12-09
+- Added a direct account-screen entry to encrypted settings/secret transfer and explained that workflow sync and vault transfer are separate, with a dedicated vault passphrase.
+- Source-only; verify navigation and scroll layout in final UI pass.
