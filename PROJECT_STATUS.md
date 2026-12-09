@@ -120,3 +120,11 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Added D1-backed rate limiting for account login and registration (10 requests per hashed source IP per 15-minute bucket) and schema migration. The raw IP is not persisted. Edge-level rate limiting is still recommended; this has not been deployed or tested against Cloudflare D1.
 
 - Fixed a real workflow-editor usability defect: newly added blocks now immediately open `StepEditDialog`, so users can configure their URL, method, variables, notification text, conditions, and browser action instead of silently keeping placeholder defaults. This is source-only until final build/tests.
+
+
+## Code-first continuation — 2026-12-09 09:14 UTC
+- Latest branch HEAD before this documentation update: 6f020f49012421c8de82b940321f0b560480cc72 (work/recover-local-progress).
+- Additional fixes: Android single-script save payload matches Worker {script: ...} contract; wildcard CORS removed from the native API; account login/register endpoints have D1-backed IP-hash rate limits; newly added editor blocks immediately open their property editor.
+- No pipeline was launched. Current source is not compile/test verified. Last known quota blocker: pipeline #383 failed before runner start with ci_quota_exceeded; do not run another pipeline until implementation audit is ready and a viable runner is available.
+- Worker deployment still requires a real D1 database ID, AUTH_SECRET, migration, and HTTPS deployment. Android currently synchronizes workflows only; encrypted cross-device settings/secrets sync is not implemented. X/TikTok full OAuth and publishing are not implemented. WebView DNS validation is best-effort and does not pin WebView sockets.
+- Editor improvement fixes the default-placeholder trap, but UI still needs a final audit for editing existing steps in graph mode, fresh script list state, and end-to-end execution behavior.

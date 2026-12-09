@@ -58,3 +58,10 @@
 - Added HTTP security hardening/tests, bounded execution retries, BrowserAction workflow step and Browser Manager UI bridge, safer session clearing, destination checks, Telegram/AI probes, and truthful social API status.
 - Static audit found a real compile blocker in `IntegrationsScreen.kt` (duplicate local `context` declaration); fixed before final build. Build/test status remains **UNVERIFIED** because pipeline #383 was blocked by `ci_quota_exceeded` before runner start.
 - Remaining not-complete items: deployable backend + real cross-device settings/secrets sync; full X/TikTok OAuth; final UI audit; final compile/test/APK verification. Do not claim app ready until these are addressed.
+
+
+## Current priority update — 2026-12-09
+1. Finish static audit of Kotlin, Worker API contracts, secret handling, workflow persistence/execution, and Browser Manager.
+2. Add focused regression coverage for concrete defects found during the audit.
+3. Make a single final CI attempt only after implementation is complete and a usable runner exists; otherwise report the runner quota block honestly.
+4. Do not mark release-ready until Worker is deployed/configured and remaining account sync/social OAuth gaps are resolved or explicitly scoped out.

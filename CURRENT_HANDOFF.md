@@ -17,3 +17,10 @@
 - Recent code-first changes: HTTP DNS pinning and redirect hardening; bounded retry/timeouts; backend URL validation and explicit offline-first sync; Telegram/AI endpoint checks; Browser Manager workflow actions with confirmations and URL/DNS checks; regression tests for redirects, retries, URL guard and BrowserAction serialization.
 - CI quota remains exhausted: pipeline #383 (`3173759250`) failed before runner start with `ci_quota_exceeded`; no tests/build have run for the recent changes. Intermediate commits use `[skip ci]`. Do not trigger CI until a viable free runner is available and the implementation pass is ready for one final verification.
 - No merge/release, no phone testing before readiness. Remaining critical gaps: backend server is not included/deployed; settings/secrets cross-device sync not implemented; X/TikTok OAuth/publishing are not complete; WebView checks are defense-in-depth and do not pin its network connection; full build/test is unverified.
+
+
+## Latest handoff — 2026-12-09 09:14 UTC
+- Latest verified branch HEAD before this documentation update: 6f020f49012421c8de82b940321f0b560480cc72 (work/recover-local-progress).
+- Latest changes: a3a95f2e aligns Android single-script payload with Worker API and removes wildcard CORS; 42505b35 adds D1-backed account rate limiting by hashed source IP; 6f020f49 opens step properties immediately after adding a workflow block.
+- CI intentionally not run. Latest known runner quota failure remains pipeline #383 (ci_quota_exceeded before runner start). Do not claim compile/test success for changes since the last green pipeline.
+- Remaining: validate all Kotlin source with one final build/test pass; Worker typecheck/tests/deploy; encrypted settings/secrets sync; full X/TikTok OAuth/publishing; final UI/Browser Manager audit. No phone testing, merge, or release until readiness/approval.

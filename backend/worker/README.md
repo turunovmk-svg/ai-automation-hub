@@ -30,3 +30,13 @@ Passwords are PBKDF2-HMAC-SHA256 hashed with a random per-user salt (210,000 ite
 7. Set the deployed HTTPS Worker URL in Integrations inside the Android app.
 
 Do not commit `AUTH_SECRET`, passwords, access tokens, or the D1 database ID for a real deployment. Keep the Worker URL on HTTPS.
+
+
+## Local smoke-test checklist (after configuring D1 and AUTH_SECRET)
+
+1. GET /health should return HTTP 200 and a JSON success response.
+2. Register a disposable test account through POST /auth/register using a unique username and a long test password.
+3. Confirm the response contains a bearer token; do not paste it into issues, logs, or chat.
+4. Send POST /auth/sync with Authorization: Bearer TOKEN and JSON body {"scripts":[]}; expect success and an empty scripts array.
+5. Send 11 registration or login requests from the same source IP in a 15-minute bucket; the last request should receive HTTP 429.
+6. Use a dedicated test database. This initial backend does not implement account deletion or password reset, so do not use production data for smoke tests.
