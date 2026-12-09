@@ -121,7 +121,8 @@ class ScriptEngine(
                 resumeFrom.scriptId != script.id ||
                 resumeFrom.stepIndex !in script.steps.indices ||
                 resumeFrom.variables.keys.any { it.isBlank() } ||
-                !resumeFrom.variables.keys.containsAll(resumeFrom.secretDerivedVariables)
+                !resumeFrom.variables.keys.containsAll(resumeFrom.secretDerivedVariables) ||
+                !collectKnownStepIds(script.steps).containsAll(resumeFrom.completedStepIds)
             )) {
             return ExecutionResult(
                 status = ScriptStatus.FAILED,
@@ -187,6 +188,31 @@ class ScriptEngine(
                 toolResults = toolResults.toList()
             )
         }
+    }
+
+    /** Collect every stable step ID, including nested branch and loop bodies. */
+    private fun collectKnownStepIds(steps: List<ScriptStep>): Set<String> {
+        val ids = linkedSetOf<String>()
+        fun visit(items: List<ScriptStep>) {
+            for (step in items) {
+                ids += step.id
+                when (step) {
+                    is ScriptStep.Condition -> {
+                        visit(step.onTrue)
+                        visit(step.onFalse)
+                    }
+                    is ScriptStep.Foreach -> visit(step.body)
+                    is ScriptStep.Loop -> visit(step.body)
+                    is ScriptStep.UserConfirmation -> {
+                        visit(step.onConfirm)
+                        visit(step.onCancel)
+                    }
+                    else -> Unit
+                }
+            }
+        }
+        visit(steps)
+        return ids
     }
 
     private fun notifyCheckpoint() {
