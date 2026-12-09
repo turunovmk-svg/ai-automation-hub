@@ -51,6 +51,8 @@ import com.minis.aiautomationhub.script.UrlGuard
 import java.net.InetAddress
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -503,6 +505,7 @@ fun BrowserScreen() {
                     val pageTextSnapshot = pageText.take(12_000)
                     val pageGenerationSnapshot = pageGeneration
                     scope.launch {
+                        val requestJob = currentCoroutineContext()[Job]
                         try {
                             val suggestion = withContext(Dispatchers.IO) {
                                 val provider = HttpAiProvider(
@@ -517,7 +520,7 @@ fun BrowserScreen() {
                                         override fun replaceAll(values: Map<String, String>) = AppSecrets.replaceAll(values)
                                     }
                                 )
-                                provider.suggestBrowserAction(taskSnapshot, urlSnapshot, pageTextSnapshot)
+                                provider.suggestBrowserAction(taskSnapshot, urlSnapshot, pageTextSnapshot) { requestJob?.isActive != true }
                             }
                             if (pageGeneration != pageGenerationSnapshot || currentUrl != urlSnapshot) {
                                 aiSuggestionMessage = "Страница изменилась во время анализа. Запросите предложение заново для текущей страницы."

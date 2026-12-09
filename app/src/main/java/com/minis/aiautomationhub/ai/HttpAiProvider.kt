@@ -36,7 +36,10 @@ class HttpAiProvider(
      * Suggest one next action using page text explicitly supplied by the user.
      * The result is only a suggestion; BrowserScreen requires the user to execute it separately.
      */
-    fun suggestBrowserAction(task: String, pageUrl: String, pageText: String): BrowserActionSuggestion {
+    fun suggestBrowserAction(
+        task: String, pageUrl: String, pageText: String,
+        isCancelled: () -> Boolean = { false }
+    ): BrowserActionSuggestion {
         require(task.isNotBlank() && task.length <= 1_000) { "Опишите задачу (до 1000 символов)" }
         require(pageUrl.startsWith("https://", ignoreCase = true)) { "Для AI-действий нужен HTTPS-сайт" }
         require(pageText.isNotBlank()) { "Сначала прочитайте текст страницы" }
@@ -66,6 +69,7 @@ class HttpAiProvider(
                 put(JSONObject().put("role", "user").put("content", userPrompt))
             })
         }.toString()
+        if (isCancelled()) throw IllegalStateException("AI-запрос отменён")
         val response = httpEngine.execute(
             HttpRequestSpec(
                 method = "POST",
@@ -73,7 +77,8 @@ class HttpAiProvider(
                 headers = mapOf("Authorization" to "Bearer $apiKey", "Content-Type" to "application/json"),
                 body = body,
                 timeoutMs = timeoutMs
-            )
+            ),
+            isCancelled
         )
         if (!response.success || response.statusCode !in 200..299) {
             throw IllegalStateException("AI-провайдер не смог предложить действие (HTTP ${response.statusCode})")
