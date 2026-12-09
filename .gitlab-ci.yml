@@ -18,7 +18,7 @@ cache:
 
 build_debug_apk:
   stage: build
-  image: eclipse-temurin:17-jdk
+  image: gradle:8.11.1-jdk17
   before_script:
     - apt-get update -qq && apt-get install -y -qq unzip zip wget curl > /dev/null 2>&1 || true
     - |
@@ -36,9 +36,8 @@ build_debug_apk:
       fi
     - export ANDROID_HOME="$ANDROID_HOME"
     - export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-    - chmod +x gradlew
   script:
-    - ./gradlew assembleDebug --no-daemon --stacktrace
+    - gradle assembleDebug --no-daemon --stacktrace
   artifacts:
     name: "ai-automation-hub-debug-${CI_COMMIT_SHORT_SHA}"
     paths:
@@ -54,8 +53,9 @@ build_debug_apk:
 
 run_unit_tests:
   stage: test
-  image: eclipse-temurin:17-jdk
+  image: gradle:8.11.1-jdk17
   before_script:
+    - apt-get update -qq && apt-get install -y -qq unzip zip wget curl > /dev/null 2>&1 || true
     - |
       if [ ! -d "$ANDROID_HOME" ]; then
         mkdir -p "$ANDROID_HOME"
@@ -70,9 +70,8 @@ run_unit_tests:
       fi
     - export ANDROID_HOME="$ANDROID_HOME"
     - export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-    - chmod +x gradlew
   script:
-    - ./gradlew testDebugUnitTest --no-daemon --stacktrace
+    - gradle testDebugUnitTest --no-daemon --stacktrace
   rules:
     - changes:
         - "app/src/main/java/**/*.kt"
@@ -82,8 +81,9 @@ run_unit_tests:
 
 release_build:
   stage: release
-  image: eclipse-temurin:17-jdk
+  image: gradle:8.11.1-jdk17
   before_script:
+    - apt-get update -qq && apt-get install -y -qq unzip zip wget curl > /dev/null 2>&1 || true
     - |
       if [ ! -d "$ANDROID_HOME" ]; then
         mkdir -p "$ANDROID_HOME"
@@ -98,9 +98,8 @@ release_build:
       fi
     - export ANDROID_HOME="$ANDROID_HOME"
     - export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-    - chmod +x gradlew
   script:
-    - ./gradlew assembleRelease --no-daemon --stacktrace
+    - gradle assembleRelease --no-daemon --stacktrace
   artifacts:
     name: "ai-automation-hub-release-${CI_COMMIT_SHORT_SHA}"
     paths:
