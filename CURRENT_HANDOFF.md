@@ -467,3 +467,9 @@
 ## HTTP timeout setting now affects runtime — 2026-12-09
 - `step_timeout_sec` is now passed from ScriptRunner into ScriptEngine and exposed to HTTP steps as a global maximum. A longer configured HTTP step is capped at 15/30/60 seconds according to Settings; a shorter step timeout remains unchanged.
 - Settings label changed to `Макс. HTTP-таймаут` with explanatory copy. Added two JVM regression tests; not run.
+
+
+## Compile-blocker and restore rollback fix — 2026-12-09
+- [x] Correct Kotlin import ordering in `ScheduleManager.kt` (declarations appeared before imports, which is a compile error).
+- [x] Prevent a failed/rolled-back vault restore from invoking the success-side settings/scheduler reconciliation callback.
+- [ ] Verify by Android unit-test/build job; not run yet.

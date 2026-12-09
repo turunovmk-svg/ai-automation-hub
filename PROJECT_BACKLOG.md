@@ -520,3 +520,9 @@
 - [x] Preserve a step's shorter explicit timeout; global setting only caps longer per-step values.
 - [x] Add JVM regression tests for both cap and shorter-timeout behavior.
 - [ ] Run tests/build; not verified.
+
+
+## Compile-blocker and restore rollback fix — 2026-12-09
+- [x] Correct Kotlin import ordering in `ScheduleManager.kt` (declarations appeared before imports, which is a compile error).
+- [x] Prevent a failed/rolled-back vault restore from invoking the success-side settings/scheduler reconciliation callback.
+- [ ] Verify by Android unit-test/build job; not run yet.

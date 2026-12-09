@@ -231,7 +231,7 @@ fun SecretsScreen(
             vaultMessage = "Зашифрованная копия восстановлена на этом устройстве."
         } catch (_: Exception) {
             namesVersion++
-            onSettingsRestored()
+            // Do not reconcile theme or scheduled jobs when restore failed or was rolled back.
             vaultMessage = "Ошибка: не удалось расшифровать или проверить копию. Проверьте passphrase и целостность данных; если ошибка возникла при записи в хранилище, проверьте локальные секреты."
         } finally {
             passphrase.fill(Char.MIN_VALUE)

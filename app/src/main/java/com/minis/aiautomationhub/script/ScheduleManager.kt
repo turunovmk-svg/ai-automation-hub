@@ -1,12 +1,5 @@
 package com.minis.aiautomationhub.script
 
-internal const val MIN_SCHEDULE_INTERVAL_MINUTES = 15L
-internal const val MAX_SCHEDULE_INTERVAL_MINUTES = 10_080L // 7 days
-
-/** Clamp persisted/imported intervals to the bounds accepted by WorkManager. */
-internal fun normalizeScheduleIntervalMinutes(value: Long): Long =
-    value.coerceIn(MIN_SCHEDULE_INTERVAL_MINUTES, MAX_SCHEDULE_INTERVAL_MINUTES)
-
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -16,6 +9,13 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
+
+internal const val MIN_SCHEDULE_INTERVAL_MINUTES = 15L
+internal const val MAX_SCHEDULE_INTERVAL_MINUTES = 10_080L // 7 days
+
+/** Clamp persisted/imported intervals to the bounds accepted by WorkManager. */
+internal fun normalizeScheduleIntervalMinutes(value: Long): Long =
+    value.coerceIn(MIN_SCHEDULE_INTERVAL_MINUTES, MAX_SCHEDULE_INTERVAL_MINUTES)
 
 /**
  * Управление расписанием фонового выполнения сценариев.
