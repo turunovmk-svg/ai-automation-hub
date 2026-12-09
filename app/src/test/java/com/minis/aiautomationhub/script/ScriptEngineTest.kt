@@ -571,8 +571,11 @@ class ScriptEngineTest {
             return openUrlResult
         }
 
+        var onHttpCall: (() -> Unit)? = null
+
         override fun executeHttp(request: HttpRequestSpec): HttpResult {
             httpCalls.add(request)
+            onHttpCall?.invoke()
             return nextHttpResult
         }
 
@@ -604,6 +607,23 @@ class ScriptEngineTest {
         )
         ScriptEngine(host).execute(protectedPost)
         assertEquals(3, host.httpCalls.size)
+    }
+
+    @Test
+    fun `cancellation during HTTP request remains cancelled not failed`() = runTest {
+        var cancelled = false
+        host.onHttpCall = { cancelled = true }
+        host.nextHttpResult = HttpResult(false, 0, "", "Request cancelled")
+        val script = ScriptDefinition(
+            id = "cancel-http-run",
+            name = "Cancel HTTP",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET", url = "https://example.com/slow", maxRetries = 3, retryDelayMs = 0
+            ))
+        )
+        val result = ScriptEngine(host, isCancelled = { cancelled }).execute(script)
+        assertEquals(ScriptStatus.CANCELLED, result.status)
+        assertEquals(1, host.httpCalls.size)
     }
 
 }
