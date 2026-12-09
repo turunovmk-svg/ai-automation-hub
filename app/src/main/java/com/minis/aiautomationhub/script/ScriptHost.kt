@@ -33,6 +33,10 @@ interface ScriptHost {
      */
     fun executeHttp(request: HttpRequestSpec): HttpResult
 
+    /** Execute a user-approved action in the currently open authenticated Browser Manager. */
+    suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult =
+        BrowserActionResult(false, "Browser automation is unavailable in this host")
+
     /**
      * Возвращает значение секрета по имени или null, если секрет не найден.
      * Значение секрета не должно попадать в логи.

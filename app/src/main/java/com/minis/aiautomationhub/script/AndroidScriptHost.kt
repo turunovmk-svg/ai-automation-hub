@@ -98,6 +98,9 @@ class AndroidScriptHost(private val context: Context) : ScriptHost {
         return httpEngine.execute(request)
     }
 
+    override suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult =
+        BrowserAutomationCoordinator.execute(request)
+
     override fun resolveSecret(name: String): String? = AppSecrets.get(name)
 
     override fun isSecretCorrupted(name: String): Boolean =

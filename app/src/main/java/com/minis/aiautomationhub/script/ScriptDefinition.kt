@@ -348,6 +348,52 @@ sealed class ScriptStep {
      * Ответ может быть сохранён целиком ([storeResponseAs]), статус —
      * [storeStatusAs], отдельные JSON-поля — [extract] (путь → переменная).
      */
+    /** Browser actions only work while the user-controlled Browser Manager is open. */
+    data class BrowserAction(
+        val operation: BrowserOperation,
+        val selector: String = "",
+        val value: String = "",
+        val storeAs: String? = null,
+        override val id: String = java.util.UUID.randomUUID().toString()
+    ) : ScriptStep() {
+        override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            if (operation != BrowserOperation.READ_TEXT) {
+                val prompt = "Browser action ${operation.wireName} on selector '${selector.take(160)}'. Confirm before changing the authenticated website."
+                val handler = ctx.confirmationHandler
+                    ?: throw ConfirmationRequiredException(prompt, id)
+                if (!handler(prompt)) throw CancellationException("Browser action rejected by user")
+            }
+            if (operation != BrowserOperation.READ_TEXT && selector.isBlank()) {
+                throw ScriptExecutionException("Browser action requires a CSS selector")
+            }
+            val resolvedSelector = ctx.resolve(selector)
+            val resolvedValue = ctx.resolve(value)
+            val result = ctx.host.executeBrowser(
+                BrowserActionRequest(
+                    operation = operation,
+                    selector = resolvedSelector,
+                    value = resolvedValue,
+                    maxChars = 12_000
+                )
+            )
+            if (!result.success) throw ScriptExecutionException(result.output)
+            if (operation == BrowserOperation.READ_TEXT && !storeAs.isNullOrBlank()) {
+                ctx.variables[storeAs] = ScriptValue.Str(result.output.take(12_000))
+            }
+            // Never place form values or page contents in the execution log.
+            val summary = if (operation == BrowserOperation.READ_TEXT) {
+                "Browser read completed (${result.output.length} characters)"
+            } else {
+                "Browser action ${operation.wireName} completed"
+            }
+            ctx.log(summary)
+            return ToolResult.success(
+                output = summary,
+                metadata = mapOf("operation" to operation.wireName, "characterCount" to result.output.length)
+            )
+        }
+    }
+
     data class HttpRequest(
         val method: String,
         val url: String,

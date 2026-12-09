@@ -103,6 +103,12 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
                 out.name("itemVariable").value(step.itemVariable)
                 out.name("body"); stepListAdapter.write(out, step.body)
             }
+            is ScriptStep.BrowserAction -> {
+                out.name("operation").value(step.operation.wireName)
+                out.name("selector").value(step.selector)
+                out.name("value").value(step.value)
+                step.storeAs?.let { out.name("storeAs").value(it) }
+            }
             is ScriptStep.HttpRequest -> {
                 out.name("method").value(step.method)
                 out.name("url").value(step.url)
@@ -144,6 +150,14 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
             "user-confirmation" -> ScriptStep.UserConfirmation(str("prompt") ?: "", steps("onConfirm"), steps("onCancel"), id)
             "loop" -> ScriptStep.Loop(int("count"), steps("body"), id)
             "foreach" -> ScriptStep.Foreach(str("listVariable") ?: "", str("itemVariable") ?: "", steps("body"), id)
+            "browser-action" -> ScriptStep.BrowserAction(
+                operation = try { BrowserOperation.fromWireName(str("operation") ?: "read-text") }
+                    catch (_: Exception) { throw com.google.gson.JsonParseException("Invalid browser operation") },
+                selector = str("selector") ?: "",
+                value = str("value") ?: "",
+                storeAs = str("storeAs"),
+                id = id
+            )
             "http-request" -> ScriptStep.HttpRequest(
                 method = str("method") ?: "GET", url = str("url") ?: "", body = str("body"),
                 headers = stringMap(map["headers"]), query = stringMap(map["query"]),
@@ -167,6 +181,7 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
         is ScriptStep.UserConfirmation -> "user-confirmation"
         is ScriptStep.Loop -> "loop"
         is ScriptStep.Foreach -> "foreach"
+        is ScriptStep.BrowserAction -> "browser-action"
         is ScriptStep.HttpRequest -> "http-request"
     }
 

@@ -160,6 +160,24 @@ fun StepEditDialog(
                         }
                     }
 
+                    is ScriptStep.BrowserAction -> {
+                        var operation by remember { mutableStateOf(step.operation.wireName) }
+                        var selector by remember { mutableStateOf(step.selector) }
+                        var value by remember { mutableStateOf(step.value) }
+                        var storeAs by remember { mutableStateOf(step.storeAs ?: "") }
+                        Text("READ_TEXT только читает. FILL меняет поле. CLICK и SUBMIT требуют подтверждения во время запуска.", style = typography.bodySmall, color = colors.onSurfaceVariant)
+                        LabeledField("Операция (read-text/fill/click/submit)", operation, { operation = it.trim().lowercase() }, fieldColors())
+                        LabeledField("CSS-селектор (для чтения можно пустой)", selector, { selector = it }, fieldColors())
+                        LabeledField("Значение для FILL", value, { value = it }, fieldColors())
+                        LabeledField("Сохранить текст страницы в переменную", storeAs, { storeAs = it.trim() }, fieldColors())
+                        SaveAction {
+                            val op = runCatching { com.minis.aiautomationhub.script.BrowserOperation.fromWireName(operation) }.getOrNull()
+                            if (op != null && (op == com.minis.aiautomationhub.script.BrowserOperation.READ_TEXT || selector.isNotBlank())) {
+                                onSave(step.copy(operation = op, selector = selector.trim(), value = value, storeAs = storeAs.ifBlank { null }))
+                            }
+                        }
+                    }
+
                     is ScriptStep.HttpRequest -> {
                         var method by remember { mutableStateOf(step.method) }
                         var url by remember { mutableStateOf(step.url) }
@@ -281,6 +299,7 @@ private fun stepTitle(step: ScriptStep): String = when (step) {
     is ScriptStep.Loop -> "Цикл"
     is ScriptStep.Foreach -> "Перебор коллекции"
     is ScriptStep.HttpRequest -> "HTTP-запрос"
+    is ScriptStep.BrowserAction -> "Browser Manager"
 }
 
 /** Редактируемое представление значения. */

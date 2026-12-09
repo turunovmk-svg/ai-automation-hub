@@ -134,6 +134,7 @@ fun RoutesScreen(
             "delay" -> ScriptStep.Delay(1000L)
             "notification" -> ScriptStep.Notification("Уведомление", "Текст уведомления")
             "http" -> ScriptStep.HttpRequest(method = "GET", url = "https://example.com")
+            "browser" -> ScriptStep.BrowserAction(operation = com.minis.aiautomationhub.script.BrowserOperation.READ_TEXT, storeAs = "pageText")
             "condition" -> ScriptStep.Condition(
                 left = ScriptValue.Str("{{value}}"),
                 operator = ">=",
@@ -384,6 +385,7 @@ fun RoutesScreen(
                     AddStepButton("ЗАДЕРЖКА") { addStepOfType("delay") }
                     AddStepButton("УВЕД") { addStepOfType("notification") }
                     AddStepButton("HTTP") { addStepOfType("http") }
+                    AddStepButton("БРАУЗЕР") { addStepOfType("browser") }
                     AddStepButton("УСЛОВИЕ") { addStepOfType("condition") }
                 }
 
@@ -659,4 +661,5 @@ internal fun stepLabelOf(step: ScriptStep): String = when (step) {
     is ScriptStep.Loop -> "цикл"
     is ScriptStep.Foreach -> "перебор"
     is ScriptStep.HttpRequest -> "${step.method} ${step.url.take(30)}"
+    is ScriptStep.BrowserAction -> "браузер ${step.operation.wireName}"
 }

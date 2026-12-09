@@ -30,6 +30,22 @@ class ScriptStepSerializationRoundTripTest {
     }
 
     @Test
+    fun browserActionRoundTrip() {
+        val step = ScriptStep.BrowserAction(
+            operation = BrowserOperation.FILL,
+            selector = "input[name=email]",
+            value = "{{user_email}}",
+            storeAs = null,
+            id = "browser-step-1"
+        )
+        val back = gson.fromJson(gson.toJson(step), ScriptStep::class.java) as ScriptStep.BrowserAction
+        assertEquals("browser-step-1", back.id)
+        assertEquals(BrowserOperation.FILL, back.operation)
+        assertEquals("input[name=email]", back.selector)
+        assertEquals("{{user_email}}", back.value)
+    }
+
+    @Test
     fun `string value round trip`() {
         val step = ScriptStep.SetVariable("s", ScriptValue.Str("hello"), id = "v2")
         val back = gson.fromJson(gson.toJson(step), ScriptStep::class.java) as ScriptStep.SetVariable

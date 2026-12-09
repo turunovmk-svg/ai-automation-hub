@@ -130,6 +130,7 @@ object ScriptGraphBuilder {
             is ScriptStep.Condition -> "Условие"
             is ScriptStep.Foreach -> "Цикл: ${step.collectionVariable}"
             is ScriptStep.HttpRequest -> "${step.method} ${step.url.take(40)}"
+            is ScriptStep.BrowserAction -> "Браузер: ${step.operation.wireName}"
             is ScriptStep.Log -> "Лог: ${step.message.take(30)}"
             is ScriptStep.LaunchApp -> "Запуск: ${step.packageName}"
             is ScriptStep.OpenUrl -> "URL: ${step.url.take(30)}"
@@ -150,6 +151,11 @@ object ScriptGraphValidator {
         // 1. Проверка обязательных параметров шагов
         script.steps.forEach { step ->
             when (step) {
+                is ScriptStep.BrowserAction -> {
+                    if (step.operation != BrowserOperation.READ_TEXT && step.selector.isBlank()) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Browser action: CSS selector is required"))
+                    }
+                }
                 is ScriptStep.HttpRequest -> {
                     if (step.url.isBlank()) {
                         issues.add(ValidationIssue(Severity.ERROR, step.id, "HTTP-запрос: URL обязателен"))
