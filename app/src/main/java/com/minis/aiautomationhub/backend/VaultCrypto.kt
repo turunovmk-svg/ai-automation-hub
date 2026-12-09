@@ -43,7 +43,7 @@ object VaultCrypto {
     }
 
     fun decrypt(payload: EncryptedVaultPayload, passphrase: CharArray): String {
-        require(passphrase.size >= 12) { "Vault passphrase must be at least 12 characters." }
+        require(passphrase.size in 12..256) { "Vault passphrase must be 12 to 256 characters." }
         require(payload.version > 0) { "Invalid vault version." }
         val salt = Base64.getDecoder().decode(payload.salt)
         val iv = Base64.getDecoder().decode(payload.iv)

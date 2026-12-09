@@ -31,6 +31,10 @@ import java.util.concurrent.TimeUnit
  */
 class ScheduleManager(private val context: Context) {
 
+    companion object {
+        private const val WORK_TAG = "ai_automation_hub_script_work"
+    }
+
     /** PC-04:持久ный статус расписания для UI (PENDING_NETWORK/SCHEDULED/NOT_SCHEDULED). */
     private val statusPrefs = context.getSharedPreferences("ai_automation_hub_schedule_status", Context.MODE_PRIVATE)
 
@@ -72,6 +76,7 @@ class ScheduleManager(private val context: Context) {
         )
             .setConstraints(constraints)
             .setInputData(androidx.work.workDataOf(ScriptRunnerWorker.KEY_SCRIPT_ID to scriptId))
+            .addTag(WORK_TAG)
             .build()
 
         workManager.enqueueUniquePeriodicWork(
@@ -105,6 +110,7 @@ class ScheduleManager(private val context: Context) {
                     ScriptRunnerWorker.KEY_RESUME to resume
                 )
             )
+            .addTag(WORK_TAG)
             .build()
 
         workManager.enqueueUniqueWork(
@@ -114,9 +120,12 @@ class ScheduleManager(private val context: Context) {
         )
     }
 
-    /** Отменить все задачи приложения (очистка/выход). */
+    /** Cancel only this app's script jobs; preserve unrelated WorkManager work. */
     fun cancelAll() {
-        workManager.cancelAllWork()
+        statusPrefs.all.keys
+            .filter { it.startsWith("status_") }
+            .forEach { key -> statusPrefs.edit().putString(key, ScheduleStatus.NOT_SCHEDULED.name).apply() }
+        workManager.cancelAllWorkByTag(WORK_TAG)
     }
 
     private fun periodicWorkName(scriptId: String) = "script_${scriptId}_periodic"

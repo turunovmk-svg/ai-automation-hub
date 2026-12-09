@@ -427,3 +427,8 @@
 ## Vault ciphertext format compatibility — 2026-12-09
 - `VaultCrypto.decrypt` first verifies the current AES-GCM AAD format, then falls back only on an authentication-tag failure to the prior no-AAD format. The legacy ciphertext still has to pass AES-GCM authentication; all newly encrypted payloads continue using authenticated metadata. This prevents older encrypted copies from becoming unrestorable after the AAD hardening.
 - Added a JVM regression test generating a legacy-format encrypted payload. Not run; UI-level re-encryption behavior still needs verification.
+
+
+## WorkManager isolation and vault input bounds — 2026-12-09
+- Added a dedicated tag to periodic and one-shot script work. `ScheduleManager.cancelAll()` now cancels only tagged workflow jobs and resets persisted schedule status, instead of globally cancelling unrelated WorkManager tasks.
+- Vault decrypt now enforces the same maximum passphrase length as encrypt (12–256 chars); a regression assertion was added. Not tested at runtime.

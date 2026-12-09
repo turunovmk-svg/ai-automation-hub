@@ -467,3 +467,10 @@
 - [x] Preserve restore compatibility for AES-GCM vault payloads written before version metadata became authenticated AAD; all new encryption continues to bind the version and protocol label.
 - [x] Add a regression test that generates a legacy-format ciphertext and verifies restoration.
 - [ ] Run tests and verify successful restore is followed by re-encryption before next upload; test remains unrun.
+
+
+## WorkManager scope and vault input bounds — 2026-12-09
+- [x] Tag periodic and one-shot workflow jobs so `ScheduleManager.cancelAll()` cancels only AI Automation Hub workflow jobs rather than every WorkManager job in the app.
+- [x] Reset persisted schedule statuses when cancelling the app's workflow jobs.
+- [x] Apply the same 12–256 character passphrase bound to vault decryption as encryption and UI validation.
+- [ ] Run JVM/build tests; no verification executed.
