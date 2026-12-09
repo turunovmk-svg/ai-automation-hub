@@ -56,7 +56,7 @@ fun ConfirmationsScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         commonStatusBar()
 
-        commonSheet {
+        commonSheet(scrollable = true) {
             commonMarginalia("ЛИСТ 014 · ПОДТВЕРЖДЕНИЯ · HUB/07")
 
             commonMasthead(

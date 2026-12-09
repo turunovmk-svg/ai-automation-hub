@@ -54,7 +54,7 @@ fun ScenarioDetailScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         commonStatusBar()
-        commonSheet {
+        commonSheet(scrollable = true) {
             commonMarginalia("ЛИСТ 014 · ИСТОРИЯ СЦЕНАРИЯ · HUB/07")
             commonMasthead(
                 title = script?.name ?: "Сценарий не найден",

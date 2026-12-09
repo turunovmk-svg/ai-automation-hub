@@ -248,7 +248,7 @@ fun SecretsScreen(
         commonStatusBar()
 
         // Основное полотно
-        commonSheet {
+        commonSheet(scrollable = true) {
             commonMarginalia("ЛИСТ 014 · СЕКРЕТЫ · HUB/07")
 
             commonMasthead(

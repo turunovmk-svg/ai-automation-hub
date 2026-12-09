@@ -79,7 +79,7 @@ fun SchedulesScreen() {
     Column(modifier = Modifier.fillMaxSize()) {
         commonStatusBar()
 
-        commonSheet {
+        commonSheet(scrollable = true) {
             commonMarginalia("ЛИСТ 014 · РАСПИСАНИЯ · HUB/07")
 
             commonMasthead(

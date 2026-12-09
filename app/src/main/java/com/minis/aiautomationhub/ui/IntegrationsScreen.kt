@@ -115,7 +115,7 @@ fun IntegrationsScreen(
         commonStatusBar()
 
         // Основное полотно
-        commonSheet {
+        commonSheet(scrollable = true) {
             commonMarginalia("ЛИСТ 014 · ИНТЕГРАЦИИ · HUB/07")
 
             commonMasthead(

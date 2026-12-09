@@ -81,7 +81,7 @@ fun SettingsScreen(
         commonStatusBar()
 
         // Основное полотно
-        commonSheet {
+        commonSheet(scrollable = true) {
             commonMarginalia("ЛИСТ 014 · НАСТРОЙКИ · HUB/07")
 
             commonMasthead(

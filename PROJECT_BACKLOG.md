@@ -699,3 +699,8 @@
 - Corrected the shared sheet sizing: screens with a dock now use the remaining Column height instead of consuming the whole viewport and pushing the dock off-screen. Only the standalone vertically scrolling AI and Browser screens opt out of weighted sizing.
 - Kept scrollable content enabled for onboarding and Home so the dock remains visible while the sheet itself can scroll.
 - Source-only; compile and visual checks are still required to validate all call sites and screen sizes.
+
+
+## Scrollability audit for long screens — 2026-12-09
+- Enabled sheet-level scrolling for long non-LazyColumn screens (confirmations, integrations, schedules, secrets, settings, scenario detail) after reserving the shared bottom-dock height. Screens that already use bounded LazyColumn retain their own list scrolling.
+- Source-only; verify nested scrolling and bottom-dock placement across every route in the final UI pass.
