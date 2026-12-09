@@ -84,8 +84,8 @@ fun IntegrationsScreen(
     var checkingAi by remember { mutableStateOf(false) }
     var checkingX by remember { mutableStateOf(false) }
     var checkingTikTok by remember { mutableStateOf(false) }
-    var xState by remember { mutableStateOf(if (xTokenConfigured) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
-    var tikTokState by remember { mutableStateOf(if (tiktokTokenConfigured) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
+    var xState by remember { mutableStateOf(if (AppSecrets.has("X_ACCESS_TOKEN")) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
+    var tikTokState by remember { mutableStateOf(if (AppSecrets.has("TIKTOK_ACCESS_TOKEN")) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
     var xDetail by remember { mutableStateOf("") }
     var tikTokDetail by remember { mutableStateOf("") }
     var integrationMessage by remember { mutableStateOf<String?>(null) }
@@ -291,7 +291,7 @@ fun IntegrationsScreen(
                 icon = commonIcons.routeApi
             )
             Text(
-                "Социальные API пока не проходят OAuth-проверку внутри приложения. Токены можно хранить в «Секретах» и использовать в HTTP-шаге; доступ к публикации зависит от разрешений провайдера.",
+                "OAuth-вход внутри приложения пока не реализован. Сохранённые пользовательские токены можно проверить здесь; публикация зависит от выданных провайдером разрешений.",
                 style = typography.bodySmall,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
