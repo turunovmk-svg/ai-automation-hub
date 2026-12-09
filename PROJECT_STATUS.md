@@ -605,3 +605,12 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Worker readiness: `GET /health` now returns ready only when AUTH_SECRET passes validation and all required D1 tables exist (`users`, `scripts`, `deleted_scripts`, `auth_rate_limits`, `user_vaults`). Added mocked Worker regression coverage for healthy, missing-migration and invalid-secret states.
 - Social integrations: added read-only X `/2/users/me` and TikTok `/v2/user/info` token checks and UI actions; only marks them connected after a provider response confirms the user token. This does NOT implement in-app OAuth authorization or publishing. Provider developer credentials and granted scopes are still required.
 - Latest known HEAD: `5ec1fb3f10bb840293dd6b1674ae73085ce38041`. All these changes are source-only and CI was intentionally skipped due the known quota issue. Do not describe them as compiled or tested.
+
+
+## Continuation after user requested uninterrupted completion — 2026-12-09
+
+- Sync safety: local workflow serialization now fails closed instead of silently omitting any workflow; outbound backend JSON requests are size-bounded before network transmission.
+- Browser Manager: destructive workflow actions now carry the exact HTTPS origin shown in the first confirmation; execution is rejected if the WebView navigates to another origin before action dispatch. Added coordinator/origin regression tests. WebView reads used for the post-confirmation check are dispatched to the UI thread.
+- Secrets UI: clarified that plaintext file export is disabled but the encrypted cross-device vault below is the supported transfer path.
+- Latest source HEAD: `ad29cc26a66485a7039dcd0e3de1eb083a19771f`. A later test-only and wording update was included in the branch; this note should be refreshed after the next HEAD check.
+- Verification status unchanged: no current-HEAD Android build/JVM tests/Worker tests have run. CI remains intentionally skipped to conserve quota. The app is not release-ready; WebView socket-level DNS pinning, deployed Cloudflare configuration, true social OAuth/publishing and end-to-end two-device restore still block completion.

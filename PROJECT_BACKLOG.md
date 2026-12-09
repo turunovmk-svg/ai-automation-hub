@@ -611,3 +611,15 @@
 - [ ] Browser socket-level DNS pinning remains a P0 blocker; WebView URL/DNS checks are not equivalent to pinning the actual socket destination.
 - [ ] Real X/TikTok OAuth flows and publishing remain incomplete; they require provider app registration/client credentials, approved scopes and runtime verification.
 - [ ] Worker health and social token checks are not run against a deployed service. No current-HEAD Android build/JVM tests/Worker tests have run due CI quota exhaustion.
+
+
+## Uninterrupted completion follow-up — 2026-12-09
+- [x] Fail closed instead of syncing a partial workflow snapshot if serialization fails.
+- [x] Bound backend client request bodies before upload.
+- [x] Bind Browser Manager destructive workflow approval to the exact HTTPS origin; reject a changed origin before execution.
+- [x] Add regression tests for active browser origin and sanitized social integration failures.
+- [x] Clarify the difference between disabled plaintext export and encrypted cross-device transfer.
+- [ ] P0: pin WebView network destinations at socket/proxy level or disable browser automation until a verifiable pinned transport exists.
+- [ ] P0: run an integrated Android build + JVM suite and Worker test/typecheck when CI capacity is available; current code is source-only.
+- [ ] P1: deploy Cloudflare Worker with real D1 ID, apply migrations and verify account/vault/script round trips on two devices.
+- [ ] P1: implement provider-authorized X/TikTok OAuth flows and publishing with registered app credentials/scopes; manual token validation is not OAuth sign-in.
