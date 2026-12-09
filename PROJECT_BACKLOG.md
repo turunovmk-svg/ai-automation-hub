@@ -688,3 +688,8 @@
 ## Browser proxy override cancellation race — 2026-12-09
 - If the Compose effect is cancelled while WebView's asynchronous proxy installation is still pending, the completion callback now clears the override again, preventing a late callback from leaving a stale proxy configuration after teardown.
 - Source-only; lifecycle race requires runtime verification.
+
+
+## Home screen small-phone reachability — 2026-12-09
+- Made the Home sheet vertically scrollable so the new Simple-mode task actions do not push existing scenario/history content below the viewport on short devices.
+- Source-only; verify no nested scrolling/layout regressions at 360dp and 393dp.

@@ -101,7 +101,7 @@ fun HomeScreen(
         commonStatusBar()
 
         // Основное полотно
-        commonSheet {
+        commonSheet(scrollable = true) {
             commonMarginalia("ЛИСТ 014 · ОПЕРАТИВНЫЙ · HUB/07")
 
             commonMasthead(
