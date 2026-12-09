@@ -672,3 +672,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Vault format round-trip/readiness follow-up — 2026-12-09 12:46 UTC
 - Latest source checkpoint: `4e942549670bc362bfc206007eaea38c16529205`.
 - Restore parser preserves `aadVersion`; Worker health checks migration 0006 column existence. Regression test added, NOT RUN; no build or deployment.
+
+
+## Workflow parser hardening — 2026-12-09 12:49 UTC
+- Latest source checkpoint: `b6a01cc6887409d9f43de4b0c3a17d7e7359209f` on `work/recover-local-progress`.
+- Invalid nested step arrays/entries no longer silently disappear during JSON decoding; top-level null step entries are rejected. Added regression tests. Worker migration instructions now explicitly include migration 0006.
+- Source-only and NOT VERIFIED. Build/tests remain blocked by exhausted CI quota; no device test, merge, deployment, or release.

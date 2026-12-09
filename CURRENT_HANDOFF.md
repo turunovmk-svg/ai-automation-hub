@@ -697,3 +697,11 @@
 ## Vault format round-trip/readiness follow-up — 2026-12-09 12:46 UTC
 - Source commits: `e4182e477d92e3be50531fc19eaadd3654a66e33`, `4e942549670bc362bfc206007eaea38c16529205`.
 - Android vault restore now reads `aadVersion` from Worker responses (missing field remains legacy 0). Worker health checks the actual `aad_version` column, not only table existence, so a deployment missing migration 0006 should fail readiness instead of later failing vault requests. Added mocked health regression coverage; NOT RUN.
+
+
+## Strict workflow decoding and migration checklist — 2026-12-09 12:49 UTC
+- Source commits: `73c99889b6ccb16f48750b2810b0d5416f135482`, `8567852e03200b95fbb0f7c8c81dc37980739c87`, `b6a01cc6887409d9f43de4b0c3a17d7e7359209f`.
+- Corrected Worker deployment documentation to explicitly include migration `0006_vault_aad_version.sql` and explain why readiness stays unhealthy without the new column.
+- Hardened Android scenario decoding: malformed nested step lists and non-object entries now reject the scenario instead of being silently dropped; top-level null steps are also rejected before execution. Added JVM regression cases.
+- Latest HEAD: `b6a01cc6887409d9f43de4b0c3a17d7e7359209f`.
+- Verification NOT RUN. CI remains intentionally skipped to preserve exhausted quota; no Android compile, JVM/Worker tests, APK, deployment, phone test, merge, or release.
