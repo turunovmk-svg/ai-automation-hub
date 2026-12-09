@@ -111,7 +111,7 @@ object TikTokPublisher {
                 return "Уровень приватности больше не доступен. Обновите настройки автора TikTok."
             }
             if (isCancelled()) throw CancellationException("TikTok publishing cancelled")
-            stagedFile = stageVideo(context, videoUri)
+            stagedFile = stageVideo(context, videoUri, isCancelled)
             val size = stagedFile.length()
             if (size <= 0L || size > MAX_VIDEO_BYTES) {
                 return "Размер видео должен быть от 1 байта до 512 МБ."
@@ -220,7 +220,8 @@ object TikTokPublisher {
             ?: throw IllegalStateException("TikTok не вернул данные операции.")
     }
 
-    private fun stageVideo(context: Context, uri: Uri): File {
+    private fun stageVideo(context: Context, uri: Uri, isCancelled: () -> Boolean): File {
+        if (isCancelled()) throw CancellationException("TikTok publishing cancelled")
         val mime = context.contentResolver.getType(uri)?.lowercase()
         if (mime !in setOf("video/mp4", "video/quicktime", "video/webm")) {
             throw IllegalStateException("Поддерживаются видео MP4, QuickTime и WebM.")
@@ -234,6 +235,7 @@ object TikTokPublisher {
                     val buffer = ByteArray(64 * 1024)
                     var total = 0L
                     while (true) {
+                        if (isCancelled()) throw CancellationException("TikTok publishing cancelled")
                         val count = source.read(buffer)
                         if (count < 0) break
                         total += count
