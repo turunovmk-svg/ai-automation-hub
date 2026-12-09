@@ -294,7 +294,8 @@ class BackendClient private constructor(private val context: Context) {
  * Walk nested maps/lists because HTTP steps may appear inside loop/condition bodies.
  */
 internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
-    val placeholder = Regex("""\{\{(?:secret:[^}]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
+    val placeholder = Regex("""\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
+    val bearerPlaceholder = Regex("""(?i)Bearer\s+\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
     val sensitiveNames = setOf(
         "authorization", "proxy-authorization", "cookie", "set-cookie",
         "x-api-key", "api-key", "apikey"
@@ -309,7 +310,9 @@ internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
                 val text = rawValue as? String
                 val sensitive = name in sensitiveNames ||
                     name.contains("token") || name.contains("secret") || name.contains("password")
-                sensitive && !text.isNullOrBlank() && !placeholder.containsMatchIn(text)
+                sensitive && !text.isNullOrBlank() &&
+                    !(placeholder.matches(text.trim()) ||
+                        (name in setOf("authorization", "proxy-authorization") && bearerPlaceholder.matches(text.trim())))
             } == true
             unsafeHeader || value.values.any(::containsInlineSensitiveHeader)
         }

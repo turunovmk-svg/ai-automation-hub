@@ -216,7 +216,7 @@ fun StepEditDialog(
                             val urlValidation = validateHttpEditorUrl(url)
                             val parsedHeaders = parsePairs(headersText)
                             val inlineCredential = parsedHeaders.any { (name, value) ->
-                                isSensitiveHeader(name) && !HEADER_PLACEHOLDER.containsMatchIn(value)
+                                isSensitiveHeader(name) && !isSafeSensitiveHeaderValue(name, value)
                             }
                             when {
                                 normalizedMethod !in allowedMethods -> {
@@ -346,7 +346,16 @@ private fun String.toScriptValue(): ScriptValue {
 }
 
 /** Sensitive HTTP headers must reference a secret/variable, never embed credentials in script JSON. */
-internal val HEADER_PLACEHOLDER = Regex("""\{\{(?:secret:[^}]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
+internal val HEADER_PLACEHOLDER = Regex("""\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
+private val BEARER_PLACEHOLDER = Regex("""(?i)Bearer\s+\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
+
+internal fun isSafeSensitiveHeaderValue(name: String, value: String): Boolean {
+    val trimmed = value.trim()
+    return HEADER_PLACEHOLDER.matches(trimmed) ||
+        (name.trim().equals("authorization", ignoreCase = true) ||
+            name.trim().equals("proxy-authorization", ignoreCase = true)) &&
+        BEARER_PLACEHOLDER.matches(trimmed)
+}
 
 internal fun isSensitiveHeader(name: String): Boolean {
     val key = name.trim().lowercase()
@@ -379,7 +388,7 @@ internal fun validateHttpEditorUrl(rawValue: String): String? {
         }.getOrDefault(pieces[0]).lowercase()
         val value = pieces.getOrElse(1) { "" }
         if (name in sensitiveQueryNames && value.isNotBlank() &&
-            !HEADER_PLACEHOLDER.containsMatchIn(value)
+            !HEADER_PLACEHOLDER.matches(value.trim())
         ) {
             return "Не вставляйте ключи и токены в URL. Используйте {{secret:NAME}} или {{var}}."
         }
