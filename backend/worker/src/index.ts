@@ -173,8 +173,10 @@ function validateScript(value: unknown): { id: string; name: string; version: nu
   if (typeof item.id !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(item.id)) return null;
   if (typeof item.name !== "string" || !item.name.trim() || item.name.length > 200) return null;
   if (!Array.isArray(item.steps) || item.steps.length > 10_000) return null;
-  const version = Number.isSafeInteger(item.version) && Number(item.version) > 0 &&
-    Number(item.version) <= 2_147_483_647 ? Number(item.version) : 1;
+  const version = item.version === undefined ? 1 :
+    (Number.isSafeInteger(item.version) && Number(item.version) > 0 &&
+      Number(item.version) <= 2_147_483_647 ? Number(item.version) : null);
+  if (version === null) return null;
   try {
     const serialized = stableJson(item);
     if (encoder.encode(serialized).byteLength > MAX_SCRIPT_BYTES) return null;
