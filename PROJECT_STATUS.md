@@ -15,39 +15,31 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Do not overwrite unrelated repositories or make unrequested destructive changes.
 
 ## Current repository state (verified 2026-12-09)
-- GitLab project: https://gitlab.com/turunovmk-svg/ai-automation-hub (project ID 89953405; private)
-- Working branch: `work/recover-local-progress`
-- Last code HEAD before this CI-optimization commit: `9772cfc3b36780c5211b56e313cdc0638eabee5f`
-- Pipeline #360, ID `3173659473`, SHA `9772cfc3b36780c5211b56e313cdc0638eabee5f`: `run_unit_tests` **passed** (job 18790616443); `build_debug_apk` **passed** (job 18790616442). Release build was started but the pipeline was canceled during the release stage to avoid spending CI on an unsigned release artifact while the product is not ready.
-- Pipeline: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/pipelines/3173659473
-- Unit tests: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/jobs/18790616443
-- Debug APK build: https://gitlab.com/turunovmk-svg/ai-automation-hub/-/jobs/18790616442
-- This proves the test task and debug APK build passed for that SHA. It does not prove release packaging or product readiness.
-- CI optimization pipelines #362 (`3173682200`), #363 (`3173684103`), and #364 (`3173685476`) failed immediately without jobs. Root cause confirmed by GitLab's pipeline API: YAML syntax errors in shell commands with YAML-sensitive characters. The license command is quoted, and the sdkmanager package command is now a block scalar; verify YAML with the API before another full CI run. Release remains manual on branches.
+- GitLab project: https://gitlab.com/turunovmk-svg/ai-automation-hub (project ID 89953405; private).
+- Active branch: work/recover-local-progress.
+- Latest source checkpoint before this documentation refresh: 9a764329cf9c7a88fab1388cbf5ef6213f274ae9; this documentation commit will advance the branch.
+- Latest pipeline on the active branch: 3174213347, status skipped by [skip ci]. No build/tests have run for the current source changes.
+- Last known green baseline is pipeline #360 / ID 3173659473 at the older SHA 9772cfc3b36780c5211b56e313cdc0638eabee5f (unit tests and debug APK passed there). That result does not verify the current source.
+- CI quota has been exhausted on recent attempts. Keep intermediate commits skipped and do not trigger another pipeline until the implementation pass is complete and a viable quota/runner is available.
+- No phone testing, merge, deployment, or release has been performed.
 
-## Recent code changes (verify against current HEAD)
-- `a28a8de1794a59ebd285b53998e426027311e21e` — prevent concurrent duplicate script execution.
-- `4b6b51a6f5d9504beb52f0b8083ac5bc8029dc56` — correct active-run reporting.
-- `9d54d24f84955462c11f9c80f6dc129380d7ebee` — preserve pending confirmation when execution cannot start.
-- `9587d74c4aa2d431b5b83924b7051babfe257c3b` — move account network calls off UI thread.
-- `859dddc9d900dcc978e2b967bf0ad05eb6be5874` — move settings sync into background coroutine.
-- `3ac19c52a4ab61667322163d25abf9365896679e` — improve backend HTTP error handling and reject login success without an auth token.
-- `9772cfc3b36780c5211b56e313cdc0638eabee5f` — add a coroutine scope inside `ScreenContent` to fix the prior Kotlin compile failure.
+## Recent implementation summary (source-only unless explicitly noted)
+- Workflow editor: editable nested Condition/confirmation branches and Loop/Foreach bodies; expanded step catalog; recursive nested-step persistence; version overflow guard; run-state completion reporting.
+- Workflow safety: recursive validation of nested steps, URL policy, inline HTTP credentials and duplicate IDs; malformed validation fails closed at UI and runner boundaries.
+- HTTP engine: validated DNS addresses are passed to OkHttp through a pinned resolver per request hop; redirects are manually revalidated; cancellation and retry restrictions are present in source.
+- Browser Manager: authenticated WebView session, page reading, selector actions, explicit confirmation for mutating browser operations, intercepted request URL/DNS checks. WebView does not pin its socket destination; this remains a P0 security limitation.
+- Backend: fail-closed AUTH_SECRET check, account rate limiting, workflow tombstones/conflict handling, and a ciphertext-only encrypted-vault API plus D1 migration.
+- Android vault: PBKDF2-HMAC-SHA256 + AES-256-GCM client codec, authenticated version metadata, bounded passphrase, strict allowlisted bundle, and manual upload/restore UI with explicit overwrite confirmations. This is not deployed or runtime-verified.
+- Regression tests have been added for these changes but have not been executed. Do not describe them as passing.
 
 ## Confirmed gaps / security risks
-- **Browser Manager exists** in `ui/BrowserScreen.kt`: user-controlled WebView session, page-text reading, CSS-selector fill/click/submit with confirmation, scenario execution while the screen is open, and session clearing. It is not a fully isolated browser process; WebView DNS validation is not socket-level DNS pinning, so SSRF/DNS-rebinding protection is not complete.
-- The HTTP engine validates resolved DNS addresses and then opens a URL through `URL.openConnection()`, which can resolve the host again. Treat DNS rebinding / validation-to-connection mismatch as a security risk to harden and test before claiming SSRF protection is complete.
-- Audit workflow editor, integrations, account/backend sync, secrets, and browser behavior for real functionality, not just screen presence.
-- Review cancellation, confirmation/resume, retries, concurrency, and WorkManager lifecycle; add regression tests where feasible.
-- Use https://github.com/nextlevelbuilder/ui-ux-pro-max-skill during the UI-polish stage; improve the existing Compose app rather than rewriting it.
-
-## Current handoff
-- **Checked (UTC):** 2026-12-09, after pipeline #360 verification jobs completed.
-- **Branch / last verified code HEAD before CI follow-up:** `work/recover-local-progress` / `16e880625997792cc291284b7674be214478d605`.
-- **CI evidence:** unit tests passed; debug APK build passed; release job intentionally canceled with the pipeline.
-- **Changes in the current work chunk:** optimize CI to run tests and debug build in one job; make branch release packaging manual; quote the sdkmanager license command after GitLab confirmed a YAML syntax error; update this handoff/backlog with verified evidence.
-- **Next concrete actions:** verify the corrected CI configuration; then harden HTTP DNS validation and implement Browser Manager in a staged, tested way.
-- **Do not repeat:** do not launch separate test/build/release jobs on every small commit; do not test on the phone until product readiness; no merge/release without approval.
+- No current build/test proof. Latest pipeline was skipped; source compilation and tests after the recent edits remain unverified.
+- Browser Manager P0: WebView URL/DNS checks are defense-in-depth only; they do not pin the actual WebView socket destination. Comprehensive prompt-injection defense and browser-session isolation still need review.
+- Deployment not verified: Worker requires a real D1 database ID, AUTH_SECRET (at least 32 bytes), and migrations 0001–0003; no deployment or migration was run. The Android client must be configured with the actual HTTPS Worker URL.
+- Social integrations: X/TikTok OAuth and in-app publishing flows are not implemented; current rows describe manual tokens as unverified.
+- Encrypted vault: client code/API is present in source, but it needs JVM tests, Worker typecheck/integration tests, a deployed D1 migration and a two-device test. Forgotten vault passphrases are not recoverable; no passphrase or plaintext secret is sent to the Worker by design.
+- Sync end-to-end: workflow tombstones/conflicts and encrypted vault need integration tests; no claim of cross-device behavior is verified yet.
+- Use https://github.com/nextlevelbuilder/ui-ux-pro-max-skill during the final UI-polish stage; improve existing Compose screens rather than rewriting the app.
 
 ## Instructions for MiniS
 1. Read this file and the relevant audit/backlog before inspecting or changing code.

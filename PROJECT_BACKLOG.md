@@ -359,3 +359,12 @@
 ## Vault failure-state refresh
 - [x] Refresh UI state after restore failures/rollback attempts.
 - [ ] Verify with failure-injection tests.
+
+
+## Current readiness gate — 2026-12-09
+- [ ] Current source compile + unit tests (all recent changes are source-only; pipelines skipped).
+- [ ] Worker typecheck/tests, configure real Cloudflare D1/AUTH_SECRET/HTTPS URL, apply migrations 0001–0003 and verify auth/sync/vault endpoints.
+- [ ] Two-device encrypted vault test with disposable account/passphrase; verify wrong passphrase, version conflict, overwrite confirmation and rollback behavior.
+- [ ] Browser WebView socket-level DNS protection or an explicitly reviewed safe architecture; do not mark Browser Manager security complete until then.
+- [ ] Implement full X/TikTok OAuth/publishing if required by release scope.
+- [ ] Final UI audit at phone widths, then build/test. No phone testing, merge or release until the user approves readiness.
