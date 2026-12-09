@@ -639,3 +639,9 @@
 - Observed HEAD before this note: `a9f9d7239bedf82f92f087df67f0afaba0aa8c54`.
 - Browser workflow CLICK/SUBMIT steps now allow the WebView navigation callback to arrive and wait for the next document to finish with the current host's proxy CONNECT verified before the next workflow action proceeds. Failed/unverified navigation stops the sequence rather than executing the next step against a stale page.
 - This is a source-level coordination improvement; race behavior and the 20-second navigation timeout still require automated/runtime verification.
+
+
+## Browser navigation failure handling — 2026-12-09 12:29 UTC
+- Observed HEAD before this note: `458504214c7049bfc81e98fa38f7df9131eaa25f`.
+- Added main-frame WebView network-error and HTTP-error handlers. Failed navigation, TLS errors, or HTTP status >= 400 invalidate the active-page verification so browser actions and workflow steps cannot operate on a WebView error/interstitial page just because a CONNECT tunnel existed.
+- The current Browser Manager policy is intentionally strict: initial fixed-host proxy self-test; HTTPS-only browsing; socket-level destination IP pinning; current-host CONNECT verification; origin-bound confirmation for mutations; wait for verified navigation after click/submit; and fail closed on unverified/error pages. These remain source-only until runtime validation.
