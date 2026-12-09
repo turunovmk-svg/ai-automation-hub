@@ -19,8 +19,8 @@ class PinnedWebViewProxyTest {
         listOf(
             "example.com:444",
             "example.com:443,evil.example:443",
-            "example.com\\t:443",
-            "example.com:443\\r\\nHost: evil.example"
+            "example.com\t:443",
+            "example.com:443\r\nHost: evil.example"
         ).forEach { assertNull("must reject $it", parsePinnedProxyAuthority(it)) }
     }
 
