@@ -874,3 +874,8 @@
 ## Accessibility permission onboarding — 2026-12-09
 - Added a Settings entry that opens Android Accessibility settings, detects whether the Hub service is enabled on resume, and explains the foreground-package safety rule.
 - Source-only; verify status refresh and Settings navigation on Android after build approval.
+
+
+## AI workflow safety for Android actions — 2026-12-09
+- Extended the OpenAI-compatible workflow prompt with browser and Android action schemas. AI is instructed to use only user-supplied package names, retain confirmations, and never enable password-field entry.
+- WorkflowValidator now recursively rejects AI-generated Android steps that disable confirmation or enable password input, including nested branches/loops/confirmation branches. Added regression tests; tests are unrun.

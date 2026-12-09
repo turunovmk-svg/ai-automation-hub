@@ -51,6 +51,7 @@ object WorkflowValidator {
         }
         val parsed = ScriptDefinition.fromJsonSafe(ModelGson.gson, json)
             ?: throw IllegalArgumentException("Некорректная структура сценария (нужны id, name, version, steps)")
+        validateAiSafety(parsed.steps)
         if (parsed.name.isBlank()) {
             throw IllegalArgumentException("AI вернул сценарий без имени")
         }
@@ -61,6 +62,28 @@ object WorkflowValidator {
         val baseId = parsed.id.ifBlank { "ai-${UUID.randomUUID().toString().take(8)}" }
         val id = if (baseId in existingIds) "ai-${UUID.randomUUID().toString().take(8)}" else baseId
         return parsed.copy(id = id)
+    }
+
+    private fun validateAiSafety(steps: List<com.minis.aiautomationhub.script.ScriptStep>) {
+        steps.forEach { step ->
+            when (step) {
+                is com.minis.aiautomationhub.script.ScriptStep.AndroidAppAction -> {
+                    require(step.requireConfirmation) { "AI-сценарий не может отключать подтверждение действий Android" }
+                    require(!step.allowPasswordField) { "AI-сценарий не может разрешать ввод в поля пароля" }
+                }
+                is com.minis.aiautomationhub.script.ScriptStep.Condition -> {
+                    validateAiSafety(step.onTrue)
+                    validateAiSafety(step.onFalse)
+                }
+                is com.minis.aiautomationhub.script.ScriptStep.Loop -> validateAiSafety(step.body)
+                is com.minis.aiautomationhub.script.ScriptStep.Foreach -> validateAiSafety(step.body)
+                is com.minis.aiautomationhub.script.ScriptStep.UserConfirmation -> {
+                    validateAiSafety(step.onConfirm)
+                    validateAiSafety(step.onCancel)
+                }
+                else -> Unit
+            }
+        }
     }
 
     /**
