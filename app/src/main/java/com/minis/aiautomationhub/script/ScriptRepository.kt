@@ -330,6 +330,7 @@ data class PendingConfirmation(
 enum class ScheduleStatus {
     PENDING_NETWORK,
     SCHEDULED,
+    PAUSED,
     NOT_SCHEDULED
 }
 

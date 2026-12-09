@@ -28,6 +28,10 @@ class ScriptRunnerWorker(
             ?: return Result.failure(workDataOf(KEY_ERROR to "scriptId отсутствует"))
 
         val resume = inputData.getBoolean(KEY_RESUME, false)
+        val settings = applicationContext.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+        if (!settings.getBoolean("background_enabled", false)) {
+            return Result.failure(workDataOf(KEY_ERROR to "Фоновое выполнение отключено в настройках"))
+        }
 
         val repository = ScriptRepository.getInstance(applicationContext)
         val script = repository.getScriptById(scriptId)

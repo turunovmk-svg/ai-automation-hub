@@ -182,6 +182,7 @@ private fun ScheduleRow(
                     val (statusText, statusColor) = when (scheduleStatus) {
                         ScheduleStatus.PENDING_NETWORK -> "ОТЛОЖЕНО: ЖДЁТ СЕТЬ" to colors.warning
                         ScheduleStatus.SCHEDULED -> "РАСПИСАНИЕ АКТИВНО" to colors.plot
+                        ScheduleStatus.PAUSED -> "ПАУЗА: ФОНОВЫЙ ЗАПУСК ВЫКЛЮЧЕН" to colors.warning
                         ScheduleStatus.NOT_SCHEDULED -> "НЕ ЗАПЛАНИРОВАНО" to colors.onSurfaceVariant
                     }
                     Text(

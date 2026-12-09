@@ -759,7 +759,11 @@ private fun cycleTimeout(context: Context) {
 /** Сохранить точное состояние фонового режима, не инвертировать устаревшее значение. */
 private fun setBackgroundEnabled(context: Context, enabled: Boolean) {
     val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
-    prefs.edit().putBoolean("background_enabled", enabled).apply()
+    check(prefs.edit().putBoolean("background_enabled", enabled).commit()) {
+        "Не удалось сохранить настройку фонового выполнения"
+    }
+    val schedules = com.minis.aiautomationhub.script.ScheduleManager(context)
+    if (enabled) schedules.resumeEnabledSchedules() else schedules.pauseAll()
 }
 
 /** Заглушка экрана (для неиспользуемых маршрутов). */

@@ -22,6 +22,9 @@ class EventTriggerReceiver : BroadcastReceiver() {
             return
         }
 
+        if (!context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+                .getBoolean("background_enabled", false)) return
+
         val repository = ScriptRepository.getInstance(context)
         val scheduleManager = ScheduleManager(context)
 

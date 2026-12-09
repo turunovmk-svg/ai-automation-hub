@@ -453,3 +453,8 @@
 ## Backend unit-test harness — 2026-12-09
 - Added `backend/worker/package.json` and Node 22 built-in tests for `containsInlineWorkflowCredential`, and added a dedicated `backend_unit_tests` CI job that does not install Android SDK packages.
 - Tests cover literal sensitive headers, exact secret placeholders, URL/query/body credentials, nested branches, malformed query values and avoiding false positives on unrelated workflow data. Not run in this environment; Node's built-in TypeScript stripping is used to avoid external dependencies.
+
+
+## Background execution toggle now functional — 2026-12-09
+- The global background setting now persists synchronously, pauses tagged script work while retaining each schedule's enabled preference, and re-enqueues enabled periodic jobs when switched back on. `ScheduleStatus.PAUSED` is shown in the schedule UI.
+- `ScriptRunnerWorker` and the boot receiver fail closed while the global toggle is off. No WorkManager runtime/device verification has run.

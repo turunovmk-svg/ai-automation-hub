@@ -61,8 +61,17 @@ class ScheduleManager(private val context: Context) {
 
     private val workManager = WorkManager.getInstance(context)
 
+    private fun backgroundExecutionEnabled(): Boolean =
+        context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+            .getBoolean("background_enabled", false)
+
     /** Запланировать периодическое выполнение сценария. */
     fun schedulePeriodic(scriptId: String, intervalMinutes: Long, requiresNetwork: Boolean = false) {
+        if (!backgroundExecutionEnabled()) {
+            setStatus(scriptId, ScheduleStatus.PAUSED)
+            workManager.cancelUniqueWork(periodicWorkName(scriptId))
+            return
+        }
         // PC-04: пользователь видит состояние ДО фактического запуска воркера
         setStatus(scriptId, if (requiresNetwork) ScheduleStatus.PENDING_NETWORK else ScheduleStatus.SCHEDULED)
         val constraints = Constraints.Builder()
@@ -118,6 +127,46 @@ class ScheduleManager(private val context: Context) {
             ExistingWorkPolicy.KEEP,
             request
         )
+    }
+
+    /** Pause all workflow jobs while preserving each schedule's enabled preference. */
+    fun pauseAll() {
+        val statusEditor = statusPrefs.edit()
+        statusPrefs.all.keys
+            .filter { it.startsWith("status_") }
+            .forEach { key -> statusEditor.putString(key, ScheduleStatus.PAUSED.name) }
+        statusEditor.commit()
+        workManager.cancelAllWorkByTag(WORK_TAG)
+    }
+
+    /** Re-create enabled periodic jobs after global background execution is re-enabled. */
+    fun resumeEnabledSchedules() {
+        if (!backgroundExecutionEnabled()) return
+        val repository = ScriptRepository.getInstance(context)
+        val prefs = context.getSharedPreferences("ai_automation_hub_schedules", Context.MODE_PRIVATE)
+        val scripts = repository.getScripts().associateBy { it.id }
+        prefs.all.keys.filter { it.startsWith("enabled_") }.forEach { key ->
+            if (prefs.getBoolean(key, false)) {
+                val scriptId = key.removePrefix("enabled_")
+                val script = scripts[scriptId] ?: return@forEach
+                schedulePeriodic(
+                    scriptId,
+                    normalizeScheduleIntervalMinutes(prefs.getLong("interval_$scriptId", 60L)),
+                    requiresNetwork = scriptRequiresNetwork(script.steps)
+                )
+            }
+        }
+    }
+
+    private fun scriptRequiresNetwork(steps: List<ScriptStep>): Boolean = steps.any { step ->
+        when (step) {
+            is ScriptStep.HttpRequest -> true
+            is ScriptStep.Condition -> scriptRequiresNetwork(step.onTrue) || scriptRequiresNetwork(step.onFalse)
+            is ScriptStep.UserConfirmation -> scriptRequiresNetwork(step.onConfirm) || scriptRequiresNetwork(step.onCancel)
+            is ScriptStep.Loop -> scriptRequiresNetwork(step.body)
+            is ScriptStep.Foreach -> scriptRequiresNetwork(step.body)
+            else -> false
+        }
     }
 
     /** Cancel only this app's script jobs; preserve unrelated WorkManager work. */

@@ -501,3 +501,10 @@
 - [x] Cover sensitive headers, secret placeholders, URL/query credentials, request bodies, nested branches and malformed credential query values.
 - [x] Add a separate lightweight GitLab CI job using Node 22; it does not require the Android SDK or Gradle setup.
 - [ ] Run when a GitLab runner/quota is available; this commit is not a passing test result.
+
+
+## Global background execution toggle — 2026-12-09
+- [x] Make the Settings background switch actually pause/resume workflow jobs instead of only storing a preference.
+- [x] Preserve configured per-script schedules while globally paused, then re-enqueue enabled schedules when background execution is re-enabled.
+- [x] Gate WorkManager execution and boot-trigger scheduling while background execution is disabled; show an explicit PAUSED status.
+- [ ] Run WorkManager tests and verify pause/resume after reboot; source-only.

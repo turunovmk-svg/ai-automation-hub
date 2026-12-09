@@ -156,9 +156,23 @@ fun SettingsScreen(
                 label = "Фоновый запуск",
                 value = backgroundEnabled,
                 onChange = { enabled ->
-                    backgroundEnabled = enabled
-                    onBackgroundEnable(enabled)
+                    try {
+                        onBackgroundEnable(enabled)
+                        backgroundEnabled = enabled
+                    } catch (_: Exception) {
+                        syncMessage = "Ошибка: настройку фонового выполнения не удалось сохранить."
+                    }
                 }
+            )
+            Text(
+                text = if (backgroundEnabled) {
+                    "Фоновые расписания разрешены. Точность запуска зависит от Android и режима энергосбережения."
+                } else {
+                    "Фоновые сценарии приостановлены. Настроенные расписания сохранятся и возобновятся после включения."
+                },
+                style = typography.monoSmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
             )
             if (repository.isBackendAuthenticated()) {
                 SettingRow(
