@@ -173,12 +173,90 @@ function stableJson(value: unknown, depth = 0, budget: { nodes: number } = { nod
   return JSON.stringify(value) ?? "null";
 }
 
+const SECRET_VALUE_PLACEHOLDER = /^\{\{secret:[A-Za-z0-9_.-]+}}$/;
+const BEARER_SECRET_PLACEHOLDER = /^Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}}$/i;
+const SENSITIVE_CREDENTIAL_NAMES = new Set([
+  "authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key", "api-key",
+  "api_key", "token", "access_token", "refresh_token", "client_secret", "password", "secret",
+  "session", "access-key", "x-access-key", "x-auth-token",
+]);
+
+function isSensitiveCredentialName(name: string): boolean {
+  const normalized = name.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return SENSITIVE_CREDENTIAL_NAMES.has(normalized) ||
+    /(?:^|_)(?:token|secret|password|api_key|access_key|cookie)(?:$|_)/.test(normalized);
+}
+
+function isAllowedCredentialPlaceholder(name: string, value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  return SECRET_VALUE_PLACEHOLDER.test(trimmed) ||
+    ((name.trim().toLowerCase() === "authorization" ||
+      name.trim().toLowerCase() === "proxy-authorization") &&
+      BEARER_SECRET_PLACEHOLDER.test(trimmed));
+}
+
+function hasLiteralSensitiveBodyCredential(body: string): boolean {
+  const pattern = /["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\s*[:=]\s*["']?((?:Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}})|\{\{secret:[A-Za-z0-9_.-]+}}|[^"'&\s,}]+)/gi;
+  for (const match of body.matchAll(pattern)) {
+    const value = (match[1] || "").trim();
+    if (value && !SECRET_VALUE_PLACEHOLDER.test(value) && !BEARER_SECRET_PLACEHOLDER.test(value)) return true;
+  }
+  return false;
+}
+
+function hasLiteralSensitiveUrlQuery(rawUrl: string): boolean {
+  const query = rawUrl.split("#", 1)[0].split("?", 2)[1];
+  if (!query) return false;
+  for (const part of query.split("&")) {
+    if (!part) continue;
+    const [rawName, ...rawValueParts] = part.split("=");
+    let name = rawName;
+    try { name = decodeURIComponent(rawName.replace(/\+/g, " ")); } catch { /* conservative raw name */ }
+    if (!isSensitiveCredentialName(name)) continue;
+    const value = rawValueParts.join("=").trim();
+    if (value && !SECRET_VALUE_PLACEHOLDER.test(value)) return true;
+  }
+  return false;
+}
+
+/**
+ * Reject obvious inline credentials before persisting workflows in D1.
+ * Android has matching editor/sync guards, but the API must not trust clients.
+ */
+function containsInlineWorkflowCredential(value: unknown, depth = 0): boolean {
+  if (depth > 64) return true;
+  if (Array.isArray(value)) return value.some((item) => containsInlineWorkflowCredential(item, depth + 1));
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  if (record.type === "http-request") {
+    const headers = record.headers;
+    if (headers && typeof headers === "object" && !Array.isArray(headers)) {
+      for (const [name, headerValue] of Object.entries(headers as Record<string, unknown>)) {
+        if (isSensitiveCredentialName(name) && !isAllowedCredentialPlaceholder(name, headerValue)) return true;
+      }
+    }
+    const query = record.query;
+    if (query && typeof query === "object" && !Array.isArray(query)) {
+      for (const [name, queryValue] of Object.entries(query as Record<string, unknown>)) {
+        if (isSensitiveCredentialName(name) &&
+            typeof queryValue === "string" && queryValue.trim() &&
+            !SECRET_VALUE_PLACEHOLDER.test(queryValue.trim())) return true;
+      }
+    }
+    if (typeof record.url === "string" && hasLiteralSensitiveUrlQuery(record.url)) return true;
+    if (typeof record.body === "string" && hasLiteralSensitiveBodyCredential(record.body)) return true;
+  }
+  return Object.values(record).some((item) => containsInlineWorkflowCredential(item, depth + 1));
+}
+
 function validateScript(value: unknown): { id: string; name: string; version: number; json: string } | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const item = value as Record<string, unknown>;
   if (typeof item.id !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(item.id)) return null;
   if (typeof item.name !== "string" || !item.name.trim() || item.name.length > 200) return null;
   if (!Array.isArray(item.steps) || item.steps.length > 10_000) return null;
+  if (containsInlineWorkflowCredential(item.steps)) return null;
   const version = item.version === undefined ? 1 :
     (Number.isSafeInteger(item.version) && Number(item.version) > 0 &&
       Number(item.version) <= 2_147_483_647 ? Number(item.version) : null);

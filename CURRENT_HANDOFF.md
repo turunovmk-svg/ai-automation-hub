@@ -443,3 +443,8 @@
 ## AI endpoint configuration validation — 2026-12-09
 - AI configuration now validates URL syntax and HTTP(S) scheme, requires a host, rejects embedded credentials/query/fragment, bounds model length, and validates the secret-name identifier before persisting settings or sending a key. Values are trimmed before save. Plain HTTP remains explicitly warned for user-chosen local endpoints.
 - Added `AiEndpointPolicyTest`; not run due the CI quota limitation.
+
+
+## Worker-side inline-credential rejection — 2026-12-09
+- Added recursive server-side validation before workflow persistence. HTTP sensitive headers/query fields and URL query parameters reject literal credential values; recognizable token/key/password fields in HTTP bodies are also rejected. Exact `{{secret:NAME}}` placeholders are permitted, with `Bearer {{secret:NAME}}` allowed only for Authorization headers.
+- This mirrors Android guards but does not prove arbitrary free-form bodies contain no secret. No Worker TypeScript test/build ran; backend test infrastructure remains a release blocker.

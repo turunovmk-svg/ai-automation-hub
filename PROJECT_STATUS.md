@@ -589,3 +589,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## AI endpoint safety — 2026-12-09
 - Hardened the AI provider setup screen against credential-bearing or malformed endpoint URLs and invalid secret identifiers. Added JVM policy tests; source-only and unverified by build.
+
+
+## Backend storage credential boundary — 2026-12-09
+- Worker `validateScript` now rejects obvious inline HTTP credentials before scripts can be stored in D1, independently of Android-side checks. Regression coverage and TypeScript verification still need an executable Worker test harness.

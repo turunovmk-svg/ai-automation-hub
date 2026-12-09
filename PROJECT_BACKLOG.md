@@ -488,3 +488,9 @@
 - [x] Validate model and secret-name length/format; persist trimmed values only.
 - [x] Add JVM tests for valid configuration and unsafe URLs/secret names.
 - [ ] Run tests/build; not verified.
+
+
+## Server-side workflow credential gate — 2026-12-09
+- [x] Reject obvious literal HTTP credentials at the Worker API boundary so a modified/untrusted Android client cannot upload them to D1 despite client-side guards.
+- [x] Apply checks recursively to nested steps; enforce exact secret placeholders for sensitive headers/query values and detect obvious URL/body credential fields.
+- [ ] Add executable Worker unit tests and run TypeScript verification; this guard is source-only and its free-form body scan is heuristic.

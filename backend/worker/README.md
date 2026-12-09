@@ -45,3 +45,6 @@ Do not commit `AUTH_SECRET`, passwords, access tokens, or the D1 database ID for
 7. Apply migration `0003_encrypted_vault.sql` before testing the vault endpoints.
 8. `GET /auth/vault` for a newly registered test account should return `{"success":true,"vault":null}`.
 9. Use the Android client to upload and restore a vault with a disposable account and a separate 12+ character passphrase; never manually submit plaintext secrets or real credentials to the Worker.
+
+
+Workflow payloads are also checked server-side for obvious literal credentials inside HTTP-step headers, query parameters, URLs and request bodies. Sensitive values must be exact `{{secret:NAME}}` references (or `Bearer {{secret:NAME}}` for Authorization). This is defense-in-depth; body scanning is heuristic and does not guarantee detection of arbitrary secrets in free-form content.
