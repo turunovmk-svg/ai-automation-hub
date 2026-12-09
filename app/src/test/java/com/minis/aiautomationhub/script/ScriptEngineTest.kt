@@ -580,4 +580,30 @@ class ScriptEngineTest {
 
         override fun resolveSecret(name: String): String? = AppSecrets.get(name)
     }
+    @Test
+    fun `non-idempotent HTTP retries require an idempotency key`() = runTest {
+        host.nextHttpResult = HttpResult(success = false, statusCode = 503, body = "")
+        val unsafePost = ScriptDefinition(
+            id = "post-no-key", name = "POST without idempotency key",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "POST", url = "https://example.com/publish",
+                body = """{"message":"publish"}""", maxRetries = 5, retryDelayMs = 0
+            ))
+        )
+        ScriptEngine(host).execute(unsafePost)
+        assertEquals(1, host.httpCalls.size)
+
+        host.httpCalls.clear()
+        val protectedPost = unsafePost.copy(
+            id = "post-with-key",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "POST", url = "https://example.com/publish",
+                headers = mapOf("Idempotency-Key" to "test-run-123"),
+                body = """{"message":"publish"}""", maxRetries = 2, retryDelayMs = 0
+            ))
+        )
+        ScriptEngine(host).execute(protectedPost)
+        assertEquals(3, host.httpCalls.size)
+    }
+
 }

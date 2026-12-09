@@ -435,8 +435,18 @@ sealed class ScriptStep {
                 attempt++
                 ctx.log("HTTP $method ${maskUrlForLog(ctx.resolveMasked(url))} (попытка $attempt)")
                 lastResult = ctx.host.executeHttp(spec) { ctx.isCancelled() }
-                val retryable = !lastResult.success &&
+                val retryableStatus = !lastResult.success &&
                     (lastResult.statusCode == 0 || lastResult.statusCode == 429 || lastResult.statusCode in 500..599)
+                // Retrying a non-idempotent request after a lost response can duplicate a
+                // payment/post/publish side effect. POST/PATCH retries require an explicit
+                // Idempotency-Key; safe/idempotent HTTP methods may use bounded retries.
+                val normalizedMethod = method.uppercase()
+                val methodAllowsRetry = normalizedMethod in setOf("GET", "HEAD", "OPTIONS", "PUT", "DELETE") ||
+                    (normalizedMethod in setOf("POST", "PATCH") &&
+                        resolvedHeaders.any { (key, value) ->
+                            key.equals("Idempotency-Key", ignoreCase = true) && value.isNotBlank()
+                        })
+                val retryable = retryableStatus && methodAllowsRetry
                 if (!retryable || attempt > retryLimit || ctx.isCancelled()) break
                 ctx.log("Повтор через ${boundedRetryDelay} мс")
                 delay(boundedRetryDelay)
