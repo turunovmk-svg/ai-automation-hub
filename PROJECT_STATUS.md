@@ -531,3 +531,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Integration error redaction — 2026-12-09
 - Removed raw `HttpResult.errorMessage` from Telegram and AI integration status text. Raw transport errors can include the requested URL; Telegram bot tokens are part of its URL path, so the previous detail path could leak credentials into the UI.
 - Integration failures now expose only a fixed provider label and HTTP status, or a generic network/endpoint hint. Added JVM tests for the sanitizer. Source-only; no build/tests run.
+
+
+## Vault failure-state refresh — 2026-12-09
+- The Secrets screen now refreshes the displayed secret list and active theme even after a failed restore/rollback attempt, so UI state reflects whatever local state remains after a storage failure.

@@ -354,3 +354,8 @@
 ## Vault restore UX clarification
 - [x] State the exact settings included in the encrypted snapshot.
 - [x] Remove remaining ambiguous delete callable reference.
+
+
+## Vault failure-state refresh
+- [x] Refresh UI state after restore failures/rollback attempts.
+- [ ] Verify with failure-injection tests.
