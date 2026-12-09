@@ -118,31 +118,20 @@ class ScriptRunner(private val context: Context) {
             }
 
             recordExecution(script, result)
-            result
         } finally {
             running.remove(script.id)
         }
     }
 
-    /** Сохранить запись в историю выполнения. */
-    private fun recordExecution(script: ScriptDefinition, result: ExecutionResult) {
+    /** Сохранить запись в историю и durably persist any pending user approval. */
+    private fun recordExecution(script: ScriptDefinition, result: ExecutionResult): ExecutionResult {
         val repository = ScriptRepository.getInstance(context)
         val now = System.currentTimeMillis()
-        repository.saveExecutionRecord(
-            ExecutionRecord(
-                id = UUID.randomUUID().toString(),
-                scriptId = script.id,
-                scriptName = script.name,
-                status = result.status,
-                startedAt = formatTimestamp(now - result.durationMs),
-                finishedAt = formatTimestamp(now),
-                durationMs = result.durationMs,
-                log = result.log
-            )
-        )
-        // Приостановка за подтверждением: сохраняем ожидающее подтверждение
+        var persistedResult = result
+        // A WAITING_CONFIRMATION result is valid only if the matching pending action was
+        // synchronously saved. Never report an actionable pause that the UI cannot recover.
         if (result.status == ScriptStatus.WAITING_CONFIRMATION) {
-            repository.savePendingConfirmation(
+            val pendingSaved = repository.savePendingConfirmation(
                 PendingConfirmation(
                     id = UUID.randomUUID().toString(),
                     scriptId = script.id,
@@ -152,7 +141,27 @@ class ScriptRunner(private val context: Context) {
                     stepId = result.confirmationStepId
                 )
             )
+            if (!pendingSaved) {
+                persistedResult = result.copy(
+                    status = ScriptStatus.FAILED,
+                    error = "PENDING_CONFIRMATION_PERSISTENCE_FAILED",
+                    log = result.log + "Не удалось надёжно сохранить ожидающее подтверждение; действие не считается ожидающим одобрения"
+                )
+            }
         }
+        repository.saveExecutionRecord(
+            ExecutionRecord(
+                id = UUID.randomUUID().toString(),
+                scriptId = script.id,
+                scriptName = script.name,
+                status = persistedResult.status,
+                startedAt = formatTimestamp(now - persistedResult.durationMs),
+                finishedAt = formatTimestamp(now),
+                durationMs = persistedResult.durationMs,
+                log = persistedResult.log
+            )
+        )
+        return persistedResult
     }
 
     /**

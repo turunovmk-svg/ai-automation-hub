@@ -706,3 +706,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Browser action checkpoint on confirmation — 2026-12-09
 - BrowserAction now persists execution state before pausing for explicit approval, consistent with other side-effecting confirmation-gated steps. Source-only; tests/build not run.
+
+
+## Pending approval durability — 2026-12-09
+- A workflow no longer reports `WAITING_CONFIRMATION` if the pending approval record failed to commit. It returns a generic failure state instead. Not compiled/tested.

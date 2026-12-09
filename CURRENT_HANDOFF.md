@@ -740,3 +740,8 @@
 - Source fix: the BrowserAction step now synchronously saves its checkpoint before raising a pending-confirmation pause, matching the X publish and Android action paths.
 - This avoids relying only on an earlier step's checkpoint when the first confirmation occurs inside a nested branch or at a boundary where no prior durable checkpoint exists.
 - Not compiled or tested; CI quota exhausted.
+
+
+## Pending-confirmation persistence failure — 2026-12-09 12:57 UTC
+- `ScriptRunner.recordExecution` now checks the synchronous save result for pending approvals. If persistence fails, the run is recorded/returned as `FAILED` with `PENDING_CONFIRMATION_PERSISTENCE_FAILED` rather than falsely reporting an actionable wait state.
+- Source-only; CI/build/tests not run.
