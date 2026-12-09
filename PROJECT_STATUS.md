@@ -782,3 +782,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Server-side batch transaction
 - Worker sync mutation statements are now submitted as one D1 batch after conflict preflight, reducing partial server state if a statement fails. Concurrent race handling still needs integration tests; no successful current-head Worker run exists.
+
+
+## Atomic local restore transition (2026-12-09)
+- `ScriptRepository.saveScript()` now writes a restored workflow and removes its older deletion tombstone in the same `SharedPreferences.Editor.commit()`. Previously, separate commits could leave a newer live workflow alongside a stale tombstone if the second commit failed.
+- Source-only change; current-head compilation and tests remain unverified.

@@ -57,26 +57,23 @@ class ScriptRepository private constructor(context: Context) {
     fun saveScript(script: ScriptDefinition, overwrite: Boolean = true): Boolean {
         if (!overwrite && getScriptById(script.id) != null) return false
         val json = gson.toJson(script)
-        // commit() синхронный — гарантирует запись до возврата (apply() асинхронный
-        // и может потерять данные при неожиданном завершении процесса)
-        val saved = prefs.edit().putString("script_${script.id}", json).commit()
-        if (saved) {
-            // A restored workflow must advance beyond its tombstone before it can
-            // be synchronized; once that happens, stop resending the stale deletion.
-            val tombstoneJson = prefs.getString("deleted_script_${script.id}", null)
-            val tombstoneVersion = tombstoneJson?.let { raw ->
-                try {
-                    val data = gson.fromJson(raw, Map::class.java)
-                    (data?.get("version") as? Number)?.toInt()
-                } catch (_: Exception) { null }
-            }
-            if (tombstoneVersion != null && script.version > tombstoneVersion) {
-                prefs.edit().remove("deleted_script_${script.id}").commit()
-            }
+        // A restored workflow and its tombstone are one logical state transition.
+        // Commit both changes together: separate commits could leave a newer live
+        // script beside an obsolete tombstone if the second write failed.
+        val tombstoneJson = prefs.getString("deleted_script_${script.id}", null)
+        val tombstoneVersion = tombstoneJson?.let { raw ->
+            try {
+                val data = gson.fromJson(raw, Map::class.java)
+                (data?.get("version") as? Number)?.toInt()
+            } catch (_: Exception) { null }
         }
-        // Local save is deliberately offline-first. Network writes happen only
-        // through explicit sync, which transfers the complete script definition.
-        return saved
+        val editor = prefs.edit().putString("script_${script.id}", json)
+        if (tombstoneVersion != null && script.version > tombstoneVersion) {
+            editor.remove("deleted_script_${script.id}")
+        }
+        // commit() is synchronous, so callers know whether the whole state change
+        // was persisted before returning. Network writes remain explicit/offline-first.
+        return editor.commit()
     }
 
     /** Получить сценарий по id. */

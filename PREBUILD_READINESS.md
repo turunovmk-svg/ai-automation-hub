@@ -3,7 +3,7 @@
 Updated: 2026-12-09
 Repository: https://gitlab.com/turunovmk-svg/ai-automation-hub
 Working branch: `work/recover-local-progress`
-Snapshot commit: `b30b38e08324945b7a06314271e80a201c5090f9`
+Snapshot commit: `PENDING_COMMIT_SHA`
 
 ## Policy
 - Do not merge, release, deploy, or test on the user's phone without explicit approval.
@@ -56,3 +56,8 @@ Snapshot commit: `b30b38e08324945b7a06314271e80a201c5090f9`
 
 ## Server mutation batching
 - `b30b38e0`: all planned D1 tombstone changes, stale workflow deletes, tombstone clears for resurrection, and workflow upserts are now submitted as one D1 batch after preflight. This improves all-or-nothing behavior on database write failures. Concurrent conflict races are still possible and must be tested.
+
+
+## Atomic local restore transition (2026-12-09)
+- `ScriptRepository.saveScript()` now writes a restored workflow and removes its older deletion tombstone in the same `SharedPreferences.Editor.commit()`. Previously, separate commits could leave a newer live workflow alongside a stale tombstone if the second commit failed.
+- Source-only change; current-head compilation and tests remain unverified.

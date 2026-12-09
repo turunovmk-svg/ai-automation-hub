@@ -895,3 +895,8 @@
 ## Worker transactional mutation batch — 2026-12-09
 - Worker sync now constructs one D1 batch for effective deletion tombstones, deletion of stale live rows, tombstone clears when a newer workflow is restored, and active workflow upserts. Conflict checks happen before this write batch; a post-write check remains for concurrent equal-version conflicts.
 - D1 batch atomicity reduces partial persistence on write failures, but concurrent behavior and current-head tests remain unverified.
+
+
+## Atomic local restore transition (2026-12-09)
+- `ScriptRepository.saveScript()` now writes a restored workflow and removes its older deletion tombstone in the same `SharedPreferences.Editor.commit()`. Previously, separate commits could leave a newer live workflow alongside a stale tombstone if the second commit failed.
+- Source-only change; current-head compilation and tests remain unverified.
