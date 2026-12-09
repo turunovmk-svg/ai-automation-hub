@@ -671,11 +671,13 @@ async function completeTikTokOAuthCallback(request: Request, env: Env): Promise<
   const code = url.searchParams.get("code") || "";
   const providerError = url.searchParams.get("error");
   if (!/^[A-Za-z0-9_-]{32,128}$/.test(state)) return tiktokAppRedirect({ error: "invalid_state" });
+  // Atomically consume the callback state before exchanging the one-time provider code.
+  // SELECT followed by DELETE would let concurrent callback requests race the exchange.
+  const now = Math.floor(Date.now() / 1000);
   const row = await env.DB.prepare(
-    "SELECT user_id, verifier_iv, verifier_ciphertext, expires_at FROM tiktok_oauth_states WHERE state = ?",
-  ).bind(state).first<{ user_id: string; verifier_iv: string; verifier_ciphertext: string; expires_at: number }>();
-  if (!row || row.expires_at <= Math.floor(Date.now() / 1000)) {
-    if (row) await env.DB.prepare("DELETE FROM tiktok_oauth_states WHERE state = ?").bind(state).run();
+    "DELETE FROM tiktok_oauth_states WHERE state = ? AND expires_at > ? RETURNING user_id, verifier_iv, verifier_ciphertext, expires_at",
+  ).bind(state, now).first<{ user_id: string; verifier_iv: string; verifier_ciphertext: string; expires_at: number }>();
+  if (!row) {
     return tiktokAppRedirect({ error: "expired", state });
   }
   if (providerError || code.length < 8 || code.length > 4096) {
@@ -750,12 +752,14 @@ async function exchangeTikTokOAuthCode(request: Request, env: Env, userId: strin
       typeof code !== "string" || code.length < 8 || code.length > 4096) {
     return json({ success: false, error: "Invalid TikTok authorization response." }, 400);
   }
+  // Consume the state in one SQL operation so two concurrent exchanges cannot both
+  // pass the SELECT/DELETE gap and attempt to exchange the same authorization code.
+  const now = Math.floor(Date.now() / 1000);
   const row = await env.DB.prepare(
-    "SELECT user_id, verifier_iv, verifier_ciphertext, expires_at FROM tiktok_oauth_states WHERE state = ? AND user_id = ?",
-  ).bind(state, userId).first<{ user_id: string; verifier_iv: string; verifier_ciphertext: string; expires_at: number }>();
-  if (!row || row.expires_at <= Math.floor(Date.now() / 1000)) {
-    if (row) await env.DB.prepare("DELETE FROM tiktok_oauth_states WHERE state = ?").bind(state).run();
-    return json({ success: false, error: "TikTok authorization state expired. Start again." }, 410);
+    "DELETE FROM tiktok_oauth_states WHERE state = ? AND user_id = ? AND expires_at > ? RETURNING user_id, verifier_iv, verifier_ciphertext, expires_at",
+  ).bind(state, userId, now).first<{ user_id: string; verifier_iv: string; verifier_ciphertext: string; expires_at: number }>();
+  if (!row) {
+    return json({ success: false, error: "TikTok authorization state expired or already consumed. Start again." }, 410);
   }
   const verifierPayload = await decryptTiktokClaim(env, row.user_id, state, row.verifier_iv, row.verifier_ciphertext);
   const codeVerifier = verifierPayload?.code_verifier;
@@ -763,9 +767,6 @@ async function exchangeTikTokOAuthCode(request: Request, env: Env, userId: strin
     await env.DB.prepare("DELETE FROM tiktok_oauth_states WHERE state = ?").bind(state).run();
     return json({ success: false, error: "TikTok authorization state invalid." }, 403);
   }
-  // Consume the one-time state before making the token exchange request.
-  await env.DB.prepare("DELETE FROM tiktok_oauth_states WHERE state = ? AND user_id = ?")
-    .bind(state, userId).run();
   const form = new URLSearchParams({
     client_key: env.TIKTOK_CLIENT_KEY!,
     client_secret: env.TIKTOK_CLIENT_SECRET!,
