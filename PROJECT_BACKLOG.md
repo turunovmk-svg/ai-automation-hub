@@ -719,3 +719,8 @@
 ## Browser executor proxy readiness gate — 2026-12-09
 - Browser workflow actions now fail closed until the pinned local proxy has been installed, so a workflow cannot use the WebView coordinator during proxy startup/failure.
 - Source-only; verify the coroutine/UI state capture and browser startup ordering in integration tests.
+
+
+## Pinned proxy authority regression coverage — 2026-12-09
+- Extracted the HTTPS CONNECT authority parser into a pure helper and added JVM tests for DNS names, IPv6 literals, malformed authorities, userinfo, path/query injection, invalid ports, and rejection of non-443 ports.
+- Tests are source-only and have not run; actual proxy socket/WebView integration remains unverified.

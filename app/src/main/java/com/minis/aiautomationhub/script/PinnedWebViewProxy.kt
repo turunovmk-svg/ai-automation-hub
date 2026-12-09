@@ -32,6 +32,24 @@ import kotlin.coroutines.resumeWithException
  * Fail closed: if WebView proxy override is unsupported or installation fails,
  * the caller must not allow navigation. There is deliberately no direct fallback.
  */
+/**
+ * Parse a WebView HTTPS CONNECT authority. This proxy intentionally supports only
+ * port 443 so it cannot be used as a general public-port scanner.
+ */
+internal fun parsePinnedProxyAuthority(authority: String): Pair<String, Int>? {
+    if (authority.length > 300 || authority.any {
+            it <= ' ' || it == '@' || it == '/' || it == '?' || it == '#'
+        }) return null
+    return try {
+        val uri = URI("https://$authority")
+        val host = uri.host?.takeIf { it.isNotBlank() } ?: return null
+        val port = if (uri.port == -1) 443 else uri.port
+        if (port != 443 || uri.rawUserInfo != null) null else host to port
+    } catch (_: Exception) {
+        null
+    }
+}
+
 class PinnedWebViewProxy : Closeable {
     private val closed = AtomicBoolean(false)
     private val workers = Executors.newFixedThreadPool(32) { task ->
@@ -118,8 +136,8 @@ class PinnedWebViewProxy : Closeable {
                     return
                 }
 
-                val target = parseAuthority(parts[1])
-                if (target == null || target.second != 443) {
+                val target = parsePinnedProxyAuthority(parts[1])
+                if (target == null) {
                     writeResponse(socket, 403, "HTTPS CONNECT target rejected")
                     return
                 }
@@ -181,20 +199,6 @@ class PinnedWebViewProxy : Closeable {
         } finally {
             activeClients.remove(client)
             runCatching { client.close() }
-        }
-    }
-
-    private fun parseAuthority(authority: String): Pair<String, Int>? {
-        if (authority.length > 300 || authority.any {
-                it <= ' ' || it == '@' || it == '/' || it == '?' || it == '#'
-            }) return null
-        return try {
-            val uri = URI("https://$authority")
-            val host = uri.host?.takeIf { it.isNotBlank() } ?: return null
-            val port = if (uri.port == -1) 443 else uri.port
-            if (port !in 1..65535 || uri.rawUserInfo != null) null else host to port
-        } catch (_: Exception) {
-            null
         }
     }
 
