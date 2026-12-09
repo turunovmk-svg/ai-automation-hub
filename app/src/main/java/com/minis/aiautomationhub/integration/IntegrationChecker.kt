@@ -7,8 +7,8 @@ import com.minis.aiautomationhub.script.SecretStore
 /**
  * PC-15: проверка соединения для интеграций.
  *
- * Использует только безопасные read-only endpoints, подтверждённые контрактом
- * провайдера (Telegram getMe; AI — корневой запрос переданного endpoint).
+ * Использует только read-only endpoints: Telegram getMe, X users/me, TikTok user/info
+ * и проверку доступности AI endpoint без отправки API-ключа.
  *
  * Результат НЕ содержит значений секретов: только статус и техническое сообщение.
  */
@@ -81,7 +81,8 @@ class IntegrationChecker(
             val root = com.minis.aiautomationhub.script.ModelGson.gson
                 .fromJson(response.body, Map::class.java)
             val data = root?.get("data") as? Map<*, *>
-            data?.get("id") is String && data["id"].toString().isNotBlank()
+            val id = data?.get("id") as? String
+            !id.isNullOrBlank()
         }.getOrDefault(false)
         return if (confirmed) Result(State.CONNECTED, "X подтвердил пользовательский токен (users/me)")
         else Result(State.FAILED, sanitizedIntegrationFailure("X API", response.statusCode))
