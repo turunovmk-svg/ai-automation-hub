@@ -338,7 +338,7 @@ private fun hasLiteralSensitiveQueryCredential(rawUrl: String): Boolean {
 }
 
 /**
- * Reject inline credentials in sensitive HTTP headers and credential query parameters before cloud sync.
+ * Reject inline credentials in sensitive HTTP headers, credential query parameters, and recognizable credential fields inside legacy HTTP bodies before cloud sync.
  * Secret values belong in the device's encrypted secret store. Walk nested maps/lists because
  * HTTP steps may appear inside loop/condition bodies.
  */

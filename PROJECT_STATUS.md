@@ -293,3 +293,13 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - **Still unverified:** no JVM tests, Android build, TypeScript compile, D1 migration execution, or deployed Worker integration test. CI remains skipped to avoid consuming the exhausted quota. Source checks are not a substitute for compilation.
 - Browser Manager is present and has an authenticated WebView, page text reading, selector actions, explicit action confirmation, scenario execution while open, and session clearing. WebView DNS checks do not pin the socket destination, so SSRF/DNS-rebinding protection remains incomplete for browser traffic; the separate HTTP engine does pin validated DNS addresses.
 - Still outstanding: settings sync and secret sync across devices (secrets intentionally not uploaded in plaintext; a client-side encrypted vault needs a separate passphrase/key protocol), complete end-to-end conflict tests, and final consolidated CI/test/build attempt when the implementation pass is finished and quota permits.
+
+
+## Final static-pass checkpoint — 2026-12-09 10:00 UTC
+- Active branch: `work/recover-local-progress`; source HEAD before this journal commit: `20e829c508c90226eb1e98043cb8cd8dc49605f3`.
+- Extended the cloud-sync credential guard to recognize literal access/refresh tokens, API keys, passwords, authorization, cookies, and similar credential fields inside legacy HTTP request bodies, in addition to sensitive headers and URL query parameters. Added a JVM regression test for literal vs secret-placeholder body values.
+- Added runtime cancellation propagation: WorkManager stop -> ScriptRunner cancellation flag -> ScriptHost cancellation-aware HTTP call -> HttpEngine cancels the active OkHttp Call. Cancellation now remains CANCELLED in the execution result. Added a cancellation integration test.
+- Added retry safety: POST/PATCH retries require a nonblank `Idempotency-Key`; bounded retries remain available for GET/HEAD/OPTIONS/PUT/DELETE. Added a JVM regression test.
+- Latest GitLab pipeline for source SHA `20e829c5` is **skipped** (pipeline 3174073633) because commits use `[skip ci]`; this is not a build/test result. No new pipeline was triggered because the project previously reported exhausted CI quota and user asked to conserve limits.
+- Static source checks confirm the deletion migration, tombstone sync payload, conflict-resolution dialog, credential guards, cancellation watcher, and retry gate are present. **No test/build execution has verified them.**
+- Remaining product gaps: encrypted cross-device settings/secret sync; full end-to-end conflict/tombstone tests; browser WebView DNS pinning is not complete; Worker/D1 deployment configuration is unverified. No phone testing, merge, or release.

@@ -112,3 +112,10 @@
 - WorkManager stop now signals ScriptRunner cancellation; cancellation propagates into HttpEngine and aborts an active OkHttp call. HTTP cancellation preserves CANCELLED status. POST/PATCH retries require an Idempotency-Key; added regression coverage but did not run tests.
 - Workflow deletion tombstones, equal-version conflict protection and local/server resolution UI remain source-only and untested. Browser Manager exists, but WebView DNS validation is not socket-level pinning.
 - No build, tests, migration execution, deployment, phone test, merge, or release. Cross-device settings/secret sync remains unimplemented.
+
+
+## Final static-pass checkpoint — 2026-12-09
+- Latest source HEAD before this note: `20e829c508c90226eb1e98043cb8cd8dc49605f3` on `work/recover-local-progress`.
+- Added body-level credential detection to prevent legacy HTTP request bodies with obvious literal token/key/password fields from being uploaded; placeholders must occupy the full credential value. Regression test added.
+- The latest pipeline is skipped due `[skip ci]`, not passed. CI quota remains a constraint; no build or tests were run.
+- Outstanding: settings/secret sync via reviewed client-side encryption; end-to-end tests of tombstones and conflict choices; browser WebView socket-level DNS protection; confirm real Worker/D1 configuration. Do not test on phone or merge/release.
