@@ -1,4 +1,14 @@
 # Free-first GitLab CI: run verification once; keep release packaging manual on branches.
+# Avoid wasting exhausted free CI quota on every source-only push. Start a verification
+# pipeline explicitly with RUN_VERIFICATION=true once implementation is ready to build.
+workflow:
+  rules:
+    - if: '$RUN_VERIFICATION == "true"'
+      when: always
+    - if: '$CI_COMMIT_TAG'
+      when: always
+    - when: never
+
 stages:
   - verify
   - release
