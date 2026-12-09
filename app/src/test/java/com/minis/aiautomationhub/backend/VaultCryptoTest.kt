@@ -62,6 +62,20 @@ class VaultCryptoTest {
     }
 
     @Test
+    fun `rejects oversized plaintext and encoded ciphertext before decoding`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VaultCrypto.encrypt("x".repeat(350_001), "valid-long-passphrase".toCharArray(), 1)
+        }
+        val valid = VaultCrypto.encrypt("data", "valid-long-passphrase".toCharArray(), 1)
+        assertThrows(IllegalArgumentException::class.java) {
+            VaultCrypto.decrypt(valid.copy(ciphertext = "A".repeat(700_001)), "valid-long-passphrase".toCharArray())
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VaultCrypto.decrypt(valid.copy(ciphertext = java.util.Base64.getEncoder().encodeToString(ByteArray(500_001))), "valid-long-passphrase".toCharArray())
+        }
+    }
+
+    @Test
     fun `rejects weak passphrases and invalid versions`() {
         assertThrows(IllegalArgumentException::class.java) {
             VaultCrypto.encrypt("data", "short".toCharArray(), 1)
