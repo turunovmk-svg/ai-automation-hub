@@ -416,3 +416,9 @@
 - Settings sync now awaits and displays generic result states, including directing 409 conflicts to Account.
 - `SecretStore.replaceAll` is now an explicit contract implemented by Android Keystore storage, in-memory storage, and delegating adapters. Vault restore uses the atomic Android preference replacement path.
 - Source review only. CI pipeline remains skipped; do not mark build/tests/runtime as passed.
+
+
+## Schedule stability follow-up — 2026-12-09
+- ScheduleManager now clamps persisted/imported interval values to 15 minutes–7 days before creating WorkManager requests, avoiding crashes from corrupted preference values. Flex duration is bounded by the interval.
+- SchedulesScreen now keys its rows to the refresh state; toggling or changing an interval refreshes the displayed switch/status rather than incrementing an unread state variable.
+- Added `ScheduleIntervalPolicyTest` for min/max and presets. Not run due to the known CI quota/runner limitation.

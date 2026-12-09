@@ -454,3 +454,10 @@
 - [x] Prevent health-check status from applying to an unsaved/changed URL.
 - [x] Surface one-shot sync outcomes in Settings and prevent duplicate taps.
 - [ ] Run all checks when a usable CI runner/quota is available; these are not build-verified.
+
+
+## Schedule interval and UI-state hardening — 2026-12-09
+- [x] Clamp corrupted or stale persisted schedule intervals to WorkManager's supported 15-minute to 7-day range before building requests.
+- [x] Recreate schedule rows after toggles/interval changes so the UI reflects updated persisted preferences and schedule status.
+- [x] Add JVM tests for minimum/maximum interval bounds and supported presets.
+- [ ] Compile/test verification remains pending.

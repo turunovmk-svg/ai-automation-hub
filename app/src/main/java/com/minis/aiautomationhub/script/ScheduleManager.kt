@@ -1,5 +1,12 @@
 package com.minis.aiautomationhub.script
 
+internal const val MIN_SCHEDULE_INTERVAL_MINUTES = 15L
+internal const val MAX_SCHEDULE_INTERVAL_MINUTES = 10_080L // 7 days
+
+/** Clamp persisted/imported intervals to the bounds accepted by WorkManager. */
+internal fun normalizeScheduleIntervalMinutes(value: Long): Long =
+    value.coerceIn(MIN_SCHEDULE_INTERVAL_MINUTES, MAX_SCHEDULE_INTERVAL_MINUTES)
+
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -58,9 +65,10 @@ class ScheduleManager(private val context: Context) {
             .setRequiredNetworkType(if (requiresNetwork) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED)
             .build()
 
+        val safeIntervalMinutes = normalizeScheduleIntervalMinutes(intervalMinutes)
         val request = PeriodicWorkRequestBuilder<ScriptRunnerWorker>(
-            intervalMinutes, TimeUnit.MINUTES,
-            5, TimeUnit.MINUTES // flex
+            safeIntervalMinutes, TimeUnit.MINUTES,
+            minOf(5L, safeIntervalMinutes), TimeUnit.MINUTES // flex must not exceed the interval
         )
             .setConstraints(constraints)
             .setInputData(androidx.work.workDataOf(ScriptRunnerWorker.KEY_SCRIPT_ID to scriptId))

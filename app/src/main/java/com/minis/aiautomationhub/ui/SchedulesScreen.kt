@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,7 +71,9 @@ fun SchedulesScreen() {
     }
 
     // Интервалы: scriptId -> минуты
-    fun intervals(id: String): Long = prefs.getLong("interval_$id", 60L)
+    fun intervals(id: String): Long = com.minis.aiautomationhub.script.normalizeScheduleIntervalMinutes(
+        prefs.getLong("interval_$id", 60L)
+    )
     fun enabled(id: String): Boolean = prefs.getBoolean("enabled_$id", false)
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -91,7 +94,10 @@ fun SchedulesScreen() {
                 )
             }
 
-            scripts.forEach { script ->
+            // Force rows to be recreated after preference/WorkManager changes so the
+            // switch and persisted schedule status immediately reflect the action.
+            key(refreshKey) {
+                scripts.forEach { script ->
                 ScheduleRow(
                     script = script,
                     enabled = enabled(script.id),
@@ -122,6 +128,7 @@ fun SchedulesScreen() {
                         refreshKey++
                     }
                 )
+                }
             }
         }
 
