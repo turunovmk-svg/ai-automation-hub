@@ -27,6 +27,14 @@ class AiEndpointPolicyTest {
     }
 
     @Test
+    fun `rejects endpoint ports outside the TCP range`() {
+        assertEquals(
+            "Endpoint должен содержать корректный хост и порт без логина, пароля, query и fragment",
+            validateAiEndpointConfiguration("https://api.example.com:99999/v1", "model-x", "AI_API_KEY")
+        )
+    }
+
+    @Test
     fun `rejects invalid schemes missing host and invalid secret names`() {
         assertEquals("Endpoint должен использовать HTTP или HTTPS",
             validateAiEndpointConfiguration("file:///tmp/key", "model-x", "AI_API_KEY"))

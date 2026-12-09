@@ -53,6 +53,16 @@ class VaultBundleCodecTest {
     }
 
     @Test
+    fun `vault rejects invalid endpoint ports`() {
+        assertFalse(VaultBundleCodec.isValid(validBundle().copy(
+            settings = validBundle().settings + ("backend_base_url" to "https://hub.example.com:99999")
+        )))
+        assertFalse(VaultBundleCodec.isValid(validBundle().copy(
+            settings = validBundle().settings + ("ai_base_url" to "http://127.0.0.1:70000")
+        )))
+    }
+
+    @Test
     fun `bundle refuses invalid secret names and unexpected settings`() {
         assertFalse(VaultBundleCodec.isValid(validBundle().copy(secrets = mapOf("bad name" to "x"))))
         assertFalse(VaultBundleCodec.isValid(validBundle().copy(settings = validBundle().settings + ("backend_auth_token" to "not allowed"))))
