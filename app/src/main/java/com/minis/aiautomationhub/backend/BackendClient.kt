@@ -374,25 +374,11 @@ class BackendClient private constructor(private val context: Context) {
                 }
             }
 
-            remoteDeletionsLoop@ for ((id, version) in parsedDeletions) {
-                val localTombstoneVersion = repository.getDeletionTombstones()
-                    .firstOrNull { it["id"] == id }?.get("version") as? Number
-                if (localTombstoneVersion != null && localTombstoneVersion.toInt() > version) {
-                    continue@remoteDeletionsLoop // stale server tombstone; keep the newer local delete intent
-                }
-                val local = repository.getScriptById(id)
-                if (local != null && local.version > version) {
-                    return BackendResponse(
-                        false, response.statusCode, null,
-                        "Remote deletion conflicts with a newer local workflow; local data was preserved"
-                    )
-                }
-                if (!repository.applyRemoteDeletion(id, version)) {
-                    return BackendResponse(
-                        false, response.statusCode, null,
-                        "Remote deletion could not be applied safely; local data was preserved"
-                    )
-                }
+            if (!repository.applyRemoteDeletionsAtomically(parsedDeletions)) {
+                return BackendResponse(
+                    false, response.statusCode, null,
+                    "Remote deletions could not be applied atomically; local data was preserved"
+                )
             }
             var needsDeletionResync = false
             val pendingDeletions = repository.getDeletionTombstones()

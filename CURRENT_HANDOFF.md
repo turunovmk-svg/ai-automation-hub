@@ -875,3 +875,8 @@
 ## Latest sync hardening — 2026-12-09
 - Worker sync ignores incoming deletion tombstones that are stale relative to a newer live workflow or a newer tombstone, and normalizes response identities so the same ID is not returned as both live and deleted from legacy inconsistent rows.
 - Source-only; no current-head Worker tests or Android compile/tests have run.
+
+
+## Atomic local remote-deletion batch — 2026-12-09
+- ScriptRepository now validates a complete remote-deletion batch under its monitor and commits all applicable removals through one SharedPreferences.Editor.commit(). A newer local workflow or a failed persistence commit aborts the batch instead of leaving earlier deletions applied.
+- BackendClient now uses this batch operation after its existing full-response preflight. Source-only; no Android compile or JVM tests have run.

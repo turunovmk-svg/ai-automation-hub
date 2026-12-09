@@ -53,6 +53,7 @@ class ScriptRepository private constructor(context: Context) {
     }
 
     /** Сохранить сценарий. Возвращает false, если сценарий с таким id уже существует и overwrite=false. */
+    @Synchronized
     fun saveScript(script: ScriptDefinition, overwrite: Boolean = true): Boolean {
         if (!overwrite && getScriptById(script.id) != null) return false
         val json = gson.toJson(script)
@@ -112,7 +113,38 @@ class ScriptRepository private constructor(context: Context) {
         return prefs.edit().remove("script_$id").remove("deleted_script_$id").commit()
     }
 
+    /**
+     * Apply a server batch of deletion tombstones with one SharedPreferences commit.
+     * Validate every entry before building the editor so a conflict or failed commit
+     * cannot leave only the first part of the batch deleted.
+     */
+    @Synchronized
+    fun applyRemoteDeletionsAtomically(deletions: List<Pair<String, Int>>): Boolean {
+        val tombstoneVersions = getDeletionTombstones().mapNotNull { item ->
+            val id = item["id"] as? String ?: return@mapNotNull null
+            val version = (item["version"] as? Number)?.toInt() ?: return@mapNotNull null
+            id to version
+        }.toMap()
+
+        for ((id, version) in deletions) {
+            if (!id.matches(Regex("^[A-Za-z0-9_.:-]{1,128}$")) || version < 1) return false
+            val localTombstoneVersion = tombstoneVersions[id]
+            if (localTombstoneVersion != null && localTombstoneVersion > version) continue
+            val local = getScriptById(id)
+            if (local != null && local.version > version) return false
+        }
+
+        val editor = prefs.edit()
+        for ((id, version) in deletions) {
+            val localTombstoneVersion = tombstoneVersions[id]
+            if (localTombstoneVersion != null && localTombstoneVersion > version) continue
+            editor.remove("script_$id").remove("deleted_script_$id")
+        }
+        return editor.commit()
+    }
+
     /** Raise a pending deletion above a newer server copy; used after a confirmed local delete. */
+    @Synchronized
     @Synchronized
     fun advanceDeletionTombstone(id: String, minimumVersion: Int): Boolean {
         val raw = prefs.getString("deleted_script_$id", null) ?: return false
@@ -143,6 +175,7 @@ class ScriptRepository private constructor(context: Context) {
         }
 
     /** Удалить локальный tombstone, когда сервер подтвердил восстановление более новой версии. */
+    @Synchronized
     fun clearDeletionTombstone(id: String): Boolean =
         prefs.edit().remove("deleted_script_$id").commit()
 

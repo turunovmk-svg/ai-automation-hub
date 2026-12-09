@@ -765,3 +765,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Latest sync safety pass — 2026-12-09
 - Added stale-delete preflight and response normalization to prevent a newer live workflow from being deleted or returned simultaneously with a tombstone. Policy regression tests were added, but execution remains pending.
+
+
+## Atomic local deletion apply
+- Remote deletion tombstones are prevalidated and applied with one SharedPreferences commit. This narrows the partial-deletion failure window and rejects a batch if any targeted workflow advanced locally after preflight. Current-head verification remains pending.
