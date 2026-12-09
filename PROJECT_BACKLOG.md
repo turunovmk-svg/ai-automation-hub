@@ -996,3 +996,7 @@
 
 ## Workflow validation in unified diagnostics — 2026-12-09
 - Diagnostics now validates every saved workflow locally and reports the number with structural errors, without exposing workflow names/content or uploading them. This gives both novice and professional users an actionable health signal.
+
+
+## Server-side social post secret guard — 2026-12-09
+- Worker sync validation now rejects X publishing steps containing direct secret placeholders, matching the Android editor/engine guard. Added Worker regression coverage.

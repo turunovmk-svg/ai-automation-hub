@@ -232,6 +232,8 @@ export function containsInlineWorkflowCredential(value: unknown, depth = 0): boo
   if (Array.isArray(value)) return value.some((item) => containsInlineWorkflowCredential(item, depth + 1));
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
+  if (record.type === "x-publish-text" && typeof record.text === "string" &&
+      /\\{\\{\\s*secret:[A-Za-z0-9_.-]+}}/i.test(record.text)) return true;
   if (record.type === "open-url" && typeof record.url === "string") {
     const rawUrl = record.url;
     const isCleartext = (() => {

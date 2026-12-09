@@ -158,6 +158,21 @@ test("the actual Worker workflow validator rejects inline credentials before per
   assert.equal(safe.id, "scenario-2");
 });
 
+test("rejects direct secret placeholders in social post text before sync", () => {
+  assert.equal(containsInlineWorkflowCredential([{
+    type: "x-publish-text",
+    text: "token: {{secret:API_KEY}}",
+  }]), true);
+  assert.equal(validateScript({
+    id: "x-secret-post", name: "Unsafe social post", version: 1,
+    steps: [{ type: "x-publish-text", text: "{{secret:API_KEY}}" }],
+  }), null);
+  assert.ok(validateScript({
+    id: "x-safe-post", name: "Safe social post", version: 1,
+    steps: [{ type: "x-publish-text", text: "Hello from workflow" }],
+  }));
+});
+
 test("workflow validation rejects missing steps, unsafe identity and invalid versions", () => {
   const base = { id: "sync-test-1", name: "Valid draft", version: 1, steps: [] };
   assert.ok(validateScript(base));
