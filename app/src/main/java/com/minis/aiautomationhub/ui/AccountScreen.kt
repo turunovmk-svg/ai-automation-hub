@@ -88,7 +88,7 @@ fun AccountScreen(
         commonStatusBar()
 
         // Основное полотно
-        commonSheet {
+        commonSheet(scrollable = true) {
             commonMarginalia("ЛИСТ 014 · АККАУНТ · HUB/07")
 
             commonMasthead(

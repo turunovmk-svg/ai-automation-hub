@@ -818,3 +818,8 @@
 ## Account-to-vault discoverability — 2026-12-09
 - Added a direct account-screen entry to encrypted settings/secret transfer and explained that workflow sync and vault transfer are separate, with a dedicated vault passphrase.
 - Source-only; verify navigation and scroll layout in final UI pass.
+
+
+## Account screen transfer CTA reachability — 2026-12-09
+- Enabled sheet scrolling on Account so the encrypted vault transfer CTA remains reachable on short devices.
+- Source-only; visual verification remains pending.
