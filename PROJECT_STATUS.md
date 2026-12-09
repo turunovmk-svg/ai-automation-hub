@@ -657,3 +657,8 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Latest source checkpoint: `38372b2484f8ec4af0e891eb3c6801e18588b937` on `work/recover-local-progress`.
 - `VaultCrypto` rejects oversized plaintext before UTF-8 allocation and caps decoded encrypted payload size before/after Base64 decoding; added JVM regression cases.
 - Source-only, NOT VERIFIED. CI intentionally skipped due exhausted quota. No phone test, merge, deployment, or release.
+
+
+## Scenario JSON input bound — 2026-12-09 12:44 UTC
+- Source checkpoint: `602da47633d8a40dc56c7991e2bef36e34233799` on `work/recover-local-progress`.
+- Added a pre-deserialization size cap and a regression test for oversized scenario JSON. Source-only, NOT VERIFIED.

@@ -680,3 +680,9 @@
 - Source commits: `8e8fe84544d6ca34d5823a07336de5129758a283` and `38372b2484f8ec4af0e891eb3c6801e18588b937`.
 - `VaultCrypto` now rejects oversized plaintext before UTF-8 allocation, bounds encoded encrypted-vault fields before Base64 decoding, enforces a 500,000-byte ciphertext ceiling aligned with the Worker API, and checks the decrypted plaintext ceiling. Added JVM regression cases for oversized inputs.
 - Verification: NOT RUN. Pipeline is skipped intentionally because CI quota is exhausted; no compile, JVM test, APK, phone test, merge, or release.
+
+
+## Scenario JSON input bound — 2026-12-09 12:44 UTC
+- Source commit: `602da47633d8a40dc56c7991e2bef36e34233799`.
+- `ScriptDefinition.fromJsonSafe` now rejects serialized scenario input larger than 1,000,000 characters before passing it to Gson. Added a JVM regression test for oversized imported/synced JSON.
+- Verification remains NOT RUN due exhausted CI quota; no compile/test result is implied.
