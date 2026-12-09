@@ -36,6 +36,7 @@ import com.minis.aiautomationhub.ui.HubShape
 @Composable
 fun OnboardingScreen(
     onRunDemo: () -> Unit = {},
+    onOpenScenario: () -> Unit = {},
     onSkip: () -> Unit = {},
 ) {
     val colors = hubColors()
@@ -51,7 +52,7 @@ fun OnboardingScreen(
 
             commonMasthead(
                 title = "Автоматизация с первого шага",
-                subtitle = "ДЕМО-СЦЕНАРИЙ В ОДИН КЛИК"
+                subtitle = "ЛОКАЛЬНЫЙ ДЕМО-СЦЕНАРИЙ БЕЗ ВНЕШНИХ API"
             )
 
             // Блок демо-сценария
@@ -61,13 +62,13 @@ fun OnboardingScreen(
                 time = "14:32",
                 suffix = "сейчас",
                 name = "Проверка условия → уведомление",
-                meta = "2 шага · HTTP-запрос · Telegram",
+                meta = "2 шага · переменная · условие · уведомление",
                 steps = listOf(
-                    RouteStep("API", commonIcons.routeApi, done = true, active = true),
-                    RouteStep("TG", commonIcons.routeTg, done = true, active = true)
+                    RouteStep("VAR", commonIcons.routeApi, done = true, active = true),
+                    RouteStep("IF", commonIcons.routeCheck, done = true, active = true)
                 ),
                 onRunNow = onRunDemo,
-                onOpenScenario = {}
+                onOpenScenario = onOpenScenario
             )
 
             // Что дальше — индекс без LazyColumn (фиксированные 4 строки)

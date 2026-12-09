@@ -142,7 +142,19 @@ fun AppNavigator(activity: ComponentActivity) {
                     )
                     repository.saveScript(demo)
                 }
+                val demoToRun = repository.getScriptById(demoId)
+                if (demoToRun != null) scope.launch {
+                    ScriptRunner(context).run(demoToRun)
+                }
                 selectedRoute = HubScreenRoute.Home
+            },
+            onOpenScenario = {
+                val demoId = "demo-welcome"
+                val repository = ScriptRepository.getInstance(context)
+                if (repository.getScriptById(demoId) != null) {
+                    scenarioIdToView = demoId
+                    selectedRoute = HubScreenRoute.History
+                }
             },
             onSkip = {
                 prefs.edit().putBoolean("first_run", false).apply()

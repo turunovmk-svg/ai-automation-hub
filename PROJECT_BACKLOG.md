@@ -538,3 +538,9 @@
 ## Account screen no-op navigation — 2026-12-09
 - [x] Wire the account/session index rows to the real Settings screen instead of leaving their click callback empty.
 - [ ] Verify navigation and Compose compilation in Android build.
+
+
+## Onboarding demo behavior — 2026-12-09
+- [x] Correct the welcome screen so its demo description matches the actual local variable/condition/notification workflow instead of claiming HTTP/Telegram calls.
+- [x] Make “run demo” actually execute the local demo after ensuring it exists; make “open scenario” navigate to the actual scenario history/detail screen.
+- [ ] Verify first-run flow and execution in Android build/runtime tests.
