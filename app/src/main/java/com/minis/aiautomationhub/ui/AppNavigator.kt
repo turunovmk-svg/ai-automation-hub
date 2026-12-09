@@ -434,6 +434,7 @@ private fun ScreenContent(
                 RoutesScreen(
                     context = context,
                     initialScript = currentEditingScript,
+                    onScriptChanged = onEditingScriptChange,
                     onScriptClick = { script ->
                         onEditingScriptChange(script)
                         onScenarioIdChange(script.id)
@@ -491,6 +492,7 @@ private fun ScreenContent(
                 RoutesScreen(
                     context = context,
                     initialScript = currentEditingScript,
+                    onScriptChanged = onEditingScriptChange,
                     onScriptClick = { script ->
                         onEditingScriptChange(script)
                         onScenarioIdChange(script.id)

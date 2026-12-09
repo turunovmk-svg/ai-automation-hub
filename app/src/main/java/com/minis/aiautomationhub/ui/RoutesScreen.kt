@@ -96,6 +96,7 @@ fun RoutesScreen(
     onSaveRoute: () -> Unit = {},
     onAddStep: () -> Unit = {},
     onAiGenerate: () -> Unit = {},
+    onScriptChanged: (ScriptDefinition) -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -103,8 +104,13 @@ fun RoutesScreen(
 
     var scripts by remember(initialScript) { mutableStateOf(repository.getScripts()) }
 
-    // Reinitialize when the parent creates/selects a script while this route stays mounted.
-    var editing by remember(initialScript) { mutableStateOf(initialScript ?: scripts.firstOrNull()) }
+    // Reinitialize when the parent selects a script, but prefer the freshest persisted
+    // copy so a stale parent object cannot roll the editor back after navigating away.
+    var editing by remember(initialScript) {
+        mutableStateOf(
+            initialScript?.id?.let(repository::getScriptById) ?: initialScript ?: scripts.firstOrNull()
+        )
+    }
     var mode by remember { mutableStateOf(EditorMode.Graph) }
     var selectedStepId by remember { mutableStateOf<String?>(null) }
     var stepToEdit by remember { mutableStateOf<ScriptStep?>(null) }
@@ -134,6 +140,7 @@ fun RoutesScreen(
         if (repository.saveScript(versioned, overwrite = true)) {
             editing = versioned
             scripts = repository.getScripts()
+            onScriptChanged(versioned)
             return true
         } else {
             validationMessage = "Ошибка: сценарий не сохранён"
@@ -649,15 +656,11 @@ fun RoutesScreen(
                     val current = editing
                     if (current != null) {
                         val newSteps = replaceStepRecursively(current.steps, updatedStep)
-                        val updatedScript = current.copy(
+                        if (persist(current.copy(
                             steps = newSteps,
                             version = current.version + 1
-                        )
-                        if (repository.saveScript(updatedScript, overwrite = true)) {
-                            editing = updatedScript
+                        ))) {
                             validationMessage = "Шаг «${stepLabelOf(updatedStep)}» сохранён"
-                        } else {
-                            validationMessage = "Ошибка: шаг не сохранён"
                         }
                     }
                     stepToEdit = null
