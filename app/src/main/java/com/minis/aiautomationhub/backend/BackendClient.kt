@@ -280,7 +280,7 @@ class BackendClient private constructor(private val context: Context) {
             val data = gson.fromJson(response.body, Map::class.java)
             val remoteScriptsRaw = data?.get("scripts") as? List<*>
                 ?: return BackendResponse(false, response.statusCode, null, "Server synchronization response is incomplete")
-            val remoteDeletionsRaw = data["deletedScripts"] as? List<*>
+            val remoteDeletionsRaw = data?.get("deletedScripts") as? List<*>
                 ?: return BackendResponse(false, response.statusCode, null, "Server deletion list is invalid")
 
             // Validate the complete response before mutating any local script/deletion state.
@@ -303,6 +303,12 @@ class BackendClient private constructor(private val context: Context) {
                     ?: return BackendResponse(false, response.statusCode, null, "Server workflow record is invalid")
                 val id = scriptMap["id"] as? String
                     ?: return BackendResponse(false, response.statusCode, null, "Server workflow identity is invalid")
+                val versionNumber = scriptMap["version"] as? Number
+                    ?: return BackendResponse(false, response.statusCode, null, "Server workflow version is invalid")
+                val versionLong = versionNumber.toLong()
+                if (versionLong !in 1L..Int.MAX_VALUE.toLong() || versionNumber.toDouble() != versionLong.toDouble()) {
+                    return BackendResponse(false, response.statusCode, null, "Server workflow version is invalid")
+                }
                 if (scriptMap["steps"] !is List<*> || containsInlineSensitiveHeader(scriptMap)) {
                     return BackendResponse(false, response.statusCode, null,
                         "Server returned an incomplete or unsafe workflow; local data was preserved")
