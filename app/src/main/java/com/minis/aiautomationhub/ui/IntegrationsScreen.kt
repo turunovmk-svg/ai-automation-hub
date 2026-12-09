@@ -265,21 +265,34 @@ fun IntegrationsScreen(
             // --- Безопасность секретов ---
             SectionHeader("Безопасность")
 
-            commonRunBlock(
-                label = "Хранилище секретов",
-                number = "KeyStore",
-                time = "AES-256",
-                suffix = "Keystore на устройстве",
-                name = "Секреты шифруются на устройстве",
-                meta = "JWT-токены и ключи API недоступны другим приложениям",
-                steps = listOf(
-                    RouteStep("ШИФРОВАНИЕ", commonIcons.routeLock, done = true, active = true),
-                    RouteStep("KEYSTORE", commonIcons.routeCheck, done = true, active = true),
-                    RouteStep("НЕ В ЛОГАХ", commonIcons.routeCheck, done = true, active = true)
-                ),
-                onRunNow = {},
-                onOpenScenario = {}
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = HubSpacing.m, vertical = HubSpacing.s)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Хранилище секретов", style = typography.bodyLarge, color = colors.onSurface)
+                    Text("AES-256", style = typography.monoSmall, color = colors.plot)
+                }
+                Text(
+                    "Значения хранятся локально с использованием Android Keystore и AES-GCM. Секреты не синхронизируются в облако.",
+                    style = typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+                Button(
+                    onClick = onAddIntegration,
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
+                    shape = HubShape.none
+                ) {
+                    Text("УПРАВЛЯТЬ СЕКРЕТАМИ →", style = typography.monoMedium)
+                }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
