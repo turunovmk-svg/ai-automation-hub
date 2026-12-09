@@ -27,6 +27,14 @@ internal fun isHttpsDowngradeRedirect(oldUri: URI, newUri: URI): Boolean =
     oldUri.scheme.equals("https", ignoreCase = true) &&
         newUri.scheme.equals("http", ignoreCase = true)
 
+internal fun isCrossOriginRedirect(oldUri: URI, newUri: URI): Boolean {
+    fun port(uri: URI): Int =
+        if (uri.port >= 0) uri.port else if (uri.scheme.equals("https", true)) 443 else 80
+    return !oldUri.host.equals(newUri.host, ignoreCase = true) ||
+        port(oldUri) != port(newUri) ||
+        !oldUri.scheme.equals(newUri.scheme, ignoreCase = true)
+}
+
 class HttpEngine(
     private val addressChecker: (host: String, addresses: List<InetAddress>) -> String? =
         { host, addresses -> UrlGuard.checkResolvedAddresses(host, addresses) },
@@ -183,12 +191,16 @@ class HttpEngine(
                 return HttpResult(false, responseCode, "", "HTTPS downgrade redirect blocked")
             }
 
+            // A 307/308 preserves the body. Never send it to a different origin,
+            // even over HTTPS, because it may contain passwords or secret-derived data.
+            val originChanged = isCrossOriginRedirect(oldUri, newUri)
+            if (originChanged && redirectStatus in setOf(307, 308) && currentBody != null) {
+                return HttpResult(false, responseCode, "", "Cross-origin redirect with request body blocked")
+            }
+
             // Never forward credentials to a different origin/host. The target
             // is revalidated at the top of the next iteration before any request.
-            if (!oldUri.host.equals(newUri.host, ignoreCase = true) ||
-                effectivePort(oldUri) != effectivePort(newUri) ||
-                !oldUri.scheme.equals(newUri.scheme, ignoreCase = true)
-            ) {
+            if (originChanged) {
                 currentHeaders.keys.filter { key ->
                     val name = key.lowercase()
                     name == "host" || name == "cookie" || name == "proxy-authorization" ||
