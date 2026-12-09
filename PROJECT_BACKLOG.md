@@ -766,3 +766,9 @@
 ## OAuth callback replay guard — 2026-12-09
 - MainActivity now consumes the X callback URI immediately and rejects oversized callback URIs, preventing Activity recreation from replaying a one-time authorization code.
 - Source-only; deep-link lifecycle test remains pending.
+
+
+## TikTok OAuth backend exchange — 2026-12-09
+- Added authenticated PKCE initiation, server-side code exchange with TikTok's client secret kept in Worker secrets, encrypted one-time token claim (AES-GCM), one-time state validation, and refresh proxy endpoints.
+- Added migration 0004 for short-lived state/claim records, updated schema readiness and Worker docs, and added config/PKCE tests. These tests have not run.
+- Deployment requires D1 migration 0004 plus TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET and the exact HTTPS TIKTOK_REDIRECT_URI registered with TikTok. This does not implement TikTok video/photo publishing yet; it only provides OAuth/token lifecycle groundwork.

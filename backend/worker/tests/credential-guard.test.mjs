@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { authConfigurationIsValid, containsInlineWorkflowCredential, validateScript } from "../src/index.ts";
+import { createHash } from "node:crypto";
+import worker, { authConfigurationIsValid, containsInlineWorkflowCredential, validateScript, tiktokOAuthConfigurationIsValid, tiktokPkceChallenge } from "../src/index.ts";
 
 test("rejects missing, short, low-diversity and whitespace-padded auth secrets", () => {
   assert.equal(authConfigurationIsValid({ AUTH_SECRET: "" }), false);
@@ -13,6 +14,30 @@ test("accepts a sufficiently long, diverse, unpadded auth secret", () => {
   assert.equal(authConfigurationIsValid({
     AUTH_SECRET: "Q8!mZ4#rV2@pL9$xT6^wN3&bK7*eH5?s",
   }), true);
+});
+
+
+test("TikTok OAuth requires server-side credentials and an HTTPS callback URI", () => {
+  assert.equal(tiktokOAuthConfigurationIsValid({ AUTH_SECRET: "x".repeat(40) }), false);
+  assert.equal(tiktokOAuthConfigurationIsValid({
+    AUTH_SECRET: "x".repeat(40),
+    TIKTOK_CLIENT_KEY: "client-key-123",
+    TIKTOK_CLIENT_SECRET: "client-secret-123456",
+    TIKTOK_REDIRECT_URI: "http://worker.example/oauth/tiktok/callback",
+  }), false);
+  assert.equal(tiktokOAuthConfigurationIsValid({
+    AUTH_SECRET: "x".repeat(40),
+    TIKTOK_CLIENT_KEY: "client-key-123",
+    TIKTOK_CLIENT_SECRET: "client-secret-123456",
+    TIKTOK_REDIRECT_URI: "https://worker.example/oauth/tiktok/callback",
+  }), true);
+});
+
+test("TikTok PKCE challenge uses SHA-256 hex encoding required by the Android flow", async () => {
+  const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+  const expected = createHash("sha256").update(verifier).digest("hex");
+  assert.equal(await tiktokPkceChallenge(verifier), expected);
+  assert.equal(await tiktokPkceChallenge(verifier).then((value) => value.length), 64);
 });
 
 const step = (overrides = {}) => ({
@@ -116,7 +141,7 @@ const healthyEnv = (tableNames, authSecret = "Q8!mZ4#rV2@pL9$xT6^wN3&bK7*eH5?s")
           return {
             async all() {
               assert.match(sql, /sqlite_master/);
-              assert.equal(args.length, 5);
+              assert.equal(args.length, 7);
               return { results: tableNames.map((name) => ({ name })) };
             },
           };
@@ -127,7 +152,7 @@ const healthyEnv = (tableNames, authSecret = "Q8!mZ4#rV2@pL9$xT6^wN3&bK7*eH5?s")
 });
 
 test("health endpoint only reports ready after all migrations and auth configuration are valid", async () => {
-  const tables = ["users", "scripts", "deleted_scripts", "auth_rate_limits", "user_vaults"];
+  const tables = ["users", "scripts", "deleted_scripts", "auth_rate_limits", "user_vaults", "tiktok_oauth_states", "tiktok_oauth_claims"];
   const ready = await worker.fetch(new Request("https://worker.example/health"), healthyEnv(tables));
   assert.equal(ready.status, 200);
   assert.equal((await ready.json()).success, true);

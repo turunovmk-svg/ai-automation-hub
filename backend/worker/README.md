@@ -12,6 +12,10 @@ This Worker implements the API used by the Android app for account login and wor
 - Workflow versions must be incremented when editing; same-version byte-different JSON is treated conservatively as a conflict.
 - `GET /api/v1/scripts` — fetches workflows.
 - `POST /api/v1/scripts` — saves one workflow as `{"script": {...}}`.
+- `POST /oauth/tiktok/start` — authenticated PKCE flow initializer; stores one-time state and verifier in D1 and returns the TikTok authorization URL.
+- `GET /oauth/tiktok/callback` — exchanges the one-time authorization code server-side using Worker secrets, temporarily encrypts the token response with an AES-GCM key derived from `AUTH_SECRET`, and redirects to the app with a short-lived claim code.
+- `POST /oauth/tiktok/claim` — authenticated one-time claim; validates state, decrypts the short-lived token bundle and deletes it.
+- `POST /oauth/tiktok/refresh` — authenticated token refresh proxy; `TIKTOK_CLIENT_SECRET` remains server-side.
 
 Passwords are PBKDF2-HMAC-SHA256 hashed with a random per-user salt (210,000 iterations). API tokens are signed HS256 JWTs with a 30-day expiry. Responses are not cacheable, bodies/workflow sizes are bounded, SQL uses prepared statements, and sync is scoped to the authenticated user. This API is intended for the native Android client and does not enable wildcard browser CORS. The Worker also limits each source IP hash to 10 login attempts and 10 registration attempts per 15-minute bucket using D1. Configure Cloudflare edge rate limiting as an additional layer before exposing this endpoint publicly; IP-based limits alone do not prevent distributed abuse.
 
@@ -23,7 +27,7 @@ Passwords are PBKDF2-HMAC-SHA256 hashed with a random per-user salt (210,000 ite
 2. From this directory, create a D1 database and note its ID:
    `wrangler d1 create ai-automation-hub`
 3. Replace `database_id` in `wrangler.toml` with the returned ID.
-4. Apply all schema migrations (including workflow deletion tombstones and the encrypted-vault table):
+4. Apply all schema migrations (including workflow deletion tombstones, encrypted-vault and TikTok OAuth tables):
    `wrangler d1 migrations apply ai-automation-hub --remote`
 5. Set a strong signing secret (at least 32 random bytes):
    `wrangler secret put AUTH_SECRET`
@@ -42,7 +46,7 @@ Do not commit `AUTH_SECRET`, passwords, access tokens, or the D1 database ID for
 4. Send POST /auth/sync with Authorization: Bearer TOKEN and JSON body {"scripts":[]}; expect success and an empty scripts array.
 5. Send 11 registration or login requests from the same source IP in a 15-minute bucket; the last request should receive HTTP 429.
 6. Use a dedicated test database. This backend does not implement account deletion or password reset, so do not use production data for smoke tests.
-7. Apply migration `0003_encrypted_vault.sql` before testing the vault endpoints.
+7. Apply migrations `0003_encrypted_vault.sql` and `0004_tiktok_oauth.sql` before testing vault or TikTok OAuth endpoints.
 8. `GET /auth/vault` for a newly registered test account should return `{"success":true,"vault":null}`.
 9. Use the Android client to upload and restore a vault with a disposable account and a separate 12+ character passphrase; never manually submit plaintext secrets or real credentials to the Worker.
 
