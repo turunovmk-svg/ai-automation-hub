@@ -32,6 +32,13 @@ class HttpAiProvider(
         if (baseUrl.isBlank() || model.isBlank()) {
             return AiResult.Error("Не заданы endpoint или модель AI-провайдера")
         }
+        val endpoint = runCatching { java.net.URI(baseUrl.trim()) }.getOrNull()
+        if (endpoint == null || !endpoint.scheme.equals("https", ignoreCase = true) ||
+            endpoint.host.isNullOrBlank() || endpoint.userInfo != null ||
+            endpoint.query != null || endpoint.fragment != null
+        ) {
+            return AiResult.Error("AI endpoint должен быть корректным HTTPS URL без встроенных учётных данных")
+        }
         val apiKey = secretStore.get(apiKeySecretName)
             ?: return AiResult.Error("Секрет '$apiKeySecretName' не найден. Добавьте его на экране «Секреты».")
 

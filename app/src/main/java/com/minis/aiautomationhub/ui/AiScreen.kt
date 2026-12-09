@@ -202,10 +202,6 @@ fun AiScreen(
                             error = validationError
                             return@Button
                         }
-                        if (trimmedBase.startsWith("http://", ignoreCase = true)) {
-                            error = "Предупреждение: http:// передаёт API-ключ незашифрованным"
-                            // Deliberately permitted only for a user-configured local/LAN endpoint.
-                        }
                         prefs.edit()
                             .putString("base_url", trimmedBase)
                             .putString("model", model.trim())
@@ -359,6 +355,9 @@ internal fun validateAiEndpointConfiguration(baseUrl: String, model: String, sec
         ?: return "Некорректный endpoint URL"
     if (!uri.scheme.equals("http", true) && !uri.scheme.equals("https", true)) {
         return "Endpoint должен использовать HTTP или HTTPS"
+    }
+    if (!uri.scheme.equals("https", true)) {
+        return "Endpoint должен использовать HTTPS: HTTP передаёт API-ключ незашифрованным"
     }
     if (uri.host.isNullOrBlank() || uri.userInfo != null || uri.query != null || uri.fragment != null ||
         (uri.port != -1 && uri.port !in 1..65535)) {

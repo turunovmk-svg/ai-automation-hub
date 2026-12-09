@@ -11,6 +11,14 @@ class AiEndpointPolicyTest {
     }
 
     @Test
+    fun `rejects cleartext HTTP endpoints before sending API keys`() {
+        assertEquals(
+            "Endpoint должен использовать HTTPS: HTTP передаёт API-ключ незашифрованным",
+            validateAiEndpointConfiguration("http://api.example.com/v1", "model-x", "AI_API_KEY")
+        )
+    }
+
+    @Test
     fun `rejects credentials query and fragment in endpoint URL`() {
         assertEquals(
             "Endpoint должен содержать корректный хост и порт без логина, пароля, query и fragment",
