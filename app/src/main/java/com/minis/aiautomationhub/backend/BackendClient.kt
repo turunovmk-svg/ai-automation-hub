@@ -145,6 +145,21 @@ class BackendClient private constructor(private val context: Context) {
         }
     }
 
+    /** Создать новый аккаунт и сохранить полученный токен. */
+    fun register(username: String, password: String): BackendResponse {
+        val payload = gson.toJson(mapOf("username" to username, "password" to password))
+        val response = request("POST", "/auth/register", body = payload, requireAuth = false)
+        if (!response.success) return response
+        val token = try {
+            val data = gson.fromJson(response.body, Map::class.java)
+            (data?.get("token") as? String)?.takeIf { it.isNotBlank() }
+        } catch (_: Exception) { null }
+        if (token == null) return BackendResponse(false, response.statusCode, response.body,
+            "Ответ сервера не содержит действительный токен авторизации")
+        setAuthToken(token)
+        return response
+    }
+
     /** Вход в систему. Возвращает токен при успехе. */
     fun login(username: String, password: String): BackendResponse {
         val payload = gson.toJson(mapOf("username" to username, "password" to password))

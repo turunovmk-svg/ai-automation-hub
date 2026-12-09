@@ -148,6 +148,10 @@ class ScriptRepository private constructor(context: Context) {
         return backend.login(username, password)
     }
 
+    /** Зарегистрировать пользователя в backend. */
+    fun registerWithBackend(username: String, password: String): com.minis.aiautomationhub.backend.BackendResponse =
+        backend.register(username, password)
+
     /** Проверить, авторизован ли пользователь в backend. */
     fun isBackendAuthenticated(): Boolean = backend.isAuthenticated()
 
