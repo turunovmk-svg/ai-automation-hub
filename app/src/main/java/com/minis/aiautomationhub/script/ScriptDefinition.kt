@@ -469,11 +469,14 @@ sealed class ScriptStep {
                 return httpResult.copy(metadata = httpResult.metadata + extraMetadata)
             } else {
                 return if (failOnHttpError) {
+                    // Host/network implementations may return exception details containing
+                    // user data, request fragments or credentials. Keep persisted errors generic.
                     throw ScriptExecutionException(
-                        "HTTP ${lastResult.statusCode}: ${lastResult.errorMessage ?: "ошибка запроса"}"
+                        "HTTP ${lastResult.statusCode}: запрос не выполнен"
                     )
                 } else {
-                    ctx.log("HTTP ошибка проигнорирована (failOnHttpError=false): ${lastResult.errorMessage}")
+                    // Do not persist arbitrary transport error details in execution history.
+                    ctx.log("HTTP ошибка проигнорирована (failOnHttpError=false), статус ${lastResult.statusCode}")
                     httpResult.copy(
                         metadata = httpResult.metadata + mapOf("failOnHttpError" to false)
                     )

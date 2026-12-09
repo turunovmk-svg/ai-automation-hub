@@ -129,6 +129,31 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `http error details are not persisted in execution log`() = runTest {
+        val sensitiveDetail = "private-api-token-should-not-leak"
+        host.nextHttpResult = HttpResult(
+            success = false,
+            statusCode = 502,
+            body = "",
+            errorMessage = sensitiveDetail
+        )
+        val script = ScriptDefinition(
+            id = "http-error-redaction",
+            name = "HTTP error redaction",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET",
+                url = "https://example.com/api",
+                id = "http-error-step"
+            ))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertFalse(result.log.any { it.contains(sensitiveDetail) })
+        assertFalse(result.error.orEmpty().contains(sensitiveDetail))
+    }
+
+    @Test
     fun `http success stores response and status`() = runTest {
         host.nextHttpResult = HttpResult(success = true, statusCode = 200, body = "hello-body")
         val script = ScriptDefinition(

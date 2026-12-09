@@ -104,3 +104,8 @@
 ## URL error confidentiality
 - [x] Stop reflecting parser exception details from malformed URL inputs; add a regression test for token-like input.
 - Status: source change only; tests not executed.
+
+
+## HTTP error confidentiality
+- [x] Redact arbitrary transport error details from workflow execution logs and error results; add regression test.
+- Status: source change only; tests not executed.

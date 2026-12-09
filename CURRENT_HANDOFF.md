@@ -69,3 +69,7 @@
 
 ## URL parser error sanitization — 2026-12-09
 - URL syntax errors now use a generic message rather than exposing `URI` parser diagnostics that might reflect sensitive input. Added a regression test with a token-like malformed URL. Not build/test verified; CI remains skipped because of quota limits.
+
+
+## HTTP error-history redaction — 2026-12-09
+- Prevented arbitrary transport error details from being persisted in workflow history. HTTP failures now log status only and use a generic exception description; regression test verifies a token-like error string is not present in logs or result error. Not build/test verified.

@@ -173,3 +173,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## URL parser error sanitization — 2026-12-09
 - `UrlGuard.checkSyntax` previously echoed `URI` parser exception text for malformed URLs. Parser diagnostics may contain fragments of user-provided URLs and query values, so the guard now returns the generic `Invalid URL syntax` error. Added a regression assertion that a token-like input is not reflected in the error. Source-only; tests not executed.
+
+
+## HTTP error-history redaction — 2026-12-09
+- HTTP step failures previously propagated arbitrary `HttpResult.errorMessage` values into `ScriptExecutionException` or the persisted execution log when errors were ignored. Since transport implementations may include sensitive request details, these outputs now retain only status and a generic failure description. Added a regression test using a token-like transport error. Source-only; tests not run.
