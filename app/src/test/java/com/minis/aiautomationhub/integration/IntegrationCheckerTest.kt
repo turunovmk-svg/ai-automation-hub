@@ -21,9 +21,6 @@ class IntegrationCheckerTest {
         assertFalse(detail.contains("api_key"))
         assertFalse(detail.contains("Authorization"))
     }
-}
-
-
 
     @Test
     fun `social provider failures are sanitized without echoing token details`() {
