@@ -90,7 +90,6 @@ fun IntegrationsScreen(
     val aiKey = AppSecrets.has(aiSecretName)
     val xTokenConfigured = AppSecrets.has("X_ACCESS_TOKEN")
     val tiktokTokenConfigured = AppSecrets.has("TIKTOK_ACCESS_TOKEN")
-    val mastodonTokenConfigured = AppSecrets.has("MASTODON_ACCESS_TOKEN")
 
     fun telegramStatusText(): String = when (telegramState) {
         IntegrationChecker.State.NOT_CONFIGURED -> "нужен BOT_TOKEN"
@@ -197,9 +196,9 @@ fun IntegrationsScreen(
                 icon = commonIcons.routeApi
             )
             IntegrationRow(
-                label = "Mastodon API",
-                value = if (mastodonTokenConfigured) "MASTODON_ACCESS_TOKEN есть · не проверен" else "не настроено",
-                status = IndexStatus.Warn,
+                label = "HTTP API / Webhook",
+                value = "доступно через HTTP-шаги сценария",
+                status = IndexStatus.Ok,
                 icon = commonIcons.routeApi
             )
             Text(
