@@ -32,6 +32,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import java.net.URI
+import com.minis.aiautomationhub.script.BrowserActionRequest
+import com.minis.aiautomationhub.script.BrowserActionResult
+import com.minis.aiautomationhub.script.BrowserAutomationCoordinator
+import com.minis.aiautomationhub.script.BrowserOperation
+import com.minis.aiautomationhub.script.ScriptDefinition
+import com.minis.aiautomationhub.script.ScriptRepository
+import com.minis.aiautomationhub.script.ScriptRunner
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 
 /**
  * User-controlled authenticated WebView. It deliberately exposes no JavaScript bridge:
@@ -44,6 +57,14 @@ fun BrowserScreen() {
     val context = LocalContext.current
     val colors = hubColors()
     val typography = hubTypography()
+    val repository = remember { ScriptRepository.getInstance(context) }
+    val scope = rememberCoroutineScope()
+    var availableScripts by remember { mutableStateOf(repository.getScripts()) }
+    var showScripts by remember { mutableStateOf(false) }
+    var runningScriptId by remember { mutableStateOf<String?>(null) }
+    var runMessage by remember { mutableStateOf<String?>(null) }
+    var confirmationPrompt by remember { mutableStateOf<String?>(null) }
+    var confirmationDecision by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
     var address by remember { mutableStateOf("https://example.com") }
     var currentUrl by remember { mutableStateOf("") }
     var pageTitle by remember { mutableStateOf("Готов к переходу") }
@@ -85,10 +106,51 @@ fun BrowserScreen() {
         }
     }
     DisposableEffect(browser) {
+        BrowserAutomationCoordinator.register(browser) { request ->
+            executeBrowserRequest(browser, request)
+        }
         onDispose {
+            BrowserAutomationCoordinator.unregister(browser)
             browser.stopLoading()
             browser.webViewClient = WebViewClient()
             browser.destroy()
+        }
+    }
+
+    fun runScenario(script: ScriptDefinition) {
+        if (runningScriptId != null) return
+        runningScriptId = script.id
+        runMessage = "Запуск сценария «${script.name}»…"
+        showScripts = false
+        scope.launch {
+            try {
+                val result = ScriptRunner(context).run(
+                    script,
+                    confirmationHandler = { prompt ->
+                        val deferred = CompletableDeferred<Boolean>()
+                        withContext(Dispatchers.Main.immediate) {
+                            confirmationPrompt = prompt
+                            confirmationDecision = deferred
+                        }
+                        try {
+                            deferred.await()
+                        } finally {
+                            withContext(Dispatchers.Main.immediate) {
+                                if (confirmationDecision === deferred) {
+                                    confirmationDecision = null
+                                    confirmationPrompt = null
+                                }
+                            }
+                        }
+                    }
+                )
+                runMessage = "${script.name}: ${result.status}" +
+                    (result.error?.let { " · ${it.take(180)}" } ?: "")
+            } catch (_: Exception) {
+                runMessage = "Не удалось запустить сценарий"
+            } finally {
+                runningScriptId = null
+            }
         }
     }
 
@@ -103,11 +165,51 @@ fun BrowserScreen() {
                 subtitle = "АВТОРИЗОВАННАЯ СЕССИЯ · РУЧНОЙ КОНТРОЛЬ"
             )
             Text(
-                "Войди на сайт вручную. Браузер сохраняет WebView-сессию; автоматическое выполнение действий из сценариев пока не подключено.",
+                "Войди на сайт вручную. Сценарии браузера выполняются только пока этот экран открыт; чтение страницы отделено от действий, меняющих сайт.",
                 style = typography.bodyMedium,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
             )
+            Button(
+                onClick = {
+                    availableScripts = repository.getScripts()
+                    showScripts = !showScripts
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
+                shape = HubShape.none
+            ) { Text(if (showScripts) "СКРЫТЬ СЦЕНАРИИ" else "ЗАПУСТИТЬ СЦЕНАРИЙ В ЭТОЙ СЕССИИ") }
+            if (showScripts) {
+                if (availableScripts.isEmpty()) {
+                    Text("Сначала создай сценарий в разделе «Маршруты».", color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp))
+                }
+                availableScripts.forEach { script ->
+                    Button(
+                        onClick = { runScenario(script) },
+                        enabled = runningScriptId == null,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 3.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
+                        shape = HubShape.none
+                    ) { Text("${script.name} · ${script.steps.size} шагов") }
+                }
+            }
+            runningScriptId?.let { id ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Выполняется: $id", style = typography.monoSmall, color = colors.plot, modifier = Modifier.weight(1f))
+                    Button(onClick = {
+                        ScriptRunner(context).cancel(id)
+                        confirmationDecision?.complete(false)
+                    }) { Text("ОТМЕНА") }
+                }
+            }
+            runMessage?.let {
+                Text(it, style = typography.monoSmall, color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp))
+            }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -176,19 +278,10 @@ fun BrowserScreen() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
-                    onClick = {
-                        val safeSelector = org.json.JSONObject.quote(selector)
-                        val safeValue = org.json.JSONObject.quote(fillValue)
-                        browser.evaluateJavascript(
-                            "(function(s,v){var e=document.querySelector(s);if(!e)return 'Элемент не найден';" +
-                                "if(!('value' in e))return 'Элемент не является полем ввода';" +
-                                "e.focus();e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));" +
-                                "e.dispatchEvent(new Event('change',{bubbles:true}));return 'Поле заполнено';})($safeSelector,$safeValue)"
-                        ) { raw -> actionResult = decodeJsString(raw) }
-                    },
+                    onClick = { pendingAction = "fill" },
                     enabled = currentUrl.isNotBlank() && selector.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse)
-                ) { Text("Заполнить") }
+                ) { Text("Заполнить…") }
                 Button(
                     onClick = { pendingAction = "click" },
                     enabled = currentUrl.isNotBlank() && selector.isNotBlank()
@@ -226,25 +319,41 @@ fun BrowserScreen() {
             onDismissRequest = { pendingAction = null },
             title = { Text(if (action == "submit") "Отправить форму?" else "Нажать элемент?") },
             text = {
-                Text("Селектор: $selector\n\nЭто действие выполняется в открытой авторизованной сессии сайта. Проверь селектор и последствия перед продолжением.")
+                Text("Селектор: $selector\n\n${if (action == "fill") "Будет изменено значение поля (само значение здесь не отображается)." else "Это действие выполняется в открытой авторизованной сессии сайта. Проверь последствия перед продолжением."}")
             },
             confirmButton = {
                 TextButton(onClick = {
                     pendingAction = null
-                    val safeSelector = org.json.JSONObject.quote(selector)
-                    val script = if (action == "submit") {
-                        "(function(s){var e=document.querySelector(s);if(!e)return 'Форма не найдена';" +
-                            "if(!(e instanceof HTMLFormElement))return 'Селектор не указывает на форму';" +
-                            "e.requestSubmit();return 'Отправка формы запрошена';})($safeSelector)"
-                    } else {
-                        "(function(s){var e=document.querySelector(s);if(!e)return 'Элемент не найден';" +
-                            "e.click();return 'Нажатие выполнено';})($safeSelector)"
+                    scope.launch {
+                        val operation = when (action) {
+                            "fill" -> BrowserOperation.FILL
+                            "submit" -> BrowserOperation.SUBMIT
+                            else -> BrowserOperation.CLICK
+                        }
+                        val result = executeBrowserRequest(
+                            browser,
+                            BrowserActionRequest(operation, selector = selector, value = fillValue)
+                        )
+                        actionResult = result.output
                     }
-                    browser.evaluateJavascript(script) { raw -> actionResult = decodeJsString(raw) }
                 }) { Text("Подтвердить действие") }
             },
             dismissButton = {
                 TextButton(onClick = { pendingAction = null }) { Text("Отмена") }
+            }
+        )
+    }
+
+    confirmationPrompt?.let { prompt ->
+        AlertDialog(
+            onDismissRequest = { confirmationDecision?.complete(false) },
+            title = { Text("Подтверждение действия сценария") },
+            text = { Text(prompt) },
+            confirmButton = {
+                TextButton(onClick = { confirmationDecision?.complete(true) }) { Text("Подтвердить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmationDecision?.complete(false) }) { Text("Отклонить") }
             }
         )
     }
@@ -286,4 +395,51 @@ private fun decodeJsString(raw: String?): String {
     } catch (_: Exception) {
         raw
     }.take(500)
+}
+
+
+private suspend fun executeBrowserRequest(
+    browser: WebView,
+    request: BrowserActionRequest
+): BrowserActionResult = withContext(Dispatchers.Main.immediate) {
+    val url = browser.url.orEmpty()
+    if (url.isBlank() || url == "about:blank") {
+        return@withContext BrowserActionResult(false, "Открой сайт и войди в нужную сессию перед запуском сценария")
+    }
+    val selector = org.json.JSONObject.quote(request.selector)
+    val value = org.json.JSONObject.quote(request.value)
+    val limit = request.maxChars.coerceIn(1, 12_000)
+    val script = when (request.operation) {
+        BrowserOperation.READ_TEXT ->
+            "(function(s,n){var e=s?document.querySelector(s):document.body;" +
+                "if(!e)return 'ERROR:Элемент не найден';" +
+                "return String(e.innerText||e.textContent||'').slice(0,n);})($selector,$limit)"
+        BrowserOperation.FILL ->
+            "(function(s,v){var e=document.querySelector(s);if(!e)return 'ERROR:Элемент не найден';" +
+                "if(!(e instanceof HTMLInputElement||e instanceof HTMLTextAreaElement||e instanceof HTMLSelectElement))" +
+                "return 'ERROR:Элемент не является полем ввода';" +
+                "e.focus();e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));" +
+                "e.dispatchEvent(new Event('change',{bubbles:true}));return 'Поле заполнено';})($selector,$value)"
+        BrowserOperation.CLICK ->
+            "(function(s){var e=document.querySelector(s);if(!e)return 'ERROR:Элемент не найден';" +
+                "e.click();return 'Нажатие выполнено';})($selector)"
+        BrowserOperation.SUBMIT ->
+            "(function(s){var e=document.querySelector(s);if(!e)return 'ERROR:Форма не найдена';" +
+                "if(!(e instanceof HTMLFormElement))return 'ERROR:Селектор не указывает на форму';" +
+                "e.requestSubmit();return 'Отправка формы запрошена';})($selector)"
+    }
+    suspendCancellableCoroutine { continuation ->
+        try {
+            browser.evaluateJavascript(script) { raw ->
+                if (continuation.isActive) {
+                    val output = decodeJsString(raw)
+                    val success = output.isNotBlank() && output != "null" && !output.startsWith("ERROR:")
+                    val clean = if (output.startsWith("ERROR:")) output.removePrefix("ERROR:") else output
+                    continuation.resume(BrowserActionResult(success, clean.take(12_000)))
+                }
+            }
+        } catch (_: Exception) {
+            if (continuation.isActive) continuation.resume(BrowserActionResult(false, "Не удалось выполнить действие в браузере"))
+        }
+    }
 }

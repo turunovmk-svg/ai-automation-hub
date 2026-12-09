@@ -98,3 +98,5 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Latest code includes unverified changes to HTTP DNS pinning/redirect handling, backend sync, Browser Manager UI foundation, integration checks, workflow retry limits, and new JVM regression tests. Do not claim these compile or pass tests yet.
 
 - Browser automation is now being wired into the actual workflow model: a new serializable BrowserAction step supports read-text/fill/click/submit, routes execution through an active Browser Manager bridge, stores page text in a named variable, and requires the existing confirmation handler for every write/action. Core integration and end-to-end compile/tests remain unverified due CI quota exhaustion.
+
+- Browser Manager now registers a live WebView executor and can run saved workflows from the browser screen. BrowserAction steps read page text into a named variable and can fill/click/submit only after an explicit run-time confirmation; the executor is unavailable when the browser screen is closed and times out after 30 seconds. This implementation is unverified until CI quota is available.
