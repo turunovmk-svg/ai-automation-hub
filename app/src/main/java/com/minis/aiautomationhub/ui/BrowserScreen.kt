@@ -85,6 +85,7 @@ fun BrowserScreen() {
     var currentUrl by remember { mutableStateOf("") }
     var pageTitle by remember { mutableStateOf("Готов к переходу") }
     var pageText by remember { mutableStateOf("") }
+    var pageGeneration by remember { mutableStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
     var showClearConfirmation by remember { mutableStateOf(false) }
     var clearingSession by remember { mutableStateOf(false) }
@@ -171,6 +172,7 @@ fun BrowserScreen() {
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                     // Publish the target origin before page scripts can trigger workflow actions.
                     currentUrl = url
+                    pageGeneration++
                     pageText = ""
                     aiSuggestionMessage = null
                     selector = ""
@@ -499,6 +501,7 @@ fun BrowserScreen() {
                     val taskSnapshot = browserAiTask
                     val urlSnapshot = maskUrlForLog(currentUrl)
                     val pageTextSnapshot = pageText.take(12_000)
+                    val pageGenerationSnapshot = pageGeneration
                     scope.launch {
                         try {
                             val suggestion = withContext(Dispatchers.IO) {
@@ -516,9 +519,13 @@ fun BrowserScreen() {
                                 )
                                 provider.suggestBrowserAction(taskSnapshot, urlSnapshot, pageTextSnapshot)
                             }
-                            selector = suggestion.selector
-                            fillValue = suggestion.value
-                            aiSuggestionMessage = "Предложение AI: ${suggestion.operation} · ${suggestion.explanation}. Селектор заполнен, действие НЕ выполнено. Проверьте его и нажмите нужную кнопку."
+                            if (pageGeneration != pageGenerationSnapshot || currentUrl != urlSnapshot) {
+                                aiSuggestionMessage = "Страница изменилась во время анализа. Запросите предложение заново для текущей страницы."
+                            } else {
+                                selector = suggestion.selector
+                                fillValue = suggestion.value
+                                aiSuggestionMessage = "Предложение AI: ${suggestion.operation} · ${suggestion.explanation}. Селектор заполнен, действие НЕ выполнено. Проверьте его и нажмите нужную кнопку."
+                            }
                         } catch (_: Exception) {
                             aiSuggestionMessage = "AI не смог предложить действие. Проверьте endpoint, модель, ключ и содержимое страницы."
                         } finally {
