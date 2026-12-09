@@ -81,7 +81,19 @@ class PinnedWebViewProxy : Closeable {
                         ProxyConfig.Builder().addProxyRule("127.0.0.1:$localPort").build(),
                         Executor { command -> command.run() },
                         Runnable {
-                            if (continuation.isActive) continuation.resume(Unit)
+                            if (continuation.isActive) {
+                                continuation.resume(Unit)
+                            } else {
+                                // Cancellation can race the asynchronous override operation.
+                                // Clear again after the set callback so a late install cannot
+                                // leave WebView pointing at a closed local proxy.
+                                runCatching {
+                                    proxy.clearProxyOverride(
+                                        Executor { command -> command.run() },
+                                        Runnable {}
+                                    )
+                                }
+                            }
                         }
                     )
                 } catch (error: Exception) {

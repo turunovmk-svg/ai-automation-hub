@@ -683,3 +683,8 @@
 ## AI secret-name normalization — 2026-12-09
 - The AI generation path now uses the trimmed secret identifier consistently for the preflight check and provider construction, matching the value persisted in settings.
 - Source-only; no tests/build run.
+
+
+## Browser proxy override cancellation race — 2026-12-09
+- If the Compose effect is cancelled while WebView's asynchronous proxy installation is still pending, the completion callback now clears the override again, preventing a late callback from leaving a stale proxy configuration after teardown.
+- Source-only; lifecycle race requires runtime verification.
