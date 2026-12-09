@@ -189,10 +189,14 @@ class HttpAiProvider(
 internal fun parseBrowserActionSuggestion(content: String): BrowserActionSuggestion {
     val json = WorkflowValidator.extractJsonObject(content)
     val result = JSONObject(json)
-    val operation = result.optString("operation")
-    val selector = result.optString("selector")
-    val value = result.optString("value")
-    val explanation = result.optString("explanation")
+    val operation = result.opt("operation") as? String
+        ?: throw IllegalArgumentException("AI operation must be a string")
+    val selector = result.opt("selector") as? String
+        ?: throw IllegalArgumentException("AI selector must be a string")
+    val value = result.opt("value") as? String
+        ?: throw IllegalArgumentException("AI value must be a string")
+    val explanation = result.opt("explanation") as? String
+        ?: throw IllegalArgumentException("AI explanation must be a string")
     require(operation in setOf("read-text", "click", "fill", "submit")) { "AI вернул неизвестное действие" }
     require(selector.length <= 500 && value.length <= 4_000 && explanation.length <= 500) { "AI вернул слишком длинное действие" }
     if (operation in setOf("click", "fill", "submit")) require(selector.isNotBlank()) { "AI не указал CSS-селектор" }
