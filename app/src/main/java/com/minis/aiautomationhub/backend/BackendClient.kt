@@ -26,6 +26,7 @@ import java.nio.charset.StandardCharsets
 class BackendClient private constructor(private val context: Context) {
 
     companion object {
+        private const val MAX_REQUEST_BYTES = 900 * 1024
         private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
         @Volatile private var instance: BackendClient? = null
 
@@ -117,8 +118,12 @@ class BackendClient private constructor(private val context: Context) {
             if (requireAuth) connection.setRequestProperty("Authorization", "Bearer $authToken")
 
             if (body != null) {
-                connection.doOutput = true
                 val bytes = body.toByteArray(StandardCharsets.UTF_8)
+                if (bytes.size > MAX_REQUEST_BYTES) {
+                    return BackendResponse(false, 0, null,
+                        "Request is too large; reduce the workflow or vault payload before retrying")
+                }
+                connection.doOutput = true
                 connection.setFixedLengthStreamingMode(bytes.size)
                 connection.outputStream.use { it.write(bytes) }
             }
@@ -224,7 +229,12 @@ class BackendClient private constructor(private val context: Context) {
     fun sync(): BackendResponse = sync(allowDeletionRetry = true)
 
     private fun sync(allowDeletionRetry: Boolean): BackendResponse {
-        val localScripts = listLocalScripts()
+        val localScripts = listLocalScripts() ?: return BackendResponse(
+            success = false,
+            statusCode = 0,
+            body = null,
+            error = "Sync stopped: one or more local workflows could not be serialized safely"
+        )
         if (localScripts.any(::containsInlineSensitiveHeader)) {
             return BackendResponse(
                 success = false,
@@ -331,16 +341,22 @@ class BackendClient private constructor(private val context: Context) {
     }
 
     /** Полное сериализуемое содержимое сценариев для синхронизации. */
-    private fun listLocalScripts(): List<Map<String, Any>> {
+    private fun listLocalScripts(): List<Map<String, Any>>? {
         val repository = ScriptRepository.getInstance(context)
-        return repository.getScripts().mapNotNull { script ->
-            try {
+        val local = repository.getScripts()
+        val serialized = ArrayList<Map<String, Any>>(local.size)
+        for (script in local) {
+            val item = try {
                 @Suppress("UNCHECKED_CAST")
                 gson.fromJson(gson.toJson(script), Map::class.java) as? Map<String, Any>
             } catch (_: Exception) {
                 null
-            }
+            } ?: return null
+            serialized += item
         }
+        // Never sync a partial snapshot: silently dropping one unserializable workflow
+        // can make a later conflict/deletion decision destructive on another device.
+        return serialized.takeIf { it.size == local.size }
     }
 }
  
