@@ -101,8 +101,6 @@ fun IntegrationsScreen(
     var chatId by remember { mutableStateOf(AppSecrets.has("CHAT_ID")) }
     var telegramToken by remember { mutableStateOf(AppSecrets.has("BOT_TOKEN")) }
     val aiKey = AppSecrets.has(aiSecretName)
-    val xTokenConfigured = AppSecrets.has("X_ACCESS_TOKEN")
-    val tiktokTokenConfigured = AppSecrets.has("TIKTOK_ACCESS_TOKEN")
 
     fun telegramStatusText(): String = when (telegramState) {
         IntegrationChecker.State.NOT_CONFIGURED -> "нужен BOT_TOKEN"

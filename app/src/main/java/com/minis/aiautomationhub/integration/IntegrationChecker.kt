@@ -77,29 +77,12 @@ class IntegrationChecker(
                 timeoutMs = 10_000
             )
         )
-        val confirmed = response.statusCode == 200 &&
-            Regex("\\"data\\"\\s*:\\s*\\{").containsMatchIn(response.body) &&
-            Regex("\\"id\\"\\s*:").containsMatchIn(response.body)
-        return if (confirmed) Result(State.CONNECTED, "X подтвердил пользовательский токен (users/me)")
-        else Result(State.FAILED, sanitizedIntegrationFailure("X API", response.statusCode))
-    }
-
-    /** Validate TikTok OAuth user token using the read-only user-info endpoint. */
-    fun checkTikTok(tokenSecretName: String = "TIKTOK_ACCESS_TOKEN"): Result {
-        val token = secretStore.get(tokenSecretName)
-            ?: return Result(State.NOT_CONFIGURED, "OAuth-токен не настроен")
-        val response = httpEngine.execute(
-            HttpRequestSpec(
-                method = "GET",
-                url = "https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name",
-                headers = mapOf("Authorization" to "Bearer $token"),
-                body = null,
-                timeoutMs = 10_000
-            )
-        )
-        val confirmed = response.statusCode == 200 &&
-            Regex("\\"open_id\\"\\s*:").containsMatchIn(response.body) &&
-            Regex("\\"error\\"\\s*:\\s*\\{[^}]*\\"code\\"\\s*:\\s*\\"ok\\"").containsMatchIn(response.body)
+        val confirmed = response.statusCode == 200 && runCatching {
+            val root = org.json.JSONObject(response.body)
+            val user = root.optJSONObject("data")?.optJSONObject("user")
+            user != null && user.has("open_id") &&
+                root.optJSONObject("error")?.optString("code") == "ok"
+        }.getOrDefault(false)
         return if (confirmed) Result(State.CONNECTED, "TikTok подтвердил OAuth-токен (user/info)")
         else Result(State.FAILED, sanitizedIntegrationFailure("TikTok API", response.statusCode))
     }
