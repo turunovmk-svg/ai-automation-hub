@@ -33,4 +33,31 @@ class BrowserAutomationTest {
         assertTrue(prompt.contains("недоверенным"))
         assertTrue(prompt.contains("не закрепляет IP фактического соединения"))
     }
+    @Test
+    fun `coordinator exposes only the active browser origin and clears it on unregister`() {
+        val owner = Any()
+        BrowserAutomationCoordinator.register(
+            ownerToken = owner,
+            currentOrigin = { "https://accounts.example.com:8443" }
+        ) { request ->
+            BrowserActionResult(true, request.operation.wireName)
+        }
+        try {
+            assertTrue(BrowserAutomationCoordinator.currentOrigin() == "https://accounts.example.com:8443")
+        } finally {
+            BrowserAutomationCoordinator.unregister(owner)
+        }
+        assertTrue(BrowserAutomationCoordinator.currentOrigin() == null)
+    }
+
+    @Test
+    fun `confirmation prompt is tied to the supplied full origin`() {
+        val prompt = BrowserOperation.SUBMIT.confirmationPrompt(
+            "https://accounts.example.com:8443",
+            "form#payment"
+        )
+        assertTrue(prompt.contains("https://accounts.example.com:8443"))
+        assertTrue(prompt.contains("form#payment"))
+    }
+
 }
