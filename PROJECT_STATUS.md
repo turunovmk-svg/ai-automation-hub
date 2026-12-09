@@ -722,3 +722,9 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Rejection storage result handling — 2026-12-09
 - Pending-confirmation rejection now fails closed when durable deletion fails, and does not clear the resume checkpoint in that case. Unverified source change.
+
+
+## Authoritative update — 2026-12-09, latest implementation pass
+- Sync now rejects duplicate or contradictory workflow identities across the complete remote live-script and deletion-tombstone lists before applying any mutation. Regression tests were added but have not been run.
+- This is a source hardening change only; no current-head build or tests have passed. The latest known green CI is an older commit and is not evidence for this source.
+- Remaining gates before calling the app build-ready: current-head compile/test, actual WebView socket-level destination pinning or a documented safe fallback, native on-device model runtime if local inference is a required product feature, configured/deployed Worker and D1 secrets/migrations, provider app setup, and end-to-end two-device sync/vault verification. No phone test, deployment, merge, or release.

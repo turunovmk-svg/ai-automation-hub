@@ -328,6 +328,19 @@ class BackendClient private constructor(private val context: Context) {
                 remote
             }
 
+            // A server response must not describe one workflow more than once, nor
+            // describe the same ID as both live and deleted. Otherwise response order
+            // would decide whether data is deleted/restored, making sync ambiguous.
+            if (!hasUniqueSyncIdentities(
+                    parsedScripts.map { it.id },
+                    parsedDeletions.map { it.first }
+                )) {
+                return BackendResponse(
+                    false, response.statusCode, null,
+                    "Server synchronization response contains duplicate or contradictory workflow identities"
+                )
+            }
+
             // Preflight semantic conflicts for the entire validated response before applying
             // any remote tombstone. Otherwise a conflict on a later deletion could leave
             // earlier local workflows deleted even though sync returns failure.
@@ -571,3 +584,14 @@ data class BackendResponse(
     val error: String?,
     val conflictScript: com.minis.aiautomationhub.script.ScriptDefinition? = null
 )
+
+
+/**
+ * Reject duplicate identities in a sync batch, including an ID present in both
+ * the live workflow list and the deletion tombstones. This pure guard is shared
+ * with JVM tests so malformed server responses cannot trigger order-dependent writes.
+ */
+internal fun hasUniqueSyncIdentities(scriptIds: List<String>, deletionIds: List<String>): Boolean {
+    val allIds = scriptIds + deletionIds
+    return allIds.size == allIds.toSet().size
+}

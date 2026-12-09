@@ -816,3 +816,11 @@
 - BackendClient now checks every validated remote deletion against the current local workflow/tombstone state before applying any remote deletion. A later stale-deletion conflict therefore cannot leave earlier remote deletions partially applied.
 - It also detects same-version divergent local/remote workflow content before mutation instead of silently keeping whichever copy happens to be local.
 - This is a source-level guard, not a full SQLite transaction across all sync writes. Persistence failures during a later write can still require recovery; no compile/test/device/CI verification was performed.
+
+
+## Large pre-build hardening pass — 2026-12-09 (source-only)
+- Added a client-side sync-batch identity guard: duplicate live workflow IDs, duplicate deletion tombstones, and an ID appearing in both lists are rejected before any local mutation. This prevents response ordering from deciding whether the same workflow is deleted or restored.
+- Added JVM unit tests for valid disjoint IDs, duplicate live IDs, duplicate deletion IDs, and live/deletion overlap.
+- This does not provide a transaction across SharedPreferences writes and does not prove sync correctness under concurrent edits.
+- Verification status remains unchanged: current branch has not been compiled and the new tests have not been executed; CI quota was previously exhausted. Do not report the app as build-ready until a current-head verification pipeline succeeds.
+- Browser WebView socket pinning, real local GGUF/llama.cpp inference, Cloudflare deployment/secrets, provider-side X/TikTok configuration, and a real two-device sync/vault round-trip remain unresolved external/runtime gates.
