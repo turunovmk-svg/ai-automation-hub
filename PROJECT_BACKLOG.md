@@ -837,3 +837,8 @@
 ## TikTok OpenSDK native result exchange — 2026-12-09
 - Worker start now returns the configured Client Key and exact HTTPS redirect URI to the authenticated app; added a one-time authenticated code-exchange endpoint for native OpenSDK results, using the encrypted server-side PKCE verifier and keeping the TikTok client secret in Worker secrets.
 - This supplements the browser callback/claim fallback. Official Android OpenSDK integration is being wired next; provider setup and runtime tests remain pending.
+
+
+## Official TikTok OpenSDK dependency — 2026-12-09
+- Added the official Bytedance AwemeOpenSDK Maven repository, TikTok OpenSDK core/auth 2.2.0 dependencies, and Android 11+ package visibility declarations for TikTok app package variants.
+- This is source wiring only; dependency resolution and compatibility with current AGP/Kotlin must be confirmed by the first permitted build.

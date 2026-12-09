@@ -66,6 +66,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core:1.6.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("com.tiktok.open.sdk:tiktok-open-sdk-core:2.2.0")
+    implementation("com.tiktok.open.sdk:tiktok-open-sdk-auth:2.2.0")
 implementation("androidx.compose.animation:animation:1.6.4")
 implementation("androidx.compose.material3:material3-window-size-class:1.2.0")
 
