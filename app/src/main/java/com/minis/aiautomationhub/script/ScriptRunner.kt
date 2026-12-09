@@ -107,7 +107,7 @@ class ScriptRunner(private val context: Context) {
                 maxHttpTimeoutMs = maxHttpTimeoutMs
             )
 
-            val checkpoint = if (resume) loadCheckpoint(script.id) else null
+            val checkpoint = if (resume) loadCheckpoint(script) else null
             // Чекпоинт НЕ удаляем заранее: если возобновлённый запуск упадёт,
             // он должен остаться для следующего resume.
             val result = engine.execute(script, resumeFrom = checkpoint)
@@ -194,7 +194,7 @@ class ScriptRunner(private val context: Context) {
         )
         // Approval must resume from the exact saved execution state. Falling back to
         // a fresh run could repeat earlier side effects before reaching the approved step.
-        if (loadCheckpoint(script.id) == null) {
+        if (loadCheckpoint(script) == null) {
             return ExecutionResult(
                 status = ScriptStatus.FAILED,
                 log = listOf("Нет корректной контрольной точки для безопасного продолжения; подтверждение сохранено без выполнения"),
@@ -268,11 +268,23 @@ class ScriptRunner(private val context: Context) {
         }
     }
 
-    private fun loadCheckpoint(scriptId: String): ExecutionCheckpoint? {
-        val json = prefs.getString("cp_$scriptId", null) ?: return null
+    private fun loadCheckpoint(script: ScriptDefinition): ExecutionCheckpoint? {
+        val json = prefs.getString("cp_${script.id}", null) ?: return null
         return try {
-            gson.fromJson(json, ExecutionCheckpoint::class.java)
-        } catch (e: Exception) {
+            val checkpoint = gson.fromJson(json, ExecutionCheckpoint::class.java) ?: return null
+            // A parseable checkpoint is not necessarily a valid checkpoint. Bind it to
+            // this exact workflow and a real top-level step before any resume can skip
+            // or repeat side effects.
+            if (checkpoint.scriptId != script.id ||
+                checkpoint.stepIndex !in script.steps.indices ||
+                checkpoint.variables == null ||
+                checkpoint.completedStepIds == null ||
+                checkpoint.secretDerivedVariables == null ||
+                checkpoint.variables.keys.any { it.isBlank() } ||
+                !checkpoint.variables.keys.containsAll(checkpoint.secretDerivedVariables)
+            ) return null
+            checkpoint
+        } catch (_: Exception) {
             null
         }
     }
