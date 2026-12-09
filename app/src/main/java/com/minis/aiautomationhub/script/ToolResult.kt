@@ -58,9 +58,10 @@ data class ToolResult(
 
         /** Host-результат конвертируется в ToolResult без потери информации. */
         fun fromHost(hostResult: HostResult): ToolResult {
+            // Host adapters may include user-controlled values or exception details.
+            // Never copy their raw message into a result object that can be persisted or shown.
             val metadata = mapOf<String, Any>(
-                "status" to if (hostResult.success) "ok" else "failed",
-                "message" to hostResult.message
+                "status" to if (hostResult.success) "ok" else "failed"
             )
             return if (hostResult.success) {
                 ToolResult(
