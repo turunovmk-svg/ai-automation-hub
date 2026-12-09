@@ -262,10 +262,14 @@ fun AccountScreen(
                                 val response = withContext(Dispatchers.IO) {
                                     repository.syncWithBackend()
                                 }
-                                syncMessage = if (response.success) {
-                                    "Синхронизация завершена"
+                                if (response.statusCode == 401) {
+                                    isAuthenticated = false
+                                    syncMessage = "Сессия истекла. Войдите снова; локальные сценарии сохранены."
                                 } else {
-                                    val remote = response.conflictScript
+                                    syncMessage = if (response.success) {
+                                        "Синхронизация завершена"
+                                    } else {
+                                        val remote = response.conflictScript
                                     val local = remote?.let { repository.getScriptById(it.id) }
                                     if (response.statusCode == 409 && remote != null && local != null) {
                                         conflictRemoteScript = remote
