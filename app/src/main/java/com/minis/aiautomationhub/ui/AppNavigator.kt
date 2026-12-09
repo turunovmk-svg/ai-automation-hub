@@ -591,6 +591,25 @@ private fun ScreenContent(
                 )
             }
         }
+        HubScreenRoute.Diagnostics -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(250)) + slideInHorizontally(
+                    initialOffsetX = { fullWidth -> fullWidth / 12 },
+                    animationSpec = tween(250)
+                ),
+                exit = slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> -fullWidth / 12 },
+                    animationSpec = tween(180)
+                )
+            ) {
+                DiagnosticsScreen(
+                    context = context,
+                    onOpenSettings = { onRouteChange(HubScreenRoute.Settings) },
+                    onOpenAi = { onRouteChange(HubScreenRoute.AiGenerate) }
+                )
+            }
+        }
         HubScreenRoute.Settings -> {
             AnimatedVisibility(
                 visible = true,
@@ -631,7 +650,8 @@ private fun ScreenContent(
                     onAccountClick = { onRouteChange(HubScreenRoute.Account) },
                     onSecretsClick = { onRouteChange(HubScreenRoute.Secrets) },
                     onSchedulesClick = { onRouteChange(HubScreenRoute.Schedules) },
-                    onConfirmationsClick = { onRouteChange(HubScreenRoute.Confirmations) }
+                    onConfirmationsClick = { onRouteChange(HubScreenRoute.Confirmations) },
+                    onDiagnosticsClick = { onRouteChange(HubScreenRoute.Diagnostics) }
                 )
             }
         }

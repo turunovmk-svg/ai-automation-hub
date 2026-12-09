@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.AccessAlarm
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AccountCircle
@@ -64,7 +65,8 @@ enum class HubScreenRoute(
     Schedules("Расписания", { Schedule }),
     Confirmations("Подтверждения", { Notifications }),
     AiGenerate("AI", { AutoAwesome }),
-    Browser("Браузер", { Language })
+    Browser("Браузер", { Language }),
+    Diagnostics("Диагностика", { Build })
 }
 
 @Composable

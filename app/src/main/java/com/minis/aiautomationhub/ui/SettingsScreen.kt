@@ -61,6 +61,7 @@ fun SettingsScreen(
     onSecretsClick: () -> Unit = {},
     onSchedulesClick: () -> Unit = {},
     onConfirmationsClick: () -> Unit = {},
+    onDiagnosticsClick: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -106,6 +107,12 @@ fun SettingsScreen(
             commonMasthead(
                 title = "Настройки",
                 subtitle = "ОБЩИЕ · ИСПОЛНЕНИЕ · АККАУНТ"
+            )
+
+            SettingRow(
+                label = "Llama Diagnostic · Проверка системы",
+                value = "Открыть диагностику",
+                onClick = onDiagnosticsClick
             )
 
             // --- Основные настройки ---
