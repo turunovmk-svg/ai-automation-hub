@@ -60,7 +60,7 @@ class IntegrationChecker(
         return Result(
             State.FAILED,
             if (response.statusCode in 200..299) "Неожиданный ответ Telegram API"
-            else "HTTP ${response.statusCode}: " + response.errorMessage.orEmpty().take(80)
+            else sanitizedIntegrationFailure("Telegram API", response.statusCode)
         )
     }
 
@@ -101,8 +101,18 @@ class IntegrationChecker(
             )
             else -> Result(
                 State.FAILED,
-                "Нет ответа: " + response.errorMessage.orEmpty().take(80)
+                sanitizedIntegrationFailure("AI endpoint", response.statusCode)
             )
         }
     }
+}
+
+/**
+ * Never expose raw transport errors here: they may contain a request URL, and
+ * Telegram bot tokens are embedded in that URL path.
+ */
+internal fun sanitizedIntegrationFailure(provider: String, statusCode: Int): String {
+    val providerLabel = if (provider == "Telegram API") "Telegram API" else "AI endpoint"
+    return if (statusCode > 0) "$providerLabel request failed (HTTP $statusCode)"
+    else "$providerLabel request failed; check network and endpoint settings"
 }

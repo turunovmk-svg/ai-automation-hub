@@ -332,5 +332,6 @@
 - Capped vault passphrases to 12–256 characters in the crypto codec and UI; the field truncates longer input and the crypto boundary independently enforces the limit. Added a regression test for oversized passphrases.
 
 
-## Vault restore UX clarification — 2026-12-09
-- Clarified exactly which settings are included in the encrypted snapshot and replaced the remaining callable reference in best-effort rollback with an explicit lambda.
+## Integration error redaction — 2026-12-09
+- Removed raw `HttpResult.errorMessage` from Telegram and AI integration status text. Raw transport errors can include the requested URL; Telegram bot tokens are part of its URL path, so the previous detail path could leak credentials into the UI.
+- Integration failures now expose only a fixed provider label and HTTP status, or a generic network/endpoint hint. Added JVM tests for the sanitizer. Source-only; no build/tests run.
