@@ -76,6 +76,7 @@ fun AccountScreen(
     // Состояние синхронизации
     var isSyncing by remember { mutableStateOf(false) }
     var syncMessage by remember { mutableStateOf<String?>(null) }
+    var showClearHistoryConfirm by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
@@ -310,9 +311,41 @@ fun AccountScreen(
                 linkLabel = "",
                 scripts = listOf(
                     scriptRow("04", "Хранилище секретов", "AES-GCM · KeyStore устройства", IndexStatus.Ok, commonIcons.routeCheck, active = true),
-                    scriptRow("05", "Очистить локальные данные", "сброс кэша · без аккаунта", IndexStatus.Ok, commonIcons.trash, active = true),
+                    scriptRow("05", "Очистить историю выполнения", "удалить записи запусков · сценарии сохранятся", IndexStatus.Warn, commonIcons.trash, active = true),
                 ),
-                onScriptClick = {}
+                onScriptClick = { item ->
+                    if (item.id == "05") showClearHistoryConfirm = true
+                }
+            )
+        }
+
+        if (showClearHistoryConfirm) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showClearHistoryConfirm = false },
+                containerColor = colors.surface,
+                title = {
+                    Text("Очистить историю?", color = colors.onSurface, style = typography.titleLarge)
+                },
+                text = {
+                    Text(
+                        "Будут удалены только записи запусков. Сценарии, секреты и настройки останутся на устройстве.",
+                        color = colors.onSurfaceVariant,
+                        style = typography.bodyMedium
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onClearCache()
+                        showClearHistoryConfirm = false
+                    }) {
+                        Text("ОЧИСТИТЬ", color = colors.error, style = typography.monoMedium)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showClearHistoryConfirm = false }) {
+                        Text("ОТМЕНА", color = colors.onSurfaceVariant, style = typography.monoMedium)
+                    }
+                }
             )
         }
 
