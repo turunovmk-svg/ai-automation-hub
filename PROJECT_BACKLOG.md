@@ -751,3 +751,8 @@
 ## X token refresh and publication response validation — 2026-12-09
 - The X connection check now attempts a refresh when a refresh token is available. A successful publish response must contain a numeric post ID before the UI reports success.
 - Source-only; provider API contract and refresh/revocation paths remain to be verified with a configured X app.
+
+
+## Telegram template correctness — 2026-12-09
+- Fixed the built-in Telegram template: it previously wrapped the configured message as if it were a variable name and hand-built an unescaped form body. It now stores the user text in a workflow variable and passes it through HttpRequest query fields so the HTTP engine encodes it.
+- Added a JVM regression test for non-ASCII text and reserved query characters. Not run.

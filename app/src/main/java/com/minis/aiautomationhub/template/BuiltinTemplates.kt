@@ -176,11 +176,16 @@ object BuiltinTemplates {
             name = "Telegram уведомление",
             version = 1,
             steps = listOf(
+                // Keep user text in a variable; HttpEngine URL-encodes query values
+                // instead of treating arbitrary text as a variable name or raw form syntax.
+                ScriptStep.SetVariable("messageText", ScriptValue.Str(message)),
                 ScriptStep.HttpRequest(
                     method = "POST",
                     url = "https://api.telegram.org/bot{{secret:BOT_TOKEN}}/sendMessage",
-                    body = "chat_id={{secret:CHAT_ID}}&text={{$message}}&parse_mode=HTML",
-                    headers = mapOf("Content-Type" to "application/x-www-form-urlencoded"),
+                    query = mapOf(
+                        "chat_id" to "{{secret:CHAT_ID}}",
+                        "text" to "{{messageText}}"
+                    ),
                     storeResponseAs = "telegramResponse"
                 )
             )
