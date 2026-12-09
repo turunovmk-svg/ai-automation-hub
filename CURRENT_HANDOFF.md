@@ -4,13 +4,11 @@
 
 - Repo: turunovmk-svg/ai-automation-hub (GitLab project ID 89953405).
 - Branch: work/recover-local-progress.
-- Latest source checkpoint before this handoff refresh: 836701c4d770e6311c0ea178bcce963c45297bf1.
-- Latest pipeline: 3174239505, skipped by [skip ci]; no build/tests have run for the current source.
-- Older green baseline: pipeline #360 at SHA 9772cfc3b36780c5211b56e313cdc0638eabee5f; not proof for current code.
-- Implemented in source during the current pass: nested workflow editor/persistence, recursive validation and HTTP credential guards, runner validation/status handling, ciphertext-only Worker vault API + D1 migration, Android PBKDF2/AES-GCM vault codec and manual encrypted settings/secrets backup/restore UI, browser mutation confirmation.
-- Still blocking readiness: no current compile/test proof; Worker/D1/AUTH_SECRET deployment not verified; Browser WebView cannot pin its socket destination; X/TikTok OAuth/publishing incomplete; encrypted vault is not runtime-verified on two devices.
-- CI quota remains exhausted; recent commits use [skip ci]. Do not trigger another pipeline until implementation is batched and a viable runner/quota is available.
-- No phone testing, merge, deployment, or release. Do not claim readiness until the full test/build pass and security blockers are addressed.
+- Latest branch HEAD at handoff refresh: 7ae498e03fd2f758dbb367351ce16b58e914b780 (branch `work/recover-local-progress`).
+- Current-head verification: not compiled and no current-head JVM/Worker tests have passed. Pipeline 3174844908 failed immediately with `ci_quota_exceeded` before any runner started; it produced no APK. CI is now gated behind explicit `RUN_VERIFICATION=true` or a tag so source commits stop generating failed quota jobs.
+- Implemented in source: workflow editor/execution and guarded deterministic steps; local encrypted secret store and encrypted cross-device vault upload/restore; account sync conflict/tombstone handling; X OAuth/text publishing path; TikTok OpenSDK/Worker OAuth and video upload path; Android Accessibility actions; Browser Manager with HTTPS-only navigation, socket-level pinned CONNECT proxy, origin-bound confirmation, and fail-closed current-navigation tunnel proof.
+- Remaining before “only build remains”: current-head compile and tests; genuine on-device GGUF/llama.cpp inference (not implemented); deploy/configure Cloudflare Worker/D1 and secrets; provider-side app registration/approval and live OAuth/publishing verification; real two-device sync/vault round-trip. External account setup cannot be truthfully marked complete from source alone.
+- Do not phone-test, merge or release. When implementation and external setup gates are ready, manually start one verification pipeline with `RUN_VERIFICATION=true`; its jobs run Android JVM tests + debug APK and Worker tests.
 
 
 ## Current implementation state (2026-12-09 09:00 UTC)
