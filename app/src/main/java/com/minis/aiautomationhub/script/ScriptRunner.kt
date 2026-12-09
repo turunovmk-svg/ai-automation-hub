@@ -214,7 +214,11 @@ class ScriptRunner(private val context: Context) {
         secretDerivedVariables: Set<String>
     ) {
         val checkpoint = ExecutionCheckpoint(scriptId, stepIndex, variables, completed, secretDerivedVariables)
-        prefs.putStringSync("cp_$scriptId", gson.toJson(checkpoint))
+        // Continuing after a failed durable checkpoint would make "resume" skip or repeat
+        // actions unpredictably. Fail the run rather than pretending progress was persisted.
+        if (!prefs.putStringSync("cp_$scriptId", gson.toJson(checkpoint))) {
+            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+        }
     }
 
     private fun loadCheckpoint(scriptId: String): ExecutionCheckpoint? {
