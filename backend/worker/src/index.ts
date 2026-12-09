@@ -233,10 +233,10 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
   if (validated.some((script) => script === null)) {
     return json({ success: false, error: "Sync contains an invalid or oversized workflow." }, 400);
   }
-  const scripts = validated as Array<{ id: string; name: string; version: number; json: string }>;
+  const incomingScripts = validated as Array<{ id: string; name: string; version: number; json: string }>;
   // Validate all entries before writing any of them. Equal-version divergent edits are
   // conflicts, not an invitation to overwrite one device's work with the other's.
-  for (const script of scripts) {
+  for (const script of incomingScripts) {
     if (await hasVersionConflict(env, userId, script)) {
       return json({
         success: false,
@@ -245,7 +245,7 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
       }, 409);
     }
   }
-  const statements: D1PreparedStatement[] = scripts.map((script) => env.DB.prepare(
+  const statements: D1PreparedStatement[] = incomingScripts.map((script) => env.DB.prepare(
     `INSERT INTO scripts (user_id, script_id, name, version, script_json, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(user_id, script_id) DO UPDATE SET
@@ -316,7 +316,6 @@ export default {
                WHERE excluded.version > scripts.version`,
             ).bind(userId, script.id, script.name, script.version, script.json, new Date().toISOString()).run();
             response = json({ success: true });
-          }
           }
         }
       } else {
