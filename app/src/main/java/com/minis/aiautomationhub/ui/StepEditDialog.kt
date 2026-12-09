@@ -213,8 +213,7 @@ fun StepEditDialog(
                         SaveAction {
                             val normalizedMethod = method.trim().uppercase()
                             val allowedMethods = setOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
-                            val validUrl = url.trim().startsWith("http://", ignoreCase = true) ||
-                                url.trim().startsWith("https://", ignoreCase = true)
+                            val urlValidation = validateHttpEditorUrl(url)
                             val parsedHeaders = parsePairs(headersText)
                             val inlineCredential = parsedHeaders.any { (name, value) ->
                                 isSensitiveHeader(name) && !HEADER_PLACEHOLDER.containsMatchIn(value)
@@ -223,8 +222,8 @@ fun StepEditDialog(
                                 normalizedMethod !in allowedMethods -> {
                                     validationMessage = "Выберите поддерживаемый HTTP-метод."
                                 }
-                                !validUrl -> {
-                                    validationMessage = "Укажите полный URL, начинающийся с http:// или https://."
+                                urlValidation != null -> {
+                                    validationMessage = urlValidation
                                 }
                                 inlineCredential -> {
                                     validationMessage = "Не вставляйте ключ или cookie напрямую. Используйте {{secret:NAME}} либо {{var}}."
@@ -353,6 +352,39 @@ internal fun isSensitiveHeader(name: String): Boolean {
     val key = name.trim().lowercase()
     return key in setOf("authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key", "api-key", "apikey") ||
         key.contains("token") || key.contains("secret") || key.contains("password")
+}
+
+/** Validate HTTP editor URLs and prevent credentials in URL user-info/query parameters. */
+internal fun validateHttpEditorUrl(rawValue: String): String? {
+    val raw = rawValue.trim()
+    if (raw.isBlank()) return "Укажите адрес HTTP(S)."
+    // Allow template placeholders in query/path while parsing the URL structure.
+    val parseable = raw.replace(Regex("""\{\{[^}]+}}"""), "placeholder")
+    val uri = try { java.net.URI(parseable) } catch (_: Exception) { null }
+        ?: return "Проверьте формат URL."
+    val scheme = uri.scheme?.lowercase()
+    if (scheme != "http" && scheme != "https") return "Разрешены только адреса HTTP или HTTPS."
+    if (uri.host.isNullOrBlank()) return "Укажите корректный адрес сервера."
+    if (uri.rawUserInfo != null) return "Не помещайте логин или пароль в URL."
+    val sensitiveQueryNames = setOf(
+        "key", "api_key", "apikey", "x-api-key", "token", "access_token",
+        "auth", "authorization", "password", "secret", "client_secret", "session", "cookie"
+    )
+    val query = uri.rawQuery.orEmpty()
+    for (part in query.split('&')) {
+        if (part.isBlank()) continue
+        val pieces = part.split('=', limit = 2)
+        val name = runCatching {
+            java.net.URLDecoder.decode(pieces[0], Charsets.UTF_8.name())
+        }.getOrDefault(pieces[0]).lowercase()
+        val value = pieces.getOrElse(1) { "" }
+        if (name in sensitiveQueryNames && value.isNotBlank() &&
+            !HEADER_PLACEHOLDER.containsMatchIn(value)
+        ) {
+            return "Не вставляйте ключи и токены в URL. Используйте {{secret:NAME}} или {{var}}."
+        }
+    }
+    return null
 }
 
 /** Разбор строк «Ключ: Значение» построчно. */

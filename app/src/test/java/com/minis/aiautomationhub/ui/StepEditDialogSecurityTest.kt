@@ -6,6 +6,21 @@ import org.junit.Test
 
 class StepEditDialogSecurityTest {
     @Test
+    fun `HTTP URL must have a valid host and allowed scheme`() {
+        assertTrue(validateHttpEditorUrl("https://example.com/api") == null)
+        assertTrue(validateHttpEditorUrl("ftp://example.com/api") != null)
+        assertTrue(validateHttpEditorUrl("https:///missing-host") != null)
+        assertTrue(validateHttpEditorUrl("https://user:password@example.com/api") != null)
+    }
+
+    @Test
+    fun `literal credential query parameters are rejected but placeholders are accepted`() {
+        assertTrue(validateHttpEditorUrl("https://example.com/api?access_token=hardcoded") != null)
+        assertTrue(validateHttpEditorUrl("https://example.com/api?access_token={{secret:API_TOKEN}}") == null)
+        assertTrue(validateHttpEditorUrl("https://example.com/api?page=2") == null)
+    }
+
+    @Test
     fun `credential headers are recognized case insensitively`() {
         assertTrue(isSensitiveHeader("Authorization"))
         assertTrue(isSensitiveHeader("x-api-key"))
