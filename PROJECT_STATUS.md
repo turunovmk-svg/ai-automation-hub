@@ -201,3 +201,13 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 
 ## Checkpoint secret-taint regression — 2026-12-09
 - Expanded checkpoint serialization coverage for `secretDerivedVariables` and added a resume regression that restores a token-derived variable and asserts logs still show `***`. Test source added; not executed.
+
+
+## Continuation handoff — 2026-12-09 09:44 UTC
+- Active branch: `work/recover-local-progress`.
+- Latest code HEAD before this handoff update: `8e4ea9d36c5b64353938b8d75ff77ab5f73e9af7`.
+- `8976aa96666c73a3c747b3c8c3dda77423b7831b`: fixed stale secret-taint state when a variable is reassigned; added a JVM regression test proving a public replacement value becomes visible in logs without exposing the earlier HTTP token.
+- `8e4ea9d36c5b64353938b8d75ff77ab5f73e9af7`: implemented the previously missing row rendering in `commonIndexBlock`; it now displays supplied items, status, step count, empty state, and invokes `onScriptClick` when a row is tapped. Before this change the component rendered only its heading, so scenario/account/history lists passed to it were invisible.
+- Verified through GitLab after each commit that the branch HEAD and edited source/test contents match the intended changes.
+- **Not verified:** no tests or Android build have run for these commits. They use `[skip ci]` to avoid spending CI on intermediate changes; do not infer compilation or runtime success.
+- Next: continue code-first audit of editor save validation, account/settings actions, browser automation/session isolation, backend sync semantics, and compile-sensitive Compose changes. Perform one consolidated test + debug build only after the implementation pass is ready. No phone testing, merge, or release before explicit approval.
