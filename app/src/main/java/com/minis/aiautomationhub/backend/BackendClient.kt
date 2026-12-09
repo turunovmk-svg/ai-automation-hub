@@ -288,6 +288,25 @@ class BackendClient private constructor(private val context: Context) {
 }
  
 
+private fun hasLiteralSensitiveQueryCredential(rawUrl: String): Boolean {
+    val query = if (rawUrl.contains('?')) rawUrl.substringAfter('?').substringBefore('#') else return false
+    val sensitiveNames = setOf(
+        "key", "api_key", "apikey", "x-api-key", "token", "access_token",
+        "auth", "authorization", "password", "secret", "client_secret", "session", "cookie"
+    )
+    val placeholder = Regex("""\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
+    return query.split('&').any { part ->
+        if (part.isBlank()) false else {
+            val pieces = part.split('=', limit = 2)
+            val name = runCatching {
+                java.net.URLDecoder.decode(pieces[0], StandardCharsets.UTF_8.name())
+            }.getOrDefault(pieces[0]).lowercase()
+            val value = pieces.getOrElse(1) { "" }.trim()
+            name in sensitiveNames && value.isNotBlank() && !placeholder.matches(value)
+        }
+    }
+}
+
 /**
  * Reject syncing credentials embedded directly in HTTP header values. Workflow JSON is
  * cloud-synced, while secret values belong in the device's encrypted secret store.
@@ -298,7 +317,8 @@ internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
     val bearerPlaceholder = Regex("""(?i)Bearer\s+\{\{(?:secret:[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)}}""")
     val sensitiveNames = setOf(
         "authorization", "proxy-authorization", "cookie", "set-cookie",
-        "x-api-key", "api-key", "apikey"
+        "x-api-key", "api-key", "apikey", "api_key", "x_api_key",
+        "access-key", "x-access-key"
     )
     return when (value) {
         is Map<*, *> -> {
@@ -314,7 +334,11 @@ internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
                     !(placeholder.matches(text.trim()) ||
                         (name in setOf("authorization", "proxy-authorization") && bearerPlaceholder.matches(text.trim())))
             } == true
-            unsafeHeader || value.values.any(::containsInlineSensitiveHeader)
+            val unsafeUrl = value.entries.any { (rawName, rawValue) ->
+                (rawName as? String)?.equals("url", ignoreCase = true) == true &&
+                    rawValue is String && hasLiteralSensitiveQueryCredential(rawValue)
+            }
+            unsafeHeader || unsafeUrl || value.values.any(::containsInlineSensitiveHeader)
         }
         is Iterable<*> -> value.any(::containsInlineSensitiveHeader)
         is Array<*> -> value.any(::containsInlineSensitiveHeader)
