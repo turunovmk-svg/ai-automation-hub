@@ -899,3 +899,8 @@
 ## Integration capability copy correction — 2026-12-09
 - Removed stale copy claiming OAuth login is not implemented. The screen now describes the implemented X PKCE/text publishing and TikTok OpenSDK/video publishing flows, plus their provider approval and backend configuration requirements.
 - This is a UI truthfulness fix; real provider credentials and production account/device verification are still external release prerequisites.
+
+
+## Social account disconnect controls — 2026-12-09
+- Added explicit, confirmation-gated local token deletion for X and TikTok, including refresh tokens, expiries, and pending OAuth metadata. UI clearly distinguishes local deletion from revoking provider-side app permissions.
+- Source-only; compile and exercise the dialogs after the integrated implementation pass.

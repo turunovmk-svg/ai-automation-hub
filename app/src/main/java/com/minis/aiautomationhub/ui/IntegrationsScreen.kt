@@ -106,6 +106,8 @@ fun IntegrationsScreen(
     var xClientId by remember { mutableStateOf(secure.getString("x_oauth_client_id", "") ?: "") }
     var xPostText by remember { mutableStateOf("") }
     var showXPublishConfirmation by remember { mutableStateOf(false) }
+    var showXDisconnectConfirmation by remember { mutableStateOf(false) }
+    var showTikTokDisconnectConfirmation by remember { mutableStateOf(false) }
     var xPublishing by remember { mutableStateOf(false) }
     var startingTikTokOAuth by remember { mutableStateOf(false) }
     var tikTokOAuthMessage by remember { mutableStateOf<String?>(null) }
@@ -449,6 +451,13 @@ fun IntegrationsScreen(
                     color = if (it.startsWith("Публикация создана")) colors.plot else colors.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp))
             }
+            if (AppSecrets.has("X_ACCESS_TOKEN") || AppSecrets.has("X_REFRESH_TOKEN")) {
+                TextButton(
+                    onClick = { showXDisconnectConfirmation = true },
+                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding),
+                    enabled = !xPublishing
+                ) { Text("УДАЛИТЬ ТОКЕНЫ X С ЭТОГО УСТРОЙСТВА") }
+            }
 
             SectionHeader("TikTok OAuth · подключение")
             Text(
@@ -599,6 +608,13 @@ fun IntegrationsScreen(
                     color = if (it.startsWith("Видео опубликовано")) colors.plot else colors.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp))
             }
+            if (AppSecrets.has("TIKTOK_ACCESS_TOKEN") || AppSecrets.has("TIKTOK_REFRESH_TOKEN")) {
+                TextButton(
+                    onClick = { showTikTokDisconnectConfirmation = true },
+                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding),
+                    enabled = !publishingTikTokVideo
+                ) { Text("УДАЛИТЬ ТОКЕНЫ TIKTOK С ЭТОГО УСТРОЙСТВА") }
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 10.dp),
@@ -743,6 +759,61 @@ fun IntegrationsScreen(
                     enabled = !publishingTikTokVideo,
                     onClick = { showTikTokPublishConfirmation = false }
                 ) { Text("Отмена") }
+            }
+        )
+    }
+
+    if (showXDisconnectConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showXDisconnectConfirmation = false },
+            title = { Text("Удалить подключение X?") },
+            text = { Text("Токены X и срок действия будут удалены из защищённого хранилища этого устройства. Разрешение приложения в аккаунте X этим действием не отзывается. После удаления для публикации потребуется войти снова.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    AppSecrets.delete("X_ACCESS_TOKEN")
+                    AppSecrets.delete("X_REFRESH_TOKEN")
+                    secure.removeSync("x_token_expires_at")
+                    secure.removeSync("x_oauth_state")
+                    secure.removeSync("x_oauth_verifier")
+                    xState = IntegrationChecker.State.NOT_CONFIGURED
+                    xDetail = ""
+                    xPublishMessage = "Локальные токены X удалены. Для полного отзыва доступа используйте настройки безопасности X."
+                    showXDisconnectConfirmation = false
+                }) { Text("Удалить токены") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showXDisconnectConfirmation = false }) { Text("Отмена") }
+            }
+        )
+    }
+
+    if (showTikTokDisconnectConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showTikTokDisconnectConfirmation = false },
+            title = { Text("Удалить подключение TikTok?") },
+            text = { Text("Токены TikTok и данные OAuth будут удалены из защищённого хранилища этого устройства. Разрешение в аккаунте TikTok этим действием не отзывается. Выбранное видео и черновик подписи останутся на экране.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    AppSecrets.delete("TIKTOK_ACCESS_TOKEN")
+                    AppSecrets.delete("TIKTOK_REFRESH_TOKEN")
+                    secure.removeSync("tiktok_token_expires_at")
+                    secure.removeSync("tiktok_refresh_expires_at")
+                    secure.removeSync("tiktok_open_id")
+                    secure.removeSync("tiktok_granted_scopes")
+                    secure.removeSync("tiktok_oauth_state")
+                    secure.removeSync("tiktok_oauth_verifier")
+                    secure.removeSync("tiktok_oauth_redirect_uri")
+                    tikTokState = IntegrationChecker.State.NOT_CONFIGURED
+                    tikTokDetail = ""
+                    tikTokCreatorNickname = ""
+                    tikTokPrivacyOptions = emptyList()
+                    selectedTikTokPrivacy = ""
+                    tikTokPublishMessage = "Локальные токены TikTok удалены. Для полного отзыва доступа используйте настройки TikTok."
+                    showTikTokDisconnectConfirmation = false
+                }) { Text("Удалить токены") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTikTokDisconnectConfirmation = false }) { Text("Отмена") }
             }
         )
     }
