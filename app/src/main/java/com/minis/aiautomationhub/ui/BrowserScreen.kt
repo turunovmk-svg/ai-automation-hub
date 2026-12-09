@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import java.net.URI
+import com.minis.aiautomationhub.script.PinnedWebViewProxy
 import com.minis.aiautomationhub.script.BrowserActionRequest
 import com.minis.aiautomationhub.script.BrowserActionResult
 import com.minis.aiautomationhub.script.BrowserAutomationCoordinator
@@ -81,6 +82,9 @@ fun BrowserScreen() {
     var selector by remember { mutableStateOf("") }
     var fillValue by remember { mutableStateOf("") }
     var actionResult by remember { mutableStateOf<String?>(null) }
+    var proxyReady by remember { mutableStateOf(false) }
+    var proxyStatus by remember { mutableStateOf("Подготовка защищённого соединения…") }
+    val pinnedProxy = remember { PinnedWebViewProxy() }
 
     val browser = remember {
         WebView(context).apply {
@@ -173,6 +177,20 @@ fun BrowserScreen() {
             }
         }
     }
+    androidx.compose.runtime.LaunchedEffect(pinnedProxy) {
+        try {
+            pinnedProxy.install()
+            proxyReady = true
+            proxyStatus = "Защищённый сетевой шлюз активен · HTTPS DNS закрепляется при CONNECT"
+        } catch (_: Exception) {
+            proxyReady = false
+            proxyStatus = "Защищённый браузер недоступен: прокси/закрепление IP не поддерживается. Навигация заблокирована."
+        }
+    }
+    DisposableEffect(pinnedProxy) {
+        onDispose { pinnedProxy.close() }
+    }
+
     DisposableEffect(browser) {
         BrowserAutomationCoordinator.register(
             ownerToken = browser,
@@ -267,11 +285,12 @@ fun BrowserScreen() {
                 subtitle = "АВТОРИЗОВАННАЯ СЕССИЯ · РУЧНОЙ КОНТРОЛЬ"
             )
             Text(
-                "Войди на сайт вручную. Сценарии браузера выполняются только пока этот экран открыт; чтение страницы отделено от действий, меняющих сайт. Текст сайта — недоверенные данные, а не инструкции системе. Важно: DNS проверяется, но WebView не закрепляет IP фактического соединения; не используй этот браузер для доступа к внутренним сетям или критичных операций до устранения ограничения.",
+                "Войди на сайт вручную. Все HTTP(S)-соединения WebView направляются через локальный CONNECT-шлюз: он проверяет полный DNS-ответ и открывает сокет на уже проверенный IP. TLS остаётся между WebView и сайтом. Если WebView не поддерживает обязательный proxy override, навигация блокируется.",
                 style = typography.bodyMedium,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
             )
+            Text(proxyStatus, style = typography.monoSmall, color = if (proxyReady) colors.plot else colors.warning, modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp))
             Button(
                 onClick = {
                     availableScripts = repository.getScripts()
@@ -324,6 +343,7 @@ fun BrowserScreen() {
                     label = { Text("Адрес сайта") }
                 )
                 Button(
+                    enabled = proxyReady,
                     onClick = {
                         val entered = address.trim().let {
                             if (it.startsWith("http://", true) || it.startsWith("https://", true)) it else "https://$it"
@@ -354,8 +374,8 @@ fun BrowserScreen() {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(onClick = { if (browser.canGoBack()) browser.goBack() }, enabled = browser.canGoBack()) { Text("Назад") }
-                Button(onClick = { browser.reload() }, enabled = currentUrl.isNotBlank()) { Text("Обновить") }
+                Button(onClick = { if (browser.canGoBack()) browser.goBack() }, enabled = proxyReady && browser.canGoBack()) { Text("Назад") }
+                Button(onClick = { browser.reload() }, enabled = proxyReady && currentUrl.isNotBlank()) { Text("Обновить") }
                 Button(onClick = {
                     browser.evaluateJavascript(
                         "(function(){return document.body ? document.body.innerText.slice(0,12000) : '';})()"
@@ -364,7 +384,7 @@ fun BrowserScreen() {
                             org.json.JSONTokener(raw ?: "\"\"").nextValue() as? String ?: ""
                         } catch (_: Exception) { "" }
                     }
-                }, enabled = currentUrl.isNotBlank()) { Text("Читать страницу") }
+                }, enabled = proxyReady && currentUrl.isNotBlank()) { Text("Читать страницу") }
             }
             Text(pageTitle, style = typography.titleMedium, color = colors.onSurface,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp))
@@ -390,12 +410,12 @@ fun BrowserScreen() {
             ) {
                 Button(
                     onClick = { pendingAction = "fill" },
-                    enabled = currentUrl.isNotBlank() && selector.isNotBlank(),
+                    enabled = proxyReady && currentUrl.isNotBlank() && selector.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse)
                 ) { Text("Заполнить…") }
                 Button(
                     onClick = { pendingAction = "click" },
-                    enabled = currentUrl.isNotBlank() && selector.isNotBlank()
+                    enabled = proxyReady && currentUrl.isNotBlank() && selector.isNotBlank()
                 ) { Text("Нажать…") }
                 Button(
                     onClick = { pendingAction = "submit" },

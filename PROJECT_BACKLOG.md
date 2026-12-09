@@ -644,3 +644,10 @@
 - First-run onboarding now lets the user choose Simple or Professional mode and persists the choice to the same settings key consumed by Settings and RoutesScreen.
 - This keeps one app/workflow engine and makes the two user paths explicit from first launch.
 - Source-only. Layout and interaction need compile/runtime/usability verification; no build run by design pending user's permission.
+
+
+## Browser socket-level destination pinning architecture — 2026-12-09
+- Added AndroidX WebKit ProxyController dependency and a local loopback HTTPS CONNECT proxy. Each CONNECT request resolves the target once, rejects mixed/private/reserved DNS answers, and opens the socket to the validated InetAddress directly; TLS remains end-to-end.
+- WebView navigation controls remain disabled until the proxy override is installed. If proxy override is unsupported or setup fails, the browser fails closed rather than silently falling back to direct WebView networking.
+- Proxy accepts only HTTPS CONNECT on port 443, bounds request headers, applies connect timeouts, and does not inspect/decrypt TLS.
+- Source-only architecture. Requires security review, compile/API verification, proxy protocol tests, WebView integration tests, DNS-rebinding tests, cleanup/connection-leak tests, and runtime validation before this can be considered resolved. Do not claim verified socket pinning until those pass.

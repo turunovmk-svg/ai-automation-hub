@@ -1,0 +1,226 @@
+package com.minis.aiautomationhub.script
+
+import androidx.webkit.ProxyConfig
+import androidx.webkit.ProxyController
+import androidx.webkit.WebViewFeature
+import java.io.BufferedOutputStream
+import java.io.Closeable
+import java.io.InputStream
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.URI
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/**
+ * Per-screen local CONNECT proxy for WebView.
+ *
+ * WebView resolves the proxy endpoint (127.0.0.1) only. For each HTTPS CONNECT,
+ * this proxy resolves the destination once, rejects the entire DNS answer if any
+ * address is private/reserved, and connects the socket directly to one of the
+ * already-validated InetAddress values. It never re-resolves the destination at
+ * connect time. TLS remains end-to-end between WebView and the requested origin.
+ *
+ * Fail closed: if WebView proxy override is unsupported or installation fails,
+ * the caller must not allow navigation. There is deliberately no direct fallback.
+ */
+class PinnedWebViewProxy : Closeable {
+    private val closed = AtomicBoolean(false)
+    private val workers = Executors.newFixedThreadPool(8) { task ->
+        Thread(task, "hub-pinned-proxy-worker").apply { isDaemon = true }
+    }
+    @Volatile private var server: ServerSocket? = null
+    @Volatile private var acceptThread: Thread? = null
+    @Volatile private var controller: ProxyController? = null
+
+    @Volatile
+    var localPort: Int = -1
+        private set
+
+    suspend fun install() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+            throw IllegalStateException("WebView proxy override is not supported")
+        }
+        val listener = ServerSocket()
+        listener.reuseAddress = false
+        listener.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 32)
+        server = listener
+        localPort = listener.localPort
+        acceptThread = Thread({
+            while (!closed.get()) {
+                try {
+                    val client = listener.accept()
+                    client.soTimeout = 10_000
+                    workers.execute { handle(client) }
+                } catch (_: Exception) {
+                    if (!closed.get()) close()
+                }
+            }
+        }, "hub-pinned-proxy-accept").apply { isDaemon = true; start() }
+
+        try {
+            val proxy = ProxyController.getInstance()
+            controller = proxy
+            suspendCancellableCoroutine<Unit> { continuation ->
+                try {
+                    proxy.setProxyOverride(
+                        ProxyConfig.Builder().addProxyRule("127.0.0.1:$localPort").build(),
+                        Executor { command -> command.run() },
+                        Runnable {
+                            if (continuation.isActive) continuation.resume(Unit)
+                        }
+                    )
+                } catch (error: Exception) {
+                    if (continuation.isActive) continuation.resumeWithException(error)
+                }
+                continuation.invokeOnCancellation { close() }
+            }
+        } catch (error: Exception) {
+            close()
+            throw error
+        }
+    }
+
+    private fun handle(client: Socket) {
+        client.use { socket ->
+            val header = readHeaderBlock(socket.getInputStream()) ?: return
+            val requestLine = header.lineSequence().firstOrNull().orEmpty()
+            val parts = requestLine.split(' ')
+            if (parts.size != 3 || parts[0] != "CONNECT" || parts[2] != "HTTP/1.1") {
+                writeResponse(socket, 405, "CONNECT required")
+                return
+            }
+
+            val authority = parts[1]
+            val target = parseAuthority(authority)
+            if (target == null || target.second != 443) {
+                writeResponse(socket, 403, "HTTPS CONNECT target rejected")
+                return
+            }
+            val check = UrlGuard.checkSyntax("https://${formatHost(target.first)}:${target.second}/")
+            if (!check.valid || check.host == null) {
+                writeResponse(socket, 403, "Destination rejected")
+                return
+            }
+
+            val addresses = try {
+                InetAddress.getAllByName(check.host).toList()
+            } catch (_: Exception) {
+                writeResponse(socket, 502, "Destination unavailable")
+                return
+            }
+            if (UrlGuard.checkResolvedAddresses(check.host, addresses) != null) {
+                writeResponse(socket, 403, "Destination address rejected")
+                return
+            }
+
+            // Connect to the exact validated address object: no second DNS lookup.
+            var upstream: Socket? = null
+            for (address in addresses) {
+                try {
+                    upstream = Socket()
+                    upstream.connect(InetSocketAddress(address, target.second), 5_000)
+                    upstream.soTimeout = 0
+                    break
+                } catch (_: Exception) {
+                    runCatching { upstream?.close() }
+                    upstream = null
+                }
+            }
+            val remote = upstream ?: run {
+                writeResponse(socket, 502, "Destination unavailable")
+                return
+            }
+            remote.use {
+                val output = BufferedOutputStream(socket.getOutputStream())
+                output.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: AI-Automation-Hub\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
+                output.flush()
+                val down = workers.submit {
+                    copyStream(socket.getInputStream(), remote.getOutputStream())
+                    runCatching { remote.shutdownOutput() }
+                }
+                copyStream(remote.getInputStream(), socket.getOutputStream())
+                runCatching { socket.shutdownOutput() }
+                runCatching { down.get() }
+            }
+        }
+    }
+
+    private fun parseAuthority(authority: String): Pair<String, Int>? = try {
+        if (authority.length > 300 || authority.any { it <= ' ' || it == '@' || it == '/' || it == '?' || it == '#' }) {
+            return null
+        }
+        val uri = URI("https://$authority")
+        val host = uri.host?.takeIf { it.isNotBlank() } ?: return null
+        val port = if (uri.port == -1) 443 else uri.port
+        if (port !in 1..65535 || uri.rawUserInfo != null) null else host to port
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun formatHost(host: String): String =
+        if (host.contains(':') && !host.startsWith("[")) "[$host]" else host
+
+    private fun readHeaderBlock(input: InputStream): String? {
+        val bytes = ArrayList<Byte>(1024)
+        var matched = 0
+        val terminator = byteArrayOf(13, 10, 13, 10)
+        while (bytes.size < 16_384) {
+            val next = input.read()
+            if (next < 0) return null
+            bytes.add(next.toByte())
+            matched = when {
+                next.toByte() == terminator[matched] -> matched + 1
+                next.toByte() == terminator[0] -> 1
+                else -> 0
+            }
+            if (matched == terminator.size) {
+                return String(bytes.toByteArray(), StandardCharsets.US_ASCII)
+            }
+        }
+        return null
+    }
+
+    private fun copyStream(input: InputStream, output: java.io.OutputStream) {
+        val buffer = ByteArray(16 * 1024)
+        try {
+            while (!closed.get()) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                output.write(buffer, 0, count)
+                output.flush()
+            }
+        } catch (_: Exception) {
+            // Socket closure is the normal tunnel termination path.
+        }
+    }
+
+    private fun writeResponse(socket: Socket, status: Int, message: String) {
+        runCatching {
+            socket.getOutputStream().write(
+                "HTTP/1.1 $status $message\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+                    .toByteArray(StandardCharsets.US_ASCII)
+            )
+            socket.getOutputStream().flush()
+        }
+    }
+
+    override fun close() {
+        if (!closed.compareAndSet(false, true)) return
+        runCatching {
+            controller?.clearProxyOverride(Executor { command -> command.run() }, Runnable {})
+        }
+        runCatching { server?.close() }
+        runCatching { workers.shutdownNow() }
+        controller = null
+        server = null
+        localPort = -1
+    }
+}
