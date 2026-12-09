@@ -306,3 +306,8 @@
 - [x] Clear passphrase state when overwrite/restore confirmation is cancelled.
 - [x] Document the vault migration and safe smoke-test path.
 - [ ] Final compile/test and deployed D1 verification.
+
+
+## Vault codec JVM portability
+- [x] Use JDK Base64 for local JVM crypto tests.
+- [ ] Run tests when build execution is available.

@@ -1,6 +1,6 @@
 package com.minis.aiautomationhub.backend
 
-import android.util.Base64
+import java.util.Base64
 import java.security.SecureRandom
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
@@ -32,9 +32,9 @@ object VaultCrypto {
             val ciphertext = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
             EncryptedVaultPayload(
                 version = version,
-                salt = Base64.encodeToString(salt, Base64.NO_WRAP),
-                iv = Base64.encodeToString(iv, Base64.NO_WRAP),
-                ciphertext = Base64.encodeToString(ciphertext, Base64.NO_WRAP)
+                salt = Base64.getEncoder().encodeToString(salt),
+                iv = Base64.getEncoder().encodeToString(iv),
+                ciphertext = Base64.getEncoder().encodeToString(ciphertext)
             )
         } finally {
             keyBytes.fill(0)
@@ -45,9 +45,9 @@ object VaultCrypto {
     fun decrypt(payload: EncryptedVaultPayload, passphrase: CharArray): String {
         require(passphrase.size >= 12) { "Vault passphrase must be at least 12 characters." }
         require(payload.version > 0) { "Invalid vault version." }
-        val salt = Base64.decode(payload.salt, Base64.DEFAULT)
-        val iv = Base64.decode(payload.iv, Base64.DEFAULT)
-        val ciphertext = Base64.decode(payload.ciphertext, Base64.DEFAULT)
+        val salt = Base64.getDecoder().decode(payload.salt)
+        val iv = Base64.getDecoder().decode(payload.iv)
+        val ciphertext = Base64.getDecoder().decode(payload.ciphertext)
         require(salt.size == SALT_BYTES && iv.size == IV_BYTES && ciphertext.size >= 16) {
             "Invalid encrypted vault encoding."
         }

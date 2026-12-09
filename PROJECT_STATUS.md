@@ -474,3 +474,7 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 ## Vault UI cleanup — 2026-12-09
 - Made bundle validation explicit in the UI helper and clear the passphrase field when the user cancels either overwrite/restore confirmation.
 - Added the encrypted-vault migration and smoke-test steps to backend documentation. No deployment or test run performed.
+
+
+## Vault codec JVM portability — 2026-12-09
+- Switched vault Base64 encoding/decoding to `java.util.Base64` (available at the app's min SDK 26) so the pure JVM crypto tests do not depend on Android framework stubs.
