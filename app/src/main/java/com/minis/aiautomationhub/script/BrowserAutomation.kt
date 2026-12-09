@@ -1,7 +1,12 @@
 package com.minis.aiautomationhub.script
 
+import java.net.URI
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
+
+/** Browser sessions may carry credentials; reject cleartext and non-web schemes. */
+internal fun isSecureBrowserUrl(url: String): Boolean =
+    runCatching { URI(url).scheme.equals("https", ignoreCase = true) }.getOrDefault(false)
 
 enum class BrowserOperation(val wireName: String) {
     READ_TEXT("read-text"),

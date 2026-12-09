@@ -486,6 +486,7 @@ fun BrowserScreen() {
 
 
 private fun validateSafeBrowserUrl(url: String): String? {
+    if (!isSecureBrowserUrl(url)) return "Browser Manager разрешает только HTTPS: это защищает cookies и учётные данные от передачи по открытому HTTP"
     val syntax = UrlGuard.checkSyntax(url)
     if (!syntax.valid) return syntax.error ?: "Некорректный URL"
     val host = syntax.host ?: return "В URL отсутствует хост"

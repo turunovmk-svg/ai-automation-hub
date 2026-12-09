@@ -496,3 +496,9 @@
 ## Vault restore success reporting — 2026-12-09
 - [x] Keep a successful vault restore marked as successful if follow-up UI/scheduler reconciliation fails; surface a separate warning instead of reporting decryption/restore failure after data was already committed.
 - [ ] Failure-injection test and runtime verification remain pending.
+
+
+## Browser cleartext transport policy — 2026-12-09
+- [x] Browser Manager now rejects HTTP and non-HTTPS URLs for top-level navigation, subresources and typed address navigation; authenticated cookies/session data are not intentionally sent over cleartext HTTP.
+- [x] Add pure URL-scheme regression tests.
+- [ ] This does not solve WebView socket-level DNS pinning; the browser remains not release-secure until that transport boundary is redesigned and tested.
