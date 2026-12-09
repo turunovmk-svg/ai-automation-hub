@@ -86,6 +86,12 @@ class ScriptDefinitionSerializationTest {
     }
 
     @Test
+    fun `oversized scenario JSON is rejected before deserialization`() {
+        val oversized = "{" + " ".repeat(1_000_000) + "}"
+        assertNull(ScriptDefinition.fromJsonSafe(gson, oversized))
+    }
+
+    @Test
     fun `invalid json returns null`() {
         assertNull(ScriptDefinition.fromJsonSafe(gson, "{not a json"))
     }

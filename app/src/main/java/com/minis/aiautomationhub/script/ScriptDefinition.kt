@@ -38,7 +38,11 @@ data class ScriptDefinition(
          * Здесь результат нормализуется: отсутствующие поля заменяются на
          * значения по умолчанию, битые записи (без id/name) отбрасываются.
          */
+        private const val MAX_SERIALIZED_SCRIPT_CHARS = 1_000_000
+
         fun fromJsonSafe(gson: com.google.gson.Gson, json: String): ScriptDefinition? {
+            // Scenarios can arrive from imported files or remote sync. Bound input before Gson allocates the object graph.
+            if (json.length > MAX_SERIALIZED_SCRIPT_CHARS) return null
             return try {
                 val parsed = gson.fromJson(json, ScriptDefinition::class.java) ?: return null
                 val steps = parsed.steps ?: emptyList()
