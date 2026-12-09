@@ -151,7 +151,7 @@ function stableJson(value: unknown): string {
       JSON.stringify(key) + ":" + stableJson(object[key])
     ).join(",") + "}";
   }
-  return JSON.stringify(value);
+  return JSON.stringify(value) ?? "null";
 }
 
 function validateScript(value: unknown): { id: string; name: string; version: number; json: string } | null {
