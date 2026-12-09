@@ -365,7 +365,7 @@
 - [ ] Current source compile + unit tests (all recent changes are source-only; pipelines skipped).
 - [ ] Worker typecheck/tests, configure real Cloudflare D1/AUTH_SECRET/HTTPS URL, apply migrations 0001–0003 and verify auth/sync/vault endpoints.
 - [ ] Two-device encrypted vault test with disposable account/passphrase; verify wrong passphrase, version conflict, overwrite confirmation and rollback behavior.
-- [ ] Browser WebView socket-level DNS protection or an explicitly reviewed safe architecture; do not mark Browser Manager security complete until then.
+- [x] Implemented Browser WebView socket-level DNS protection with PinnedWebViewProxy; [ ] verify WebView proxy override and actual socket behavior in integrated runtime tests before release.
 - [ ] Implement full X/TikTok OAuth/publishing if required by release scope.
 - [ ] Final UI audit at phone widths, then build/test. No phone testing, merge or release until the user approves readiness.
 
@@ -445,7 +445,7 @@
 
 ## Browser WebView DNS caveat in UI — 2026-12-09
 - [x] Surface the unresolved socket-level DNS-pinning limitation in Browser Manager so the existing DNS check is not mistaken for complete SSRF protection.
-- [ ] Replace the WebView transport boundary with an architecture that can enforce destination pinning before release; warning text is not a security fix.
+- [x] Replaced the WebView transport boundary with a local CONNECT proxy that connects to the exact validated InetAddress; [ ] integrated Android/WebView runtime verification remains required.
 
 
 ## Backend auth and health UX follow-up — 2026-12-09
@@ -608,8 +608,8 @@
 - [x] Keep Browser Manager TLS failure visible after a cancelled certificate navigation.
 - [x] Add X/TikTok read-only OAuth-token verification and visible check controls; do not confuse saved tokens with verified connectivity.
 - [x] Make public Worker health fail closed when AUTH_SECRET is invalid or required D1 migrations/tables are missing; add mocked regression tests.
-- [ ] Browser socket-level DNS pinning remains a P0 blocker; WebView URL/DNS checks are not equivalent to pinning the actual socket destination.
-- [ ] Real X/TikTok OAuth flows and publishing remain incomplete; they require provider app registration/client credentials, approved scopes and runtime verification.
+- [x] Socket-level DNS pinning is implemented in PinnedWebViewProxy; [ ] P0 runtime verification remains open because no Android build/device test has run.
+- [x] X PKCE/text publishing and TikTok OpenSDK/video publishing are implemented in source; [ ] provider app registration/approval, credentials and runtime account tests remain external prerequisites.
 - [ ] Worker health and social token checks are not run against a deployed service. No current-HEAD Android build/JVM tests/Worker tests have run due CI quota exhaustion.
 
 
@@ -619,10 +619,10 @@
 - [x] Bind Browser Manager destructive workflow approval to the exact HTTPS origin; reject a changed origin before execution.
 - [x] Add regression tests for active browser origin and sanitized social integration failures.
 - [x] Clarify the difference between disabled plaintext export and encrypted cross-device transfer.
-- [ ] P0: pin WebView network destinations at socket/proxy level or disable browser automation until a verifiable pinned transport exists.
+- [x] P0 implementation: pin WebView network destinations through PinnedWebViewProxy; [ ] verify in integrated Android/WebView tests.
 - [ ] P0: run an integrated Android build + JVM suite and Worker test/typecheck when CI capacity is available; current code is source-only.
 - [ ] P1: deploy Cloudflare Worker with real D1 ID, apply migrations and verify account/vault/script round trips on two devices.
-- [ ] P1: implement provider-authorized X/TikTok OAuth flows and publishing with registered app credentials/scopes; manual token validation is not OAuth sign-in.
+- [x] Implement provider-authorized X/TikTok OAuth and publishing flows in source; [ ] register provider apps, configure credentials/scopes and verify live publication.
 
 
 ## Editor state consistency follow-up — 2026-12-09
