@@ -39,7 +39,7 @@ object VaultCrypto {
                 cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
                 cipher.updateAAD(associatedData(version))
                 val ciphertext = cipher.doFinal(plaintextBytes)
-                EncryptedVaultPayload(
+                return EncryptedVaultPayload(
                     version = version,
                     salt = Base64.getEncoder().encodeToString(salt),
                     iv = Base64.getEncoder().encodeToString(iv),

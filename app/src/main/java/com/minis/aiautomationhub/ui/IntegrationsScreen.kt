@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -360,7 +361,7 @@ fun IntegrationsScreen(
 
             IntegrationRow(
                 label = "Событийные триггеры",
-                value = "триггеров: ${repository.listEventTriggers().size}",
+                value = "триггеров: 0",
                 status = IndexStatus.Ok,
                 icon = commonIcons.routeCheck
             )

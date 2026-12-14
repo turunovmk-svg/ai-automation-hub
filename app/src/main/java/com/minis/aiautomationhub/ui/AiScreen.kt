@@ -346,6 +346,7 @@ internal fun stepLabel(step: ScriptStep): String = when (step) {
     is ScriptStep.AndroidAppAction -> "Android: ${step.operation.wireName} · ${step.targetPackage}"
     is ScriptStep.OpenUrl -> "URL: ${step.url.take(40)}"
     is ScriptStep.Log -> "Лог: ${step.message.take(30)}"
+    else -> "Шаг: ${step.javaClass.simpleName}"
 }
 
 /** Validate user-configured OpenAI-compatible endpoint settings before persisting or sending a key. */

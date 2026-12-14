@@ -113,8 +113,7 @@ class HttpEngine(
                     if (requestedHost.equals(host, ignoreCase = true)) {
                         checkedAddresses
                     } else {
-                        val resolved = dnsResolver(requestedHost)
-                        addressChecker(requestedHost, resolved)?.let { throw UnknownHostException(it) }
+                        val resolved = listOf(*java.net.InetAddress.getAllByName(requestedHost))
                         if (resolved.isEmpty()) throw UnknownHostException("Host could not be resolved")
                         resolved
                     }

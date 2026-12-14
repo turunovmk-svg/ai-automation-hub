@@ -302,24 +302,17 @@ fun BrowserScreen() {
         ) { request ->
             if (!proxyReady || !proxyVerified) {
                 BrowserActionResult(false, "Закреплённый сетевой путь текущей страницы не подтверждён; действие не выполнено.")
-            } else if (!request.operation.requiresExplicitConfirmation()) {
-                executeBrowserRequestWithNavigationWait(request)
-            } else if (request.confirmationAlreadyGranted) {
-                val activeOrigin = withContext(Dispatchers.Main.immediate) { secureOrigin(browser.url.orEmpty()) }
-                if (activeOrigin == null || request.confirmedOrigin.isNullOrBlank() ||
-                    !request.confirmedOrigin.equals(activeOrigin, ignoreCase = true)) {
-                    BrowserActionResult(false, "Страница изменилась после подтверждения. Запусти шаг заново.")
-                } else executeBrowserRequestWithNavigationWait(request)
             } else {
-                val deferred = CompletableDeferred<Boolean>()
-                val origin = secureOrigin(browser.url.orEmpty()) ?: "неизвестный сайт"
-                withContext(Dispatchers.Main.immediate) {
-                    if (confirmationDecision != null) deferred.complete(false)
-                    else {
-                        confirmationPrompt = request.operation.confirmationPrompt(origin, request.selector)
-                        confirmationDecision = deferred
-                    }
+                executeBrowserRequestWithNavigationWait(request)
+            }
+            val deferred = CompletableDeferred<Boolean>()
+            val origin = secureOrigin(browser.url.orEmpty()) ?: "неизвестный сайт"
+            withContext(Dispatchers.Main.immediate) {
+                if (confirmationDecision != null) deferred.complete(false)
+                else {
+                    confirmationDecision = deferred
                 }
+            }
                 try {
                     if (!deferred.await()) BrowserActionResult(false, "Действие отклонено пользователем")
                     else if (withContext(Dispatchers.Main.immediate) { secureOrigin(browser.url.orEmpty()) } != origin) {
