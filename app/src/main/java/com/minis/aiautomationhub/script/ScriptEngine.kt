@@ -8,6 +8,7 @@ import kotlinx.coroutines.yield
 const val MAX_LOOP_ITERATIONS = 1000
 const val MAX_COLLECTION_CHARS = 100_000
 const val MAX_DELAY_MS = 24L * 60L * 60L * 1000L
+const val DELAY_CANCEL_QUANTUM_MS = 50L
 const val MAX_HTTP_RETRIES = 5
 const val MAX_RETRY_DELAY_MS = 60_000L
 

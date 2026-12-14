@@ -468,6 +468,37 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `cancellation during delay prevents following steps`() {
+        val script = ScriptDefinition(
+            id = "s-cancel-delay", name = "Отмена во время Delay",
+            steps = listOf(
+                ScriptStep.Log("первый", id = "l1"),
+                ScriptStep.Delay(ms = 5_000L, id = "d1"),
+                ScriptStep.Notification("R", "не должен выполниться", id = "n1")
+            )
+        )
+        val checkpoints = mutableListOf<Int>()
+        val result = kotlinx.coroutines.test.runTest {
+            @Volatile var stop = false
+            val cancellingEngine = ScriptEngine(
+                host,
+                isCancelled = { stop },
+                checkpointListener = { idx, _, _ -> checkpoints.add(idx) }
+            )
+            val running = kotlinx.coroutines.async(Dispatchers.Default) {
+                cancellingEngine.execute(script)
+            }
+            kotlinx.coroutines.delay(150L)
+            stop = true
+            kotlinx.coroutines.withTimeout(2_000L) { running.await() }
+        }
+        assertEquals(ScriptStatus.CANCELLED, result.status)
+        assertTrue(host.notifications.isEmpty())
+        assertFalse(checkpoints.contains(1))
+        assertFalse(checkpoints.contains(2))
+    }
+
+    @Test
     fun `user confirmation without handler fails`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Подтверждение без UI",

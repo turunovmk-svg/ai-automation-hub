@@ -223,7 +223,16 @@ sealed class ScriptStep {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
             val boundedMs = ms.coerceIn(0L, MAX_DELAY_MS)
             ctx.log("Задержка ${boundedMs} мс")
-            delay(boundedMs)
+            // Cooperative stop must not wait out a long delay: WorkManager
+            // cancellation is signalled only through ctx.isCancelled().
+            var remainingMs = boundedMs
+            while (remainingMs > 0L) {
+                if (ctx.isCancelled()) throw CancellationException("Выполнение отменено")
+                val quantumMs = remainingMs.coerceAtMost(DELAY_CANCEL_QUANTUM_MS)
+                delay(quantumMs)
+                remainingMs -= quantumMs
+            }
+            if (ctx.isCancelled()) throw CancellationException("Выполнение отменено")
             return ToolResult.success(
                 output = "Delay completed: ${ms}ms",
                 metadata = mapOf("durationMs" to ms)
@@ -653,7 +662,14 @@ sealed class ScriptStep {
                 val retryable = retryableStatus && methodAllowsRetry
                 if (!retryable || attempt > retryLimit || ctx.isCancelled()) break
                 ctx.log("Повтор через ${boundedRetryDelay} мс")
-                delay(boundedRetryDelay)
+                var remainingRetryDelayMs = boundedRetryDelay
+                while (remainingRetryDelayMs > 0L) {
+                    if (ctx.isCancelled()) throw CancellationException("Выполнение отменено")
+                    val quantumMs = remainingRetryDelayMs.coerceAtMost(DELAY_CANCEL_QUANTUM_MS)
+                    delay(quantumMs)
+                    remainingRetryDelayMs -= quantumMs
+                }
+                if (ctx.isCancelled()) throw CancellationException("Выполнение отменено")
             }
             if (ctx.isCancelled()) throw CancellationException("Выполнение отменено")
 

@@ -161,6 +161,79 @@ class HttpEngineTest {
         assertTrue(headers.containsKey("Content-Type"))
     }
 
+    @Test fun rejectsMixedPublicAndPrivateDnsAnswersAsAWhole() {
+        val engine = HttpEngine(dnsResolver = {
+            listOf(
+                InetAddress.getByName("8.8.8.8"),
+                InetAddress.getByName("127.0.0.1")
+            )
+        })
+        val result = engine.execute(request("https://public.example/"))
+        assertFalse(result.success)
+        assertEquals(0, result.statusCode)
+        assertTrue(result.errorMessage?.contains("blocked") == true)
+    }
+
+    @Test fun customResolverFailureDoesNotFallBackToUncheckedSystemDns() {
+        val engine = HttpEngine(
+            addressChecker = { _, _ -> null },
+            dnsResolver = { host ->
+                if (host == "public.example") {
+                    throw java.net.UnknownHostException("custom resolver unavailable")
+                }
+                listOf(InetAddress.getByName("127.0.0.1"))
+            }
+        )
+        val result = engine.execute(request("https://public.example/"))
+        assertFalse(result.success)
+        assertEquals(0, result.statusCode)
+        assertTrue(result.errorMessage?.contains("Host validation failed") == true)
+    }
+
+    @Test fun redirectToBlockedHostStopsBeforeConnectingToTarget() {
+        ServerSocket(0).use { server ->
+            server.soTimeout = 3000
+            val connections = java.util.concurrent.atomic.AtomicInteger(0)
+            val serverThread = Thread {
+                try {
+                    while (true) {
+                        server.accept().use { socket ->
+                            connections.incrementAndGet()
+                            val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                            while (true) {
+                                val line = reader.readLine() ?: break
+                                if (line.isEmpty()) break
+                            }
+                            val response = "HTTP/1.1 302 Found\r\n" +
+                                "Location: http://evil.example:${server.localPort}/private\r\n" +
+                                "Content-Length: 0\r\nConnection: close\r\n\r\n"
+                            socket.getOutputStream().write(response.toByteArray(Charsets.UTF_8))
+                            socket.getOutputStream().flush()
+                        }
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            try {
+                val engine = HttpEngine(
+                    addressChecker = { host, _ ->
+                        if (host == "evil.example") "Host blocked by SSRF guard" else null
+                    },
+                    dnsResolver = { listOf(InetAddress.getByName("127.0.0.1")) }
+                )
+                val result = engine.execute(
+                    request("http://public.example:${server.localPort}/start")
+                )
+                Thread.sleep(200)
+                assertFalse(result.success)
+                assertTrue(result.errorMessage?.contains("blocked") == true)
+                assertEquals("redirect target must not be contacted", 1, connections.get())
+            } finally {
+                server.close()
+                serverThread.join(1000)
+            }
+        }
+    }
+
     @Test fun cancellationInterruptsAnInFlightHttpCall() {
         ServerSocket(0).use { server ->
             server.soTimeout = 3000
