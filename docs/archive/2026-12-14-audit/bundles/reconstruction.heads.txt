@@ -1,0 +1,9 @@
+a3f49df8e3170b41d2e714030bc9b90ddf04b520 refs/heads/ci/android-quality-gate
+fb877f3b522403e984f61de995d53576b002ec2a refs/heads/feature/product-completion-100
+8672e0f7fcc07821d4c77077523cb0dc6b59061c refs/heads/main
+8672e0f7fcc07821d4c77077523cb0dc6b59061c refs/remotes/origin/HEAD
+a3f49df8e3170b41d2e714030bc9b90ddf04b520 refs/remotes/origin/ci/android-quality-gate
+ce6085c5537e501d79a0689cd649abe4066f7f93 refs/remotes/origin/feature/product-completion-100
+8672e0f7fcc07821d4c77077523cb0dc6b59061c refs/remotes/origin/main
+fb877f3b522403e984f61de995d53576b002ec2a HEAD
+a3f49df8e3170b41d2e714030bc9b90ddf04b520 worktrees/ci-qg-worktree/HEAD

@@ -1,0 +1,4 @@
+repo=/tmp/ai-automation-hub-github
+branch=main
+HEAD=991d9fb1de1bfb79c3580bd33a62e14d49ab06fd
+status_lines=0

@@ -1,0 +1,80 @@
+diff --git a/.gitignore b/.gitignore
+index 9d5a230..7eb383f 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -28,3 +28,9 @@ build/reports/
+ 
+ # AGP CMake external native build artifacts
+ **/.cxx/
++
++# Android binary artifacts — never commit built binaries
++*.apk
++*.aab
++*.ap_
++*.aar
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 116e2f9..6d8643a 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -50,9 +50,11 @@ dependencies {
+     implementation("androidx.core:core-ktx:1.12.0")
+     implementation("androidx.activity:activity-compose:1.9.0")
+     implementation("androidx.compose.ui:ui:1.6.4")
++    implementation("androidx.compose.ui:ui-text:1.6.4")
+     implementation("androidx.compose.foundation:foundation:1.6.4")
+     implementation("androidx.compose.material:material:1.6.4")
+-
++    implementation("androidx.compose.material3:material3:1.2.0")
++    
+     testImplementation("junit:junit:4.13.2")
+     // org.json доступен в Android SDK без зависимости, но для JVM unit-тестов требуется явная библиотека
+     testImplementation("org.json:json:20231013")
+diff --git a/app/src/main/java/com/minis/aiautomationhub/MainActivity.kt b/app/src/main/java/com/minis/aiautomationhub/MainActivity.kt
+index d92d748..150a699 100644
+--- a/app/src/main/java/com/minis/aiautomationhub/MainActivity.kt
++++ b/app/src/main/java/com/minis/aiautomationhub/MainActivity.kt
+@@ -8,7 +8,7 @@ import androidx.activity.ComponentActivity
+ import androidx.activity.compose.setContent
+ import androidx.activity.result.contract.ActivityResultContracts
+ import androidx.core.content.ContextCompat
+-import com.minis.aiautomationhub.ui.AIAutomationHubApp
++import com.minis.aiautomationhub.ui.AppNavigator
+ 
+ class MainActivity : ComponentActivity() {
+ 
+@@ -20,9 +20,7 @@ class MainActivity : ComponentActivity() {
+         super.onCreate(savedInstanceState)
+         requestNotificationPermissionIfNeeded()
+         setContent {
+-            com.minis.aiautomationhub.ui.HubTheme {
+-                AIAutomationHubApp(this)
+-            }
++            AppNavigator(this)
+         }
+     }
+ 
+diff --git a/backend/wrangler.toml b/backend/wrangler.toml
+index aba9bcc..ec74b1f 100644
+--- a/backend/wrangler.toml
++++ b/backend/wrangler.toml
+@@ -3,7 +3,10 @@ main = "src/index.ts"
+ compatibility_date = "2026-11-21"
+ 
+ [vars]
+-ENVIRONMENT = "development"
++# Production-режим по умолчанию: без API_TOKEN (wrangler secret) все защищённые
++# маршруты возвращают 401 (fail-closed). Для локальной разработки без секрета
++# временно поставьте "development" — см. README, раздел "Аутентификация API".
++ENVIRONMENT = "production"
+ LOG_LEVEL = "info"
+ 
+ [[workflows]]
+@@ -14,7 +17,7 @@ class_name = "TestWorkflow"
+ [[d1_databases]]
+ binding = "DB"
+ database_name = "ai-automation-hub-db"
+-database_id = ""
++database_id = "b48a0a36-9a8e-4b91-bba3-d2c09f706a21"
+ 
+ [observability]
+ enabled = true

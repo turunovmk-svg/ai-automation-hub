@@ -1,0 +1,12 @@
+ M app/src/main/java/com/minis/aiautomationhub/backend/VaultCrypto.kt
+ M app/src/main/java/com/minis/aiautomationhub/integration/IntegrationChecker.kt
+ M app/src/main/java/com/minis/aiautomationhub/integration/TikTokPublisher.kt
+ M app/src/main/java/com/minis/aiautomationhub/script/HttpEngine.kt
+ M app/src/main/java/com/minis/aiautomationhub/script/ScriptRunnerWorker.kt
+ M app/src/main/java/com/minis/aiautomationhub/ui/AiScreen.kt
+ M app/src/main/java/com/minis/aiautomationhub/ui/BrowserScreen.kt
+ M app/src/main/java/com/minis/aiautomationhub/ui/HomeScreen.kt
+ M app/src/main/java/com/minis/aiautomationhub/ui/IntegrationsScreen.kt
+ M app/src/main/java/com/minis/aiautomationhub/ui/StepEditDialog.kt
+?? build-apk.sh
+?? gradle/wrapper/gradle-wrapper.jar

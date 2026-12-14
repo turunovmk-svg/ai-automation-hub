@@ -1,0 +1,22 @@
+ M .gitignore
+ M app/build.gradle.kts
+ M app/src/main/java/com/minis/aiautomationhub/MainActivity.kt
+ M app/src/main/java/com/minis/aiautomationhub/ui/GraphEditorView.kt
+ M app/src/main/java/com/minis/aiautomationhub/ui/HubTheme.kt
+ M app/src/main/java/com/minis/aiautomationhub/ui/StepTreeEditor.kt
+ M backend/wrangler.toml
+?? HANDOFF-118-REPORT.md
+?? app/src/main/java/com/minis/aiautomationhub/ui/AccountScreen.kt
+?? app/src/main/java/com/minis/aiautomationhub/ui/AppNavigator.kt
+?? app/src/main/java/com/minis/aiautomationhub/ui/BottomNavigationBar.kt
+?? app/src/main/java/com/minis/aiautomationhub/ui/DesignSystem.kt
+?? app/src/main/java/com/minis/aiautomationhub/ui/HistoryScreen.kt
+?? app/src/main/java/com/minis/aiautomationhub/ui/HomeScreen.kt
+?? app/src/main/java/com/minis/aiautomationhub/ui/IntegrationsScreen.kt
+?? app/src/main/java/com/minis/aiautomationhub/ui/SettingsScreen.kt
+?? app/src/main/java/com/minis/aiautomationhub/ui/TemplatesScreen.kt
+?? reconstruction_report.json
+?? recovery-stage-2/
+?? recovery-stage-3/
+?? recovery-stage-4/
+?? recovery-stage-5/

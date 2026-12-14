@@ -1,0 +1,4 @@
+repo=/tmp/ai-automation-hug-reconstruction
+branch=circleci/cloud-build-config
+HEAD=9bfaf7b507371ec2b2161557292ab1df763e72c6
+status_lines=12

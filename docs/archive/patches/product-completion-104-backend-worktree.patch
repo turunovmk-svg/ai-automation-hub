@@ -1,0 +1,615 @@
+diff --git a/backend/src/env.d.ts b/backend/src/env.d.ts
+index 61e4119..af3a1db 100644
+--- a/backend/src/env.d.ts
++++ b/backend/src/env.d.ts
+@@ -5,6 +5,7 @@ import type {
+ 
+ interface __BaseEnv_Env {
+   DB: D1Database
++  API_TOKEN?: string // wrangler secret (не в [vars])
+   ENVIRONMENT: 'development'
+   LOG_LEVEL: 'info'
+   TEST_WORKFLOW: Workflow<
+diff --git a/backend/src/index.ts b/backend/src/index.ts
+index e2d7b75..eada071 100644
+--- a/backend/src/index.ts
++++ b/backend/src/index.ts
+@@ -39,9 +39,12 @@ import {
+ 
+ // In-memory idempotency store (local dev only; production uses D1/KV)
+ const idempotencyStore = new Map<string, { workflowId: string; status: string }>()
++const idempotencyStoreSet = (key: string, value: { workflowId: string; status: string }) =>
++  idempotencyStore.set(key, value)
+ 
+ // In-memory workflow executions (local dev only; production uses D1)
+ const workflowExecutions = new Map<string, any>()
++const workflowExecutionsSet = (key: string, value: any) => workflowExecutions.set(key, value)
+ 
+ // Зависимости запроса: реализации хранилищ workflow и запусков.
+ export interface Storages {
+@@ -587,10 +590,76 @@ export default {
+   },
+ } satisfies ExportedHandler<Env>
+ 
++// --- API-аутентификация (Stage №80) ---
++// Bearer-токен из секрета Worker API_TOKEN. Сравнение — по SHA-256 дайджестам,
++// constant-time (XOR-аккумулятор), чтобы не было timing-утечки и небезопасных
++// преобразований токена. Секрет никогда не логируется и не попадает в ответы.
++
++/** true, если запрошенный маршрут публичный (не требует auth). */
++function isPublicRoute(path: string, method: string): boolean {
++  return path === '/health' && method === 'GET'
++}
++
++/** Constant-time сравнение двух строк через SHA-256 дайджесты. */
++async function safeTokenEquals(a: string, b: string): Promise<boolean> {
++  try {
++    const enc = new TextEncoder()
++    const ha = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(a)))
++    const hb = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(b)))
++    let diff = 0
++    for (let i = 0; i < ha.length; i++) diff |= ha[i] ^ hb[i]
++    return diff === 0
++  } catch {
++    // Web Crypto / не-строковые значения — fail-safe: не совпадает.
++    return false
++  }
++}
++
++/**
++ * Политика доступа:
++ * - GET /health — публичный (не раскрывает внутренние детали окружения).
++ * - Все остальные маршруты требуют `Authorization: Bearer <API_TOKEN>`.
++ * - Если API_TOKEN задан — токен обязан совпасть (иначе 401).
++ * - Если API_TOKEN НЕ задан — fail-closed (401), КРОМЕ явно документированного
++ *   local-dev режима: ENVIRONMENT === 'development' (или не задан — дефолт тестов)
++ *   и секрет отсутствует. В production (ENVIRONMENT != 'development') без секрета
++ *   все защищённые маршруты закрыты — никакого молчаливого open-режима.
++ */
++async function checkApiAuth(request: Request, env: Env): Promise<Response | null> {
++  const url = new URL(request.url)
++  if (isPublicRoute(url.pathname, request.method)) return null
++
++  const configured = env.API_TOKEN
++  const devMode = (env.ENVIRONMENT ?? 'development') === 'development'
++  if (!configured) {
++    if (devMode) return null // документированный local-dev режим без секрета
++    return errorResponse('UNAUTHORIZED', 'Unauthorized', 401)
++  }
++
++  const header = request.headers.get('authorization') ?? ''
++  const match = header.match(/^Bearer\s+(.+)$/i)
++  if (!match) {
++    return errorResponse('UNAUTHORIZED', 'Unauthorized', 401)
++  }
++  const provided = match[1].trim()
++  if (provided === '') {
++    return errorResponse('UNAUTHORIZED', 'Unauthorized', 401)
++  }
++  if (!(await safeTokenEquals(provided, configured))) {
++    return errorResponse('UNAUTHORIZED', 'Unauthorized', 401)
++  }
++  return null
++}
++
+ async function handleRequest(request: Request, env: Env): Promise<Response> {
+     const url = new URL(request.url)
+     const path = url.pathname
+     const method = request.method
++
++    // Центральная проверка auth ДО маршрутизации: обход через альтернативные
++    // пути (/workflows/test/runs и т.п.) невозможен.
++    const authError = await checkApiAuth(request, env)
++    if (authError) return authError
+     // Выбор хранилищ на каждый запрос по env (без глобального кэширования выбора)
+     const storages = resolveStorages(env)
+ 
+@@ -642,7 +711,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
+ 
+         // Record idempotency
+         if (idempotencyKey) {
+-          idempotencyStore.set(idempotencyKey, {
++          idempotencyStoreSet(idempotencyKey, {
+             workflowId,
+             status: 'triggered',
+           })
+@@ -658,7 +727,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
+         }
+ 
+         // Store initial execution state
+-        workflowExecutions.set(workflowId, {
++        workflowExecutionsSet(workflowId, {
+           id: workflowId,
+           input: body.input,
+           status: 'triggered',
+diff --git a/backend/src/workflow/d1-storage.ts b/backend/src/workflow/d1-storage.ts
+index 7567d4e..9bbd653 100644
+--- a/backend/src/workflow/d1-storage.ts
++++ b/backend/src/workflow/d1-storage.ts
+@@ -157,6 +157,8 @@ export class D1RunStorage implements RunStorage {
+     workflowVersion: number;
+     workflowDefinitionSnapshot?: WorkflowDefinition;
+     input?: unknown;
++    attempt?: number;
++    maxAttempts?: number;
+   }): Promise<WorkflowRun> {
+     const id = `run_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
+     const now = new Date().toISOString();
+@@ -167,10 +169,10 @@ export class D1RunStorage implements RunStorage {
+     const inputJson = runData.input !== undefined ? JSON.stringify(runData.input) : null;
+ 
+     await this.db.prepare(
+-      `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at)
+-       VALUES (?, ?, ?, ?, ?, ?, ?)`
++      `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at, attempt, max_attempts)
++       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+     )
+-      .bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now)
++      .bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now, runData.attempt ?? 0, runData.maxAttempts ?? 5)
+       .run();
+ 
+     return {
+@@ -383,7 +385,8 @@ export class D1RunStorage implements RunStorage {
+            lease_token = ?,
+            lease_until = ?,
+            attempt = attempt + 1,
+-           started_at = ?,
++           started_at = COALESCE(started_at, ?),
++           last_recovery_at = NULL,
+            finished_at = NULL
+        WHERE id = ?
+          AND (
+@@ -394,24 +397,25 @@ export class D1RunStorage implements RunStorage {
+     ).bind(leaseToken, leaseUntil, now, runId, now).run();
+ 
+     if ((result.meta?.changes ?? 0) === 0) {
+-      // Если исчерпаны попытки, помечаем run как failed
+-      const existing = await this.getById(runId)
+-      if (existing && existing.attempt! >= (existing.maxAttempts ?? 5)) {
+-        await this.db.prepare(
+-          `UPDATE workflow_runs SET status = 'failed' WHERE id = ?`
+-        ).bind(runId).run()
+-      }
++      // Исчерпание попыток: переводим в failed ОДНИМ атомарным guarded UPDATE —
++      // только нетерминальный run (queued/running) с attempt >= max_attempts.
++      // Терминальные статусы (completed/failed/cancelled) не перезаписываются.
++      await this.db.prepare(
++        `UPDATE workflow_runs SET status = 'failed'
++         WHERE id = ? AND status IN ('queued', 'running') AND attempt >= max_attempts`
++      ).bind(runId).run();
+       return { ok: false };
+     }
+ 
+     return this.getById(runId).then(run => run ? { ok: true, run } : { ok: false });
+   }
+ 
+-  async completeRun(runId: string, leaseToken: string, status: WorkflowStatus, output?: unknown, error?: ErrorInfo): Promise<boolean> {
++  async completeRun(runId: string, leaseToken: string, now: string, status: WorkflowStatus, output?: unknown, error?: ErrorInfo): Promise<boolean> {
+     // Условное сохранение результата только если:
+     // - run существует,
+     // - статус 'running',
+-    // - lease_token совпадает с переданным.
++    // - lease_token совпадает с переданным,
++    // - аренда ещё действует: lease_until >= now (строгая семантика аренды).
+     const result = await this.db.prepare(
+       `UPDATE workflow_runs
+        SET status = ?,
+@@ -420,22 +424,98 @@ export class D1RunStorage implements RunStorage {
+            finished_at = ?
+        WHERE id = ?
+          AND status = 'running'
+-         AND lease_token = ?`
++         AND lease_token = ?
++         AND lease_until IS NOT NULL
++         AND lease_until >= ?`
+     ).bind(
+       status,
+       output !== undefined ? JSON.stringify(output) : null,
+       error !== undefined ? JSON.stringify(error) : null,
+       new Date().toISOString(),
+       runId,
+-      leaseToken
++      leaseToken,
++      now
+     ).run();
+ 
+     return (result.meta?.changes ?? 0) > 0;
+   }
+ 
++  async renewLease(runId: string, leaseToken: string, now: string, ttlMs: number): Promise<boolean> {
++    // Атомарное продление: один guarded UPDATE. Условия — status='running',
++    // lease_token совпадает, аренда ещё не истекла (lease_until >= now).
++    // Терминальные run и чужой токен не затрагиваются.
++    const leaseUntil = new Date(new Date(now).getTime() + ttlMs).toISOString();
++    const result = await this.db.prepare(
++      `UPDATE workflow_runs
++       SET lease_until = ?
++       WHERE id = ?
++         AND status = 'running'
++         AND lease_token = ?
++         AND lease_until IS NOT NULL
++         AND lease_until >= ?`
++    ).bind(leaseUntil, runId, leaseToken, now).run();
++
++    return (result.meta?.changes ?? 0) > 0;
++  }
++
++  async listExpiredLeaseRuns(now: string, limit: number): Promise<WorkflowRun[]> {
++    const result = await this.db.prepare(
++      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at, lease_token, lease_until, COALESCE(attempt, 0) as attempt, COALESCE(max_attempts, 5) as max_attempts
++       FROM workflow_runs
++       WHERE status = 'running' AND lease_until IS NOT NULL AND lease_until < ?
++       ORDER BY lease_until ASC
++       LIMIT ?`
++    ).bind(now, limit).all();
++
++    return (result.results as Array<Record<string, unknown>>).map((r) => ({
++      id: r.id as string,
++      workflowId: r.workflow_id as string,
++      workflowVersion: r.workflow_version as number,
++      workflowDefinitionSnapshot: r.workflow_definition_snapshot
++        ? JSON.parse(r.workflow_definition_snapshot as string)
++        : undefined,
++      status: r.status as WorkflowStatus,
++      input: r.input ? JSON.parse(r.input as string) : undefined,
++      output: r.output ? JSON.parse(r.output as string) : undefined,
++      error: r.error ? JSON.parse(r.error as string) : undefined,
++      createdAt: r.created_at as string,
++      startedAt: (r.started_at as string | null) ?? undefined,
++      finishedAt: (r.finished_at as string | null) ?? undefined,
++      leaseToken: (r.lease_token as string | null) ?? undefined,
++      leaseUntil: (r.lease_until as string | null) ?? undefined,
++      attempt: r.attempt as number,
++      maxAttempts: r.max_attempts as number,
++      steps: [],
++    }));
++  }
++
++  async failExpiredRunIfExhausted(runId: string, now: string): Promise<boolean> {
++    // Один guarded UPDATE: только running + истёкшая аренда + исчерпаны попытки.
++    const result = await this.db.prepare(
++      `UPDATE workflow_runs SET status = 'failed', finished_at = ?
++       WHERE id = ? AND status = 'running' AND lease_until IS NOT NULL
++         AND lease_until < ? AND attempt >= max_attempts`
++    ).bind(now, runId, now).run();
++
++    return (result.meta?.changes ?? 0) > 0;
++  }
++
++  async createOutboxRecordIfAbsent(dedupeKey: string, runId: string, payload: unknown): Promise<boolean> {
++    // INSERT ... ON CONFLICT(dedupe_key) DO NOTHING — идемпотентно по ключу.
++    const id = `box_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
++    const now = new Date().toISOString();
++    const result = await this.db.prepare(
++      `INSERT INTO outbox (id, run_id, payload, published, created_at, publish_attempts, dedupe_key)
++       VALUES (?, ?, ?, 0, ?, 0, ?)
++       ON CONFLICT(dedupe_key) DO NOTHING`
++    ).bind(id, runId, JSON.stringify(payload), now, dedupeKey).run();
++
++    return (result.meta?.changes ?? 0) > 0;
++  }
++
+   async getById(id: string): Promise<WorkflowRun | undefined> {
+     const result = await this.db.prepare(
+-      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at FROM workflow_runs WHERE id = ?`
++      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at, lease_token, lease_until, COALESCE(attempt, 0) as attempt, COALESCE(max_attempts, 5) as max_attempts FROM workflow_runs WHERE id = ?`
+     ).bind(id).first();
+ 
+     if (!result) return undefined;
+@@ -456,6 +536,8 @@ export class D1RunStorage implements RunStorage {
+       createdAt: result.created_at as string,
+       startedAt: result.started_at as string | undefined,
+       finishedAt: result.finished_at as string | undefined,
++      leaseToken: result.lease_token as string | undefined,
++      leaseUntil: result.lease_until as string | undefined,
+       attempt: result.attempt as number,
+       maxAttempts: result.max_attempts as number,
+       steps,
+@@ -464,7 +546,7 @@ export class D1RunStorage implements RunStorage {
+ 
+   async listByWorkflow(workflowId: string): Promise<WorkflowRun[]> {
+     const result = await this.db.prepare(
+-      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at FROM workflow_runs WHERE workflow_id = ? ORDER BY created_at DESC`
++      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at, lease_token, lease_until, COALESCE(attempt, 0) as attempt, COALESCE(max_attempts, 5) as max_attempts FROM workflow_runs WHERE workflow_id = ? ORDER BY created_at DESC`
+     ).bind(workflowId).all();
+ 
+     const runs: WorkflowRun[] = (result.results as Array<{
+@@ -479,6 +561,9 @@ export class D1RunStorage implements RunStorage {
+       created_at: string;
+       started_at: string | null;
+       finished_at: string | null;
++      lease_token: string | null;
++      lease_until: string | null;
++      last_recovery_at: string | null;
+       attempt: number;
+       max_attempts: number;
+     }>).map(r => ({
+@@ -495,6 +580,8 @@ export class D1RunStorage implements RunStorage {
+       createdAt: r.created_at,
+       startedAt: r.started_at as string | undefined,
+       finishedAt: r.finished_at as string | undefined,
++      leaseToken: r.lease_token ?? undefined,
++      leaseUntil: r.lease_until ?? undefined,
+       attempt: r.attempt,
+       maxAttempts: r.max_attempts,
+       steps: [],
+diff --git a/backend/src/workflow/engine.ts b/backend/src/workflow/engine.ts
+index b8650c4..cc86cc2 100644
+--- a/backend/src/workflow/engine.ts
++++ b/backend/src/workflow/engine.ts
+@@ -365,4 +365,4 @@ export async function executeWorkflow(
+ }
+ 
+ export { executeNode }
+-export { MAX_STEPS, MAX_RESULT_SIZE, MAX_STEP_TIME_MS }
+\ No newline at end of file
++export { MAX_STEPS, MAX_RESULT_SIZE, MAX_STEP_TIME_MS }
+diff --git a/backend/src/workflow/publisher.ts b/backend/src/workflow/publisher.ts
+index 52b9ce8..48a50b3 100644
+--- a/backend/src/workflow/publisher.ts
++++ b/backend/src/workflow/publisher.ts
+@@ -74,7 +74,12 @@ export class OutboxPublisher {
+         } else {
+           // markPublished вернул false — запись либо уже опубликована другим
+           // процессом, либо была удалена. Считаем как ошибку, чтобы не молчаливо
+-          // пропустить.
++          // пропустить, и фиксируем попытку в счётчике.
++          try {
++            await this.storage.incrementPublishAttempts(record.id)
++          } catch {
++            // best-effort: даже если инкремент не удался, не прерываем проход
++          }
+           errored += 1
+         }
+       } catch (err) {
+diff --git a/backend/src/workflow/storage.ts b/backend/src/workflow/storage.ts
+index b1473c9..4977f08 100644
+--- a/backend/src/workflow/storage.ts
++++ b/backend/src/workflow/storage.ts
+@@ -66,6 +66,8 @@ export interface RunStorage {
+     workflowVersion: number
+     workflowDefinitionSnapshot?: WorkflowDefinition
+     input?: unknown
++    attempt?: number
++    maxAttempts?: number
+   }): Promise<WorkflowRun>
+ 
+   /** Получить запуск по ID или undefined, если не найден */
+@@ -170,12 +172,51 @@ export interface RunStorage {
+    * Сохраняет только если:
+    * - run с таким id существует,
+    * - статус run равен 'running',
+-   * - lease_token совпадает с переданным.
++   * - lease_token совпадает с переданным,
++   * - аренда ещё действует: lease_until >= now (строгая семантика аренды).
+    *
+    * При успехе устанавливает статус, output/error, finished_at.
+    * Возвращает true при успешном сохранении, false в противном случае.
+    */
+-  completeRun(runId: string, leaseToken: string, status: WorkflowStatus, output?: unknown, error?: ErrorInfo): Promise<boolean>
++  completeRun(runId: string, leaseToken: string, now: string, status: WorkflowStatus, output?: unknown, error?: ErrorInfo): Promise<boolean>
++
++  /**
++   * Атомарно продлить аренду run (heartbeat).
++   *
++   * Продление разрешено ТОЛЬКО если:
++   * - run существует,
++   * - статус 'running' (терминальные — нет),
++   * - lease_token совпадает с переданным,
++   * - аренда ещё НЕ истекла: lease_until >= now.
++   *
++   * При успехе устанавливает lease_until = now + ttlMs.
++   * Возвращает true при успешном продлении, false если владение потеряно
++   * (неверный токен, истёкшая аренда, терминальный статус, run не найден).
++   * Устаревший исполнитель после re-claim не может продлить аренду.
++   */
++  renewLease(runId: string, leaseToken: string, now: string, ttlMs: number): Promise<boolean>
++
++  /**
++   * Найти run со статусом 'running' и истёкшей арендой (lease_until < now).
++   * Ограничено limit. Используется recovery-сканером.
++   */
++  listExpiredLeaseRuns(now: string, limit: number): Promise<WorkflowRun[]>
++
++  /**
++   * Атомарно перевести run с истёкшей арендой в 'failed', если попытки
++   * исчерпаны (attempt >= max_attempts). Защищено: только status='running',
++   * lease_until < now. Терминальные run не трогает.
++   * Возвращает true, если run был переведён в failed.
++   */
++  failExpiredRunIfExhausted(runId: string, now: string): Promise<boolean>
++
++  /**
++   * Идемпотентно создать запись outbox по dedupe_key.
++   * Возвращает true, если запись создана; false, если запись с таким
++   * dedupe_key уже существует (INSERT ... ON CONFLICT DO NOTHING).
++   * Позволяет recovery не плодить дубли сообщений.
++   */
++  createOutboxRecordIfAbsent(dedupeKey: string, runId: string, payload: unknown): Promise<boolean>
+ }
+ 
+ /** Запись идемпотентности: связь ключа с run и отпечатком запроса. */
+@@ -202,6 +243,8 @@ export class InMemoryRunStorage implements RunStorage {
+     workflowVersion: number
+     workflowDefinitionSnapshot?: WorkflowDefinition
+     input?: unknown
++    attempt?: number
++    maxAttempts?: number
+   }): Promise<WorkflowRun> {
+     const run = this.buildRun(runData)
+     this.runs.set(run.id, run)
+@@ -393,8 +436,12 @@ export class InMemoryRunStorage implements RunStorage {
+       run.attempt! < (run.maxAttempts ?? 5)
+ 
+     if (!canClaim) {
+-      // Если исчерпаны попытки, помечаем run как failed
+-      if (run.attempt! >= (run.maxAttempts ?? 5)) {
++      // Исчерпание попыток переводит в failed ТОЛЬКО нетерминальный run —
++      // completed/cancelled не перезаписываются.
++      if (
++        (run.status === 'queued' || run.status === 'running') &&
++        run.attempt! >= (run.maxAttempts ?? 5)
++      ) {
+         run.status = 'failed'
+         this.runs.set(runId, run)
+       }
+@@ -414,14 +461,21 @@ export class InMemoryRunStorage implements RunStorage {
+     return { ok: true, run: updated }
+   }
+ 
+-  async completeRun(runId: string, leaseToken: string, status: WorkflowStatus, output?: unknown, error?: ErrorInfo): Promise<boolean> {
++  async completeRun(runId: string, leaseToken: string, now: string, status: WorkflowStatus, output?: unknown, error?: ErrorInfo): Promise<boolean> {
+     const run = this.runs.get(runId)
+     if (!run) {
+       return false
+     }
+ 
+-    // Проверяем: статус должен быть 'running', а lease_token должен совпадать
+-    if (run.status !== 'running' || run.leaseToken !== leaseToken) {
++    // Строгая семантика аренды: завершить может только текущий владелец
++    // ДЕЙСТВУЮЩЕЙ аренды — статус 'running', совпадающий lease_token
++    // и lease_until >= now.
++    if (
++      run.status !== 'running' ||
++      run.leaseToken !== leaseToken ||
++      run.leaseUntil === undefined ||
++      run.leaseUntil < now
++    ) {
+       return false
+     }
+ 
+@@ -430,12 +484,68 @@ export class InMemoryRunStorage implements RunStorage {
+       status,
+       output,
+       error,
+-      finishedAt: new Date().toISOString(),
++      finishedAt: now,
+     }
+ 
+     this.runs.set(runId, updated)
+     return true
+   }
++
++  async renewLease(runId: string, leaseToken: string, now: string, ttlMs: number): Promise<boolean> {
++    // Синхронная проверка-изменение без await между ними — атомарно в одном isolate.
++    const run = this.runs.get(runId)
++    if (!run) return false
++    if (
++      run.status !== 'running' ||
++      run.leaseToken !== leaseToken ||
++      run.leaseUntil === undefined ||
++      run.leaseUntil < now
++    ) {
++      return false
++    }
++    const leaseUntil = new Date(new Date(now).getTime() + ttlMs).toISOString()
++    this.runs.set(runId, { ...run, leaseUntil })
++    return true
++  }
++
++  async listExpiredLeaseRuns(now: string, limit: number): Promise<WorkflowRun[]> {
++    return Array.from(this.runs.values())
++      .filter((r) => r.status === 'running' && r.leaseUntil !== undefined && r.leaseUntil < now)
++      .slice(0, limit)
++  }
++
++  async failExpiredRunIfExhausted(runId: string, now: string): Promise<boolean> {
++    const run = this.runs.get(runId)
++    if (!run) return false
++    if (
++      run.status === 'running' &&
++      run.leaseUntil !== undefined &&
++      run.leaseUntil < now &&
++      run.attempt! >= (run.maxAttempts ?? 5)
++    ) {
++      this.runs.set(runId, { ...run, status: 'failed', finishedAt: now })
++      return true
++    }
++    return false
++  }
++
++  async createOutboxRecordIfAbsent(dedupeKey: string, runId: string, payload: unknown): Promise<boolean> {
++    for (const rec of this.outbox.values()) {
++      if ((rec as { dedupeKey?: string }).dedupeKey === dedupeKey) return false
++    }
++    const id = `box_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`
++    const record: OutboxRecord & { dedupeKey?: string } = {
++      id,
++      runId,
++      payload,
++      published: false,
++      createdAt: new Date().toISOString(),
++      publishAttempts: 0,
++      dedupeKey,
++    }
++    this.outbox.set(id, record)
++    return true
++  }
+ }
+ 
+ /**
+@@ -499,3 +609,4 @@ export class InMemoryWorkflowStorage implements WorkflowStorage {
+     return updated
+   }
+ }
++
+diff --git a/backend/src/workflow/types.ts b/backend/src/workflow/types.ts
+index 60ce80b..a873135 100644
+--- a/backend/src/workflow/types.ts
++++ b/backend/src/workflow/types.ts
+@@ -71,6 +71,8 @@ export interface WorkflowRun {
+   leaseUntil?: string;
+   attempt?: number;
+   maxAttempts?: number;
++  /** Время последней постановки recovery-сообщения (миграция 007). NULL после claim. */
++  lastRecoveryAt?: string;
+ }
+ 
+ /** Запись outbox для публикации сообщения в Queue (подготовка к Этапу B) */
+@@ -82,6 +84,8 @@ export interface OutboxRecord {
+   createdAt: string
+   publishedAt?: string
+   publishAttempts: number
++  /** Идемпотентный ключ дедупликации (миграция 006). NULL для старых записей. */
++  dedupeKey?: string | null
+ }
+ 
+ export interface CreateWorkflowRequest {
+diff --git a/backend/tests/idempotency.test.js b/backend/tests/idempotency.test.js
+index 66d89d2..459e56c 100644
+--- a/backend/tests/idempotency.test.js
++++ b/backend/tests/idempotency.test.js
+@@ -430,7 +430,7 @@ class MockStatement {
+ 
+ 
+ 
+-    if (sql.startsWith('select id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at from workflow_runs where id')) {
++    if (sql.includes('from workflow_runs where id =')) {
+ 
+ 
+ 
+@@ -450,7 +450,7 @@ class MockStatement {
+ 
+ 
+ 
+-    if (sql.startsWith('select id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at from workflow_runs where workflow_id')) {
++    if (sql.includes('from workflow_runs where workflow_id =')) {
+ 
+ 
+ 
+diff --git a/backend/wrangler.toml b/backend/wrangler.toml
+index aba9bcc..7b48630 100644
+--- a/backend/wrangler.toml
++++ b/backend/wrangler.toml
+@@ -3,7 +3,10 @@ main = "src/index.ts"
+ compatibility_date = "2026-11-21"
+ 
+ [vars]
+-ENVIRONMENT = "development"
++# Production-режим по умолчанию: без API_TOKEN (wrangler secret) все защищённые
++# маршруты возвращают 401 (fail-closed). Для локальной разработки без секрета
++# временно поставьте "development" — см. README, раздел "Аутентификация API".
++ENVIRONMENT = "production"
+ LOG_LEVEL = "info"
+ 
+ [[workflows]]

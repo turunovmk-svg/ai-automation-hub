@@ -1,0 +1,11 @@
+ .../minis/aiautomationhub/backend/VaultCrypto.kt   |  2 +-
+ .../integration/IntegrationChecker.kt              |  2 +-
+ .../aiautomationhub/integration/TikTokPublisher.kt | 11 ++++++----
+ .../com/minis/aiautomationhub/script/HttpEngine.kt |  3 +--
+ .../aiautomationhub/script/ScriptRunnerWorker.kt   |  5 -----
+ .../java/com/minis/aiautomationhub/ui/AiScreen.kt  |  1 +
+ .../com/minis/aiautomationhub/ui/BrowserScreen.kt  | 25 ++++++++--------------
+ .../com/minis/aiautomationhub/ui/HomeScreen.kt     |  3 ++-
+ .../minis/aiautomationhub/ui/IntegrationsScreen.kt |  3 ++-
+ .../com/minis/aiautomationhub/ui/StepEditDialog.kt |  2 +-
+ 10 files changed, 25 insertions(+), 32 deletions(-)

@@ -1,0 +1,12 @@
+ .gitignore                                         |   6 +
+ app/build.gradle.kts                               |   6 +-
+ .../java/com/minis/aiautomationhub/MainActivity.kt |  33 +++++-
+ .../aiautomationhub/script/ScriptDefinition.kt     |   3 +
+ .../aiautomationhub/script/ScriptJsonParser.kt     |   5 +-
+ .../minis/aiautomationhub/ui/GraphEditorView.kt    |  25 +++--
+ .../com/minis/aiautomationhub/ui/HubDialogs.kt     |  22 ++--
+ .../java/com/minis/aiautomationhub/ui/HubTheme.kt  | 106 +++++++++++++++++-
+ .../minis/aiautomationhub/ui/ScriptListScreen.kt   | 121 +++++++++++++++++----
+ .../com/minis/aiautomationhub/ui/StepTreeEditor.kt |  42 +++++--
+ backend/wrangler.toml                              |   7 +-
+ 11 files changed, 316 insertions(+), 60 deletions(-)

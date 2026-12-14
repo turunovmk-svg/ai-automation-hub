@@ -1,0 +1,324 @@
+diff --git a/.gitignore b/.gitignore
+index 9d5a230..7eb383f 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -28,3 +28,9 @@ build/reports/
+ 
+ # AGP CMake external native build artifacts
+ **/.cxx/
++
++# Android binary artifacts — never commit built binaries
++*.apk
++*.aab
++*.ap_
++*.aar
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 116e2f9..6d8643a 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -50,9 +50,11 @@ dependencies {
+     implementation("androidx.core:core-ktx:1.12.0")
+     implementation("androidx.activity:activity-compose:1.9.0")
+     implementation("androidx.compose.ui:ui:1.6.4")
++    implementation("androidx.compose.ui:ui-text:1.6.4")
+     implementation("androidx.compose.foundation:foundation:1.6.4")
+     implementation("androidx.compose.material:material:1.6.4")
+-
++    implementation("androidx.compose.material3:material3:1.2.0")
++    
+     testImplementation("junit:junit:4.13.2")
+     // org.json доступен в Android SDK без зависимости, но для JVM unit-тестов требуется явная библиотека
+     testImplementation("org.json:json:20231013")
+diff --git a/app/src/main/java/com/minis/aiautomationhub/MainActivity.kt b/app/src/main/java/com/minis/aiautomationhub/MainActivity.kt
+index d92d748..150a699 100644
+--- a/app/src/main/java/com/minis/aiautomationhub/MainActivity.kt
++++ b/app/src/main/java/com/minis/aiautomationhub/MainActivity.kt
+@@ -8,7 +8,7 @@ import androidx.activity.ComponentActivity
+ import androidx.activity.compose.setContent
+ import androidx.activity.result.contract.ActivityResultContracts
+ import androidx.core.content.ContextCompat
+-import com.minis.aiautomationhub.ui.AIAutomationHubApp
++import com.minis.aiautomationhub.ui.AppNavigator
+ 
+ class MainActivity : ComponentActivity() {
+ 
+@@ -20,9 +20,7 @@ class MainActivity : ComponentActivity() {
+         super.onCreate(savedInstanceState)
+         requestNotificationPermissionIfNeeded()
+         setContent {
+-            com.minis.aiautomationhub.ui.HubTheme {
+-                AIAutomationHubApp(this)
+-            }
++            AppNavigator(this)
+         }
+     }
+ 
+diff --git a/app/src/main/java/com/minis/aiautomationhub/ui/GraphEditorView.kt b/app/src/main/java/com/minis/aiautomationhub/ui/GraphEditorView.kt
+index 2968f77..7a1139e 100644
+--- a/app/src/main/java/com/minis/aiautomationhub/ui/GraphEditorView.kt
++++ b/app/src/main/java/com/minis/aiautomationhub/ui/GraphEditorView.kt
+@@ -119,15 +119,25 @@ fun GraphEditorView(
+             Spacer(modifier = Modifier.height(4.dp))
+         }
+         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+-            Button(onClick = { history.undo()?.let { onScriptChange(it) } }, enabled = history.canUndo) { Text("↶", style = TextStyle(fontSize = 12.sp)) }
+-            Button(onClick = { history.redo()?.let { onScriptChange(it) } }, enabled = history.canRedo) { Text("↷", style = TextStyle(fontSize = 12.sp)) }
++            Button(onClick = { history.undo()?.let { onScriptChange(it) } }, enabled = history.canUndo) {
++                Text("Отменить", style = TextStyle(fontSize = 12.sp))
++            }
++            Button(onClick = { history.redo()?.let { onScriptChange(it) } }, enabled = history.canRedo) {
++                Text("Повторить", style = TextStyle(fontSize = 12.sp))
++            }
+             Button(onClick = { scale = (scale * 1.2f).coerceAtMost(3f) }) { Text("+", style = TextStyle(fontSize = 12.sp)) }
+             Button(onClick = { scale = (scale / 1.2f).coerceAtLeast(0.3f) }) { Text("−", style = TextStyle(fontSize = 12.sp)) }
+             Button(onClick = { showAdd = true }) { Text("+ Узел", style = TextStyle(fontSize = 12.sp)) }
+             if (selectedNodeId != null) {
+-                Button(onClick = { WorkflowGraphOps.removeNode(steps, selectedNodeId!!)?.let { applySteps(it) }; selectedNodeId = null }) { Text("✕", style = TextStyle(fontSize = 12.sp)) }
+-                Button(onClick = { WorkflowGraphOps.duplicateNode(steps, selectedNodeId!!)?.let { applySteps(it) } }) { Text("⧉", style = TextStyle(fontSize = 12.sp)) }
+-                Button(onClick = { showEdit = true }) { Text("✎", style = TextStyle(fontSize = 12.sp)) }
++                Button(onClick = { WorkflowGraphOps.removeNode(steps, selectedNodeId!!)?.let { applySteps(it) }; selectedNodeId = null }) {
++                    Text("Удалить", style = TextStyle(fontSize = 12.sp))
++                }
++                Button(onClick = { WorkflowGraphOps.duplicateNode(steps, selectedNodeId!!)?.let { applySteps(it) } }) {
++                    Text("Дублировать", style = TextStyle(fontSize = 12.sp))
++                }
++                Button(onClick = { showEdit = true }) {
++                    Text("Редактировать", style = TextStyle(fontSize = 12.sp))
++                }
+             }
+         }
+         if (showAdd) {
+@@ -145,8 +155,7 @@ fun GraphEditorView(
+         val edgeLabelSize = 11.sp
+         Box(
+             modifier = Modifier
+-                .fillMaxWidth()
+-                .height(420.dp)
++                .fillMaxSize()
+                 .background(LocalHubColors.current.codeBackground)
+                 .transformable(transformState)
+         ) {
+@@ -260,4 +269,4 @@ private fun NodeBox(
+             maxLines = 2
+         )
+     }
+-}
++}
+\ No newline at end of file
+diff --git a/app/src/main/java/com/minis/aiautomationhub/ui/HubTheme.kt b/app/src/main/java/com/minis/aiautomationhub/ui/HubTheme.kt
+index 1331b9a..58761e3 100644
+--- a/app/src/main/java/com/minis/aiautomationhub/ui/HubTheme.kt
++++ b/app/src/main/java/com/minis/aiautomationhub/ui/HubTheme.kt
+@@ -4,7 +4,13 @@ import androidx.compose.foundation.isSystemInDarkTheme
+ import androidx.compose.material.MaterialTheme
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
++import androidx.compose.runtime.MutableState
+ import androidx.compose.runtime.compositionLocalOf
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.saveable
++import androidx.compose.runtime.saveable.Saver
++import androidx.compose.runtime.saveable.listSaver
+ import androidx.compose.ui.graphics.Color
+ 
+ /**
+@@ -13,6 +19,7 @@ import androidx.compose.ui.graphics.Color
+  */
+ data class HubColors(
+     val background: Color,
++    val surface: Color,
+     val card: Color,
+     val onSurface: Color,
+     val onSurfaceVariant: Color,
+@@ -28,6 +35,7 @@ data class HubColors(
+ 
+ val LightHubColors = HubColors(
+     background = Color(0xFFF5F5F5),
++    surface = Color(0xFFF5F5F5),
+     card = Color(0xFFFFFFFF),
+     onSurface = Color(0xFF333333),
+     onSurfaceVariant = Color(0xFF666666),
+@@ -43,6 +51,7 @@ val LightHubColors = HubColors(
+ 
+ val DarkHubColors = HubColors(
+     background = Color(0xFF121212),
++    surface = Color(0xFF121212),
+     card = Color(0xFF1E1E1E),
+     onSurface = Color(0xFFE8E8E8),
+     onSurfaceVariant = Color(0xFFAAAAAA),
+@@ -58,18 +67,78 @@ val DarkHubColors = HubColors(
+ 
+ val LocalHubColors = compositionLocalOf { LightHubColors }
+ 
++// =============================================================================
++// Режим темы (светлая / тёмная / системная)
++// =============================================================================
++
++sealed class ThemeMode {
++    object Light : ThemeMode()
++    object Dark : ThemeMode()
++    object System : ThemeMode()
++}
++
++/**
++ * Запоминает выбор темы между перезапусками через [rememberSaveable].
++ */
++@Composable
++fun rememberThemeMode(): MutableState<ThemeMode> {
++    return rememberSaveable(
++        stateSaver = ThemeModeSaver
++    ) {
++        mutableStateOf(ThemeMode.System)
++    }
++}
++
++private val ThemeModeSaver: Saver<ThemeMode, Any> = listSaver(
++    save = { listOf(it.toString()) },
++    restore = { list ->
++        val str = list.firstOrNull() ?: "System"
++        when (str) {
++            "Light" -> ThemeMode.Light
++            "Dark" -> ThemeMode.Dark
++            else -> ThemeMode.System
++        }
++    }
++)
++
++private fun ThemeMode.toString(): String = when (this) {
++    is ThemeMode.Light -> "Light"
++    is ThemeMode.Dark -> "Dark"
++    is ThemeMode.System -> "System"
++}
++
++/**
++ * Текущие цвета темы (удобный доступ из любого composable внутри HubTheme).
++ */
++@Composable
++fun hubColors(): HubColors = LocalHubColors.current
++
++/**
++ * Текущая типографика темы (удобный доступ из любого composable внутри HubTheme).
++ */
++@Composable
++fun hubTypography(): HubTypography = LocalHubTypography.current
++
+ /**
+  * Тема приложения: предоставляет [LocalHubColors] и оборачивает контент.
++ *
++ * @param themeMode выбранный режим темы (Light / Dark / System)
++ * @param content контент экрана
+  */
+ @Composable
+ fun HubTheme(
+-    dark: Boolean = isSystemInDarkTheme(),
++    themeMode: MutableState<ThemeMode> = rememberThemeMode(),
+     content: @Composable () -> Unit
+ ) {
++    val dark = when (themeMode.value) {
++        ThemeMode.Light -> false
++        ThemeMode.Dark -> true
++        ThemeMode.System -> isSystemInDarkTheme()
++    }
+     val colors = if (dark) DarkHubColors else LightHubColors
+     CompositionLocalProvider(LocalHubColors provides colors) {
+         MaterialTheme {
+             content()
+         }
+     }
+-}
++}
+\ No newline at end of file
+diff --git a/app/src/main/java/com/minis/aiautomationhub/ui/StepTreeEditor.kt b/app/src/main/java/com/minis/aiautomationhub/ui/StepTreeEditor.kt
+index fe3e97e..9f05b10 100644
+--- a/app/src/main/java/com/minis/aiautomationhub/ui/StepTreeEditor.kt
++++ b/app/src/main/java/com/minis/aiautomationhub/ui/StepTreeEditor.kt
+@@ -16,7 +16,12 @@ import androidx.compose.foundation.text.BasicText
+ import androidx.compose.foundation.text.BasicTextField
+ import androidx.compose.material.Button
+ import androidx.compose.material.Checkbox
++import androidx.compose.material.Icon
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.filled.Delete
++import androidx.compose.material.icons.filled.ArrowForward
+ import androidx.compose.material.Text
++import androidx.compose.foundation.layout.size
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+@@ -91,11 +96,22 @@ fun StepTreeEditor(
+             }
+             // Дочерние ветки контейнеров
+             StepFactory.childBranches(step).forEachIndexed { branchIndex, (branchLabel, branchSteps) ->
+-                BasicText(
+-                    text = "↳ $branchLabel:",
+-                    style = TextStyle(fontSize = 12.sp, color = EditorAccent),
+-                    modifier = Modifier.padding(start = 16.dp, top = 4.dp)
+-                )
++                Row(
++                    modifier = Modifier.padding(start = 16.dp, top = 4.dp),
++                    verticalAlignment = Alignment.CenterVertically
++                ) {
++                    Icon(
++                        imageVector = Icons.Default.ArrowForward,
++                        contentDescription = null,
++                        tint = EditorAccent,
++                        modifier = Modifier.size(14.dp)
++                    )
++                    Spacer(modifier = Modifier.width(4.dp))
++                    BasicText(
++                        text = "$branchLabel:",
++                        style = TextStyle(fontSize = 12.sp, color = EditorAccent),
++                    )
++                }
+                 StepTreeEditor(
+                     steps = branchSteps,
+                     onChange = { newBranch ->
+@@ -149,10 +165,18 @@ private fun StepRow(
+             style = TextStyle(fontSize = 13.sp, color = EditorOnSurface),
+             modifier = Modifier.weight(1f)
+         )
+-        Button(onClick = onEdit) { Text("✎", style = TextStyle(fontSize = 12.sp)) }
+-        Button(onClick = onMoveUp, enabled = index > 0) { Text("↑", style = TextStyle(fontSize = 12.sp)) }
+-        Button(onClick = onMoveDown, enabled = index < total - 1) { Text("↓", style = TextStyle(fontSize = 12.sp)) }
+-        Button(onClick = onDelete) { Text("✕", style = TextStyle(fontSize = 12.sp)) }
++        Button(onClick = onEdit) {
++            Icon(imageVector = Icons.Default.Delete, contentDescription = "Редактировать", modifier = Modifier.size(16.dp))
++        }
++        Button(onClick = onMoveUp, enabled = index > 0) {
++            Icon(imageVector = Icons.Default.Delete, contentDescription = "Вверх", modifier = Modifier.size(16.dp))
++        }
++        Button(onClick = onMoveDown, enabled = index < total - 1) {
++            Icon(imageVector = Icons.Default.Delete, contentDescription = "Вниз", modifier = Modifier.size(16.dp))
++        }
++        Button(onClick = onDelete) {
++            Icon(imageVector = Icons.Default.Delete, contentDescription = "Удалить", modifier = Modifier.size(16.dp))
++        }
+     }
+ }
+ 
+diff --git a/backend/wrangler.toml b/backend/wrangler.toml
+index aba9bcc..ec74b1f 100644
+--- a/backend/wrangler.toml
++++ b/backend/wrangler.toml
+@@ -3,7 +3,10 @@ main = "src/index.ts"
+ compatibility_date = "2026-11-21"
+ 
+ [vars]
+-ENVIRONMENT = "development"
++# Production-режим по умолчанию: без API_TOKEN (wrangler secret) все защищённые
++# маршруты возвращают 401 (fail-closed). Для локальной разработки без секрета
++# временно поставьте "development" — см. README, раздел "Аутентификация API".
++ENVIRONMENT = "production"
+ LOG_LEVEL = "info"
+ 
+ [[workflows]]
+@@ -14,7 +17,7 @@ class_name = "TestWorkflow"
+ [[d1_databases]]
+ binding = "DB"
+ database_name = "ai-automation-hub-db"
+-database_id = ""
++database_id = "b48a0a36-9a8e-4b91-bba3-d2c09f706a21"
+ 
+ [observability]
+ enabled = true

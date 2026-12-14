@@ -1,0 +1,4 @@
+repo=/tmp/ai-automation-hub-mvp-base
+branch=main
+HEAD=8672e0f7fcc07821d4c77077523cb0dc6b59061c
+status_lines=11

@@ -1,0 +1,13 @@
+9bfaf7b507371ec2b2161557292ab1df763e72c6 refs/heads/circleci/cloud-build-config
+61a22c89e9484ef6bbeb4be571796c7e4c8cd833 refs/heads/master
+77d5d4d19dffe6554cadc3e4284427f95cf5f4d7 refs/heads/work/recover-local-progress
+9bfaf7b507371ec2b2161557292ab1df763e72c6 refs/remotes/github/circleci/cloud-build-config
+a3f49df8e3170b41d2e714030bc9b90ddf04b520 refs/remotes/gitlab/ci/android-quality-gate
+a1d5c6e8f79237a60d14003e29ab810f95b0b47d refs/remotes/gitlab/ci/gitlab-free-apk-build
+8262a7c94d06e585bc702f76f1c7ba04654959a0 refs/remotes/gitlab/circleci/cloud-build-config
+69cdb2b8e479bcb85a059ccc75498bc840322520 refs/remotes/gitlab/design/operativnyj-list
+ce6085c5537e501d79a0689cd649abe4066f7f93 refs/remotes/gitlab/feature/product-completion-100
+53ff259c1ee9876b93af4a7e7b72b5a40fa3b28e refs/remotes/gitlab/fix/overhaul-116-compose-compile
+8672e0f7fcc07821d4c77077523cb0dc6b59061c refs/remotes/gitlab/main
+2541985da034eddfa173c25f66412a732aa5a6e9 refs/remotes/gitlab/work/recover-local-progress
+9bfaf7b507371ec2b2161557292ab1df763e72c6 HEAD
