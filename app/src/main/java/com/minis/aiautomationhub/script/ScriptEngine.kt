@@ -251,6 +251,9 @@ class ScriptEngine(
             if (isCancelled()) {
                 throw kotlinx.coroutines.CancellationException("Выполнение отменено")
             }
+            // Живой лог выполнения: каждый запущенный шаг фиксируется с id и типом,
+            // чтобы UI мог отрисовать прогресс и состояния шагов в реальном времени.
+            context.log("▶ ${step.id.take(8)} ${step::class.simpleName}")
             executeStep(step)
             if (isBranch) {
                 // Вложенные шаги (Condition ветка, тело Foreach/Loop с trackCompletion=true):

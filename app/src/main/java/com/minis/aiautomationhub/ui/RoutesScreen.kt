@@ -36,7 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +55,8 @@ import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptTransfer
 import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ValidationIssue
+import com.minis.aiautomationhub.script.ExecutionResult
+import com.minis.aiautomationhub.script.ScriptStatus
 import kotlinx.coroutines.launch
 
 private enum class EditorMode { Graph, List }
@@ -124,6 +126,8 @@ fun RoutesScreen(
     val runner = remember { com.minis.aiautomationhub.script.ScriptRunner(context) }
     val runScope = rememberCoroutineScope()
     var runningScriptId by remember { mutableStateOf<String?>(null) }
+    /** Результат последнего запуска активного сценария: отображается как live-прогресс выполнения. */
+    var lastExecution by remember { mutableStateOf<ExecutionResult?>(null) }
 
     /** TASK B: тап по порту выбирает источник связи */
     fun selectPort(stepId: String, portId: String) {
@@ -268,7 +272,7 @@ fun RoutesScreen(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
+                
             ) {
                 Column {
                     commonMarginalia("ЛИСТ 014 · МАРШРУТЫ · HUB/07")
@@ -457,7 +461,7 @@ fun RoutesScreen(
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    
                                 ) {
                                     Text(
                                         text = "$fromId → $toId",
@@ -618,6 +622,7 @@ fun RoutesScreen(
                             runScope.launch {
                                 try {
                                     val result = runner.run(script)
+                                    lastExecution = result
                                     validationMessage = "Выполнение завершено: " + result.status.name
                                 } catch (_: kotlinx.coroutines.CancellationException) {
                                     validationMessage = "Выполнение отменено"
@@ -649,6 +654,85 @@ fun RoutesScreen(
                         style = typography.monoMedium,
                         color = if (isThisRunning) colors.error else colors.plotInverse
                     )
+                }
+
+                // Live-прогресс выполнения последнего запуска (шаг 7: визуал выполнения).
+                lastExecution?.let { result ->
+                    val completedStepIds = result.log
+                        .filter { it.startsWith("▶ ") }
+                        .map { it.substringAfter("▶ ").substringBefore(" ") }
+                        .distinct()
+                    val totalSteps = editing?.steps?.size ?: 0
+                    val progress = if (totalSteps > 0) completedStepIds.size.toFloat() / totalSteps else 0f
+                    val statusColor = when (result.status) {
+                        ScriptStatus.COMPLETED -> colors.plot
+                        ScriptStatus.FAILED -> colors.error
+                        ScriptStatus.CANCELLED -> colors.onSurfaceVariant
+                        ScriptStatus.WAITING_CONFIRMATION -> colors.warning
+                        else -> colors.onSurfaceVariant
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                            .background(colors.surfaceElevated, RoundedCornerShape(2.dp))
+                            .padding(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            
+                        ) {
+                            Text(
+                                text = "ВЫПОЛНЕНИЕ",
+                                style = typography.monoSmall,
+                                color = colors.onSurfaceVariant
+                            )
+                            Text(
+                                text = result.status.name,
+                                style = typography.monoSmall,
+                                color = statusColor,
+                                fontWeight = FontWeight.W600
+                            )
+                        }
+                        Text(
+                            text = "Длительность: ${result.durationMs / 1000}.${result.durationMs % 1000} с  ·  Шаги: ${completedStepIds.size} / $totalSteps",
+                            style = typography.monoSmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+                        )
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(colors.outlineVariant)
+                        ) {
+                            androidx.compose.foundation.layout.Box(
+                                modifier = Modifier
+                                    .width((progress * 100).coerceIn(0f, 100f).dp)
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(statusColor)
+                            )
+                        }
+                        if (result.log.isNotEmpty()) {
+                            Text(
+                                text = "Лог:",
+                                style = typography.monoSmall,
+                                color = colors.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                            )
+                            result.log.takeLast(5).forEach { line ->
+                                Text(
+                                    text = line.take(120),
+                                    style = typography.monoSmall,
+                                    color = colors.onSurface,
+                                    modifier = Modifier.padding(vertical = 1.dp)
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // Сохранение
@@ -801,7 +885,7 @@ private fun StepListRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+        
     ) {
         Box(
             modifier = Modifier
