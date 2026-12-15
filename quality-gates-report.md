@@ -1,13 +1,13 @@
 # Quality Gates Report
-Generated: 2026-12-15T08:17:14Z
-Branch: quality/quality-gates-2026-12-15
-HEAD: e54491b
+Generated: 2026-12-15T10:10:21Z
+Branch: fix/strict-sensitive-header-validation
+HEAD: ac010b7
 
 ## 1. Compilation
 - Kotlin compilation: PASS
 ## 2. Unit Tests (JUnit)
 - JUnit tests: PASS
-- Total test cases: 243
+- Total test cases: 269
 - Failed test cases: 0
 ## 3. Backend Tests (Node.js)
 - Backend Worker tests: SKIPPED (Node.js strip-types limitation, environment issue)

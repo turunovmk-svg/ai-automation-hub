@@ -65,4 +65,74 @@ class StepEditDialogSecurityTest {
         assertFalse(isSensitiveHeader("page"))
     }
 
+    // --- Strict sensitive header validation (AH-STRICT-HEADER-VALIDATION-01) ---
+
+    @Test
+    fun `authorization accepts exact Bearer secret placeholder`() {
+        assertTrue(isSafeSensitiveHeaderValue("Authorization", "Bearer {{secret:API_TOKEN}}"))
+    }
+
+    @Test
+    fun `authorization rejects Bearer secret placeholder with trailing text`() {
+        assertFalse(isSafeSensitiveHeaderValue("Authorization", "Bearer {{secret:API_TOKEN}} extra"))
+    }
+
+    @Test
+    fun `authorization rejects prefix before Bearer secret placeholder`() {
+        assertFalse(isSafeSensitiveHeaderValue("Authorization", "prefix Bearer {{secret:API_TOKEN}}"))
+    }
+
+    @Test
+    fun `authorization rejects literal pasted before secret placeholder`() {
+        assertFalse(isSafeSensitiveHeaderValue("Authorization", "Bearer pasted{{secret:API_TOKEN}}"))
+    }
+
+    @Test
+    fun `authorization rejects variable placeholder without Bearer`() {
+        assertFalse(isSafeSensitiveHeaderValue("Authorization", "{{tokenVar}}"))
+    }
+
+    @Test
+    fun `authorization rejects empty secret name`() {
+        assertFalse(isSafeSensitiveHeaderValue("Authorization", "Bearer {{secret:}}"))
+    }
+
+    @Test
+    fun `authorization rejects two placeholders in one value`() {
+        assertFalse(isSafeSensitiveHeaderValue("Authorization", "Bearer {{secret:API_TOKEN}} {{other}}"))
+    }
+
+    @Test
+    fun `other sensitive header accepts exact full-string placeholder`() {
+        assertTrue(isSafeSensitiveHeaderValue("X-API-Key", "{{secret:API_KEY}}"))
+    }
+
+    @Test
+    fun `other sensitive header rejects prefix before placeholder`() {
+        assertFalse(isSafeSensitiveHeaderValue("X-API-Key", "prefix {{secret:API_TOKEN}}"))
+    }
+
+    @Test
+    fun `other sensitive header rejects suffix after placeholder`() {
+        assertFalse(isSafeSensitiveHeaderValue("X-API-Key", "{{secret:API_TOKEN}} suffix"))
+    }
+
+    @Test
+    fun `other sensitive header rejects two placeholders in one value`() {
+        assertFalse(isSafeSensitiveHeaderValue("X-API-Key", "{{secret:KEY1}}{{secret:KEY2}}"))
+    }
+
+    @Test
+    fun `other sensitive header rejects unclosed or extra braces`() {
+        assertFalse(isSafeSensitiveHeaderValue("X-API-Key", "{{secret:API_TOKEN"))
+        assertFalse(isSafeSensitiveHeaderValue("X-API-Key", "{{secret:API_TOKEN}}}"))
+    }
+
+    @Test
+    fun `proxy-authorization follows same strict rules as authorization`() {
+        assertTrue(isSafeSensitiveHeaderValue("Proxy-Authorization", "Bearer {{secret:PROXY_TOKEN}}"))
+        assertFalse(isSafeSensitiveHeaderValue("Proxy-Authorization", "Bearer {{secret:PROXY_TOKEN}} extra"))
+        assertFalse(isSafeSensitiveHeaderValue("Proxy-Authorization", "Bearer pasted{{secret:PROXY_TOKEN}}"))
+    }
+
 }

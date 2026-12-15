@@ -706,10 +706,16 @@ private val BEARER_PLACEHOLDER = Regex("""(?i)Bearer\s+\{\{secret:[A-Za-z0-9_.-]
 
 internal fun isSafeSensitiveHeaderValue(name: String, value: String): Boolean {
     val trimmed = value.trim()
-    return HEADER_PLACEHOLDER.matches(trimmed) ||
-        (name.trim().equals("authorization", ignoreCase = true) ||
-            name.trim().equals("proxy-authorization", ignoreCase = true)) &&
+    val isAuth = name.trim().equals("authorization", ignoreCase = true) ||
+        name.trim().equals("proxy-authorization", ignoreCase = true)
+    // Authorization/proxy-authorization require an exact full-string match:
+    // "Bearer {{secret:NAME}}". Other sensitive headers accept exactly one
+    // "{{...}}" placeholder occupying the entire value.
+    return if (isAuth) {
         BEARER_PLACEHOLDER.matches(trimmed)
+    } else {
+        HEADER_PLACEHOLDER.matches(trimmed)
+    }
 }
 
 internal fun isSensitiveHeader(name: String): Boolean {

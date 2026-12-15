@@ -535,14 +535,19 @@ internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
                     name.contains("token") || name.contains("secret") || name.contains("password")
                 val isAuth = name in setOf("authorization", "proxy-authorization")
                 val trimmed = text.trim()
-                // Authorization/proxy-authorization require exact "Bearer {{secret:NAME}}" placeholder.
-                // Any other sensitive header accepts any full-string {{...}} placeholder as a variable reference.
+                // Authorization/proxy-authorization require an exact full-string match:
+                // "Bearer {{secret:NAME}}" where NAME matches [A-Za-z0-9_.-]+.
+                // startsWith/endsWith is NOT sufficient: it would accept trailing text or
+                // extra braces. Other sensitive headers require an exact full-string match:
+                // one "{{...}}" placeholder occupying the entire value.
                 val isSafe = if (isAuth) {
-                    trimmed.startsWith("Bearer ", ignoreCase = true) &&
-                        trimmed.substring("Bearer ".length).startsWith("{{secret:") &&
-                        trimmed.endsWith("}}")
+                    bearerPlaceholder.matches(trimmed)
                 } else {
-                    trimmed.startsWith("{{") && trimmed.endsWith("}}")
+                    // Full-string match: the entire value must be exactly one "{{...}}" placeholder.
+                    // Starts with "{{", ends with "}}", and contains no nested braces in between.
+                    trimmed.startsWith("{{") && trimmed.endsWith("}}") &&
+                        trimmed.length > 4 &&
+                        trimmed.substring(2, trimmed.length - 2).all { it != '{' && it != '}' }
                 }
                 sensitive && !text.isBlank() && !isSafe
             } == true

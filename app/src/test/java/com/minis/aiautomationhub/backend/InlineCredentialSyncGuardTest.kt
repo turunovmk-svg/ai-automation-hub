@@ -126,4 +126,159 @@ class InlineCredentialSyncGuardTest {
         assertFalse(containsInlineSensitiveHeader(templated))
     }
 
+    // --- Strict sensitive header validation (AH-STRICT-HEADER-VALIDATION-01) ---
+
+    @Test
+    fun `authorization accepts exact Bearer secret placeholder`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("Authorization" to "Bearer {{secret:API_TOKEN}}")
+            ))
+        )
+        assertFalse(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `authorization rejects Bearer secret placeholder with trailing text`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("Authorization" to "Bearer {{secret:API_TOKEN}} extra")
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `authorization rejects prefix before Bearer secret placeholder`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("Authorization" to "prefix Bearer {{secret:API_TOKEN}}")
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `authorization rejects literal pasted before secret placeholder`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("Authorization" to "Bearer pasted{{secret:API_TOKEN}}")
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `authorization rejects variable placeholder without Bearer`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("Authorization" to "{{tokenVar}}")
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `authorization rejects empty secret name`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("Authorization" to "Bearer {{secret:}}")
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `authorization rejects two placeholders in one value`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("Authorization" to "Bearer {{secret:API_TOKEN}} {{other}}")
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `other sensitive header accepts exact full-string placeholder`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("X-API-Key" to "{{secret:API_KEY}}")
+            ))
+        )
+        assertFalse(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `other sensitive header rejects prefix before placeholder`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("X-API-Key" to "prefix {{secret:API_TOKEN}}")
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `other sensitive header rejects suffix after placeholder`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("X-API-Key" to "{{secret:API_TOKEN}} suffix")
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `other sensitive header rejects two placeholders in one value`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("X-API-Key" to "{{secret:KEY1}}{{secret:KEY2}}")
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `other sensitive header rejects unclosed or extra braces`() {
+        val unclosed = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("X-API-Key" to "{{secret:API_TOKEN")
+            ))
+        )
+        val extraBrace = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("X-API-Key" to "{{secret:API_TOKEN}}}")
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(unclosed))
+        assertTrue(containsInlineSensitiveHeader(extraBrace))
+    }
+
+    @Test
+    fun `empty variables are not rejected solely by isEmpty`() {
+        // An empty variable value resolved at runtime is a runtime concern,
+        // not a template validation failure. The template {{secret:EMPTY_VAR}}
+        // has a valid non-empty secret name and correct syntax.
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("X-Custom-Token" to "{{secret:EMPTY_VAR}}")
+            ))
+        )
+        assertFalse(containsInlineSensitiveHeader(script))
+    }
+
 }
