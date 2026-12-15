@@ -76,6 +76,19 @@ class InlineCredentialSyncGuardTest {
     }
 
     @Test
+    fun `allows any placeholder reference (not just secret) in sensitive headers`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "headers" to mapOf(
+                    "X-Session-Token" to "{{sessionToken}}",
+                    "X-API-Key" to "{{apiKeyVar}}"
+                )
+            ))
+        )
+        assertFalse(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
     fun `rejects literals even when a placeholder is embedded in the header`() {
         val script = mapOf(
             "steps" to listOf(mapOf(

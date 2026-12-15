@@ -41,7 +41,12 @@ private class ExecutionCheckpointDeserializer : JsonDeserializer<ExecutionCheckp
         val scriptId: String = obj.get("scriptId").asString
         val stepIndex: Int = obj.get("stepIndex").asInt
         val variablesType = object : TypeToken<Map<String, ScriptValue>>() {}.type
-        val variables: Map<String, ScriptValue> = context.deserialize(obj.get("variables"), variablesType)
+        val variablesElement = obj.get("variables")
+        val variables: Map<String, ScriptValue> = if (variablesElement == null || variablesElement.isJsonNull) {
+            emptyMap()
+        } else {
+            context.deserialize(variablesElement, variablesType) ?: emptyMap()
+        }
         val completedStepIds: Set<String> = if (obj.has("completedStepIds") && !obj.get("completedStepIds").isJsonNull) {
             val idsType = object : TypeToken<Set<String>>() {}.type
             context.deserialize(obj.get("completedStepIds"), idsType)

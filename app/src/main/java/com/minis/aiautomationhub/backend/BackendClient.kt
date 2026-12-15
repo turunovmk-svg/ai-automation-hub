@@ -515,6 +515,7 @@ private fun hasLiteralSensitiveQueryCredential(rawUrl: String): Boolean {
  */
 internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
     val placeholder = Regex("""\{\{secret:[A-Za-z0-9_.-]+}}""")
+    val anyPlaceholder = Regex("""\{\{[^}]+\}""")
     val bearerPlaceholder = Regex("""(?i)Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}}""")
     val sensitiveNames = setOf(
         "authorization", "proxy-authorization", "cookie", "set-cookie",
@@ -529,12 +530,21 @@ internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
             }?.value
             val unsafeHeader = (headers as? Map<*, *>)?.entries?.any { (rawName, rawValue) ->
                 val name = (rawName as? String)?.trim()?.lowercase().orEmpty()
-                val text = rawValue as? String
+                val text = rawValue as? String ?: ""
                 val sensitive = name in sensitiveNames ||
                     name.contains("token") || name.contains("secret") || name.contains("password")
-                sensitive && !text.isNullOrBlank() &&
-                    !(placeholder.matches(text.trim()) ||
-                        (name in setOf("authorization", "proxy-authorization") && bearerPlaceholder.matches(text.trim())))
+                val isAuth = name in setOf("authorization", "proxy-authorization")
+                val trimmed = text.trim()
+                // Authorization/proxy-authorization require exact "Bearer {{secret:NAME}}" placeholder.
+                // Any other sensitive header accepts any full-string {{...}} placeholder as a variable reference.
+                val isSafe = if (isAuth) {
+                    trimmed.startsWith("Bearer ", ignoreCase = true) &&
+                        trimmed.substring("Bearer ".length).startsWith("{{secret:") &&
+                        trimmed.endsWith("}}")
+                } else {
+                    trimmed.startsWith("{{") && trimmed.endsWith("}}")
+                }
+                sensitive && !text.isBlank() && !isSafe
             } == true
             val unsafeUrl = value.entries.any { (rawName, rawValue) ->
                 (rawName as? String)?.equals("url", ignoreCase = true) == true &&

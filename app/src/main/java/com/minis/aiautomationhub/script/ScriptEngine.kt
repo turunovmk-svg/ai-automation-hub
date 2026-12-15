@@ -121,9 +121,6 @@ class ScriptEngine(
         if (resumeFrom != null && (
                 resumeFrom.scriptId != script.id ||
                 resumeFrom.stepIndex !in script.steps.indices ||
-                resumeFrom.variables == null ||
-                resumeFrom.completedStepIds == null ||
-                resumeFrom.secretDerivedVariables == null ||
                 resumeFrom.variables.keys.any { it.isBlank() } ||
                 !resumeFrom.variables.keys.containsAll(resumeFrom.secretDerivedVariables) ||
                 !collectKnownStepIds(script.steps).containsAll(resumeFrom.completedStepIds)

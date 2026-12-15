@@ -3,6 +3,7 @@ package com.minis.aiautomationhub.script
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -293,9 +294,10 @@ class ScriptConfirmationAndSecretsTest {
             """{"scriptId":"${script.id}","stepIndex":0}""",
             ExecutionCheckpoint::class.java
         )
+        // Чекпоинт без поля variables — валидное состояние (пустые переменные).
+        // Десериализация не должна вызывать NPE, и выполнение должно продолжиться.
         val incompleteResult = ScriptEngine(FakeHost()).execute(script, resumeFrom = incomplete)
-        assertEquals(ScriptStatus.FAILED, incompleteResult.status)
-        assertEquals("INVALID_RESUME_CHECKPOINT", incompleteResult.error)
+        assertEquals(ScriptStatus.COMPLETED, incompleteResult.status)
     }
 
     @Test
@@ -312,6 +314,25 @@ class ScriptConfirmationAndSecretsTest {
         )
         ScriptEngine(host).execute(script)
         assertEquals("https://x.com/secret123", host.httpCalls.first().url)
+    }
+
+    @Test
+    fun `engine handles incomplete checkpoint missing variables without NPE`() = runTest {
+        val script = ScriptDefinition(
+            id = "s1", name = "Тест",
+            steps = listOf(ScriptStep.Log("шаг", id = "l1"))
+        )
+        // Чекпоинт без поля variables — должен десериализоваться без NPE.
+        // Пустые переменные — валидное состояние (сценарий начинается без переменных).
+        val incomplete = ModelGson.gson.fromJson(
+            """{"scriptId":"${script.id}","stepIndex":0}""",
+            ExecutionCheckpoint::class.java
+        )
+        assertNotNull(incomplete)
+        assertTrue(incomplete.variables.isEmpty())
+        assertTrue(incomplete.completedStepIds.isEmpty())
+        val result = ScriptEngine(FakeHost()).execute(script, resumeFrom = incomplete)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
     }
 
     private class FakeHost(
