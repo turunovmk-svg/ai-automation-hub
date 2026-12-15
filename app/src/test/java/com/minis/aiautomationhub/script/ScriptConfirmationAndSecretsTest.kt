@@ -335,6 +335,59 @@ class ScriptConfirmationAndSecretsTest {
         assertEquals(ScriptStatus.COMPLETED, result.status)
     }
 
+    @Test
+    fun `mutating browser action in background pauses for confirmation`() = runTest {
+        // Мутирующее действие без confirmationHandler не выполняется скрытно — сценарий приостанавливается.
+        // Координатор браузера зарегистрирован (есть origin), но обработчика подтверждения нет.
+        val owner = Any()
+        BrowserAutomationCoordinator.register(
+            ownerToken = owner,
+            currentOrigin = { "https://example.com" }
+        ) { _ -> BrowserActionResult(true, "ok") }
+        try {
+            val script = ScriptDefinition(
+                id = "s1", name = "Браузерный мутатор",
+                steps = listOf(
+                    ScriptStep.Log("до", id = "l1"),
+                    ScriptStep.BrowserAction(
+                        operation = BrowserOperation.FILL,
+                        selector = "input[name=login]",
+                        value = "user",
+                        id = "b1"
+                    ),
+                    ScriptStep.Log("после", id = "l2")
+                )
+            )
+            val result = ScriptEngine(FakeHost()).execute(script)
+            assertEquals(ScriptStatus.WAITING_CONFIRMATION, result.status)
+            assertTrue(result.confirmationStepId == "b1")
+            // Шаг после действия не выполнен — приостановка, а не провал
+            assertFalse(result.log.contains("после"))
+        } finally {
+            BrowserAutomationCoordinator.unregister(owner)
+        }
+    }
+
+    @Test
+    fun `read-text browser action in background does not require confirmation`() = runTest {
+        // Не-мутирующее чтение страницы выполняется без явного подтверждения пользователя.
+        val script = ScriptDefinition(
+            id = "s2", name = "Чтение страницы",
+            steps = listOf(
+                ScriptStep.BrowserAction(
+                    operation = BrowserOperation.READ_TEXT,
+                    selector = "body",
+                    storeAs = "pageText",
+                    id = "b2"
+                ),
+                ScriptStep.Log("прочитано", id = "l3")
+            )
+        )
+        val result = ScriptEngine(FakeHost()).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertTrue(result.log.contains("прочитано"))
+    }
+
     private class FakeHost(
         val corrupted: Set<String> = emptySet()
     ) : ScriptHost {
@@ -348,5 +401,7 @@ class ScriptConfirmationAndSecretsTest {
         override suspend fun publishXText(text: String) = HostResult(true, "published").also { publishedXPosts.add(text) }
         override fun resolveSecret(name: String) = AppSecrets.get(name)
         override fun isSecretCorrupted(name: String) = name in corrupted
+        override suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult =
+            BrowserActionResult(true, "browser-ok")
     }
 }
