@@ -329,16 +329,7 @@ object ScriptGraphValidator {
     }
 
     private fun isCredentialPlaceholder(name: String, value: String): Boolean {
-        val trimmed = value.trim()
-        val isAuth = name.equals("authorization", true) || name.equals("proxy-authorization", true)
-        // Authorization/proxy-authorization require an exact full-string match:
-        // "Bearer {{secret:NAME}}". Other sensitive headers accept exactly one
-        // "{{...}}" placeholder occupying the entire value.
-        return if (isAuth) {
-            BEARER_CREDENTIAL_PLACEHOLDER.matches(trimmed)
-        } else {
-            CREDENTIAL_PLACEHOLDER.matches(trimmed)
-        }
+        return com.minis.aiautomationhub.script.HeaderSecretValidator.isSafeSensitiveHeaderValue(name, value)
     }
 
     private fun hasLiteralCredentialInBody(body: String): Boolean =

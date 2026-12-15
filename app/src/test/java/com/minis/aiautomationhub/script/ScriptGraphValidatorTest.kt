@@ -346,4 +346,152 @@ class ScriptGraphValidatorTest {
         assertTrue(ScriptGraphValidator.validate(placeholder).none { it.stepId == "placeholder" && it.severity == Severity.ERROR })
     }
 
+    // --- Cross-component consistency (AH-HEADER-RULES-CONSISTENCY-02) ---
+
+    @Test
+    fun `graph accepts Authorization Bearer secret placeholder`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "auth secret",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET", url = "https://example.com/api",
+                headers = mapOf("Authorization" to "Bearer {{secret:API_TOKEN}}"),
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).none { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `graph rejects Authorization variable placeholder`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "auth variable",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET", url = "https://example.com/api",
+                headers = mapOf("Authorization" to "{{tokenVar}}"),
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).any { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `graph rejects Authorization Bearer with trailing text`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "auth trailing",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET", url = "https://example.com/api",
+                headers = mapOf("Authorization" to "Bearer {{secret:API_TOKEN}} extra"),
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).any { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `graph accepts variable placeholder in non-auth sensitive header`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "header variable",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET", url = "https://example.com/api",
+                headers = mapOf("X-Session-Token" to "{{sessionToken}}"),
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).none { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `graph accepts secret placeholder in non-auth sensitive header`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "header secret",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET", url = "https://example.com/api",
+                headers = mapOf("X-API-Key" to "{{secret:API_KEY}}"),
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).none { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `graph rejects prefix before placeholder in sensitive header`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "header prefix",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET", url = "https://example.com/api",
+                headers = mapOf("X-API-Key" to "prefix {{secret:API_TOKEN}}"),
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).any { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `graph rejects suffix after placeholder in sensitive header`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "header suffix",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET", url = "https://example.com/api",
+                headers = mapOf("X-API-Key" to "{{secret:API_TOKEN}} suffix"),
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).any { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `graph rejects two placeholders in sensitive header`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "header double",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET", url = "https://example.com/api",
+                headers = mapOf("X-API-Key" to "{{secret:KEY1}}{{secret:KEY2}}"),
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).any { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `graph rejects unclosed brace in sensitive header`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "header unclosed",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET", url = "https://example.com/api",
+                headers = mapOf("X-API-Key" to "{{secret:API_TOKEN"),
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).any { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `graph rejects invalid variable name in sensitive header`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "header invalid var",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET", url = "https://example.com/api",
+                headers = mapOf("X-API-Key" to "{{123invalid}}"),
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).any { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `graph accepts empty variable name placeholder at template level`() {
+        // An empty variable value resolved at runtime is a runtime concern,
+        // not a template validation failure. The template {{emptyVar}} has
+        // a valid non-empty variable name and correct syntax.
+        val script = ScriptDefinition(
+            id = "s1", name = "header empty var",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET", url = "https://example.com/api",
+                headers = mapOf("X-Custom-Token" to "{{emptyVar}}"),
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).none { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
 }

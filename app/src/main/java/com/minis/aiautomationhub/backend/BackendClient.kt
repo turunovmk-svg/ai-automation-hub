@@ -2,6 +2,7 @@ package com.minis.aiautomationhub.backend
 
 import android.content.Context
 import com.google.gson.Gson
+import com.minis.aiautomationhub.script.HeaderSecretValidator
 import com.minis.aiautomationhub.script.ModelGson
 import com.minis.aiautomationhub.script.ScriptRepository
 import java.io.OutputStreamWriter
@@ -531,24 +532,9 @@ internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
             val unsafeHeader = (headers as? Map<*, *>)?.entries?.any { (rawName, rawValue) ->
                 val name = (rawName as? String)?.trim()?.lowercase().orEmpty()
                 val text = rawValue as? String ?: ""
-                val sensitive = name in sensitiveNames ||
-                    name.contains("token") || name.contains("secret") || name.contains("password")
-                val isAuth = name in setOf("authorization", "proxy-authorization")
+                val sensitive = HeaderSecretValidator.isSensitiveHeaderName(name)
                 val trimmed = text.trim()
-                // Authorization/proxy-authorization require an exact full-string match:
-                // "Bearer {{secret:NAME}}" where NAME matches [A-Za-z0-9_.-]+.
-                // startsWith/endsWith is NOT sufficient: it would accept trailing text or
-                // extra braces. Other sensitive headers require an exact full-string match:
-                // one "{{...}}" placeholder occupying the entire value.
-                val isSafe = if (isAuth) {
-                    bearerPlaceholder.matches(trimmed)
-                } else {
-                    // Full-string match: the entire value must be exactly one "{{...}}" placeholder.
-                    // Starts with "{{", ends with "}}", and contains no nested braces in between.
-                    trimmed.startsWith("{{") && trimmed.endsWith("}}") &&
-                        trimmed.length > 4 &&
-                        trimmed.substring(2, trimmed.length - 2).all { it != '{' && it != '}' }
-                }
+                val isSafe = HeaderSecretValidator.isSafeSensitiveHeaderValue(name, trimmed)
                 sensitive && !text.isBlank() && !isSafe
             } == true
             val unsafeUrl = value.entries.any { (rawName, rawValue) ->

@@ -43,7 +43,8 @@ class StepEditDialogSecurityTest {
         assertFalse(isSafeSensitiveHeaderValue("Authorization", "Bearer {{secret:API_TOKEN}} pasted"))
         assertTrue(isSafeSensitiveHeaderValue("Authorization", "Bearer {{secret:API_TOKEN}}"))
         assertTrue(isSafeSensitiveHeaderValue("X-API-Key", "{{secret:API_TOKEN}}"))
-        assertFalse(isSafeSensitiveHeaderValue("X-API-Key", "{{tokenVar}}"))
+        // Variables are accepted in non-auth sensitive headers per AH-HEADER-RULES-CONSISTENCY-02.
+        assertTrue(isSafeSensitiveHeaderValue("X-API-Key", "{{tokenVar}}"))
     }
 
     @Test
@@ -133,6 +134,44 @@ class StepEditDialogSecurityTest {
         assertTrue(isSafeSensitiveHeaderValue("Proxy-Authorization", "Bearer {{secret:PROXY_TOKEN}}"))
         assertFalse(isSafeSensitiveHeaderValue("Proxy-Authorization", "Bearer {{secret:PROXY_TOKEN}} extra"))
         assertFalse(isSafeSensitiveHeaderValue("Proxy-Authorization", "Bearer pasted{{secret:PROXY_TOKEN}}"))
+    }
+
+    // --- Cross-component consistency (AH-HEADER-RULES-CONSISTENCY-02) ---
+
+    @Test
+    fun `other sensitive header accepts valid variable placeholder`() {
+        // Variables (not just secrets) are accepted in non-auth sensitive headers.
+        assertTrue(isSafeSensitiveHeaderValue("X-Session-Token", "{{sessionToken}}"))
+    }
+
+    @Test
+    fun `other sensitive header rejects invalid variable name`() {
+        // Variable names must start with a letter or underscore and contain
+        // only letters, digits, and underscores.
+        assertFalse(isSafeSensitiveHeaderValue("X-API-Key", "{{123invalid}}"))
+    }
+
+    @Test
+    fun `other sensitive header rejects variable with special characters`() {
+        assertFalse(isSafeSensitiveHeaderValue("X-Custom-Token", "{{my-var!}}"))
+    }
+
+    @Test
+    fun `cookie header accepts secret placeholder`() {
+        assertTrue(isSafeSensitiveHeaderValue("Cookie", "{{secret:SESSION_ID}}"))
+    }
+
+    @Test
+    fun `cookie header accepts variable placeholder`() {
+        assertTrue(isSafeSensitiveHeaderValue("Cookie", "{{sessionId}}"))
+    }
+
+    @Test
+    fun `empty variable placeholder is not rejected at template level`() {
+        // An empty variable value resolved at runtime is a runtime concern,
+        // not a template validation failure. The template {{emptyVar}} has
+        // a valid non-empty variable name and correct syntax.
+        assertTrue(isSafeSensitiveHeaderValue("X-Custom-Token", "{{emptyVar}}"))
     }
 
 }

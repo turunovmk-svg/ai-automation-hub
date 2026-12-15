@@ -281,4 +281,95 @@ class InlineCredentialSyncGuardTest {
         assertFalse(containsInlineSensitiveHeader(script))
     }
 
+    @Test
+    fun `other sensitive header accepts valid variable placeholder`() {
+        // Variables (not just secrets) are accepted in non-auth sensitive headers.
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("X-Session-Token" to "{{sessionToken}}")
+            ))
+        )
+        assertFalse(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `other sensitive header rejects invalid variable name`() {
+        // Variable names must start with a letter or underscore and contain
+        // only letters, digits, and underscores.
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("X-API-Key" to "{{123invalid}}")
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `other sensitive header rejects variable with special characters`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("X-Custom-Token" to "{{my-var!}}")
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `authorization accepts exact Bearer secret placeholder via helper consistency`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("Authorization" to "Bearer {{secret:API_TOKEN}}")
+            ))
+        )
+        assertFalse(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `proxy-authorization accepts exact Bearer secret placeholder`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("Proxy-Authorization" to "Bearer {{secret:PROXY_TOKEN}}")
+            ))
+        )
+        assertFalse(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `proxy-authorization rejects variable placeholder`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("Proxy-Authorization" to "Bearer {{tokenVar}}")
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `cookie header accepts secret placeholder`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("Cookie" to "{{secret:SESSION_ID}}")
+            ))
+        )
+        assertFalse(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `cookie header accepts variable placeholder`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("Cookie" to "{{sessionId}}")
+            ))
+        )
+        assertFalse(containsInlineSensitiveHeader(script))
+    }
+
 }
