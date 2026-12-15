@@ -100,6 +100,9 @@ class ScriptEngineTest {
         val result = ScriptEngine(host).execute(script)
         assertEquals(ScriptStatus.FAILED, result.status)
         assertTrue(result.error?.contains("оператор", ignoreCase = true) == true)
+        // Self-healing foundation (step 2): structured diagnosis lands in the log.
+        assertTrue("log must contain diagnosis line", result.log.any { it.contains("Диагностика [") })
+        assertTrue("log must name EXECUTION category", result.log.any { it.contains("[EXECUTION]") })
     }
 
     @Test

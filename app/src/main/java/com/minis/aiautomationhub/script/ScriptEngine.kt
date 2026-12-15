@@ -152,6 +152,8 @@ class ScriptEngine(
             )
         } catch (e: ScriptExecutionException) {
             log("Ошибка: ${e.message}")
+            val diagnosis = StepErrorClassifier.classify(e, stepId = script.steps.getOrNull(currentTopIndex)?.id)
+            log("Диагностика [${diagnosis.category}] transient=${diagnosis.isTransient}: ${diagnosis.explanation} | ${diagnosis.suggestedAction}")
             ExecutionResult(
                 status = ScriptStatus.FAILED,
                 log = logLines.toList(),
@@ -169,6 +171,8 @@ class ScriptEngine(
             )
         } catch (e: ConfirmationRequiredException) {
             log("Ожидается подтверждение: ${e.prompt}")
+            val diagnosis = StepErrorClassifier.classify(e, stepId = e.stepId)
+            log("Диагностика [${diagnosis.category}] transient=${diagnosis.isTransient}: ${diagnosis.explanation} | ${diagnosis.suggestedAction}")
             ExecutionResult(
                 status = ScriptStatus.WAITING_CONFIRMATION,
                 log = logLines.toList(),
@@ -181,6 +185,8 @@ class ScriptEngine(
             // Unexpected host/adapter exceptions must become a recorded failure,
             // not escape the coroutine or leak exception text that may contain secrets.
             log("Ошибка: непредвиденная ошибка шага (${e.javaClass.simpleName})")
+            val diagnosis = StepErrorClassifier.classify(e, stepId = script.steps.getOrNull(currentTopIndex)?.id)
+            log("Диагностика [${diagnosis.category}] transient=${diagnosis.isTransient}: ${diagnosis.explanation} | ${diagnosis.suggestedAction}")
             ExecutionResult(
                 status = ScriptStatus.FAILED,
                 log = logLines.toList(),
