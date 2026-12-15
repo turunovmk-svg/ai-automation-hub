@@ -494,4 +494,98 @@ class ScriptGraphValidatorTest {
         assertTrue(ScriptGraphValidator.validate(script).none { it.stepId == "step1" && it.severity == Severity.ERROR })
     }
 
+    // --- Sensitive body fields with variables (AH-HEADER-RULES-CONSISTENCY-04) ---
+
+    @Test
+    fun `graph accepts secret placeholder in sensitive body field`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "body secret placeholder",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "POST", url = "https://example.com/api",
+                body = """{"password":"{{secret:API_KEY}}"}""",
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).none { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `graph accepts variable placeholder in sensitive body field`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "body variable placeholder",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "POST", url = "https://example.com/api",
+                body = """{"api_key":"{{apiToken}}"}""",
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).none { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `graph rejects literal token in sensitive body field`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "body literal token",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "POST", url = "https://example.com/api",
+                body = """{"password":"hardcoded-secret"}""",
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).any { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `graph rejects variable prefix in sensitive body field`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "body variable prefix",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "POST", url = "https://example.com/api",
+                body = """{"password":"prefix {{secret:API_KEY}}"}""",
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).any { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `graph rejects variable suffix in sensitive body field`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "body variable suffix",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "POST", url = "https://example.com/api",
+                body = """{"api_key":"{{secret:API_KEY}} suffix"}""",
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).any { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `graph rejects authorization with variable placeholder`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "body auth variable",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "POST", url = "https://example.com/api",
+                body = """{"password":"{{apiToken}}"}""",
+                headers = mapOf("Authorization" to "{{apiToken}}"),
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).any { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
+    @Test
+    fun `graph accepts non-sensitive body field without credentials`() {
+        val script = ScriptDefinition(
+            id = "s1", name = "body non-sensitive",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "POST", url = "https://example.com/api",
+                body = """{"message":"hello world"}""",
+                id = "step1"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(script).none { it.stepId == "step1" && it.severity == Severity.ERROR })
+    }
+
 }

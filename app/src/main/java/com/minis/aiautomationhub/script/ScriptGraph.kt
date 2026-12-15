@@ -296,11 +296,6 @@ object ScriptGraphValidator {
     }
 
 
-    private val CREDENTIAL_PLACEHOLDER = Regex("""\{\{secret:[A-Za-z0-9_.-]+}}""")
-    private val BEARER_CREDENTIAL_PLACEHOLDER = Regex("""(?i)Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}}""")
-    private val SENSITIVE_BODY_CREDENTIAL = Regex(
-        """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\s*[:=]\s*["']?(Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}}|\{\{secret:[A-Za-z0-9_.-]+}}|[^"'\s,}&]+)"""
-    )
 
 
     private fun hasLiteralCredentialInUrl(url: String): Boolean {
@@ -333,16 +328,7 @@ object ScriptGraphValidator {
     }
 
     private fun hasLiteralCredentialInBody(body: String): Boolean =
-        SENSITIVE_BODY_CREDENTIAL.findAll(body).any { match ->
-            val fullMatch = match.value.trim()
-            val value = match.groupValues[1].trim()
-            // Извлекаем имя ключа из начала совпадения (до : или =, убирая кавычки)
-            val key = fullMatch.split(Regex("""\s*[:=]\s*"""), limit = 2).firstOrNull()?.trim()
-                ?.removeSurrounding("\"")
-                ?.removeSurrounding("'")
-                ?: ""
-            value.isNotBlank() && !HeaderSecretValidator.isSafeSensitiveHeaderValue(key, value)
-        }
+        HeaderSecretValidator.hasInlineSensitiveBodyCredential(body)
 
     private val VARIABLE_NAME = Regex("""[A-Za-z_][A-Za-z0-9_]*""")
 

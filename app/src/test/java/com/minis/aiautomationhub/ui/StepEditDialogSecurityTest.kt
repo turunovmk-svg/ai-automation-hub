@@ -174,4 +174,41 @@ class StepEditDialogSecurityTest {
         assertTrue(isSafeSensitiveHeaderValue("X-Custom-Token", "{{emptyVar}}"))
     }
 
+    // --- Sensitive body fields with variables (AH-HEADER-RULES-CONSISTENCY-04) ---
+
+    @Test
+    fun `body accepts secret placeholder in sensitive field`() {
+        assertFalse(hasInlineSensitiveBodyCredential("""{"password":"{{secret:API_KEY}}"}"""))
+    }
+
+    @Test
+    fun `body accepts variable placeholder in sensitive field`() {
+        assertFalse(hasInlineSensitiveBodyCredential("""{"api_key":"{{apiToken}}"}"""))
+    }
+
+    @Test
+    fun `body rejects literal token in sensitive field`() {
+        assertTrue(hasInlineSensitiveBodyCredential("""{"password":"hardcoded-secret"}"""))
+    }
+
+    @Test
+    fun `body rejects variable prefix in sensitive field`() {
+        assertTrue(hasInlineSensitiveBodyCredential("""{"password":"prefix {{secret:API_KEY}}"}"""))
+    }
+
+    @Test
+    fun `body rejects variable suffix in sensitive field`() {
+        assertTrue(hasInlineSensitiveBodyCredential("""{"api_key":"{{secret:API_KEY}} suffix"}"""))
+    }
+
+    @Test
+    fun `body rejects authorization with variable placeholder`() {
+        assertTrue(hasInlineSensitiveBodyCredential("""{"authorization":"{{apiToken}}","password":"{{apiToken}}"}"""))
+    }
+
+    @Test
+    fun `body accepts non-sensitive field without credentials`() {
+        assertFalse(hasInlineSensitiveBodyCredential("""{"message":"hello world"}"""))
+    }
+
 }

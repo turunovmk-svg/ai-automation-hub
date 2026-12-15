@@ -372,4 +372,84 @@ class InlineCredentialSyncGuardTest {
         assertFalse(containsInlineSensitiveHeader(script))
     }
 
+    // --- Sensitive body fields with variables (AH-HEADER-RULES-CONSISTENCY-04) ---
+
+    @Test
+    fun `body accepts secret placeholder in sensitive field`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "body" to """{"password":"{{secret:API_KEY}}"}"""
+            ))
+        )
+        assertFalse(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `body accepts variable placeholder in sensitive field`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "body" to """{"api_key":"{{apiToken}}"}"""
+            ))
+        )
+        assertFalse(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `body rejects literal token in sensitive field`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "body" to """{"password":"hardcoded-secret"}"""
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `body rejects variable prefix in sensitive field`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "body" to """{"password":"prefix {{secret:API_KEY}}"}"""
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `body rejects variable suffix in sensitive field`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "body" to """{"api_key":"{{secret:API_KEY}} suffix"}"""
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `body rejects authorization with variable placeholder`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "headers" to mapOf("Authorization" to "{{apiToken}}"),
+                "body" to """{"password":"{{apiToken}}"}"""
+            ))
+        )
+        assertTrue(containsInlineSensitiveHeader(script))
+    }
+
+    @Test
+    fun `body accepts non-sensitive field without credentials`() {
+        val script = mapOf(
+            "steps" to listOf(mapOf(
+                "type" to "http-request",
+                "body" to """{"message":"hello world"}"""
+            ))
+        )
+        assertFalse(containsInlineSensitiveHeader(script))
+    }
+
 }

@@ -716,20 +716,8 @@ internal fun isSensitiveHeader(name: String): Boolean {
 }
 
 
-private val SENSITIVE_BODY_FIELD = Regex(
-    """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\s*[:=]\s*["']?(Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}}|\{\{secret:[A-Za-z0-9_.-]+}}|[^"'\s,}&]+)"""
-)
-
 internal fun hasInlineSensitiveBodyCredential(body: String): Boolean =
-    SENSITIVE_BODY_FIELD.findAll(body).any { match ->
-        val fullMatch = match.value.trim()
-        val value = match.groupValues[1].trim()
-        val key = fullMatch.split(Regex("""\s*[:=]\s*"""), limit = 2).firstOrNull()?.trim()
-            ?.removeSurrounding("\"")
-            ?.removeSurrounding("'")
-            ?: ""
-        value.isNotBlank() && !HeaderSecretValidator.isSafeSensitiveHeaderValue(key, value)
-    }
+    HeaderSecretValidator.hasInlineSensitiveBodyCredential(body)
 
 /** Validate HTTP editor URLs and prevent credentials in URL user-info/query parameters. */
 internal fun validateHttpEditorUrl(rawValue: String): String? {

@@ -477,17 +477,8 @@ class BackendClient private constructor(private val context: Context) {
 }
  
 
-private fun hasLiteralSensitiveBodyCredential(body: String): Boolean {
-    val placeholder = """\{\{secret:[A-Za-z0-9_.-]+}}"""
-    val bearerPlaceholder = """(?i)Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}}"""
-    val pattern = Regex(
-        """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|secret|token)["']?\s*[:=]\s*["']?((?:Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}})|\{\{secret:[A-Za-z0-9_.-]+}}|[^"'&\s,}]+)"""
-    )
-    return pattern.findAll(body).any { match ->
-        val value = match.groupValues.getOrNull(1)?.trim().orEmpty()
-        value.isNotBlank() && !Regex(placeholder).matches(value) && !Regex(bearerPlaceholder).matches(value)
-    }
-}
+private fun hasLiteralSensitiveBodyCredential(body: String): Boolean =
+    HeaderSecretValidator.hasInlineSensitiveBodyCredential(body)
 
 private fun hasLiteralSensitiveQueryCredential(rawUrl: String): Boolean {
     val query = if (rawUrl.contains('?')) rawUrl.substringAfter('?').substringBefore('#') else return false
@@ -496,7 +487,6 @@ private fun hasLiteralSensitiveQueryCredential(rawUrl: String): Boolean {
         "refresh_token", "auth", "authorization", "proxy-authorization", "password", "secret",
         "client_secret", "session", "cookie", "set-cookie", "access-key", "x-access-key", "x-auth-token"
     )
-    val placeholder = Regex("""\{\{secret:[A-Za-z0-9_.-]+}}""")
     return query.split('&').any { part ->
         if (part.isBlank()) false else {
             val pieces = part.split('=', limit = 2)
@@ -504,7 +494,7 @@ private fun hasLiteralSensitiveQueryCredential(rawUrl: String): Boolean {
                 java.net.URLDecoder.decode(pieces[0], StandardCharsets.UTF_8.name())
             }.getOrDefault(pieces[0]).lowercase()
             val value = pieces.getOrElse(1) { "" }.trim()
-            name in sensitiveNames && value.isNotBlank() && !placeholder.matches(value)
+            name in sensitiveNames && value.isNotBlank() && !HeaderSecretValidator.isSafeSensitiveHeaderValue(name, value)
         }
     }
 }

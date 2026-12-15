@@ -25,6 +25,27 @@ internal object HeaderSecretValidator {
     private val SECRET_NAME = Regex("[A-Za-z0-9_.-]+")
     private val VARIABLE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
 
+    // Пара «ключ: значение» / «ключ=значение». Ключ — опционально в кавычках,
+    // значение — либо в кавычках (вся строка до закрывающей кавычки, с суффиксом),
+    // либо неквотированный токен до запятой, пробела, '&', '}'.
+    private val BODY_FIELD = Regex(
+        """["']?([A-Za-z0-9_-]+)["']?\s*[:=]\s*(?:["']([^"']*)["']|([^"'\s,}&#]+))"""
+    )
+
+    /**
+     * Есть ли в теле запроса чувствительное поле с небезопасным значением.
+     * Значение извлекается ЦЕЛИКОМ (включая суффиксы/префиксы вокруг placeholder),
+     * поэтому `{{secret:X}} suffix` и `prefix {{secret:X}}` не проходят:
+     * [isSafeSensitiveHeaderValue] требует ровно один placeholder на всю строку.
+     */
+    internal fun hasInlineSensitiveBodyCredential(body: String): Boolean =
+        BODY_FIELD.findAll(body).any { match ->
+            val key = match.groupValues[1]
+            val value = match.groupValues[2].ifEmpty { match.groupValues[3] }.trim()
+            isSensitiveHeaderName(key) && value.isNotBlank() &&
+                !isSafeSensitiveHeaderValue(key, value)
+        }
+
     /** Является ли имя чувствительным заголовком (регистронезависимо). */
     internal fun isSensitiveHeaderName(name: String): Boolean {
         val key = name.trim().lowercase()
