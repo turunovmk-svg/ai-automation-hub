@@ -59,6 +59,7 @@ import com.minis.aiautomationhub.script.ScriptStep
 @Composable
 fun AiScreen(
     onDraftSaved: (ScriptDefinition) -> Unit = {},
+    onOpenDraftInEditor: (ScriptDefinition) -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -304,6 +305,26 @@ fun AiScreen(
                                 shape = HubShape.none
                             ) {
                                 Text("СОХРАНИТЬ", style = typography.monoMedium, color = colors.plotInverse)
+                            }
+                            // Шаг 3: текстовая генерация сразу доводится до редактируемых
+                            // блоков. Сохраняем тот же объект один раз (overwrite=false
+                            // защищает от дубля при повторном нажатии) и передаём его
+                            // в редактор — сериализация round-trip без потерь.
+                            Button(
+                                onClick = {
+                                    if (repository.saveScript(script, overwrite = false)) {
+                                        onOpenDraftInEditor(script)
+                                        draft = null
+                                        description = ""
+                                    } else {
+                                        error = "Сценарий с таким id уже существует — откройте его из списка сценариев"
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).height(HubComponent.buttonHeight),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                                shape = HubShape.none
+                            ) {
+                                Text("В РЕДАКТОР", style = typography.monoMedium, color = colors.onSurface)
                             }
                             Button(
                                 onClick = { draft = null },
