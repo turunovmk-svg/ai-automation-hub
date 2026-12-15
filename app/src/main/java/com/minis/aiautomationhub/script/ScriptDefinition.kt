@@ -641,7 +641,7 @@ sealed class ScriptStep {
             )
 
             val retryLimit = maxRetries.coerceIn(0, MAX_HTTP_RETRIES)
-            val boundedRetryDelay = retryDelayMs.coerceIn(0L, MAX_RETRY_DELAY_MS)
+            val baseRetryDelayMs = retryDelayMs.coerceIn(0L, MAX_RETRY_DELAY_MS)
             var attempt = 0
             var lastResult: HttpResult
             while (true) {
@@ -661,13 +661,16 @@ sealed class ScriptStep {
                         })
                 val retryable = retryableStatus && methodAllowsRetry
                 if (!retryable || attempt > retryLimit || ctx.isCancelled()) break
-                ctx.log("Повтор через ${boundedRetryDelay} мс")
-                var remainingRetryDelayMs = boundedRetryDelay
-                while (remainingRetryDelayMs > 0L) {
+                // Bounded exponential backoff: base * 2^(attempt-1), capped at MAX_RETRY_DELAY_MS.
+                // Fixed delay when retryDelayMs = 0; grows otherwise, never exceeds the cap.
+                val backoffMs = (baseRetryDelayMs * (1 shl (attempt - 1))).coerceAtMost(MAX_RETRY_DELAY_MS)
+                ctx.log("Повтор через ${backoffMs} мс (exponential backoff, попытка $attempt)")
+                var remainingBackoffMs = backoffMs
+                while (remainingBackoffMs > 0L) {
                     if (ctx.isCancelled()) throw CancellationException("Выполнение отменено")
-                    val quantumMs = remainingRetryDelayMs.coerceAtMost(DELAY_CANCEL_QUANTUM_MS)
+                    val quantumMs = remainingBackoffMs.coerceAtMost(DELAY_CANCEL_QUANTUM_MS)
                     delay(quantumMs)
-                    remainingRetryDelayMs -= quantumMs
+                    remainingBackoffMs -= quantumMs
                 }
                 if (ctx.isCancelled()) throw CancellationException("Выполнение отменено")
             }

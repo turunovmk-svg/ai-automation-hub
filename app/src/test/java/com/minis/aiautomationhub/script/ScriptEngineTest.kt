@@ -696,4 +696,20 @@ class ScriptEngineTest {
         assertEquals(1, host.httpCalls.size)
     }
 
+    @Test
+    fun `bounded exponential backoff retries idempotent HTTP on transient failures`() = runTest {
+        host.nextHttpResult = HttpResult(success = false, statusCode = 503, body = "")
+        val script = ScriptDefinition(
+            id = "backoff-http-run",
+            name = "Backoff HTTP",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET", url = "https://example.com/api",
+                maxRetries = 3, retryDelayMs = 100
+            ))
+        )
+        val result = ScriptEngine(host).execute(script)
+        // GET is idempotent, 503 is transient, maxRetries=3 => 4 total attempts
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals(4, host.httpCalls.size)
+    }
 }
