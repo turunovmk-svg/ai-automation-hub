@@ -2,7 +2,10 @@ package com.minis.aiautomationhub.script
 
 import android.content.Context
 import com.minis.aiautomationhub.backend.SecurePreferences
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -60,9 +63,15 @@ class ScriptRunner(private val context: Context) {
         script: ScriptDefinition,
         resume: Boolean = false,
         confirmationHandler: UserConfirmationHandler? = null
-    ): ExecutionResult = withContext(Dispatchers.IO) {
-        // Validate at the execution boundary too: imports, schedules and background workers
-        // must not bypass the editor's validation gate.
+    ): ExecutionResult {
+        // WorkManager отменяет корутину doWork через её Job (onStopped() final в 2.9.0).
+        // Движок переводит отмену корутины в кооперативную остановку: проверяет и
+        // флаг ScriptRunner.cancel(), и живучесть корутины вызывающей стороны.
+        currentCoroutineContext().ensureActive()
+        val callerJob = currentCoroutineContext()[Job]
+        return withContext(Dispatchers.IO) {
+            // Validate at the execution boundary too: imports, schedules and background workers
+            // must not bypass the editor's validation gate.
         val validationIssues = runCatching { ScriptGraphValidator.validate(script) }.getOrNull()
         val validationErrors = validationIssues?.filter { it.severity == Severity.ERROR }.orEmpty()
         if (validationIssues == null || validationErrors.isNotEmpty()) {
@@ -100,7 +109,8 @@ class ScriptRunner(private val context: Context) {
             val engine = ScriptEngine(
                 host = host,
                 confirmationHandler = confirmationHandler,
-                isCancelled = { cancelFlag.get() },
+                // отмена через флаг (UI/маршруты) или через отмену корутины (воркер WorkManager)
+                isCancelled = { cancelFlag.get() || callerJob != null && !callerJob.isActive },
                 checkpointStateListener = { index, vars, completed, secretDerived ->
                     saveCheckpoint(script.id, index, vars, completed, secretDerived)
                 },
@@ -122,6 +132,7 @@ class ScriptRunner(private val context: Context) {
             running.remove(script.id)
         }
     }
+}
 
     /** Сохранить запись в историю и durably persist any pending user approval. */
     private fun recordExecution(script: ScriptDefinition, result: ExecutionResult): ExecutionResult {

@@ -39,7 +39,7 @@ object VaultCrypto {
                 cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(GCM_TAG_BITS, iv))
                 cipher.updateAAD(associatedData(version))
                 val ciphertext = cipher.doFinal(plaintextBytes)
-                EncryptedVaultPayload(
+                return EncryptedVaultPayload(
                     version = version,
                     salt = Base64.getEncoder().encodeToString(salt),
                     iv = Base64.getEncoder().encodeToString(iv),
@@ -70,7 +70,7 @@ object VaultCrypto {
             "Invalid encrypted vault encoding."
         }
         val keyBytes = deriveKey(passphrase, salt)
-        return try {
+        try {
             require(payload.aadVersion in 0..1) { "Unsupported vault authentication format." }
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(
@@ -82,7 +82,7 @@ object VaultCrypto {
             // authentication failure: doing so would let a modified version field pass.
             if (payload.aadVersion == 1) cipher.updateAAD(associatedData(payload.version))
             val plaintextBytes = cipher.doFinal(ciphertext)
-            try {
+            return try {
                 plaintextBytes.toVaultPlaintext()
             } finally {
                 // The returned String is immutable, but the temporary byte buffer can be wiped.

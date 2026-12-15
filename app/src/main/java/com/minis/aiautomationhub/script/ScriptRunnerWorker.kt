@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Фоновый исполнитель сценария (WorkManager).
@@ -41,7 +44,18 @@ class ScriptRunnerWorker(
         ScheduleManager(applicationContext).markExecutionStarted(scriptId)
 
         val runner = ScriptRunner(applicationContext)
-        val result = runner.run(script, resume = resume, confirmationHandler = null)
+        // WorkManager 2.9.0: CoroutineWorker.onStopped() final — он отменяет future,
+        // слушатель future отменяет Job корутины doWork. ScriptRunner.run переводит
+        // отмену этой корутины в кооперативную отмену движка через её Job
+        // (см. ScriptRunner.run). Переопределять onStopped() не требуется и невозможно:
+        // метод final.
+        val result = try {
+            currentCoroutineContext().ensureActive()
+            runner.run(script, resume = resume, confirmationHandler = null)
+        } catch (cancelled: CancellationException) {
+            // Перевыбрасываем, чтобы WorkManager зафиксировал отмену работы.
+            throw cancelled
+        }
 
         return when (result.status) {
             ScriptStatus.COMPLETED -> Result.success(
@@ -64,11 +78,6 @@ class ScriptRunnerWorker(
             }
             else -> Result.failure(workDataOf(KEY_ERROR to "Неожиданный статус: ${result.status}"))
         }
-    }
-
-    override fun onStopped() {
-        inputData.getString(KEY_SCRIPT_ID)?.let { ScriptRunner(applicationContext).cancel(it) }
-        super.onStopped()
     }
 
     /** Уведомление «Требуется подтверждение» с переходом в приложение. */

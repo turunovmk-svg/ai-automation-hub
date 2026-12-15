@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.ui
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import android.content.Context
 import androidx.compose.foundation.background
 import com.minis.aiautomationhub.ui.hubColors
@@ -134,7 +135,7 @@ fun HomeScreen(
                 Button(
                     onClick = onTemplateClick,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp).height(HubComponent.ghostButtonHeight),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = colors.onSurface),
+                    colors = ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color.Transparent, contentColor = colors.onSurface),
                     shape = HubShape.none
                 ) {
                     Text("ВЫБРАТЬ ГОТОВЫЙ ШАБЛОН", style = typography.monoMedium, color = colors.onSurface)

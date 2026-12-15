@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.ui.hubColors
+import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.backend.BackendClient
 import com.minis.aiautomationhub.backend.SecurePreferences
@@ -91,6 +93,7 @@ fun IntegrationsScreen(
     }
     // PC-15: хранение состояний, а не мгновенных «есть/нет»
     val checker = remember { IntegrationChecker(AppSecretsStoreAdapter) }
+    val repository = remember { ScriptRepository.getInstance(context) }
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("ai_automation_hub_ai", Context.MODE_PRIVATE) }
     val aiSecretName = prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY"

@@ -477,22 +477,24 @@ class ScriptEngineTest {
                 ScriptStep.Notification("R", "не должен выполниться", id = "n1")
             )
         )
-        val checkpoints = mutableListOf<Int>()
-        val result = kotlinx.coroutines.test.runTest {
-            @Volatile var stop = false
-            val cancellingEngine = ScriptEngine(
-                host,
-                isCancelled = { stop },
-                checkpointListener = { idx, _, _ -> checkpoints.add(idx) }
-            )
-            val running = kotlinx.coroutines.async(Dispatchers.Default) {
-                cancellingEngine.execute(script)
-            }
-            kotlinx.coroutines.delay(150L)
-            stop = true
-            kotlinx.coroutines.withTimeout(2_000L) { running.await() }
-        }
-        assertEquals(ScriptStatus.CANCELLED, result.status)
+        val checkpoints = java.util.concurrent.CopyOnWriteArrayList<Int>()
+        val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        val cancellingEngine = ScriptEngine(
+            host,
+            isCancelled = { stop.get() },
+            checkpointListener = { idx, _, _ -> checkpoints.add(idx) }
+        )
+        val resultRef = java.util.concurrent.atomic.AtomicReference<ExecutionResult?>(null)
+        val worker = Thread {
+            resultRef.set(kotlinx.coroutines.runBlocking { cancellingEngine.execute(script) })
+        }.apply { isDaemon = true; start() }
+        Thread.sleep(150L)
+        stop.set(true)
+        worker.join(2_000L)
+        val result = resultRef.get()
+        assertFalse("execution must finish after cancellation", worker.isAlive)
+        assertTrue(result != null)
+        assertEquals(ScriptStatus.CANCELLED, result!!.status)
         assertTrue(host.notifications.isEmpty())
         assertFalse(checkpoints.contains(1))
         assertFalse(checkpoints.contains(2))
