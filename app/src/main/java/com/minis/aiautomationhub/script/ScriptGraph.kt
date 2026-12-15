@@ -219,7 +219,7 @@ object ScriptGraphValidator {
                         isSensitiveCredentialField(name) && !isCredentialPlaceholder(name, value)
                     }
                     val inlineQuery = step.query.any { (name, value) ->
-                        isSensitiveCredentialField(name) && value.isNotBlank() && !CREDENTIAL_PLACEHOLDER.matches(value.trim())
+                        isSensitiveCredentialField(name) && value.isNotBlank() && !HeaderSecretValidator.isSafeSensitiveHeaderValue(name, value.trim())
                     }
                     val inlineBody = hasLiteralCredentialInBody(step.body.orEmpty())
                     if (inlineHeader || inlineQuery || inlineBody) {
@@ -318,7 +318,7 @@ object ScriptGraphValidator {
                 java.net.URLDecoder.decode(pieces[0], Charsets.UTF_8.name())
             }.getOrDefault(pieces[0]).lowercase()
             val value = pieces.getOrElse(1) { "" }.trim()
-            name in sensitiveNames && value.isNotBlank() && !CREDENTIAL_PLACEHOLDER.matches(value)
+            name in sensitiveNames && value.isNotBlank() && !HeaderSecretValidator.isSafeSensitiveHeaderValue(name, value)
         }
     }
 
@@ -334,8 +334,14 @@ object ScriptGraphValidator {
 
     private fun hasLiteralCredentialInBody(body: String): Boolean =
         SENSITIVE_BODY_CREDENTIAL.findAll(body).any { match ->
+            val fullMatch = match.value.trim()
             val value = match.groupValues[1].trim()
-            !(CREDENTIAL_PLACEHOLDER.matches(value) || BEARER_CREDENTIAL_PLACEHOLDER.matches(value))
+            // Извлекаем имя ключа из начала совпадения (до : или =, убирая кавычки)
+            val key = fullMatch.split(Regex("""\s*[:=]\s*"""), limit = 2).firstOrNull()?.trim()
+                ?.removeSurrounding("\"")
+                ?.removeSurrounding("'")
+                ?: ""
+            value.isNotBlank() && !HeaderSecretValidator.isSafeSensitiveHeaderValue(key, value)
         }
 
     private val VARIABLE_NAME = Regex("""[A-Za-z_][A-Za-z0-9_]*""")

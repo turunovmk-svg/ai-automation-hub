@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.minis.aiautomationhub.script.HeaderSecretValidator
 import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.AndroidActionOperation
 import com.minis.aiautomationhub.script.BrowserOperation
@@ -721,8 +722,13 @@ private val SENSITIVE_BODY_FIELD = Regex(
 
 internal fun hasInlineSensitiveBodyCredential(body: String): Boolean =
     SENSITIVE_BODY_FIELD.findAll(body).any { match ->
+        val fullMatch = match.value.trim()
         val value = match.groupValues[1].trim()
-        !(HEADER_PLACEHOLDER.matches(value) || BEARER_PLACEHOLDER.matches(value))
+        val key = fullMatch.split(Regex("""\s*[:=]\s*"""), limit = 2).firstOrNull()?.trim()
+            ?.removeSurrounding("\"")
+            ?.removeSurrounding("'")
+            ?: ""
+        value.isNotBlank() && !HeaderSecretValidator.isSafeSensitiveHeaderValue(key, value)
     }
 
 /** Validate HTTP editor URLs and prevent credentials in URL user-info/query parameters. */
@@ -751,7 +757,7 @@ internal fun validateHttpEditorUrl(rawValue: String): String? {
         }.getOrDefault(pieces[0]).lowercase()
         val value = pieces.getOrElse(1) { "" }
         if (name in sensitiveQueryNames && value.isNotBlank() &&
-            !HEADER_PLACEHOLDER.matches(value.trim())
+            !HeaderSecretValidator.isSafeSensitiveHeaderValue(name, value.trim())
         ) {
             return "Не вставляйте ключи и токены в URL. Используйте только {{secret:NAME}}."
         }
