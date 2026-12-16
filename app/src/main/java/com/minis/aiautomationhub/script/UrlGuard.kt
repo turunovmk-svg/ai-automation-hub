@@ -127,6 +127,51 @@ object UrlGuard {
     }
 
     /**
+     * open-url launches an external browser and cannot safely substitute or conceal
+     * credentials. Reject secret placeholders and recognizable literal credentials
+     * in query/path before handing the URL to ACTION_VIEW.
+     */
+    fun checkOpenUrlCredentialSafety(url: String): String? {
+        if (Regex("""\{\{\s*secret:[A-Za-z0-9_.-]+}}""", RegexOption.IGNORE_CASE).containsMatchIn(url)) {
+            return "open-url cannot contain secret placeholders"
+        }
+        val uri = runCatching { URI(url) }.getOrNull()
+            ?: return "Invalid URL syntax"
+        val sensitiveNames = setOf(
+            "authorization", "proxy-authorization", "cookie", "set-cookie", "token",
+            "access_token", "access-token", "refresh_token", "refresh-token", "api_key",
+            "api-key", "client_secret", "client-secret", "secret", "password", "session",
+            "access_key", "access-key", "x-api-key", "x-auth-token"
+        )
+        val query = uri.rawQuery.orEmpty()
+        for (part in query.split('&')) {
+            if (part.isBlank()) continue
+            val pieces = part.split('=', limit = 2)
+            val name = runCatching {
+                java.net.URLDecoder.decode(pieces[0].replace("+", "%2B"), "UTF-8")
+            }.getOrDefault(pieces[0]).trim().lowercase()
+            val value = pieces.getOrElse(1) { "" }.trim()
+            if (name in sensitiveNames && value.isNotBlank()) {
+                return "open-url must not contain credentials in query parameters"
+            }
+        }
+        val decodedPath = runCatching {
+            java.net.URLDecoder.decode(uri.rawPath.orEmpty().replace("+", "%2B"), "UTF-8")
+        }.getOrDefault(uri.rawPath.orEmpty())
+        if (Regex("""/bot[0-9]{6,}:[A-Za-z0-9_-]{20,}""", RegexOption.IGNORE_CASE)
+                .containsMatchIn(decodedPath)) {
+            return "open-url must not contain credentials in the path"
+        }
+        val segments = decodedPath.split('/').filter(String::isNotBlank)
+        for ((name, value) in segments.zipWithNext()) {
+            if (name.trim().lowercase() in sensitiveNames && value.isNotBlank()) {
+                return "open-url must not contain credentials in the path"
+            }
+        }
+        return null
+    }
+
+    /**
      * Проверяет реальные адреса хоста после DNS-резолвинга.
      * Возвращает текст ошибки или null, если все адреса допустимы.
      */
