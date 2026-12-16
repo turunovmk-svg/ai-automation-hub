@@ -333,6 +333,7 @@ class ScriptRunner(private val context: Context) {
             // this exact workflow and a real top-level step before any resume can skip
             // or repeat side effects.
             if (checkpoint.scriptId != script.id ||
+                !hasUniqueStepIds(script.steps) ||
                 checkpoint.workflowFingerprint != workflowFingerprint(script) ||
                 checkpoint.stepIndex !in script.steps.indices ||
                 checkpoint.variables == null ||
