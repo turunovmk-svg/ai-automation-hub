@@ -313,7 +313,7 @@ object ScriptGraphValidator {
             }
         }
 
-        val cycleNode = findCycle(graph)
+        val cycleNode = findCycle(graph, script.connections)
         if (cycleNode != null) {
             issues.add(ValidationIssue(Severity.ERROR, cycleNode, "Обнаружен цикл in graph — выполнение невозможно"))
         }
@@ -369,8 +369,25 @@ object ScriptGraphValidator {
 
     private val VARIABLE_NAME = Regex("""[A-Za-z_][A-Za-z0-9_]*""")
 
-    private fun findCycle(graph: GraphModel): String? {
-        val adjacency = graph.edges.groupBy({ it.fromStepId }, { it.toStepId })
+    private fun findCycle(
+        graph: GraphModel,
+        connections: Map<String, List<String>>
+    ): String? {
+        // Check executable edges and legacy/manual connection metadata together for
+        // cycles, without treating connections as executable graph edges.
+        val adjacency = buildMap<String, MutableList<String>> {
+            graph.edges.forEach { edge ->
+                getOrPut(edge.fromStepId) { mutableListOf() }.add(edge.toStepId)
+            }
+            connections.forEach { (fromId, toIds) ->
+                if (graph.nodes.any { it.stepId == fromId }) {
+                    toIds.filter { toId -> graph.nodes.any { it.stepId == toId } }
+                        .forEach { toId ->
+                            getOrPut(fromId) { mutableListOf() }.add(toId)
+                        }
+                }
+            }
+        }
         val visited = mutableSetOf<String>()
         val inStack = mutableSetOf<String>()
         var cycleFound: String? = null
