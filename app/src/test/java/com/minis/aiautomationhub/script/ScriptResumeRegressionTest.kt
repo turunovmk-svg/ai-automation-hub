@@ -179,14 +179,21 @@ class ScriptResumeRegressionTest {
         assertTrue(result.log.any { it.contains("token=***") })
     }
     @Test
-    fun `old checkpoint format without completed ids resumes safely`() {
-        // Старый формат: только scriptId/stepIndex/variables (без completedStepIds)
-        val json = """{"scriptId":"s5","stepIndex":1,"variables":{"score":{"type":"num","value":5}}}"""
-        val back = ModelGson.gson.fromJson(json, ExecutionCheckpoint::class.java)
-        assertEquals("s5", back.scriptId)
-        assertEquals(1, back.stepIndex)
-        assertTrue("Пустой набор завершённых шагов — безопасное поведение",
-            back.completedStepIds.isEmpty())
+    fun `legacy checkpoint without workflow fingerprint cannot resume`() = runTest {
+        // Старый формат не связывает контрольную точку с точным содержимым сценария.
+        val json = """{"scriptId":"s5","stepIndex":0,"variables":{},"completedStepIds":[]}"""
+        val checkpoint = ModelGson.gson.fromJson(json, ExecutionCheckpoint::class.java)
+        val script = ScriptDefinition(
+            id = "s5",
+            name = "Legacy checkpoint",
+            steps = listOf(ScriptStep.Log("must not execute", id = "s5-step"))
+        )
+
+        val result = ScriptEngine(CountingHost()).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertFalse(result.log.contains("must not execute"))
     }
 
     private fun <T> checkNotNull(v: T?): T {
