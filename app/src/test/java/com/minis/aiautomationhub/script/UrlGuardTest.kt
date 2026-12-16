@@ -53,6 +53,19 @@ class UrlGuardTest {
         assertTrue(UrlGuard.checkSyntax("https://8.8.8.8/").valid)
     }
 
+    @Test fun blocksPrivateAndReservedIpv6LiteralsAtSyntaxStageButAllowsPublicIpv6() {
+        listOf(
+            "https://[fc00::1]/",
+            "https://[fe80::1]/",
+            "https://[2001:db8::1]/",
+            "https://[::ffff:192.168.1.2]/",
+            "https://[2002:7f00:1::]/"
+        ).forEach { url ->
+            assertFalse("Should block $url", UrlGuard.checkSyntax(url).valid)
+        }
+        assertTrue(UrlGuard.checkSyntax("https://[2606:4700:4700::1111]/").valid)
+    }
+
     @Test fun rejectsInvalidPorts() {
         assertFalse(UrlGuard.checkSyntax("https://example.com:0/").valid)
         assertFalse(UrlGuard.checkSyntax("https://example.com:65536/").valid)
