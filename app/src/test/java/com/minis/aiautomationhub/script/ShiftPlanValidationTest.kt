@@ -49,4 +49,21 @@ class ShiftPlanValidationTest {
     fun `terminal timestamp is forbidden for non applied plans`() {
         assertEquals("UNEXPECTED_APPLIED_TIME", validPlan().copy(appliedAtEpochMillis = 1_200_000L).validate(now = 1_500_000L))
     }
+
+    @Test
+    fun `only scheduled plans can be claimed and applying plans can finish once`() {
+        assertEquals(true, ShiftStatus.SCHEDULED.canTransitionTo(ShiftStatus.APPLYING))
+        assertEquals(true, ShiftStatus.APPLYING.canTransitionTo(ShiftStatus.APPLIED))
+        assertEquals(true, ShiftStatus.APPLYING.canTransitionTo(ShiftStatus.CONFLICT))
+        assertEquals(false, ShiftStatus.APPLIED.canTransitionTo(ShiftStatus.FAILED))
+        assertEquals(false, ShiftStatus.CANCELLED.canTransitionTo(ShiftStatus.SCHEDULED))
+        assertEquals(false, ShiftStatus.FAILED.canTransitionTo(ShiftStatus.APPLYING))
+    }
+
+    @Test
+    fun `scheduled plan creation rejects already due plans`() {
+        val plan = validPlan().copy(scheduledAtEpochMillis = 1_400_000L, createdAtEpochMillis = 1_000_000L)
+        assertEquals(null, plan.validate(now = 1_500_000L))
+        assertEquals(false, plan.scheduledAtEpochMillis > 1_500_000L)
+    }
 }
