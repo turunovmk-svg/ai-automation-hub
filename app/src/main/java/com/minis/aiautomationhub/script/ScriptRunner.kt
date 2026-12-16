@@ -253,7 +253,9 @@ class ScriptRunner(private val context: Context) {
      */
     suspend fun approvePending(script: ScriptDefinition): ExecutionResult {
         val repository = ScriptRepository.getInstance(context)
-        val pending = repository.listPendingConfirmations()
+        // Read a candidate only to validate the step/checkpoint before claiming it.
+        // The actual one-time claim below re-reads and consumes it atomically.
+        val candidate = repository.listPendingConfirmations()
             .firstOrNull { it.scriptId == script.id && it.confirmed == null }
             ?: return ExecutionResult(
                 status = ScriptStatus.FAILED,
@@ -266,7 +268,7 @@ class ScriptRunner(private val context: Context) {
         // потерять своё ожидающее подтверждение.
         // Old pending records without a step ID cannot be safely matched to a specific
         // action. Fail closed instead of potentially approving unrelated operations.
-        val approvedStepId = pending.stepId ?: return ExecutionResult(
+        val approvedStepId = candidate.stepId ?: return ExecutionResult(
             status = ScriptStatus.FAILED,
             log = listOf("Ожидающее подтверждение не связано с конкретным шагом; отклоните его и запустите сценарий заново"),
             durationMs = 0,
@@ -282,21 +284,26 @@ class ScriptRunner(private val context: Context) {
                 error = "RESUME_CHECKPOINT_MISSING_OR_INVALID"
             )
         }
-        // Consume this one-time approval durably before resuming. Deleting it only
-        // after execution leaves a replay window if persistence fails after side effects.
-        if (!repository.deletePendingConfirmation(pending.id)) {
-            return ExecutionResult(
+        // Re-read and atomically claim the exact candidate. Concurrent approve/reject
+        // requests for this same record cannot both proceed past this point.
+        val pending = repository.consumePendingConfirmation(candidate.id, script.id)
+            ?: return ExecutionResult(
                 status = ScriptStatus.FAILED,
-                log = listOf("Не удалось надёжно использовать одноразовое подтверждение; действие не запускалось"),
+                log = listOf("Подтверждение уже использовано или изменено другим запросом; действие не запускалось этим запросом"),
                 durationMs = 0,
-                error = "PENDING_CONFIRMATION_CONSUME_FAILED"
+                error = "PENDING_CONFIRMATION_ALREADY_CONSUMED"
             )
-        }
+        val claimedStepId = pending.stepId ?: return ExecutionResult(
+            status = ScriptStatus.FAILED,
+            log = listOf("Ожидающее подтверждение не связано с конкретным шагом; действие не запускалось"),
+            durationMs = 0,
+            error = "PENDING_CONFIRMATION_STEP_UNKNOWN"
+        )
         val result = run(
             script,
             resume = true,
             confirmationHandler = { stepId, prompt ->
-                if (stepId == approvedStepId) true
+                if (stepId == claimedStepId) true
                 else throw ConfirmationRequiredException(prompt, stepId)
             }
         )
@@ -321,15 +328,17 @@ class ScriptRunner(private val context: Context) {
     /** Отклонить ожидающее действие: сценарий завершается как CANCELLED. */
     fun rejectPending(script: ScriptDefinition): Boolean {
         val repository = ScriptRepository.getInstance(context)
-        val pending = repository.listPendingConfirmations()
+        val candidate = repository.listPendingConfirmations()
             .firstOrNull { it.scriptId == script.id && it.confirmed == null }
             ?: return false
-        // Clear the resume state first. If it cannot be durably removed, retain the
-        // pending record so the caller can see that rejection was not fully committed.
-        // If deleting the pending record then fails, the remaining confirmation is inert:
-        // approval requires a valid checkpoint and therefore cannot replay the action.
-        if (!clearCheckpoint(script.id)) return false
-        if (!repository.deletePendingConfirmation(pending.id)) return false
+        // Claim the same record used by approvePending before invalidating the checkpoint.
+        // Only one of approve/reject can consume it. If checkpoint invalidation fails,
+        // restore the record so the user can retry the rejection safely.
+        val pending = repository.consumePendingConfirmation(candidate.id, script.id) ?: return false
+        if (!clearCheckpoint(script.id)) {
+            if (!repository.savePendingConfirmation(pending)) return false
+            return false
+        }
         val recorded = recordExecution(
             script,
             ExecutionResult(
