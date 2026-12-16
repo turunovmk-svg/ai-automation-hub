@@ -504,6 +504,28 @@ class ScriptRepository private constructor(context: Context) {
     }
 
     /**
+     * Restore a confirmation consumed by a resume attempt, without overwriting a
+     * different record that may have appeared under the same key. Repeated restore of
+     * the exact same serialized record is idempotent.
+     */
+    @Synchronized
+    fun restorePendingConfirmation(confirmation: PendingConfirmation): Boolean {
+        if (!isValidStorageId(confirmation.id) || !isValidStorageId(confirmation.scriptId)) return false
+        return try {
+            val key = "pending_${confirmation.id}"
+            val expected = gson.toJson(confirmation)
+            val existing = prefs.getString(key, null)
+            if (existing != null) {
+                existing == expected
+            } else {
+                prefs.edit().putString(key, expected).commit()
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
      * Atomically claim one unresolved confirmation. The record is re-read and removed
      * under the repository monitor, so concurrent approve/reject calls cannot both win.
      * The returned value is usable only when the synchronous removal commit succeeds.
