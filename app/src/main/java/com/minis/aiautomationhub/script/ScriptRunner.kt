@@ -360,7 +360,7 @@ class ScriptRunner(private val context: Context) {
             // brittle allowlist of error strings. Validation, checkpoint/history writes,
             // and future preflight failures can all fail before the first active step.
             if (shouldRestorePendingConfirmation(executionStarted.get(), result.status) &&
-                !repository.savePendingConfirmation(pending)
+                !repository.restorePendingConfirmation(pending)
             ) {
                 return result.copy(
                     status = ScriptStatus.FAILED,
@@ -374,7 +374,7 @@ class ScriptRunner(private val context: Context) {
             // block, no workflow step could have run; restore the consumed approval.
             val pending = claimedPending
             if (pending != null && !executionStarted.get()) {
-                val restored = repository.savePendingConfirmation(pending)
+                val restored = repository.restorePendingConfirmation(pending)
                 if (!restored) {
                     // Preserve cancellation semantics, but make failed recovery visible in
                     // history so the UI/operator has a durable diagnostic when possible.
@@ -396,7 +396,7 @@ class ScriptRunner(private val context: Context) {
             // marker fires, restoring it could authorize duplicate external effects.
             val pending = claimedPending
             if (pending != null && !executionStarted.get()) {
-                if (!repository.savePendingConfirmation(pending)) {
+                if (!repository.restorePendingConfirmation(pending)) {
                     return recordExecution(
                         script,
                         ExecutionResult(
@@ -438,7 +438,7 @@ class ScriptRunner(private val context: Context) {
         val pending = repository.consumePendingConfirmation(candidate.id, script.id)
             ?: return@synchronized false
         if (!clearCheckpoint(script.id)) {
-            if (!repository.savePendingConfirmation(pending)) return@synchronized false
+            if (!repository.restorePendingConfirmation(pending)) return@synchronized false
             return@synchronized false
         }
         val recorded = recordExecution(
