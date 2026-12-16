@@ -508,6 +508,25 @@ private fun hasLiteralSensitiveQueryCredential(rawUrl: String): Boolean {
     }
 }
 
+private fun hasSensitiveOpenUrlCredential(rawUrl: String): Boolean {
+    // open-url launches an external browser and has no safe secret-substitution channel.
+    if (Regex("""\{\{\s*secret:[A-Za-z0-9_.-]+}}""", RegexOption.IGNORE_CASE).containsMatchIn(rawUrl)) {
+        return true
+    }
+    if (hasLiteralSensitiveQueryCredential(rawUrl)) return true
+    val path = runCatching { java.net.URI(rawUrl).rawPath.orEmpty() }.getOrDefault("")
+    if (Regex("""/bot[0-9]{6,}:[A-Za-z0-9_-]{20,}""", RegexOption.IGNORE_CASE).containsMatchIn(path)) return true
+    val segments = path.split('/').filter(String::isNotBlank)
+    val credentialNames = setOf("access_token", "access-token", "refresh_token", "refresh-token",
+        "api_key", "api-key", "secret", "password")
+    return segments.zipWithNext().any { (name, value) ->
+        val decodedName = runCatching {
+            java.net.URLDecoder.decode(name, StandardCharsets.UTF_8.name())
+        }.getOrDefault(name)
+        decodedName.lowercase() in credentialNames && value.isNotBlank()
+    }
+}
+
 /**
  * Reject inline credentials in sensitive HTTP headers, credential query parameters, and recognizable credential fields inside legacy HTTP bodies before cloud sync.
  * Secret values belong in the device's encrypted secret store. Walk nested maps/lists because
@@ -536,9 +555,15 @@ internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
                     !(placeholder.matches(text.trim()) ||
                         (name in setOf("authorization", "proxy-authorization") && bearerPlaceholder.matches(text.trim())))
             } == true
+            val stepType = value.entries.firstOrNull {
+                it.key is String && (it.key as String).equals("type", ignoreCase = true)
+            }?.value as? String
             val unsafeUrl = value.entries.any { (rawName, rawValue) ->
                 (rawName as? String)?.equals("url", ignoreCase = true) == true &&
-                    rawValue is String && hasLiteralSensitiveQueryCredential(rawValue)
+                    rawValue is String && (
+                        hasLiteralSensitiveQueryCredential(rawValue) ||
+                        (stepType == "open-url" && hasSensitiveOpenUrlCredential(rawValue))
+                    )
             }
             val unsafeBody = value.entries.any { (rawName, rawValue) ->
                 (rawName as? String)?.equals("body", ignoreCase = true) == true &&
