@@ -58,11 +58,22 @@ data class ExecutionCheckpoint(
     val workflowFingerprint: String = ""
 )
 
-/** Stable fingerprint of executable workflow content (excluding mutable UI/status metadata). */
+/**
+ * Fingerprint the persisted workflow identity and execution definition, not only its
+ * step list. A checkpoint must not survive a rename/version change or altered graph
+ * metadata and then be mistaken for the same saved workflow snapshot.
+ */
 internal fun workflowFingerprint(script: ScriptDefinition): String {
-    val executableShape = ModelGson.gson.toJson(script.steps)
+    val workflowSnapshot = mapOf(
+        "id" to script.id,
+        "name" to script.name,
+        "version" to script.version,
+        "steps" to script.steps,
+        "connections" to script.connections
+    )
+    val serialized = ModelGson.gson.toJson(workflowSnapshot)
     val digest = MessageDigest.getInstance("SHA-256")
-        .digest(executableShape.toByteArray(StandardCharsets.UTF_8))
+        .digest(serialized.toByteArray(StandardCharsets.UTF_8))
     return digest.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 }
 
