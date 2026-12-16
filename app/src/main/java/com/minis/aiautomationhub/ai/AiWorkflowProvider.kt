@@ -126,7 +126,7 @@ object WorkflowValidator {
             val char = text[i]
             if (inString) {
                 if (escaped) escaped = false
-                else if (char == '\\\\') escaped = true
+                else if (char == '\\') escaped = true
                 else if (char == '"') inString = false
                 continue
             }
@@ -140,7 +140,10 @@ object WorkflowValidator {
                 '}' -> {
                     objectDepth--
                     containerDepth--
-                    if (objectDepth == 0) return text.substring(start, i + 1)
+                    if (objectDepth == 0) {
+                        require(containerDepth == 0) { "Некорректная структура JSON в ответе AI" }
+                        return text.substring(start, i + 1)
+                    }
                 }
                 ']' -> containerDepth--
             }
