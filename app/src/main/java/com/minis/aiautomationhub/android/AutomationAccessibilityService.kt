@@ -104,7 +104,7 @@ class AutomationAccessibilityService : AccessibilityService() {
                     }
                 }
                 AndroidActionOperation.READ_TEXT_BY_VIEW_ID ->
-                    if (isSensitiveAccessibilityField(
+                    if (node.isPassword || isSensitiveAccessibilityField(
                             node.viewIdResourceName, node.hintText, node.contentDescription, node.text
                         )
                     ) {
@@ -113,7 +113,7 @@ class AutomationAccessibilityService : AccessibilityService() {
                         AccessibilityActionResult(true, node.text?.toString() ?: node.contentDescription?.toString().orEmpty())
                     }
                 AndroidActionOperation.WAIT_FOR_TEXT ->
-                    if (isSensitiveAccessibilityField(
+                    if (node.isPassword || isSensitiveAccessibilityField(
                             node.viewIdResourceName, node.hintText, node.contentDescription, node.text
                         )
                     ) {
