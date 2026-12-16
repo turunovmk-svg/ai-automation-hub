@@ -659,4 +659,29 @@ class ScriptGraphValidatorTest {
             errors.any { it.stepId == "unsafe-url-query" && it.message.contains("учётные данные") }
         )
     }
+
+    @Test
+    fun `rejects separator variants of authorization header names`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "authorization aliases",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api",
+                    headers = mapOf(
+                        "authori_zation" to "Bearer hardcoded-secret",
+                        "proxy_authorization" to "{{tokenVar}}"
+                    ),
+                    id = "unsafe-auth-aliases"
+                )
+            )
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue(
+            "Separator variants must retain strict authorization validation: $errors",
+            errors.any { it.stepId == "unsafe-auth-aliases" && it.message.contains("учётные данные") }
+        )
+    }
 }
