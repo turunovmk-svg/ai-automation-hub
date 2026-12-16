@@ -107,4 +107,12 @@ class WorkflowValidatorAndroidActionTest {
         assertTrue("AI output nesting must stay within the supported depth", error is IllegalArgumentException)
     }
 
+
+    @Test
+    fun aiWorkflowCannotInjectSecretsIntoBrowserActions() {
+        val unsafe = """{"id":"browser-secret","name":"Browser secret","version":1,"steps":[{"type":"browser-action","operation":"fill","selector":"input[name=email]","value":"{{secret:API_KEY}}","requireConfirmation":true}]}"""
+        val error = runCatching { WorkflowValidator.validate(unsafe, emptySet()) }.exceptionOrNull()
+        assertTrue("AI must not place application secrets into an authenticated web page", error is IllegalArgumentException)
+    }
+
 }
