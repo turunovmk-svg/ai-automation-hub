@@ -9,6 +9,7 @@ Status: source-level hardening; not runtime-verified until Android unit tests an
 - Checkpoints inside `Foreach` or `Loop` are marked `resumeSafe=false`. These bodies do not persist a durable iteration cursor, so resuming from the middle could repeat external side effects. The runner must stop rather than silently restart from the beginning.
 - `ModelGson` explicitly deserializes `resumeSafe`. If the field is absent or null, it defaults to `false`: old checkpoint formats cannot prove that a loop cursor is safe.
 - Checkpoint persistence failure must fail the execution rather than continue as though progress were durable.
+- Checkpoint replacement and deletion use a synchronous invalidation marker (`cp_invalid_<scriptId>`). The marker is written before replacing/removing the snapshot and cleared only after the operation commits. If the process dies mid-operation or cleanup fails, resume rejects the stale checkpoint rather than trusting the previous value.
 
 ## Deliberate limitation
 
