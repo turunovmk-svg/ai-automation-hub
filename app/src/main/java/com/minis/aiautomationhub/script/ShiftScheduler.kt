@@ -83,11 +83,9 @@ class ShiftApplyWorker(
             ShiftStatus.APPLIED, ShiftStatus.CONFLICT, ShiftStatus.CANCELLED, ShiftStatus.FAILED ->
                 return Result.success()
             ShiftStatus.SCHEDULED -> {
-                if (System.currentTimeMillis() < plan.scheduledAtEpochMillis) return Result.retry()
-                if (!plans.transition(plan.id, ShiftStatus.SCHEDULED, ShiftStatus.APPLYING)) {
-                    return Result.retry()
-                }
-                plan = plans.get(plan.id) ?: return Result.retry()
+                // Atomically check the due time and claim the plan. A concurrent
+                // reschedule cannot be raced by a worker that read an older time.
+                plan = plans.claimIfDue(plan.id) ?: return Result.retry()
             }
             ShiftStatus.APPLYING -> Unit
         }
