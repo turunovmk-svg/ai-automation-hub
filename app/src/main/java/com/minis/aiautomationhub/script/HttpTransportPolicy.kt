@@ -18,15 +18,12 @@ private fun hasLiteralSensitiveUrlPath(rawUrl: String): Boolean {
     val path = uri.path.orEmpty()
     if (Regex("""(?i)/bot[0-9]{6,}:[A-Za-z0-9_-]{20,}""").containsMatchIn(path)) return true
     val segments = uri.path.orEmpty().split('/').filter { it.isNotBlank() }
-    val pathCredentialNames = setOf(
-        "access_token", "refresh_token", "token", "api_key", "access_key",
-        "client_secret", "secret", "password", "session", "credential", "signature",
-        "authorization", "cookie"
-    )
     for (index in 0 until (segments.size - 1).coerceAtLeast(0)) {
-        val name = segments[index].trim().lowercase().replace('-', '_')
+        // Reuse the same canonicalization as headers and query parameters; otherwise
+        // paths such as /accessToken/value can evade the cleartext-credential policy.
+        val name = segments[index]
         val value = segments[index + 1]
-        if (name in pathCredentialNames && value.isNotBlank() &&
+        if (isSensitiveCredentialName(name) && value.isNotBlank() &&
             !value.matches(Regex("""(?i)\{\{\s*secret:[A-Za-z0-9_.-]+}}"""))
         ) return true
     }
