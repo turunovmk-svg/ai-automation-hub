@@ -66,6 +66,19 @@ class UrlGuardTest {
         assertTrue(UrlGuard.checkSyntax("https://[2606:4700:4700::1111]/").valid)
     }
 
+    @Test fun rejectsCredentialsAndSecretPlaceholdersForExternalOpenUrl() {
+        listOf(
+            "https://example.com/?access_token=abc123",
+            "https://example.com/?api%5Fkey=abc123",
+            "https://example.com/api_key/abc123",
+            "https://api.telegram.org/bot123456:abcdefghijklmnopqrstuvwxyz1234567890/sendMessage",
+            "https://example.com/?key={{secret:API_KEY}}"
+        ).forEach { url ->
+            assertNotNull("Should reject credential-bearing open-url: $url", UrlGuard.checkOpenUrlCredentialSafety(url))
+        }
+        assertNull(UrlGuard.checkOpenUrlCredentialSafety("https://example.com/path?lang=en"))
+    }
+
     @Test fun rejectsInvalidPorts() {
         assertFalse(UrlGuard.checkSyntax("https://example.com:0/").valid)
         assertFalse(UrlGuard.checkSyntax("https://example.com:65536/").valid)
