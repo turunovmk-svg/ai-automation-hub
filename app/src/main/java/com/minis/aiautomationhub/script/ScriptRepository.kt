@@ -119,7 +119,9 @@ class ScriptRepository private constructor(context: Context) {
         if (scripts.isEmpty() || scripts.map { it.id }.toSet().size != scripts.size) return false
         for (script in scripts) {
             if (!isValidStorageId(script.id)) return false
-            if (!overwrite && getScriptById(script.id) != null) return false
+            // Treat even an unreadable existing value as a conflict. Otherwise an import
+            // could replace a corrupted local backup merely because parsing returned null.
+            if (!overwrite && prefs.contains("script_${script.id}")) return false
             val tombstoneKey = "deleted_script_${script.id}"
             val rawTombstone = prefs.getString(tombstoneKey, null)
             val tombstoneVersion = if (rawTombstone == null) null else
