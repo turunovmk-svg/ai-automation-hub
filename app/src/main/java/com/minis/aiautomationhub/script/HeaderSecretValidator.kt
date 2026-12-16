@@ -48,9 +48,12 @@ internal object HeaderSecretValidator {
 
     /** Является ли имя чувствительным заголовком (регистронезависимо). */
     internal fun isSensitiveHeaderName(name: String): Boolean {
-        // Header names are case-insensitive; normalize separators too so a
-        // spelling variation cannot bypass redirect stripping or sync validation.
-        val key = name.trim().lowercase().replace('-', '_')
+        // Header names are case-insensitive. Normalize camelCase and punctuation
+        // as well as hyphens so XApiKey/XAccessKey cannot bypass redirect stripping.
+        val camelSeparated = name.trim().replace(Regex("([a-z0-9])([A-Z])")) { match ->
+            "${match.groupValues[1]}_${match.groupValues[2]}"
+        }
+        val key = camelSeparated.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
         return key in setOf(
             "authorization", "proxy_authorization", "cookie", "set_cookie",
             "x_api_key", "api_key", "apikey", "access_key", "x_access_key", "x_auth_token"
