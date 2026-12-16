@@ -127,7 +127,7 @@ class ScriptEngine(
     private val completedStepIds = mutableSetOf<String>()
     /** Переменные, значение которых получено из секрета — маскируются в логах/выводе. */
     private val secretDerivedVars = mutableSetOf<String>()
-    private var checkpointStepInFlight = false
+    private var checkpointStepInFlightDepth = 0
     private var nonResumableNestedDepth = 0
 
     /** Контекст исполнения, передаваемый каждому шагу. */
@@ -175,7 +175,7 @@ class ScriptEngine(
         toolResults.clear()
         stepCount = 0
         completedStepIds.clear()
-        checkpointStepInFlight = false
+        checkpointStepInFlightDepth = 0
         nonResumableNestedDepth = 0
 
         // Never reinterpret a checkpoint from another workflow or an impossible
@@ -252,7 +252,7 @@ class ScriptEngine(
                 )
             }
             val checkpointSaved = try {
-                checkpointStepInFlight = false
+                checkpointStepInFlightDepth = false
                 notifyCheckpoint(includeLegacyListener = false)
                 true
             } catch (_: Exception) {
@@ -325,7 +325,7 @@ class ScriptEngine(
         if (nonResumableNestedDepth == 0) {
             checkpointStateListener?.invoke(
                 currentTopIndex, vars, completed, secretDerivedVars.toSet(),
-                resumeSafe = !checkpointStepInFlight
+                resumeSafe = checkpointStepInFlightDepth == 0
             )
         }
     }
@@ -355,7 +355,7 @@ class ScriptEngine(
             // Persist an unsafe marker before entering any step that may have side effects.
             // If storage fails, the action is not entered. If the process dies after the
             // action but before completion is committed, resume will fail closed.
-            checkpointStepInFlight = true
+            checkpointStepInFlightDepth++
             notifyCheckpoint(includeLegacyListener = false)
             executeStep(step)
 
@@ -363,7 +363,7 @@ class ScriptEngine(
             // immediately afterwards; persisting this before observing cancellation avoids
             // replaying a completed external action.
             if (trackCompletion) completedStepIds.add(step.id)
-            checkpointStepInFlight = false
+            checkpointStepInFlightDepth = false
             notifyCheckpoint()
             if (isCancelled()) {
                 throw CancellationException("Выполнение отменено")
