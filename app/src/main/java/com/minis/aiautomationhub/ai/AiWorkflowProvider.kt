@@ -52,6 +52,19 @@ object WorkflowValidator {
         val parsed = ScriptDefinition.fromJsonSafe(ModelGson.gson, json)
             ?: throw IllegalArgumentException("Некорректная структура сценария (нужны id, name, version, steps)")
         validateAiSafety(parsed.steps)
+
+        // AI output is untrusted input. Apply the same structural, credential,
+        // duplicate-ID, and graph-cycle checks used by the visual editor before
+        // the draft can be persisted or executed. Warnings remain visible to the
+        // caller's editor; only errors reject the generated workflow.
+        val graphErrors = com.minis.aiautomationhub.script.ScriptGraphValidator
+            .validate(parsed)
+            .filter { it.severity == com.minis.aiautomationhub.script.Severity.ERROR }
+        require(graphErrors.isEmpty()) {
+            "AI-сценарий не прошёл проверку безопасности: " +
+                graphErrors.take(3).joinToString("; ") { it.message.take(180) }
+        }
+
         if (parsed.name.isBlank()) {
             throw IllegalArgumentException("AI вернул сценарий без имени")
         }
