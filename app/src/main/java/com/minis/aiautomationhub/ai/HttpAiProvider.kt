@@ -51,8 +51,11 @@ class HttpAiProvider(
             !endpoint.host.isNullOrBlank() && endpoint.userInfo == null &&
             endpoint.query == null && endpoint.fragment == null
         ) { "AI endpoint должен быть корректным HTTPS URL" }
-        val apiKey = secretStore.get(apiKeySecretName)
-            ?: throw IllegalStateException("Не найден ключ AI-провайдера")
+        val apiKey = try {
+            secretStore.get(apiKeySecretName)
+        } catch (_: Exception) {
+            throw IllegalStateException("Не удалось прочитать ключ AI-провайдера")
+        } ?: throw IllegalStateException("Не найден ключ AI-провайдера")
         val systemPrompt = """
             Ты предлагаешь ОДНО следующее действие для браузера. Верни только JSON:
             {"operation":"read-text|click|fill|submit","selector":"CSS selector","value":"","explanation":"короткое объяснение"}.
@@ -71,22 +74,31 @@ class HttpAiProvider(
             })
         }.toString()
         if (isCancelled()) throw IllegalStateException("AI-запрос отменён")
-        val response = httpEngine.execute(
-            HttpRequestSpec(
-                method = "POST",
-                url = baseUrl.trim().trimEnd('/') + "/chat/completions",
-                headers = mapOf("Authorization" to "Bearer $apiKey", "Content-Type" to "application/json"),
-                body = body,
-                timeoutMs = timeoutMs
-            ),
-            isCancelled
-        )
+        val response = try {
+            httpEngine.execute(
+                HttpRequestSpec(
+                    method = "POST",
+                    url = baseUrl.trim().trimEnd('/') + "/chat/completions",
+                    headers = mapOf("Authorization" to "Bearer $apiKey", "Content-Type" to "application/json"),
+                    body = body,
+                    timeoutMs = timeoutMs
+                ),
+                isCancelled
+            )
+        } catch (_: Exception) {
+            throw IllegalStateException("Ошибка запроса к AI-провайдеру")
+        }
         if (!response.success || response.statusCode !in 200..299) {
             throw IllegalStateException("AI-провайдер не смог предложить действие (HTTP ${response.statusCode})")
         }
-        val content = JSONObject(response.body).getJSONArray("choices")
-            .getJSONObject(0).getJSONObject("message").getString("content")
-        return parseBrowserActionSuggestion(content)
+        val content = try {
+            require(response.body.length <= 256_000) { "Ответ AI слишком большой" }
+            JSONObject(response.body).getJSONArray("choices")
+                .getJSONObject(0).getJSONObject("message").getString("content")
+        } catch (_: Exception) {
+            throw IllegalStateException("AI-провайдер вернул некорректный ответ")
+        }
+        return parseBrowserActionSuggestion(content, apiKey)
     }
 
     override fun generate(description: String, existingScriptIds: Set<String>): AiResult {
@@ -198,7 +210,7 @@ class HttpAiProvider(
     }
 }
 
-internal fun parseBrowserActionSuggestion(content: String): BrowserActionSuggestion {
+internal fun parseBrowserActionSuggestion(content: String, forbiddenSecret: String? = null): BrowserActionSuggestion {
     val json = WorkflowValidator.extractJsonObject(content)
     val result = JSONObject(json)
     val operation = result.opt("operation") as? String
@@ -213,8 +225,12 @@ internal fun parseBrowserActionSuggestion(content: String): BrowserActionSuggest
     require(selector.length <= 500 && value.length <= 4_000 && explanation.length <= 500) { "AI вернул слишком длинное действие" }
     if (operation in setOf("click", "fill", "submit")) require(selector.isNotBlank()) { "AI не указал CSS-селектор" }
     if (operation == "fill") require(value.isNotEmpty()) { "AI не указал значение для заполнения" }
-    require(!selector.contains("{{secret:", ignoreCase = true) && !value.contains("{{secret:", ignoreCase = true)) {
+    val secretPlaceholder = Regex("""\{\{\s*secret\s*:""", RegexOption.IGNORE_CASE)
+    require(!secretPlaceholder.containsMatchIn(selector) && !secretPlaceholder.containsMatchIn(value)) {
         "AI не может использовать секреты в браузерном действии"
     }
+    require(forbiddenSecret.isNullOrEmpty() ||
+        (!selector.contains(forbiddenSecret) && !value.contains(forbiddenSecret) && !explanation.contains(forbiddenSecret))
+    ) { "AI вернул данные, совпадающие с ключом провайдера" }
     return BrowserActionSuggestion(operation, selector, value, explanation)
 }
