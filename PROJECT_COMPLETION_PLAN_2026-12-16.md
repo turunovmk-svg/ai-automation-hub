@@ -90,3 +90,7 @@
 - Audit ScriptRunner/ScriptEngine cancellation, resume/checkpoints, history persistence, lock cleanup, WorkManager behavior, and UI progress synchronization.
 - Re-audit HTTP/browser security, secrets/log masking, provider integration, onboarding, settings, empty/error states, Gradle/workflow configuration.
 - After these source audits and fixes, run CI only after the user-authorized date; then resolve all failures before declaring ready.
+
+- Fixed a source-detected graph transform mismatch: node positions were not scaled in the same coordinate space as canvas wires; pan was also treated as dp in one path. Nodes and wires now use dp positions scaled by zoom and pixel pan offsets. A missing local density variable in the node composable was caught and fixed during the follow-up source inspection.
+- Removed the old professional-mode list of arbitrary legacy connections and its delete handler; those links were not runtime edges and could mislead users.
+- Current latest graph-related commit at time of this note: `fa92e60a60608ddc3c4608c4292b1dd2e7b8bed8`.
