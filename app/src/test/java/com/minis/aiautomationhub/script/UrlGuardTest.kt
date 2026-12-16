@@ -80,6 +80,10 @@ class UrlGuardTest {
             "https://example.com/access-token/abc123",
             "https://api.telegram.org/bot123456:abcdefghijklmnopqrstuvwxyz1234567890/sendMessage",
             "https://example.com/?key={{secret:API_KEY}}",
+            "https://example.com/download?X-Amz-Signature=deadbeef",
+            "https://example.com/callback?oauth_verifier=private-value",
+            "https://example.com/callback?signature=private-value",
+            "https://example.com/path/private-key/secret-value",
             "https://example.com/path/{{ secret:API_KEY }}"
         ).forEach { url ->
             assertNotNull("Should reject credential-bearing open-url: $url", UrlGuard.checkOpenUrlCredentialSafety(url))
