@@ -29,6 +29,15 @@ typealias UserConfirmationHandler = suspend (stepId: String, prompt: String) -> 
 typealias CheckpointListener = (stepIndex: Int, variables: Map<String, ScriptValue>, completedStepIds: Set<String>) -> Unit
 typealias CheckpointStateListener = (stepIndex: Int, variables: Map<String, ScriptValue>, completedStepIds: Set<String>, secretDerivedVariables: Set<String>) -> Unit
 
+/** Immutable snapshot for real-time UI progress; contains IDs/types, never variable values or secrets. */
+data class ScriptExecutionProgress(
+    val currentStepId: String? = null,
+    val currentStepType: String? = null,
+    val completedStepIds: Set<String> = emptySet(),
+    val totalSteps: Int = 0
+)
+typealias ExecutionProgressListener = (ScriptExecutionProgress) -> Unit
+
 /**
  * Чекпоинт выполнения для восстановления (resume).
  *
@@ -63,6 +72,7 @@ class ScriptEngine(
     private val isCancelled: () -> Boolean = { false },
     private val checkpointListener: CheckpointListener? = null,
     private val checkpointStateListener: CheckpointStateListener? = null,
+    private val progressListener: ExecutionProgressListener? = null,
     private val maxHttpTimeoutMs: Long = 60_000L
 ) {
 
@@ -71,6 +81,7 @@ class ScriptEngine(
     private val toolResults = mutableListOf<ToolResult>()
     private var stepCount = 0
     private var currentTopIndex = 0
+    private var totalTopLevelSteps = 0
     private val completedStepIds = mutableSetOf<String>()
     /** Переменные, значение которых получено из секрета — маскируются в логах/выводе. */
     private val secretDerivedVars = mutableSetOf<String>()
@@ -114,7 +125,11 @@ class ScriptEngine(
         logLines.clear()
         toolResults.clear()
         stepCount = 0
+        totalTopLevelSteps = script.steps.size
         completedStepIds.clear()
+        progressListener?.invoke(
+            ScriptExecutionProgress(completedStepIds = emptySet(), totalSteps = totalTopLevelSteps)
+        )
 
         // Never reinterpret a checkpoint from another workflow or an impossible
         // position as a valid resume; doing so can skip or repeat external side effects.
@@ -254,6 +269,14 @@ class ScriptEngine(
             // Живой лог выполнения: каждый запущенный шаг фиксируется с id и типом,
             // чтобы UI мог отрисовать прогресс и состояния шагов в реальном времени.
             context.log("▶ ${step.id.take(8)} ${step::class.simpleName}")
+            progressListener?.invoke(
+                ScriptExecutionProgress(
+                    currentStepId = step.id,
+                    currentStepType = step::class.simpleName,
+                    completedStepIds = completedStepIds.toSet(),
+                    totalSteps = totalTopLevelSteps
+                )
+            )
             executeStep(step)
             // Emit completion only after the step returns successfully; UI must not
             // count a merely-started or failed step as completed.
