@@ -65,8 +65,8 @@ internal object HeaderSecretValidator {
 
     /** Является ли заголовок авторизационным (Authorization / Proxy-Authorization). */
     internal fun isAuthorizationHeader(name: String): Boolean {
-        val key = name.trim().lowercase()
-        return key == "authorization" || key == "proxy-authorization"
+        val key = name.trim().lowercase().replace('-', '_')
+        return key == "authorization" || key == "proxy_authorization"
     }
 
     /**
