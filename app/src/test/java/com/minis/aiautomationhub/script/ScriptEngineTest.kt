@@ -24,6 +24,27 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `execution logs redact credentials before returning results`() = runTest {
+        val script = ScriptDefinition(
+            id = "redacted-log",
+            name = "Redacted log",
+            steps = listOf(
+                ScriptStep.Log(
+                    "Cookie: session=first-secret; auth=second-secret URL https://example.test/?accessToken=query-secret",
+                    id = "log-secret"
+                )
+            )
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        val output = result.log.joinToString("\\n")
+        listOf("first-secret", "second-secret", "query-secret").forEach { secret ->
+            assertFalse("Execution result leaked $secret", output.contains(secret))
+        }
+        assertTrue(output.contains("Cookie: ***"))
+    }
+
+    @Test
     fun `linear steps execute and log`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Линейный",
