@@ -313,7 +313,11 @@ object ScriptGraphValidator {
             }
         }
 
-        val cycleNode = findCycle(graph)
+        // The executable graph is derived from ordered ScriptStep trees, while legacy
+        // connections are still persisted by the visual editor. Validate both graphs:
+        // a cycle in legacy connections must be surfaced, but a harmless forward link
+        // must not be merged into the executable graph or create a false positive.
+        val cycleNode = findCycle(graph) ?: findConnectionCycle(script.connections)
         if (cycleNode != null) {
             issues.add(ValidationIssue(Severity.ERROR, cycleNode, "Обнаружен цикл in graph — выполнение невозможно"))
         }
@@ -392,6 +396,33 @@ object ScriptGraphValidator {
 
         graph.nodes.forEach { node ->
             if (dfs(node.stepId)) return cycleFound
+        }
+        return null
+    }
+
+    private fun findConnectionCycle(connections: Map<String, List<String>>): String? {
+        val adjacency = connections
+        val visited = mutableSetOf<String>()
+        val inStack = mutableSetOf<String>()
+        var cycleFound: String? = null
+
+        fun dfs(node: String): Boolean {
+            if (node in inStack) {
+                cycleFound = node
+                return true
+            }
+            if (node in visited) return false
+            visited.add(node)
+            inStack.add(node)
+            adjacency[node].orEmpty().forEach { next ->
+                if (dfs(next)) return true
+            }
+            inStack.remove(node)
+            return false
+        }
+
+        (connections.keys + connections.values.flatten()).forEach { node ->
+            if (dfs(node)) return cycleFound
         }
         return null
     }
