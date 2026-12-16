@@ -97,39 +97,40 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
-    fun `foreach body progress survives resume`() = runTest {
-        // Цикл по 3 элементам: body — Notification. Падение после 2-й итерации.
+    fun `foreach checkpoint fails closed rather than replaying completed side effects`() = runTest {
         val script = ScriptDefinition(
             id = "s3", name = "Перебор",
             steps = listOf(
-                ScriptStep.SetVariable(
-                    "items",
-                    ScriptValue.Str("a,b,c"),
-                    id = "v1"
-                ),
+                ScriptStep.SetVariable("items", ScriptValue.Str("a,b,c"), id = "v1"),
                 ScriptStep.Foreach(
                     collectionVariable = "items",
                     itemVariable = "item",
-                    body = listOf(
-                        ScriptStep.Notification("Элемент", "{{item}}", id = "b1")
-                    ),
+                    body = listOf(ScriptStep.Notification("Элемент", "{{item}}", id = "b1")),
                     id = "fe1"
                 )
             )
         )
         val host1 = CountingHost()
         var checkpoint: ExecutionCheckpoint? = null
-        // Падаем после 2-го уведомления (1-е — SetVariable, 2-е — body)
-        ScriptEngine(host1, checkpointListener = { idx, vars, completed ->
-            checkpoint = ExecutionCheckpoint("s3", idx, vars, completed, workflowFingerprint = workflowFingerprint(script))
-        }, isCancelled = { host1.sent.size >= 2 }).execute(script)
+        ScriptEngine(
+            host1,
+            checkpointStateListener = { idx, vars, completed, secretDerived, resumeSafe ->
+                checkpoint = ExecutionCheckpoint(
+                    "s3", idx, vars, completed, secretDerived,
+                    workflowFingerprint(script), resumeSafe
+                )
+            },
+            isCancelled = { host1.sent.size >= 2 }
+        ).execute(script)
+
+        assertEquals("Два внешних действия уже произошли до отмены", 2, host1.sent.size)
+        assertEquals("Контрольная точка внутри цикла не должна считаться безопасной", false, checkpoint!!.resumeSafe)
 
         val host2 = CountingHost()
         val result = ScriptEngine(host2).execute(script, resumeFrom = checkpoint)
-        assertEquals(ScriptStatus.COMPLETED, result.status)
-        // Осталась ровно одна итерация (c)
-        assertTrue(host2.sent.size >= 1)
-        assertTrue("Повторных доставок нет", host2.sent.toSet().size == host2.sent.size)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertTrue("Повторный запуск остановлен до внешних действий", host2.sent.isEmpty())
     }
 
     @Test
