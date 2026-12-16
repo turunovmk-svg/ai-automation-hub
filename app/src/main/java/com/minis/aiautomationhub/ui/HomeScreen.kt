@@ -68,7 +68,7 @@ fun HomeScreen(
             .getString("experience_mode", "simple") ?: "simple"
     }
 
-    val scripts by remember { mutableStateOf(repository.getScripts()) }
+    var scripts by remember { mutableStateOf(repository.getScripts()) }
     val runner = remember { com.minis.aiautomationhub.script.ScriptRunner(context) }
     var runningScriptId by remember { mutableStateOf<String?>(null) }
     var executionsVersion by remember { mutableStateOf(0) }
@@ -81,6 +81,7 @@ fun HomeScreen(
             delay(700)
         }
         runningScriptId = null
+        scripts = repository.getScripts()
         executionsVersion++  // перечитать историю после завершения
     }
 
@@ -170,14 +171,15 @@ fun HomeScreen(
             if (activeScript != null) {
                 // Блок следующего запуска — реальный сценарий
                 commonRunBlock(
-                    label = "Следующий запуск",
+                    label = "Быстрый запуск",
                     number = "#${activeScript.id.takeLast(4)}",
                     time = "${activeScript.steps.size} шагов",
                     suffix = "версия ${activeScript.version}",
                     name = activeScript.name,
                     meta = statusDescription(activeScript.status) +
-                        if (executions.isNotEmpty()) " · последний запуск: ${executions.first().startedAt}"
-                        else " · ещё не запускался",
+                        executions.firstOrNull { it.scriptId == activeScript.id }
+                            ?.let { " · последний запуск: ${it.startedAt}" }
+                            ?: " · ещё не запускался",
                     steps = activeScript.steps.mapIndexed { index, step ->
                         RouteStep(
                             label = "Шаг ${index + 1}",
@@ -231,7 +233,7 @@ fun HomeScreen(
             // Индекс сценариев — реальные
             commonIndexBlock(
                 title = "Сценарии",
-                linkLabel = "все ${scripts.size} →",
+                linkLabel = "всего ${scripts.size}",
                 scripts = scripts,
                 onScriptClick = onScriptClick
             )
