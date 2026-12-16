@@ -448,6 +448,11 @@ class ScriptEngine(
     companion object {
         private val VARIABLE_PATTERN = Regex("""\{\{([A-Za-z_][A-Za-z0-9_]*)}}""")
         private val SECRET_PATTERN = Regex("""\{\{secret:([^}]+)}}""")
+        // Keep secret and variable resolution in one pass over the original template.
+        // Group 1 is a secret name; group 2 is a workflow variable name.
+        private val TEMPLATE_TOKEN_PATTERN = Regex(
+            """\{\{secret:([^}]+)}}|\{\{([A-Za-z_][A-Za-z0-9_]*)}}"""
+        )
     }
 }
 
