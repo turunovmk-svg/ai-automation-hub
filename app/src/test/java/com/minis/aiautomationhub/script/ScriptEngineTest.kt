@@ -626,6 +626,7 @@ class ScriptEngineTest {
                 operation = AndroidActionOperation.READ_TEXT_BY_VIEW_ID,
                 targetPackage = "com.example.target",
                 selector = "com.example.target:id/message",
+                storeAs = "pageText",
                 requireConfirmation = false,
                 sensitiveOutput = false,
                 id = "unsafe-read"
