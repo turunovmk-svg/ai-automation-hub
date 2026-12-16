@@ -99,7 +99,7 @@ fun ShiftScreen(onBack: () -> Unit) {
             Text("2 · ЦЕЛЕВОЙ ШАГ", style = typography.monoSmall, color = colors.plot,
                 modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
             if (targets.isEmpty()) {
-                Text("В этом сценарии нет доступных шагов.", style = typography.bodyMedium, color = colors.onSurfaceVariant)
+                Text("В этом сценарии нет доступных шагов.", style = typography.bodyLarge, color = colors.onSurfaceVariant)
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     targets.forEach { target ->
@@ -230,7 +230,7 @@ fun ShiftScreen(onBack: () -> Unit) {
                     enabled = selectedTarget?.step?.let { supportsShiftEdit(it) } == true,
                     modifier = Modifier.fillMaxWidth().padding(top = 14.dp)
                 ) { Text("Создать сдвиг") }
-                statusMessage?.let { Text(it, style = typography.bodyMedium, color = colors.onSurface, modifier = Modifier.padding(top = 8.dp)) }
+                statusMessage?.let { Text(it, style = typography.bodyLarge, color = colors.onSurface, modifier = Modifier.padding(top = 8.dp)) }
             }
         }
 
@@ -245,7 +245,7 @@ fun ShiftScreen(onBack: () -> Unit) {
                     colors = CardDefaults.cardColors(containerColor = colors.surfaceElevated)) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text("${scriptsRepo.getScriptById(plan.scriptId)?.name ?: plan.scriptId} · ${shiftStatusLabel(plan.status)}",
-                            style = typography.bodyMedium, color = colors.onSurface)
+                            style = typography.bodyLarge, color = colors.onSurface)
                         Text("Шаг ${plan.targetStepId} · ${Instant.ofEpochMilli(plan.scheduledAtEpochMillis).atZone(runCatching { ZoneId.of(plan.timeZoneId) }.getOrDefault(zone)).format(timeFormatter)} · ${plan.timeZoneId}",
                             style = typography.bodySmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                         if (plan.status == ShiftStatus.SCHEDULED) {
@@ -315,7 +315,7 @@ private fun SelectableShiftRow(title: String, detail: String, selected: Boolean,
         colors = CardDefaults.cardColors(containerColor = if (selected) colors.plot.copy(alpha = 0.16f) else colors.surfaceElevated)
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
-            Text(title, style = hubTypography().bodyMedium, color = colors.onSurface)
+            Text(title, style = hubTypography().bodyLarge, color = colors.onSurface)
             Text(detail, style = hubTypography().monoSmall, color = colors.onSurfaceVariant)
         }
     }
