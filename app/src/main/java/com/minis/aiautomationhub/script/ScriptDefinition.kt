@@ -467,7 +467,14 @@ sealed class ScriptStep {
             if (operation == AndroidActionOperation.SET_TEXT_BY_VIEW_ID && allowPasswordField) {
                 throw ScriptExecutionException("Password-field automation is disabled for security")
             }
-            if (requireConfirmation) {
+            // Imported workflows cannot disable approval for actions that change the target app.
+            // Read/wait operations may be configured without a prompt; click, input, scroll,
+            // and back-navigation always require an explicit user decision.
+            val isReadOnlyOperation = operation in setOf(
+                AndroidActionOperation.READ_TEXT_BY_VIEW_ID,
+                AndroidActionOperation.WAIT_FOR_TEXT
+            )
+            if (requireConfirmation || !isReadOnlyOperation) {
                 val prompt = "Разрешить действие «${operation.wireName}» в приложении $packageName? Значение ввода не показывается."
                 val handler = ctx.confirmationHandler ?: run {
                     ctx.saveCheckpoint()
