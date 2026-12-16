@@ -17,7 +17,7 @@ internal object HeaderSecretValidator {
         ) || listOf(
             "auth", "token", "secret", "password", "credential", "session",
             "jwt", "signature", "api_key", "access_key", "client_key", "private_key", "bearer"
-        ).any(normalized::contains)
+        ).any { normalized.contains(it) }
     }
 
     private fun isAuthorizationHeader(name: String): Boolean {
