@@ -14,16 +14,23 @@ object ExecutionLogPolicy {
     private val querySecretPattern = Regex(
         """(?i)([?&](?:access_token|refresh_token|token|api_key|client_secret|password|secret|session|credential|signature)=)[^&#\s]+"""
     )
+    // Cookie headers are a compound value: masking only the first semicolon-delimited
+    // pair leaves subsequent session/authentication cookies exposed in diagnostics.
+    private val cookieHeaderPattern = Regex(
+        """(?i)\b(?:cookie|set-cookie)\b\s*[:=]\s*[^\r\n]+"""
+    )
     private val keyValueSecretPattern = Regex(
-        """(?i)\b(?:authorization|proxy-authorization|cookie|set-cookie|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|session(?:[_-]?id)?|credential|signature)\b\s*[:=]\s*([^&\s,;]+)"""
+        """(?i)\b(?:authorization|proxy-authorization|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|session(?:[_-]?id)?|credential|signature)\b\s*[:=]\s*([^&\s,;]+)"""
     )
 
     fun redactSensitiveText(input: String): String {
         var safe = bearerPattern.replace(input, "Bearer ***")
         safe = querySecretPattern.replace(safe) { match -> match.groupValues[1] + "***" }
+        safe = cookieHeaderPattern.replace(safe) { match ->
+            match.value.substringBefore(Regex("""\s*[:=]\s*""").find(match.value)?.value ?: "") + "***"
+        }
         safe = keyValueSecretPattern.replace(safe) { match ->
-            val prefix = match.value.substringBefore(match.groupValues[1])
-            prefix + "***"
+            match.value.substringBefore(match.groupValues[1]) + "***"
         }
         return safe
     }
