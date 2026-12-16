@@ -78,8 +78,8 @@ class AutomationAccessibilityService : AccessibilityService() {
                 AndroidActionOperation.CLICK_TEXT, AndroidActionOperation.CLICK_VIEW_ID ->
                     AccessibilityActionResult(clickNodeOrParent(node), safeMessage = "Android UI click failed")
                 AndroidActionOperation.SET_TEXT_BY_VIEW_ID -> {
-                    if (node.isPassword && !allowPasswordField) {
-                        AccessibilityActionResult(false, safeMessage = "Password field input requires explicit permission")
+                    if (node.isPassword || allowPasswordField) {
+                        AccessibilityActionResult(false, safeMessage = "Password-field automation is disabled for security")
                     } else if (!node.isEditable) {
                         AccessibilityActionResult(false, safeMessage = "Selected UI element is not editable")
                     } else {
