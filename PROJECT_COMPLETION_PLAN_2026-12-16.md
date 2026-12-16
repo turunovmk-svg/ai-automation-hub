@@ -112,3 +112,6 @@
 - These changes are source-reviewed only; unit tests and compilation remain pending until the approved CI window.
 
 - Critical resume-safety fix: `ScriptRunner.run(resume=true)` previously loaded a checkpoint if available but otherwise passed null to the engine, which could interpret the request as a fresh execution. It now fails closed and records `RESUME_CHECKPOINT_MISSING_OR_INVALID` without executing steps when the checkpoint is absent or invalid. This prevents accidental replay of earlier external side effects. Source reviewed; compilation/tests remain pending.
+
+- Confirmation rejection is now fail-closed: durable checkpoint removal must succeed before the pending confirmation is deleted. If checkpoint cleanup fails, the pending action remains visible and rejection reports failure; if pending deletion fails after checkpoint removal, approval cannot resume because the checkpoint is gone.
+- General execution logs no longer copy the full confirmation prompt. Prompts may contain page-derived or secret-derived text; the prompt remains only in the dedicated pending-confirmation record required by the approval UI.
