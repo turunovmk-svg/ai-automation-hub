@@ -184,7 +184,7 @@ object UrlGuard {
         return false
     }
 
-    private fun isBlockedIpv4(b: ByteArray): Boolean {
+    internal fun isBlockedIpv4(b: ByteArray): Boolean {
         if (b.size != 4) return true
         val v = b.map { it.toInt() and 0xFF }
         val first = v[0]
