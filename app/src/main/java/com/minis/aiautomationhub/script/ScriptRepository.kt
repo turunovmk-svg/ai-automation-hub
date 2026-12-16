@@ -89,8 +89,9 @@ class ScriptRepository private constructor(context: Context) {
     /** Сохранить сценарий. Возвращает false, если сценарий с таким id уже существует и overwrite=false. */
     @Synchronized
     fun saveScript(script: ScriptDefinition, overwrite: Boolean = true): Boolean {
-        if (!isValidStorageId(script.id)) return false
-        if (!overwrite && getScriptById(script.id) != null) return false
+        if (!isValidStorageId(script.id) || script.name.isBlank() || script.version < 1) return false
+        // An invalid existing value is still user data: do not treat failed parsing as absence.
+        if (!overwrite && prefs.contains("script_${script.id}")) return false
         val json = gson.toJson(script)
         // A restored workflow and its tombstone are one logical state transition.
         // Commit both changes together: separate commits could leave a newer live
@@ -118,7 +119,7 @@ class ScriptRepository private constructor(context: Context) {
     fun saveScriptsAtomically(scripts: List<ScriptDefinition>, overwrite: Boolean = false): Boolean {
         if (scripts.isEmpty() || scripts.map { it.id }.toSet().size != scripts.size) return false
         for (script in scripts) {
-            if (!isValidStorageId(script.id)) return false
+            if (!isValidStorageId(script.id) || script.name.isBlank() || script.version < 1) return false
             // Treat even an unreadable existing value as a conflict. Otherwise an import
             // could replace a corrupted local backup merely because parsing returned null.
             if (!overwrite && prefs.contains("script_${script.id}")) return false
