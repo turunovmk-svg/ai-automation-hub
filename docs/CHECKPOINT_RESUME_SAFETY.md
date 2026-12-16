@@ -6,6 +6,7 @@ Status: source-level hardening; not runtime-verified until Android unit tests an
 
 - A checkpoint is bound to the exact saved workflow snapshot (ID, name, version, executable steps, and connections). A mismatch is rejected.
 - Every step ID, including nested branch/loop IDs, must be nonblank and unique before a checkpoint can be resumed.
+- Completed IDs inside mutually exclusive `Condition` or `UserConfirmation` branches must be compatible with a single selected branch. A checkpoint claiming progress in both sides is rejected, because global step IDs alone cannot safely represent two contradictory execution paths.
 - Checkpoints inside `Foreach` or `Loop` are marked `resumeSafe=false`. These bodies do not persist a durable iteration cursor, so resuming from the middle could repeat external side effects. The runner must stop rather than silently restart from the beginning.
 - `ModelGson` explicitly deserializes `resumeSafe`. If the field is absent or null, it defaults to `false`: old checkpoint formats cannot prove that a loop cursor is safe.
 - Checkpoint persistence failure must fail the execution rather than continue as though progress were durable. Both storage APIs that return `false` and storage APIs that throw are treated as failures; cleanup is best-effort and does not expose storage exception text.
