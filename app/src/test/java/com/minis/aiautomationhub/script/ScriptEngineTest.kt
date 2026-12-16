@@ -961,4 +961,20 @@ class ScriptEngineTest {
         assertFalse(hasPartialNestedContainer(steps, setOf("confirm-child", "confirmation")))
     }
 
+
+    @Test
+    fun `malformed step ID fails before execution side effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "malformed-step-id",
+            name = "Malformed identity",
+            steps = listOf(ScriptStep.Notification("title", "must not run", id = "bad id"))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("DUPLICATE_STEP_IDS", result.error)
+        assertTrue(host.notifications.isEmpty())
+    }
+
 }
