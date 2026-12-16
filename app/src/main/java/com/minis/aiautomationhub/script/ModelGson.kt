@@ -59,6 +59,20 @@ private class ExecutionCheckpointDeserializer : JsonDeserializer<ExecutionCheckp
         } else {
             emptySet<String>()
         }
-        return ExecutionCheckpoint(scriptId, stepIndex, variables, completedStepIds, secretDerivedVariables)
+        // New checkpoints are bound to the exact executable workflow. Preserve this
+        // field during encrypted checkpoint round-trips; missing values remain empty
+        // and are rejected by the resume validation (fail closed).
+        val workflowFingerprint = obj.get("workflowFingerprint")
+            ?.takeUnless { it.isJsonNull }
+            ?.asString
+            ?: ""
+        return ExecutionCheckpoint(
+            scriptId,
+            stepIndex,
+            variables,
+            completedStepIds,
+            secretDerivedVariables,
+            workflowFingerprint
+        )
     }
 }
