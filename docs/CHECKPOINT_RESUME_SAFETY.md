@@ -51,4 +51,4 @@ Before release, run on the final integrated branch:
 - `./gradlew :app:compileDebugUnitTestKotlin --no-daemon`
 - `./gradlew :app:testDebugUnitTest --no-daemon`
 
-Regression tests must cover unsafe checkpoint serialization, missing `resumeSafe` metadata, loop resume rejection, workflow fingerprint mismatch, duplicate IDs, and normal top-level/conditional resume. Source inspection is not a substitute for these results.
+Regression tests must cover unsafe checkpoint serialization, missing `resumeSafe` metadata, loop resume rejection, workflow fingerprint mismatch, duplicate IDs, invalid-checkpoint rejection before the execution-start marker, and normal top-level/conditional resume. The current regression source includes a check that a fingerprint-mismatched checkpoint fails before the listener or external action runs; it has not been executed yet. Source inspection is not a substitute for these results.
