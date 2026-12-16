@@ -71,6 +71,9 @@ fun HomeScreen(
     var scripts by remember { mutableStateOf(repository.getScripts()) }
     val runner = remember { com.minis.aiautomationhub.script.ScriptRunner(context) }
     var runningScriptId by remember { mutableStateOf<String?>(null) }
+    var liveProgress by remember {
+        mutableStateOf<com.minis.aiautomationhub.script.ScriptExecutionProgress?>(null)
+    }
     var executionsVersion by remember { mutableStateOf(0) }
     val executions by remember(executionsVersion) { mutableStateOf(repository.getExecutionHistory()) }
 
@@ -85,8 +88,10 @@ fun HomeScreen(
             checks++
         }
         while (runner.isRunning(id)) {
-            delay(700)
+            liveProgress = runner.progress(id)
+            delay(300)
         }
+        liveProgress = null
         runningScriptId = null
         scripts = repository.getScripts()
         executionsVersion++  // перечитать историю после завершения
@@ -183,10 +188,14 @@ fun HomeScreen(
                     time = "Версия ${activeScript.version}",
                     suffix = "· ${activeScript.steps.size} шагов",
                     name = activeScript.name,
-                    meta = statusDescription(activeScript.status) +
-                        executions.firstOrNull { it.scriptId == activeScript.id }
-                            ?.let { " · последний запуск: ${it.startedAt}" }
-                            ?: " · ещё не запускался",
+                    meta = if (runningScriptId == activeScript.id) {
+                        "Выполнение: ${liveProgress?.completedStepIds?.size ?: 0} / ${activeScript.steps.size} шагов"
+                    } else {
+                        statusDescription(activeScript.status) +
+                            (executions.firstOrNull { it.scriptId == activeScript.id }
+                                ?.let { " · последний запуск: ${it.startedAt}" }
+                                ?: " · ещё не запускался")
+                    },
                     steps = activeScript.steps.mapIndexed { index, step ->
                         RouteStep(
                             label = "Шаг ${index + 1}",
@@ -205,8 +214,13 @@ fun HomeScreen(
                                 is ScriptStep.OpenUrl -> commonIcons.routeApi
                                 else -> commonIcons.routeCheck
                             },
-                            done = activeScript.status == ScriptStatus.COMPLETED,
-                            active = false
+                            done = if (runningScriptId == activeScript.id) {
+                                liveProgress?.completedStepIds?.contains(step.id) == true
+                            } else {
+                                activeScript.status == ScriptStatus.COMPLETED
+                            },
+                            active = runningScriptId == activeScript.id &&
+                                liveProgress?.currentStepId == step.id
                         )
                     },
                     onRunNow = {
