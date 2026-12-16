@@ -289,11 +289,7 @@ fun RoutesScreen(
                 .padding(start = 22.dp, end = 20.dp)
         ) {
             // Мастхед + переключатель режима
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Column {
                     commonMarginalia("ЛИСТ 014 · МАРШРУТЫ · HUB/07")
                     Text(
@@ -307,14 +303,19 @@ fun RoutesScreen(
                         color = colors.onSurfaceVariant
                     )
                 }
-                Row {
-                    ModeButton(mode = EditorMode.List, current = mode, label = "СПИСОК") {
-                        mode = EditorMode.List
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    ModeButton(mode = EditorMode.Graph, current = mode, label = "ВИЗУАЛЬНАЯ СХЕМА") {
-                        mode = EditorMode.Graph
-                    }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ModeButton(
+                        mode = EditorMode.List, current = mode, label = "СПИСОК ШАГОВ",
+                        modifier = Modifier.weight(1f)
+                    ) { mode = EditorMode.List }
+                    ModeButton(
+                        mode = EditorMode.Graph, current = mode, label = "ВИЗУАЛЬНАЯ СХЕМА",
+                        modifier = Modifier.weight(1f)
+                    ) { mode = EditorMode.Graph }
                 }
             }
 
@@ -911,19 +912,21 @@ private fun ModeButton(
     mode: EditorMode,
     current: EditorMode,
     label: String,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val colors = hubColors()
     val typography = hubTypography()
     val active = mode == current
     Box(
-        modifier = Modifier
+        modifier = modifier
             .background(
                 if (active) colors.plot else colors.surfaceElevated,
                 RoundedCornerShape(2.dp)
             )
             .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .padding(horizontal = 6.dp, vertical = 10.dp),
+        contentAlignment = androidx.compose.ui.Alignment.Center
     ) {
         Text(
             text = label,
