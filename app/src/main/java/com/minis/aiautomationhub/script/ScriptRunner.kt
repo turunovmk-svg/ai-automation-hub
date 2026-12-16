@@ -348,12 +348,13 @@ class ScriptRunner(private val context: Context) {
                 reservation = reservation,
                 executionStarted = executionStarted
             )
-            val definitelyNotStarted = result.error in setOf(
-                "EXECUTION_RESERVATION_LOST",
-                "VALIDATION_FAILED",
-                "RESUME_CHECKPOINT_MISSING_OR_INVALID"
-            )
-            if (definitelyNotStarted && !repository.savePendingConfirmation(pending)) {
+            // Restore the approval based on the engine's side-effect boundary, not a
+            // brittle allowlist of error strings. Validation, checkpoint/history writes,
+            // and future preflight failures can all fail before the first active step.
+            if (!executionStarted.get() &&
+                (result.status == ScriptStatus.FAILED || result.status == ScriptStatus.CANCELLED) &&
+                !repository.savePendingConfirmation(pending)
+            ) {
                 return result.copy(
                     status = ScriptStatus.FAILED,
                     error = "PENDING_CONFIRMATION_RESTORE_FAILED",
@@ -382,6 +383,33 @@ class ScriptRunner(private val context: Context) {
                 }
             }
             throw cancelled
+        } catch (_: Exception) {
+            // Unexpected failures between consuming approval and entering the engine
+            // must not silently discard a still-unexecuted approval. Once the start
+            // marker fires, restoring it could authorize duplicate external effects.
+            val pending = claimedPending
+            if (pending != null && !executionStarted.get()) {
+                if (!repository.savePendingConfirmation(pending)) {
+                    return recordExecution(
+                        script,
+                        ExecutionResult(
+                            status = ScriptStatus.FAILED,
+                            log = listOf("Подготовка продолжения завершилась ошибкой; подтверждение не удалось восстановить. Не повторяйте запуск автоматически."),
+                            durationMs = 0,
+                            error = "PENDING_CONFIRMATION_RESTORE_FAILED"
+                        )
+                    )
+                }
+            }
+            return recordExecution(
+                script,
+                ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = listOf("Не удалось безопасно продолжить сценарий; проверьте состояние перед повторным запуском."),
+                    durationMs = 0,
+                    error = "APPROVAL_RESUME_FAILED"
+                )
+            )
         } finally {
             running.remove(script.id, reservation)
             if (claimedPending == null) executionProgress.remove(script.id)
