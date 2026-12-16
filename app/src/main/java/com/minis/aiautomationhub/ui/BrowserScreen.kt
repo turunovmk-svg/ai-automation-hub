@@ -759,6 +759,11 @@ private fun validateSafeBrowserUrl(url: String): String? {
     if (!isSecureBrowserUrl(url)) return "Browser Manager разрешает только HTTPS: это защищает cookies и учётные данные от передачи по открытому HTTP"
     val syntax = UrlGuard.checkSyntax(url)
     if (!syntax.valid) return syntax.error ?: "Некорректный URL"
+    // Do not navigate authenticated WebView sessions to URLs that carry tokens,
+    // signed parameters, OAuth codes, or credentials in the path/fragment.
+    if (UrlGuard.checkOpenUrlCredentialSafety(url) != null) {
+        return "Browser Manager блокирует URL с учётными данными в адресе"
+    }
     val host = syntax.host ?: return "В URL отсутствует хост"
     return try {
         val addresses = InetAddress.getAllByName(host).toList()
