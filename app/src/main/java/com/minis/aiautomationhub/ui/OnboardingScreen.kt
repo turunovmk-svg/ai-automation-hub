@@ -64,11 +64,11 @@ fun OnboardingScreen(
 
             commonMasthead(
                 title = "Автоматизация с первого шага",
-                subtitle = "ЛОКАЛЬНЫЙ ДЕМО-СЦЕНАРИЙ БЕЗ ВНЕШНИХ API"
+                subtitle = "СНАЧАЛА ПОПРОБУЙТЕ БЕЗОПАСНЫЙ ЛОКАЛЬНЫЙ ПРИМЕР"
             )
 
             Text(
-                text = "ВЫБЕРИТЕ РЕЖИМ — ЕГО МОЖНО ПОМЕНЯТЬ ПОЗЖЕ",
+                text = "КАК ВАМ УДОБНЕЕ РАБОТАТЬ? РЕЖИМ МОЖНО ПОМЕНЯТЬ ПОЗЖЕ",
                 style = typography.monoSmall,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(
@@ -95,9 +95,9 @@ fun OnboardingScreen(
                         }
                         .padding(12.dp)
                 ) {
-                    Text("ПРОСТОЙ", style = typography.monoMedium, color = colors.onSurface)
+                    Text("ПРОСТОЙ РЕЖИМ", style = typography.monoMedium, color = colors.onSurface)
                     Text(
-                        "Начните с понятных шагов и подсказок.",
+                        "Опишите задачу обычными словами. Приложение поможет составить сценарий.",
                         style = typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
@@ -115,9 +115,9 @@ fun OnboardingScreen(
                         }
                         .padding(12.dp)
                 ) {
-                    Text("ПРОФИ", style = typography.monoMedium, color = colors.onSurface)
+                    Text("ПРОФЕССИОНАЛЬНЫЙ", style = typography.monoMedium, color = colors.onSurface)
                     Text(
-                        "Схема, связи и расширенные настройки.",
+                        "Полный редактор схем, связей и настроек.",
                         style = typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
@@ -128,13 +128,14 @@ fun OnboardingScreen(
             commonRunBlock(
                 label = "Демо-сценарий",
                 number = "№ 000-Д",
-                time = "14:32",
-                suffix = "сейчас",
+                time = "Ещё не запускался",
+                suffix = "демо",
                 name = "Проверка условия → уведомление",
-                meta = "2 шага · переменная · условие · уведомление",
+                meta = "3 шага · переменная → условие → уведомление",
                 steps = listOf(
-                    RouteStep("VAR", commonIcons.routeApi, done = true, active = true),
-                    RouteStep("IF", commonIcons.routeCheck, done = true, active = true)
+                    RouteStep("ПЕРЕМЕННАЯ", commonIcons.routeApi, done = false, active = false),
+                    RouteStep("УСЛОВИЕ", commonIcons.routeCheck, done = false, active = false),
+                    RouteStep("УВЕДОМЛЕНИЕ", commonIcons.routeTg, done = false, active = false)
                 ),
                 onRunNow = onRunDemo,
                 onOpenScenario = onOpenScenario
@@ -163,23 +164,12 @@ fun OnboardingScreen(
                 onboardingRow("04", "Интеграции", "Telegram, AI, HTTP, почта", commonIcons.dockIntegrations)
             }
 
-            Button(
-                onClick = onRunDemo,
-                modifier = Modifier.fillMaxWidth().height(HubComponent.buttonHeight),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.plot,
-                    contentColor = colors.plotInverse
-                ),
-                shape = HubShape.none
-            ) {
-                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = commonIcons.routeTg,
-                        contentDescription = null
-                    )
-                    Text(text = "ЗАПУСТИТЬ ДЕМО", style = typography.monoMedium, color = colors.plotInverse)
-                }
-            }
+            Text(
+                text = "Пример выполняется на телефоне и не требует внешних API. После запуска откроется журнал, где можно посмотреть результат.",
+                style = typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 12.dp)
+            )
 
             Button(
                 onClick = onSkip,
