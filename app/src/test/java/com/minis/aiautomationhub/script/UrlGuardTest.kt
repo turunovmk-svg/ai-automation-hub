@@ -83,6 +83,9 @@ class UrlGuardTest {
             "https://example.com/download?X-Amz-Signature=deadbeef",
             "https://example.com/callback?oauth_verifier=private-value",
             "https://example.com/callback?signature=private-value",
+            "https://example.com/callback#access_token=private-value",
+            "https://example.com/callback#id_token=private-value",
+            "https://example.com/callback#state=ok&refresh_token=private-value",
             "https://example.com/path/private-key/secret-value",
             "https://example.com/path/{{ secret:API_KEY }}"
         ).forEach { url ->
