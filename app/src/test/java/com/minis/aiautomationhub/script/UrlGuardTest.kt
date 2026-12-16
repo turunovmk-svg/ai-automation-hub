@@ -180,4 +180,11 @@ class UrlGuardTest {
             assertTrue("Should block $ip", UrlGuard.isBlockedAddress(InetAddress.getByName(ip)))
         }
     }
+    @Test
+    fun `URL log masking strips fragments and query values`() {
+        assertEquals("https://example.com/path", maskUrlForLog("https://example.com/path#access_token=private"))
+        assertEquals("https://example.com/path?***", maskUrlForLog("https://example.com/path?token=private#id_token=also-private"))
+        assertEquals("https://example.com/path", maskUrlForLog("https://example.com/path"))
+    }
+
 }
