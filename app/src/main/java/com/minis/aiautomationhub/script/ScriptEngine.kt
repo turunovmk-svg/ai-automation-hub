@@ -241,7 +241,7 @@ class ScriptEngine(
             // A confirmation pause is resumable only outside repeated bodies, whose
             // iteration cursor is not persisted. Commit a safe pre-action snapshot before
             // reporting WAITING_CONFIRMATION so approval can resume the exact workflow.
-            if (nonResumableNestedDepth > 0) {
+            if (nonResumableNestedDepth > 0 || checkpointStepInFlightDepth > 1) {
                 log("Подтверждение внутри повторяемого тела нельзя безопасно восстановить")
                 return ExecutionResult(
                     status = ScriptStatus.FAILED,
@@ -252,7 +252,7 @@ class ScriptEngine(
                 )
             }
             val checkpointSaved = try {
-                checkpointStepInFlightDepth = false
+                checkpointStepInFlightDepth = 0
                 notifyCheckpoint(includeLegacyListener = false)
                 true
             } catch (_: Exception) {
@@ -363,7 +363,7 @@ class ScriptEngine(
             // immediately afterwards; persisting this before observing cancellation avoids
             // replaying a completed external action.
             if (trackCompletion) completedStepIds.add(step.id)
-            checkpointStepInFlightDepth = false
+            checkpointStepInFlightDepth--
             notifyCheckpoint()
             if (isCancelled()) {
                 throw CancellationException("Выполнение отменено")
