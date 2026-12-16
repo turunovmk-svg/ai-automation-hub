@@ -338,12 +338,12 @@ class ScriptEngine(
                 error = "STEP_EXECUTION_FAILED",
                 toolResults = toolResults.toList()
             )
-        } catch (e: CancellationException) {
+        } catch (_: CancellationException) {
             ExecutionResult(
                 status = ScriptStatus.CANCELLED,
                 log = logLines.toList(),
                 durationMs = System.currentTimeMillis() - startTime,
-                error = e.message ?: "Выполнение отменено",
+                error = "EXECUTION_CANCELLED",
                 toolResults = toolResults.toList()
             )
         } catch (e: ConfirmationRequiredException) {
