@@ -322,7 +322,7 @@ class ScriptEngine(
         // The enclosing Loop/Foreach already persisted an unsafe marker. Rewriting the
         // encrypted checkpoint for every repeated body step adds I/O without making that
         // ambiguous mid-iteration state resumable.
-        if (nonResumableNestedDepth == 0) {
+        if (nonResumableNestedDepth == 0 && checkpointStepInFlightDepth <= 1) {
             checkpointStateListener?.invoke(
                 currentTopIndex, vars, completed, secretDerivedVars.toSet(),
                 resumeSafe = checkpointStepInFlightDepth == 0
