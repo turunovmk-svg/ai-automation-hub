@@ -59,14 +59,13 @@ object ScriptTransfer {
             return listOf(root)
         }
 
-        val map = try {
-            gson.fromJson(json, object : TypeToken<Map<*, *>>() {}.type) as? Map<*, *>
-                ?: throw IllegalArgumentException("Документ должен быть JSON-объектом")
-        } catch (e: IllegalArgumentException) {
-            throw e
+        val parsedRoot: Any? = try {
+            gson.fromJson(json, object : TypeToken<Map<*, *>>() {}.type)
         } catch (_: Exception) {
             throw IllegalArgumentException("Некорректный JSON")
         }
+        val map = parsedRoot as? Map<*, *>
+            ?: throw IllegalArgumentException("Документ должен быть JSON-объектом")
 
         val app = map["app"]
         if (app != null && app != APP_ID) {
