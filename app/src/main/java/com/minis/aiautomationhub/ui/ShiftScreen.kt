@@ -279,11 +279,12 @@ private fun buildReplacement(step: ScriptStep, value: String): ScriptStep? = try
     when (step) {
         is ScriptStep.Log -> if (value.length <= 20_000) step.copy(message = value) else null
         is ScriptStep.Notification -> {
-            if (value.length > 20_000) return null
-            val split = value.split("\n", limit = 2)
-            val title = split.firstOrNull().orEmpty()
-            val body = split.getOrElse(1) { "" }
-            if (title.isBlank() || body.isBlank()) null else step.copy(title = title, text = body)
+            if (value.length > 20_000) null else {
+                val split = value.split("\n", limit = 2)
+                val title = split.firstOrNull().orEmpty()
+                val body = split.getOrElse(1) { "" }
+                if (title.isBlank() || body.isBlank()) null else step.copy(title = title, text = body)
+            }
         }
         is ScriptStep.OpenUrl -> {
             val trimmed = value.trim()
