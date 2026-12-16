@@ -126,11 +126,16 @@ class ScriptRunner(private val context: Context) {
             val checkpoint = if (resume) loadCheckpoint(script) else null
             // Чекпоинт НЕ удаляем заранее: если возобновлённый запуск упадёт,
             // он должен остаться для следующего resume.
-            val result = engine.execute(script, resumeFrom = checkpoint)
+            var result = engine.execute(script, resumeFrom = checkpoint)
 
-            // Успешное завершение — чекпоинт больше не нужен
-            if (result.status == ScriptStatus.COMPLETED) {
-                clearCheckpoint(script.id)
+            // A stale checkpoint can replay external side effects after a completed run.
+            // If its durable removal fails, report the cleanup failure explicitly.
+            if (result.status == ScriptStatus.COMPLETED && !clearCheckpoint(script.id)) {
+                result = result.copy(
+                    status = ScriptStatus.FAILED,
+                    error = "CHECKPOINT_CLEANUP_FAILED",
+                    log = result.log + "Сценарий выполнился, но контрольную точку не удалось удалить. Не возобновляйте сценарий автоматически: внешние действия могли уже выполниться."
+                )
             }
 
             return@withContext recordExecution(script, result)
@@ -344,8 +349,8 @@ class ScriptRunner(private val context: Context) {
         return ids
     }
 
-    fun clearCheckpoint(scriptId: String) {
-        prefs.removeSync("cp_$scriptId")
+    fun clearCheckpoint(scriptId: String): Boolean {
+        return prefs.removeSync("cp_$scriptId")
     }
 
     fun hasCheckpoint(scriptId: String): Boolean = prefs.getString("cp_$scriptId", null) != null
