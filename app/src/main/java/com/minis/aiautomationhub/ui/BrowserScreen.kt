@@ -740,7 +740,12 @@ fun BrowserScreen() {
                                         withContext(Dispatchers.Main.immediate) {
                                             if (confirmationDecision != null) deferred.complete(false)
                                             else {
-                                                confirmationPrompt = operation.confirmationPrompt(origin, suggestion.selector)
+                                                val valuePreview = if (operation == BrowserOperation.FILL) {
+                                                    "\nЗначение для ввода: " + suggestion.value.take(200) +
+                                                        if (suggestion.value.length > 200) "…" else ""
+                                                } else ""
+                                                confirmationPrompt = operation.confirmationPrompt(origin, suggestion.selector) +
+                                                    "\nОбоснование AI: " + suggestion.explanation.take(200) + valuePreview
                                                 confirmationDecision = deferred
                                             }
                                         }
