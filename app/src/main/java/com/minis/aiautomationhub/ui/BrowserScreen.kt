@@ -800,8 +800,9 @@ private suspend fun executeBrowserRequest(
             "(function(s,v){var e=document.querySelector(s);if(!e)return 'ERROR:Элемент не найден';" +
                 "if(!(e instanceof HTMLInputElement||e instanceof HTMLTextAreaElement||e instanceof HTMLSelectElement))" +
                 "return 'ERROR:Элемент не является полем ввода';" +
-                // Do not automate password, hidden, file, disabled, or read-only controls.
-                "if(e.disabled||e.readOnly||(e instanceof HTMLInputElement&&['password','hidden','file'].includes(String(e.type).toLowerCase())))" +
+                // Do not automate password-like controls, even if a site mislabels their input type.
+                "var h=[e.name||'',e.id||'',e.getAttribute('autocomplete')||'',e.getAttribute('aria-label')||''].join(' ').toLowerCase();" +
+                "if(e.disabled||e.readOnly||(e instanceof HTMLInputElement&&['password','hidden','file'].includes(String(e.type).toLowerCase()))||/password|passwd|passcode|credential|secret|one-time-code/.test(h))" +
                 "return 'ERROR:Заполнение защищённых, скрытых, файловых или недоступных полей запрещено';" +
                 "if(e.getAttribute('aria-hidden')==='true'||e.getClientRects().length===0)" +
                 "return 'ERROR:Нельзя заполнять скрытое поле';" +
