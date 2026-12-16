@@ -676,7 +676,68 @@ fun RoutesScreen(
                     )
                 }
 
-                // Показываем результат последнего завершённого запуска; живой прогресс во время выполнения пока не реализован.
+                if (isThisRunning) {
+                    val progressSnapshot = liveProgress
+                    val progressFraction = if ((progressSnapshot?.totalSteps ?: 0) > 0) {
+                        progressSnapshot!!.completedStepIds.size.toFloat() / progressSnapshot.totalSteps
+                    } else 0f
+                    val currentStepLabel = when (progressSnapshot?.currentStepType) {
+                        "SetVariable" -> "установка переменной"
+                        "Condition" -> "проверка условия"
+                        "Notification" -> "уведомление"
+                        "Delay" -> "ожидание"
+                        "Log" -> "запись в журнал"
+                        "Foreach" -> "цикл по элементам"
+                        "Loop" -> "цикл"
+                        "UserConfirmation" -> "ожидание подтверждения"
+                        "LaunchApp" -> "запуск приложения"
+                        "XPublishText" -> "публикация в X"
+                        "AndroidAppAction" -> "действие Android"
+                        "OpenUrl" -> "открытие ссылки"
+                        "BrowserAction" -> "действие в браузере"
+                        "HttpRequest" -> "HTTP-запрос"
+                        null -> "подготовка следующего шага"
+                        else -> progressSnapshot.currentStepType
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                            .background(colors.surfaceElevated, RoundedCornerShape(2.dp))
+                            .padding(12.dp)
+                    ) {
+                        Text("СЦЕНАРИЙ ВЫПОЛНЯЕТСЯ", style = typography.monoMedium, color = colors.plot)
+                        Text(
+                            text = "Сейчас: $currentStepLabel",
+                            style = typography.bodyMedium,
+                            color = colors.onSurface,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                        Text(
+                            text = "Завершено шагов: ${progressSnapshot?.completedStepIds?.size ?: 0} / ${progressSnapshot?.totalSteps ?: (editing?.steps?.size ?: 0)}",
+                            style = typography.monoSmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(colors.outlineVariant)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(progressFraction.coerceIn(0f, 1f))
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(colors.plot)
+                            )
+                        }
+                    }
+                }
+
+                // Показываем результат последнего завершённого запуска отдельно от live-прогресса.
                 lastExecution?.let { result ->
                     val topLevelStepIds = editing?.steps?.map { it.id }.orEmpty()
                     val completedStepIds = topLevelStepIds.filter { stepId ->
