@@ -92,6 +92,8 @@ object TikTokOAuthManager {
             clearPending(secure)
             return "TikTok не вернул код авторизации. Проверьте разрешения приложения."
         }
+        // Consume the one-time state before network I/O to prevent duplicate SDK callbacks.
+        clearPending(secure)
         val response = BackendClient.getInstance(activity).exchangeTikTokOAuth(authResponse.authCode, returnedState)
         if (!response.success || response.body.isNullOrBlank()) {
             clearPending(secure)
@@ -126,6 +128,8 @@ object TikTokOAuthManager {
         if (!backend.isConfigured() || !backend.isAuthenticated()) {
             return "Для завершения входа TikTok требуется авторизованный Hub backend."
         }
+        // Consume the validated state before the claim request to prevent callback replay.
+        clearPending(secure)
         val response = backend.claimTikTokOAuth(claimCode, returnedState)
         if (!response.success || response.body.isNullOrBlank()) {
             return "Не удалось безопасно получить токены TikTok. Вернитесь в приложение и повторите вход."
