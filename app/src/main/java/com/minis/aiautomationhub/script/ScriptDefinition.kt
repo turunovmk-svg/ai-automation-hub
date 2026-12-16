@@ -605,6 +605,11 @@ sealed class ScriptStep {
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            if (HeaderSecretValidator.hasUnsafeSensitiveHeaders(headers)) {
+                throw ScriptExecutionException(
+                    "Sensitive HTTP headers must use an approved full-value secret/variable placeholder."
+                )
+            }
             val resolvedUrl = ctx.resolve(url)
             val resolvedBody = body?.let { ctx.resolve(it) }
             val resolvedHeaders = headers.mapValues { ctx.resolve(it.value) }
