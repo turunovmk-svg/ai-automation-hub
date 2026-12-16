@@ -84,16 +84,16 @@ class ScriptResumeRegressionTest {
         ScriptEngine(host1, checkpointListener = { idx, vars, completed ->
             checkpoint = ExecutionCheckpoint("s2", idx, vars, completed, workflowFingerprint = workflowFingerprint(script))
         }, isCancelled = { host1.sent.size >= 2 }).execute(script)
-        assertEquals("v1 и t1 должны быть доставлены", 2, host1.sent.size)
+        assertEquals("Оба уведомления уже были доставлены до отмены", 2, host1.sent.size)
         assertTrue("t1 в чекпоинте", checkpoint!!.completedStepIds.contains("t1"))
-        assertFalse("t2 НЕ в чекпоинте", checkpoint!!.completedStepIds.contains("t2"))
+        assertTrue("Уже выполненный t2 тоже должен быть в чекпоинте", checkpoint!!.completedStepIds.contains("t2"))
 
-        // 2) Resume: t1 НЕ повторяется, t2 выполняется ровно один раз
+        // 2) Resume: оба успешно выполненных вложенных шага пропускаются.
+        // Нельзя повторно отправлять t2 только потому, что отмена пришла после его эффекта.
         val host2 = CountingHost()
         val result = ScriptEngine(host2).execute(script, resumeFrom = checkpoint)
         assertEquals(ScriptStatus.COMPLETED, result.status)
-        assertEquals(1, host2.sent.size)
-        assertEquals("Доклад|часть2", host2.sent.first())
+        assertTrue("Продолжение не должно повторять ни t1, ни t2", host2.sent.isEmpty())
     }
 
     @Test
