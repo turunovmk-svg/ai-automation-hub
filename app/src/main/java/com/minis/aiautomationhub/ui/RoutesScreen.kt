@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -116,9 +117,20 @@ fun RoutesScreen(
             initialScript?.id?.let(repository::getScriptById) ?: initialScript ?: scripts.firstOrNull()
         )
     }
-    val experienceMode = remember {
+    val settingsPrefs = remember {
         context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
-            .getString("experience_mode", "simple") ?: "simple"
+    }
+    var experienceMode by remember {
+        mutableStateOf(settingsPrefs.getString("experience_mode", "simple") ?: "simple")
+    }
+    DisposableEffect(settingsPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == "experience_mode") {
+                experienceMode = prefs.getString(key, "simple") ?: "simple"
+            }
+        }
+        settingsPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { settingsPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     var mode by remember(experienceMode) {
         mutableStateOf(if (experienceMode == "professional") EditorMode.Graph else EditorMode.List)
