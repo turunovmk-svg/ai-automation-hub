@@ -7,7 +7,7 @@ import java.time.ZoneId
 
 /** Lifecycle state of a scheduled, single-step workflow edit. */
 enum class ShiftStatus {
-    SCHEDULED, APPLYING, APPLIED, CONFLICT, CANCELLED, FAILED
+    SCHEDULED, APPLYING, APPLIED, UNDONE, CONFLICT, CANCELLED, FAILED
 }
 
 /** Explicit state machine: terminal plans cannot be silently reopened or rewritten. */
@@ -19,7 +19,8 @@ internal fun ShiftStatus.canTransitionTo(next: ShiftStatus): Boolean = when (thi
         next == ShiftStatus.CONFLICT || next == ShiftStatus.CANCELLED || next == ShiftStatus.FAILED
     ShiftStatus.APPLYING -> next == ShiftStatus.APPLIED ||
         next == ShiftStatus.CONFLICT || next == ShiftStatus.FAILED
-    ShiftStatus.APPLIED, ShiftStatus.CONFLICT, ShiftStatus.CANCELLED, ShiftStatus.FAILED -> false
+    ShiftStatus.APPLIED -> next == ShiftStatus.UNDONE
+    ShiftStatus.UNDONE, ShiftStatus.CONFLICT, ShiftStatus.CANCELLED, ShiftStatus.FAILED -> false
 }
 
 /**
@@ -35,13 +36,17 @@ data class ShiftPlan(
     val expectedScriptVersion: Int,
     val expectedWorkflowFingerprint: String,
     val replacementStepJson: String,
+    /** Original typed step snapshot used only for guarded undo. */
+    val originalStepJson: String = "",
     val scheduledAtEpochMillis: Long,
     /** The zone used to interpret/display the selected local time; epoch millis remains authoritative. */
     val timeZoneId: String = ZoneId.systemDefault().id,
     val createdAtEpochMillis: Long = System.currentTimeMillis(),
     val status: ShiftStatus = ShiftStatus.SCHEDULED,
     val lastErrorCode: String? = null,
-    val appliedAtEpochMillis: Long? = null
+    val appliedAtEpochMillis: Long? = null,
+    /** Fingerprint of the exact saved workflow state produced by applying this plan. */
+    val appliedWorkflowFingerprint: String? = null
 ) {
     fun validate(now: Long = System.currentTimeMillis()): String? {
         if (!ID_PATTERN.matches(id) || !ID_PATTERN.matches(scriptId) || !ID_PATTERN.matches(targetStepId)) {
@@ -52,12 +57,25 @@ data class ShiftPlan(
         if (replacementStepJson.isBlank() || replacementStepJson.length > MAX_STEP_JSON_CHARS) {
             return "INVALID_REPLACEMENT"
         }
+        if (originalStepJson.isBlank() || originalStepJson.length > MAX_STEP_JSON_CHARS) {
+            return "INVALID_ORIGINAL_STEP"
+        }
         if (scheduledAtEpochMillis <= 0L || createdAtEpochMillis <= 0L) return "INVALID_TIME"
         if (runCatching { ZoneId.of(timeZoneId) }.isFailure) return "INVALID_TIME_ZONE"
         if (scheduledAtEpochMillis < createdAtEpochMillis - MAX_PAST_SKEW_MS) return "TIME_IN_PAST"
         if (lastErrorCode != null && !ERROR_PATTERN.matches(lastErrorCode)) return "INVALID_ERROR_CODE"
-        if (status == ShiftStatus.APPLIED && (appliedAtEpochMillis ?: 0L) <= 0L) return "MISSING_APPLIED_TIME"
-        if (status != ShiftStatus.APPLIED && appliedAtEpochMillis != null) return "UNEXPECTED_APPLIED_TIME"
+        if ((status == ShiftStatus.APPLIED || status == ShiftStatus.UNDONE) &&
+            (appliedAtEpochMillis ?: 0L) <= 0L
+        ) return "MISSING_APPLIED_TIME"
+        if (status != ShiftStatus.APPLIED && status != ShiftStatus.UNDONE && appliedAtEpochMillis != null) {
+            return "UNEXPECTED_APPLIED_TIME"
+        }
+        if ((status == ShiftStatus.APPLIED || status == ShiftStatus.UNDONE) &&
+            (appliedWorkflowFingerprint == null || !FINGERPRINT_PATTERN.matches(appliedWorkflowFingerprint))
+        ) return "MISSING_APPLIED_FINGERPRINT"
+        if (status != ShiftStatus.APPLIED && status != ShiftStatus.UNDONE && appliedWorkflowFingerprint != null) {
+            return "UNEXPECTED_APPLIED_FINGERPRINT"
+        }
         if (now < 0L) return "INVALID_CLOCK"
         return null
     }
@@ -120,13 +138,18 @@ class ShiftPlanRepository(context: Context) {
         expectedStatus: ShiftStatus,
         nextStatus: ShiftStatus,
         errorCode: String? = null,
-        appliedAtEpochMillis: Long? = null
+        appliedAtEpochMillis: Long? = null,
+        appliedWorkflowFingerprint: String? = null
     ): Boolean = synchronized(LOCK) {
         val current = get(id) ?: return@synchronized false
         if (current.status != expectedStatus || !expectedStatus.canTransitionTo(nextStatus)) return@synchronized false
         // Applied state is meaningful only with a timestamp; error states need a
         // stable, non-secret diagnostic code. Never persist exception text here.
-        if (nextStatus == ShiftStatus.APPLIED && (appliedAtEpochMillis ?: 0L) <= 0L) return@synchronized false
+        if (nextStatus == ShiftStatus.APPLIED &&
+            ((appliedAtEpochMillis ?: 0L) <= 0L ||
+                appliedWorkflowFingerprint == null ||
+                !FINGERPRINT_PATTERN.matches(appliedWorkflowFingerprint))
+        ) return@synchronized false
         if ((nextStatus == ShiftStatus.CONFLICT || nextStatus == ShiftStatus.FAILED) &&
             (errorCode == null || !ERROR_CODE_PATTERN.matches(errorCode))
         ) return@synchronized false
@@ -134,7 +157,14 @@ class ShiftPlanRepository(context: Context) {
         val updated = current.copy(
             status = nextStatus,
             lastErrorCode = errorCode,
-            appliedAtEpochMillis = if (nextStatus == ShiftStatus.APPLIED) appliedAtEpochMillis else null
+            appliedAtEpochMillis = when (nextStatus) {
+                ShiftStatus.APPLIED -> appliedAtEpochMillis
+                ShiftStatus.UNDONE -> current.appliedAtEpochMillis
+                else -> null
+            },
+            appliedWorkflowFingerprint = if (nextStatus == ShiftStatus.APPLIED) {
+                appliedWorkflowFingerprint
+            } else current.appliedWorkflowFingerprint
         )
         if (updated.validate() != null) return@synchronized false
         prefs.edit().putString(PLAN_PREFIX + id, gson.toJson(updated)).commit()
