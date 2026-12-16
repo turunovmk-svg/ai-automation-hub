@@ -85,7 +85,7 @@ class ShiftApplyWorker(
         var plan = plans.get(planId) ?: return Result.failure()
 
         when (plan.status) {
-            ShiftStatus.APPLIED, ShiftStatus.CONFLICT, ShiftStatus.CANCELLED, ShiftStatus.FAILED ->
+            ShiftStatus.APPLIED, ShiftStatus.UNDONE, ShiftStatus.CONFLICT, ShiftStatus.CANCELLED, ShiftStatus.FAILED ->
                 return Result.success()
             ShiftStatus.SCHEDULED -> {
                 // Atomically check the due time and claim the plan. A concurrent
