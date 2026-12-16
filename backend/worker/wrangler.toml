@@ -1,11 +1,11 @@
-name = "ai-automation-hub-backend"
+name = "ai-automation-hub-account-api"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "ai-automation-hub"
-database_id = "REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID"
+database_name = "ai-automation-hub-accounts"
+database_id = "b15c4b73-767f-4a44-bc15-9a492625ae75"
 migrations_dir = "migrations"
 
 [observability]

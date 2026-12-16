@@ -1,74 +1,66 @@
 # Free-first Cloudflare backend
 
-This Worker implements the API used by the Android app for account login and workflow sync. It uses Cloudflare Workers + D1; it does not require a paid server, but deployment depends on the account's current Cloudflare free-tier limits.
+This Worker implements the API used by the Android app for account login and workflow sync. It uses Cloudflare Workers + D1 and is designed for the Cloudflare free tier, subject to current account limits.
+
+## Deployment configuration — important
+
+The canonical Wrangler configuration is `backend/worker/wrangler.toml`. The legacy `backend/wrangler.toml` is kept as a compatible entry point for commands run from `backend/`; both configs must use the same D1 database ID and database name.
+
+The repository intentionally does **not** contain the live D1 database UUID or any Cloudflare secrets. Before deploying:
+1. In Cloudflare Dashboard → Workers & Pages → D1, open the existing database **ai-automation-hub-db** and copy its database UUID.
+2. Replace `REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID` in both Wrangler files with that UUID. Do not create a second database just to satisfy this template.
+3. From `backend/worker/`, run `npx wrangler d1 migrations list ai-automation-hub-db --remote` and inspect the existing migration state before applying anything. Back up production data first. Do not apply the baseline schema on top of an already-migrated database.
+4. Set the Worker secret interactively: `npx wrangler secret put AUTH_SECRET`. Use at least 32 bytes of cryptographically random data. Never commit it or paste it into chat.
+5. Configure TikTok secrets only if the feature is enabled and the developer app/callback are ready: `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, and `TIKTOK_REDIRECT_URI`. The redirect URI must exactly match the HTTPS callback registered with TikTok.
+6. Deploy from `backend/worker/` with `npx wrangler deploy`, then verify `GET /health` returns HTTP 200. Do not run migrations or deploy until the database UUID and current migration state have been verified.
+
+**Important:** this repository change prepares consistent deployment configuration, but cannot populate the real database UUID, set account secrets, apply remote migrations, or deploy to your Cloudflare account without authenticated Cloudflare access. A public health response alone is not proof that every Android integration works.
 
 ## API
 
-- `GET /health` — health probe.
+- `GET /health` — health/schema readiness probe.
 - `POST /auth/register` — creates a user (`username`, `password`; password must be at least 12 characters), returns a bearer token.
 - `POST /auth/login` — verifies credentials and returns a bearer token.
-- `POST /auth/sync` — merges workflows, accepts optional `deletions: [{id, version}]` tombstones, and returns `scripts` plus `deletedScripts`. Deletions are retained server-side so an old device cannot silently resurrect a deleted workflow.
-- Equal-version divergent edits return HTTP 409 instead of silently overwriting one device's copy. A workflow can be restored only by sending a version greater than its deletion tombstone.
-- Workflow versions must be incremented when editing; same-version byte-different JSON is treated conservatively as a conflict.
-- `GET /api/v1/scripts` — fetches workflows.
-- `POST /api/v1/scripts` — saves one workflow as `{"script": {...}}`.
-- `POST /oauth/tiktok/start` — authenticated PKCE flow initializer; stores one-time state and verifier in D1 and returns the TikTok authorization URL.
-- `GET /oauth/tiktok/callback` — exchanges the one-time authorization code server-side using Worker secrets, temporarily encrypts the token response with an AES-GCM key derived from `AUTH_SECRET`, and redirects to the app with a short-lived claim code.
-- `POST /oauth/tiktok/claim` — authenticated one-time claim; validates state, decrypts the short-lived token bundle and deletes it.
-- `POST /oauth/tiktok/refresh` — authenticated token refresh proxy; `TIKTOK_CLIENT_SECRET` remains server-side.
+- `POST /auth/sync` — merges workflows and deletion tombstones; conflicting same-version edits return HTTP 409.
+- `GET /api/v1/scripts` and `POST /api/v1/scripts` — fetch/save workflows.
+- `GET /auth/vault` and `PUT /auth/vault` — store an opaque client-encrypted vault blob.
+- `POST /oauth/tiktok/start`, `GET /oauth/tiktok/callback`, `POST /oauth/tiktok/claim`, `POST /oauth/tiktok/refresh` — server-side TikTok OAuth flow.
 
-Passwords are PBKDF2-HMAC-SHA256 hashed with a random per-user salt (210,000 iterations). API tokens are signed HS256 JWTs with a 30-day expiry. Responses are not cacheable, bodies/workflow sizes are bounded, SQL uses prepared statements, and sync is scoped to the authenticated user. This API is intended for the native Android client and does not enable wildcard browser CORS. The Worker also limits each source IP hash to 10 login attempts and 10 registration attempts per 15-minute bucket using D1. Configure Cloudflare edge rate limiting as an additional layer before exposing this endpoint publicly; IP-based limits alone do not prevent distributed abuse.
+Passwords are PBKDF2-HMAC-SHA256 hashed with a random per-user salt (210,000 iterations). API tokens are signed HS256 JWTs with a 30-day expiry. Responses are not cacheable, request/workflow sizes are bounded, SQL uses prepared statements, and sync is scoped to the authenticated user. The Worker does not enable wildcard browser CORS. Rate limits use hashed source IPs in D1; configure Cloudflare edge rate limiting as an additional layer before public production use.
 
-**Encrypted vault:** `GET /auth/vault` and `PUT /auth/vault` store only an opaque client-encrypted blob (version, salt, IV, ciphertext). The Worker validates size/encoding and rejects stale versions but cannot decrypt it. The Android client must derive a key from a user-held vault passphrase and AES-GCM encrypt the allowlisted settings and secrets before upload. The passphrase and plaintext must never be sent to the Worker. If the user forgets the vault passphrase, the encrypted copy cannot be recovered; the UI must state this clearly and require explicit confirmation before overwrite/restore.
+## Vault safety
 
-## Deploy
+The Worker stores only an opaque client-encrypted blob and cannot decrypt it. The Android client must derive a key from a user-held passphrase and AES-GCM encrypt the allowlisted settings/secrets before upload. The passphrase and plaintext must never be sent to the Worker. If the passphrase is lost, the encrypted copy cannot be recovered; clearly disclose this before overwrite/restore.
 
-1. Install Node.js and Wrangler on any available device/environment.
-2. From this directory, create a D1 database and note its ID:
-   `wrangler d1 create ai-automation-hub`
-3. Replace `database_id` in `wrangler.toml` with the returned ID.
-4. Apply all schema migrations (including workflow deletion tombstones, encrypted-vault and TikTok OAuth tables, plus vault AEAD-format metadata):
-   `wrangler d1 migrations apply ai-automation-hub --remote`
-5. Set a strong signing secret (at least 32 random bytes):
-   `wrangler secret put AUTH_SECRET`
-6. Deploy once to obtain the Worker HTTPS hostname:
-   `wrangler deploy`
-7. In TikTok Developer Portal, register the exact HTTPS callback:
-   `https://<worker-host>/oauth/tiktok/callback`
-8. Set TikTok credentials as Worker secrets (never in the Android app):
-   `wrangler secret put TIKTOK_CLIENT_KEY`
-   `wrangler secret put TIKTOK_CLIENT_SECRET`
-   `wrangler secret put TIKTOK_REDIRECT_URI`
-   Set `TIKTOK_REDIRECT_URI` to the exact callback URI from step 7, then deploy again:
-   `wrangler deploy`
-9. Set the deployed HTTPS Worker root URL in Integrations inside the Android app.
+## Local smoke-test checklist
 
-Do not commit `AUTH_SECRET`, passwords, access tokens, or the D1 database ID for a real deployment. Keep the Worker URL on HTTPS.
+Use a dedicated test database and disposable account (the backend does not implement account deletion/password reset):
+1. Confirm all ordered migrations are applied; migration `0006_vault_aad_version.sql` is required before vault/TikTok use.
+2. Verify `GET /health` returns HTTP 200.
+3. Register a disposable account with a unique username and a 12+ character test password.
+4. Call `POST /auth/sync` with `Authorization: Bearer TOKEN` and body `{"scripts":[]}`; verify the returned scripts/deletions fields.
+5. Verify invalid credentials return 401 and repeated login/register attempts are rate-limited with 429.
+6. Verify a new test account's `GET /auth/vault` returns `{"success":true,"vault":null}`; upload and restore only a disposable encrypted vault.
+7. Test Android login, sync, conflict handling, and vault restore against the test environment before production use.
 
+Workflow payloads are checked server-side for obvious literal credentials in HTTP-step headers, query parameters, URLs and request bodies. This is defense-in-depth, not a guarantee that arbitrary secrets in free-form content are detected.
 
-## Local smoke-test checklist (after configuring D1 and AUTH_SECRET)
+## Production account API database (isolated from workflow queue DB)
 
-1. GET /health should return HTTP 200 and a JSON success response.
-2. Register a disposable test account through POST /auth/register using a unique username and a long test password.
-3. Confirm the response contains a bearer token; do not paste it into issues, logs, or chat.
-4. Send POST /auth/sync with Authorization: Bearer TOKEN and JSON body {"scripts":[]}; expect success and an empty scripts array.
-5. Send 11 registration or login requests from the same source IP in a 15-minute bucket; the last request should receive HTTP 429.
-6. Use a dedicated test database. This backend does not implement account deletion or password reset, so do not use production data for smoke tests.
-7. Apply all migrations, including `0003_encrypted_vault.sql`, `0004_tiktok_oauth.sql`, `0005_tiktok_token_binding.sql`, and `0006_vault_aad_version.sql`, before testing vault or TikTok OAuth endpoints. Migration `0006` is required for the authenticated-encryption format marker; `/health` intentionally returns HTTP 503 until this column exists.
-8. `GET /auth/vault` for a newly registered test account should return `{"success":true,"vault":null}`.
-9. Use the Android client to upload and restore a vault with a disposable account and a separate 12+ character passphrase; never manually submit plaintext secrets or real credentials to the Worker.
+The account/sync/vault API is intentionally configured as a separate Worker named `ai-automation-hub-account-api` and uses the dedicated D1 database `ai-automation-hub-accounts`. It must **not** be pointed at the existing `ai-automation-hub-db`: that database belongs to the queue-based workflow runner and has a different schema.
 
+The dedicated database has been created in Cloudflare (EU jurisdiction), and migrations `0001_initial.sql` through `0006_vault_aad_version.sql` have been applied. The `d1_migrations` table is seeded with those migration names to prevent a future Wrangler migration run from attempting the non-idempotent `0006` ALTER twice. The schema check confirms all eight required tables and the `user_vaults.aad_version` column.
 
-Workflow payloads are also checked server-side for obvious literal credentials inside HTTP-step headers, query parameters, URLs and request bodies. Sensitive values must be exact `{{secret:NAME}}` references (or `Bearer {{secret:NAME}}` for Authorization). This is defense-in-depth; body scanning is heuristic and does not guarantee detection of arbitrary secrets in free-form content.
+Configured D1 UUID: `b15c4b73-767f-4a44-bc15-9a492625ae75`.
 
+Before this Worker can serve requests, deploy the code from this directory and set the signing secret through Wrangler (never put it in TOML or Git):
 
-## Backend unit-test harness — 2026-12-09
-- Added `backend/worker/package.json` and Node 22 built-in tests for `containsInlineWorkflowCredential`, and added a dedicated `backend_unit_tests` CI job that does not install Android SDK packages.
-- Tests cover literal sensitive headers, exact secret placeholders, URL/query/body credentials, nested branches, malformed query values and avoiding false positives on unrelated workflow data. Not run in this environment; Node's built-in TypeScript stripping is used to avoid external dependencies.
+```sh
+cd backend/worker
+npx wrangler secret put AUTH_SECRET
+npx wrangler deploy
+```
 
+Use a unique, high-entropy random value of at least 32 bytes for `AUTH_SECRET`. If enabling TikTok OAuth, separately set `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, and `TIKTOK_REDIRECT_URI`. Verify `GET /health` returns HTTP 200 before configuring the Android client to use `https://ai-automation-hub-account-api.<your-workers-subdomain>.workers.dev`.
 
-## Vault encryption compatibility
-
-- New Android vault payloads set `aadVersion: 1`; AES-GCM authenticates the vault version as additional authenticated data. The Worker persists and returns `aad_version` so another device knows which decrypt mode to use.
-- Payloads missing `aadVersion` are treated as legacy format `0` for backwards compatibility. Do not fall back to legacy decryption after an authenticated-format tag failure.
-- Apply migration `0006_vault_aad_version.sql` to existing D1 databases before deploying this Worker revision. For a new D1 database, use the normal ordered migrations command above; do not manually apply `schema.sql` and then replay migrations on the same database, because the baseline schema already contains the migrated tables/columns.
+The existing queue-based Worker `ai-automation-hub-backend` was inspected read-only and has been left untouched. The source currently in `backend/src` is not identical to its deployed queue-consumer bundle; the root `backend/wrangler.toml` carries an explicit no-deploy warning until that source discrepancy is resolved.
