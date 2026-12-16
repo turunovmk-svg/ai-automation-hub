@@ -84,6 +84,25 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
+    fun `cancelled before first step does not signal execution start`() = runTest {
+        val script = ScriptDefinition(
+            id = "cancel-before-start", name = "Отмена до старта",
+            steps = listOf(ScriptStep.Notification("Тест", "не отправлять", id = "only"))
+        )
+        val host = CountingHost()
+        var notifications = 0
+        val result = ScriptEngine(
+            host,
+            isCancelled = { true },
+            executionStartListener = { notifications++ }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.CANCELLED, result.status)
+        assertEquals("Маркер не должен срабатывать до проверки отмены", 0, notifications)
+        assertTrue("Внешнее действие не запускалось", host.sent.isEmpty())
+    }
+
+    @Test
     fun `resume inside condition branch does not repeat side effects`() = runTest {
         // Сценарий: Condition → onTrue содержит ДВА уведомления
         val script = ScriptDefinition(
