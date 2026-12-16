@@ -930,4 +930,35 @@ class ScriptEngineTest {
         assertTrue("no side effects may start when IDs are ambiguous", host.notifications.isEmpty())
     }
 
+
+    @Test
+    fun `checkpoint inside unfinished condition branch fails closed`() {
+        val steps = listOf(
+            ScriptStep.Condition(
+                left = ScriptValue.Bool(true),
+                operator = "==",
+                right = ScriptValue.Bool(true),
+                onTrue = listOf(ScriptStep.Log("external effect", id = "branch-child")),
+                onFalse = emptyList(),
+                id = "condition"
+            )
+        )
+        assertTrue(hasPartialNestedContainer(steps, setOf("branch-child")))
+        assertFalse(hasPartialNestedContainer(steps, setOf("branch-child", "condition")))
+    }
+
+    @Test
+    fun `checkpoint inside unfinished confirmation branch fails closed`() {
+        val steps = listOf(
+            ScriptStep.UserConfirmation(
+                prompt = "Continue?",
+                onConfirm = listOf(ScriptStep.Log("external effect", id = "confirm-child")),
+                onCancel = emptyList(),
+                id = "confirmation"
+            )
+        )
+        assertTrue(hasPartialNestedContainer(steps, setOf("confirm-child")))
+        assertFalse(hasPartialNestedContainer(steps, setOf("confirm-child", "confirmation")))
+    }
+
 }
