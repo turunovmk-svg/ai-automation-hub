@@ -81,9 +81,17 @@ fun BottomNavigationBar(
     val colors = hubColors()
     val typography = hubTypography()
     var moreExpanded by remember { mutableStateOf(false) }
-    // Показываем первые 5 разделов; остальные доступны через реальное меню «Ещё».
-    val visible = HubScreenRoute.values().take(5)
-    val hidden = HubScreenRoute.values().drop(5)
+    // Показываем пять разных основных разделов; «Сценарии» остаётся совместимым alias редактора «Маршруты».
+    val visible = listOf(
+        HubScreenRoute.Home,
+        HubScreenRoute.Routes,
+        HubScreenRoute.Templates,
+        HubScreenRoute.History,
+        HubScreenRoute.Integrations
+    )
+    val hidden = HubScreenRoute.values().filterNot {
+        it in visible || it == HubScreenRoute.Scenarios
+    }
 
     Surface(
         color = colors.surface,
@@ -103,7 +111,7 @@ fun BottomNavigationBar(
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly
         ) {
             visible.forEach { route ->
-                val selected = selectedRoute == route
+                val selected = selectedRoute == route || (route == HubScreenRoute.Routes && selectedRoute == HubScreenRoute.Scenarios)
                 NavigationItem(
                     route = route,
                     selected = selected,
