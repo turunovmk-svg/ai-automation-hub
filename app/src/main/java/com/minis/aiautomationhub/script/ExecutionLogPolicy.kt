@@ -19,7 +19,7 @@ object ExecutionLogPolicy {
         """(?i)\b(cookie|set-cookie)(\s*[:=]\s*)[^\r\n]+"""
     )
     private val keyValueSecretPattern = Regex(
-        """(?i)\b(?:authorization|proxy-authorization|xapi[_-]?key|xaccess[_-]?key|xrefresh[_-]?token|xauth[_-]?token|api[_-]?key|access[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|session(?:[_-]?id)?|credential|signature|cookie|set-cookie)\b\s*[:=]\s*([^&\s,;]+)"""
+        """(?i)\b(?:authorization|proxy[_-]?authorization|xapi[_-]?key|xaccess[_-]?key|xrefresh[_-]?token|xauth[_-]?token|api[_-]?key|access[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|session(?:[_-]?id)?|credential|signature|cookie|set[_-]?cookie)\b\s*[:=]\s*([^&\s,;]+)"""
     )
 
     fun redactSensitiveText(input: String): String {
