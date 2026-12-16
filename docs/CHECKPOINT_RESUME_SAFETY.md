@@ -1,0 +1,29 @@
+# Checkpoint/resume safety contract
+
+Status: source-level hardening; not runtime-verified until Android unit tests and compilation pass.
+
+## Safety rules
+
+- A checkpoint is bound to the exact saved workflow snapshot (ID, name, version, executable steps, and connections). A mismatch is rejected.
+- Every step ID, including nested branch/loop IDs, must be nonblank and unique before a checkpoint can be resumed.
+- Checkpoints inside `Foreach` or `Loop` are marked `resumeSafe=false`. These bodies do not persist a durable iteration cursor, so resuming from the middle could repeat external side effects. The runner must stop rather than silently restart from the beginning.
+- `ModelGson` explicitly deserializes `resumeSafe`. If the field is absent or null, it defaults to `false`: old checkpoint formats cannot prove that a loop cursor is safe.
+- Checkpoint persistence failure must fail the execution rather than continue as though progress were durable.
+
+## Deliberate limitation
+
+Iteration-aware resume is not implemented. The safe behavior is to reject a checkpoint written while executing a repeated body. A future implementation must persist and validate the loop/foreach step ID, iteration cursor, collection identity/snapshot, variables, completed nested step IDs, and workflow fingerprint before allowing resume.
+
+## Exactly-once caveat
+
+There is still a general crash window between an external side effect completing and its checkpoint being durably written. Without idempotency support from the external service, the app cannot guarantee exactly-once delivery. The UI and logs must not promise exactly-once behavior.
+
+## Verification required
+
+Before release, run on the final integrated branch:
+
+- `./gradlew :app:compileDebugKotlin --no-daemon`
+- `./gradlew :app:compileDebugUnitTestKotlin --no-daemon`
+- `./gradlew :app:testDebugUnitTest --no-daemon`
+
+Regression tests must cover unsafe checkpoint serialization, missing `resumeSafe` metadata, loop resume rejection, workflow fingerprint mismatch, duplicate IDs, and normal top-level/conditional resume. Source inspection is not a substitute for these results.
