@@ -187,6 +187,57 @@ class ScriptTransferTest {
     }
 
 
+
+    @Test
+    fun `parse rejects critical errors in nested executable branches`() {
+        val invalid = ScriptDefinition(
+            id = "nested-invalid",
+            name = "Nested invalid",
+            steps = listOf(
+                ScriptStep.Loop(
+                    count = 1,
+                    body = listOf(
+                        ScriptStep.HttpRequest(
+                            method = "GET",
+                            url = "javascript:private-token-must-not-appear",
+                            id = "nested-http"
+                        )
+                    ),
+                    id = "loop"
+                )
+            )
+        )
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(ModelGson.gson.toJson(invalid))
+        }
+        assertTrue(!error.message.orEmpty().contains("private-token-must-not-appear"))
+    }
+
+    @Test
+    fun `parse rejects duplicate step ids inside nested branches`() {
+        val duplicateId = "same-step"
+        val invalid = ScriptDefinition(
+            id = "nested-duplicate",
+            name = "Nested duplicate",
+            steps = listOf(
+                ScriptStep.UserConfirmation(
+                    prompt = "Continue?",
+                    onConfirm = listOf(ScriptStep.Log("confirm", id = duplicateId)),
+                    onCancel = emptyList(),
+                    id = "confirm"
+                ),
+                ScriptStep.Loop(
+                    count = 1,
+                    body = listOf(ScriptStep.Log("loop", id = duplicateId)),
+                    id = "loop"
+                )
+            )
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(ModelGson.gson.toJson(invalid))
+        }
+    }
+
     @Test
     fun `export refuses critical graph errors`() {
         val invalid = ScriptDefinition(
