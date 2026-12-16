@@ -354,17 +354,16 @@ class ScriptEngine(
             // count a merely-started or failed step as completed.
             if (trackCompletion) context.log("✓ ${step.id.take(8)}")
             if (isBranch) {
-                // Вложенные шаги (Condition ветка, тело Foreach/Loop с trackCompletion=true):
-                // проверяем отмену ПЕРЕД добавлением в completedStepIds, чтобы
-                // при отмене шаг не считался завершённым.
-                if (isCancelled()) {
-                    notifyCheckpoint()
-                    throw kotlinx.coroutines.CancellationException("Выполнение отменено")
-                }
+                // executeStep returned successfully, so persist completion before honoring
+                // cancellation. Otherwise a nested side effect could finish, cancellation
+                // could arrive, and the checkpoint would omit the step and replay it on resume.
                 if (trackCompletion) {
                     completedStepIds.add(step.id)
                 }
                 notifyCheckpoint()
+                if (isCancelled()) {
+                    throw kotlinx.coroutines.CancellationException("Выполнение отменено")
+                }
             } else {
                 // Верхний уровень шага: добавляем в completedStepIds, сохраняем чекпоинт,
                 // а затем проверяем отмену — шаг считается выполненным даже при отмене.
