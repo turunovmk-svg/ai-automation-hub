@@ -17,9 +17,9 @@ import com.google.gson.reflect.TypeToken
  * ```
  * Принимается также одиночный сценарий (объект с id/name/version/steps).
  *
- * Импорт валидируется через [ScriptDefinition.fromJsonSafe]; если хотя бы одна
- * запись повреждена, отклоняется весь пакет без частичного восстановления.
- * Экспорт содержит только валидные сценарии.
+ * Импорт проходит структурную проверку и [ScriptGraphValidator]; если хотя бы одна
+ * запись повреждена или содержит критическую ошибку графа, отклоняется весь пакет.
+ * Это не заменяет повторную проверку на границе исполнения.
  */
 object ScriptTransfer {
 
@@ -55,7 +55,9 @@ object ScriptTransfer {
 
         val root = ScriptDefinition.fromJsonSafe(gson, json)
         if (root != null) {
-            // Одиночный сценарий без обёртки
+            // Одиночный сценарий без обёртки: не импортировать граф, который
+            // движок впоследствии отклонит или не сможет выполнить безопасно.
+            validateImportedScript(root, 1)
             return listOf(root)
         }
 
@@ -92,12 +94,31 @@ object ScriptTransfer {
         val parsed = scriptsRaw.mapIndexed { index, raw ->
             val item = raw as? Map<*, *>
                 ?: throw IllegalArgumentException("Неверный формат сценария №" + (index + 1))
-            ScriptDefinition.fromJsonSafe(gson, gson.toJson(item))
+            val script = ScriptDefinition.fromJsonSafe(gson, gson.toJson(item))
                 ?: throw IllegalArgumentException("Повреждён сценарий №" + (index + 1))
+            validateImportedScript(script, index + 1)
+            script
         }
         if (parsed.map { it.id }.toSet().size != parsed.size) {
             throw IllegalArgumentException("Повторяющиеся ID сценариев в импорте")
         }
         return parsed
+    }
+
+    /**
+     * Import is an untrusted-data boundary. Reject critical graph errors before any
+     * caller can persist the document; warnings remain visible to the editor and are
+     * not treated as a fatal import failure.
+     */
+    private fun validateImportedScript(script: ScriptDefinition, index: Int) {
+        val issues = try {
+            ScriptGraphValidator.validate(script)
+        } catch (_: Exception) {
+            throw IllegalArgumentException("Не удалось проверить сценарий №$index")
+        }
+        val errors = issues.count { it.severity == Severity.ERROR }
+        if (errors > 0) {
+            throw IllegalArgumentException("Сценарий №$index содержит критические ошибки: $errors")
+        }
     }
 }
