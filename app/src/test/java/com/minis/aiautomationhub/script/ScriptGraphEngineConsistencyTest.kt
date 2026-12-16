@@ -86,9 +86,9 @@ class ScriptGraphEngineConsistencyTest {
         val script = ScriptDefinition(
             "s", "Переупорядочивание",
             steps = listOf(
-                ScriptStep.Log("A", id = "a"),
-                ScriptStep.Log("B", id = "b"),
-                ScriptStep.Log("C", id = "c")
+                ScriptStep.Notification("A", "a", id = "a"),
+                ScriptStep.Notification("B", "b", id = "b"),
+                ScriptStep.Notification("C", "c", id = "c")
             )
         )
 
@@ -98,6 +98,10 @@ class ScriptGraphEngineConsistencyTest {
         val graph = ScriptGraphBuilder.build(reordered)
         assertTrue(graph.edges.any { it.fromStepId == "a" && it.toStepId == "c" })
         assertTrue(graph.edges.any { it.fromStepId == "c" && it.toStepId == "b" })
+
+        val host = FakeHost()
+        runTest { ScriptEngine(host).execute(reordered) }
+        assertEquals(listOf("a", "c", "b"), host.notifications)
     }
 
     @Test
