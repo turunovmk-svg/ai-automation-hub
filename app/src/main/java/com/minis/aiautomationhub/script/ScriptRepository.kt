@@ -469,20 +469,27 @@ class ScriptRepository private constructor(context: Context) {
 
     // --- Pending confirmations ---
 
+    @Synchronized
     fun listPendingConfirmations(): List<PendingConfirmation> {
-        return prefs.all.keys
-            .mapNotNull { key ->
-                if (key.startsWith("pending_")) {
-                    prefs.getString(key, null)?.let { json ->
-                        try {
-                            gson.fromJson(json, PendingConfirmation::class.java)
-                                ?.takeIf { it.id == key.removePrefix("pending_") && isValidStorageId(it.id) && isValidStorageId(it.scriptId) }
-                        } catch (e: Exception) {
-                            null
-                        }
+        return try {
+            prefs.all.keys
+                .filter { it.startsWith("pending_") }
+                .mapNotNull { key ->
+                    try {
+                        val json = prefs.getString(key, null) ?: return@mapNotNull null
+                        gson.fromJson(json, PendingConfirmation::class.java)
+                            ?.takeIf {
+                                it.id == key.removePrefix("pending_") &&
+                                    isValidStorageId(it.id) &&
+                                    isValidStorageId(it.scriptId)
+                            }
+                    } catch (_: Exception) {
+                        null
                     }
-                } else null
-            }
+                }
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     @Synchronized
@@ -504,24 +511,33 @@ class ScriptRepository private constructor(context: Context) {
     @Synchronized
     fun consumePendingConfirmation(id: String, expectedScriptId: String, expectedStepId: String? = null): PendingConfirmation? {
         if (!isValidStorageId(id) || !isValidStorageId(expectedScriptId)) return null
-        val key = "pending_$id"
-        val raw = prefs.getString(key, null) ?: return null
-        val pending = try {
-            gson.fromJson(raw, PendingConfirmation::class.java)
+        return try {
+            val key = "pending_$id"
+            val raw = prefs.getString(key, null) ?: return null
+            val pending = try {
+                gson.fromJson(raw, PendingConfirmation::class.java)
+            } catch (_: Exception) {
+                null
+            } ?: return null
+            if (pending.id != id || pending.scriptId != expectedScriptId ||
+                (expectedStepId != null && pending.stepId != expectedStepId) ||
+                !isValidStorageId(pending.id) || pending.confirmed != null
+            ) return null
+            if (prefs.edit().remove(key).commit()) pending else null
         } catch (_: Exception) {
+            // A failed read/removal must never grant approval or execute the action.
             null
-        } ?: return null
-        if (pending.id != id || pending.scriptId != expectedScriptId ||
-            (expectedStepId != null && pending.stepId != expectedStepId) ||
-            !isValidStorageId(pending.id) || pending.confirmed != null
-        ) return null
-        return if (prefs.edit().remove(key).commit()) pending else null
+        }
     }
 
     @Synchronized
     fun deletePendingConfirmation(id: String): Boolean {
         if (!isValidStorageId(id)) return false
-        return prefs.edit().remove("pending_$id").commit()
+        return try {
+            prefs.edit().remove("pending_$id").commit()
+        } catch (_: Exception) {
+            false
+        }
     }
 }
 
