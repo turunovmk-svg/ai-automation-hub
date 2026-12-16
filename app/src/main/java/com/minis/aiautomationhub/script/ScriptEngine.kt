@@ -304,6 +304,12 @@ class ScriptEngine(
                     throw kotlinx.coroutines.CancellationException("Выполнение отменено")
                 }
             }
+            progressListener?.invoke(
+                ScriptExecutionProgress(
+                    completedStepIds = completedStepIds.toSet(),
+                    totalSteps = totalTopLevelSteps
+                )
+            )
             yield()
         }
     }
