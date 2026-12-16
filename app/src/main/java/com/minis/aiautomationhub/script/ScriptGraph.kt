@@ -91,12 +91,8 @@ object ScriptGraphBuilder {
             }
         }
 
-        // Ручные соединения из ScriptDefinition.connections
-        script.connections.forEach { (fromId, toIds) ->
-            toIds.forEach { toId ->
-                edges.add(GraphEdge(fromId, "out", toId))
-            }
-        }
+        // Edges are derived only from executable ScriptStep order and nested branches.
+        // Do not render arbitrary legacy connections: ScriptEngine does not execute them.
 
         return GraphModel(nodes = nodes, edges = edges)
     }
