@@ -83,6 +83,21 @@ internal fun hasUniqueStepIds(steps: List<ScriptStep>): Boolean {
     return visit(steps)
 }
 
+internal fun hasConsistentTopLevelProgress(
+    steps: List<ScriptStep>,
+    stepIndex: Int,
+    completedStepIds: Set<String>
+): Boolean {
+    if (stepIndex !in steps.indices) return false
+    return steps.indices.all { index ->
+        when {
+            index < stepIndex -> steps[index].id in completedStepIds
+            index > stepIndex -> steps[index].id !in completedStepIds
+            else -> true
+        }
+    }
+}
+
 /** Результат исполнения сценария. */
 data class ExecutionResult(
     val status: ScriptStatus,
@@ -170,6 +185,7 @@ class ScriptEngine(
                 resumeFrom.workflowFingerprint != workflowFingerprint(script) ||
                 !resumeFrom.resumeSafe ||
                 !hasUniqueStepIds(script.steps) ||
+                !hasConsistentTopLevelProgress(script.steps, resumeFrom.stepIndex, resumeFrom.completedStepIds) ||
                 resumeFrom.stepIndex !in script.steps.indices ||
                 resumeFrom.variables == null ||
                 resumeFrom.completedStepIds == null ||
