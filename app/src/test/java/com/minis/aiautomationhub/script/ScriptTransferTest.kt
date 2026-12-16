@@ -161,8 +161,16 @@ class ScriptTransferTest {
             name = "Bad",
             steps = listOf(ScriptStep.HttpRequest(method = "GET", url = "javascript:alert(1)", id = "h1"))
         )
+        val packageMap = mapOf(
+            "app" to ScriptTransfer.APP_ID,
+            "version" to ScriptTransfer.FORMAT_VERSION,
+            "scripts" to listOf(good, invalid).map {
+                ModelGson.gson.fromJson(ModelGson.gson.toJson(it), Map::class.java)
+            }
+        )
+        val json = com.google.gson.Gson().toJson(packageMap)
         assertThrows(IllegalArgumentException::class.java) {
-            ScriptTransfer.parse(ScriptTransfer.export(listOf(good, invalid)))
+            ScriptTransfer.parse(json)
         }
     }
 
@@ -176,6 +184,29 @@ class ScriptTransferTest {
         )
         val parsed = ScriptTransfer.parse(com.google.gson.Gson().toJson(script))
         assertEquals("warning-only", parsed.single().id)
+    }
+
+
+    @Test
+    fun `export refuses critical graph errors`() {
+        val invalid = ScriptDefinition(
+            id = "bad-export",
+            name = "Bad export",
+            steps = listOf(ScriptStep.HttpRequest(method = "GET", url = "javascript:alert(1)", id = "h1"))
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.export(listOf(invalid))
+        }
+    }
+
+    @Test
+    fun `export refuses packages larger than the import limit`() {
+        val valid = ScriptDefinition(id = "s1", name = "Valid")
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.export(List(ScriptTransfer.MAX_IMPORTED_SCRIPTS + 1) { index ->
+                valid.copy(id = "s$index")
+            })
+        }
     }
 
     @Test
