@@ -59,11 +59,34 @@ class ScriptTransferTest {
     }
 
     @Test
-    fun `parse skips broken scripts`() {
+    fun `parse rejects document containing broken scripts instead of partial restore`() {
         val json = """{"app":"ai-automation-hub","version":1,"scripts":[{"name":"без id"},{"id":"ok","name":"Валидный","version":1}]}"""
-        val parsed = ScriptTransfer.parse(json)
-        assertEquals(1, parsed.size)
-        assertEquals("ok", parsed.first().id)
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
+    }
+
+    @Test
+    fun `parse rejects duplicate script ids`() {
+        val json = """{"app":"ai-automation-hub","version":1,"scripts":[{"id":"same","name":"Первый","version":1},{"id":"same","name":"Второй","version":1}]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
+    }
+
+    @Test
+    fun `parse rejects oversized document before parsing`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse("x".repeat(ScriptTransfer.MAX_IMPORT_CHARS + 1))
+        }
+    }
+
+    @Test
+    fun `parse rejects unsupported older format version`() {
+        val json = """{"app":"ai-automation-hub","version":0,"scripts":[{"id":"s1","name":"Test","version":1}]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
     }
 
     @Test
