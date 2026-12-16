@@ -27,8 +27,8 @@ jobs:
       - name: Verify Gradle wrapper
         run: chmod +x ./gradlew
 
-      - name: Run Android unit tests and assemble Debug APK
-        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace
+      - name: Run Android unit tests, lint, and assemble Debug APK
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -36,4 +36,4 @@ jobs:
           name: ai-automation-hub-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
-          if-no-files-found: warn
+          if-no-files-found: error
