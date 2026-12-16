@@ -131,13 +131,41 @@ internal fun hasConsistentTopLevelProgress(
     }
 
     if (stepIndex !in steps.indices) return false
+
+    // The global completed-ID set must not claim work from mutually exclusive
+    // branches. Otherwise a corrupt checkpoint could mark both sides of a Condition
+    // complete and cause whichever side is actually selected to be skipped on resume.
+    fun hasCompatibleBranchProgress(step: ScriptStep): Boolean {
+        fun ids(items: List<ScriptStep>): Set<String> = collectIds(items)
+        return when (step) {
+            is ScriptStep.Condition -> {
+                val trueProgress = ids(step.onTrue).intersect(completedStepIds).isNotEmpty()
+                val falseProgress = ids(step.onFalse).intersect(completedStepIds).isNotEmpty()
+                !(trueProgress && falseProgress) &&
+                    step.onTrue.all(::hasCompatibleBranchProgress) &&
+                    step.onFalse.all(::hasCompatibleBranchProgress)
+            }
+            is ScriptStep.UserConfirmation -> {
+                val confirmProgress = ids(step.onConfirm).intersect(completedStepIds).isNotEmpty()
+                val cancelProgress = ids(step.onCancel).intersect(completedStepIds).isNotEmpty()
+                !(confirmProgress && cancelProgress) &&
+                    step.onConfirm.all(::hasCompatibleBranchProgress) &&
+                    step.onCancel.all(::hasCompatibleBranchProgress)
+            }
+            is ScriptStep.Foreach -> step.body.all(::hasCompatibleBranchProgress)
+            is ScriptStep.Loop -> step.body.all(::hasCompatibleBranchProgress)
+            else -> true
+        }
+    }
+
     return steps.withIndex().all { (index, step) ->
         val idsForTopLevelStep = collectIds(listOf(step))
-        when {
+        val cursorConsistent = when {
             index < stepIndex -> step.id in completedStepIds
             index > stepIndex -> idsForTopLevelStep.none { it in completedStepIds }
             else -> true
         }
+        cursorConsistent && hasCompatibleBranchProgress(step)
     }
 }
 
