@@ -476,7 +476,7 @@ class ScriptRepository private constructor(context: Context) {
      * The returned value is usable only when the synchronous removal commit succeeds.
      */
     @Synchronized
-    fun consumePendingConfirmation(id: String, expectedScriptId: String): PendingConfirmation? {
+    fun consumePendingConfirmation(id: String, expectedScriptId: String, expectedStepId: String? = null): PendingConfirmation? {
         if (!isValidStorageId(id) || !isValidStorageId(expectedScriptId)) return null
         val key = "pending_$id"
         val raw = prefs.getString(key, null) ?: return null
@@ -486,11 +486,13 @@ class ScriptRepository private constructor(context: Context) {
             null
         } ?: return null
         if (pending.id != id || pending.scriptId != expectedScriptId ||
+            (expectedStepId != null && pending.stepId != expectedStepId) ||
             !isValidStorageId(pending.id) || pending.confirmed != null
         ) return null
         return if (prefs.edit().remove(key).commit()) pending else null
     }
 
+    @Synchronized
     fun deletePendingConfirmation(id: String): Boolean {
         if (!isValidStorageId(id)) return false
         return prefs.edit().remove("pending_$id").commit()
