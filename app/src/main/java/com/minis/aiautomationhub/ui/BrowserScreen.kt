@@ -790,7 +790,7 @@ fun BrowserScreen() {
                             browserAiAgentMode = false
                         }
                     }
-                }) { Text("Передать текст и предложить действие") }
+                }) { Text(if (browserAiAgentMode) "Разрешить и запустить AI-агента" else "Передать текст и предложить действие") }
             },
             dismissButton = {
                 TextButton(onClick = { showAiPageConsent = false }) { Text("Не отправлять") }
