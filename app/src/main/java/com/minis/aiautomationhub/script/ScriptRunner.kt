@@ -263,11 +263,19 @@ class ScriptRunner(private val context: Context) {
                 else throw ConfirmationRequiredException(prompt, stepId)
             }
         )
-        if (result.error == "ALREADY_RUNNING" && !repository.savePendingConfirmation(pending)) {
+        // Restore the pending approval only for errors that prove execution never
+        // reached the engine's side-effecting steps. Never restore it after an arbitrary
+        // failure/cancellation: the approved action may already have happened.
+        val definitelyNotStarted = result.error in setOf(
+            "ALREADY_RUNNING",
+            "VALIDATION_FAILED",
+            "RESUME_CHECKPOINT_MISSING_OR_INVALID"
+        )
+        if (definitelyNotStarted && !repository.savePendingConfirmation(pending)) {
             return result.copy(
                 status = ScriptStatus.FAILED,
                 error = "PENDING_CONFIRMATION_RESTORE_FAILED",
-                log = result.log + "Не удалось восстановить подтверждение: сценарий уже выполнялся, автоматическое действие не запускалось"
+                log = result.log + "Не удалось восстановить ожидающее подтверждение. Автоматическое повторение запрещено; проверьте состояние сценария."
             )
         }
         return result
