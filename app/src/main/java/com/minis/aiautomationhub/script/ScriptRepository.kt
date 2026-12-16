@@ -333,21 +333,30 @@ class ScriptRepository private constructor(context: Context) {
     fun deleteScript(script: ScriptDefinition): Boolean = deleteScript(script.id)
 
     /** Все execution records (история запусков). */
+    @Synchronized
     fun getExecutionHistory(): List<ExecutionRecord> {
-        return prefs.all.keys
-            .mapNotNull { key ->
-                if (key.startsWith("exec_")) {
-                    prefs.getString(key, null)?.let { json ->
-                        try {
-                            gson.fromJson(json, ExecutionRecord::class.java)
-                                ?.takeIf { it.id == key.removePrefix("exec_") && isValidStorageId(it.id) && isValidStorageId(it.scriptId) }
-                        } catch (e: Exception) {
-                            null
-                        }
+        return try {
+            prefs.all.keys
+                .filter { it.startsWith("exec_") }
+                .mapNotNull { key ->
+                    // A malformed/wrongly typed entry must not hide the rest of the
+                    // history or crash the screen that displays execution records.
+                    try {
+                        val json = prefs.getString(key, null) ?: return@mapNotNull null
+                        gson.fromJson(json, ExecutionRecord::class.java)
+                            ?.takeIf {
+                                it.id == key.removePrefix("exec_") &&
+                                    isValidStorageId(it.id) &&
+                                    isValidStorageId(it.scriptId)
+                            }
+                    } catch (_: Exception) {
+                        null
                     }
-                } else null
-            }
-            .sortedByDescending { it.startedAt }
+                }
+                .sortedByDescending { it.startedAt }
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     /** Сохранить execution record и ограничить историю одним атомарным commit. */
@@ -381,10 +390,15 @@ class ScriptRepository private constructor(context: Context) {
     }
 
     /** Удалить все execution records. */
+    @Synchronized
     fun clearExecutionHistory(): Boolean {
-        val editor = prefs.edit()
-        prefs.all.keys.filter { it.startsWith("exec_") }.forEach { editor.remove(it) }
-        return editor.commit()
+        return try {
+            val editor = prefs.edit()
+            prefs.all.keys.filter { it.startsWith("exec_") }.forEach { editor.remove(it) }
+            editor.commit()
+        } catch (_: Exception) {
+            false
+        }
     }
 
     // --- Backend sync ---
