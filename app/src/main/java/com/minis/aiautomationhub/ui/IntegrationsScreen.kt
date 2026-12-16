@@ -354,8 +354,10 @@ fun IntegrationsScreen(
             )
             IntegrationRow(
                 label = "HTTP API / Webhook",
-                value = "доступно через HTTP-шаги сценария",
-                status = IndexStatus.Ok,
+                value = "HTTP-шаги доступны; endpoint не проверялся",
+                // This row describes a capability, not a connected external service.
+                // Do not show a green/healthy state without a configured target and probe.
+                status = IndexStatus.Warn,
                 icon = commonIcons.routeApi
             )
             Text(
@@ -365,10 +367,11 @@ fun IntegrationsScreen(
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
             )
 
+            val eventTriggerCount = repository.listEventTriggers().size
             IntegrationRow(
                 label = "Событийные триггеры",
-                value = "триггеров: ${repository.listEventTriggers().size}",
-                status = IndexStatus.Ok,
+                value = if (eventTriggerCount > 0) "триггеров: $eventTriggerCount" else "не настроены",
+                status = if (eventTriggerCount > 0) IndexStatus.Ok else IndexStatus.Warn,
                 icon = commonIcons.routeCheck
             )
 
