@@ -113,6 +113,27 @@ class InlineCredentialSyncGuardTest {
     }
 
     @Test
+    fun `blocks hyphen and underscore variants of credential query names before sync`() {
+        val literalUrls = listOf(
+            "https://example.com/api?access_key=hardcoded",
+            "https://example.com/api?x_access_key=hardcoded",
+            "https://example.com/api?x-access-key=hardcoded",
+            "https://example.com/api?x_api_key=hardcoded"
+        )
+        literalUrls.forEach { url ->
+            assertTrue(url, containsInlineSensitiveHeader(mapOf("steps" to listOf(
+                mapOf("type" to "http-request", "url" to url)
+            ))))
+        }
+
+        val templated = mapOf("steps" to listOf(mapOf(
+            "type" to "http-request",
+            "url" to "https://example.com/api?x_access_key={{secret:API_KEY}}"
+        )))
+        assertFalse(containsInlineSensitiveHeader(templated))
+    }
+
+    @Test
     fun `blocks literal credentials embedded in legacy HTTP bodies`() {
         val literal = mapOf("steps" to listOf(mapOf(
             "type" to "http-request",
