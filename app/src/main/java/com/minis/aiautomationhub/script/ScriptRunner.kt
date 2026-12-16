@@ -340,10 +340,10 @@ class ScriptRunner(private val context: Context) {
                 checkpoint.workflowFingerprint != workflowFingerprint(script) ||
                 !checkpoint.resumeSafe ||
                 checkpoint.stepIndex !in script.steps.indices ||
-                !hasConsistentTopLevelProgress(script.steps, checkpoint.stepIndex, checkpoint.completedStepIds) ||
                 checkpoint.variables == null ||
                 checkpoint.completedStepIds == null ||
                 checkpoint.secretDerivedVariables == null ||
+                !hasConsistentTopLevelProgress(script.steps, checkpoint.stepIndex, checkpoint.completedStepIds) ||
                 checkpoint.variables.keys.any { it.isBlank() } ||
                 !checkpoint.variables.keys.containsAll(checkpoint.secretDerivedVariables) ||
                 !collectKnownStepIds(script.steps).containsAll(checkpoint.completedStepIds)
