@@ -179,15 +179,21 @@ function stableJson(value: unknown, depth = 0, budget: { nodes: number } = { nod
 const SECRET_VALUE_PLACEHOLDER = /^\{\{secret:[A-Za-z0-9_.-]+}}$/;
 const BEARER_SECRET_PLACEHOLDER = /^Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}}$/i;
 const SENSITIVE_CREDENTIAL_NAMES = new Set([
-  "authorization", "proxy-authorization", "proxy_authorization", "cookie", "set-cookie", "x-api-key", "api-key",
-  "api_key", "token", "access_token", "refresh_token", "client_secret", "password", "secret",
-  "session", "access-key", "x-access-key", "x-auth-token",
+  "authorization", "proxy_authorization", "cookie", "set_cookie", "x_api_key", "api_key",
+  "token", "access_token", "refresh_token", "client_secret", "password", "secret",
+  "session", "sessionid", "sid", "access_key", "x_access_key", "x_auth_token",
+  "signature", "sig", "credential", "private_key", "oauth_token", "oauth_verifier",
+  "x_amz_credential", "x_amz_signature", "id_token", "jwt", "bearer", "code",
 ]);
 
 function isSensitiveCredentialName(name: string): boolean {
-  const normalized = name.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const normalized = name.trim().toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
   return SENSITIVE_CREDENTIAL_NAMES.has(normalized) ||
-    /(?:^|_)(?:token|secret|password|api_key|access_key|cookie)(?:$|_)/.test(normalized);
+    ["authorization", "token", "secret", "password", "api_key", "access_key", "cookie",
+      "session", "credential", "signature", "oauth", "jwt", "bearer"]
+      .some((term) => normalized.includes(term));
 }
 
 function isAllowedCredentialPlaceholder(name: string, value: unknown): boolean {
@@ -231,7 +237,7 @@ function hasLiteralSensitiveUrlPath(rawUrl: string): boolean {
   for (let index = 0; index < segments.length - 1; index++) {
     let name = segments[index];
     try { name = decodeURIComponent(name); } catch { /* keep raw segment */ }
-    if (!/^(?:access[_-]?token|refresh[_-]?token|api[_-]?key|secret|password)$/i.test(name)) continue;
+    if (!isSensitiveCredentialName(name)) continue;
     const value = segments[index + 1];
     if (value && !SECRET_VALUE_PLACEHOLDER.test(value)) return true;
   }
