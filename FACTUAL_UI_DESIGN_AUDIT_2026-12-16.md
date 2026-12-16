@@ -1,0 +1,47 @@
+# Factual UI/design audit — 2026-12-16
+
+## Scope and evidence
+- Repository: `turunovmk-svg/ai-automation-hub`
+- Branch inspected: `work/continuous-ai-automation-hub`
+- This is a source inspection of Compose UI, not a screenshot/device visual test. No build, APK install, emulator, or GitHub Actions run was performed.
+- Do not assume the currently installed APK matches this branch. The previous POCO M5 visual audit was of an installed build and is separate evidence.
+
+## What the current source actually implements
+
+### Visual system
+- Jetpack Compose + Material 3, with a custom wrapper `HubTheme`, `HubColors`, `HubTypography`, `HubSpacing`, `HubShape`, and reusable components in `CommonComponents.kt`.
+- The design direction is an “operational sheet” / technical console: editorial masthead, sheet/folio labels, small monospaced metadata, thin dividers, compact status labels, and route/step rows.
+- The remembered target palette is graphite/dark background, light text, and lime accent. The code resolves a light/dark/system color scheme, and exposes typography through custom locals.
+- Reusable UI exists for status bar, masthead, marginalia, run blocks, index rows, route step visuals, and navigation layouts.
+- `AppNavigator.kt` chooses a phone layout or a tablet layout using Material window size class. Screen transitions use Compose animation APIs.
+- Onboarding offers “simple” and “professional” modes. HomeScreen offers natural-language task entry and templates in simple mode. RoutesScreen selects list editor for simple mode and graph editor for professional mode.
+
+### What is real versus merely presented
+- Home screen reads saved scripts and execution history from `ScriptRepository`; its success/failure metrics are calculated from history rather than hardcoded sample counters.
+- Live run progress is polled from `ScriptRunner`, and the UI includes run/open actions and status metadata.
+- Onboarding creates a local demo scenario in code and routes to history after the run attempt. The UI text says the demo does not need external APIs.
+- Integrations screen reads saved configuration and uses explicit states such as not configured/not verified/checking; an “endpoint reachable” result must not be presented as proof that an AI model call or social publish operation works.
+
+## Confirmed source-level risks / polish gaps
+
+1. **Experience mode can become stale.** `HomeScreen.kt` and `RoutesScreen.kt` read `experience_mode` using `remember { ... }`. A change made in Settings while the same composable remains alive may not refresh the local mode until it is recreated. Verify the navigation lifecycle and consider a shared observable state.
+2. **Design system is custom but not yet proven consistent.** Many screen components still directly construct Material3 controls and use local `dp`/text styles. A source-only read cannot confirm visual consistency, contrast, text wrapping, tap targets, or scrolling on a 1080×2408 phone.
+3. **Technical visual language risks confusing beginners.** Labels like “ЛИСТ 014”, “HUB/07”, all-caps metadata, and monospaced labels reinforce the intended console aesthetic, but must remain secondary to clear Russian action names and explanations.
+4. **Graph editor is a real source path, not proof of a polished graph UX.** `RoutesScreen.kt` has Graph/List modes, node positions, port selection, connection creation/removal and recursive step replacement. Need test actual usability: pan/zoom, small-screen fit, selection feedback, accessible touch targets, branch visibility, undo/error recovery, and save/reopen consistency.
+5. **Accessibility and responsive polish are unverified.** Need inspect content descriptions, font scaling, touch target sizes, contrast, long Russian strings, landscape/small-window behavior and TalkBack navigation.
+6. **Installed-app history is a separate warning.** Earlier visual audit of the installed build found abbreviated labels, weak first-step guidance, an empty-editor JSON error, and X screen text that incorrectly mentioned Mastodon. These are not automatically fixed just because the current source has changed; each needs tracing to current source and later runtime confirmation.
+7. **No proof of final visual quality yet.** No current screenshots, build, emulator/device run, screenshot comparison, or accessibility test is available in this audit.
+
+## Recommended next work (source-first, no build required)
+- Trace theme/color/typography/spacing definitions and all main screen call sites; standardize tokens rather than redesigning from scratch.
+- Fix experience-mode state synchronization and verify Settings -> Home -> Routes transitions in source.
+- Audit each primary path in both modes: first launch, create from template, natural-language AI entry, edit list/graph, save, run, progress, cancel/confirmation, history, integration setup, settings.
+- Replace technical-only labels with plain Russian primary actions; keep the operational-sheet visual style as secondary metadata.
+- Add/verify empty states, loading/error/success states, disabled states, confirmation copy and recovery paths.
+- Inspect accessibility semantics, minimum touch targets, font scaling, and phone/tablet layout constraints.
+- Prepare a visual acceptance checklist and screenshot matrix for later runtime verification once remote build quota is available.
+
+## Status
+- Source reviewed: partial, focused on `HubTheme.kt`, `CommonComponents.kt`, `HomeScreen.kt`, `OnboardingScreen.kt`, `RoutesScreen.kt`, `SettingsScreen.kt`, `IntegrationsScreen.kt`, and `AppNavigator.kt`.
+- Build/tests/runtime visual verification: not performed.
+- No merge, PR, release, APK install, or changes to `main`.
