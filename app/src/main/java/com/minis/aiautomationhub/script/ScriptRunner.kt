@@ -92,19 +92,19 @@ class ScriptRunner(private val context: Context) {
         try {
             // Validate at the execution boundary too: imports, schedules and background workers
             // must not bypass the editor's validation gate.
-        val validationIssues = runCatching { ScriptGraphValidator.validate(script) }.getOrNull()
-        val validationErrors = validationIssues?.filter { it.severity == Severity.ERROR }.orEmpty()
-        if (validationIssues == null || validationErrors.isNotEmpty()) {
+            val validationIssues = runCatching { ScriptGraphValidator.validate(script) }.getOrNull()
+            val validationErrors = validationIssues?.filter { it.severity == Severity.ERROR }.orEmpty()
+            if (validationIssues == null || validationErrors.isNotEmpty()) {
             val errorCount = validationIssues?.let { validationErrors.size } ?: 1
             val invalid = ExecutionResult(
-                status = ScriptStatus.FAILED,
-                log = listOf("Сценарий не прошёл проверку: $errorCount критических ошибок"),
-                durationMs = 0,
-                error = "VALIDATION_FAILED"
+            status = ScriptStatus.FAILED,
+            log = listOf("Сценарий не прошёл проверку: $errorCount критических ошибок"),
+            durationMs = 0,
+            error = "VALIDATION_FAILED"
             )
             recordExecution(script, invalid)
             return@withContext invalid
-        }
+            }
 
             val host = AndroidScriptHost(context)
             val maxHttpTimeoutMs = context
