@@ -119,20 +119,20 @@ fun ShiftScreen(onBack: () -> Unit) {
                         OutlinedTextField(value = replacementText, onValueChange = { replacementText = it },
                             label = { Text("Текст переменной «${step.name}»") },
                             supportingText = { Text("Подходит для шаблонов и промптов, хранящихся в строковой переменной.") },
-                            modifier = Modifier.fillMaxWidth(), minLines = 2)
+                            modifier = Modifier.fillMaxWidth(), maxLines = 5)
                     } else {
                         Text("Визуальное редактирование поддерживает только строковые переменные.",
                             style = typography.bodySmall, color = colors.warning)
                     }
                     is ScriptStep.Log -> {
                         OutlinedTextField(value = replacementText, onValueChange = { replacementText = it },
-                            label = { Text("Текст записи в журнал") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                            label = { Text("Текст записи в журнал") }, modifier = Modifier.fillMaxWidth(), maxLines = 5)
                     }
                     is ScriptStep.Notification -> {
                         OutlinedTextField(value = replacementText, onValueChange = { replacementText = it },
                             label = { Text("Заголовок и текст через новую строку") },
                             supportingText = { Text("Первая строка — заголовок; остальные — текст уведомления.") },
-                            modifier = Modifier.fillMaxWidth(), minLines = 3)
+                            modifier = Modifier.fillMaxWidth(), maxLines = 5)
                     }
                     is ScriptStep.OpenUrl -> {
                         OutlinedTextField(value = replacementText, onValueChange = { replacementText = it },
@@ -141,7 +141,7 @@ fun ShiftScreen(onBack: () -> Unit) {
                     is ScriptStep.XPublishText -> {
                         OutlinedTextField(value = replacementText, onValueChange = { replacementText = it },
                             label = { Text("Текст публикации X") }, supportingText = { Text("Публикация не выполняется при применении сдвига — изменяется только сохранённый шаг.") },
-                            modifier = Modifier.fillMaxWidth(), minLines = 3)
+                            modifier = Modifier.fillMaxWidth(), maxLines = 5)
                     }
                     null -> Unit
                     else -> Text(
