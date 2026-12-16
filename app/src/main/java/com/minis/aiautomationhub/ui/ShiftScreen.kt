@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.script.ModelGson
-import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptValue
@@ -33,7 +32,6 @@ import com.minis.aiautomationhub.script.ShiftScheduler
 import com.minis.aiautomationhub.script.ShiftStatus
 import com.minis.aiautomationhub.script.workflowFingerprint
 import java.time.Instant
-import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
@@ -154,6 +152,8 @@ fun ShiftScreen(onBack: () -> Unit) {
                     modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
                 Text(Instant.ofEpochMilli(scheduleTime).atZone(zone).format(timeFormatter) + " · " + zone.id,
                     style = typography.bodyLarge, color = colors.onSurface)
+                Text("Время сохраняется как конкретный момент в выбранном часовом поясе. Android может выполнить сдвиг позже из-за энергосбережения или выключенного устройства.",
+                    style = typography.bodySmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                     OutlinedButton(onClick = {
                         val c = Calendar.getInstance().apply { timeInMillis = scheduleTime }
@@ -241,7 +241,7 @@ fun ShiftScreen(onBack: () -> Unit) {
                 Card(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     colors = CardDefaults.cardColors(containerColor = colors.surfaceElevated)) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text("${scriptsRepo.getScriptById(plan.scriptId)?.name ?: plan.scriptId} · ${plan.status.name}",
+                        Text("${scriptsRepo.getScriptById(plan.scriptId)?.name ?: plan.scriptId} · ${shiftStatusLabel(plan.status)}",
                             style = typography.bodyMedium, color = colors.onSurface)
                         Text("Шаг ${plan.targetStepId} · ${Instant.ofEpochMilli(plan.scheduledAtEpochMillis).atZone(runCatching { ZoneId.of(plan.timeZoneId) }.getOrDefault(zone)).format(timeFormatter)} · ${plan.timeZoneId}",
                             style = typography.bodySmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
@@ -361,3 +361,13 @@ private fun collectShiftTargets(steps: List<ScriptStep>, prefix: String = ""): L
     }
 
 private fun countShiftTargets(steps: List<ScriptStep>): Int = collectShiftTargets(steps).size
+
+
+private fun shiftStatusLabel(status: ShiftStatus): String = when (status) {
+    ShiftStatus.SCHEDULED -> "ЗАПЛАНИРОВАН"
+    ShiftStatus.APPLYING -> "ПРИМЕНЯЕТСЯ"
+    ShiftStatus.APPLIED -> "ПРИМЕНЁН"
+    ShiftStatus.CONFLICT -> "КОНФЛИКТ"
+    ShiftStatus.CANCELLED -> "ОТМЕНЁН"
+    ShiftStatus.FAILED -> "ОШИБКА"
+}
