@@ -5,6 +5,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IntegrationCheckerTest {
+
+    @Test
+    fun `unauthenticated AI endpoint probe never claims provider is connected`() {
+        assertTrue(aiEndpointProbeState(200) == IntegrationChecker.State.NOT_VERIFIED)
+        assertTrue(aiEndpointProbeState(401) == IntegrationChecker.State.NOT_VERIFIED)
+        assertTrue(aiEndpointProbeState(404) == IntegrationChecker.State.NOT_VERIFIED)
+        assertTrue(aiEndpointProbeState(0) == IntegrationChecker.State.FAILED)
+        assertTrue(aiEndpointProbeState(500) == IntegrationChecker.State.FAILED)
+    }
+
     @Test
     fun `failure detail never echoes transport error or URL credentials`() {
         val detail = sanitizedIntegrationFailure("Telegram API", 0)
