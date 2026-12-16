@@ -29,13 +29,19 @@ internal fun stepsRequireNetwork(steps: List<ScriptStep>): Boolean = steps.any {
     }
 }
 
-internal fun stepsRequireForegroundBrowser(steps: List<ScriptStep>): Boolean = steps.any { step ->
+internal fun stepsRequireForegroundInteraction(steps: List<ScriptStep>): Boolean = steps.any { step ->
     when (step) {
-        is ScriptStep.BrowserAction -> true
-        is ScriptStep.Condition -> stepsRequireForegroundBrowser(step.onTrue) || stepsRequireForegroundBrowser(step.onFalse)
-        is ScriptStep.UserConfirmation -> stepsRequireForegroundBrowser(step.onConfirm) || stepsRequireForegroundBrowser(step.onCancel)
-        is ScriptStep.Loop -> stepsRequireForegroundBrowser(step.body)
-        is ScriptStep.Foreach -> stepsRequireForegroundBrowser(step.body)
+        // These actions require a visible activity/window. WorkManager cannot
+        // reliably launch UI from the background, and accessibility actions need
+        // the expected target app to be the foreground window.
+        is ScriptStep.BrowserAction,
+        is ScriptStep.OpenUrl,
+        is ScriptStep.LaunchApp,
+        is ScriptStep.AndroidAppAction -> true
+        is ScriptStep.Condition -> stepsRequireForegroundInteraction(step.onTrue) || stepsRequireForegroundInteraction(step.onFalse)
+        is ScriptStep.UserConfirmation -> stepsRequireForegroundInteraction(step.onConfirm) || stepsRequireForegroundInteraction(step.onCancel)
+        is ScriptStep.Loop -> stepsRequireForegroundInteraction(step.body)
+        is ScriptStep.Foreach -> stepsRequireForegroundInteraction(step.body)
         else -> false
     }
 }
@@ -91,7 +97,7 @@ class ScheduleManager(private val context: Context) {
     /** Запланировать периодическое выполнение сценария. */
     fun schedulePeriodic(scriptId: String, intervalMinutes: Long, requiresNetwork: Boolean = false) {
         val script = ScriptRepository.getInstance(context).getScriptById(scriptId)
-        if (script != null && stepsRequireForegroundBrowser(script.steps)) {
+        if (script != null && stepsRequireForegroundInteraction(script.steps)) {
             setStatus(scriptId, ScheduleStatus.PAUSED)
             workManager.cancelUniqueWork(periodicWorkName(scriptId))
             return
