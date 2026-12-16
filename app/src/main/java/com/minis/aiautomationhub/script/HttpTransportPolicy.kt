@@ -36,9 +36,13 @@ private fun isSensitiveCredentialName(raw: String): Boolean {
     val normalized = camelSeparated.lowercase()
         .replace(Regex("[^a-z0-9]+"), "_")
         .trim('_')
-    return normalized in sensitiveNames ||
-        Regex("""(?:^|_)(?:token|secret|password|passwd|api_key|access_key|authorization|cookie|session|credential|signature)(?:$|_)""")
-            .containsMatchIn(normalized)
+    // Some APIs use XApiKey/XAccessKey without a separator after the X prefix.
+    val candidates = listOf(normalized, normalized.removePrefix("x_"), normalized.removePrefix("x"))
+    return candidates.any { candidate ->
+        candidate in sensitiveNames ||
+            Regex("""(?:^|_)(?:token|secret|password|passwd|api_key|access_key|authorization|cookie|session|credential|signature)(?:$|_)""")
+                .containsMatchIn(candidate)
+    }
 }
 
 internal fun hasSecretDerivedSubstitution(
