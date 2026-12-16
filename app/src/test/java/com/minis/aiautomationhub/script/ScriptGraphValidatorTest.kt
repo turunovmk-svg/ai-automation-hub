@@ -684,4 +684,18 @@ class ScriptGraphValidatorTest {
             errors.any { it.stepId == "unsafe-auth-aliases" && it.message.contains("учётные данные") }
         )
     }
+
+    @Test
+    fun `cross origin redirect strips separator variants of sensitive headers`() {
+        val headers = mutableMapOf(
+            "authori_zation" to "Bearer {{secret:API_TOKEN}}",
+            "proxy_authorization" to "Bearer {{secret:PROXY_TOKEN}}",
+            "X_API_KEY" to "{{secret:API_KEY}}",
+            "Accept" to "application/json"
+        )
+
+        stripSensitiveHeadersOnCrossOriginRedirect(headers)
+
+        assertEquals(mapOf("Accept" to "application/json"), headers)
+    }
 }
