@@ -510,12 +510,13 @@ class ScriptRepository private constructor(context: Context) {
      */
     @Synchronized
     fun restorePendingConfirmation(confirmation: PendingConfirmation): Boolean {
-        // Only unresolved, step-bound records can be restored as an actionable approval.
-        // Legacy records without a stable step ID must never become executable again.
+        // Restore only unresolved records with safe storage identifiers. A legacy record
+        // may have no step ID: it remains non-actionable because approvePending rejects it
+        // before claiming, but it must still be recoverable if rejection rollback fails.
         if (!isValidStorageId(confirmation.id) ||
             !isValidStorageId(confirmation.scriptId) ||
             confirmation.confirmed != null ||
-            confirmation.stepId?.let(::isValidStorageId) != true
+            (confirmation.stepId != null && !isValidStorageId(confirmation.stepId))
         ) return false
         return try {
             val key = "pending_${confirmation.id}"
