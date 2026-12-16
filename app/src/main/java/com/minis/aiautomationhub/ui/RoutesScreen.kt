@@ -658,11 +658,13 @@ fun RoutesScreen(
 
                 // Live-прогресс выполнения последнего запуска (шаг 7: визуал выполнения).
                 lastExecution?.let { result ->
+                    val topLevelStepIds = editing?.steps?.map { it.id }.orEmpty()
                     val completedStepIds = result.log
                         .filter { it.startsWith("▶ ") }
                         .map { it.substringAfter("▶ ").substringBefore(" ") }
+                        .filter { it in topLevelStepIds }
                         .distinct()
-                    val totalSteps = editing?.steps?.size ?: 0
+                    val totalSteps = topLevelStepIds.size
                     val progress = if (totalSteps > 0) completedStepIds.size.toFloat() / totalSteps else 0f
                     val statusColor = when (result.status) {
                         ScriptStatus.COMPLETED -> colors.plot
@@ -684,7 +686,7 @@ fun RoutesScreen(
                             
                         ) {
                             Text(
-                                text = "ВЫПОЛНЕНИЕ",
+                                text = "ПОСЛЕДНИЙ ЗАПУСК",
                                 style = typography.monoSmall,
                                 color = colors.onSurfaceVariant
                             )
@@ -710,7 +712,7 @@ fun RoutesScreen(
                         ) {
                             androidx.compose.foundation.layout.Box(
                                 modifier = Modifier
-                                    .width((progress * 100).coerceIn(0f, 100f).dp)
+                                    .fillMaxWidth(progress.coerceIn(0f, 1f))
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(3.dp))
                                 .background(statusColor)
