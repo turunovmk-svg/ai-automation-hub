@@ -144,6 +144,14 @@ object UrlGuard {
                     bytes[3] == 0x9B.toByte() && bytes[4] == 0x00.toByte() &&
                     bytes[5] == 0x01.toByte()
                 if (isLocalUseNat64) return true
+                // The IETF protocol-assignment block 2001::/23 contains special-purpose
+                // destinations that are not suitable automation targets. Reject the
+                // whole block rather than relying on a short list of individual subranges.
+                val isIetfProtocolAssignment = bytes[0] == 0x20.toByte() &&
+                    bytes[1] == 0x01.toByte() &&
+                    (bytes[2].toInt() and 0xFF) == 0x00 &&
+                    (bytes[3].toInt() and 0xFE) == 0x00
+                if (isIetfProtocolAssignment) return true
                 // Teredo (2001:0000::/32) and 6to4 (2002::/16) can tunnel to
                 // embedded IPv4 destinations, so reject them instead of trying to
                 // infer the tunneled destination from the outer IPv6 address.
