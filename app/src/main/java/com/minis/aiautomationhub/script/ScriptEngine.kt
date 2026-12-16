@@ -187,7 +187,9 @@ class ScriptEngine(
                 toolResults = toolResults.toList()
             )
         } catch (e: ConfirmationRequiredException) {
-            log("Ожидается подтверждение: ${e.prompt}")
+            // The prompt may contain page-derived or secret-derived text. Keep it in the
+            // dedicated pending-confirmation record, not in the general execution log.
+            log("Ожидается подтверждение пользователя для шага ${e.stepId}")
             val diagnosis = StepErrorClassifier.classify(e, stepId = e.stepId)
             log("Диагностика [${diagnosis.category}] transient=${diagnosis.isTransient}: ${diagnosis.explanation} | ${diagnosis.suggestedAction}")
             ExecutionResult(
