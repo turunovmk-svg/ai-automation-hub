@@ -351,7 +351,7 @@ class ScriptEngine(
             // dedicated pending-confirmation record, not in the general execution log.
             log("Ожидается подтверждение пользователя для шага ${e.stepId}")
             val diagnosis = StepErrorClassifier.classify(e, stepId = e.stepId)
-            log("Диагностика [${diagnosis.category}] transient=${diagnosis.isTransient}: ${diagnosis.explanation} | ${diagnosis.suggestedAction}")
+            log("Диагностика [${diagnosis.category}] transient=${diagnosis.isTransient}")
             ExecutionResult(
                 status = ScriptStatus.WAITING_CONFIRMATION,
                 log = logLines.toList(),
@@ -365,7 +365,7 @@ class ScriptEngine(
             // not escape the coroutine or leak exception text that may contain secrets.
             log("Ошибка: непредвиденная ошибка шага (${e.javaClass.simpleName})")
             val diagnosis = StepErrorClassifier.classify(e, stepId = script.steps.getOrNull(currentTopIndex)?.id)
-            log("Диагностика [${diagnosis.category}] transient=${diagnosis.isTransient}: ${diagnosis.explanation} | ${diagnosis.suggestedAction}")
+            log("Диагностика [${diagnosis.category}] transient=${diagnosis.isTransient}")
             ExecutionResult(
                 status = ScriptStatus.FAILED,
                 log = logLines.toList(),
