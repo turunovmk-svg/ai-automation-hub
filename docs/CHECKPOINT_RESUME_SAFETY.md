@@ -21,6 +21,8 @@ Status: source-level hardening; not runtime-verified until Android unit tests an
 
 ## Persistence exception handling
 
+Execution failures from `ScriptExecutionException` also use a fixed public error code and omit free-form exception text and classifier explanations from persisted logs/results. The classifier still receives the exception internally, but only its bounded category and transient flag are recorded.
+
 Saving execution history and pending confirmations treats storage exceptions the same as a failed synchronous commit and returns `false`. This lets the runner surface a persistence failure instead of allowing a storage exception to escape after workflow side effects may already have happened. This does not make a failed history write recoverable; the UI must warn the user to verify external effects before retrying.
 
 ## Deliberate limitation
