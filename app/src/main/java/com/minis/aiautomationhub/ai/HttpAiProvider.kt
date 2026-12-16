@@ -229,8 +229,9 @@ internal fun parseBrowserActionSuggestion(content: String, forbiddenSecret: Stri
     require(!secretPlaceholder.containsMatchIn(selector) && !secretPlaceholder.containsMatchIn(value)) {
         "AI не может использовать секреты в браузерном действии"
     }
-    require(forbiddenSecret.isNullOrEmpty() ||
-        (!selector.contains(forbiddenSecret) && !value.contains(forbiddenSecret) && !explanation.contains(forbiddenSecret))
+    val secretToAvoid = forbiddenSecret.orEmpty()
+    require(secretToAvoid.isEmpty() ||
+        (!selector.contains(secretToAvoid) && !value.contains(secretToAvoid) && !explanation.contains(secretToAvoid))
     ) { "AI вернул данные, совпадающие с ключом провайдера" }
     return BrowserActionSuggestion(operation, selector, value, explanation)
 }
