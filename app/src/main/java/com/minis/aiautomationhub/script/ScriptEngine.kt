@@ -255,6 +255,9 @@ class ScriptEngine(
             // чтобы UI мог отрисовать прогресс и состояния шагов в реальном времени.
             context.log("▶ ${step.id.take(8)} ${step::class.simpleName}")
             executeStep(step)
+            // Emit completion only after the step returns successfully; UI must not
+            // count a merely-started or failed step as completed.
+            if (trackCompletion) context.log("✓ ${step.id.take(8)}")
             if (isBranch) {
                 // Вложенные шаги (Condition ветка, тело Foreach/Loop с trackCompletion=true):
                 // проверяем отмену ПЕРЕД добавлением в completedStepIds, чтобы
