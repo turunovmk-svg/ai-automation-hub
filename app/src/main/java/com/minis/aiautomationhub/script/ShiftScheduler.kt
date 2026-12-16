@@ -26,8 +26,9 @@ class ShiftScheduler(context: Context) {
     /** Enqueue a plan that has already been committed by ShiftPlanRepository.create. */
     fun schedule(planId: String): Boolean {
         val plan = plans.get(planId) ?: return false
-        if (plan.status != ShiftStatus.SCHEDULED) return false
-        val delay = (plan.scheduledAtEpochMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+        if (plan.status != ShiftStatus.SCHEDULED && plan.status != ShiftStatus.APPLYING) return false
+        val delay = if (plan.status == ShiftStatus.APPLYING) 0L
+            else (plan.scheduledAtEpochMillis - System.currentTimeMillis()).coerceAtLeast(0L)
         val request = OneTimeWorkRequestBuilder<ShiftApplyWorker>()
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .setInputData(workDataOf(ShiftApplyWorker.KEY_PLAN_ID to plan.id))
@@ -44,7 +45,7 @@ class ShiftScheduler(context: Context) {
      */
     fun scheduleAllPending(): Int = plans.getAll()
         .asSequence()
-        .filter { it.status == ShiftStatus.SCHEDULED }
+        .filter { it.status == ShiftStatus.SCHEDULED || it.status == ShiftStatus.APPLYING }
         .count { schedule(it.id) }
 
     /** Cancel only a plan that has not been claimed by a worker. */
