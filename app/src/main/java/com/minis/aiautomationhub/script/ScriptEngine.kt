@@ -213,7 +213,9 @@ class ScriptEngine(
     private val checkpointListener: CheckpointListener? = null,
     private val checkpointStateListener: CheckpointStateListener? = null,
     private val progressListener: ExecutionProgressListener? = null,
-    private val maxHttpTimeoutMs: Long = 60_000L
+    private val maxHttpTimeoutMs: Long = 60_000L,
+    /** Called immediately before the first not-yet-completed step can cause side effects. */
+    private val executionStartListener: (() -> Unit)? = null
 ) {
 
     private val variables = mutableMapOf<String, ScriptValue>()
@@ -444,6 +446,10 @@ class ScriptEngine(
                     totalSteps = totalTopLevelSteps
                 )
             )
+            // For resumed approvals, distinguish preflight/cancellation from a step
+            // that may have performed an external side effect. Mark immediately before
+            // entering the first not-yet-completed step; skipped completed steps do not count.
+            executionStartListener?.invoke()
             executeStep(step)
             // Emit completion only after the step returns successfully; UI must not
             // count a merely-started or failed step as completed.
