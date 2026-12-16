@@ -85,6 +85,20 @@ class HttpEngine(
         while (true) {
             if (isCancelled()) return HttpResult(false, 0, "", "Request cancelled")
 
+            // Re-check every redirect hop, not only the initial request. A public URL
+            // can redirect to a credential-bearing HTTP path/query or retain sensitive
+            // headers/body on same-origin redirects.
+            if (requiresHttpsForSensitiveHttpRequest(
+                    currentUrl,
+                    currentBody,
+                    currentHeaders,
+                    emptyMap(),
+                    containsSecretDerivedSubstitution = request.containsSecretDerivedSubstitution
+                )
+            ) {
+                return HttpResult(false, 0, "", "Cleartext HTTP blocked for credential-bearing request")
+            }
+
             val syntax = UrlGuard.checkSyntax(currentUrl)
             if (!syntax.valid) return HttpResult(false, 0, "", syntax.error)
 
