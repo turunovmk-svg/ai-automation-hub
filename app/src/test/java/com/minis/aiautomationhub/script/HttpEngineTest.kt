@@ -178,10 +178,10 @@ class HttpEngineTest {
                         socket.soTimeout = 2000
                         val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
                         while (reader.readLine()?.isNotEmpty() == true) { }
-                        val response = "HTTP/1.1 302 Found\\r\\n" +
-                            "Location: $target\\r\\n" +
-                            "Content-Length: 0\\r\\n" +
-                            "Connection: close\\r\\n\\r\\n"
+                        val response = "HTTP/1.1 302 Found\r\n" +
+                            "Location: $target\r\n" +
+                            "Content-Length: 0\r\n" +
+                            "Connection: close\r\n\r\n"
                         socket.getOutputStream().write(response.toByteArray(Charsets.US_ASCII))
                         socket.getOutputStream().flush()
                     }
