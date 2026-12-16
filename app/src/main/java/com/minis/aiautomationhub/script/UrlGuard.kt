@@ -148,18 +148,29 @@ object UrlGuard {
         val sensitiveNames = setOf(
             "authorization", "proxy_authorization", "cookie", "set_cookie", "token",
             "access_token", "refresh_token", "api_key", "apikey", "client_secret",
-            "secret", "password", "session", "access_key", "x_api_key", "x_auth_token",
-            "id_token", "jwt", "bearer"
+            "secret", "password", "session", "sessionid", "sid", "access_key",
+            "x_api_key", "x_auth_token", "id_token", "jwt", "bearer", "signature",
+            "sig", "credential", "private_key", "oauth_token", "oauth_verifier",
+            "x_amz_credential", "x_amz_signature", "code"
         )
+        fun normalizeCredentialName(raw: String): String =
+            raw.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+        fun isCredentialName(raw: String): Boolean {
+            val name = normalizeCredentialName(raw)
+            return name in sensitiveNames || listOf(
+                "authorization", "token", "secret", "password", "credential",
+                "signature", "session", "bearer", "jwt", "oauth", "api_key"
+            ).any { name.contains(it) }
+        }
         val query = uri.rawQuery.orEmpty()
         for (part in query.split('&')) {
             if (part.isBlank()) continue
             val pieces = part.split('=', limit = 2)
             val name = runCatching {
                 java.net.URLDecoder.decode(pieces[0].replace("+", "%2B"), "UTF-8")
-            }.getOrDefault(pieces[0]).trim().lowercase().replace('-', '_')
+            }.getOrDefault(pieces[0])
             val value = pieces.getOrElse(1) { "" }.trim()
-            if (name in sensitiveNames && value.isNotBlank()) {
+            if (isCredentialName(name) && value.isNotBlank()) {
                 return "open-url must not contain credentials in query parameters"
             }
         }
@@ -172,7 +183,7 @@ object UrlGuard {
         }
         val segments = decodedPath.split('/').filter(String::isNotBlank)
         for ((name, value) in segments.zipWithNext()) {
-            if (name.trim().lowercase().replace('-', '_') in sensitiveNames && value.isNotBlank()) {
+            if (isCredentialName(name) && value.isNotBlank()) {
                 return "open-url must not contain credentials in the path"
             }
         }
