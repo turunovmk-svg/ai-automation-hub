@@ -482,10 +482,12 @@ private fun hasLiteralSensitiveBodyCredential(body: String): Boolean =
 
 private fun hasLiteralSensitiveQueryCredential(rawUrl: String): Boolean {
     val query = if (rawUrl.contains('?')) rawUrl.substringAfter('?').substringBefore('#') else return false
+    // Normalize hyphen/underscore variants before checking so the sync guard
+    // cannot be bypassed with alternate spellings of the same credential field.
     val sensitiveNames = setOf(
-        "key", "api_key", "apikey", "api-key", "x-api-key", "x_api_key", "token", "access_token",
-        "refresh_token", "auth", "authorization", "proxy-authorization", "password", "secret",
-        "client_secret", "session", "cookie", "set-cookie", "access-key", "x-access-key", "x-auth-token"
+        "key", "api_key", "apikey", "x_api_key", "token", "access_token",
+        "refresh_token", "auth", "authorization", "proxy_authorization", "password", "secret",
+        "client_secret", "session", "cookie", "set_cookie", "access_key", "x_access_key", "x_auth_token"
     )
     return query.split('&').any { part ->
         if (part.isBlank()) false else {
@@ -493,8 +495,10 @@ private fun hasLiteralSensitiveQueryCredential(rawUrl: String): Boolean {
             val name = runCatching {
                 java.net.URLDecoder.decode(pieces[0], StandardCharsets.UTF_8.name())
             }.getOrDefault(pieces[0]).lowercase()
+            val normalizedName = name.replace('-', '_')
             val value = pieces.getOrElse(1) { "" }.trim()
-            name in sensitiveNames && value.isNotBlank() && !HeaderSecretValidator.isSafeSensitiveHeaderValue(name, value)
+            normalizedName in sensitiveNames && value.isNotBlank() &&
+                !HeaderSecretValidator.isSafeSensitiveHeaderValue(name, value)
         }
     }
 }
