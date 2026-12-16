@@ -50,8 +50,13 @@ class ScriptRunner(private val context: Context) {
                 val rawValue = legacy.all[key]
                 val value = rawValue as? String
                 if (value == null) {
-                    // A non-string value cannot be a serialized checkpoint or marker.
-                    legacy.edit().remove(key).commit()
+                    // Preserve fail-closed semantics for a malformed legacy invalidation marker.
+                    if (key.startsWith("cp_invalid_")) {
+                        if (prefs.putStringSync(key, "1")) legacy.edit().remove(key).commit()
+                    } else {
+                        // A non-string checkpoint cannot be a valid serialized snapshot.
+                        legacy.edit().remove(key).commit()
+                    }
                     return@forEach
                 }
                 if (prefs.getString(key, null) == null && !prefs.putStringSync(key, value)) {
