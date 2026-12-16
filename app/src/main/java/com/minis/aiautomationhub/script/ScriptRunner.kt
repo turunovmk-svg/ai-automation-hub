@@ -117,8 +117,8 @@ class ScriptRunner(private val context: Context) {
                 confirmationHandler = confirmationHandler,
                 // отмена через флаг (UI/маршруты) или через отмену корутины (воркер WorkManager)
                 isCancelled = { cancelFlag.get() || callerJob != null && !callerJob.isActive },
-                checkpointStateListener = { index, vars, completed, secretDerived ->
-                    saveCheckpoint(script.id, index, vars, completed, secretDerived, workflowFingerprint(script))
+                checkpointStateListener = { index, vars, completed, secretDerived, resumeSafe ->
+                    saveCheckpoint(script.id, index, vars, completed, secretDerived, workflowFingerprint(script), resumeSafe)
                 },
                 progressListener = { snapshot -> executionProgress[script.id] = snapshot },
                 maxHttpTimeoutMs = maxHttpTimeoutMs
@@ -315,9 +315,12 @@ class ScriptRunner(private val context: Context) {
         variables: Map<String, ScriptValue>,
         completed: Set<String>,
         secretDerivedVariables: Set<String>,
-        fingerprint: String
+        fingerprint: String,
+        resumeSafe: Boolean
     ) {
-        val checkpoint = ExecutionCheckpoint(scriptId, stepIndex, variables, completed, secretDerivedVariables, fingerprint)
+        val checkpoint = ExecutionCheckpoint(
+            scriptId, stepIndex, variables, completed, secretDerivedVariables, fingerprint, resumeSafe
+        )
         // Continuing after a failed durable checkpoint would make "resume" skip or repeat
         // actions unpredictably. Fail the run rather than pretending progress was persisted.
         if (!prefs.putStringSync("cp_$scriptId", gson.toJson(checkpoint))) {
@@ -335,6 +338,7 @@ class ScriptRunner(private val context: Context) {
             if (checkpoint.scriptId != script.id ||
                 !hasUniqueStepIds(script.steps) ||
                 checkpoint.workflowFingerprint != workflowFingerprint(script) ||
+                !checkpoint.resumeSafe ||
                 checkpoint.stepIndex !in script.steps.indices ||
                 checkpoint.variables == null ||
                 checkpoint.completedStepIds == null ||
