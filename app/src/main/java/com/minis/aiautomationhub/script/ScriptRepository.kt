@@ -195,34 +195,31 @@ class ScriptRepository private constructor(context: Context) {
             .sortedByDescending { it.startedAt }
     }
 
-    /** Сохранить execution record. */
+    /** Сохранить execution record и ограничить историю одним атомарным commit. */
+    @Synchronized
     fun saveExecutionRecord(record: ExecutionRecord): Boolean {
-        val json = gson.toJson(record)
-        val saved = prefs.edit().putString("exec_${record.id}", json).commit()
-        trimExecutionHistoryIfNeeded()
-        return saved
-    }
-
-    /**
-     * TASK G: контролируемо ограничить историю выполнения.
-     * Удаляются только самые старые exec-записи; сценарии и чекпоинты не трогаются.
-     */
-    private fun trimExecutionHistoryIfNeeded() {
-        val keys = prefs.all.keys.filter { it.startsWith("exec_") }
-        if (keys.size <= MAX_EXECUTION_HISTORY) return
-        val entries = keys.mapNotNull { key ->
-            prefs.getString(key, null)?.let { json ->
-                try {
-                    gson.fromJson(json, ExecutionRecord::class.java) to key
-                } catch (e: Exception) {
-                    null
-                }
-            }
-        }.sortedBy { it.first.startedAt }
-        val excess = keys.size - MAX_EXECUTION_HISTORY
-        entries.take(excess).forEach { entry ->
-            prefs.edit().remove(entry.second).apply()
+        if (record.id.isBlank() || record.scriptId.isBlank()) return false
+        val json = try {
+            gson.toJson(record)
+        } catch (_: Exception) {
+            return false
         }
+        val current = prefs.all.keys.filter { it.startsWith("exec_") }
+        val parsed = current.mapNotNull { key ->
+            val raw = prefs.getString(key, null) ?: return@mapNotNull null
+            try {
+                val entry = gson.fromJson(raw, ExecutionRecord::class.java) ?: return@mapNotNull null
+                if (entry.id.isBlank()) null else entry to key
+            } catch (_: Exception) {
+                null
+            }
+        }.filterNot { it.second == "exec_${record.id}" }
+            .sortedBy { it.first.startedAt }
+        val excess = (parsed.size + 1 - MAX_EXECUTION_HISTORY).coerceAtLeast(0)
+        val editor = prefs.edit().putString("exec_${record.id}", json)
+        // Remove only valid, oldest records; never delete a script or checkpoint.
+        parsed.take(excess).forEach { (_, key) -> editor.remove(key) }
+        return editor.commit()
     }
 
     /** Удалить все execution records. */
