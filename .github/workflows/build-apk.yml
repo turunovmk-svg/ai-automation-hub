@@ -150,8 +150,6 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run unit tests, lint, and build Debug APK
-        env:
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
         run: |
           ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon \
             -Dorg.gradle.filewatching.enabled=false \
