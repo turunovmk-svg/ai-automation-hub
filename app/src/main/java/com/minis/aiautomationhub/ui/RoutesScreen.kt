@@ -549,16 +549,15 @@ fun RoutesScreen(
                             } else {
                                 try {
                                     val imported = ScriptTransfer.parse(json)
-                                    // Import must never silently overwrite an existing local workflow: it may be
-                                    // the only current copy of user data. Conflicts are reported so
-                                    // the user can resolve them deliberately.
-                                    val failed = imported.count { !repository.saveScript(it, overwrite = false) }
+                                    // Validate conflicts and commit the whole import in one storage transaction.
+                                    // A backup must never be reported as restored if only some workflows were saved.
+                                    val saved = repository.saveScriptsAtomically(imported, overwrite = false)
                                     scripts = repository.getScripts()
                                     editing = scripts.firstOrNull { current -> current.id == editing?.id } ?: editing ?: scripts.firstOrNull()
-                                    validationMessage = if (failed == 0) {
+                                    validationMessage = if (saved) {
                                         "Импортировано сценариев: ${imported.size}"
                                     } else {
-                                        "Импортировано: ${imported.size - failed}; не сохранено: $failed"
+                                        "Импорт не выполнен: конфликт ID, tombstone или ошибка хранилища. Локальные сценарии не изменены."
                                     }
                                 } catch (e: Exception) {
                                     validationMessage = "Ошибка импорта: формат или содержимое сценария недопустимо"
