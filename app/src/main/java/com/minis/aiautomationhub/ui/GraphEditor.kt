@@ -23,9 +23,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
@@ -106,6 +108,22 @@ fun GraphEditor(
         androidx.compose.foundation.Canvas(
             modifier = Modifier.fillMaxSize()
         ) {
+            // Lightweight technical dot grid; no blur or continuous animation.
+            val gridStep = 28f * density * scale.coerceAtLeast(0.7f)
+            var gridX = pan.x % gridStep
+            while (gridX < size.width) {
+                var gridY = pan.y % gridStep
+                while (gridY < size.height) {
+                    drawCircle(
+                        color = colors.outlineVariant.copy(alpha = 0.22f),
+                        radius = 1.05f * density,
+                        center = Offset(gridX, gridY)
+                    )
+                    gridY += gridStep
+                }
+                gridX += gridStep
+            }
+
             graph.edges.forEach { edge ->
                 val fromPos = layout[edge.fromStepId]
                 val toPos = layout[edge.toStepId]
@@ -127,8 +145,11 @@ fun GraphEditor(
                         val bend = ((endX - startX) * 0.45f).coerceAtLeast(36f * density)
                         cubicTo(startX + bend, startY, endX - bend, endY, endX, endY)
                     }
+                    // Two-pass restrained glow without expensive blur effects.
+                    drawPath(path = curve, color = color.copy(alpha = 0.16f), style = Stroke(width = 7f * density))
                     drawPath(path = curve, color = color, style = Stroke(width = 2f * density))
-                    drawCircle(color = color, radius = 4f * density, center = Offset(endX, endY))
+                    drawCircle(color = color.copy(alpha = 0.28f), radius = 7f * density, center = Offset(endX, endY))
+                    drawCircle(color = color, radius = 3.2f * density, center = Offset(endX, endY))
                 }
             }
         }
@@ -183,12 +204,22 @@ private fun GraphNodeView(
             )
             .width(nodeWidth.dp)
             .height(80.dp)
-            .clip(RoundedCornerShape(2.dp))
-            .background(colors.surfaceElevated)
+            .shadow(
+                elevation = if (selected) 12.dp else 4.dp,
+                shape = RoundedCornerShape(14.dp),
+                ambientColor = branchColor.copy(alpha = 0.24f),
+                spotColor = branchColor.copy(alpha = 0.32f)
+            )
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(colors.surfaceElevated, colors.surface, colors.surfaceElevated)
+                )
+            )
             .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = borderColor,
-                shape = RoundedCornerShape(2.dp)
+                width = if (selected) 1.8.dp else 1.dp,
+                color = if (selected) branchColor else borderColor,
+                shape = RoundedCornerShape(14.dp)
             )
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { onSelect() })
@@ -197,6 +228,15 @@ private fun GraphNodeView(
                 detectDragGestures { _, dragAmount -> onMoved(dragAmount.x, dragAmount.y) }
             }
     ) {
+        // Category accent rail adds identity without visually heavy decoration.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .width(3.dp)
+                .height(80.dp)
+                .background(branchColor.copy(alpha = if (selected) 1f else 0.72f))
+        )
+
         // Заголовок узла
         Column(
             modifier = Modifier
