@@ -3,9 +3,9 @@ package com.minis.aiautomationhub.script
 /**
  * Графовая модель сценария для визуального редактора.
  *
- * Строится из [ScriptDefinition]: узлы — шаги (включая шаги внутри ветвей
- * Condition/Foreach), рёбра — переходы. Для Condition определены отдельные
- * порты TRUE и FALSE. Состояния выполнения на узлах НЕ входят в эту модель —
+ * Строится из [ScriptDefinition]: узлы — шаги на всех уровнях вложенности,
+ * рёбра — переходы между последовательностями и ветвями. Для Condition,
+ * Loop/Foreach и UserConfirmation определены отдельные выходные порты. Состояния выполнения на узлах НЕ входят в эту модель —
  * они поступают от движка исполнения (см. ScriptEngine, если реализован).
  */
 
@@ -198,8 +198,7 @@ object ScriptGraphValidator {
             }
         }
         collect(script.steps)
-        // The visual graph currently flattens Condition branches only. Validation must
-        // nevertheless recognize IDs inside Loop, Foreach, and UserConfirmation bodies.
+        // Validation and the visual graph both traverse every nested step body.
         val allStepIds = allSteps.map { it.id }.toSet()
         allSteps.forEach { step ->
             when (step) {
