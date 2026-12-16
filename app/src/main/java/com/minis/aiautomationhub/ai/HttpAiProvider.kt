@@ -42,18 +42,7 @@ class HttpAiProvider(
         isCancelled: () -> Boolean = { false }
     ): BrowserActionSuggestion {
         require(task.isNotBlank() && task.length <= 1_000) { "Опишите задачу (до 1000 символов)" }
-        require(pageUrl.length <= UrlGuard.MAX_URL_LENGTH) { "URL страницы слишком длинный" }
-        val pageUrlCheck = UrlGuard.checkSyntax(pageUrl.trim())
-        require(pageUrlCheck.valid && pageUrlCheck.scheme == "https") {
-            "Для AI-действий нужен безопасный публичный HTTPS URL"
-        }
-        require(UrlGuard.checkOpenUrlCredentialSafety(pageUrl) == null) {
-            "URL страницы содержит учётные данные и не может отправляться AI-провайдеру"
-        }
-        // Never send query strings or fragments to the provider: they may contain
-        // search terms, account identifiers, or opaque credentials even when the
-        // parameter name does not look sensitive.
-        val safePageUrl = pageUrl.trim().substringBefore('#').substringBefore('?')
+        val safePageUrl = UrlGuard.sanitizePageUrlForAi(pageUrl)
         require(pageText.isNotBlank()) { "Сначала прочитайте текст страницы" }
         require(pageText.length <= 12_000) { "Текст страницы слишком большой" }
         require(baseUrl.isNotBlank() && model.isNotBlank()) { "Не заданы endpoint или модель AI-провайдера" }
