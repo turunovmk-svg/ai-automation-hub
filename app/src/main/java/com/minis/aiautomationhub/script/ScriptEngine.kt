@@ -274,7 +274,10 @@ class ScriptEngine(
         val vars = variables.toMap()
         val completed = completedStepIds.toSet()
         checkpointListener?.invoke(currentTopIndex, vars, completed)
-        checkpointStateListener?.invoke(currentTopIndex, vars, completed, secretDerivedVars.toSet())
+        checkpointStateListener?.invoke(
+            currentTopIndex, vars, completed, secretDerivedVars.toSet(),
+            resumeSafe = nonResumableNestedDepth == 0 && !checkpointStepInFlight
+        )
     }
 
     private suspend fun executeSteps(
@@ -284,9 +287,8 @@ class ScriptEngine(
         trackCompletion: Boolean = true
     ) {
         steps.forEachIndexed { index, step ->
-            // PC-11: пропуск по УСТОЙЧИВОМУ UUID — работает на любой глубине
-            // (top-level, condition-ветки), но НЕ внутри тела Foreach/Loop,
-            // где тело выполняется многократно.
+            // Stable IDs are used for one-shot steps. Repeated bodies disable completion
+            // tracking and are never resumed from an ambiguous mid-iteration cursor.
             val alreadyCompleted = step.id in completedStepIds
             if (alreadyCompleted) return@forEachIndexed
             if (!isBranch && !alreadyCompleted) currentTopIndex = index
@@ -297,31 +299,24 @@ class ScriptEngine(
                 throw ScriptExecutionException("Превышен лимит шагов за запуск ($MAX_STEPS_PER_RUN)")
             }
             if (isCancelled()) {
-                throw kotlinx.coroutines.CancellationException("Выполнение отменено")
+                throw CancellationException("Выполнение отменено")
             }
+
+            // Persist an unsafe marker before entering any step that may have side effects.
+            // If storage fails, the action is not entered. If the process dies after the
+            // action but before completion is committed, resume will fail closed.
+            checkpointStepInFlight = true
+            notifyCheckpoint()
             executeStep(step)
-            if (isBranch) {
-                // Вложенные шаги (Condition ветка, тело Foreach/Loop с trackCompletion=true):
-                // проверяем отмену ПЕРЕД добавлением в completedStepIds, чтобы
-                // при отмене шаг не считался завершённым.
-                if (isCancelled()) {
-                    notifyCheckpoint()
-                    throw kotlinx.coroutines.CancellationException("Выполнение отменено")
-                }
-                if (trackCompletion) {
-                    completedStepIds.add(step.id)
-                }
-                notifyCheckpoint()
-            } else {
-                // Верхний уровень шага: добавляем в completedStepIds, сохраняем чекпоинт,
-                // а затем проверяем отмену — шаг считается выполненным даже при отмене.
-                if (trackCompletion) {
-                    completedStepIds.add(step.id)
-                }
-                notifyCheckpoint()
-                if (isCancelled()) {
-                    throw kotlinx.coroutines.CancellationException("Выполнение отменено")
-                }
+
+            // A step that returned successfully is complete even if cancellation arrives
+            // immediately afterwards; persisting this before observing cancellation avoids
+            // replaying a completed external action.
+            if (trackCompletion) completedStepIds.add(step.id)
+            checkpointStepInFlight = false
+            notifyCheckpoint()
+            if (isCancelled()) {
+                throw CancellationException("Выполнение отменено")
             }
             yield()
         }
