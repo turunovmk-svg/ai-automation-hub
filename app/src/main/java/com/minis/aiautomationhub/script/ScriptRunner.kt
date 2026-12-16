@@ -13,6 +13,14 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
+ * A consumed approval may be restored only when no active workflow step was entered.
+ * A waiting-confirmation result is deliberately excluded: it represents a new pause
+ * generated during execution and is persisted by recordExecution().
+ */
+internal fun shouldRestorePendingConfirmation(executionStarted: Boolean, status: ScriptStatus): Boolean =
+    !executionStarted && (status == ScriptStatus.FAILED || status == ScriptStatus.CANCELLED)
+
+/**
  * Запуск сценария с записью результата в историю, защитой от дублей,
  * отменой и checkpoint/resume.
  */
@@ -351,8 +359,7 @@ class ScriptRunner(private val context: Context) {
             // Restore the approval based on the engine's side-effect boundary, not a
             // brittle allowlist of error strings. Validation, checkpoint/history writes,
             // and future preflight failures can all fail before the first active step.
-            if (!executionStarted.get() &&
-                (result.status == ScriptStatus.FAILED || result.status == ScriptStatus.CANCELLED) &&
+            if (shouldRestorePendingConfirmation(executionStarted.get(), result.status) &&
                 !repository.savePendingConfirmation(pending)
             ) {
                 return result.copy(
