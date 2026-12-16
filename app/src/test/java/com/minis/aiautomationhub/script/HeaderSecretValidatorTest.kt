@@ -27,6 +27,7 @@ class HeaderSecretValidatorTest {
             mapOf("X-Api-Key" to "prefix {{secret:API_KEY}}"),
             mapOf("X_Api_Key" to "literal-api-key"),
             mapOf("X-Authorization" to "Bearer literal-token"),
+            mapOf("X-Cookie" to "session=literal"),
             mapOf("X-Client-Key" to "client-secret"),
             mapOf("X-Signature" to "literal-signature"),
             mapOf("X-Auth-Token" to "{{tokenVariable}} suffix")
