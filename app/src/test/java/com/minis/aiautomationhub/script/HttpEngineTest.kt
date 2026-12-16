@@ -221,9 +221,9 @@ class HttpEngineTest {
                             val line = reader.readLine() ?: break
                             if (line.isEmpty()) break
                         }
-                        val response = "HTTP/1.1 302 Found\\r\\n" +
-                            "Location: http://public.example:${server.localPort}/api/session/session-id\\r\\n" +
-                            "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n"
+                        val response = "HTTP/1.1 302 Found\r\n" +
+                            "Location: http://public.example:${server.localPort}/api/session/session-id\r\n" +
+                            "Content-Length: 0\r\nConnection: close\r\n\r\n"
                         socket.getOutputStream().write(response.toByteArray(Charsets.UTF_8))
                         socket.getOutputStream().flush()
                     }
