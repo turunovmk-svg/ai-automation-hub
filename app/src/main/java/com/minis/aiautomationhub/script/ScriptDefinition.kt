@@ -458,6 +458,15 @@ sealed class ScriptStep {
             if (operation == AndroidActionOperation.SET_TEXT_BY_VIEW_ID && resolvedValue.length > 8_000) {
                 throw ScriptExecutionException("Android text input is too long")
             }
+            // These are runtime invariants, not merely editor/AI validation:
+            // imported or synced workflows must not opt out of tainting screen text
+            // or authorize password entry through the accessibility service.
+            if (!sensitiveOutput) {
+                throw ScriptExecutionException("Android action output must remain marked sensitive")
+            }
+            if (allowPasswordField) {
+                throw ScriptExecutionException("Password-field automation is disabled for security")
+            }
             if (requireConfirmation) {
                 val prompt = "Разрешить действие «${operation.wireName}» в приложении $packageName? Значение ввода не показывается."
                 val handler = ctx.confirmationHandler ?: run {
