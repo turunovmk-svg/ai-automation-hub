@@ -51,6 +51,11 @@ fun SchedulesScreen() {
     val repository = ScriptRepository.getInstance(context)
     val scheduleManager = remember { ScheduleManager(context) }
     val prefs = remember { context.getSharedPreferences("ai_automation_hub_schedules", Context.MODE_PRIVATE) }
+    var showShift by remember { mutableStateOf(false) }
+    if (showShift) {
+        ShiftScreen(onBack = { showShift = false })
+        return
+    }
 
     val scripts by remember { mutableStateOf(repository.getScripts()) }
     var refreshKey by remember { mutableStateOf(0) }
@@ -112,6 +117,17 @@ fun SchedulesScreen() {
                 title = "Расписания",
                 subtitle = "ФОНОВОЕ ВЫПОЛНЕНИЕ · ТОЧНОЕ ВРЕМЯ НЕ ГАРАНТИРУЕТСЯ"
             )
+
+            androidx.compose.material3.Button(
+                onClick = { showShift = true },
+                modifier = Modifier.fillMaxWidth().padding(
+                    start = HubSpacing.screenPadding,
+                    end = HubSpacing.screenPadding,
+                    top = 12.dp
+                )
+            ) {
+                Text("Сдвиг · запланировать изменение шага")
+            }
 
             if (scripts.isEmpty()) {
                 commonEmptyState(
