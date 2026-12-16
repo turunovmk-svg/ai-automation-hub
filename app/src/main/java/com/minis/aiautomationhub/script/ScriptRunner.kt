@@ -103,7 +103,10 @@ class ScriptRunner(private val context: Context) {
         // Any existing entry means another invocation owns this script ID.
         // Checking only the existing flag allowed two callers to run concurrently
         // while the first invocation had not yet requested cancellation.
-        if (running.putIfAbsent(script.id, AtomicBoolean(false)) != null) {
+        val alreadyRunning = synchronized(running) {
+            running.putIfAbsent(script.id, AtomicBoolean(false)) != null
+        }
+        if (alreadyRunning) {
             return@withContext ExecutionResult(
                 status = ScriptStatus.FAILED,
                 log = listOf("Сценарий уже выполняется"),
@@ -326,18 +329,22 @@ class ScriptRunner(private val context: Context) {
     }
 
     /** Отклонить ожидающее действие: сценарий завершается как CANCELLED. */
-    fun rejectPending(script: ScriptDefinition): Boolean {
+    fun rejectPending(script: ScriptDefinition): Boolean = synchronized(running) {
         val repository = ScriptRepository.getInstance(context)
+        // Coordinate with run() registration so rejection cannot clear a checkpoint
+        // while a new execution is acquiring ownership of the same script ID.
+        if (running.containsKey(script.id)) return@synchronized false
         val candidate = repository.listPendingConfirmations()
             .firstOrNull { it.scriptId == script.id && it.confirmed == null }
-            ?: return false
+            ?: return@synchronized false
         // Claim the same record used by approvePending before invalidating the checkpoint.
         // Only one of approve/reject can consume it. If checkpoint invalidation fails,
         // restore the record so the user can retry the rejection safely.
-        val pending = repository.consumePendingConfirmation(candidate.id, script.id) ?: return false
+        val pending = repository.consumePendingConfirmation(candidate.id, script.id)
+            ?: return@synchronized false
         if (!clearCheckpoint(script.id)) {
-            if (!repository.savePendingConfirmation(pending)) return false
-            return false
+            if (!repository.savePendingConfirmation(pending)) return@synchronized false
+            return@synchronized false
         }
         val recorded = recordExecution(
             script,
@@ -349,7 +356,7 @@ class ScriptRunner(private val context: Context) {
                 durationMs = 0
             )
         )
-        return recorded.status == ScriptStatus.CANCELLED
+        recorded.status == ScriptStatus.CANCELLED
     }
 
     // --- Checkpoints (SharedPreferences + Gson) ---
