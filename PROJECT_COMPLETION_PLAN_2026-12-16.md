@@ -115,3 +115,11 @@
 
 - Confirmation rejection is now fail-closed: durable checkpoint removal must succeed before the pending confirmation is deleted. If checkpoint cleanup fails, the pending action remains visible and rejection reports failure; if pending deletion fails after checkpoint removal, approval cannot resume because the checkpoint is gone.
 - General execution logs no longer copy the full confirmation prompt. Prompts may contain page-derived or secret-derived text; the prompt remains only in the dedicated pending-confirmation record required by the approval UI.
+
+
+### Дополнительный проход — подтверждения и WorkManager (2026-12-16)
+
+- Исправлено: после одноразового потребления подтверждения `approvePending()` восстанавливает его только при явных ошибках, доказывающих, что выполнение не дошло до шагов с внешними эффектами: `ALREADY_RUNNING`, `VALIDATION_FAILED`, `RESUME_CHECKPOINT_MISSING_OR_INVALID`. Если сохранение подтверждения не удалось, возвращается явная ошибка; произвольные ошибки и отмена не вызывают автоматического восстановления разрешения, чтобы не допустить повтор side effect.
+- Проверено по исходнику: `ScriptRunnerWorker` не выполняет автоматический retry всего сценария после ошибки; `CancellationException` пробрасывается в WorkManager, а подтверждения в фоне не обходятся скрытно.
+- Оставшийся риск: pending confirmation и checkpoint хранятся в разных SharedPreferences и не могут быть потреблены одной атомарной транзакцией. При сбое процесса между удалением pending и стартом resume возможна потеря подтверждения. Текущая защита не повторяет действие автоматически, но полное решение требует единого атомарного журнала состояния/транзакционного хранилища или recovery-протокола с уникальным approval token.
+- Статус: исходники просмотрены; build/unit tests не запускались. Этот пункт нельзя считать runtime-проверенным.
