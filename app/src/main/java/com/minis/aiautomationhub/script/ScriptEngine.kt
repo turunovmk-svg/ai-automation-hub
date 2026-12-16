@@ -159,14 +159,14 @@ class ScriptEngine(
         override fun isSecretDerived(name: String): Boolean =
             this@ScriptEngine.secretDerivedVars.contains(name)
         override suspend fun executeNested(steps: List<ScriptStep>, trackCompletion: Boolean) {
-            if (!trackCompletion) {
-                nonResumableNestedDepth++
-                // Persist an unsafe marker before the first repeated-body action. Otherwise
-                // a crash before the body's first completion could leave the prior safe
-                // checkpoint and replay the whole loop on resume.
-                notifyCheckpoint()
-            }
+            if (!trackCompletion) nonResumableNestedDepth++
             try {
+                if (!trackCompletion) {
+                    // Persist an unsafe marker before the first repeated-body action. Otherwise
+                    // a crash before the body's first completion could leave the prior safe
+                    // checkpoint and replay the whole loop on resume.
+                    notifyCheckpoint()
+                }
                 this@ScriptEngine.executeSteps(steps, isBranch = true, trackCompletion = trackCompletion)
             } finally {
                 if (!trackCompletion) nonResumableNestedDepth--
