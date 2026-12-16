@@ -87,11 +87,15 @@ class AndroidSecretStore(context: Context) : SecretStore {
         val iv = cipher.iv
         val cipherText = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         val combined = iv + cipherText
-        prefs.edit().putString(name, Base64.encodeToString(combined, Base64.DEFAULT)).apply()
+        if (!prefs.edit().putString(name, Base64.encodeToString(combined, Base64.DEFAULT)).commit()) {
+            throw IllegalStateException("Secret store value could not be committed")
+        }
     }
 
     override fun delete(name: String) {
-        prefs.edit().remove(name).apply()
+        if (!prefs.edit().remove(name).commit()) {
+            throw IllegalStateException("Secret store deletion could not be committed")
+        }
         synchronized(corrupted) { corrupted.remove(name) }
     }
 
