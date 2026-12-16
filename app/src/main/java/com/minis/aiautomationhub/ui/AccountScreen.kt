@@ -180,7 +180,14 @@ fun AccountScreen(
                                         loginPassword = ""
                                         onLogin()
                                     } else {
-                                        loginMessage = "Ошибка входа: ${response.error ?: response.statusCode}"
+                                        loginMessage = when {
+                                            isRegisterMode && response.statusCode == 401 ->
+                                                "Ошибка регистрации: сервер требует авторизацию для создания аккаунта. Вероятно, Worker несовместим с API приложения; проверьте backend."
+                                            isRegisterMode ->
+                                                "Ошибка регистрации: ${response.error ?: response.statusCode}"
+                                            else ->
+                                                "Ошибка входа: ${response.error ?: response.statusCode}"
+                                        }
                                     }
                                 } catch (e: Exception) {
                                     loginMessage = "Не удалось выполнить вход. Проверьте сеть и настройки сервера."
