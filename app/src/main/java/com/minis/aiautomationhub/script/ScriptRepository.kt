@@ -185,8 +185,17 @@ class ScriptRepository private constructor(context: Context) {
                 if (key.startsWith("exec_")) {
                     prefs.getString(key, null)?.let { json ->
                         try {
-                            gson.fromJson(json, ExecutionRecord::class.java)
-                        } catch (e: Exception) {
+                            gson.fromJson(json, ExecutionRecord::class.java)?.let { record ->
+                                record.copy(
+                                    scriptName = ExecutionLogPolicy.redactSensitiveText(record.scriptName)
+                                        .take(ExecutionLogPolicy.MAX_SCRIPT_NAME_CHARS),
+                                    startedAt = record.startedAt.take(64),
+                                    finishedAt = record.finishedAt?.take(64),
+                                    durationMs = record.durationMs.coerceAtLeast(0L),
+                                    log = ExecutionLogPolicy.boundLines(record.log)
+                                )
+                            }
+                        } catch (_: Exception) {
                             null
                         }
                     }
@@ -197,8 +206,16 @@ class ScriptRepository private constructor(context: Context) {
 
     /** Сохранить execution record. */
     fun saveExecutionRecord(record: ExecutionRecord): Boolean {
-        val json = gson.toJson(record)
-        val saved = prefs.edit().putString("exec_${record.id}", json).commit()
+        val safeRecord = record.copy(
+            scriptName = ExecutionLogPolicy.redactSensitiveText(record.scriptName)
+                .take(ExecutionLogPolicy.MAX_SCRIPT_NAME_CHARS),
+            startedAt = record.startedAt.take(64),
+            finishedAt = record.finishedAt?.take(64),
+            durationMs = record.durationMs.coerceAtLeast(0L),
+            log = ExecutionLogPolicy.boundLines(record.log)
+        )
+        val json = gson.toJson(safeRecord)
+        val saved = prefs.edit().putString("exec_${safeRecord.id}", json).commit()
         trimExecutionHistoryIfNeeded()
         return saved
     }
