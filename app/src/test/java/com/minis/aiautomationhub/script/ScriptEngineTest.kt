@@ -525,6 +525,86 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `checkpoint failure before a step prevents its side effect`() = runTest {
+        val script = ScriptDefinition(
+            id = "checkpoint-preflight-failure",
+            name = "Checkpoint preflight failure",
+            steps = listOf(ScriptStep.Notification("title", "must-not-send", id = "notify"))
+        )
+        val result = ScriptEngine(
+            host = host,
+            checkpointStateListener = { _, _, _, _, resumeSafe ->
+                if (!resumeSafe) throw IllegalStateException("simulated checkpoint storage failure")
+            }
+        ).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(host.notifications.isEmpty())
+    }
+
+    @Test
+    fun `completion checkpoint failure does not report success after side effect`() = runTest {
+        val states = mutableListOf<Boolean>()
+        val script = ScriptDefinition(
+            id = "checkpoint-completion-failure",
+            name = "Checkpoint completion failure",
+            steps = listOf(ScriptStep.Notification("title", "sent-once", id = "notify"))
+        )
+        val result = ScriptEngine(
+            host = host,
+            checkpointStateListener = { _, _, _, _, resumeSafe ->
+                states += resumeSafe
+                if (resumeSafe) throw IllegalStateException("simulated completion checkpoint failure")
+            }
+        ).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals(1, host.notifications.size)
+        assertEquals(listOf(false, true), states)
+    }
+
+    @Test
+    fun `loop body checkpoints stay unsafe until the repeated step finishes`() = runTest {
+        val states = mutableListOf<Boolean>()
+        val script = ScriptDefinition(
+            id = "checkpoint-loop-safety",
+            name = "Checkpoint loop safety",
+            steps = listOf(
+                ScriptStep.Loop(
+                    count = 2,
+                    body = listOf(ScriptStep.Log("iteration", id = "loop-body-log")),
+                    id = "loop-step"
+                )
+            )
+        )
+        val result = ScriptEngine(
+            host = host,
+            checkpointStateListener = { _, _, _, _, resumeSafe -> states += resumeSafe }
+        ).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertTrue(states.any { !it })
+        assertTrue(states.last())
+        assertTrue(states.dropLast(1).none { it })
+    }
+
+    @Test
+    fun `resume rejects legacy checkpoints without workflow fingerprint`() = runTest {
+        val script = ScriptDefinition(
+            id = "legacy-checkpoint",
+            name = "Legacy checkpoint",
+            steps = listOf(ScriptStep.Notification("title", "must-not-send", id = "notify"))
+        )
+        val result = ScriptEngine(host).execute(
+            script,
+            resumeFrom = ExecutionCheckpoint(
+                scriptId = script.id,
+                stepIndex = 0,
+                completedStepIds = emptySet()
+            )
+        )
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(host.notifications.isEmpty())
+    }
+
+    @Test
     fun `checkpoint listener invoked per top-level step`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Чекпоинты",
