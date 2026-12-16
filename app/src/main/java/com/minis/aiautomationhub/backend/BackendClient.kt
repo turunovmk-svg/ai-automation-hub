@@ -574,13 +574,22 @@ internal fun isCompatibleBackendHealth(response: BackendResponse): Boolean {
     if (!response.success || response.statusCode != 200 || response.body.isNullOrBlank()) return false
     return try {
         val json = com.google.gson.JsonParser.parseString(response.body).asJsonObject
-        val success = json.get("success")?.takeUnless { it.isJsonNull }?.asBoolean == true
-        val service = json.get("service")?.takeUnless { it.isJsonNull }?.asString
+        val successElement = json.get("success")
+        val success = successElement != null && !successElement.isJsonNull &&
+            successElement.isJsonPrimitive && successElement.asJsonPrimitive.isBoolean &&
+            successElement.asBoolean
+        val serviceElement = json.get("service")
+        val service = serviceElement?.takeUnless { it.isJsonNull }
+        val serviceName = service?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
         val versionElement = json.get("version")
         val version = versionElement != null && !versionElement.isJsonNull &&
             versionElement.isJsonPrimitive && versionElement.asJsonPrimitive.isNumber &&
-            versionElement.asInt == 1
-        success && service == "ai-automation-hub-backend" && version
+            try {
+                java.math.BigDecimal(versionElement.asString).compareTo(java.math.BigDecimal.ONE) == 0
+            } catch (_: NumberFormatException) {
+                false
+            }
+        success && serviceName == "ai-automation-hub-backend" && version
     } catch (_: Exception) {
         false
     }
