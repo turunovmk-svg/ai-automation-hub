@@ -377,6 +377,7 @@ class ScriptRepository private constructor(context: Context) {
                                     isValidStorageId(it.id) &&
                                     isValidStorageId(it.scriptId)
                             }
+                            ?.let(ExecutionLogPolicy::boundRecord)
                     } catch (_: Exception) {
                         null
                     }
@@ -392,7 +393,8 @@ class ScriptRepository private constructor(context: Context) {
     fun saveExecutionRecord(record: ExecutionRecord): Boolean {
         if (!isValidStorageId(record.id) || !isValidStorageId(record.scriptId)) return false
         return try {
-            val json = gson.toJson(record)
+            val boundedRecord = ExecutionLogPolicy.boundRecord(record)
+            val json = gson.toJson(boundedRecord)
             val current = prefs.all.keys.filter { it.startsWith("exec_") }
             val parsed = current.mapNotNull { key ->
                 try {
