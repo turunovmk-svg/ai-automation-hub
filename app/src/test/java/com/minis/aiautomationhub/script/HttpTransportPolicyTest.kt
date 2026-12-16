@@ -9,6 +9,8 @@ class HttpTransportPolicyTest {
     fun `blocks sensitive credentials in URL queries even over HTTPS`() {
         assertTrue(containsSensitiveUrlCredential("https://example.com/callback?access_token=literal"))
         assertTrue(containsSensitiveUrlCredential("https://example.com/callback?api%5Fkey=literal"))
+        assertTrue(containsSensitiveUrlCredential("https://example.com/callback?clientKey=literal"))
+        assertTrue(containsSensitiveUrlCredential("https://example.com/callback#access_token=literal"))
         assertFalse(containsSensitiveUrlCredential("https://example.com/callback?state=random"))
         assertFalse(containsSensitiveUrlCredential("https://example.com/path"))
     }
@@ -32,6 +34,12 @@ class HttpTransportPolicyTest {
         ))
         assertTrue(requiresHttpsForSensitiveHttpRequest(
             "http://api.example.com/post?api_key=abc", null, emptyMap(), emptyMap(), false
+        ))
+        assertTrue(requiresHttpsForSensitiveHttpRequest(
+            "http://api.example.com/callback?oauth_verifier=abc", null, emptyMap(), emptyMap(), false
+        ))
+        assertTrue(requiresHttpsForSensitiveHttpRequest(
+            "http://api.example.com/callback#access_token=abc", null, emptyMap(), emptyMap(), false
         ))
         assertTrue(requiresHttpsForSensitiveHttpRequest(
             "http://api.example.com/bot123456:ABCDEFGHIJKLMNOPQRSTuvwx/sendMessage",
