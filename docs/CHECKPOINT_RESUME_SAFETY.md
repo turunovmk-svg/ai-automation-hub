@@ -10,6 +10,7 @@ Status: source-level hardening; not runtime-verified until Android unit tests an
 - `ModelGson` explicitly deserializes `resumeSafe`. If the field is absent or null, it defaults to `false`: old checkpoint formats cannot prove that a loop cursor is safe.
 - Checkpoint persistence failure must fail the execution rather than continue as though progress were durable.
 - Checkpoint replacement and deletion use a synchronous invalidation marker (`cp_invalid_<scriptId>`). The marker is written before replacing/removing the snapshot and cleared only after the operation commits. If the process dies mid-operation or cleanup fails, resume rejects the stale checkpoint rather than trusting the previous value.
+- A fresh (non-resume) run must successfully invalidate any checkpoint from an earlier invocation before it can start executing steps. The UI's `hasCheckpoint` check also treats an invalidation marker as no resumable checkpoint.
 
 ## Deliberate limitation
 
