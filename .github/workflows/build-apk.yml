@@ -150,10 +150,30 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run unit tests, lint, and build Debug APK
+        shell: bash
         run: |
+          set -o pipefail
           ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon \
             -Dorg.gradle.filewatching.enabled=false \
-            -Dorg.gradle.daemon=false
+            -Dorg.gradle.daemon=false 2>&1 | tee android-build.log
+
+      - name: Upload Android build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build-diagnostics
+          path: android-build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload backend diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-build-diagnostics
+          path: backend/wrangler-dev.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
