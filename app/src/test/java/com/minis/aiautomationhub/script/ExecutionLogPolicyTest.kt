@@ -25,6 +25,26 @@ class ExecutionLogPolicyTest {
     }
 
 
+
+    @Test
+    fun `redacts bearer tokens query credentials and sensitive key values`() {
+        val raw = "Authorization: Bearer abcdef123456; password=hunter2 URL https://example.test/?access_token=private123&ok=1"
+        val safe = ExecutionLogPolicy.redactSensitiveText(raw)
+        assertTrue(!safe.contains("abcdef123456"))
+        assertTrue(!safe.contains("hunter2"))
+        assertTrue(!safe.contains("private123"))
+        assertTrue(safe.contains("ok=1"))
+    }
+
+    @Test
+    fun `redaction also applies to live and persisted logs`() {
+        val live = mutableListOf<String>()
+        ExecutionLogPolicy.appendBounded(live, "api_key=secret-value")
+        assertTrue(!live.single().contains("secret-value"))
+        val bounded = ExecutionLogPolicy.boundLines(listOf("cookie=private-cookie"))
+        assertTrue(!bounded.joinToString().contains("private-cookie"))
+    }
+
     @Test
     fun `bounds persisted execution record fields and preserves newest lines`() {
         val record = ExecutionRecord(
