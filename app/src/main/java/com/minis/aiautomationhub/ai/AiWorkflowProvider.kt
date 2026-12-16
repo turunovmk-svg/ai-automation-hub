@@ -88,6 +88,12 @@ object WorkflowValidator {
                         "AI-сценарий не может публиковать секреты в X"
                     }
                 }
+                is com.minis.aiautomationhub.script.ScriptStep.HttpRequest -> {
+                    require(!com.minis.aiautomationhub.script.HeaderSecretValidator
+                        .hasUnsafeSensitiveHeaders(step.headers)) {
+                        "AI workflow contains an unsafe sensitive HTTP header"
+                    }
+                }
                 is com.minis.aiautomationhub.script.ScriptStep.AndroidAppAction -> {
                     require(step.requireConfirmation) { "AI-сценарий не может отключать подтверждение действий Android" }
                     require(!step.allowPasswordField) { "AI-сценарий не может разрешать ввод в поля пароля" }
