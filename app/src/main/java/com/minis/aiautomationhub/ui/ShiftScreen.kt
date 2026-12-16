@@ -194,6 +194,8 @@ fun ShiftScreen(onBack: () -> Unit) {
                         val target = selectedTarget?.step
                         if (script == null || target == null) {
                             statusMessage = "Выбери сценарий и шаг."
+                        } else if (targets.count { it.step.id == target.id } != 1) {
+                            statusMessage = "Нельзя запланировать: ID шага не уникален в сценарии. Сначала исправь дубликаты."
                         } else if (scheduleTime <= System.currentTimeMillis()) {
                             statusMessage = "Выбери время в будущем."
                         } else {
