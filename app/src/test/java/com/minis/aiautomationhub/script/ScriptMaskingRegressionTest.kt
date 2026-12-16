@@ -129,4 +129,16 @@ class ScriptMaskingRegressionTest {
         // Переменная разрешена (пользователь видит конкретику), секретов нет
         assertTrue(result.error?.contains("42") == true)
     }
+    @Test
+    fun `non-string reassignment clears stale secret taint in simple context`() {
+        val context = SimpleToolContext(FakeHost(emptyMap()))
+        context.markSecretDerived("value")
+        context.variables["value"] = ScriptValue.Num(42.0)
+
+        context.trackSecretDerivation("value", ScriptValue.Num(42.0))
+
+        assertFalse(context.isSecretDerived("value"))
+        assertEquals("42", context.resolveMasked("{{value}}"))
+    }
+
 }
