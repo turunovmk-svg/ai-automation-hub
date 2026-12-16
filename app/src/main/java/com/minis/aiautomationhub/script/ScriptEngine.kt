@@ -44,9 +44,9 @@ typealias ExecutionProgressListener = (ScriptExecutionProgress) -> Unit
  * Чекпоинт выполнения для восстановления (resume).
  *
  * PC-11: прогресс хранится как множество завершённых шагов по их УСТОЙЧИВЫМ
- * UUID (не по индексу), поэтому resume корректен на любой глубине — включая
- * вложенные condition/loop/foreach. Индекс оставлен для совместимости
- * прежних записей и логов.
+ * UUID (не по индексу). Повторяемые Loop/Foreach требуют курсора итерации;
+ * если контрольная точка не содержит его, движок останавливает небезопасное
+ * продолжение вместо пропуска действий. Индекс сохранён для совместимости.
  */
 data class ExecutionCheckpoint(
     val scriptId: String,
@@ -81,6 +81,47 @@ internal fun workflowFingerprint(script: ScriptDefinition): String {
  * Stable step IDs are the resume cursor. Duplicate IDs make completion ambiguous
  * and could cause resume to skip multiple side effects, so reject such workflows.
  */
+/**
+ * A repeated container has no iteration cursor in the legacy checkpoint schema.
+ * If any body step completed while the container itself did not, resuming by stable
+ * step ID would silently skip that step on every remaining iteration. Fail closed.
+ */
+internal fun hasPartialRepeatedContainer(steps: List<ScriptStep>, completedStepIds: Set<String>): Boolean {
+    fun allIds(items: List<ScriptStep>): Set<String> {
+        val result = linkedSetOf<String>()
+        fun visit(list: List<ScriptStep>) {
+            list.forEach { step ->
+                result += step.id
+                when (step) {
+                    is ScriptStep.Condition -> { visit(step.onTrue); visit(step.onFalse) }
+                    is ScriptStep.Foreach -> visit(step.body)
+                    is ScriptStep.Loop -> visit(step.body)
+                    is ScriptStep.UserConfirmation -> { visit(step.onConfirm); visit(step.onCancel) }
+                    else -> Unit
+                }
+            }
+        }
+        visit(items)
+        return result
+    }
+    fun visit(items: List<ScriptStep>): Boolean = items.any { step ->
+        when (step) {
+            is ScriptStep.Loop -> {
+                val partial = step.id !in completedStepIds && allIds(step.body).any { it in completedStepIds }
+                partial || visit(step.body)
+            }
+            is ScriptStep.Foreach -> {
+                val partial = step.id !in completedStepIds && allIds(step.body).any { it in completedStepIds }
+                partial || visit(step.body)
+            }
+            is ScriptStep.Condition -> visit(step.onTrue) || visit(step.onFalse)
+            is ScriptStep.UserConfirmation -> visit(step.onConfirm) || visit(step.onCancel)
+            else -> false
+        }
+    }
+    return visit(steps)
+}
+
 internal fun hasUniqueStepIds(steps: List<ScriptStep>): Boolean {
     val ids = mutableListOf<String>()
     fun visit(items: List<ScriptStep>) {
@@ -194,6 +235,15 @@ class ScriptEngine(
                 log = listOf("Контрольная точка не соответствует сценарию или содержит некорректное состояние; продолжение остановлено"),
                 durationMs = System.currentTimeMillis() - startTime,
                 error = "INVALID_RESUME_CHECKPOINT"
+            )
+        }
+
+        if (resumeFrom != null && hasPartialRepeatedContainer(script.steps, resumeFrom.completedStepIds)) {
+            return ExecutionResult(
+                status = ScriptStatus.FAILED,
+                log = listOf("Контрольная точка находится внутри незавершённого Loop/Foreach без позиции итерации; продолжение остановлено, чтобы не пропустить действия в следующих итерациях"),
+                durationMs = System.currentTimeMillis() - startTime,
+                error = "UNSAFE_REPEATED_CONTAINER_RESUME"
             )
         }
 
