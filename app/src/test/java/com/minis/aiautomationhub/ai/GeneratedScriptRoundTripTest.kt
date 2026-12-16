@@ -90,11 +90,11 @@ class GeneratedScriptRoundTripTest {
         assertEquals(parsed.steps.size, restored?.steps?.size)
     }
     @Test
-    fun `extractor preserves braces and escaped quotes inside JSON strings`() {
-        val wrapped = """Ответ: {"message":"close } then { open","nested":{"value":"escaped \\"quote\\" and {braces}"}} конец"""
+    fun `extractor preserves braces and escaped quotes inside JSON strings()` {
+        val wrapped = """Ответ: {"message":"close } then { open","nested":{"value":"escaped \"quote\" and {braces}"}} конец"""
         val extracted = WorkflowValidator.extractJsonObject(wrapped)
         assertEquals(
-            """{"message":"close } then { open","nested":{"value":"escaped \\"quote\\" and {braces}"}}""",
+            """{"message":"close } then { open","nested":{"value":"escaped \"quote\" and {braces}"}}""",
             extracted
         )
     }
