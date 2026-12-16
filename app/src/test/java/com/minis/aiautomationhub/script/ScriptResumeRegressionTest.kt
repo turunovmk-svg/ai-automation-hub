@@ -196,6 +196,35 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
+    fun `resume rejects checkpoint that would skip an unfinished top-level step`() = runTest {
+        val script = ScriptDefinition(
+            id = "inconsistent-progress",
+            name = "Inconsistent checkpoint cursor",
+            steps = listOf(
+                ScriptStep.Log("must not be skipped", id = "first"),
+                ScriptStep.Notification("title", "side effect", id = "second")
+            )
+        )
+        // Cursor points at step 2, but the checkpoint does not prove step 1 completed.
+        // Old logic would skip step 1 because its index is below startIndex.
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 1,
+            completedStepIds = emptySet(),
+            workflowFingerprint = workflowFingerprint(script),
+            resumeSafe = true
+        )
+
+        val host = CountingHost()
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertTrue("No side effect may run from an inconsistent cursor", host.sent.isEmpty())
+        assertFalse("An earlier unfinished step must not be silently skipped", result.log.contains("must not be skipped"))
+    }
+
+    @Test
     fun `resume rejects workflows with duplicate stable step IDs`() = runTest {
         val script = ScriptDefinition(
             id = "duplicate-resume",
