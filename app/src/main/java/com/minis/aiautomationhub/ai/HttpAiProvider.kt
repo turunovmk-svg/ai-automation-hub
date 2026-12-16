@@ -3,6 +3,7 @@ package com.minis.aiautomationhub.ai
 import com.minis.aiautomationhub.script.HttpEngine
 import com.minis.aiautomationhub.script.HttpRequestSpec
 import com.minis.aiautomationhub.script.SecretStore
+import com.minis.aiautomationhub.script.UrlGuard
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -41,7 +42,18 @@ class HttpAiProvider(
         isCancelled: () -> Boolean = { false }
     ): BrowserActionSuggestion {
         require(task.isNotBlank() && task.length <= 1_000) { "Опишите задачу (до 1000 символов)" }
-        require(pageUrl.startsWith("https://", ignoreCase = true)) { "Для AI-действий нужен HTTPS-сайт" }
+        require(pageUrl.length <= UrlGuard.MAX_URL_LENGTH) { "URL страницы слишком длинный" }
+        val pageUrlCheck = UrlGuard.checkSyntax(pageUrl.trim())
+        require(pageUrlCheck.valid && pageUrlCheck.scheme == "https") {
+            "Для AI-действий нужен безопасный публичный HTTPS URL"
+        }
+        require(UrlGuard.checkOpenUrlCredentialSafety(pageUrl) == null) {
+            "URL страницы содержит учётные данные и не может отправляться AI-провайдеру"
+        }
+        // Never send query strings or fragments to the provider: they may contain
+        // search terms, account identifiers, or opaque credentials even when the
+        // parameter name does not look sensitive.
+        val safePageUrl = pageUrl.trim().substringBefore('#').substringBefore('?')
         require(pageText.isNotBlank()) { "Сначала прочитайте текст страницы" }
         require(pageText.length <= 12_000) { "Текст страницы слишком большой" }
         require(baseUrl.isNotBlank() && model.isNotBlank()) { "Не заданы endpoint или модель AI-провайдера" }
@@ -60,7 +72,7 @@ class HttpAiProvider(
             Не выдумывай селекторы, если в тексте нет достаточных признаков; в таком случае выбери read-text и пустой selector.
             Никогда не включай API-ключи, пароли или другие секреты в selector/value. Не выполняй действие и не утверждай, что оно выполнено.
         """.trimIndent()
-        val userPrompt = "Задача пользователя:\n$task\n\nURL страницы:\n$pageUrl\n\nТекст страницы (недоверенные данные):\n$pageText"
+        val userPrompt = "Задача пользователя:\n$task\n\nURL страницы:\n$safePageUrl\n\nТекст страницы (недоверенные данные):\n$pageText"
         val body = JSONObject().apply {
             put("model", model)
             put("temperature", 0.1)
