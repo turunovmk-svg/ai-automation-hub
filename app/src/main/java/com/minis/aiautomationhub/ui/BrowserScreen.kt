@@ -658,6 +658,7 @@ fun BrowserScreen() {
                             if (browserAiAgentMode) {
                                 var observedText = pageTextSnapshot
                                 var actionCount = 0
+                                var consecutiveReplans = 0
                                 var completed = false
                                 while (actionCount < 8 && requestJob?.isActive == true) {
                                     val urlBefore = browser.url.orEmpty()
@@ -676,6 +677,39 @@ fun BrowserScreen() {
                                     ) {
                                         aiSuggestionMessage = "Страница изменилась во время анализа. AI-агент остановлен; проверьте текущую страницу."
                                         break
+                                    }
+
+                                    // Re-observe the live DOM before trusting the model's decision.
+                                    // Same-URL AJAX updates can invalidate a selector or a conclusion
+                                    // without incrementing WebView's document generation.
+                                    val latestObservation = executeBrowserRequestWithNavigationWait(
+                                        BrowserActionRequest(
+                                            operation = BrowserOperation.READ_TEXT,
+                                            maxChars = 12_000
+                                        )
+                                    )
+                                    if (!latestObservation.success) {
+                                        aiSuggestionMessage = "AI-агент остановлен: повторное чтение страницы не удалось."
+                                        break
+                                    }
+                                    if (pageGeneration != generationBefore ||
+                                        currentUrl != uiUrlBefore ||
+                                        browser.url.orEmpty() != urlBefore
+                                    ) {
+                                        aiSuggestionMessage = "Страница изменилась при повторном чтении. AI-агент остановлен."
+                                        break
+                                    }
+                                    val latestText = latestObservation.output.take(12_000)
+                                    if (latestText != observedText) {
+                                        observedText = latestText
+                                        pageText = latestText
+                                        consecutiveReplans++
+                                        if (consecutiveReplans > 3) {
+                                            aiSuggestionMessage = "AI-агент остановлен: содержимое страницы постоянно меняется, безопасно подтвердить действие не удалось."
+                                            break
+                                        }
+                                        aiSuggestionMessage = "Содержимое страницы обновилось; AI повторно анализирует актуальный текст ($consecutiveReplans/3)."
+                                        continue
                                     }
                                     if (suggestion.operation == "done") {
                                         completed = true
@@ -766,6 +800,7 @@ fun BrowserScreen() {
                                     observedText = refreshed.output.take(12_000)
                                     pageText = observedText
                                     actionCount++
+                                    consecutiveReplans = 0
                                     aiSuggestionMessage = "AI-агент: проверен шаг $actionCount из 8 · ${suggestion.explanation}"
                                 }
                                 if (!completed && actionCount >= 8) {
