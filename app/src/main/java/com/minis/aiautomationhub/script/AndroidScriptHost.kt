@@ -82,6 +82,10 @@ class AndroidScriptHost(private val context: Context) : ScriptHost {
         if (!syntax.valid) {
             return HostResult(false, syntax.error ?: "Недопустимый URL")
         }
+        val credentialError = UrlGuard.checkOpenUrlCredentialSafety(url)
+        if (credentialError != null) {
+            return HostResult(false, credentialError)
+        }
         return try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
