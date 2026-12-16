@@ -190,6 +190,7 @@ private fun GraphNodeView(
     onMoved: (Float, Float) -> Unit
 ) {
     val colors = hubColors()
+    val density = LocalDensity.current.density
     val nodeWidth = (200f * scale).coerceIn(120f, 320f)
     val borderColor = if (selected) colors.plot else colors.outlineVariant
     val typeColor = when (node.step) {
