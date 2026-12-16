@@ -638,4 +638,25 @@ class ScriptGraphValidatorTest {
             errors.any { it.stepId == "unsafe-query" && it.message.contains("учётные данные") }
         )
     }
+
+    @Test
+    fun `rejects hyphenated credential names in literal URL queries`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "hyphenated URL credential",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api?access-token=hardcoded-secret",
+                    id = "unsafe-url-query"
+                )
+            )
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue(
+            "Hyphenated URL credential names must not bypass validation: $errors",
+            errors.any { it.stepId == "unsafe-url-query" && it.message.contains("учётные данные") }
+        )
+    }
 }
