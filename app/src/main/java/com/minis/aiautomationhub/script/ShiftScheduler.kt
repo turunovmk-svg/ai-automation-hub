@@ -33,6 +33,16 @@ class ShiftScheduler(context: Context) {
         return true
     }
 
+    /**
+     * Re-enqueue persisted plans on app startup. WorkManager persists enqueued work
+     * across ordinary reboots, while this also recovers the narrow crash window
+     * between committing a plan and enqueueing its request.
+     */
+    fun scheduleAllPending(): Int = plans.getAll()
+        .asSequence()
+        .filter { it.status == ShiftStatus.SCHEDULED }
+        .count { schedule(it.id) }
+
     /** Cancel only a plan that has not been claimed by a worker. */
     fun cancel(planId: String): Boolean {
         if (!plans.transition(planId, ShiftStatus.SCHEDULED, ShiftStatus.CANCELLED)) return false
