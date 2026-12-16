@@ -704,6 +704,56 @@ class ScriptEngineTest {
         override fun resolveSecret(name: String): String? = AppSecrets.get(name)
     }
     @Test
+    fun `HTTP execution rejects unsafe sensitive header templates before network access`() = runTest {
+        val script = ScriptDefinition(
+            id = "unsafe-sensitive-header",
+            name = "Reject inline credentials",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET",
+                url = "https://example.com/private",
+                headers = mapOf(
+                    "Authorization" to "Bearer literal-token",
+                    "X_Api_Key" to "prefix {{secret:API_KEY}}"
+                ),
+                id = "unsafe-http"
+            ))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error.orEmpty().contains("Sensitive HTTP headers"))
+        assertTrue("unsafe headers must be rejected before invoking the host", host.httpCalls.isEmpty())
+        assertFalse(result.log.any { it.contains("literal-token") || it.contains("API_KEY") })
+    }
+
+    @Test
+    fun `HTTP execution accepts approved full-value secret placeholders`() = runTest {
+        AppSecrets.put("API_KEY", "test-secret-value")
+        val script = ScriptDefinition(
+            id = "safe-sensitive-header",
+            name = "Resolve approved credential",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET",
+                url = "https://example.com/private",
+                headers = mapOf(
+                    "Authorization" to "Bearer {{secret:API_KEY}}",
+                    "X_Api_Key" to "{{secret:API_KEY}}"
+                ),
+                id = "safe-http"
+            ))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(1, host.httpCalls.size)
+        assertEquals("Bearer test-secret-value", host.httpCalls.single().headers["Authorization"])
+        assertEquals("test-secret-value", host.httpCalls.single().headers["X_Api_Key"])
+        assertFalse(result.log.any { it.contains("test-secret-value") })
+    }
+
+    @Test
     fun `non-idempotent HTTP retries require an idempotency key`() = runTest {
         host.nextHttpResult = HttpResult(success = false, statusCode = 503, body = "")
         val unsafePost = ScriptDefinition(
