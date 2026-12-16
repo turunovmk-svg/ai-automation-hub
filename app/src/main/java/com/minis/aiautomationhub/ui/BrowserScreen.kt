@@ -677,10 +677,11 @@ fun BrowserScreen() {
                                         "click" -> BrowserOperation.CLICK
                                         "fill" -> BrowserOperation.FILL
                                         "submit" -> BrowserOperation.SUBMIT
-                                        else -> {
-                                            aiSuggestionMessage = "AI-агент остановлен: неизвестное действие."
-                                            break
-                                        }
+                                        else -> null
+                                    }
+                                    if (operation == null) {
+                                        aiSuggestionMessage = "AI-агент остановлен: неизвестное действие."
+                                        break
                                     }
                                     val result: BrowserActionResult
                                     if (operation.requiresExplicitConfirmation()) {
