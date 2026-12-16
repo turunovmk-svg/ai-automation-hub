@@ -586,6 +586,22 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `duplicate step IDs fail before any side effect`() = runTest {
+        val script = ScriptDefinition(
+            id = "duplicate-step-ids",
+            name = "Duplicate step IDs",
+            steps = listOf(
+                ScriptStep.Notification("first", "must-not-send", id = "duplicate"),
+                ScriptStep.Notification("second", "must-not-send-either", id = "duplicate")
+            )
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_WORKFLOW_STEP_IDS", result.error)
+        assertTrue(host.notifications.isEmpty())
+    }
+
+    @Test
     fun `resume rejects legacy checkpoints without workflow fingerprint`() = runTest {
         val script = ScriptDefinition(
             id = "legacy-checkpoint",
