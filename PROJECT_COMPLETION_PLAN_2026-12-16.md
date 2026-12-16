@@ -232,3 +232,6 @@
 ### CI quota protection
 
 - CircleCI workflow now defaults to disabled and only runs when the pipeline parameter `run_verification=true` is explicitly supplied. This closes the previously ungated CircleCI path that could start Android/backend jobs on a regular push. GitHub Actions remains pull-request/manual only; GitLab CI remains explicitly gated.
+
+
+- Дополнительное усиление AI-агента: перед признанием `done` и перед каждым действием повторно читается текущий видимый текст страницы. Если текст изменился без смены URL (например, AJAX-обновление), агент обновляет наблюдение и повторно запрашивает план; после трёх последовательных пересмотров из-за меняющегося содержимого он останавливается. После успешного действия счётчик пересмотров сбрасывается. Это закрывает часть гонок между анализом модели и динамическим DOM, но не заменяет проверку конкретного элемента непосредственно в момент выполнения и не является подтверждением компиляции.
