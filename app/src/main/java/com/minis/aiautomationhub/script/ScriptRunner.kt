@@ -389,7 +389,13 @@ class ScriptRunner(private val context: Context) {
             val checkpoint = gson.fromJson(json, ExecutionCheckpoint::class.java) ?: return@runCatching false
             checkpoint.scriptId == scriptId &&
                 checkpoint.workflowFingerprint.isNotBlank() &&
-                checkpoint.resumeSafe
+                checkpoint.resumeSafe &&
+                checkpoint.stepIndex >= 0 &&
+                checkpoint.variables != null &&
+                checkpoint.completedStepIds != null &&
+                checkpoint.secretDerivedVariables != null &&
+                checkpoint.variables.keys.none { it.isBlank() } &&
+                checkpoint.variables.keys.containsAll(checkpoint.secretDerivedVariables)
         }.getOrDefault(false)
     }
 
