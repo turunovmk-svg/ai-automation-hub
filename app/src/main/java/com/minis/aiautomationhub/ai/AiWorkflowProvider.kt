@@ -98,7 +98,8 @@ object WorkflowValidator {
                     validateAiSafety(step.onFalse, depth + 1, counter)
                 }
                 is com.minis.aiautomationhub.script.ScriptStep.Loop -> validateAiSafety(step.body, depth + 1, counter)
-                is com.minis.aiautomationhub.script.ScriptStep.Foreach -> validateAiSafety(step.body)
+                is com.minis.aiautomationhub.script.ScriptStep.Foreach ->
+                    validateAiSafety(step.body, depth + 1, counter)
                 is com.minis.aiautomationhub.script.ScriptStep.UserConfirmation -> {
                     validateAiSafety(step.onConfirm, depth + 1, counter)
                     validateAiSafety(step.onCancel, depth + 1, counter)
