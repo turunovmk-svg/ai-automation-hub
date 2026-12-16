@@ -238,6 +238,35 @@ class ScriptEngine(
                 toolResults = toolResults.toList()
             )
         } catch (e: ConfirmationRequiredException) {
+            // A confirmation pause is resumable only outside repeated bodies, whose
+            // iteration cursor is not persisted. Commit a safe pre-action snapshot before
+            // reporting WAITING_CONFIRMATION so approval can resume the exact workflow.
+            if (nonResumableNestedDepth > 0) {
+                log("Подтверждение внутри повторяемого тела нельзя безопасно восстановить")
+                return ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = logLines.toList(),
+                    durationMs = System.currentTimeMillis() - startTime,
+                    error = "UNSAFE_CONFIRMATION_CHECKPOINT",
+                    toolResults = toolResults.toList()
+                )
+            }
+            val checkpointSaved = try {
+                checkpointStepInFlight = false
+                notifyCheckpoint()
+                true
+            } catch (_: Exception) {
+                false
+            }
+            if (!checkpointSaved) {
+                return ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = logLines.toList() + "Не удалось сохранить безопасную контрольную точку для подтверждения",
+                    durationMs = System.currentTimeMillis() - startTime,
+                    error = "CHECKPOINT_PERSISTENCE_FAILED",
+                    toolResults = toolResults.toList()
+                )
+            }
             log("Ожидается подтверждение: ${e.prompt}")
             ExecutionResult(
                 status = ScriptStatus.WAITING_CONFIRMATION,
