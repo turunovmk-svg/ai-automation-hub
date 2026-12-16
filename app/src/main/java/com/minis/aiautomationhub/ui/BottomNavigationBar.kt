@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +30,8 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Surface
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,7 +79,9 @@ fun BottomNavigationBar(
     onRouteSelected: (HubScreenRoute) -> Unit,
 ) {
     val colors = hubColors()
-    // Показываем первые 5 разделов + «Ещё» для остальных
+    val typography = hubTypography()
+    var moreExpanded by remember { mutableStateOf(false) }
+    // Показываем первые 5 разделов; остальные доступны через реальное меню «Ещё».
     val visible = HubScreenRoute.values().take(5)
     val hidden = HubScreenRoute.values().drop(5)
 
@@ -104,14 +110,47 @@ fun BottomNavigationBar(
                     onClick = { onRouteSelected(route) }
                 )
             }
-            // Кнопка «Ещё» открывает скрытые разделы (настройки, аккаунт)
-            NavigationItem(
-                route = HubScreenRoute.Settings,
-                selected = selectedRoute == HubScreenRoute.Settings,
-                label = "Ещё",
-                icon = { Settings },
-                onClick = { onRouteSelected(HubScreenRoute.Settings) }
-            )
+            Box(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { moreExpanded = true }
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Settings,
+                        contentDescription = "Ещё",
+                        tint = if (moreExpanded || selectedRoute in hidden) colors.plot else colors.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Ещё",
+                        style = typography.monoSmall,
+                        color = if (moreExpanded || selectedRoute in hidden) colors.plot else colors.onSurfaceVariant
+                    )
+                }
+                DropdownMenu(
+                    expanded = moreExpanded,
+                    onDismissRequest = { moreExpanded = false }
+                ) {
+                    hidden.forEach { route ->
+                        DropdownMenuItem(
+                            text = { Text(route.label) },
+                            onClick = {
+                                moreExpanded = false
+                                onRouteSelected(route)
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = route.icon(Icons.Filled),
+                                    contentDescription = null
+                                )
+                            }
+                        )
+                    }
+                }
+            }
         }
     }
 }
