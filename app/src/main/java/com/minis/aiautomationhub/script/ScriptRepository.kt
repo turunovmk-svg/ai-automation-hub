@@ -510,7 +510,13 @@ class ScriptRepository private constructor(context: Context) {
      */
     @Synchronized
     fun restorePendingConfirmation(confirmation: PendingConfirmation): Boolean {
-        if (!isValidStorageId(confirmation.id) || !isValidStorageId(confirmation.scriptId)) return false
+        // Only unresolved, step-bound records can be restored as an actionable approval.
+        // Legacy records without a stable step ID must never become executable again.
+        if (!isValidStorageId(confirmation.id) ||
+            !isValidStorageId(confirmation.scriptId) ||
+            confirmation.confirmed != null ||
+            confirmation.stepId?.let(::isValidStorageId) != true
+        ) return false
         return try {
             val key = "pending_${confirmation.id}"
             val expected = gson.toJson(confirmation)
