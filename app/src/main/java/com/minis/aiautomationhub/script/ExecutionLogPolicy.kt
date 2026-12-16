@@ -12,7 +12,7 @@ object ExecutionLogPolicy {
     private const val TRUNCATED_MARKER = "[часть журнала сокращена]"
     private val bearerPattern = Regex("""(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{6,}""")
     private val querySecretPattern = Regex(
-        """(?i)([?&](?:access_token|refresh_token|token|api_key|client_secret|password|secret|session|credential|signature)=)[^&#\s]+"""
+        """(?i)([?&](?:access_token|refresh_token|token|api_key|client_secret|password|secret|session|credential|signature|cookie|set-cookie)=)[^&#\s]+"""
     )
     // Cookie headers are a compound value: masking only the first semicolon-delimited
     // pair leaves subsequent session/authentication cookies exposed in diagnostics.
