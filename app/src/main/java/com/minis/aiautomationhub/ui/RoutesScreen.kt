@@ -50,6 +50,7 @@ import com.minis.aiautomationhub.script.NodePosition
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptGraphBuilder
 import com.minis.aiautomationhub.script.ScriptGraphValidator
+import com.minis.aiautomationhub.script.reorderTopLevelStepAfter
 import com.minis.aiautomationhub.script.Severity
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStep
