@@ -86,7 +86,7 @@ internal fun workflowFingerprint(script: ScriptDefinition): String {
  * If any body step completed while the container itself did not, resuming by stable
  * step ID would silently skip that step on every remaining iteration. Fail closed.
  */
-internal fun hasPartialRepeatedContainer(steps: List<ScriptStep>, completedStepIds: Set<String>): Boolean {
+internal fun hasPartialNestedContainer(steps: List<ScriptStep>, completedStepIds: Set<String>): Boolean {
     fun allIds(items: List<ScriptStep>): Set<String> {
         val result = linkedSetOf<String>()
         fun visit(list: List<ScriptStep>) {
@@ -104,19 +104,20 @@ internal fun hasPartialRepeatedContainer(steps: List<ScriptStep>, completedStepI
         visit(items)
         return result
     }
+
     fun visit(items: List<ScriptStep>): Boolean = items.any { step ->
-        when (step) {
-            is ScriptStep.Loop -> {
-                val partial = step.id !in completedStepIds && allIds(step.body).any { it in completedStepIds }
-                partial || visit(step.body)
-            }
-            is ScriptStep.Foreach -> {
-                val partial = step.id !in completedStepIds && allIds(step.body).any { it in completedStepIds }
-                partial || visit(step.body)
-            }
-            is ScriptStep.Condition -> visit(step.onTrue) || visit(step.onFalse)
-            is ScriptStep.UserConfirmation -> visit(step.onConfirm) || visit(step.onCancel)
-            else -> false
+        val children = when (step) {
+            is ScriptStep.Condition -> step.onTrue + step.onFalse
+            is ScriptStep.UserConfirmation -> step.onConfirm + step.onCancel
+            is ScriptStep.Loop -> step.body
+            is ScriptStep.Foreach -> step.body
+            else -> emptyList()
+        }
+        if (children.isEmpty()) false
+        else {
+            val partial = step.id !in completedStepIds &&
+                allIds(children).any { it in completedStepIds }
+            partial || visit(children)
         }
     }
     return visit(steps)
@@ -250,12 +251,12 @@ class ScriptEngine(
             )
         }
 
-        if (resumeFrom != null && hasPartialRepeatedContainer(script.steps, resumeFrom.completedStepIds)) {
+        if (resumeFrom != null && hasPartialNestedContainer(script.steps, resumeFrom.completedStepIds)) {
             return ExecutionResult(
                 status = ScriptStatus.FAILED,
-                log = listOf("Контрольная точка находится внутри незавершённого Loop/Foreach без позиции итерации; продолжение остановлено, чтобы не пропустить действия в следующих итерациях"),
+                log = listOf("Контрольная точка находится внутри незавершённой вложенной ветки/цикла без точного курсора; продолжение остановлено, чтобы не пропустить и не повторить внешние действия"),
                 durationMs = System.currentTimeMillis() - startTime,
-                error = "UNSAFE_REPEATED_CONTAINER_RESUME"
+                error = "UNSAFE_NESTED_CONTAINER_RESUME"
             )
         }
 
