@@ -30,6 +30,7 @@ import com.minis.aiautomationhub.script.ShiftPlan
 import com.minis.aiautomationhub.script.ShiftPlanRepository
 import com.minis.aiautomationhub.script.ShiftScheduler
 import com.minis.aiautomationhub.script.ShiftStatus
+import com.minis.aiautomationhub.script.ShiftUndoOutcome
 import com.minis.aiautomationhub.script.workflowFingerprint
 import java.time.Instant
 import java.time.ZoneId
@@ -209,6 +210,7 @@ fun ShiftScreen(onBack: () -> Unit) {
                                     expectedScriptVersion = script.version,
                                     expectedWorkflowFingerprint = workflowFingerprint(script),
                                     replacementStepJson = ModelGson.gson.toJson(replacement),
+                                    originalStepJson = ModelGson.gson.toJson(target),
                                     scheduledAtEpochMillis = scheduleTime,
                                     timeZoneId = zone.id
                                 )
@@ -247,6 +249,14 @@ fun ShiftScreen(onBack: () -> Unit) {
                             style = typography.bodySmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                         if (plan.status == ShiftStatus.SCHEDULED) {
                             OutlinedButton(onClick = {
+                                statusMessage = if (scheduler.reschedule(plan.id, System.currentTimeMillis() + 1_000L)) {
+                                    "Сдвиг поставлен на применение сейчас."
+                                } else {
+                                    "Не удалось запустить немедленное применение."
+                                }
+                                refresh++
+                            }, modifier = Modifier.padding(top = 6.dp)) { Text("Применить сейчас") }
+                            OutlinedButton(onClick = {
                                 statusMessage = if (scheduler.cancel(plan.id)) "Сдвиг отменён." else "Не удалось отменить: он мог уже начать применяться."
                                 refresh++
                             }, modifier = Modifier.padding(top = 6.dp)) { Text("Отменить") }
@@ -269,6 +279,22 @@ fun ShiftScreen(onBack: () -> Unit) {
                                     }, calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), true).show()
                                 }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH)).show()
                             }, modifier = Modifier.padding(top = 6.dp)) { Text("Перенести") }
+                        }
+                        if (plan.status == ShiftStatus.APPLIED) {
+                            OutlinedButton(onClick = {
+                                when (scriptsRepo.undoShiftPlan(plan)) {
+                                    ShiftUndoOutcome.UNDONE, ShiftUndoOutcome.ALREADY_UNDONE -> {
+                                        val currentPlan = plansRepo.get(plan.id)
+                                        statusMessage = if (currentPlan != null &&
+                                            plansRepo.transition(plan.id, ShiftStatus.APPLIED, ShiftStatus.UNDONE)
+                                        ) "Сдвиг отменён: исходная конфигурация восстановлена."
+                                        else "Изменение восстановлено, но статус плана нужно проверить после перезапуска."
+                                    }
+                                    ShiftUndoOutcome.CONFLICT -> statusMessage = "Безопасный откат невозможен: сценарий изменился после применения."
+                                    ShiftUndoOutcome.PERSISTENCE_FAILURE -> statusMessage = "Не удалось сохранить откат. Повтори попытку."
+                                }
+                                refresh++
+                            }, modifier = Modifier.padding(top = 6.dp)) { Text("Безопасно отменить изменение") }
                         }
                         plan.lastErrorCode?.let { Text("Код: $it", style = typography.monoSmall, color = colors.warning) }
                     }
@@ -367,6 +393,7 @@ private fun shiftStatusLabel(status: ShiftStatus): String = when (status) {
     ShiftStatus.SCHEDULED -> "ЗАПЛАНИРОВАН"
     ShiftStatus.APPLYING -> "ПРИМЕНЯЕТСЯ"
     ShiftStatus.APPLIED -> "ПРИМЕНЁН"
+    ShiftStatus.UNDONE -> "ОТКАЧЕН"
     ShiftStatus.CONFLICT -> "КОНФЛИКТ"
     ShiftStatus.CANCELLED -> "ОТМЕНЁН"
     ShiftStatus.FAILED -> "ОШИБКА"
