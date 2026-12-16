@@ -250,15 +250,16 @@ export function containsInlineWorkflowCredential(value: unknown, depth = 0): boo
   if (record.type === "x-publish-text" && typeof record.text === "string" &&
       /\{\{\s*secret:[A-Za-z0-9_.-]+}}/i.test(record.text)) return true;
   if (record.type === "open-url" && typeof record.url === "string") {
+    // open-url launches an external browser; it cannot safely resolve secret
+    // placeholders. Reject credentials in URLs regardless of HTTP vs HTTPS:
+    // TLS protects transport but does not prevent secrets being stored in D1,
+    // browser history, referrers, screenshots, or page logs.
     const rawUrl = record.url;
-    const isCleartext = (() => {
-      try { return new URL(rawUrl).protocol === "http:"; } catch { return false; }
-    })();
-    if (isCleartext && (
+    if (
       hasLiteralSensitiveUrlQuery(rawUrl) ||
       hasLiteralSensitiveUrlPath(rawUrl) ||
       /\{\{\s*secret:[A-Za-z0-9_.-]+}}/i.test(rawUrl)
-    )) return true;
+    ) return true;
   }
   if (record.type === "http-request") {
     const rawUrl = typeof record.url === "string" ? record.url : "";
