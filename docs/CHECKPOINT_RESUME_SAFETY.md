@@ -17,7 +17,7 @@ Status: source-level hardening; not runtime-verified until Android unit tests an
 
 
 - Pending confirmations are claimed by re-reading the exact record and synchronously removing it while holding the repository monitor. The claim verifies the script ID, unresolved state, and expected step ID. Concurrent approve/reject requests for the same pending record must not both proceed; a failed commit grants no approval.
-- Rejection claims the pending record before invalidating its checkpoint. If checkpoint invalidation fails, it attempts to restore the pending record so the user can retry. These guarantees are process-local to the singleton repository and rely on SharedPreferences' synchronous commit; multi-process writers would need a cross-process transactional store.
+- Rejection claims the pending record before invalidating its checkpoint and serializes that operation with execution-start registration, so it cannot clear a checkpoint while a new run is acquiring ownership of the same script ID. If checkpoint invalidation fails, it attempts to restore the pending record so the user can retry. These guarantees are process-local and rely on the runner's shared execution map, singleton repository, and SharedPreferences' synchronous commit; multi-process writers would need a cross-process transactional store.
 
 ## Deliberate limitation
 
