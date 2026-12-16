@@ -71,3 +71,15 @@ These changes were read back from GitHub. They have not been compiled or exercis
 A repository-wide source scan of all 36 Kotlin unit-test files found checkpoint constructors in `ScriptEngineTest.kt`, `ScriptResumeRegressionTest.kt`, and `ScriptConfirmationAndSecretsTest.kt`. The fixtures that intentionally test a valid resume now include a matching workflow fingerprint. Fixtures testing invalid IDs/positions retain the intended invalid condition while carrying the correct fingerprint, and malformed/incomplete checkpoint tests verify defaults without bypassing the new workflow binding.
 
 This was a source-level scan/read-back only. No JVM test task or Android build has been run, so compilation and runtime behavior remain unverified.
+
+
+## Backend compatibility probe — 2026-12-16
+
+MiniS's read-only production report documented a live Worker response shaped as `{"status":"ok","service":"ai-automation-hub-backend","version":"1.0.0"}`, while this repository's Worker contract returns `{"success":true,"service":"ai-automation-hub-backend","version":1}`. Previously the Android Integrations screen checked only the service name, so the legacy/different production Worker could be marked green despite not matching the app's expected API contract.
+
+**Fix on this branch:**
+- Added `isCompatibleBackendHealth`, requiring HTTP 200, `success: true`, the expected service name, and numeric API version `1`.
+- Integrations now distinguishes a Worker that responds but has an incompatible health contract from a compatible backend.
+- Added `BackendHealthContractTest` for the expected contract, the reported legacy response, failed health and malformed JSON.
+
+**Evidence status:** source and test files were read back from GitHub. JVM tests and Android build have not been run, so tests are added but not executed. No Cloudflare changes, deploy, main-branch changes or merge.
