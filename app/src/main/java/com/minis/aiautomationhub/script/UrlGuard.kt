@@ -271,15 +271,16 @@ object UrlGuard {
                     bytes[3] == 0x9B.toByte() && bytes[4] == 0x00.toByte() &&
                     bytes[5] == 0x01.toByte()
                 if (isLocalUseNat64) return true
-                // Teredo (2001:0000::/32) and 6to4 (2002::/16) can tunnel to
-                // embedded IPv4 destinations, so reject them instead of trying to
-                // infer the tunneled destination from the outer IPv6 address.
-                val isTeredo = bytes[0] == 0x20.toByte() &&
+                // IANA reserves 2001:0000::/23 for protocol assignments, transition,
+                // benchmarking and other special-purpose uses. Reject the whole range
+                // rather than maintaining a brittle list of individual sub-prefixes.
+                val isIetfProtocolAssignment = bytes[0] == 0x20.toByte() &&
                     bytes[1] == 0x01.toByte() &&
-                    bytes[2] == 0x00.toByte() &&
-                    bytes[3] == 0x00.toByte()
+                    (bytes[2].toInt() and 0xFF) == 0x00 &&
+                    (bytes[3].toInt() and 0xFE) == 0x00
+                // 6to4 (2002::/16) can tunnel to embedded IPv4 destinations.
                 val isSixToFour = bytes[0] == 0x20.toByte() && bytes[1] == 0x02.toByte()
-                if (isTeredo || isSixToFour) return true
+                if (isIetfProtocolAssignment || isSixToFour) return true
                 // Unique-local (fc00::/7).
                 if ((bytes[0].toInt() and 0xFE) == 0xFC) return true
                 // IPv6 documentation (2001:db8::/32), benchmarking (2001:2::/48),
