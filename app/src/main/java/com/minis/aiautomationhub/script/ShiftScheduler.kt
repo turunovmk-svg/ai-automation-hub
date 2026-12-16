@@ -110,12 +110,14 @@ class ShiftApplyWorker(
 
         return when (val outcome = scripts.applyShiftPlan(plan)) {
             is ShiftPersistenceResult.Applied -> {
+                // Fingerprint the persisted/read-back model, not only the in-memory object.
+                val savedScript = scripts.getScriptById(plan.scriptId) ?: return Result.retry()
                 val finalized = plans.transition(
                     plan.id,
                     ShiftStatus.APPLYING,
                     ShiftStatus.APPLIED,
                     appliedAtEpochMillis = System.currentTimeMillis(),
-                    appliedWorkflowFingerprint = workflowFingerprint(outcome.script)
+                    appliedWorkflowFingerprint = workflowFingerprint(savedScript)
                 )
                 if (finalized) notifyShiftResult(applicationContext, plan, ShiftStatus.APPLIED)
                 if (finalized) Result.success() else Result.retry()
