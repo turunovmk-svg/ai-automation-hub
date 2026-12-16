@@ -618,6 +618,50 @@ class ScriptEngineTest {
         override fun resolveSecret(name: String): String? = AppSecrets.get(name)
     }
     @Test
+    fun `Android action cannot disable sensitive output tracking`() = runTest {
+        val script = ScriptDefinition(
+            id = "android-output-not-sensitive",
+            name = "Reject unsafe output policy",
+            steps = listOf(ScriptStep.AndroidAppAction(
+                operation = AndroidActionOperation.READ_TEXT_BY_VIEW_ID,
+                targetPackage = "com.example.target",
+                selector = "com.example.target:id/message",
+                requireConfirmation = false,
+                sensitiveOutput = false,
+                id = "unsafe-read"
+            ))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error.orEmpty().contains("must remain marked sensitive"))
+    }
+
+    @Test
+    fun `Android action cannot enable password field automation`() = runTest {
+        val script = ScriptDefinition(
+            id = "android-password-input",
+            name = "Reject password automation",
+            steps = listOf(ScriptStep.AndroidAppAction(
+                operation = AndroidActionOperation.SET_TEXT_BY_VIEW_ID,
+                targetPackage = "com.example.target",
+                selector = "com.example.target:id/password",
+                value = "not-a-real-password",
+                requireConfirmation = false,
+                allowPasswordField = true,
+                sensitiveOutput = true,
+                id = "unsafe-password"
+            ))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error.orEmpty().contains("Password-field automation is disabled"))
+    }
+
+    @Test
     fun `non-idempotent HTTP retries require an idempotency key`() = runTest {
         host.nextHttpResult = HttpResult(success = false, statusCode = 503, body = "")
         val unsafePost = ScriptDefinition(
