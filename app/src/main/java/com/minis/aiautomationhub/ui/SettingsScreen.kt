@@ -114,7 +114,7 @@ fun SettingsScreen(
             )
 
             SettingRow(
-                label = "Llama Diagnostic · Проверка системы",
+                label = "Диагностика системы",
                 value = "Открыть диагностику",
                 onClick = onDiagnosticsClick
             )
