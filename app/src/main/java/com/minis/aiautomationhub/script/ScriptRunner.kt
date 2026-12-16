@@ -135,7 +135,6 @@ class ScriptRunner(private val context: Context) {
             }
             reservation
         }
-        executionStarted?.set(true)
         executionProgress[script.id] = ScriptExecutionProgress(totalSteps = script.steps.size)
 
         try {
@@ -196,6 +195,9 @@ class ScriptRunner(private val context: Context) {
                 )
                 return@withContext recordExecution(script, invalidationFailed)
             }
+            // Mark the approval as execution-started only after validation and checkpoint
+            // preflight have passed. Cancellation before this point may safely restore it.
+            executionStarted?.set(true)
             // A resumed checkpoint is retained until execution ends so interruption
             // can be retried from the last durable state.
             var result = engine.execute(script, resumeFrom = checkpoint)
