@@ -158,7 +158,7 @@ class ScriptEngine(
                 status = ScriptStatus.FAILED,
                 log = logLines.toList(),
                 durationMs = System.currentTimeMillis() - startTime,
-                error = e.message,
+                error = e.message?.let { ExecutionLogPolicy.redactSensitiveText(it).take(ExecutionLogPolicy.MAX_LINE_CHARS) },
                 toolResults = toolResults.toList()
             )
         } catch (e: CancellationException) {
@@ -166,7 +166,8 @@ class ScriptEngine(
                 status = ScriptStatus.CANCELLED,
                 log = logLines.toList(),
                 durationMs = System.currentTimeMillis() - startTime,
-                error = e.message ?: "Выполнение отменено",
+                error = ExecutionLogPolicy.redactSensitiveText(e.message ?: "Выполнение отменено")
+                    .take(ExecutionLogPolicy.MAX_LINE_CHARS),
                 toolResults = toolResults.toList()
             )
         } catch (e: ConfirmationRequiredException) {
@@ -175,7 +176,7 @@ class ScriptEngine(
                 status = ScriptStatus.WAITING_CONFIRMATION,
                 log = logLines.toList(),
                 durationMs = System.currentTimeMillis() - startTime,
-                error = e.prompt,
+                error = ExecutionLogPolicy.redactSensitiveText(e.prompt).take(ExecutionLogPolicy.MAX_LINE_CHARS),
                 toolResults = toolResults.toList(),
                 confirmationStepId = e.stepId
             )
