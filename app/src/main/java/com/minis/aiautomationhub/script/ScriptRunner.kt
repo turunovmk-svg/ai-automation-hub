@@ -167,7 +167,7 @@ class ScriptRunner(private val context: Context) {
                 )
             }
         }
-        repository.saveExecutionRecord(
+        val historySaved = repository.saveExecutionRecord(
             ExecutionRecord(
                 id = UUID.randomUUID().toString(),
                 scriptId = script.id,
@@ -179,6 +179,15 @@ class ScriptRunner(private val context: Context) {
                 log = persistedResult.log
             )
         )
+        if (!historySaved) {
+            // The side effects may already have happened; never silently report a fully
+            // recorded run when its audit/history record could not be durably committed.
+            return persistedResult.copy(
+                status = ScriptStatus.FAILED,
+                error = "EXECUTION_HISTORY_PERSISTENCE_FAILED",
+                log = persistedResult.log + "Не удалось сохранить запись в истории. Внешние действия могли уже выполниться; проверьте их результат перед повторным запуском."
+            )
+        }
         return persistedResult
     }
 
@@ -262,7 +271,9 @@ class ScriptRunner(private val context: Context) {
             script,
             ExecutionResult(
                 status = ScriptStatus.CANCELLED,
-                log = listOf("Отклонено пользователем: ${pending.prompt}"),
+                // Prompts can contain page-derived text or sensitive values; keep them
+                // out of execution history and diagnostics.
+                log = listOf("Отклонено пользователем: действие отклонено до выполнения."),
                 durationMs = 0
             )
         )
