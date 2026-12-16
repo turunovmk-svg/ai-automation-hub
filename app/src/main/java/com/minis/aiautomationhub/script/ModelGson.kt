@@ -66,13 +66,21 @@ private class ExecutionCheckpointDeserializer : JsonDeserializer<ExecutionCheckp
             ?.takeUnless { it.isJsonNull }
             ?.asString
             ?: ""
+        // Gson uses this custom deserializer, so constructor defaults are NOT applied
+        // to omitted fields. Missing resumeSafe must fail closed: older checkpoints
+        // cannot prove that their cursor is outside a repeated loop body.
+        val resumeSafe = obj.get("resumeSafe")
+            ?.takeUnless { it.isJsonNull }
+            ?.asBoolean
+            ?: false
         return ExecutionCheckpoint(
             scriptId,
             stepIndex,
             variables,
             completedStepIds,
             secretDerivedVariables,
-            workflowFingerprint
+            workflowFingerprint,
+            resumeSafe
         )
     }
 }
