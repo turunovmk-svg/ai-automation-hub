@@ -76,16 +76,19 @@ object UrlGuard {
         }
         val lowerHost = host.lowercase()
         val unbracketedHost = lowerHost.removePrefix("[").removeSuffix("]")
+        // DNS absolute names may end in a dot; strip it for policy comparisons so
+        // localhost. and metadata.google.internal. cannot bypass local-host checks.
+        val policyHost = unbracketedHost.trimEnd('.')
         // IPv6 literals beginning with :: are unspecified, loopback, mapped, or
         // deprecated IPv4-compatible forms; do not accept them as network targets.
-        if (unbracketedHost.startsWith("::")) {
+        if (policyHost.startsWith("::")) {
             return UrlCheck(false, "IPv4-compatible or mapped IPv6 destinations are blocked")
         }
-        if (lowerHost in BLOCKED_HOSTNAMES) {
+        if (policyHost in BLOCKED_HOSTNAMES) {
             return UrlCheck(false, "Access to local host '$host' is blocked")
         }
         for (suffix in BLOCKED_HOST_SUFFIXES) {
-            if (lowerHost.endsWith(suffix)) {
+            if (policyHost.endsWith(suffix)) {
                 return UrlCheck(false, "Access to local network host '$host' is blocked")
             }
         }
