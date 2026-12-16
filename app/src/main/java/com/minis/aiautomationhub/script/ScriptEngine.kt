@@ -233,7 +233,7 @@ class ScriptEngine(
                 status = ScriptStatus.FAILED,
                 log = listOf("Сценарий содержит повторяющиеся ID шагов; выполнение остановлено до запуска действий"),
                 durationMs = System.currentTimeMillis() - startTime,
-                error = "DUPLICATE_STEP_IDS"
+                error = "INVALID_STEP_IDENTITIES"
             )
         }
 
