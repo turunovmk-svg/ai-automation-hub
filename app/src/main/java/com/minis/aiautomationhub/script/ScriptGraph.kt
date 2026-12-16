@@ -339,9 +339,10 @@ object ScriptGraphValidator {
         val query = url.substringAfter('?', "").substringBefore('#')
         if (query.isBlank()) return false
         val sensitiveNames = setOf(
-            "key", "api_key", "apikey", "api-key", "x-api-key", "x_api_key", "token", "access_token",
-        "refresh_token", "auth", "authorization", "proxy-authorization", "password", "secret",
-        "client_secret", "session", "cookie", "set-cookie", "access-key", "x-access-key", "x-auth-token"
+            "key", "apikey", "token", "accesstoken", "refreshtoken", "auth",
+            "authorization", "proxyauthorization", "password", "secret",
+            "clientsecret", "session", "cookie", "setcookie", "accesskey",
+            "xaccesskey", "xauthtoken"
         )
         return query.split('&').any { part ->
             if (part.isBlank()) return@any false
@@ -349,8 +350,14 @@ object ScriptGraphValidator {
             val name = runCatching {
                 java.net.URLDecoder.decode(pieces[0], Charsets.UTF_8.name())
             }.getOrDefault(pieces[0]).lowercase()
+            // Treat hyphen/underscore variants consistently (access-token,
+            // access_token, ACCESS-TOKEN) before checking literal query credentials.
+            val canonicalName = name.replace("-", "").replace("_", "")
             val value = pieces.getOrElse(1) { "" }.trim()
-            name in sensitiveNames && value.isNotBlank() && !HeaderSecretValidator.isSafeSensitiveHeaderValue(name, value)
+            (canonicalName in sensitiveNames || canonicalName.contains("token") ||
+                canonicalName.contains("secret") || canonicalName.contains("password")) &&
+                value.isNotBlank() &&
+                !HeaderSecretValidator.isSafeSensitiveHeaderValue(name, value)
         }
     }
 
