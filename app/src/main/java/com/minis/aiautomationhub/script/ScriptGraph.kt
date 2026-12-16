@@ -54,69 +54,59 @@ object ScriptGraphBuilder {
     fun build(script: ScriptDefinition): GraphModel {
         val nodes = mutableListOf<GraphNode>()
         val edges = mutableListOf<GraphEdge>()
-
-        // Узлы верхнего уровня
-        script.steps.forEachIndexed { index, step ->
-            val ports = portsFor(step)
-            nodes.add(
-                GraphNode(
-                    stepId = step.id,
-                    step = step,
-                    label = labelFor(step, index),
-                    ports = ports
-                )
-            )
-
-            val nextTopLevel = script.steps.getOrNull(index + 1)
-
-            // Ordinary steps continue directly; a Condition continues from the end
-            // of the selected branch (or directly from its branch port when empty).
-            if (step !is ScriptStep.Condition && nextTopLevel != null) {
-                edges.add(GraphEdge(step.id, "out", nextTopLevel.id))
-            }
-
-            if (step is ScriptStep.Condition) {
-                listOf(
-                    "true" to step.onTrue,
-                    "false" to step.onFalse
-                ).forEach { (portId, branchSteps) ->
-                    if (branchSteps.isEmpty()) {
-                        if (nextTopLevel != null) {
-                            edges.add(GraphEdge(step.id, portId, nextTopLevel.id))
-                        }
-                    } else {
-                        branchSteps.forEachIndexed { branchIndex, child ->
-                            nodes.add(child.toNode(branchLabel = portId.uppercase()))
-                            if (branchIndex == 0) {
-                                edges.add(GraphEdge(step.id, portId, child.id))
-                            }
-                            if (branchIndex < branchSteps.lastIndex) {
-                                edges.add(GraphEdge(child.id, "out", branchSteps[branchIndex + 1].id))
-                            }
-                        }
-                        if (nextTopLevel != null) {
-                            edges.add(GraphEdge(branchSteps.last().id, "out", nextTopLevel.id))
-                        }
+        fun addNode(step: ScriptStep, index: Int, branchLabel: String? = null) {
+            nodes.add(GraphNode(step.id, step, labelFor(step, index), portsFor(step), branchLabel != null, branchLabel))
+        }
+        lateinit var renderNestedSequence: (List<ScriptStep>, String?, String) -> Unit
+        lateinit var renderSequence: (List<ScriptStep>, String?) -> Unit
+        renderNestedSequence = { steps, continuationId, branch ->
+            steps.forEachIndexed { index, step ->
+                addNode(step, index, branch)
+                val next = steps.getOrNull(index + 1)?.id ?: continuationId
+                when (step) {
+                    is ScriptStep.Condition -> listOf("true" to step.onTrue, "false" to step.onFalse).forEach { (port, children) ->
+                        if (children.isEmpty()) { if (next != null) edges.add(GraphEdge(step.id, port, next)) }
+                        else { edges.add(GraphEdge(step.id, port, children.first().id)); renderNestedSequence(children, next, port.uppercase()) }
                     }
+                    is ScriptStep.Loop -> if (step.body.isNotEmpty()) {
+                        edges.add(GraphEdge(step.id, "body", step.body.first().id)); renderNestedSequence(step.body, next, "LOOP")
+                    } else if (next != null) edges.add(GraphEdge(step.id, "out", next))
+                    is ScriptStep.Foreach -> if (step.body.isNotEmpty()) {
+                        edges.add(GraphEdge(step.id, "body", step.body.first().id)); renderNestedSequence(step.body, next, "FOREACH")
+                    } else if (next != null) edges.add(GraphEdge(step.id, "out", next))
+                    is ScriptStep.UserConfirmation -> listOf("confirm" to step.onConfirm, "cancel" to step.onCancel).forEach { (port, children) ->
+                        if (children.isEmpty()) { if (next != null) edges.add(GraphEdge(step.id, port, next)) }
+                        else { edges.add(GraphEdge(step.id, port, children.first().id)); renderNestedSequence(children, next, port.uppercase()) }
+                    }
+                    else -> if (next != null) edges.add(GraphEdge(step.id, "out", next))
                 }
             }
         }
-
-        // Edges are derived only from executable ScriptStep order and nested branches.
-        // Do not render arbitrary legacy connections: ScriptEngine does not execute them.
-
-        return GraphModel(nodes = nodes, edges = edges)
-    }
-
-    private fun ScriptStep.toNode(branchLabel: String): GraphNode {
-        return GraphNode(
-            stepId = this.id,
-            step = this,
-            label = labelFor(this, 0),
-            ports = portsFor(this),
-            isBranchChild = true,
-            branchLabel = branchLabel
-        )
+        renderSequence = { steps, continuationId ->
+            steps.forEachIndexed { index, step ->
+                addNode(step, index)
+                val next = steps.getOrNull(index + 1)?.id ?: continuationId
+                when (step) {
+                    is ScriptStep.Condition -> listOf("true" to step.onTrue, "false" to step.onFalse).forEach { (port, children) ->
+                        if (children.isEmpty()) { if (next != null) edges.add(GraphEdge(step.id, port, next)) }
+                        else { edges.add(GraphEdge(step.id, port, children.first().id)); renderNestedSequence(children, next, port.uppercase()) }
+                    }
+                    is ScriptStep.Loop -> if (step.body.isNotEmpty()) {
+                        edges.add(GraphEdge(step.id, "body", step.body.first().id)); renderNestedSequence(step.body, next, "LOOP")
+                    } else if (next != null) edges.add(GraphEdge(step.id, "out", next))
+                    is ScriptStep.Foreach -> if (step.body.isNotEmpty()) {
+                        edges.add(GraphEdge(step.id, "body", step.body.first().id)); renderNestedSequence(step.body, next, "FOREACH")
+                    } else if (next != null) edges.add(GraphEdge(step.id, "out", next))
+                    is ScriptStep.UserConfirmation -> listOf("confirm" to step.onConfirm, "cancel" to step.onCancel).forEach { (port, children) ->
+                        if (children.isEmpty()) { if (next != null) edges.add(GraphEdge(step.id, port, next)) }
+                        else { edges.add(GraphEdge(step.id, port, children.first().id)); renderNestedSequence(children, next, port.uppercase()) }
+                    }
+                    else -> if (next != null) edges.add(GraphEdge(step.id, "out", next))
+                }
+            }
+        }
+        renderSequence(script.steps, null)
+        return GraphModel(nodes = nodes, edges = edges.distinct())
     }
 
     private fun portsFor(step: ScriptStep): List<GraphPort> {
@@ -124,6 +114,14 @@ object ScriptGraphBuilder {
             is ScriptStep.Condition -> listOf(
                 GraphPort("true", "TRUE"),
                 GraphPort("false", "FALSE")
+            )
+            is ScriptStep.Loop, is ScriptStep.Foreach -> listOf(
+                GraphPort("body", "BODY"),
+                GraphPort("out", "NEXT")
+            )
+            is ScriptStep.UserConfirmation -> listOf(
+                GraphPort("confirm", "CONFIRM"),
+                GraphPort("cancel", "CANCEL")
             )
             else -> listOf(GraphPort("out", ""))
         }
