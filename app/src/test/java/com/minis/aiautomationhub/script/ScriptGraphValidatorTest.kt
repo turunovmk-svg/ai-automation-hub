@@ -616,4 +616,26 @@ class ScriptGraphValidatorTest {
         )
     }
 
+
+    @Test
+    fun `rejects inline API keys in underscore query parameter names`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "underscore API key",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api",
+                    query = mapOf("api_key" to "hardcoded-secret"),
+                    id = "unsafe-query"
+                )
+            )
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue(
+            "Underscore spelling must not bypass inline credential validation: $errors",
+            errors.any { it.stepId == "unsafe-query" && it.message.contains("учётные данные") }
+        )
+    }
 }
