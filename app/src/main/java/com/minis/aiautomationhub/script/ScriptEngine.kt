@@ -308,7 +308,7 @@ class ScriptEngine(
             }
             progressListener?.invoke(
                 ScriptExecutionProgress(
-                    completedStepIds = completedStepIds.toSet(),
+                    completedStepIds = completedStepIds.filterTo(mutableSetOf()) { it in topLevelStepIds },
                     totalSteps = totalTopLevelSteps
                 )
             )
