@@ -139,25 +139,27 @@ class SimpleToolContext(
 
     private fun resolveInner(text: String, maskSecrets: Boolean): String {
         if (text.isEmpty()) return text
-        var result = text
-        SECRET_PATTERN.findAll(text).forEach { match ->
-            val name = match.groupValues[1]
-            val secretValue = host.resolveSecret(name)
-            val replacement = if (maskSecrets) {
-                if (secretValue != null) "***" else "{{не задан}}"
-            } else secretValue ?: ""
-            result = result.replace(match.value, replacement)
-        }
-        VARIABLE_PATTERN.findAll(result).forEach { match ->
-            val name = match.groupValues[1]
-            val value = if (maskSecrets && name in secretDerivedVariables) {
-                "***"
+        // Resolve tokens from the original template only. Replacement values may
+        // themselves contain braces (JSON, templates, passwords) and must not be
+        // re-interpreted as new variable or secret references.
+        return TEMPLATE_TOKEN_PATTERN.replace(text) { match ->
+            val secretName = match.groups[1]?.value
+            if (secretName != null) {
+                val secretValue = host.resolveSecret(secretName)
+                if (maskSecrets) {
+                    if (secretValue != null) "***" else "{{не задан}}"
+                } else {
+                    secretValue ?: ""
+                }
             } else {
-                variables[name]?.toLogString() ?: ""
+                val name = match.groups[2]?.value.orEmpty()
+                if (maskSecrets && name in secretDerivedVariables) {
+                    "***"
+                } else {
+                    variables[name]?.toLogString() ?: ""
+                }
             }
-            result = result.replace(match.value, value)
         }
-        return result
     }
 
     override fun resolveValue(value: ScriptValue): ScriptValue = when (value) {
@@ -197,6 +199,7 @@ class SimpleToolContext(
 
 /** Идентификаторы и шаблоны подстановок (общие для движка и тестового контекста). */
 internal val VARIABLE_PATTERN = Regex("""\{\{([A-Za-z_][A-Za-z0-9_]*)}}""")
+internal val TEMPLATE_TOKEN_PATTERN = Regex("""\{\{secret:([^}]+)}}|\{\{([A-Za-z_][A-Za-z0-9_]*)}}""")
 internal val SECRET_PATTERN = Regex("""\{\{secret:([^}]+)}}""")
 
 internal fun ScriptValue.toLogString(): String = when (this) {
