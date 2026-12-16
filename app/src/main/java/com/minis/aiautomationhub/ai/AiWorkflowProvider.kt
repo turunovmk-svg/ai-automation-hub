@@ -41,6 +41,11 @@ class NoAiProvider : AiWorkflowProvider {
  */
 object WorkflowValidator {
 
+    private const val MAX_AI_JSON_CHARS = 256_000
+    private const val MAX_AI_JSON_NESTING = 64
+    private const val MAX_AI_STEPS = 500
+    private const val MAX_AI_STEP_NESTING = 16
+
     /**
      * Проверяет JSON-структуру сценария (формат приложения: дискриминатор "type"
      * в шагах, значения ScriptValue). Бросает IllegalArgumentException при проблеме.
@@ -49,9 +54,10 @@ object WorkflowValidator {
         if (json.isBlank()) {
             throw IllegalArgumentException("Пустой ответ AI")
         }
+        require(json.length <= MAX_AI_JSON_CHARS) { "Ответ AI превышает допустимый размер" }
         val parsed = ScriptDefinition.fromJsonSafe(ModelGson.gson, json)
             ?: throw IllegalArgumentException("Некорректная структура сценария (нужны id, name, version, steps)")
-        validateAiSafety(parsed.steps)
+        validateAiSafety(parsed.steps, depth = 0, counter = intArrayOf(0))
         if (parsed.name.isBlank()) {
             throw IllegalArgumentException("AI вернул сценарий без имени")
         }
@@ -64,8 +70,15 @@ object WorkflowValidator {
         return parsed.copy(id = id)
     }
 
-    private fun validateAiSafety(steps: List<com.minis.aiautomationhub.script.ScriptStep>) {
+    private fun validateAiSafety(
+        steps: List<com.minis.aiautomationhub.script.ScriptStep>,
+        depth: Int,
+        counter: IntArray
+    ) {
+        require(depth <= MAX_AI_STEP_NESTING) { "AI workflow nesting is too deep" }
         steps.forEach { step ->
+            counter[0]++
+            require(counter[0] <= MAX_AI_STEPS) { "AI workflow contains too many steps" }
             when (step) {
                 is com.minis.aiautomationhub.script.ScriptStep.XPublishText -> {
                     require(step.text.isNotBlank() && step.text.codePointCount(0, step.text.length) <= 280) {
@@ -81,14 +94,14 @@ object WorkflowValidator {
                     require(step.sensitiveOutput) { "AI-сценарий не может отключать защиту прочитанного текста" }
                 }
                 is com.minis.aiautomationhub.script.ScriptStep.Condition -> {
-                    validateAiSafety(step.onTrue)
-                    validateAiSafety(step.onFalse)
+                    validateAiSafety(step.onTrue, depth + 1, counter)
+                    validateAiSafety(step.onFalse, depth + 1, counter)
                 }
-                is com.minis.aiautomationhub.script.ScriptStep.Loop -> validateAiSafety(step.body)
+                is com.minis.aiautomationhub.script.ScriptStep.Loop -> validateAiSafety(step.body, depth + 1, counter)
                 is com.minis.aiautomationhub.script.ScriptStep.Foreach -> validateAiSafety(step.body)
                 is com.minis.aiautomationhub.script.ScriptStep.UserConfirmation -> {
-                    validateAiSafety(step.onConfirm)
-                    validateAiSafety(step.onCancel)
+                    validateAiSafety(step.onConfirm, depth + 1, counter)
+                    validateAiSafety(step.onCancel, depth + 1, counter)
                 }
                 else -> Unit
             }
@@ -100,17 +113,39 @@ object WorkflowValidator {
      * (ответ может содержать markdown-обёртку ```json ... ```).
      */
     fun extractJsonObject(text: String): String {
+        require(text.length <= MAX_AI_JSON_CHARS) { "Ответ AI превышает допустимый размер" }
         val start = text.indexOf('{')
         if (start < 0) throw IllegalArgumentException("В ответе AI нет JSON-объекта")
-        // Ищем парную закрывающую скобку
-        var depth = 0
+        // Track JSON strings/escapes: braces inside prompt text such as "{{name}}"
+        // must not change the object boundary.
+        var objectDepth = 0
+        var containerDepth = 0
+        var inString = false
+        var escaped = false
         for (i in start until text.length) {
-            when (text[i]) {
-                '{' -> depth++
-                '}' -> {
-                    depth--
-                    if (depth == 0) return text.substring(start, i + 1)
+            val char = text[i]
+            if (inString) {
+                if (escaped) escaped = false
+                else if (char == '\\\\') escaped = true
+                else if (char == '"') inString = false
+                continue
+            }
+            when (char) {
+                '"' -> inString = true
+                '{' -> {
+                    objectDepth++
+                    containerDepth++
                 }
+                '[' -> containerDepth++
+                '}' -> {
+                    objectDepth--
+                    containerDepth--
+                    if (objectDepth == 0) return text.substring(start, i + 1)
+                }
+                ']' -> containerDepth--
+            }
+            require(containerDepth in 0..MAX_AI_JSON_NESTING) {
+                "Структура ответа AI слишком глубоко вложена"
             }
         }
         throw IllegalArgumentException("В ответе AI незакрытый JSON-объект")
