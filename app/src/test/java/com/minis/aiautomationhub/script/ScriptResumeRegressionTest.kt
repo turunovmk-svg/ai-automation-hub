@@ -58,6 +58,32 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
+    fun `execution start listener fires once before first active step`() = runTest {
+        val script = ScriptDefinition(
+            id = "start-marker", name = "Старт",
+            steps = listOf(
+                ScriptStep.Notification("Первое", "одно", id = "first"),
+                ScriptStep.Notification("Второе", "два", id = "second")
+            )
+        )
+        val host = CountingHost()
+        var notifications = 0
+        var sentBeforeFirstStep = -1
+        val result = ScriptEngine(
+            host,
+            executionStartListener = {
+                notifications++
+                sentBeforeFirstStep = host.sent.size
+            }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals("Listener вызывается один раз", 1, notifications)
+        assertEquals("Маркер срабатывает до первого внешнего эффекта", 0, sentBeforeFirstStep)
+        assertEquals(2, host.sent.size)
+    }
+
+    @Test
     fun `resume inside condition branch does not repeat side effects`() = runTest {
         // Сценарий: Condition → onTrue содержит ДВА уведомления
         val script = ScriptDefinition(
