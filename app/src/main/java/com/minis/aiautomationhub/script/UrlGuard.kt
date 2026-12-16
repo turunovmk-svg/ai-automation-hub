@@ -86,9 +86,16 @@ object UrlGuard {
         // later DNS validation, so accepting 127.0.0.1 or RFC1918 literals here
         // would bypass the network-request guard.
         if (unbracketedHost.matches(Regex("[0-9.]+"))) {
+            // Non-canonical numeric hosts (for example 2130706433) are interpreted
+            // as IPv4 by some URL stacks. Never fall back to treating an invalid
+            // numeric literal as a DNS name.
             val literalAddress = runCatching { InetAddress.getByName(unbracketedHost) }.getOrNull()
-            if (literalAddress != null && isBlockedAddress(literalAddress)) {
+                ?: return UrlCheck(false, "Invalid numeric IP address")
+            if (isBlockedAddress(literalAddress)) {
                 return UrlCheck(false, "Access to private or reserved IP address is blocked")
+            }
+            if (literalAddress !is Inet4Address || unbracketedHost.split('.').size != 4) {
+                return UrlCheck(false, "Non-canonical numeric IP address is blocked")
             }
         }
         if (lowerHost in BLOCKED_HOSTNAMES) {
