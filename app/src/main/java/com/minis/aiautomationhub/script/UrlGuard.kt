@@ -189,8 +189,11 @@ object UrlGuard {
         val v = b.map { it.toInt() and 0xFF }
         val first = v[0]
         val second = v[1]
-        // 0.0.0.0/8 — "this network"
-        if (first == 0) return true
+        // 0.0.0.0/8 — "this network"; 127.0.0.0/8 — loopback.
+        // These checks also protect IPv4 destinations embedded in IPv6 mapped addresses.
+        if (first == 0 || first == 127) return true
+        // 169.254.0.0/16 — IPv4 link-local / metadata-service range.
+        if (first == 169 && second == 254) return true
         // 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 — private
         if (first == 10) return true
         if (first == 172 && second in 16..31) return true
