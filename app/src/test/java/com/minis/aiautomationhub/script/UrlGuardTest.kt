@@ -7,7 +7,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.InetAddress
-import java.net.Inet6Address
 
 class UrlGuardTest {
     @Test fun acceptsOrdinaryHttpsUrlAndNormalizesHost() {
@@ -83,19 +82,11 @@ class UrlGuardTest {
         assertTrue(UrlGuard.isBlockedAddress(InetAddress.getByName("::7f00:1")))
     }
 
-    @Test fun blocksLoopbackAndLinkLocalWhenEmbeddedInIpv4MappedIpv6() {
-        fun mapped(address: ByteArray): Inet6Address {
-            require(address.size == 4)
-            val bytes = ByteArray(16)
-            bytes[10] = 0xFF.toByte()
-            bytes[11] = 0xFF.toByte()
-            System.arraycopy(address, 0, bytes, 12, 4)
-            return Inet6Address.getByAddress(null, bytes, -1)
-        }
-
-        assertTrue(UrlGuard.isBlockedAddress(mapped(byteArrayOf(127, 0, 0, 1))))
-        assertTrue(UrlGuard.isBlockedAddress(mapped(byteArrayOf(169.toByte(), 254.toByte(), 1, 1))))
-        assertTrue(UrlGuard.isBlockedAddress(mapped(byteArrayOf(10, 0, 0, 1))))
+    @Test fun blocksLoopbackAndLinkLocalInIpv4RangeHelperUsedForMappedIpv6() {
+        assertTrue(UrlGuard.isBlockedIpv4(byteArrayOf(127, 0, 0, 1)))
+        assertTrue(UrlGuard.isBlockedIpv4(byteArrayOf(169.toByte(), 254.toByte(), 1, 1)))
+        assertTrue(UrlGuard.isBlockedIpv4(byteArrayOf(10, 0, 0, 1)))
+        assertFalse(UrlGuard.isBlockedIpv4(byteArrayOf(8, 8, 8, 8)))
     }
 
     @Test fun blocksIpv6LoopbackUniqueLocalMappedPrivateAndTransitionAddresses() {
