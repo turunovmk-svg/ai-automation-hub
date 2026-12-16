@@ -85,4 +85,26 @@ class WorkflowValidatorAndroidActionTest {
         assertTrue("AI must not emit steps that cannot be tracked or resumed", error is IllegalArgumentException)
     }
 
+
+    @Test
+    fun aiWorkflowRejectsMoreThanOneHundredSteps() {
+        val steps = (0..100).joinToString(",") { index ->
+            """{"type":"log","message":"step","id":"step-$index"}"""
+        }
+        val json = """{"id":"too-many","name":"Too many","version":1,"steps":[$steps]}"""
+        val error = runCatching { WorkflowValidator.validate(json, emptySet()) }.exceptionOrNull()
+        assertTrue("AI output must be bounded before it can consume resources", error is IllegalArgumentException)
+    }
+
+    @Test
+    fun aiWorkflowRejectsExcessiveNestedDepth() {
+        var nested = """{"type":"log","message":"leaf","id":"leaf"}"""
+        repeat(6) { depth ->
+            nested = """{"type":"loop","count":1,"id":"loop-$depth","body":[$nested]}"""
+        }
+        val json = """{"id":"too-deep","name":"Too deep","version":1,"steps":[$nested]}"""
+        val error = runCatching { WorkflowValidator.validate(json, emptySet()) }.exceptionOrNull()
+        assertTrue("AI output nesting must stay within the supported depth", error is IllegalArgumentException)
+    }
+
 }
