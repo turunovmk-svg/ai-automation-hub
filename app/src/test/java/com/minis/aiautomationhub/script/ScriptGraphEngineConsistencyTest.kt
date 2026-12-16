@@ -80,6 +80,44 @@ class ScriptGraphEngineConsistencyTest {
         assertTrue(errors.isEmpty())
     }
 
+
+    @Test
+    fun `wire reorder changes executable top-level order`() {
+        val script = ScriptDefinition(
+            "s", "Переупорядочивание",
+            steps = listOf(
+                ScriptStep.Log("A", id = "a"),
+                ScriptStep.Log("B", id = "b"),
+                ScriptStep.Log("C", id = "c")
+            )
+        )
+
+        val reordered = reorderTopLevelStepAfter(script, "a", "c")!!
+
+        assertEquals(listOf("a", "c", "b"), reordered.steps.map { it.id })
+        val graph = ScriptGraphBuilder.build(reordered)
+        assertTrue(graph.edges.any { it.fromStepId == "a" && it.toStepId == "c" })
+        assertTrue(graph.edges.any { it.fromStepId == "c" && it.toStepId == "b" })
+    }
+
+    @Test
+    fun `wire reorder rejects condition branch and non top-level nodes`() {
+        val condition = ScriptStep.Condition(
+            left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+            onTrue = listOf(ScriptStep.Log("nested", id = "nested")),
+            onFalse = emptyList(),
+            id = "condition"
+        )
+        val script = ScriptDefinition(
+            "s", "Условие",
+            steps = listOf(condition, ScriptStep.Log("tail", id = "tail"))
+        )
+
+        assertEquals(null, reorderTopLevelStepAfter(script, "condition", "tail"))
+        assertEquals(null, reorderTopLevelStepAfter(script, "tail", "nested"))
+        assertEquals(null, reorderTopLevelStepAfter(script, "tail", "tail"))
+    }
+
     @Test
     fun `saved layout survives json round trip of graph script`() {
         val script = ScriptDefinition(
