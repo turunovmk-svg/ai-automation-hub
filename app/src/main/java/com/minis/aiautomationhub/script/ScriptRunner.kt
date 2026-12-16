@@ -102,8 +102,9 @@ class ScriptRunner(private val context: Context) {
                     durationMs = 0,
                     error = "VALIDATION_FAILED"
                 )
-                recordExecution(script, invalid)
-                return@withContext invalid
+                // Return the persisted result: history persistence can fail, and
+                // callers must not receive a stale validation result that hides it.
+                return@withContext recordExecution(script, invalid)
             }
 
             val host = AndroidScriptHost(context)
