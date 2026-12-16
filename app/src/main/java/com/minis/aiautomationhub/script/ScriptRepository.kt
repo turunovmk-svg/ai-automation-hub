@@ -5,6 +5,13 @@ import android.content.SharedPreferences
 import com.google.gson.Gson
 import com.minis.aiautomationhub.backend.BackendClient
 
+internal sealed class ShiftPersistenceResult {
+    data class Applied(val script: ScriptDefinition) : ShiftPersistenceResult()
+    object AlreadyApplied : ShiftPersistenceResult()
+    data class Conflict(val code: String) : ShiftPersistenceResult()
+    object PersistenceFailure : ShiftPersistenceResult()
+}
+
 /**
  * Репозиторий сценариев (P0: пункт 5, 6 OVERHAUL-108).
  *
@@ -98,6 +105,64 @@ class ScriptRepository private constructor(context: Context) {
         // commit() is synchronous, so callers know whether the whole state change
         // was persisted before returning. Network writes remain explicit/offline-first.
         return editor.commit()
+    }
+
+    /**
+     * Persist a scheduled single-step edit and its idempotency marker in one
+     * SharedPreferences commit. A worker retry after process death can distinguish
+     * "script saved, plan status not yet updated" from a real workflow conflict.
+     * This method never starts or resumes workflow execution.
+     */
+    @Synchronized
+    internal fun applyShiftPlan(plan: ShiftPlan): ShiftPersistenceResult {
+        if (plan.status != ShiftStatus.APPLYING || plan.validate() != null) {
+            return ShiftPersistenceResult.Conflict("INVALID_PLAN")
+        }
+        if (!isValidStorageId(plan.id) || !isValidStorageId(plan.scriptId)) {
+            return ShiftPersistenceResult.Conflict("INVALID_ID")
+        }
+        val markerKey = "shift_applied_${plan.id}"
+        if (prefs.getString(markerKey, null) == plan.scriptId) {
+            return ShiftPersistenceResult.AlreadyApplied
+        }
+        val current = getScriptById(plan.scriptId)
+            ?: return ShiftPersistenceResult.Conflict("SCRIPT_MISSING")
+        val replacement = try {
+            gson.fromJson(plan.replacementStepJson, ScriptStep::class.java)
+        } catch (_: Exception) {
+            null
+        } ?: return ShiftPersistenceResult.Conflict("INVALID_REPLACEMENT")
+        val result = ShiftStepEditor.apply(
+            current = current,
+            expectedScriptId = plan.scriptId,
+            expectedVersion = plan.expectedScriptVersion,
+            expectedFingerprint = plan.expectedWorkflowFingerprint,
+            targetStepId = plan.targetStepId,
+            replacement = replacement
+        )
+        if (result is ShiftStepEditor.Result.Conflict) {
+            return ShiftPersistenceResult.Conflict(result.reason.name)
+        }
+        val updated = (result as ShiftStepEditor.Result.Applied).script
+        val tombstoneKey = "deleted_script_${updated.id}"
+        val tombstoneJson = prefs.getString(tombstoneKey, null)
+        val tombstoneVersion = if (tombstoneJson == null) null else
+            parseDeletionTombstoneVersion(tombstoneJson, updated.id)
+                ?: return ShiftPersistenceResult.Conflict("INVALID_TOMBSTONE")
+        if (tombstoneVersion != null && updated.version <= tombstoneVersion) {
+            return ShiftPersistenceResult.Conflict("SCRIPT_DELETED")
+        }
+        val editor = prefs.edit()
+            .putString("script_${updated.id}", gson.toJson(updated))
+            .putString(markerKey, updated.id)
+        if (tombstoneVersion != null) editor.remove(tombstoneKey)
+        if (!editor.commit()) return ShiftPersistenceResult.PersistenceFailure
+        return ShiftPersistenceResult.Applied(updated)
+    }
+
+    internal fun wasShiftApplied(planId: String, scriptId: String): Boolean {
+        if (!isValidStorageId(planId) || !isValidStorageId(scriptId)) return false
+        return prefs.getString("shift_applied_$planId", null) == scriptId
     }
 
     /** Получить сценарий по id. */
