@@ -2,9 +2,12 @@ name = "ai-automation-hub-backend"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
+# Deployment prerequisite: replace this sentinel with the UUID of the existing
+# D1 database "ai-automation-hub-db" from the Cloudflare dashboard.
+# Never copy API tokens or AUTH_SECRET into this file.
 [[d1_databases]]
 binding = "DB"
-database_name = "ai-automation-hub"
+database_name = "ai-automation-hub-db"
 database_id = "REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID"
 migrations_dir = "migrations"
 
