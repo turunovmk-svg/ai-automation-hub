@@ -24,6 +24,28 @@ class ExecutionLogPolicyTest {
         assertTrue(bounded.any { it.contains("line-99") })
     }
 
+
+    @Test
+    fun `bounds persisted execution record fields and preserves newest lines`() {
+        val record = ExecutionRecord(
+            id = "exec-id",
+            scriptId = "script-id",
+            scriptName = "n".repeat(ExecutionLogPolicy.MAX_SCRIPT_NAME_CHARS + 100),
+            status = ScriptStatus.FAILED,
+            startedAt = "s".repeat(100),
+            finishedAt = "f".repeat(100),
+            durationMs = -10,
+            log = List(100) { "line-$it:" + "x".repeat(1_500) }
+        )
+        val bounded = ExecutionLogPolicy.boundRecord(record)
+        assertEquals(ExecutionLogPolicy.MAX_SCRIPT_NAME_CHARS, bounded.scriptName.length)
+        assertEquals(64, bounded.startedAt.length)
+        assertEquals(64, bounded.finishedAt?.length)
+        assertEquals(0L, bounded.durationMs)
+        assertTrue(bounded.log.sumOf { it.length } <= ExecutionLogPolicy.MAX_TOTAL_CHARS)
+        assertTrue(bounded.log.any { it.contains("line-99") })
+    }
+
     @Test
     fun `live append keeps only bounded recent lines`() {
         val live = mutableListOf<String>()
