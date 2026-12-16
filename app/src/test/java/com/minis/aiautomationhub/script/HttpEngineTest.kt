@@ -153,6 +153,10 @@ class HttpEngineTest {
             "access-key" to "access-secret-2",
             "X_Access_Key" to "underscore-access-secret",
             "X_Api_Key" to "underscore-secret",
+            "XApiKey" to "camelcase-api-secret",
+            "XAccessKey" to "camelcase-access-secret",
+            "clientSecret" to "camelcase-client-secret",
+            "proxyAuthorization" to "camelcase-proxy-secret",
             "X-Auth-Token" to "token-secret",
             "X-Session-Id" to "session-secret",
             "X-Credential" to "credential-secret",
@@ -169,6 +173,10 @@ class HttpEngineTest {
         assertFalse(headers.containsKey("access-key"))
         assertFalse(headers.containsKey("X_Access_Key"))
         assertFalse(headers.containsKey("X_Api_Key"))
+        assertFalse(headers.containsKey("XApiKey"))
+        assertFalse(headers.containsKey("XAccessKey"))
+        assertFalse(headers.containsKey("clientSecret"))
+        assertFalse(headers.containsKey("proxyAuthorization"))
         assertFalse(headers.containsKey("X-Auth-Token"))
         assertFalse(headers.containsKey("X-Session-Id"))
         assertFalse(headers.containsKey("X-Credential"))
