@@ -67,25 +67,36 @@ object ScriptGraphBuilder {
                 )
             )
 
-            // Последовательный переход к следующему шагу (если это не Condition)
-            if (step !is ScriptStep.Condition && index < script.steps.size - 1) {
-                edges.add(GraphEdge(step.id, "out", script.steps[index + 1].id))
+            val nextTopLevel = script.steps.getOrNull(index + 1)
+
+            // Ordinary steps continue directly; a Condition continues from the end
+            // of the selected branch (or directly from its branch port when empty).
+            if (step !is ScriptStep.Condition && nextTopLevel != null) {
+                edges.add(GraphEdge(step.id, "out", nextTopLevel.id))
             }
 
-            // Ветви Condition
             if (step is ScriptStep.Condition) {
-                step.onTrue.forEachIndexed { i, child ->
-                    nodes.add(child.toNode(branchLabel = "TRUE"))
-                    edges.add(GraphEdge(step.id, "true", child.id))
-                    if (i < step.onTrue.size - 1) {
-                        edges.add(GraphEdge(child.id, "out", step.onTrue[i + 1].id))
-                    }
-                }
-                step.onFalse.forEachIndexed { i, child ->
-                    nodes.add(child.toNode(branchLabel = "FALSE"))
-                    edges.add(GraphEdge(step.id, "false", child.id))
-                    if (i < step.onFalse.size - 1) {
-                        edges.add(GraphEdge(child.id, "out", step.onFalse[i + 1].id))
+                listOf(
+                    "true" to step.onTrue,
+                    "false" to step.onFalse
+                ).forEach { (portId, branchSteps) ->
+                    if (branchSteps.isEmpty()) {
+                        if (nextTopLevel != null) {
+                            edges.add(GraphEdge(step.id, portId, nextTopLevel.id))
+                        }
+                    } else {
+                        branchSteps.forEachIndexed { branchIndex, child ->
+                            nodes.add(child.toNode(branchLabel = portId.uppercase()))
+                            if (branchIndex == 0) {
+                                edges.add(GraphEdge(step.id, portId, child.id))
+                            }
+                            if (branchIndex < branchSteps.lastIndex) {
+                                edges.add(GraphEdge(child.id, "out", branchSteps[branchIndex + 1].id))
+                            }
+                        }
+                        if (nextTopLevel != null) {
+                            edges.add(GraphEdge(branchSteps.last().id, "out", nextTopLevel.id))
+                        }
                     }
                 }
             }
