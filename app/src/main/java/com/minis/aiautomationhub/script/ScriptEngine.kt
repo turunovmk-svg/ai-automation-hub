@@ -219,6 +219,18 @@ class ScriptEngine(
             ScriptExecutionProgress(completedStepIds = emptySet(), totalSteps = totalTopLevelSteps)
         )
 
+        // Step IDs are used by graph rendering, execution history and checkpoints.
+        // Reject duplicates for fresh runs too, not only when resuming: otherwise
+        // two side effects can share one identity and later appear as one completed step.
+        if (!hasUniqueStepIds(script.steps)) {
+            return ExecutionResult(
+                status = ScriptStatus.FAILED,
+                log = listOf("Сценарий содержит повторяющиеся ID шагов; выполнение остановлено до запуска действий"),
+                durationMs = System.currentTimeMillis() - startTime,
+                error = "DUPLICATE_STEP_IDS"
+            )
+        }
+
         // Never reinterpret a checkpoint from another workflow or an impossible
         // position as a valid resume; doing so can skip or repeat external side effects.
         if (resumeFrom != null && (
