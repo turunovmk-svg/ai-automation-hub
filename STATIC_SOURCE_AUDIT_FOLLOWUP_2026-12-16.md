@@ -43,3 +43,16 @@ The source contains a pinned-proxy path and checks for observed CONNECT tunnels 
 ## Acceptance rule
 
 Do not mark a feature as working solely because a class, UI element, test, or configuration exists. Record separate statuses for **source-reviewed**, **unit-tested**, **built**, **runtime-tested**, and **end-to-end verified**.
+
+
+## Additional P0 execution-integrity fix — 2026-12-16
+
+A source review found that checkpoint validation checked script ID, step index and known step IDs, but did not bind the saved state to the executable contents of that workflow. Editing a workflow while an old checkpoint remained could therefore resume against changed steps and potentially skip/repeat side effects.
+
+**Source change on `fix/checkpoint-workflow-fingerprint-2026-12-16`:**
+- Checkpoints now carry a SHA-256 fingerprint of serialized executable steps.
+- Both `ScriptRunner.loadCheckpoint` and `ScriptEngine.execute(resumeFrom=...)` require an exact fingerprint match before resume.
+- Old checkpoints without a fingerprint fail closed; they are not silently resumed.
+- Added regression coverage for changed workflow content and legacy checkpoints without a fingerprint; updated resume fixtures to carry a matching fingerprint.
+
+**Verification:** files were read back from GitHub after the edits. Android build and JVM tests have **not** run; this remains source-reviewed, not unit-tested or build-verified. The fix is isolated on the named working branch; `main`, deployment and release were not touched.
