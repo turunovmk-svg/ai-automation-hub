@@ -827,6 +827,7 @@ fun BrowserScreen() {
                                 }
                             }
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            aiSuggestionMessage = "AI-запрос остановлен пользователем. Уже выполненные действия не отменяются автоматически."
                             throw cancelled
                         } catch (_: Exception) {
                             aiSuggestionMessage = "AI не смог предложить действие. Проверьте endpoint, модель, ключ и содержимое страницы."
