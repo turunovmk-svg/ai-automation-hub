@@ -88,9 +88,20 @@ fun AiScreen(
     var secretName by remember { mutableStateOf(prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY") }
     var draft by remember { mutableStateOf<ScriptDefinition?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    val experienceMode = remember {
+    val settingsPrefs = remember {
         context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
-            .getString("experience_mode", "simple") ?: "simple"
+    }
+    var experienceMode by remember {
+        mutableStateOf(settingsPrefs.getString("experience_mode", "simple") ?: "simple")
+    }
+    DisposableEffect(settingsPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
+            if (key == "experience_mode") {
+                experienceMode = preferences.getString(key, "simple") ?: "simple"
+            }
+        }
+        settingsPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { settingsPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     var showProviderSettings by remember { mutableStateOf(experienceMode != "simple") }
     val aiConfigured = baseUrl.isNotBlank() && model.isNotBlank() && AppSecrets.has(secretName.trim())
