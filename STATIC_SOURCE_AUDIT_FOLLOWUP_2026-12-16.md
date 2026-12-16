@@ -89,3 +89,10 @@ MiniS's read-only production report documented a live Worker response shaped as 
 ## Account onboarding diagnostic — 2026-12-16
 
 The production report also records `POST /auth/register` returning `401 Unauthorized` without a bearer token, while the repository's documented contract is unauthenticated registration returning a token. The Account screen previously displayed only a generic login error. It now reports the specific registration/authentication contract mismatch for HTTP 401, without retrying, creating accounts, or sending additional requests. This is a UI diagnostic, not a server-side repair.
+
+
+## Checkpoint hardening follow-up — 2026-12-16
+
+A second review found that hashing only `script.steps` did not bind a checkpoint to the full saved workflow snapshot. The fingerprint now covers workflow ID, name, version, executable steps, and connection metadata. Resume also rejects workflows with duplicate or blank stable step IDs, because a set of completed IDs cannot unambiguously represent progress when IDs collide.
+
+Added regression coverage for workflow rename/version/ID/connection changes and duplicate step IDs. The changes are committed on `fix/checkpoint-workflow-fingerprint-2026-12-16`; they have not been compiled or executed. The earlier MiniS report's claim that several credential checks were still duplicated does not match the current branch content: `BackendClient.hasLiteralSensitiveBodyCredential` and `ScriptGraphValidator.hasLiteralCredentialInBody` both delegate to `HeaderSecretValidator.hasInlineSensitiveBodyCredential`, and the query guard calls `isSafeSensitiveHeaderValue`. This discrepancy should be resolved against the exact branch SHA when MiniS reports findings.
