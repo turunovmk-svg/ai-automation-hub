@@ -49,14 +49,19 @@ internal fun shouldBlockCrossOriginBodyRedirect(
     return !redirectDropsBody
 }
 
+private fun isSensitiveRedirectHeader(rawName: String): Boolean {
+    val camelSeparated = rawName.trim().replace(Regex("([a-z0-9])([A-Z])")) { match ->
+        "${match.groupValues[1]}_${match.groupValues[2]}"
+    }
+    val name = camelSeparated.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+    return name == "host" || name == "cookie" || name == "set_cookie" ||
+        name == "authorization" || name == "proxy_authorization" ||
+        Regex("""(?:^|_)(?:token|secret|password|passwd|api_key|access_key|authorization|cookie|session|credential|signature|auth)(?:$|_)""")
+            .containsMatchIn(name)
+}
+
 internal fun stripSensitiveHeadersOnCrossOriginRedirect(headers: MutableMap<String, String>) {
-    headers.keys.filter { key ->
-        val name = key.lowercase()
-        name == "host" || name == "cookie" || name == "proxy-authorization" ||
-            name == "authorization" || name.contains("token") ||
-            name.contains("secret") || name.contains("api-key") ||
-            name.contains("api_key") || name.contains("auth")
-    }.toList().forEach(headers::remove)
+    headers.keys.filter(::isSensitiveRedirectHeader).toList().forEach(headers::remove)
 }
 
 class HttpEngine(
