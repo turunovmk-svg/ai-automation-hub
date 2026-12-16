@@ -47,12 +47,17 @@ internal fun hasSecretDerivedSubstitution(
 
 /** URLs are a poor secret transport even over HTTPS: they may enter browser history, logs or Referer headers. */
 internal fun containsSensitiveUrlCredential(rawUrl: String): Boolean {
-    val rawQuery = runCatching { URI(rawUrl).rawQuery }.getOrNull().orEmpty()
+    val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return true
+    if (uri.userInfo != null) return true
+    if (UrlGuard.checkOpenUrlCredentialSafety(rawUrl) != null) return true
+    val rawQuery = uri.rawQuery.orEmpty()
     return rawQuery.split('&').any { part ->
         val name = part.substringBefore('=')
         val value = part.substringAfter('=', "")
         value.isNotBlank() && isSensitiveCredentialName(
-            runCatching { java.net.URLDecoder.decode(name, "UTF-8") }.getOrDefault(name)
+            runCatching {
+                java.net.URLDecoder.decode(name.replace("+", "%2B"), "UTF-8")
+            }.getOrDefault(name)
         )
     }
 }
