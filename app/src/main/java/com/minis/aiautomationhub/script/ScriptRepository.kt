@@ -23,6 +23,7 @@ class ScriptRepository private constructor(context: Context) {
     companion object {
         /** Разумный лимит истории выполнения (TASK G). */
         const val MAX_EXECUTION_HISTORY = 1000
+        private val STORAGE_ID_PATTERN = Regex("^[A-Za-z0-9_.:-]{1,128}$")
 
         @Volatile private var instance: ScriptRepository? = null
 
@@ -52,9 +53,13 @@ class ScriptRepository private constructor(context: Context) {
         return ScriptDefinition.fromJsonSafe(gson, json)
     }
 
+    /** Bound identifiers before they become persistent preference keys. */
+    private fun isValidStorageId(id: String): Boolean = STORAGE_ID_PATTERN.matches(id)
+
     /** Сохранить сценарий. Возвращает false, если сценарий с таким id уже существует и overwrite=false. */
     @Synchronized
     fun saveScript(script: ScriptDefinition, overwrite: Boolean = true): Boolean {
+        if (!isValidStorageId(script.id)) return false
         if (!overwrite && getScriptById(script.id) != null) return false
         val json = gson.toJson(script)
         // A restored workflow and its tombstone are one logical state transition.
@@ -78,12 +83,14 @@ class ScriptRepository private constructor(context: Context) {
 
     /** Получить сценарий по id. */
     fun getScriptById(id: String): ScriptDefinition? {
+        if (!isValidStorageId(id)) return null
         return prefs.getString("script_$id", null)?.let { parseScriptSafe(it) }
     }
 
     /** Удалить сценарий по id и сохранить tombstone для последующей синхронизации. */
     @Synchronized
     fun deleteScript(id: String): Boolean {
+        if (!isValidStorageId(id)) return false
         val existing = getScriptById(id)
         val tombstone = mapOf(
             "id" to id,
@@ -98,6 +105,7 @@ class ScriptRepository private constructor(context: Context) {
     /** Удалить сценарий без создания нового tombstone (применение удаления с сервера). */
     @Synchronized
     fun applyRemoteDeletion(id: String, version: Int): Boolean {
+        if (!isValidStorageId(id) || version < 1) return false
         val local = getScriptById(id)
         if (local != null && local.version > version) return false
         val localTombstoneVersion = prefs.getString("deleted_script_$id", null)?.let { raw ->
@@ -124,7 +132,7 @@ class ScriptRepository private constructor(context: Context) {
         }.toMap()
 
         for ((id, version) in deletions) {
-            if (!id.matches(Regex("^[A-Za-z0-9_.:-]{1,128}$")) || version < 1) return false
+            if (!isValidStorageId(id) || version < 1) return false
             val localTombstoneVersion = tombstoneVersions[id]
             if (localTombstoneVersion != null && localTombstoneVersion > version) continue
             val local = getScriptById(id)
@@ -143,6 +151,7 @@ class ScriptRepository private constructor(context: Context) {
     /** Raise a pending deletion above a newer server copy; used after a confirmed local delete. */
     @Synchronized
     fun advanceDeletionTombstone(id: String, minimumVersion: Int): Boolean {
+        if (!isValidStorageId(id) || minimumVersion < 1) return false
         val raw = prefs.getString("deleted_script_$id", null) ?: return false
         val current = try {
             gson.fromJson(raw, Map::class.java)
@@ -172,8 +181,10 @@ class ScriptRepository private constructor(context: Context) {
 
     /** Удалить локальный tombstone, когда сервер подтвердил восстановление более новой версии. */
     @Synchronized
-    fun clearDeletionTombstone(id: String): Boolean =
-        prefs.edit().remove("deleted_script_$id").commit()
+    fun clearDeletionTombstone(id: String): Boolean {
+        if (!isValidStorageId(id)) return false
+        return prefs.edit().remove("deleted_script_$id").commit()
+    }
 
     /** Удалить сценарий по объекту. */
     fun deleteScript(script: ScriptDefinition): Boolean = deleteScript(script.id)
@@ -279,11 +290,13 @@ class ScriptRepository private constructor(context: Context) {
     }
 
     fun createEventTrigger(trigger: EventTrigger): Boolean {
+        if (!isValidStorageId(trigger.id) || !isValidStorageId(trigger.scriptId)) return false
         val json = gson.toJson(trigger)
         return prefs.edit().putString("trigger_${trigger.id}", json).commit()
     }
 
     fun deleteEventTrigger(id: String): Boolean {
+        if (!isValidStorageId(id)) return false
         return prefs.edit().remove("trigger_$id").commit()
     }
 
@@ -305,11 +318,13 @@ class ScriptRepository private constructor(context: Context) {
     }
 
     fun savePendingConfirmation(confirmation: PendingConfirmation): Boolean {
+        if (!isValidStorageId(confirmation.id) || !isValidStorageId(confirmation.scriptId)) return false
         val json = gson.toJson(confirmation)
         return prefs.edit().putString("pending_${confirmation.id}", json).commit()
     }
 
     fun deletePendingConfirmation(id: String): Boolean {
+        if (!isValidStorageId(id)) return false
         return prefs.edit().remove("pending_$id").commit()
     }
 }
