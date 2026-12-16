@@ -251,10 +251,8 @@ fun StepEditDialog(
                         var storeAs by remember { mutableStateOf(step.storeAs ?: "") }
                         var timeout by remember { mutableStateOf(step.timeoutMs.toString()) }
                         var requireConfirmation by remember { mutableStateOf(step.requireConfirmation) }
-                        var allowPasswordField by remember { mutableStateOf(step.allowPasswordField) }
-                        var sensitiveOutput by remember { mutableStateOf(step.sensitiveOutput) }
                         Text(
-                            "Действия выполняются только в выбранном приложении, когда оно на переднем плане. Подтверждение включено по умолчанию.",
+                            "Действия выполняются только в выбранном приложении, когда оно на переднем плане. Подтверждение включено по умолчанию. Парольные поля недоступны; прочитанный текст всегда считается чувствительным.",
                             style = typography.bodySmall, color = colors.onSurfaceVariant
                         )
                         Text("Операция", style = typography.titleSmall, color = colors.onSurface)
@@ -343,20 +341,12 @@ fun StepEditDialog(
                         }
                         if (operation == AndroidActionOperation.SET_TEXT_BY_VIEW_ID) {
                             LabeledField("Текст для ввода (поддерживает секреты)", value, { value = it }, fieldColors())
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Checkbox(checked = allowPasswordField, onCheckedChange = { allowPasswordField = it })
-                                Text("Разрешить ввод в поле пароля", style = typography.bodySmall, color = colors.onSurfaceVariant)
-                            }
                         }
                         LabeledField("Сохранить результат в переменную (для READ/WAIT)", storeAs, { storeAs = it.trim() }, fieldColors())
                         LabeledField("Тайм-аут (мс, 250–30000)", timeout, { timeout = it.filter(Char::isDigit) }, fieldColors())
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Checkbox(checked = requireConfirmation, onCheckedChange = { requireConfirmation = it })
                             Text("Спрашивать подтверждение перед действием", style = typography.bodySmall, color = colors.onSurfaceVariant)
-                        }
-                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Checkbox(checked = sensitiveOutput, onCheckedChange = { sensitiveOutput = it })
-                            Text("Считать прочитанный текст чувствительным", style = typography.bodySmall, color = colors.onSurfaceVariant)
                         }
                         SaveAction {
                             val boundedTimeout = timeout.toLongOrNull()
@@ -372,7 +362,7 @@ fun StepEditDialog(
                                     operation = operation, targetPackage = targetPackage.trim(),
                                     selector = selector.trim(), value = value, storeAs = storeAs.ifBlank { null },
                                     timeoutMs = boundedTimeout, requireConfirmation = requireConfirmation,
-                                    allowPasswordField = allowPasswordField, sensitiveOutput = sensitiveOutput
+                                    allowPasswordField = false, sensitiveOutput = true
                                 ))
                             }
                         }
