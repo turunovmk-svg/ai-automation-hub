@@ -39,7 +39,6 @@ import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.ui.RouteStep
 import com.minis.aiautomationhub.ui.TelemetryItem
 import com.minis.aiautomationhub.ui.CommonIcons
-import androidx.compose.foundation.layout.Column
 
 /**
  * Главный экран — «Оперативный лист».
