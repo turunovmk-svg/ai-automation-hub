@@ -75,7 +75,7 @@ class ScriptConfirmationAndSecretsTest {
             )
         )
         // Resume с чекпоинта на индексе 1 — шаг 1 не повторяется
-        val checkpoint = ExecutionCheckpoint("s1", stepIndex = 1, variables = emptyMap())
+        val checkpoint = ExecutionCheckpoint("s1", stepIndex = 1, variables = emptyMap(), workflowFingerprint = workflowFingerprint(script))
         val result = ScriptEngine(FakeHost(), confirmationHandler = { _, _ -> true })
             .execute(script, resumeFrom = checkpoint)
         assertEquals(ScriptStatus.COMPLETED, result.status)
@@ -238,7 +238,8 @@ class ScriptConfirmationAndSecretsTest {
             scriptId = script.id,
             stepIndex = 0,
             variables = emptyMap(),
-            completedStepIds = emptySet()
+            completedStepIds = emptySet(),
+            workflowFingerprint = workflowFingerprint(script)
         )
         val resumed = ScriptEngine(
             host,
@@ -264,7 +265,8 @@ class ScriptConfirmationAndSecretsTest {
             scriptId = "different-workflow",
             stepIndex = 0,
             variables = emptyMap(),
-            completedStepIds = emptySet()
+            completedStepIds = emptySet(),
+            workflowFingerprint = workflowFingerprint(script)
         )
         val foreignResult = ScriptEngine(FakeHost()).execute(script, resumeFrom = foreign)
         assertEquals(ScriptStatus.FAILED, foreignResult.status)
@@ -274,7 +276,8 @@ class ScriptConfirmationAndSecretsTest {
             scriptId = script.id,
             stepIndex = 99,
             variables = emptyMap(),
-            completedStepIds = emptySet()
+            completedStepIds = emptySet(),
+            workflowFingerprint = workflowFingerprint(script)
         )
         val positionResult = ScriptEngine(FakeHost()).execute(script, resumeFrom = invalidPosition)
         assertEquals(ScriptStatus.FAILED, positionResult.status)
@@ -284,14 +287,15 @@ class ScriptConfirmationAndSecretsTest {
             scriptId = script.id,
             stepIndex = 0,
             variables = emptyMap(),
-            completedStepIds = setOf("not-a-step-in-this-workflow")
+            completedStepIds = setOf("not-a-step-in-this-workflow"),
+            workflowFingerprint = workflowFingerprint(script)
         )
         val unknownStepResult = ScriptEngine(FakeHost()).execute(script, resumeFrom = unknownCompletedStep)
         assertEquals(ScriptStatus.FAILED, unknownStepResult.status)
         assertEquals("INVALID_RESUME_CHECKPOINT", unknownStepResult.error)
 
         val incomplete = ModelGson.gson.fromJson(
-            """{"scriptId":"${script.id}","stepIndex":0}""",
+            """{"scriptId":"${script.id}","stepIndex":0,"workflowFingerprint":"${workflowFingerprint(script)}"}""",
             ExecutionCheckpoint::class.java
         )
         // Чекпоинт без поля variables — валидное состояние (пустые переменные).
