@@ -123,6 +123,10 @@ internal fun hasPartialNestedContainer(steps: List<ScriptStep>, completedStepIds
     return visit(steps)
 }
 
+/** Compatibility helper for existing loop/foreach regression tests. */
+internal fun hasPartialRepeatedContainer(steps: List<ScriptStep>, completedStepIds: Set<String>): Boolean =
+    hasPartialNestedContainer(steps, completedStepIds)
+
 internal fun hasUniqueStepIds(steps: List<ScriptStep>): Boolean {
     val ids = mutableListOf<String>()
     fun visit(items: List<ScriptStep>) {
