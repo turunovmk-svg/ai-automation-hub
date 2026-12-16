@@ -123,6 +123,14 @@ test("rejects credentials and secret placeholders in HTTPS open-url steps", () =
     type: "open-url",
     url: "https://example.com/status",
   }]), false);
+  for (const url of [
+    "https://example.com/download?X-Amz-Signature=deadbeef",
+    "https://example.com/callback?oauth_verifier=private-value",
+    "https://example.com/callback?signature=private-value",
+    "https://example.com/path/private-key/secret-value",
+  ]) {
+    assert.equal(containsInlineWorkflowCredential([{ type: "open-url", url }]), true, url);
+  }
 });
 
 test("rejects literal sensitive query values but accepts secret references", () => {
