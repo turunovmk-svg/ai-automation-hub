@@ -29,23 +29,28 @@ jobs:
 
       - name: Install backend dependencies
         working-directory: ./backend
-        run: npm ci
+        shell: bash
+        run: set -o pipefail; npm ci 2>&1 | tee -a backend-ci.log
 
       - name: Run TypeScript type-check
         working-directory: ./backend
-        run: npm run type-check
+        shell: bash
+        run: set -o pipefail; npm run type-check 2>&1 | tee -a backend-ci.log
 
       - name: Build backend (compile TypeScript)
         working-directory: ./backend
-        run: npm run build
+        shell: bash
+        run: set -o pipefail; npm run build 2>&1 | tee -a backend-ci.log
 
       - name: Run backend tests
         working-directory: ./backend
-        run: npm test
+        shell: bash
+        run: set -o pipefail; npm test 2>&1 | tee -a backend-ci.log
 
       - name: Run SQL atomicity check for idempotency keys
         working-directory: ./backend
-        run: npm run test:sql
+        shell: bash
+        run: set -o pipefail; npm run test:sql 2>&1 | tee -a backend-ci.log
 
       - name: Start Wrangler dev server (background)
         working-directory: ./backend
@@ -119,7 +124,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: backend-build-diagnostics
-          path: backend/wrangler-dev.log
+          path: |
+            backend/backend-ci.log
+            backend/wrangler-dev.log
           if-no-files-found: ignore
           retention-days: 7
 
@@ -172,6 +179,19 @@ jobs:
         with:
           name: android-build-diagnostics
           path: android-build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload Android test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-lint-reports
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.xml
           if-no-files-found: ignore
           retention-days: 7
 
