@@ -37,6 +37,16 @@ class ExecutionLogPolicyTest {
     }
 
     @Test
+    fun `redacts the entire compound cookie header`() {
+        val raw = "Cookie: session=first-secret; auth=second-secret; preferences=third-value"
+        val safe = ExecutionLogPolicy.redactSensitiveText(raw)
+        assertTrue(!safe.contains("first-secret"))
+        assertTrue(!safe.contains("second-secret"))
+        assertTrue(!safe.contains("third-value"))
+        assertTrue(safe.contains("Cookie: ***"))
+    }
+
+    @Test
     fun `redaction also applies to live and persisted logs`() {
         val live = mutableListOf<String>()
         ExecutionLogPolicy.appendBounded(live, "api_key=secret-value")
