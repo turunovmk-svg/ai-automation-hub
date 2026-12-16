@@ -23,6 +23,13 @@ Passwords are PBKDF2-HMAC-SHA256 hashed with a random per-user salt (210,000 ite
 
 ## Deploy
 
+⚠️ **ВАЖНО ПЕРЕД РАЗВЁРТЫВАНИЕМ (déploiement):**
+
+1. `database_id` в `wrangler.toml` сейчас содержит плейсхолдер `REPLACE_ME_WITH_REAL_D1_DATABASE_ID_DO_NOT_DEPLOY`. Перед развёртыванием замените его на реальный UUID базы D1 (получите через `wrangler d1 info <имя>`). Развёртывание с плейсхолдером не удастся.
+2. `AUTH_SECRET` (минимум 32 байта, высокая энтропия) обязателен для подписи JWT. Без него `/auth/register`, `/auth/login`, `/auth/sync` и другие эндпоинты не работают.
+3. **Схема production D1 не совпадает с `schema.sql` в репозитории.** Продакшн использует таблицы `workflows`, `workflow_runs`, `workflow_run_steps`, `idempotency_keys`, `outbox`, `sessions`, `sync_records`, `users(email,password_hash)`. Репозиторий содержит `scripts`, `deleted_scripts`, `auth_rate_limits`, `user_vaults`, `tiktok_oauth_states`, `tiktok_oauth_claims`, `tiktok_user_tokens`, `users(username,password_salt)`. **Не применяйте миграции репозитория к продакшен-базе без отдельного аудита и согласования.**
+4. Не запускайте миграции (`wrangler d1 migrations apply`) на production без явного согласования и резервной копии.
+
 1. Install Node.js and Wrangler on any available device/environment.
 2. From this directory, create a D1 database and note its ID:
    `wrangler d1 create ai-automation-hub`

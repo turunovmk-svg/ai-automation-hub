@@ -2,10 +2,14 @@ name = "ai-automation-hub-backend"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
+# !!! ВНИМАНИЕ: НЕ РАЗВЕРТЫВАТЬ С ЭТИМ ПЛЕЙСХОЛДЕРОМ. !!!
+# Реальный ID базы D1 получить командой:  wrangler d1 info ai-automation-hub-db
+# Затем задать здесь database_id=<UUID> или привязать: wrangler d1 attach ai-automation-hub-backend <database-id>
+# Пока database_id не заменён на реальный UUID существующей базы, развёртывание должно прерываться.
 [[d1_databases]]
 binding = "DB"
 database_name = "ai-automation-hub"
-database_id = "REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID"
+database_id = "REPLACE_ME_WITH_REAL_D1_DATABASE_ID_DO_NOT_DEPLOY"
 migrations_dir = "migrations"
 
 [observability]

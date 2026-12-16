@@ -1068,11 +1068,22 @@ async function refreshTikTokOAuth(request: Request, env: Env, userId: string): P
   });
 }
 
+/**
+ * Единый authoritative список таблиц, которые должна содержать целевая БД (D1).
+ * Каждая таблица здесь соответствует одной миграции из backend/worker/migrations/.
+ * Список должен оставаться синхронным со schema.sql и всеми файлами migrations/.
+ * Если развёрнутая база содержит другой набор таблиц (например, альтернативную
+ * реализацию сценариев), databaseSchemaIsReady вернёт false и Worker не будет
+ * обслуживать запросы, чтобы не работать с несоответствующей схемой.
+ */
 const REQUIRED_TABLES = ["users", "scripts", "deleted_scripts", "auth_rate_limits", "user_vaults", "tiktok_oauth_states", "tiktok_oauth_claims", "tiktok_user_tokens"] as const;
 
-/** Verify all schema migrations have been applied without exposing schema details publicly. */
+/** Verify all schema migrations have been applied without exposing schema details publicly.
+ * Fails closed: returns false when the binding is missing, any required table is absent,
+ * or the vault marker column is missing. Never silently operates on the wrong database. */
 async function databaseSchemaIsReady(env: Env): Promise<boolean> {
   try {
+    if (!env.DB) return false;
     const result = await env.DB.prepare(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?, ?, ?, ?, ?, ?, ?)",
     ).bind(...REQUIRED_TABLES).all<{ name: string }>();
