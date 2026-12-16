@@ -57,8 +57,8 @@ object ScriptGraphBuilder {
         fun addNode(step: ScriptStep, index: Int, branchLabel: String? = null) {
             nodes.add(GraphNode(step.id, step, labelFor(step, index), portsFor(step), branchLabel != null, branchLabel))
         }
-        lateinit var renderNestedSequence: (List<ScriptStep>, String?, String) -> Unit
-        lateinit var renderSequence: (List<ScriptStep>, String?) -> Unit
+        var renderNestedSequence: ((List<ScriptStep>, String?, String) -> Unit)? = null
+        var renderSequence: ((List<ScriptStep>, String?) -> Unit)? = null
         renderNestedSequence = { steps, continuationId, branch ->
             steps.forEachIndexed { index, step ->
                 addNode(step, index, branch)
@@ -66,17 +66,17 @@ object ScriptGraphBuilder {
                 when (step) {
                     is ScriptStep.Condition -> listOf("true" to step.onTrue, "false" to step.onFalse).forEach { (port, children) ->
                         if (children.isEmpty()) { if (next != null) edges.add(GraphEdge(step.id, port, next)) }
-                        else { edges.add(GraphEdge(step.id, port, children.first().id)); renderNestedSequence(children, next, port.uppercase()) }
+                        else { edges.add(GraphEdge(step.id, port, children.first().id)); renderNestedSequence?.invoke(children, next, port.uppercase()) }
                     }
                     is ScriptStep.Loop -> if (step.body.isNotEmpty()) {
-                        edges.add(GraphEdge(step.id, "body", step.body.first().id)); renderNestedSequence(step.body, next, "LOOP")
+                        edges.add(GraphEdge(step.id, "body", step.body.first().id)); renderNestedSequence?.invoke(step.body, next, "LOOP")
                     } else if (next != null) edges.add(GraphEdge(step.id, "out", next))
                     is ScriptStep.Foreach -> if (step.body.isNotEmpty()) {
-                        edges.add(GraphEdge(step.id, "body", step.body.first().id)); renderNestedSequence(step.body, next, "FOREACH")
+                        edges.add(GraphEdge(step.id, "body", step.body.first().id)); renderNestedSequence?.invoke(step.body, next, "FOREACH")
                     } else if (next != null) edges.add(GraphEdge(step.id, "out", next))
                     is ScriptStep.UserConfirmation -> listOf("confirm" to step.onConfirm, "cancel" to step.onCancel).forEach { (port, children) ->
                         if (children.isEmpty()) { if (next != null) edges.add(GraphEdge(step.id, port, next)) }
-                        else { edges.add(GraphEdge(step.id, port, children.first().id)); renderNestedSequence(children, next, port.uppercase()) }
+                        else { edges.add(GraphEdge(step.id, port, children.first().id)); renderNestedSequence?.invoke(children, next, port.uppercase()) }
                     }
                     else -> if (next != null) edges.add(GraphEdge(step.id, "out", next))
                 }
@@ -89,23 +89,23 @@ object ScriptGraphBuilder {
                 when (step) {
                     is ScriptStep.Condition -> listOf("true" to step.onTrue, "false" to step.onFalse).forEach { (port, children) ->
                         if (children.isEmpty()) { if (next != null) edges.add(GraphEdge(step.id, port, next)) }
-                        else { edges.add(GraphEdge(step.id, port, children.first().id)); renderNestedSequence(children, next, port.uppercase()) }
+                        else { edges.add(GraphEdge(step.id, port, children.first().id)); renderNestedSequence?.invoke(children, next, port.uppercase()) }
                     }
                     is ScriptStep.Loop -> if (step.body.isNotEmpty()) {
-                        edges.add(GraphEdge(step.id, "body", step.body.first().id)); renderNestedSequence(step.body, next, "LOOP")
+                        edges.add(GraphEdge(step.id, "body", step.body.first().id)); renderNestedSequence?.invoke(step.body, next, "LOOP")
                     } else if (next != null) edges.add(GraphEdge(step.id, "out", next))
                     is ScriptStep.Foreach -> if (step.body.isNotEmpty()) {
-                        edges.add(GraphEdge(step.id, "body", step.body.first().id)); renderNestedSequence(step.body, next, "FOREACH")
+                        edges.add(GraphEdge(step.id, "body", step.body.first().id)); renderNestedSequence?.invoke(step.body, next, "FOREACH")
                     } else if (next != null) edges.add(GraphEdge(step.id, "out", next))
                     is ScriptStep.UserConfirmation -> listOf("confirm" to step.onConfirm, "cancel" to step.onCancel).forEach { (port, children) ->
                         if (children.isEmpty()) { if (next != null) edges.add(GraphEdge(step.id, port, next)) }
-                        else { edges.add(GraphEdge(step.id, port, children.first().id)); renderNestedSequence(children, next, port.uppercase()) }
+                        else { edges.add(GraphEdge(step.id, port, children.first().id)); renderNestedSequence?.invoke(children, next, port.uppercase()) }
                     }
                     else -> if (next != null) edges.add(GraphEdge(step.id, "out", next))
                 }
             }
         }
-        renderSequence(script.steps, null)
+        renderSequence?.invoke(script.steps, null)
         return GraphModel(nodes = nodes, edges = edges.distinct())
     }
 
