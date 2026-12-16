@@ -50,17 +50,17 @@ internal object HeaderSecretValidator {
     internal fun isSensitiveHeaderName(name: String): Boolean {
         // Header names are case-insensitive; normalize separators too so a
         // spelling variation cannot bypass redirect stripping or sync validation.
-        val key = name.trim().lowercase().replace('-', '_')
+        val key = name.trim().lowercase().replace("-", "").replace("_", "")
         return key in setOf(
-            "authorization", "proxy_authorization", "cookie", "set_cookie",
-            "x_api_key", "api_key", "apikey", "access_key", "x_access_key", "x_auth_token"
+            "authorization", "proxyauthorization", "cookie", "setcookie",
+            "xapikey", "apikey", "accesskey", "xaccesskey", "xauthtoken"
         ) || key.contains("token") || key.contains("secret") || key.contains("password")
     }
 
     /** Является ли заголовок авторизационным (Authorization / Proxy-Authorization). */
     internal fun isAuthorizationHeader(name: String): Boolean {
-        val key = name.trim().lowercase()
-        return key == "authorization" || key == "proxy-authorization"
+        val key = name.trim().lowercase().replace("-", "").replace("_", "")
+        return key == "authorization" || key == "proxyauthorization"
     }
 
     /**
