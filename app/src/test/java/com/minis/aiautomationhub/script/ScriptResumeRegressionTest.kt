@@ -242,6 +242,40 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
+    fun `checkpoint serialization round trip preserves unsafe resume flag`() {
+        val original = ExecutionCheckpoint(
+            scriptId = "unsafe-loop",
+            stepIndex = 0,
+            workflowFingerprint = "valid-hash",
+            resumeSafe = false
+        )
+        val restored = ModelGson.gson.fromJson(
+            ModelGson.gson.toJson(original),
+            ExecutionCheckpoint::class.java
+        )
+        assertFalse("Unsafe state must survive persistence", restored.resumeSafe)
+    }
+
+    @Test
+    fun `checkpoint missing resumeSafe is treated as unsafe`() = runTest {
+        val script = ScriptDefinition(
+            id = "legacy-loop",
+            name = "Old checkpoint format",
+            steps = listOf(ScriptStep.Log("must not execute", id = "step-1"))
+        )
+        // This represents a checkpoint written by a serializer that did not know
+        // the resumeSafe field. The fingerprint is valid, isolating this validation.
+        val json = """{"scriptId":"legacy-loop","stepIndex":0,"variables":{},"completedStepIds":[],"secretDerivedVariables":[],"workflowFingerprint":"${workflowFingerprint(script)}"}"""
+        val checkpoint = ModelGson.gson.fromJson(json, ExecutionCheckpoint::class.java)
+        assertFalse("Missing safety metadata must fail closed", checkpoint.resumeSafe)
+
+        val result = ScriptEngine(CountingHost()).execute(script, resumeFrom = checkpoint)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertFalse(result.log.contains("must not execute"))
+    }
+
+    @Test
     fun `legacy checkpoint without workflow fingerprint cannot resume`() = runTest {
         // Старый формат не связывает контрольную точку с точным содержимым сценария.
         val json = """{"scriptId":"s5","stepIndex":0,"variables":{},"completedStepIds":[]}"""
