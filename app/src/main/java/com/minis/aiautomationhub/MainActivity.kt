@@ -20,6 +20,7 @@ import android.widget.Toast
 import com.minis.aiautomationhub.integration.XOAuthManager
 import com.minis.aiautomationhub.integration.TikTokOAuthManager
 import com.minis.aiautomationhub.script.AppSecrets
+import com.minis.aiautomationhub.script.ShiftScheduler
 import com.minis.aiautomationhub.ui.AppNavigator
 
 class MainActivity : ComponentActivity() {
@@ -33,6 +34,10 @@ class MainActivity : ComponentActivity() {
         requestNotificationPermissionIfNeeded()
         // Постоянное Keystore-хранилище секретов (in-memory до инициализации)
         AppSecrets.init(com.minis.aiautomationhub.android.AndroidSecretStore(this))
+
+        // Recover any saved "Сдвиг" plans if the process stopped after persistence
+        // but before WorkManager accepted the request. This does not execute workflows.
+        runCatching { ShiftScheduler(applicationContext).scheduleAllPending() }
 
         handleRouteIntent(intent)
         handleOAuthIntent(intent)
