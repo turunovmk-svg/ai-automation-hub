@@ -547,7 +547,8 @@ sealed class ScriptStep {
             // A user confirmation does not authorize disclosing app secrets to a website.
             // Reject both direct secret placeholders and variables tainted by secrets or
             // authenticated page output before any browser prompt or external action.
-            if (SECRET_PATTERN.containsMatchIn(selector) || SECRET_PATTERN.containsMatchIn(value) ||
+            val secretTemplatePattern = Regex("""\{\{\s*secret\s*:""", RegexOption.IGNORE_CASE)
+            if (secretTemplatePattern.containsMatchIn(selector) || secretTemplatePattern.containsMatchIn(value) ||
                 hasSecretDerivedSubstitution(selector, ctx::isSecretDerived) ||
                 hasSecretDerivedSubstitution(value, ctx::isSecretDerived)
             ) {
