@@ -125,7 +125,10 @@ object UrlGuard {
             }
         }
         val port = if (uri.port > 0) uri.port else if (scheme == "https") 443 else 80
-        return UrlCheck(true, null, scheme, lowerHost, port)
+        // InetAddress expects an unbracketed IPv6 literal; URI may preserve brackets
+        // in getHost(). Return a canonical host for the DNS/resolved-address guard.
+        val normalizedHost = if (unbracketedHost.contains(':')) unbracketedHost else lowerHost
+        return UrlCheck(true, null, scheme, normalizedHost, port)
     }
 
     /**
