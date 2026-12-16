@@ -268,7 +268,7 @@ class ScriptRunner(private val context: Context) {
         // потерять своё ожидающее подтверждение.
         // Old pending records without a step ID cannot be safely matched to a specific
         // action. Fail closed instead of potentially approving unrelated operations.
-        val approvedStepId = candidate.stepId ?: return ExecutionResult(
+        if (candidate.stepId == null) return ExecutionResult(
             status = ScriptStatus.FAILED,
             log = listOf("Ожидающее подтверждение не связано с конкретным шагом; отклоните его и запустите сценарий заново"),
             durationMs = 0,
