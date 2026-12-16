@@ -132,16 +132,16 @@ object UrlGuard {
      * in query/path before handing the URL to ACTION_VIEW.
      */
     fun checkOpenUrlCredentialSafety(url: String): String? {
-        if (Regex("""\{\{\s*secret:[A-Za-z0-9_.-]+}}""", RegexOption.IGNORE_CASE).containsMatchIn(url)) {
+        if (Regex("""\{\{\s*secret:[A-Za-z0-9_.-]+\s*}}""", RegexOption.IGNORE_CASE).containsMatchIn(url)) {
             return "open-url cannot contain secret placeholders"
         }
         val uri = runCatching { URI(url) }.getOrNull()
             ?: return "Invalid URL syntax"
         val sensitiveNames = setOf(
-            "authorization", "proxy-authorization", "cookie", "set-cookie", "token",
-            "access_token", "access-token", "refresh_token", "refresh-token", "api_key",
-            "api-key", "client_secret", "client-secret", "secret", "password", "session",
-            "access_key", "access-key", "x-api-key", "x-auth-token"
+            "authorization", "proxy_authorization", "cookie", "set_cookie", "token",
+            "access_token", "refresh_token", "api_key", "apikey", "client_secret",
+            "secret", "password", "session", "access_key", "x_api_key", "x_auth_token",
+            "id_token", "jwt", "bearer"
         )
         val query = uri.rawQuery.orEmpty()
         for (part in query.split('&')) {
@@ -149,7 +149,7 @@ object UrlGuard {
             val pieces = part.split('=', limit = 2)
             val name = runCatching {
                 java.net.URLDecoder.decode(pieces[0].replace("+", "%2B"), "UTF-8")
-            }.getOrDefault(pieces[0]).trim().lowercase()
+            }.getOrDefault(pieces[0]).trim().lowercase().replace('-', '_')
             val value = pieces.getOrElse(1) { "" }.trim()
             if (name in sensitiveNames && value.isNotBlank()) {
                 return "open-url must not contain credentials in query parameters"
@@ -164,7 +164,7 @@ object UrlGuard {
         }
         val segments = decodedPath.split('/').filter(String::isNotBlank)
         for ((name, value) in segments.zipWithNext()) {
-            if (name.trim().lowercase() in sensitiveNames && value.isNotBlank()) {
+            if (name.trim().lowercase().replace('-', '_') in sensitiveNames && value.isNotBlank()) {
                 return "open-url must not contain credentials in the path"
             }
         }
