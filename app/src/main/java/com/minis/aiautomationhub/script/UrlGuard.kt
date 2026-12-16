@@ -81,6 +81,16 @@ object UrlGuard {
         if (unbracketedHost.startsWith("::")) {
             return UrlCheck(false, "IPv4-compatible or mapped IPv6 destinations are blocked")
         }
+        // ACTION_VIEW callers do not necessarily pass through HttpEngine's DNS guard.
+        // Validate literal IPv6 addresses here so ULA, link-local, documentation,
+        // mapped, and transition addresses cannot reach the system browser unchecked.
+        if (unbracketedHost.contains(':')) {
+            val literalAddress = runCatching { InetAddress.getByName(unbracketedHost) }.getOrNull()
+                ?: return UrlCheck(false, "Invalid IPv6 address")
+            if (literalAddress !is Inet6Address || isBlockedAddress(literalAddress)) {
+                return UrlCheck(false, "Access to private or reserved IP address is blocked")
+            }
+        }
         // Apply the reserved/private-address policy to IPv4 literals at the
         // syntax stage too. Callers such as ACTION_VIEW cannot rely on HttpEngine's
         // later DNS validation, so accepting 127.0.0.1 or RFC1918 literals here
