@@ -8,7 +8,8 @@ Date: 2026-12-16.
 Implemented in source:
 - Pure conflict-safe nested-step replacement with stable-ID uniqueness, same-step-type enforcement, expected-version and workflow-fingerprint checks.
 - Validated local plan persistence with explicit lifecycle states and guarded transitions.
-- Compose screen linked from «Расписания»: workflow and nested-step selection, supported typed editors, before/after preview, date/time picker, plan list, cancel and reschedule actions.
+- Compose screen linked from «Расписания»: workflow and nested-step selection, supported typed editors, before/after preview, date/time picker, plan list, cancel, reschedule, and apply-now actions.
+- Safe undo for an applied change, guarded by the exact post-apply workflow fingerprint and version; the original step and undo marker are persisted atomically.
 - WorkManager one-time scheduling, startup recovery for persisted SCHEDULED and APPLYING plans, cancellation and rescheduling.
 - Atomic saved-script update plus idempotency marker in one SharedPreferences commit.
 - Cross-instance process locking for plan state transitions and atomic due-time claiming, preventing a reschedule/worker race.
@@ -18,7 +19,7 @@ Implemented in source:
 
 Still missing before calling this complete:
 - The visual editor currently supports string variables, Log, Notification, OpenUrl (HTTP/HTTPS without embedded credentials), and XPublishText. Other step types remain visible but cannot yet be edited in this screen.
-- A dedicated apply-now action, safe undo with revision guards, and a richer audit trail are not implemented yet.
+- A richer append-only audit trail is not implemented; the plan record currently preserves current status and a safe diagnostic code rather than every lifecycle event.
 - DST gaps/overlaps are interpreted by Android's date/time picker; the selected time-zone ID and resulting instant are saved, but the UI does not yet offer a dedicated DST ambiguity warning.
 - Full compile and test run on the actual branch. No CI status checks were returned for the latest commit; source inspection is not a substitute for a successful build.
 - End-to-end integration verification that nested workflow graph connections and runtime execution snapshots remain valid.
