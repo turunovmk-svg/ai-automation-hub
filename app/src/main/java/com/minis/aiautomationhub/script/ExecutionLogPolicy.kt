@@ -55,7 +55,7 @@ object ExecutionLogPolicy {
     fun boundRecord(record: ExecutionRecord): ExecutionRecord = record.copy(
         scriptName = record.scriptName.take(MAX_SCRIPT_NAME_CHARS),
         startedAt = record.startedAt.take(64),
-        finishedAt = record.finishedAt.take(64),
+        finishedAt = record.finishedAt?.take(64),
         durationMs = record.durationMs.coerceAtLeast(0L),
         log = boundLines(record.log)
     )
