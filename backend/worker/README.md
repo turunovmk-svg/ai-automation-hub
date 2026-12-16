@@ -44,3 +44,23 @@ Use a dedicated test database and disposable account (the backend does not imple
 7. Test Android login, sync, conflict handling, and vault restore against the test environment before production use.
 
 Workflow payloads are checked server-side for obvious literal credentials in HTTP-step headers, query parameters, URLs and request bodies. This is defense-in-depth, not a guarantee that arbitrary secrets in free-form content are detected.
+
+## Production account API database (isolated from workflow queue DB)
+
+The account/sync/vault API is intentionally configured as a separate Worker named `ai-automation-hub-account-api` and uses the dedicated D1 database `ai-automation-hub-accounts`. It must **not** be pointed at the existing `ai-automation-hub-db`: that database belongs to the queue-based workflow runner and has a different schema.
+
+The dedicated database has been created in Cloudflare (EU jurisdiction), and migrations `0001_initial.sql` through `0006_vault_aad_version.sql` have been applied. The `d1_migrations` table is seeded with those migration names to prevent a future Wrangler migration run from attempting the non-idempotent `0006` ALTER twice.
+
+Configured D1 UUID: `b15c4b73-767f-4a44-bc15-9a492625ae75`.
+
+Before this Worker can serve requests, deploy the code from this directory and set the signing secret through Wrangler (never put it in TOML or Git):
+
+```sh
+cd backend/worker
+npx wrangler secret put AUTH_SECRET
+npx wrangler deploy
+```
+
+Use a unique, high-entropy random value of at least 32 bytes for `AUTH_SECRET`. If enabling TikTok OAuth, separately set `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, and `TIKTOK_REDIRECT_URI`. Verify `GET /health` returns HTTP 200 before configuring the Android client to use `https://ai-automation-hub-account-api.<your-workers-subdomain>.workers.dev`.
+
+The existing queue-based Worker `ai-automation-hub-backend` was inspected read-only and has been left untouched. The source currently in `backend/src` is not identical to its deployed queue-consumer bundle; the root `backend/wrangler.toml` carries an explicit no-deploy warning until that source discrepancy is resolved.
