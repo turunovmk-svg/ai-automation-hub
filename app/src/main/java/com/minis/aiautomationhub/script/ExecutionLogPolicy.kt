@@ -9,23 +9,36 @@ object ExecutionLogPolicy {
     const val MAX_LINE_CHARS = 2_000
     const val MAX_TOTAL_CHARS = 100_000
     const val MAX_SCRIPT_NAME_CHARS = 200
+    private const val TRUNCATED_MARKER = "[часть журнала сокращена]"
 
     fun boundLines(input: List<String>): List<String> {
-        val output = ArrayList<String>(minOf(input.size, MAX_LINES))
+        val candidates = input.takeLast(MAX_LINES)
+        val selectedNewestFirst = ArrayList<String>(candidates.size)
         var total = 0
-        for (raw in input.takeLast(MAX_LINES)) {
-            if (total >= MAX_TOTAL_CHARS) break
-            val remaining = MAX_TOTAL_CHARS - total
-            val line = raw.take(minOf(MAX_LINE_CHARS, remaining))
-            output += line
-            total += line.length
-        }
-        if (output.size < input.size || input.takeLast(MAX_LINES).sumOf { it.length.toLong() } > total) {
-            val marker = "[часть журнала сокращена]"
-            if (total + marker.length <= MAX_TOTAL_CHARS) {
-                if (output.size == MAX_LINES) output.removeAt(0)
-                output += marker
+        var truncated = input.size > candidates.size
+        for (raw in candidates.asReversed()) {
+            if (total >= MAX_TOTAL_CHARS) {
+                truncated = true
+                break
             }
+            if (raw.length > MAX_LINE_CHARS) truncated = true
+            val allowed = minOf(MAX_LINE_CHARS, MAX_TOTAL_CHARS - total)
+            val line = raw.take(allowed)
+            selectedNewestFirst += line
+            total += line.length
+            if (line.length < raw.length) {
+                truncated = true
+                break
+            }
+        }
+        val output = selectedNewestFirst.asReversed().toMutableList()
+        if (truncated) {
+            while (output.isNotEmpty() &&
+                (output.size >= MAX_LINES || output.sumOf { it.length.toLong() } + TRUNCATED_MARKER.length > MAX_TOTAL_CHARS)
+            ) {
+                output.removeAt(0)
+            }
+            output.add(0, TRUNCATED_MARKER)
         }
         return output
     }
@@ -38,4 +51,12 @@ object ExecutionLogPolicy {
             total -= target.removeAt(0).length
         }
     }
+
+    fun boundRecord(record: ExecutionRecord): ExecutionRecord = record.copy(
+        scriptName = record.scriptName.take(MAX_SCRIPT_NAME_CHARS),
+        startedAt = record.startedAt.take(64),
+        finishedAt = record.finishedAt.take(64),
+        durationMs = record.durationMs.coerceAtLeast(0L),
+        log = boundLines(record.log)
+    )
 }
