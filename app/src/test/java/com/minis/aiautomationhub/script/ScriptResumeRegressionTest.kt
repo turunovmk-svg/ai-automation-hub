@@ -578,6 +578,22 @@ class ScriptResumeRegressionTest {
         assertFalse(shouldRestorePendingConfirmation(false, ScriptStatus.COMPLETED))
     }
 
+    @Test
+    fun `pending approval restoration policy is exhaustive across every status`() {
+        ScriptStatus.values().forEach { status ->
+            val expected = status == ScriptStatus.FAILED || status == ScriptStatus.CANCELLED
+            assertEquals(
+                "Before any step starts, restoration policy for $status",
+                expected,
+                shouldRestorePendingConfirmation(false, status)
+            )
+            assertFalse(
+                "After execution starts, restoration must be forbidden for $status",
+                shouldRestorePendingConfirmation(true, status)
+            )
+        }
+    }
+
     private fun <T> checkNotNull(v: T?): T {
         assertTrue("Значение не должно быть null", v != null)
         return v!!
