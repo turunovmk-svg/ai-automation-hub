@@ -97,6 +97,14 @@ class ShiftApplyWorker(
 
         if (scripts.wasShiftApplied(plan.id, plan.scriptId)) {
             val currentScript = scripts.getScriptById(plan.scriptId) ?: return Result.retry()
+            if (!matchesAppliedShift(plan, currentScript)) {
+                val finalized = plans.transition(
+                    plan.id, ShiftStatus.APPLYING, ShiftStatus.CONFLICT,
+                    errorCode = "APPLIED_STATE_CHANGED"
+                )
+                if (finalized) notifyShiftResult(applicationContext, plan, ShiftStatus.CONFLICT)
+                return if (finalized) Result.success() else Result.retry()
+            }
             val finalized = plans.transition(
                 plan.id,
                 ShiftStatus.APPLYING,
@@ -112,6 +120,14 @@ class ShiftApplyWorker(
             is ShiftPersistenceResult.Applied -> {
                 // Fingerprint the persisted/read-back model, not only the in-memory object.
                 val savedScript = scripts.getScriptById(plan.scriptId) ?: return Result.retry()
+                if (!matchesAppliedShift(plan, savedScript)) {
+                    val finalized = plans.transition(
+                        plan.id, ShiftStatus.APPLYING, ShiftStatus.CONFLICT,
+                        errorCode = "APPLIED_STATE_CHANGED"
+                    )
+                    if (finalized) notifyShiftResult(applicationContext, plan, ShiftStatus.CONFLICT)
+                    return if (finalized) Result.success() else Result.retry()
+                }
                 val finalized = plans.transition(
                     plan.id,
                     ShiftStatus.APPLYING,
@@ -124,6 +140,14 @@ class ShiftApplyWorker(
             }
             ShiftPersistenceResult.AlreadyApplied -> {
                 val currentScript = scripts.getScriptById(plan.scriptId) ?: return Result.retry()
+                if (!matchesAppliedShift(plan, currentScript)) {
+                    val finalized = plans.transition(
+                        plan.id, ShiftStatus.APPLYING, ShiftStatus.CONFLICT,
+                        errorCode = "APPLIED_STATE_CHANGED"
+                    )
+                    if (finalized) notifyShiftResult(applicationContext, plan, ShiftStatus.CONFLICT)
+                    return if (finalized) Result.success() else Result.retry()
+                }
                 val finalized = plans.transition(
                     plan.id,
                     ShiftStatus.APPLYING,
@@ -153,6 +177,22 @@ class ShiftApplyWorker(
     }
 }
 
+
+
+/**
+ * The idempotency marker proves that a write happened, but not that the workflow
+ * still contains that write. Never report APPLIED after a later edit replaced it.
+ */
+internal fun matchesAppliedShift(plan: ShiftPlan, script: ScriptDefinition): Boolean {
+    if (script.id != plan.scriptId || plan.expectedScriptVersion == Int.MAX_VALUE ||
+        script.version != plan.expectedScriptVersion + 1
+    ) return false
+    val current = ShiftStepEditor.findUniqueStep(script.steps, plan.targetStepId) ?: return false
+    val replacement = try {
+        ModelGson.gson.fromJson(plan.replacementStepJson, ScriptStep::class.java)
+    } catch (_: Exception) { null } ?: return false
+    return current == replacement && replacement.id == plan.targetStepId
+}
 
 /** Status-only notification: never include workflow payloads, step contents, or secrets. */
 private fun notifyShiftResult(context: Context, plan: ShiftPlan, status: ShiftStatus) {
