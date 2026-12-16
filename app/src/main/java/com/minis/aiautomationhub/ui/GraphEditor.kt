@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -208,9 +209,9 @@ private fun GraphNodeView(
 
     Box(
         modifier = Modifier
-            .padding(
-                start = (pos.x * scale + pan.x / density).dp.coerceAtLeast(4.dp),
-                top = (pos.y * scale + pan.y / density).dp.coerceAtLeast(4.dp)
+            .offset(
+                x = (pos.x * scale + pan.x / density).dp,
+                y = (pos.y * scale + pan.y / density).dp
             )
             .width(nodeWidth.dp)
             .height(80.dp)
