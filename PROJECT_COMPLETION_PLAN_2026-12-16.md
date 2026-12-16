@@ -94,3 +94,6 @@
 - Fixed a source-detected graph transform mismatch: node positions were not scaled in the same coordinate space as canvas wires; pan was also treated as dp in one path. Nodes and wires now use dp positions scaled by zoom and pixel pan offsets. A missing local density variable in the node composable was caught and fixed during the follow-up source inspection.
 - Removed the old professional-mode list of arbitrary legacy connections and its delete handler; those links were not runtime edges and could mislead users.
 - Current latest graph-related commit at time of this note: `fa92e60a60608ddc3c4608c4292b1dd2e7b8bed8`.
+
+- Corrected another source-audit issue in `IntegrationChecker`: an unauthenticated HTTP 200–499 response from the AI base URL was previously labelled `CONNECTED`, even though no API key or model request was tested. It now reports `NOT_VERIFIED` for reachability-only responses and explicitly says credentials/model are not verified; added status-class regression tests. The authenticated provider/model call remains a separate P1 task.
+- Latest additional commit: `13ce174f4644929ac5ee6ca28fce73b75bdfb5ca`.
