@@ -120,6 +120,34 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
+    fun `invalid resume checkpoint fails before execution start`() = runTest {
+        val script = ScriptDefinition(
+            id = "invalid-resume-marker", name = "Неверная контрольная точка",
+            steps = listOf(
+                ScriptStep.Notification("Не отправлять", "контрольная точка неверна", id = "only")
+            )
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            variables = emptyMap(),
+            completedStepIds = emptySet(),
+            workflowFingerprint = "not-the-current-workflow",
+            resumeSafe = true
+        )
+        val host = CountingHost()
+        var notifications = 0
+        val result = ScriptEngine(
+            host,
+            executionStartListener = { notifications++ }
+        ).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("Проверка контрольной точки не должна начинать выполнение", 0, notifications)
+        assertTrue("Никакие внешние действия не должны запускаться", host.sent.isEmpty())
+    }
+
+    @Test
     fun `cancelled before first step does not signal execution start`() = runTest {
         val script = ScriptDefinition(
             id = "cancel-before-start", name = "Отмена до старта",
