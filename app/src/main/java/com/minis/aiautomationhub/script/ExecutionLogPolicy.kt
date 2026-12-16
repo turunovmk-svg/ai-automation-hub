@@ -10,12 +10,12 @@ object ExecutionLogPolicy {
     const val MAX_TOTAL_CHARS = 100_000
     const val MAX_SCRIPT_NAME_CHARS = 200
     private const val TRUNCATED_MARKER = "[часть журнала сокращена]"
-    private val bearerPattern = Regex("""(?i)\\bBearer\\s+[A-Za-z0-9._~+/=-]{6,}""")
+    private val bearerPattern = Regex("""(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{6,}""")
     private val querySecretPattern = Regex(
-        """(?i)([?&](?:access_token|refresh_token|token|api_key|client_secret|password|secret|session|credential|signature)=)[^&#\\s]+"""
+        """(?i)([?&](?:access_token|refresh_token|token|api_key|client_secret|password|secret|session|credential|signature)=)[^&#\s]+"""
     )
     private val keyValueSecretPattern = Regex(
-        """(?i)\\b(?:authorization|proxy-authorization|cookie|set-cookie|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|session(?:[_-]?id)?|credential|signature)\\b\\s*[:=]\\s*([^&\\s,;]+)"""
+        """(?i)\b(?:authorization|proxy-authorization|cookie|set-cookie|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|session(?:[_-]?id)?|credential|signature)\b\s*[:=]\s*([^&\s,;]+)"""
     )
 
     fun redactSensitiveText(input: String): String {
