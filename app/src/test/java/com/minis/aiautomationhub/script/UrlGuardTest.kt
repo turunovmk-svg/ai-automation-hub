@@ -52,6 +52,18 @@ class UrlGuardTest {
         ).forEach { assertFalse("Should block $it", UrlGuard.checkSyntax(it).valid) }
     }
 
+    @Test fun blocksTrailingDotLocalHostnames() {
+        listOf(
+            "http://localhost./",
+            "http://localhost.localdomain./",
+            "http://service.internal./",
+            "http://printer.local./",
+            "http://router.home.arpa./"
+        ).forEach { url ->
+            assertFalse("Expected local absolute hostname to be blocked: $url", UrlGuard.checkSyntax(url).valid)
+        }
+    }
+
     @Test fun blocksPrivateAndReservedIpv4Addresses() {
         listOf(
             "127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.254",
