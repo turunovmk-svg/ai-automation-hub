@@ -90,4 +90,25 @@ class ShiftPlanValidationTest {
         assertEquals(false, isFutureShiftSchedule(1_500_000L, 1_500_000L))
         assertEquals(false, isFutureShiftSchedule(1_600_000L, 0L))
     }
+    @Test
+    fun `applied marker is not trusted after workflow changed`() {
+        val plan = validPlan().copy(status = ShiftStatus.APPLYING)
+        val applied = ScriptDefinition(
+            id = plan.scriptId,
+            name = "workflow",
+            version = plan.expectedScriptVersion + 1,
+            steps = listOf(ScriptStep.Log("updated", id = plan.targetStepId))
+        )
+        assertEquals(true, matchesAppliedShift(plan, applied))
+        assertEquals(false, matchesAppliedShift(plan, applied.copy(version = applied.version + 1)))
+        assertEquals(false, matchesAppliedShift(
+            plan,
+            applied.copy(steps = listOf(ScriptStep.Log("changed again", id = plan.targetStepId)))
+        ))
+        assertEquals(false, matchesAppliedShift(
+            plan,
+            applied.copy(steps = listOf(ScriptStep.Log("updated", id = "other-step")))
+        ))
+    }
+
 }
