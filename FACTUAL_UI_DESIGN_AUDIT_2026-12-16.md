@@ -55,3 +55,18 @@ After the initial audit, two source changes were committed to this same work bra
 2. `GraphEditor.kt` now overlays saved `ScriptDefinition.layout` positions on generated defaults, instead of ignoring persisted positions. Connection paths are drawn as curved wires in dp-to-pixel-converted canvas coordinates, aligned with node positions/pan/scale; node dragging converts pointer pixels back to dp before persisting positions.
 
 These are source-level fixes only. No compile or runtime verification was run. The graph remains subject to follow-up tests for branch-specific ports, dragging, zoom/pan, saving/reopening, connection geometry on the target phone, and touch/accessibility behavior. Do not label this editor visually complete until those checks pass.
+
+
+## Follow-up — futuristic graph visual direction (source-only)
+
+The user rejected the earlier generic block-diagram look and approved a more modern, high-impact futuristic direction. The current source now includes:
+- A restrained technical dot grid on the graph canvas.
+- Two-pass neon-tinted connection strokes and endpoint highlights, deliberately avoiding blur shaders or a continuous animation loop to limit rendering cost on POCO M5.
+- Rounded elevated node cards with a subtle dark gradient, selection elevation, and a category/branch accent rail.
+- A responsive mode switcher placed below the screen masthead; both modes share the available width on narrow phones instead of competing with the title in the same row.
+
+Latest source commits:
+- Graph canvas polish: `6cba3ac2ba42e4f8b331b6c597e62bca138cc12b`
+- Responsive mode selector: `e6fc5acdf3d5f17e24b6a6d4743249974890a02a`
+
+This is not a claim that the UI matches the concept image or that the app compiles. The implementation has only been edited through source changes; build/tests/device rendering remain intentionally unrun because the user requested no GitHub Actions before 2027-01-01 and no local POCO build. Next source pass should trace graph model/execution semantics, branch-port affordances, and whether the selected node panel is truly available and usable on a phone.
