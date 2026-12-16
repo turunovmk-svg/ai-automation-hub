@@ -9,7 +9,7 @@ Implemented in source:
 - Pure conflict-safe nested-step replacement with stable-ID uniqueness, same-step-type enforcement, expected-version and workflow-fingerprint checks.
 - Validated local plan persistence with explicit lifecycle states and guarded transitions.
 - Compose screen linked from «Расписания»: workflow and nested-step selection, supported typed editors, before/after preview, date/time picker, plan list, cancel and reschedule actions.
-- WorkManager one-time scheduling, startup recovery for persisted pending plans, cancellation and rescheduling.
+- WorkManager one-time scheduling, startup recovery for persisted SCHEDULED and APPLYING plans, cancellation and rescheduling.
 - Atomic saved-script update plus idempotency marker in one SharedPreferences commit.
 - Cross-instance process locking for plan state transitions and atomic due-time claiming, preventing a reschedule/worker race.
 - Status-only notifications for successful application and conflicts; notification content excludes step data and secrets.
