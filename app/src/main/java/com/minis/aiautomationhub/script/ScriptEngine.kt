@@ -102,6 +102,17 @@ internal fun hasUniqueStepIds(steps: List<ScriptStep>): Boolean {
     return ids.all { it.isNotBlank() } && ids.size == ids.toSet().size
 }
 
+/**
+ * A checkpoint index is a top-level resume cursor. Every earlier top-level step
+ * must be recorded as completed; otherwise executeSteps(startIndex) would silently
+ * skip it and could lose an external side effect.
+ */
+internal fun hasConsistentTopLevelProgress(
+    steps: List<ScriptStep>,
+    stepIndex: Int,
+    completedStepIds: Set<String>
+): Boolean = steps.take(stepIndex).all { it.id in completedStepIds }
+
 /** Результат исполнения сценария. */
 data class ExecutionResult(
     val status: ScriptStatus,
@@ -203,6 +214,7 @@ class ScriptEngine(
                 resumeFrom.workflowFingerprint != workflowFingerprint(script) ||
                 !resumeFrom.resumeSafe ||
                 resumeFrom.stepIndex !in script.steps.indices ||
+                !hasConsistentTopLevelProgress(script.steps, resumeFrom.stepIndex, resumeFrom.completedStepIds) ||
                 resumeFrom.variables.keys.any { it.isBlank() } ||
                 !resumeFrom.variables.keys.containsAll(resumeFrom.secretDerivedVariables) ||
                 !collectKnownStepIds(script.steps).containsAll(resumeFrom.completedStepIds)
