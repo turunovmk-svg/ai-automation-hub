@@ -71,6 +71,14 @@ class HttpTransportPolicyTest {
             "http://api.example.com/post", """{"password":"value"}""",
             emptyMap(), emptyMap(), false
         ))
+        assertTrue(requiresHttpsForSensitiveHttpRequest(
+            "http://api.example.com/post", """{"clientSecret":"literal-secret"}""",
+            emptyMap(), emptyMap(), false
+        ))
+        assertTrue(requiresHttpsForSensitiveHttpRequest(
+            "http://api.example.com/post", """{"accessToken":"literal-token"}""",
+            emptyMap(), emptyMap(), false
+        ))
     }
 
     @Test
