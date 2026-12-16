@@ -96,6 +96,22 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun `parse rejects fractional format version`() {
+        val json = """{"app":"ai-automation-hub","version":1.5,"scripts":[{"id":"s1","name":"Test","version":1}]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
+    }
+
+    @Test
+    fun `parse rejects out of range format version`() {
+        val json = """{"app":"ai-automation-hub","version":999999999999,"scripts":[{"id":"s1","name":"Test","version":1}]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
+    }
+
+    @Test
     fun `parse rejects unsupported older format version`() {
         val json = """{"app":"ai-automation-hub","version":0,"scripts":[{"id":"s1","name":"Test","version":1}]}"""
         assertThrows(IllegalArgumentException::class.java) {
