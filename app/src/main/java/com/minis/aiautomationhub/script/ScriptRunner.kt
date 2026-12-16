@@ -267,7 +267,7 @@ class ScriptRunner(private val context: Context) {
         // durably recorded; otherwise a stale approval could survive a reported cancel.
         if (!repository.deletePendingConfirmation(pending.id)) return false
         clearCheckpoint(script.id)
-        recordExecution(
+        val recorded = recordExecution(
             script,
             ExecutionResult(
                 status = ScriptStatus.CANCELLED,
@@ -277,7 +277,7 @@ class ScriptRunner(private val context: Context) {
                 durationMs = 0
             )
         )
-        return true
+        return recorded.status == ScriptStatus.CANCELLED
     }
 
     // --- Checkpoints (SharedPreferences + Gson) ---
