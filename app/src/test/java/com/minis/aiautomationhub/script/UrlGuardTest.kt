@@ -113,9 +113,12 @@ class UrlGuardTest {
     @Test fun blocksLocalAndInternalHostnames() {
         listOf(
             "http://localhost/",
+            "http://localhost./",
             "http://localhost.localdomain/",
             "http://router.local/",
+            "http://router.local./",
             "http://service.internal/",
+            "http://metadata.google.internal./",
             "http://host.home.arpa/"
         ).forEach { assertFalse("Should block $it", UrlGuard.checkSyntax(it).valid) }
     }
