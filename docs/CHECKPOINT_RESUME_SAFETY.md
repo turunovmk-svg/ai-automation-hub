@@ -29,6 +29,10 @@ Saving execution history and pending confirmations treats storage exceptions the
 Execution-history reads skip malformed or wrongly typed individual records and return an empty list if the backing storage itself cannot be enumerated. Clearing history returns `false` on storage exceptions. Retention calculations likewise ignore invalid records so one corrupt item does not prevent new valid history from being saved; invalid entries are not automatically deleted by this recovery path.
 
 Pending-confirmation storage reads, consume/removal operations and listing now fail closed on storage exceptions: a failed consume returns no claim, so the approval path must not execute the protected action. Malformed individual pending records are skipped without crashing the list screen. The in-process repository monitor does not provide a cross-process transaction guarantee.
+## Pending approval / execution reservation race
+
+Static review identified an unresolved same-process race in `ScriptRunner.approvePending`: it consumes the pending confirmation before `run(resume = true)` acquires the per-script running slot. A competing fresh run can acquire that slot in between. The approval path may then try to restore the pending record even though the fresh run may already have invalidated or changed the checkpoint. Do not consider concurrent approval/run handling release-ready until the runner reserves execution ownership before consuming the pending record, releases that reservation on every pre-start failure/cancellation path, and regression tests cover approve-vs-fresh-run, approve-vs-approve, and approve-vs-reject races. This issue is documented, not fixed by the storage hardening above.
+
 ## Deliberate limitation
 
 Iteration-aware resume is not implemented. The safe behavior is to reject a checkpoint written while executing a repeated body. A future implementation must persist and validate the loop/foreach step ID, iteration cursor, collection identity/snapshot, variables, completed nested step IDs, and workflow fingerprint before allowing resume.
