@@ -73,3 +73,20 @@
 ## Статус на 2026-12-16
 
 В рабочей ветке уже есть первые изменения дизайна canvas: техническая точечная сетка, мягкий двухслойный акцент линий, скруглённые градиентные блоки, акцентные цвета типов узлов, адаптивный переключатель списка/схемы. Это source-only; build/tests/device rendering не запускались. Не объявлять приложение готовым на основании этих изменений.
+
+
+## Progress log — 2026-12-16 (continued)
+
+### Completed in source (not yet built/tested)
+- Added `reorderTopLevelStepAfter`: connecting two ordinary top-level steps now reorders the executable `ScriptDefinition.steps` sequence rather than adding a decorative edge.
+- The visual editor rejects unsupported connection gestures from TRUE/FALSE condition ports and rejects attempts to connect nested branch children as if they were top-level steps. Branches must be configured in the Condition block editor.
+- `ScriptGraphBuilder` no longer draws arbitrary legacy `connections` metadata as if the engine executed it. The old connection-management UI was removed to avoid presenting non-executable legacy links as real workflow behavior.
+- Added regression tests for wire-driven reorder, derived edge order, actual ScriptEngine notification execution order, and rejection of unsupported branch/nested-node connections.
+- Source changes are committed on `work/continuous-ai-automation-hub`. These tests have **not** been run because the current CI/build restriction remains in force.
+
+### Remaining critical work
+- Inspect GraphEditor gestures and layout persistence end-to-end, including node drag + connection port hit testing + save/reopen.
+- Inspect script create/edit/delete flows and nested Condition/Loop/Foreach editing for data loss or stale state.
+- Audit ScriptRunner/ScriptEngine cancellation, resume/checkpoints, history persistence, lock cleanup, WorkManager behavior, and UI progress synchronization.
+- Re-audit HTTP/browser security, secrets/log masking, provider integration, onboarding, settings, empty/error states, Gradle/workflow configuration.
+- After these source audits and fixes, run CI only after the user-authorized date; then resolve all failures before declaring ready.
