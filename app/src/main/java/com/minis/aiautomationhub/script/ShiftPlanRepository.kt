@@ -99,7 +99,8 @@ class ShiftPlanRepository(context: Context) {
     fun create(plan: ShiftPlan, now: Long = System.currentTimeMillis()): Boolean {
         // A plan created for a time already in the past must not be reported as scheduled.
         if (!isFutureShiftSchedule(plan.scheduledAtEpochMillis, now) ||
-            plan.validate(now) != null || plan.status != ShiftStatus.SCHEDULED || get(plan.id) != null
+            plan.validate(now) != null || plan.status != ShiftStatus.SCHEDULED ||
+            prefs.contains(PLAN_PREFIX + plan.id)
         ) return false
         return prefs.edit().putString(PLAN_PREFIX + plan.id, gson.toJson(plan)).commit()
     }
