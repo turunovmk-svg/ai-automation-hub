@@ -106,6 +106,25 @@ test("rejects secret-bearing cleartext HTTP workflows before backend persistence
   }]), true);
 });
 
+test("rejects credentials and secret placeholders in HTTPS open-url steps", () => {
+  assert.equal(containsInlineWorkflowCredential([{
+    type: "open-url",
+    url: "https://example.com/?access_token=literal-token",
+  }]), true);
+  assert.equal(containsInlineWorkflowCredential([{
+    type: "open-url",
+    url: "https://example.com/api-key/literal-token",
+  }]), true);
+  assert.equal(containsInlineWorkflowCredential([{
+    type: "open-url",
+    url: "https://example.com/?token={{secret:API_TOKEN}}",
+  }]), true);
+  assert.equal(containsInlineWorkflowCredential([{
+    type: "open-url",
+    url: "https://example.com/status",
+  }]), false);
+});
+
 test("rejects literal sensitive query values but accepts secret references", () => {
   assert.equal(containsInlineWorkflowCredential([step({
     query: { access_token: "real-token" },
