@@ -367,11 +367,16 @@ class ScriptRepository private constructor(context: Context) {
             val json = gson.toJson(record)
             val current = prefs.all.keys.filter { it.startsWith("exec_") }
             val parsed = current.mapNotNull { key ->
-                val raw = prefs.getString(key, null) ?: return@mapNotNull null
                 try {
+                    val raw = prefs.getString(key, null) ?: return@mapNotNull null
                     val entry = gson.fromJson(raw, ExecutionRecord::class.java) ?: return@mapNotNull null
-                    if (entry.id.isBlank()) null else entry to key
+                    if (entry.id != key.removePrefix("exec_") ||
+                        !isValidStorageId(entry.id) ||
+                        !isValidStorageId(entry.scriptId)
+                    ) null else entry to key
                 } catch (_: Exception) {
+                    // Ignore malformed entries for retention calculations; don't let a
+                    // single corrupt history item prevent new history from being saved.
                     null
                 }
             }.filterNot { it.second == "exec_${record.id}" }
