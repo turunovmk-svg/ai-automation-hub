@@ -18,10 +18,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -52,8 +56,22 @@ fun HistoryScreen(
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
 
-    val scripts by remember { mutableStateOf(repository.getScripts()) }
-    val executionHistory by remember { mutableStateOf(repository.getExecutionHistory()) }
+    var scripts by remember { mutableStateOf(repository.getScripts()) }
+    var executionHistory by remember { mutableStateOf(repository.getExecutionHistory()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // The history destination may remain composed while another screen runs a
+    // workflow. Refresh from durable storage whenever the user returns to it.
+    DisposableEffect(lifecycleOwner, repository) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                scripts = repository.getScripts()
+                executionHistory = repository.getExecutionHistory()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var selectedRecordId by remember { mutableStateOf<String?>(null) }
     val recent = executionHistory.firstOrNull { it.id == selectedRecordId }
