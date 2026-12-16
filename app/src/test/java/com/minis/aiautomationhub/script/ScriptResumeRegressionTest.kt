@@ -225,6 +225,38 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
+    fun `resume rejects checkpoint claiming a future top-level or nested step completed`() = runTest {
+        val script = ScriptDefinition(
+            id = "future-progress",
+            name = "Future progress",
+            steps = listOf(
+                ScriptStep.Log("first", id = "first"),
+                ScriptStep.Condition(
+                    left = ScriptValue.Bool(true),
+                    operator = "==",
+                    right = ScriptValue.Bool(true),
+                    onTrue = listOf(ScriptStep.Notification("title", "must run", id = "future-nested")),
+                    id = "future-parent"
+                )
+            )
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            completedStepIds = setOf("future-nested"),
+            workflowFingerprint = workflowFingerprint(script),
+            resumeSafe = true
+        )
+
+        val host = CountingHost()
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertTrue("A future nested action must not be silently skipped", host.sent.isEmpty())
+    }
+
+    @Test
     fun `resume rejects workflows with duplicate stable step IDs`() = runTest {
         val script = ScriptDefinition(
             id = "duplicate-resume",
