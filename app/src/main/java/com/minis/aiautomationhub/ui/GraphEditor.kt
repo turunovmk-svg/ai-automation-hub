@@ -24,6 +24,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -45,9 +49,8 @@ import com.minis.aiautomationhub.script.ScriptStep
  * - Порты Condition: отдельные выходы TRUE / FALSE
  * - Позиции узлов хранятся в [ScriptDefinition.layout] (NodePosition в dp)
  *
- * Состояния выполнения на узлах НЕ отображаются: движок исполнения
- * (ScriptEngine) отсутствует в проекте. Это зафиксированный блокер
- * до реализации Этапа F.
+ * Позиции из сохранённого layout являются источником истины; соединения
+ * рисуются в той же системе dp, что и узлы, с плавными кривыми.
  */
 @Composable
 fun GraphEditor(
@@ -61,13 +64,14 @@ fun GraphEditor(
     modifier: Modifier = Modifier
 ) {
     val colors = hubColors()
+    val density = LocalDensity.current.density
 
     // Масштаб и смещение рабочей области
     var scale by remember { mutableStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
 
     // Автоматическая раскладка по умолчанию, если layout пуст
-    val layout = remember(script.id, script.steps.size) {
+    val layout = remember(script.id, script.layout, script.steps) {
         val map = mutableMapOf<String, NodePosition>()
         script.steps.forEachIndexed { index, step ->
             map[step.id] = NodePosition(x = 24f, y = index * 160f)
@@ -80,6 +84,8 @@ fun GraphEditor(
                 }
             }
         }
+        // Saved coordinates override generated defaults, including after reopening.
+        map.putAll(script.layout)
         map
     }
 
@@ -104,23 +110,25 @@ fun GraphEditor(
                 val fromPos = layout[edge.fromStepId]
                 val toPos = layout[edge.toStepId]
                 if (fromPos != null && toPos != null) {
-                    val startX = (fromPos.x + 200f + pan.x) * scale
-                    val startY = (fromPos.y + 40f + pan.y) * scale
-                    val endX = (toPos.x + pan.x + 100f) * scale
-                    val endY = (toPos.y + 40f + pan.y) * scale
+                    // Convert dp coordinates to canvas pixels and use the same pan
+                    // transform as the node modifiers, so wires stay attached.
+                    val nodeWidthDp = (200f * scale).coerceIn(120f, 320f)
+                    val startX = (fromPos.x + pan.x / scale + nodeWidthDp) * density
+                    val startY = (fromPos.y + pan.y / scale + 40f) * density
+                    val endX = (toPos.x + pan.x / scale) * density
+                    val endY = (toPos.y + pan.y / scale + 40f) * density
                     val color = when (edge.fromPortId) {
                         "true" -> Color(0xFF34D399)
                         "false" -> Color(0xFFFF6A55)
                         else -> Color(0xFFC6F24E)
                     }
-                    drawLine(
-                        color = color,
-                        start = Offset(startX, startY),
-                        end = Offset(endX, endY),
-                        strokeWidth = 1.5f
-                    )
-                    // Точка в конечной точке
-                    drawCircle(color = color, radius = 3f, center = Offset(endX, endY))
+                    val curve = Path().apply {
+                        moveTo(startX, startY)
+                        val bend = ((endX - startX) * 0.45f).coerceAtLeast(36f * density)
+                        cubicTo(startX + bend, startY, endX - bend, endY, endX, endY)
+                    }
+                    drawPath(path = curve, color = color, style = Stroke(width = 2f * density))
+                    drawCircle(color = color, radius = 4f * density, center = Offset(endX, endY))
                 }
             }
         }
@@ -138,7 +146,7 @@ fun GraphEditor(
                 onPortTap = onPortTap,
                 pendingPort = pendingPort,
                 onMoved = { dx, dy ->
-                    onNodeMoved(node.stepId, pos.x + dx / scale, pos.y + dy / scale)
+                    onNodeMoved(node.stepId, pos.x + dx / density / scale, pos.y + dy / density / scale)
                 }
             )
         }
@@ -159,6 +167,7 @@ private fun GraphNodeView(
     onMoved: (Float, Float) -> Unit
 ) {
     val colors = hubColors()
+    val nodeWidth = (200f * scale).coerceIn(120f, 320f)
     val borderColor = if (selected) colors.plot else colors.outlineVariant
     val branchColor = when (node.branchLabel) {
         "TRUE" -> Color(0xFF34D399)
@@ -172,7 +181,7 @@ private fun GraphNodeView(
                 start = (pos.x + pan.x / scale).dp.coerceAtLeast(4.dp),
                 top = (pos.y + pan.y / scale).dp.coerceAtLeast(4.dp)
             )
-            .width((200f * scale).coerceIn(120f, 320f).dp)
+            .width(nodeWidth.dp)
             .height(80.dp)
             .clip(RoundedCornerShape(2.dp))
             .background(colors.surfaceElevated)
@@ -218,7 +227,7 @@ private fun GraphNodeView(
             val isPending = pendingPort?.first == node.stepId && pendingPort.second == port.id
             Box(
                 modifier = Modifier
-                    .padding(start = 194.dp, top = portY.dp)
+                    .padding(start = (nodeWidth - 6f).dp, top = portY.dp)
                     .size(12.dp)
                     .clip(RoundedCornerShape(6.dp))
                     .background(
