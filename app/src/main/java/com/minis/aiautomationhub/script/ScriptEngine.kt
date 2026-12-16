@@ -82,9 +82,9 @@ internal fun workflowFingerprint(script: ScriptDefinition): String {
  * and could cause resume to skip multiple side effects, so reject such workflows.
  */
 /**
- * A repeated container has no iteration cursor in the legacy checkpoint schema.
- * If any body step completed while the container itself did not, resuming by stable
- * step ID would silently skip that step on every remaining iteration. Fail closed.
+ * The legacy checkpoint schema has no exact cursor for a partially executed nested
+ * branch/container. Resuming by stable IDs can skip or repeat external side effects,
+ * so reject checkpoints where child work completed but its enclosing branch did not.
  */
 internal fun hasPartialNestedContainer(steps: List<ScriptStep>, completedStepIds: Set<String>): Boolean {
     fun allIds(items: List<ScriptStep>): Set<String> {
