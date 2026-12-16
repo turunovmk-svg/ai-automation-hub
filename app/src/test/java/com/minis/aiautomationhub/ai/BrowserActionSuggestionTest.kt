@@ -29,4 +29,14 @@ class BrowserActionSuggestionTest {
             assertTrue(runCatching { parseBrowserActionSuggestion(input) }.isFailure)
         }
     }
+
+    @Test
+    fun acceptsDoneAsExplicitTaskCompletion() {
+        val suggestion = parseBrowserActionSuggestion(
+            """{"operation":"done","selector":"","value":"","explanation":"The requested result is visible"}"""
+        )
+        assertEquals("done", suggestion.operation)
+        assertEquals("", suggestion.selector)
+    }
+
 }
