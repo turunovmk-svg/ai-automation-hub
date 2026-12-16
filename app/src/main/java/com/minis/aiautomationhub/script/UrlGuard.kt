@@ -150,8 +150,10 @@ object UrlGuard {
             "access_token", "refresh_token", "api_key", "apikey", "client_secret",
             "secret", "password", "session", "sessionid", "sid", "access_key",
             "x_api_key", "x_auth_token", "id_token", "jwt", "bearer", "signature",
-            "sig", "credential", "private_key", "oauth_token", "oauth_verifier",
-            "x_amz_credential", "x_amz_signature", "code"
+            "sig", "credential", "private_key", "privatekey", "secret_key", "secretkey",
+            "client_key", "clientkey", "consumer_key", "consumerkey", "signing_key", "signingkey",
+            "auth_token", "security_token", "oauth_token", "oauth_verifier", "oauth_signature",
+            "code_verifier", "x_amz_credential", "x_amz_signature", "x_amz_security_token", "code"
         )
         fun normalizeCredentialName(raw: String): String =
             raw.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
@@ -159,7 +161,10 @@ object UrlGuard {
             val name = normalizeCredentialName(raw)
             return name in sensitiveNames || listOf(
                 "authorization", "token", "secret", "password", "credential",
-                "signature", "session", "bearer", "jwt", "oauth", "api_key"
+                "signature", "session", "bearer", "jwt", "oauth", "api_key",
+                "client_key", "clientkey", "consumer_key", "consumerkey", "secret_key",
+                "secretkey", "private_key", "privatekey", "signing_key", "signingkey",
+                "auth_token", "security_token", "code_verifier"
             ).any { name.contains(it) }
         }
         // OAuth implicit-flow and SPA tokens commonly live in the fragment
