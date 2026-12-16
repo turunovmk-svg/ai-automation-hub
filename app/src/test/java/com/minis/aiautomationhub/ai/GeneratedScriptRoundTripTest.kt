@@ -44,8 +44,8 @@ class GeneratedScriptRoundTripTest {
               "left": {"type": "str", "value": "ok {{token}}"},
               "operator": "==",
               "right": {"type": "str", "value": "ok abc"},
-              "onTrue": [],
-              "onFalse": []
+              "onTrue": [{"type":"log","id":"s3-true","message":"condition true"}],
+              "onFalse": [{"type":"log","id":"s3-false","message":"condition false"}]
             }
           ]
         }
@@ -76,8 +76,10 @@ class GeneratedScriptRoundTripTest {
         assertEquals(ScriptValue.Str("ok {{token}}"), condition.left)
         assertEquals("==", condition.operator)
         assertEquals(ScriptValue.Str("ok abc"), condition.right)
-        assertTrue(condition.onTrue.isEmpty())
-        assertTrue(condition.onFalse.isEmpty())
+        assertEquals(1, condition.onTrue.size)
+        assertEquals("s3-true", condition.onTrue.single().id)
+        assertEquals(1, condition.onFalse.size)
+        assertEquals("s3-false", condition.onFalse.single().id)
     }
 
     @Test
