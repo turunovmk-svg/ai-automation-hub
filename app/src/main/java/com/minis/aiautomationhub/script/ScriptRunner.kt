@@ -149,11 +149,13 @@ class ScriptRunner(private val context: Context) {
                 )
             }
         }
+        persistedResult = persistedResult.copy(log = ExecutionLogPolicy.boundLines(persistedResult.log))
         repository.saveExecutionRecord(
             ExecutionRecord(
                 id = UUID.randomUUID().toString(),
                 scriptId = script.id,
-                scriptName = script.name,
+                scriptName = ExecutionLogPolicy.redactSensitiveText(script.name)
+                    .take(ExecutionLogPolicy.MAX_SCRIPT_NAME_CHARS),
                 status = persistedResult.status,
                 startedAt = formatTimestamp(now - persistedResult.durationMs),
                 finishedAt = formatTimestamp(now),
