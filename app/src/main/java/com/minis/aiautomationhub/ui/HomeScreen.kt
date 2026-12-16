@@ -23,6 +23,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.onDispose
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
@@ -63,9 +65,20 @@ fun HomeScreen(
     val colors = hubColors()
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
-    val experienceMode = remember {
+    val settingsPrefs = remember {
         context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
-            .getString("experience_mode", "simple") ?: "simple"
+    }
+    var experienceMode by remember {
+        mutableStateOf(settingsPrefs.getString("experience_mode", "simple") ?: "simple")
+    }
+    DisposableEffect(settingsPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == "experience_mode") {
+                experienceMode = prefs.getString(key, "simple") ?: "simple"
+            }
+        }
+        settingsPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { settingsPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
     var scripts by remember { mutableStateOf(repository.getScripts()) }
