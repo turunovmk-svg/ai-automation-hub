@@ -689,6 +689,8 @@ fun BrowserScreen() {
                                             aiSuggestionMessage = "AI-агент остановлен: невозможно подтвердить HTTPS-источник."
                                             break
                                         }
+                                        val pageUrlAtConfirmation = browser.url.orEmpty()
+                                        val pageGenerationAtConfirmation = pageGeneration
                                         val deferred = CompletableDeferred<Boolean>()
                                         withContext(Dispatchers.Main.immediate) {
                                             if (confirmationDecision != null) deferred.complete(false)
@@ -711,8 +713,11 @@ fun BrowserScreen() {
                                             aiSuggestionMessage = "AI-агент остановлен: действие отклонено пользователем."
                                             break
                                         }
-                                        if (secureOrigin(browser.url.orEmpty()) != origin) {
-                                            aiSuggestionMessage = "AI-агент остановлен: сайт изменился после подтверждения."
+                                        if (secureOrigin(browser.url.orEmpty()) != origin ||
+                                            browser.url.orEmpty() != pageUrlAtConfirmation ||
+                                            pageGeneration != pageGenerationAtConfirmation
+                                        ) {
+                                            aiSuggestionMessage = "AI-агент остановлен: страница изменилась после подтверждения."
                                             break
                                         }
                                         result = executeBrowserRequestWithNavigationWait(
@@ -781,6 +786,7 @@ fun BrowserScreen() {
                             aiSuggestionMessage = "AI не смог предложить действие. Проверьте endpoint, модель, ключ и содержимое страницы."
                         } finally {
                             aiSuggestionBusy = false
+                            browserAiAgentMode = false
                         }
                     }
                 }) { Text("Передать текст и предложить действие") }
