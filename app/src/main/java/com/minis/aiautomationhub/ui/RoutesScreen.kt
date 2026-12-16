@@ -525,12 +525,16 @@ fun RoutesScreen(
                             if (scripts.isEmpty()) {
                                 validationMessage = "Ошибка: нет сценариев для экспорта"
                             } else {
-                                val json = ScriptTransfer.export(scripts)
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                clipboard.setPrimaryClip(
-                                    android.content.ClipData.newPlainText("AI Automation Hub сценарии", json)
-                                )
-                                validationMessage = "Экспортировано сценариев: ${scripts.size}"
+                                try {
+                                    val json = ScriptTransfer.export(scripts)
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    clipboard.setPrimaryClip(
+                                        android.content.ClipData.newPlainText("AI Automation Hub сценарии", json)
+                                    )
+                                    validationMessage = "Экспортировано сценариев: ${scripts.size}"
+                                } catch (_: Exception) {
+                                    validationMessage = "Экспорт остановлен: сценарии содержат критические ошибки или пакет превышает безопасный размер"
+                                }
                             }
                         },
                         modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
