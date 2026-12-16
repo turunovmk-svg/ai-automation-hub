@@ -3,6 +3,8 @@ package com.minis.aiautomationhub.script
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.yield
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 
 /** Защита от бесконечных/ресурсоёмких циклов (паспорт §4.1). */
 const val MAX_LOOP_ITERATIONS = 1000
@@ -51,8 +53,18 @@ data class ExecutionCheckpoint(
     val stepIndex: Int = 0,
     val variables: Map<String, ScriptValue> = emptyMap(),
     val completedStepIds: Set<String> = emptySet(),
-    val secretDerivedVariables: Set<String> = emptySet()
+    val secretDerivedVariables: Set<String> = emptySet(),
+    /** Hash of executable workflow content; legacy checkpoints without it fail closed. */
+    val workflowFingerprint: String = ""
 )
+
+/** Stable fingerprint of executable workflow content (excluding mutable UI/status metadata). */
+internal fun workflowFingerprint(script: ScriptDefinition): String {
+    val executableShape = ModelGson.gson.toJson(script.steps)
+    val digest = MessageDigest.getInstance("SHA-256")
+        .digest(executableShape.toByteArray(StandardCharsets.UTF_8))
+    return digest.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+}
 
 /** Результат исполнения сценария. */
 data class ExecutionResult(
@@ -137,6 +149,7 @@ class ScriptEngine(
         // position as a valid resume; doing so can skip or repeat external side effects.
         if (resumeFrom != null && (
                 resumeFrom.scriptId != script.id ||
+                resumeFrom.workflowFingerprint != workflowFingerprint(script) ||
                 resumeFrom.stepIndex !in script.steps.indices ||
                 resumeFrom.variables.keys.any { it.isBlank() } ||
                 !resumeFrom.variables.keys.containsAll(resumeFrom.secretDerivedVariables) ||
