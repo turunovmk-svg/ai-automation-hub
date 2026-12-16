@@ -25,6 +25,25 @@ class ScriptRepository private constructor(context: Context) {
         const val MAX_EXECUTION_HISTORY = 1000
         private val STORAGE_ID_PATTERN = Regex("^[A-Za-z0-9_.:-]{1,128}$")
 
+        /**
+         * A tombstone is trusted only when its payload matches the storage key and
+         * its version is a positive integer. Malformed data must not act as version 1.
+         */
+        internal fun parseDeletionTombstoneVersion(raw: String?, expectedId: String): Int? {
+            if (raw == null || !STORAGE_ID_PATTERN.matches(expectedId)) return null
+            return try {
+                val item = ModelGson.gson.fromJson(raw, Map::class.java) ?: return null
+                if (item["id"] != expectedId) return null
+                val number = item["version"] as? Number ?: return null
+                val value = number.toDouble()
+                if (!value.isFinite() || value < 1.0 || value > Int.MAX_VALUE.toDouble() ||
+                    value % 1.0 != 0.0) return null
+                value.toInt()
+            } catch (_: Exception) {
+                null
+            }
+        }
+
         @Volatile private var instance: ScriptRepository? = null
 
         fun getInstance(context: Context): ScriptRepository {
@@ -67,17 +86,15 @@ class ScriptRepository private constructor(context: Context) {
         // A restored workflow and its tombstone are one logical state transition.
         // Commit both changes together: separate commits could leave a newer live
         // script beside an obsolete tombstone if the second write failed.
-        val tombstoneJson = prefs.getString("deleted_script_${script.id}", null)
-        val tombstoneVersion = tombstoneJson?.let { raw ->
-            try {
-                val data = gson.fromJson(raw, Map::class.java)
-                (data?.get("version") as? Number)?.toInt()
-            } catch (_: Exception) { null }
-        }
+        val tombstoneKey = "deleted_script_${script.id}"
+        val tombstoneJson = prefs.getString(tombstoneKey, null)
+        val tombstoneVersion = if (tombstoneJson == null) null else
+            parseDeletionTombstoneVersion(tombstoneJson, script.id) ?: return false
+        // Do not create a live script at or below its deletion version. That split
+        // state can resurrect stale data on the next cross-device sync.
+        if (tombstoneVersion != null && script.version <= tombstoneVersion) return false
         val editor = prefs.edit().putString("script_${script.id}", json)
-        if (tombstoneVersion != null && script.version > tombstoneVersion) {
-            editor.remove("deleted_script_${script.id}")
-        }
+        if (tombstoneVersion != null) editor.remove(tombstoneKey)
         // commit() is synchronous, so callers know whether the whole state change
         // was persisted before returning. Network writes remain explicit/offline-first.
         return editor.commit()
@@ -111,11 +128,9 @@ class ScriptRepository private constructor(context: Context) {
         if (!isValidStorageId(id) || version < 1) return false
         val local = getScriptById(id)
         if (local != null && local.version > version) return false
-        val localTombstoneVersion = prefs.getString("deleted_script_$id", null)?.let { raw ->
-            try {
-                (gson.fromJson(raw, Map::class.java)?.get("version") as? Number)?.toInt()
-            } catch (_: Exception) { null }
-        }
+        val localTombstoneRaw = prefs.getString("deleted_script_$id", null)
+        val localTombstoneVersion = if (localTombstoneRaw == null) null else
+            parseDeletionTombstoneVersion(localTombstoneRaw, id) ?: return false
         // A stale server tombstone must not erase a newer local delete intent.
         if (localTombstoneVersion != null && localTombstoneVersion > version) return false
         return prefs.edit().remove("script_$id").remove("deleted_script_$id").commit()
@@ -159,7 +174,8 @@ class ScriptRepository private constructor(context: Context) {
         val current = try {
             gson.fromJson(raw, Map::class.java)
         } catch (_: Exception) { null } ?: return false
-        val currentVersion = (current["version"] as? Number)?.toInt() ?: 1
+        if (current["id"] != id) return false
+        val currentVersion = parseDeletionTombstoneVersion(raw, id) ?: return false
         if (currentVersion >= minimumVersion) return true
         return prefs.edit().putString(
             "deleted_script_$id",
@@ -180,7 +196,9 @@ class ScriptRepository private constructor(context: Context) {
                     val item = gson.fromJson(raw, Map::class.java) as? Map<String, Any>
                         ?: return@mapNotNull null
                     val id = item["id"] as? String ?: return@mapNotNull null
-                    if (id == key.removePrefix("deleted_script_") && isValidStorageId(id)) item else null
+                    val expectedId = key.removePrefix("deleted_script_")
+                    if (id == expectedId && isValidStorageId(id) &&
+                        parseDeletionTombstoneVersion(raw, expectedId) != null) item else null
                 } catch (_: Exception) { null }
             }
         }
