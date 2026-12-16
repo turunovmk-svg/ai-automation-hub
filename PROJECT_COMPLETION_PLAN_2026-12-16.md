@@ -228,3 +228,7 @@
 - Каждое изменение поля, нажатие и отправка формы требуют отдельного подтверждения; перед выполнением агент повторно сверяет origin, полный URL и поколение документа с состоянием на момент подтверждения. После действия ждёт подтверждённую защищённую навигацию и повторно читает страницу.
 - AI получает URL с маскированными query-параметрами; видимый текст страницы отправляется только после явного согласия. Добавлен парсерный тест на `done`.
 - Интеграция добавлена в BrowserScreen, но не собрана и не проверена на устройстве; до успешного Gradle-прогона нельзя считать её подтверждённо работающей.
+
+### CI quota protection
+
+- CircleCI workflow now defaults to disabled and only runs when the pipeline parameter `run_verification=true` is explicitly supplied. This closes the previously ungated CircleCI path that could start Android/backend jobs on a regular push. GitHub Actions remains pull-request/manual only; GitLab CI remains explicitly gated.
