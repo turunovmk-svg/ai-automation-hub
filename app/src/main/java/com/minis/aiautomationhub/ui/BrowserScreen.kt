@@ -79,6 +79,7 @@ fun BrowserScreen() {
     var browserAiAgentMode by remember { mutableStateOf(false) }
     var showAiPageConsent by remember { mutableStateOf(false) }
     var aiSuggestionBusy by remember { mutableStateOf(false) }
+    var browserAiAgentJob by remember { mutableStateOf<Job?>(null) }
     var aiSuggestionMessage by remember { mutableStateOf<String?>(null) }
     var availableScripts by remember { mutableStateOf(repository.getScripts()) }
     var showScripts by remember { mutableStateOf(false) }
@@ -557,6 +558,15 @@ fun BrowserScreen() {
                 Text(it, style = typography.bodySmall, color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp))
             }
+            if (aiSuggestionBusy) {
+                TextButton(
+                    onClick = {
+                        browserAiAgentJob?.cancel()
+                        confirmationDecision?.complete(false)
+                    },
+                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding)
+                ) { Text("ОСТАНОВИТЬ AI-ЗАПРОС") }
+            }
             Text("ДЕЙСТВИЯ ПО CSS-СЕЛЕКТОРУ", style = typography.monoMedium, color = colors.plot,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 10.dp))
             TextField(
@@ -628,7 +638,7 @@ fun BrowserScreen() {
                     val urlSnapshot = maskUrlForLog(currentUrlSnapshot)
                     val pageTextSnapshot = pageText.take(12_000)
                     val pageGenerationSnapshot = pageGeneration
-                    scope.launch {
+                    browserAiAgentJob = scope.launch {
                         val requestJob = currentCoroutineContext()[Job]
                         try {
                             val provider = withContext(Dispatchers.IO) {
@@ -788,6 +798,7 @@ fun BrowserScreen() {
                         } finally {
                             aiSuggestionBusy = false
                             browserAiAgentMode = false
+                            browserAiAgentJob = null
                         }
                     }
                 }) { Text(if (browserAiAgentMode) "Разрешить и запустить AI-агента" else "Передать текст и предложить действие") }
