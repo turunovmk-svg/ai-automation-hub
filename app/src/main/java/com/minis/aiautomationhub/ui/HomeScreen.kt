@@ -129,7 +129,7 @@ fun HomeScreen(
 
             if (experienceMode == "simple") {
                 Text(
-                    text = "Не нужно знать API или программирование. Опишите результат, выберите шаблон или изучите демо — технические детали можно открыть позже.",
+                    text = "Не нужно знать API или программирование. Опишите результат своими словами — например, открыть страницу и показать уведомление. Технические детали можно открыть позже.",
                     style = typography.bodyMedium,
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(
@@ -143,7 +143,7 @@ fun HomeScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
                     shape = HubShape.none
                 ) {
-                    Text("ОПИСАТЬ ЗАДАЧУ ИИ →", style = typography.monoMedium, color = colors.plotInverse)
+                    Text("Описать задачу ИИ →", style = typography.monoMedium, color = colors.plotInverse)
                 }
                 Button(
                     onClick = onTemplateClick,
@@ -151,7 +151,7 @@ fun HomeScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color.Transparent, contentColor = colors.onSurface),
                     shape = HubShape.none
                 ) {
-                    Text("ВЫБРАТЬ ГОТОВЫЙ ШАБЛОН", style = typography.monoMedium, color = colors.onSurface)
+                    Text("Выбрать готовый шаблон", style = typography.monoMedium, color = colors.onSurface)
                 }
             }
 
