@@ -89,4 +89,14 @@ class GeneratedScriptRoundTripTest {
         val restored = ScriptDefinition.fromJsonSafe(ModelGson.gson, ModelGson.gson.toJson(parsed))
         assertEquals(parsed.steps.size, restored?.steps?.size)
     }
+
+    @Test
+    fun `JSON extraction ignores braces inside quoted template strings`() {
+        val json = """{"id":"brace-string","name":"Template braces","version":1,"steps":[{"type":"log","id":"log-1","message":"Keep {{token}} and } as text"}]}"""
+        val wrapped = "model response before $json after"
+        assertEquals(json, WorkflowValidator.extractJsonObject(wrapped))
+        val parsed = WorkflowValidator.validate(WorkflowValidator.extractJsonObject(wrapped), emptySet())
+        assertEquals(1, parsed.steps.size)
+    }
+
 }
