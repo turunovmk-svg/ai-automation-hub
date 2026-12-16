@@ -560,6 +560,24 @@ class ScriptResumeRegressionTest {
         assertFalse(result.log.contains("must not execute"))
     }
 
+    @Test
+    fun `pending approval restores for failed preflight before any step starts`() {
+        assertTrue(shouldRestorePendingConfirmation(false, ScriptStatus.FAILED))
+        assertTrue(shouldRestorePendingConfirmation(false, ScriptStatus.CANCELLED))
+    }
+
+    @Test
+    fun `pending approval is not restored after execution has started`() {
+        assertFalse(shouldRestorePendingConfirmation(true, ScriptStatus.FAILED))
+        assertFalse(shouldRestorePendingConfirmation(true, ScriptStatus.CANCELLED))
+    }
+
+    @Test
+    fun `pending approval is not restored for nonterminal results`() {
+        assertFalse(shouldRestorePendingConfirmation(false, ScriptStatus.WAITING_CONFIRMATION))
+        assertFalse(shouldRestorePendingConfirmation(false, ScriptStatus.COMPLETED))
+    }
+
     private fun <T> checkNotNull(v: T?): T {
         assertTrue("Значение не должно быть null", v != null)
         return v!!
