@@ -82,6 +82,7 @@ class ScriptEngine(
     private var stepCount = 0
     private var currentTopIndex = 0
     private var totalTopLevelSteps = 0
+    private var topLevelStepIds: Set<String> = emptySet()
     private val completedStepIds = mutableSetOf<String>()
     /** Переменные, значение которых получено из секрета — маскируются в логах/выводе. */
     private val secretDerivedVars = mutableSetOf<String>()
@@ -126,6 +127,7 @@ class ScriptEngine(
         toolResults.clear()
         stepCount = 0
         totalTopLevelSteps = script.steps.size
+        topLevelStepIds = script.steps.map { it.id }.toSet()
         completedStepIds.clear()
         progressListener?.invoke(
             ScriptExecutionProgress(completedStepIds = emptySet(), totalSteps = totalTopLevelSteps)
@@ -273,7 +275,7 @@ class ScriptEngine(
                 ScriptExecutionProgress(
                     currentStepId = step.id,
                     currentStepType = step::class.simpleName,
-                    completedStepIds = completedStepIds.toSet(),
+                    completedStepIds = completedStepIds.filterTo(mutableSetOf()) { it in topLevelStepIds },
                     totalSteps = totalTopLevelSteps
                 )
             )
