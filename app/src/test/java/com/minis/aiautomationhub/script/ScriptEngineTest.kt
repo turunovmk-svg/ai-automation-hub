@@ -3,6 +3,7 @@ package com.minis.aiautomationhub.script
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -711,5 +712,92 @@ class ScriptEngineTest {
         // GET is idempotent, 503 is transient, maxRetries=3 => 4 total attempts
         assertEquals(ScriptStatus.FAILED, result.status)
         assertEquals(4, host.httpCalls.size)
+    }
+
+    @Test
+    fun endToEndWorkflowMultiStepExecutesAndRecordsEveryStepResult() = runTest {
+        val host = FakeScriptHost()
+        host.nextHttpResult = HttpResult(true, 200, "{\"status\":\"ok\"}")
+        val script = ScriptDefinition(
+            id = "wf-1",
+            name = "Сквозной workflow",
+            version = 1,
+            steps = listOf(
+                ScriptStep.SetVariable("code", ScriptValue.Num(200.0), id = "v-code"),
+                ScriptStep.Notification("Статус", "код = {{code}}", id = "n-status"),
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://api.example.com/status",
+                    id = "h-status",
+                    storeResponseAs = "body",
+                    storeStatusAs = "httpStatus"
+                ),
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("{{httpStatus}}"),
+                    operator = "==",
+                    right = ScriptValue.Num(200.0),
+                    onTrue = listOf(ScriptStep.Log("статус верный", id = "l-ok")),
+                    onFalse = listOf(ScriptStep.Log("статус неверный", id = "l-bad")),
+                    id = "c-status"
+                )
+            )
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertNotNull(result.toolResults)
+
+        assertTrue("ожидалось логирование шагов, лог: ${result.log.joinToString("\n")}",
+            result.log.any { it.contains("▶ v-code SetVariable") })
+        assertTrue(result.log.any { it.contains("▶ n-status Notification") })
+        assertTrue(result.log.any { it.contains("▶ h-status HttpRequest") })
+        assertTrue(result.log.any { it.contains("▶ c-status Condition") })
+        assertTrue(result.log.any { it.contains("▶ l-ok Log") })
+
+        assertTrue(result.log.any { it.contains("код = 200.0") })
+        assertTrue(result.log.any { it.contains("статус верный") })
+
+        val httpResult = result.toolResults.find { it.metadata.containsKey("storedResponseAs") }
+        assertNotNull("ожидался toolResult с storedResponseAs, были: " +
+            result.toolResults.map { it.metadata.keys.joinToString(",") }, httpResult)
+        val httpResultNotNull = httpResult ?: error("httpResult is null")
+        val storedResponseAsValue = httpResultNotNull.metadata["storedResponseAs"]?.toString()
+        val storedStatusAsValue = httpResultNotNull.metadata["storedStatusAs"]?.toString()
+        assertNotNull(storedResponseAsValue)
+        assertNotNull(storedStatusAsValue)
+        assertTrue("storedResponseAs should be body, was $storedResponseAsValue", storedResponseAsValue == "body")
+        assertTrue("storedStatusAs should be httpStatus, was $storedStatusAsValue", storedStatusAsValue == "httpStatus")
+
+        assertEquals(1, host.httpCalls.size)
+        assertEquals("GET", host.httpCalls.first().method)
+        assertEquals("https://api.example.com/status", host.httpCalls.first().url)
+    }
+
+    @Test
+    fun failedStepStopsExecutionAndRecordsFailureWithoutRunningLaterSteps() = runTest {
+        host.nextHttpResult = HttpResult(false, 503, "", "unavailable")
+        val script = ScriptDefinition(
+            id = "wf-fail",
+            name = "Падающий workflow",
+            steps = listOf(
+                ScriptStep.Log("start", id = "s1"),
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://api.example.com/flaky",
+                    id = "h-flaky",
+                    maxRetries = 0
+                ),
+                ScriptStep.Log("after-http", id = "s3")
+            )
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertNotNull(result.error)
+        assertTrue(result.error?.contains("HTTP") == true)
+        assertFalse(result.log.any { it.contains("after-http") })
+        assertEquals(1, host.httpCalls.size)
     }
 }
