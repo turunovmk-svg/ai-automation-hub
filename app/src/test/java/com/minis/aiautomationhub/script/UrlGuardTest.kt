@@ -39,6 +39,7 @@ class UrlGuardTest {
     @Test fun blocksPrivateIpv4LiteralsAtSyntaxStageButAllowsPublicIpv4() {
         listOf(
             "http://127.0.0.1/",
+            "http://127.0.0.1./",
             "http://10.0.0.1/",
             "http://172.16.0.1/",
             "http://192.168.1.1/",
@@ -53,6 +54,70 @@ class UrlGuardTest {
         assertTrue(UrlGuard.checkSyntax("https://8.8.8.8/").valid)
     }
 
+    @Test fun blocksPrivateAndReservedIpv6LiteralsAtSyntaxStageButAllowsPublicIpv6() {
+        listOf(
+            "https://[fc00::1]/",
+            "https://[fe80::1]/",
+            "https://[2606:4700:4700::1111%25eth0]/",
+            "https://[2001:db8::1]/",
+            "https://[::ffff:192.168.1.2]/",
+            "https://[2002:7f00:1::]/"
+        ).forEach { url ->
+            assertFalse("Should block $url", UrlGuard.checkSyntax(url).valid)
+        }
+        val publicIpv6 = UrlGuard.checkSyntax("https://[2606:4700:4700::1111]/")
+        assertTrue(publicIpv6.valid)
+        assertEquals("2606:4700:4700::1111", publicIpv6.host)
+    }
+
+    @Test fun rejectsCredentialsAndSecretPlaceholdersForExternalOpenUrl() {
+        listOf(
+            "https://example.com/?access_token=abc123",
+            "https://example.com/?api%5Fkey=abc123",
+            "https://example.com/?X_API_KEY=abc123",
+            "https://example.com/?id-token=abc123",
+            "https://example.com/api_key/abc123",
+            "https://example.com/access-token/abc123",
+            "https://api.telegram.org/bot123456:abcdefghijklmnopqrstuvwxyz1234567890/sendMessage",
+            "https://example.com/?key={{secret:API_KEY}}",
+            "https://example.com/download?X-Amz-Signature=deadbeef",
+            "https://example.com/callback?oauth_verifier=private-value",
+            "https://example.com/callback?clientKey=private-value",
+            "https://example.com/callback?X-Amz-Security-Token=private-value",
+            "https://example.com/callback?code_verifier=private-value",
+            "https://example.com/callback?signature=private-value",
+            "https://example.com/callback#access_token=private-value",
+            "https://example.com/callback#id_token=private-value",
+            "https://example.com/callback#state=ok&refresh_token=private-value",
+            "https://example.com/path/private-key/secret-value",
+            "https://example.com/path/{{ secret:API_KEY }}"
+        ).forEach { url ->
+            assertNotNull("Should reject credential-bearing open-url: $url", UrlGuard.checkOpenUrlCredentialSafety(url))
+        }
+        assertNull(UrlGuard.checkOpenUrlCredentialSafety("https://example.com/path?lang=en"))
+    }
+
+    @Test fun sanitizesPageUrlsBeforeSendingContextToRemoteAi() {
+        assertEquals(
+            "https://example.com/account",
+            UrlGuard.sanitizePageUrlForAi("https://example.com/account?search=private#section")
+        )
+        listOf(
+            "http://example.com/",
+            "https://user:pass@example.com/",
+            "https://127.0.0.1/",
+            "https://example.com/?access_token=secret",
+            "https://example.com/path/{{secret:API_KEY}}"
+        ).forEach { url ->
+            try {
+                UrlGuard.sanitizePageUrlForAi(url)
+                throw AssertionError("Should reject unsafe AI page URL: $url")
+            } catch (_: IllegalArgumentException) {
+                // Expected: sensitive or non-public URLs must never be sent to remote AI.
+            }
+        }
+    }
+
     @Test fun rejectsInvalidPorts() {
         assertFalse(UrlGuard.checkSyntax("https://example.com:0/").valid)
         assertFalse(UrlGuard.checkSyntax("https://example.com:65536/").valid)
@@ -62,9 +127,12 @@ class UrlGuardTest {
     @Test fun blocksLocalAndInternalHostnames() {
         listOf(
             "http://localhost/",
+            "http://localhost./",
             "http://localhost.localdomain/",
             "http://router.local/",
+            "http://router.local./",
             "http://service.internal/",
+            "http://metadata.google.internal./",
             "http://host.home.arpa/"
         ).forEach { assertFalse("Should block $it", UrlGuard.checkSyntax(it).valid) }
     }
@@ -105,6 +173,7 @@ class UrlGuardTest {
             "fc00::1",
             "::ffff:192.168.1.2",
             "2001:db8::1",
+            "2001:1::1",
             "2001:2::1",
             "2001:0::1",
             "2002:7f00:1::",
@@ -115,4 +184,11 @@ class UrlGuardTest {
             assertTrue("Should block $ip", UrlGuard.isBlockedAddress(InetAddress.getByName(ip)))
         }
     }
+    @Test
+    fun `URL log masking strips fragments and query values`() {
+        assertEquals("https://example.com/path", maskUrlForLog("https://example.com/path#access_token=private"))
+        assertEquals("https://example.com/path?***", maskUrlForLog("https://example.com/path?token=private#id_token=also-private"))
+        assertEquals("https://example.com/path", maskUrlForLog("https://example.com/path"))
+    }
+
 }

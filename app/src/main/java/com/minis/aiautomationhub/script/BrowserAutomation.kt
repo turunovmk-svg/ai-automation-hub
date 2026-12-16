@@ -4,9 +4,54 @@ import java.net.URI
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 
-/** Browser sessions may carry credentials; reject cleartext and non-web schemes. */
+/**
+ * Browser sessions may carry credentials; accept only absolute HTTPS URLs with a real
+ * host and no embedded user-info. Scheme-only checks would accept values such as
+ * https:///path or https://user:password@example.com.
+ */
 internal fun isSecureBrowserUrl(url: String): Boolean =
-    runCatching { URI(url).scheme.equals("https", ignoreCase = true) }.getOrDefault(false)
+    runCatching {
+        val uri = URI(url)
+        uri.isAbsolute &&
+            uri.scheme.equals("https", ignoreCase = true) &&
+            !uri.host.isNullOrBlank() &&
+            uri.userInfo == null &&
+            uri.rawAuthority?.isNotBlank() == true
+    }.getOrDefault(false)
+
+/**
+ * A manual write confirmation is valid only for the same HTTPS origin and a currently
+ * verified pinned-proxy connection. Callers must capture the origin when showing consent.
+ */
+internal fun isBrowserConfirmationStillValid(
+    confirmedOrigin: String?,
+    currentOrigin: String?,
+    confirmedPageGeneration: Int,
+    currentPageGeneration: Int,
+    proxyReady: Boolean,
+    proxyVerified: Boolean
+): Boolean =
+    proxyReady &&
+        proxyVerified &&
+        !confirmedOrigin.isNullOrBlank() &&
+        confirmedOrigin.equals(currentOrigin, ignoreCase = true) &&
+        confirmedPageGeneration == currentPageGeneration
+
+/**
+ * Remote AI consent is bound to the exact page snapshot shown to the user.
+ * Any navigation or loss of proxy proof invalidates consent before sending page data.
+ */
+internal fun isBrowserPageConsentStillValid(
+    consentedUrl: String?,
+    currentUrl: String?,
+    consentedPageGeneration: Int,
+    currentPageGeneration: Int,
+    proxyVerified: Boolean
+): Boolean =
+    proxyVerified &&
+        !consentedUrl.isNullOrBlank() &&
+        consentedUrl == currentUrl &&
+        consentedPageGeneration == currentPageGeneration
 
 enum class BrowserOperation(val wireName: String) {
     READ_TEXT("read-text"),
@@ -32,7 +77,7 @@ fun BrowserOperation.confirmationPrompt(origin: String, selector: String): Strin
         BrowserOperation.CLICK -> "нажать элемент страницы"
         BrowserOperation.SUBMIT -> "отправить форму"
     }
-    return "Сценарий запрашивает действие: $action.\nСайт: ${origin.take(200)}\nСелектор: ${selector.take(300)}\n\nСодержимое страницы считается недоверенным. Продолжай только если ожидаешь это действие.\nОграничение безопасности: WebView проверяет DNS, но не закрепляет IP фактического соединения; не используй для внутренних сетей или критичных операций."
+    return "Сценарий запрашивает действие: $action.\nСайт: ${origin.take(200)}\nСелектор: ${selector.take(300)}\n\nСодержимое страницы считается недоверенным. Продолжай только если ожидаешь это действие.\nЗащита сети: HTTPS-туннель проходит через локальный прокси, который проверяет DNS-ответ и подключается к уже проверенному IP; при отсутствии подтверждения туннеля действие блокируется."
 }
 
 data class BrowserActionRequest(

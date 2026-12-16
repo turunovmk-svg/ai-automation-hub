@@ -74,12 +74,27 @@ object UrlGuard {
         if (host.isNullOrBlank()) {
             return UrlCheck(false, "URL must contain a host")
         }
-        val lowerHost = host.lowercase()
+        // DNS root dots must not bypass local-host or numeric-IP checks.
+        val lowerHost = host.lowercase().trimEnd('.')
+        if (lowerHost.isBlank()) return UrlCheck(false, "URL must contain a host")
         val unbracketedHost = lowerHost.removePrefix("[").removeSuffix("]")
         // IPv6 literals beginning with :: are unspecified, loopback, mapped, or
         // deprecated IPv4-compatible forms; do not accept them as network targets.
         if (unbracketedHost.startsWith("::")) {
             return UrlCheck(false, "IPv4-compatible or mapped IPv6 destinations are blocked")
+        }
+        // ACTION_VIEW callers do not necessarily pass through HttpEngine's DNS guard.
+        // Validate literal IPv6 addresses here so ULA, link-local, documentation,
+        // mapped, and transition addresses cannot reach the system browser unchecked.
+        if (unbracketedHost.contains(':')) {
+            // Scoped IPv6 literals depend on local interface names and are not
+            // portable/public automation destinations; reject them before resolution.
+            if ('%' in unbracketedHost) return UrlCheck(false, "Scoped IPv6 addresses are blocked")
+            val literalAddress = runCatching { InetAddress.getByName(unbracketedHost) }.getOrNull()
+                ?: return UrlCheck(false, "Invalid IPv6 address")
+            if (literalAddress !is Inet6Address || isBlockedAddress(literalAddress)) {
+                return UrlCheck(false, "Access to private or reserved IP address is blocked")
+            }
         }
         // Apply the reserved/private-address policy to IPv4 literals at the
         // syntax stage too. Callers such as ACTION_VIEW cannot rely on HttpEngine's
@@ -113,7 +128,96 @@ object UrlGuard {
             }
         }
         val port = if (uri.port > 0) uri.port else if (scheme == "https") 443 else 80
-        return UrlCheck(true, null, scheme, lowerHost, port)
+        // InetAddress expects an unbracketed IPv6 literal; URI may preserve brackets
+        // in getHost(). Return a canonical host for the DNS/resolved-address guard.
+        val normalizedHost = if (unbracketedHost.contains(':')) unbracketedHost else lowerHost
+        return UrlCheck(true, null, scheme, normalizedHost, port)
+    }
+
+    /**
+     * open-url launches an external browser and cannot safely substitute or conceal
+     * credentials. Reject secret placeholders and recognizable literal credentials
+     * in query/path before handing the URL to ACTION_VIEW.
+     */
+    fun checkOpenUrlCredentialSafety(url: String): String? {
+        if (Regex("""\{\{\s*secret:[A-Za-z0-9_.-]+\s*}}""", RegexOption.IGNORE_CASE).containsMatchIn(url)) {
+            return "open-url cannot contain secret placeholders"
+        }
+        val uri = runCatching { URI(url) }.getOrNull()
+            ?: return "Invalid URL syntax"
+        val sensitiveNames = setOf(
+            "authorization", "proxy_authorization", "cookie", "set_cookie", "token",
+            "access_token", "refresh_token", "api_key", "apikey", "client_secret",
+            "secret", "password", "session", "sessionid", "sid", "access_key",
+            "x_api_key", "x_auth_token", "id_token", "jwt", "bearer", "signature",
+            "sig", "credential", "private_key", "privatekey", "secret_key", "secretkey",
+            "client_key", "clientkey", "consumer_key", "consumerkey", "signing_key", "signingkey",
+            "auth_token", "security_token", "oauth_token", "oauth_verifier", "oauth_signature",
+            "code_verifier", "x_amz_credential", "x_amz_signature", "x_amz_security_token", "code"
+        )
+        fun normalizeCredentialName(raw: String): String =
+            raw.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+        fun isCredentialName(raw: String): Boolean {
+            val name = normalizeCredentialName(raw)
+            return name in sensitiveNames || listOf(
+                "authorization", "token", "secret", "password", "credential",
+                "signature", "session", "bearer", "jwt", "oauth", "api_key",
+                "client_key", "clientkey", "consumer_key", "consumerkey", "secret_key",
+                "secretkey", "private_key", "privatekey", "signing_key", "signingkey",
+                "auth_token", "security_token", "code_verifier"
+            ).any { name.contains(it) }
+        }
+        // OAuth implicit-flow and SPA tokens commonly live in the fragment
+        // (e.g. #access_token=...). Browsers keep fragments in history and page
+        // scripts can read them, so treat them as credentials just like query data.
+        for ((rawParams, location) in listOf(
+            uri.rawQuery.orEmpty() to "query",
+            uri.rawFragment.orEmpty() to "fragment"
+        )) {
+            for (part in rawParams.split('&')) {
+                if (part.isBlank()) continue
+                val pieces = part.split('=', limit = 2)
+                val name = runCatching {
+                    java.net.URLDecoder.decode(pieces[0].replace("+", "%2B"), "UTF-8")
+                }.getOrDefault(pieces[0])
+                val value = pieces.getOrElse(1) { "" }.trim()
+                if (isCredentialName(name) && value.isNotBlank()) {
+                    return "open-url must not contain credentials in URL $location parameters"
+                }
+            }
+        }
+        val decodedPath = runCatching {
+            java.net.URLDecoder.decode(uri.rawPath.orEmpty().replace("+", "%2B"), "UTF-8")
+        }.getOrDefault(uri.rawPath.orEmpty())
+        if (Regex("""/bot[0-9]{6,}:[A-Za-z0-9_-]{20,}""", RegexOption.IGNORE_CASE)
+                .containsMatchIn(decodedPath)) {
+            return "open-url must not contain credentials in the path"
+        }
+        val segments = decodedPath.split('/').filter(String::isNotBlank)
+        for ((name, value) in segments.zipWithNext()) {
+            if (isCredentialName(name) && value.isNotBlank()) {
+                return "open-url must not contain credentials in the path"
+            }
+        }
+        return null
+    }
+
+    /**
+     * Validates a page URL before its context is sent to a remote AI provider.
+     * Query strings and fragments are deliberately omitted; credential-bearing
+     * query/path values and non-public URL targets are rejected instead.
+     */
+    fun sanitizePageUrlForAi(url: String): String {
+        val normalized = url.trim()
+        require(normalized.length <= MAX_URL_LENGTH) { "Page URL is too long" }
+        val syntax = checkSyntax(normalized)
+        require(syntax.valid && syntax.scheme == "https") {
+            "A safe public HTTPS page URL is required"
+        }
+        require(checkOpenUrlCredentialSafety(normalized) == null) {
+            "Page URL contains credentials and cannot be sent to an AI provider"
+        }
+        return normalized.substringBefore('#').substringBefore('?')
     }
 
     /**
@@ -167,15 +271,16 @@ object UrlGuard {
                     bytes[3] == 0x9B.toByte() && bytes[4] == 0x00.toByte() &&
                     bytes[5] == 0x01.toByte()
                 if (isLocalUseNat64) return true
-                // Teredo (2001:0000::/32) and 6to4 (2002::/16) can tunnel to
-                // embedded IPv4 destinations, so reject them instead of trying to
-                // infer the tunneled destination from the outer IPv6 address.
-                val isTeredo = bytes[0] == 0x20.toByte() &&
+                // IANA reserves 2001:0000::/23 for protocol assignments, transition,
+                // benchmarking and other special-purpose uses. Reject the whole range
+                // rather than maintaining a brittle list of individual sub-prefixes.
+                val isIetfProtocolAssignment = bytes[0] == 0x20.toByte() &&
                     bytes[1] == 0x01.toByte() &&
-                    bytes[2] == 0x00.toByte() &&
-                    bytes[3] == 0x00.toByte()
+                    (bytes[2].toInt() and 0xFF) == 0x00 &&
+                    (bytes[3].toInt() and 0xFE) == 0x00
+                // 6to4 (2002::/16) can tunnel to embedded IPv4 destinations.
                 val isSixToFour = bytes[0] == 0x20.toByte() && bytes[1] == 0x02.toByte()
-                if (isTeredo || isSixToFour) return true
+                if (isIetfProtocolAssignment || isSixToFour) return true
                 // Unique-local (fc00::/7).
                 if ((bytes[0].toInt() and 0xFE) == 0xFC) return true
                 // IPv6 documentation (2001:db8::/32), benchmarking (2001:2::/48),

@@ -458,7 +458,23 @@ sealed class ScriptStep {
             if (operation == AndroidActionOperation.SET_TEXT_BY_VIEW_ID && resolvedValue.length > 8_000) {
                 throw ScriptExecutionException("Android text input is too long")
             }
-            if (requireConfirmation) {
+            // These are runtime invariants, not merely editor/AI validation:
+            // imported or synced workflows must not opt out of tainting screen text
+            // or authorize password entry through the accessibility service.
+            if (storeAs?.isNotBlank() == true && !sensitiveOutput) {
+                throw ScriptExecutionException("Android action output must remain marked sensitive")
+            }
+            if (operation == AndroidActionOperation.SET_TEXT_BY_VIEW_ID && allowPasswordField) {
+                throw ScriptExecutionException("Password-field automation is disabled for security")
+            }
+            // Imported workflows cannot disable approval for actions that change the target app.
+            // Read/wait operations may be configured without a prompt; click, input, scroll,
+            // and back-navigation always require an explicit user decision.
+            val isReadOnlyOperation = operation in setOf(
+                AndroidActionOperation.READ_TEXT_BY_VIEW_ID,
+                AndroidActionOperation.WAIT_FOR_TEXT
+            )
+            if (requireConfirmation || !isReadOnlyOperation) {
                 val prompt = "Разрешить действие «${operation.wireName}» в приложении $packageName? Значение ввода не показывается."
                 val handler = ctx.confirmationHandler ?: run {
                     ctx.saveCheckpoint()
@@ -535,6 +551,16 @@ sealed class ScriptStep {
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            // A user confirmation does not authorize disclosing app secrets to a website.
+            // Reject both direct secret placeholders and variables tainted by secrets or
+            // authenticated page output before any browser prompt or external action.
+            val secretTemplatePattern = Regex("""\{\{\s*secret\s*:""", RegexOption.IGNORE_CASE)
+            if (secretTemplatePattern.containsMatchIn(selector) || secretTemplatePattern.containsMatchIn(value) ||
+                hasSecretDerivedSubstitution(selector, ctx::isSecretDerived) ||
+                hasSecretDerivedSubstitution(value, ctx::isSecretDerived)
+            ) {
+                throw ScriptExecutionException("Browser actions cannot use secret or secret-derived values")
+            }
             val confirmedOrigin = if (operation != BrowserOperation.READ_TEXT) {
                 if (selector.isBlank()) throw ScriptExecutionException("Browser action requires a CSS selector")
                 val origin = BrowserAutomationCoordinator.currentOrigin()
@@ -596,6 +622,11 @@ sealed class ScriptStep {
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            if (HeaderSecretValidator.hasUnsafeSensitiveHeaders(headers)) {
+                throw ScriptExecutionException(
+                    "Sensitive HTTP headers must use an approved full-value secret/variable placeholder."
+                )
+            }
             val resolvedUrl = ctx.resolve(url)
             val resolvedBody = body?.let { ctx.resolve(it) }
             val resolvedHeaders = headers.mapValues { ctx.resolve(it.value) }
@@ -739,8 +770,12 @@ internal fun compareScriptValues(left: ScriptValue, operator: String, right: Scr
 
 /** Убирает параметры запроса из URL в логах, чтобы секреты не попадали в журнал. */
 internal fun maskUrlForLog(url: String): String {
-    val qIndex = url.indexOf('?')
-    return if (qIndex >= 0) url.substring(0, qIndex) + "?***" else url
+    // Fragments are never sent in HTTP requests but often carry OAuth tokens in
+    // browser URLs. Never persist them; query values are replaced by a marker.
+    val fragmentIndex = url.indexOf('#')
+    val withoutFragment = if (fragmentIndex >= 0) url.substring(0, fragmentIndex) else url
+    val queryIndex = withoutFragment.indexOf('?')
+    return if (queryIndex >= 0) withoutFragment.substring(0, queryIndex) + "?***" else withoutFragment
 }
 
 /**

@@ -51,11 +51,8 @@ internal fun shouldBlockCrossOriginBodyRedirect(
 
 internal fun stripSensitiveHeadersOnCrossOriginRedirect(headers: MutableMap<String, String>) {
     headers.keys.filter { key ->
-        val name = key.lowercase()
-        name == "host" || name == "cookie" || name == "proxy-authorization" ||
-            name == "authorization" || name.contains("token") ||
-            name.contains("secret") || name.contains("api-key") ||
-            name.contains("api_key") || name.contains("auth")
+        val name = key.trim().lowercase()
+        name == "host" || HeaderSecretValidator.isSensitiveHeaderName(name)
     }.toList().forEach(headers::remove)
 }
 

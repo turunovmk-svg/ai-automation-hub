@@ -14,6 +14,7 @@ import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -59,6 +60,8 @@ class PinnedWebViewProxy : Closeable {
         Thread(task, "hub-pinned-proxy-worker").apply { isDaemon = true }
     }
     private val activeClients = ConcurrentHashMap.newKeySet<Socket>()
+    // Atomic admission control: checking activeClients.size is racy under concurrent accepts.
+    private val clientPermits = Semaphore(12)
     @Volatile private var server: ServerSocket? = null
     @Volatile private var acceptThread: Thread? = null
     @Volatile private var controller: ProxyController? = null
@@ -103,13 +106,19 @@ class PinnedWebViewProxy : Closeable {
             while (!closed.get()) {
                 try {
                     val client = listener.accept()
-                    if (activeClients.size >= 12) {
+                    if (!clientPermits.tryAcquire()) {
                         client.close()
                         continue
                     }
-                    client.soTimeout = 10_000
-                    activeClients.add(client)
-                    workers.execute { handle(client) }
+                    try {
+                        client.soTimeout = 10_000
+                        activeClients.add(client)
+                        workers.execute { handle(client) }
+                    } catch (_: Exception) {
+                        activeClients.remove(client)
+                        runCatching { client.close() }
+                        clientPermits.release()
+                    }
                 } catch (_: Exception) {
                     if (!closed.get()) close()
                 }
@@ -238,6 +247,7 @@ class PinnedWebViewProxy : Closeable {
         } finally {
             activeClients.remove(client)
             runCatching { client.close() }
+            clientPermits.release()
         }
     }
 

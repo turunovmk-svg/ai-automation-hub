@@ -399,6 +399,37 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `open url rejects secret placeholders before calling host`() = runTest {
+        AppSecrets.put("URL_TOKEN", "private-url-token-value")
+        val script = ScriptDefinition(
+            id = "secret-url", name = "Reject secret URL",
+            steps = listOf(ScriptStep.OpenUrl("https://example.com/{{secret:URL_TOKEN}}", id = "o-secret"))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(host.openUrlCalls.isEmpty())
+        assertFalse(result.log.joinToString("\n").contains("private-url-token-value"))
+        assertFalse(result.error.orEmpty().contains("private-url-token-value"))
+    }
+
+    @Test
+    fun `open url rejects user info before logging it`() = runTest {
+        val script = ScriptDefinition(
+            id = "userinfo-url", name = "Reject user info URL",
+            steps = listOf(ScriptStep.OpenUrl("https://user:private-password@example.com/path", id = "o-userinfo"))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(host.openUrlCalls.isEmpty())
+        assertFalse(result.log.joinToString("\n").contains("private-password"))
+        assertFalse(result.error.orEmpty().contains("private-password"))
+    }
+
+    @Test
     fun `open url success completes`() = runTest {
         host.openUrlResult = HostResult(true, "opened")
         val script = ScriptDefinition(
@@ -617,6 +648,145 @@ class ScriptEngineTest {
 
         override fun resolveSecret(name: String): String? = AppSecrets.get(name)
     }
+    @Test
+    fun `browser actions reject secret placeholders before requesting confirmation`() = runTest {
+        AppSecrets.put("API_KEY", "test-secret-value")
+        listOf("{{secret:API_KEY}}", "{{ secret:API_KEY }}").forEachIndexed { index, secretTemplate ->
+            val script = ScriptDefinition(
+                id = "browser-secret-input-$index",
+                name = "Reject browser secret",
+                steps = listOf(ScriptStep.BrowserAction(
+                    operation = BrowserOperation.FILL,
+                    selector = "#email",
+                    value = secretTemplate,
+                    id = "unsafe-browser-fill-$index"
+                ))
+            )
+
+            val result = ScriptEngine(host).execute(script)
+
+            assertEquals(ScriptStatus.FAILED, result.status)
+            assertTrue(result.error.orEmpty().contains("cannot use secret or secret-derived values"))
+            assertTrue(result.log.none { it.contains("test-secret-value") })
+        }
+    }
+
+    @Test
+    fun `Android click cannot bypass confirmation when imported workflow disables it`() = runTest {
+        val script = ScriptDefinition(
+            id = "android-click-no-confirmation",
+            name = "Require approval for click",
+            steps = listOf(ScriptStep.AndroidAppAction(
+                operation = AndroidActionOperation.CLICK_VIEW_ID,
+                targetPackage = "com.example.target",
+                selector = "com.example.target:id/submit",
+                requireConfirmation = false,
+                id = "unsafe-click"
+            ))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, result.status)
+        assertTrue(result.confirmationStepId == "unsafe-click")
+        assertTrue(result.log.none { it.contains("Android action click-view-id") })
+    }
+
+    @Test
+    fun `Android action cannot disable sensitive output tracking`() = runTest {
+        val script = ScriptDefinition(
+            id = "android-output-not-sensitive",
+            name = "Reject unsafe output policy",
+            steps = listOf(ScriptStep.AndroidAppAction(
+                operation = AndroidActionOperation.READ_TEXT_BY_VIEW_ID,
+                targetPackage = "com.example.target",
+                selector = "com.example.target:id/message",
+                storeAs = "pageText",
+                requireConfirmation = false,
+                sensitiveOutput = false,
+                id = "unsafe-read"
+            ))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error.orEmpty().contains("must remain marked sensitive"))
+    }
+
+    @Test
+    fun `Android action cannot enable password field automation`() = runTest {
+        val script = ScriptDefinition(
+            id = "android-password-input",
+            name = "Reject password automation",
+            steps = listOf(ScriptStep.AndroidAppAction(
+                operation = AndroidActionOperation.SET_TEXT_BY_VIEW_ID,
+                targetPackage = "com.example.target",
+                selector = "com.example.target:id/password",
+                value = "not-a-real-password",
+                requireConfirmation = false,
+                allowPasswordField = true,
+                sensitiveOutput = true,
+                id = "unsafe-password"
+            ))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error.orEmpty().contains("Password-field automation is disabled"))
+    }
+
+    @Test
+    fun `HTTP execution rejects unsafe sensitive headers before network access`() = runTest {
+        val script = ScriptDefinition(
+            id = "unsafe-sensitive-header",
+            name = "Reject inline credentials",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET",
+                url = "https://example.com/private",
+                headers = mapOf(
+                    "Authorization" to "Bearer literal-token",
+                    "X_Api_Key" to "prefix {{secret:API_KEY}}"
+                ),
+                id = "unsafe-http"
+            ))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error.orEmpty().contains("Sensitive HTTP headers"))
+        assertTrue("unsafe headers must be rejected before invoking the host", host.httpCalls.isEmpty())
+        assertFalse(result.log.any { it.contains("literal-token") || it.contains("API_KEY") })
+    }
+
+    @Test
+    fun `HTTP execution accepts approved full-value secret placeholders`() = runTest {
+        AppSecrets.put("API_KEY", "test-secret-value")
+        val script = ScriptDefinition(
+            id = "safe-sensitive-header",
+            name = "Resolve approved credential",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET",
+                url = "https://example.com/private",
+                headers = mapOf(
+                    "Authorization" to "Bearer {{secret:API_KEY}}",
+                    "X_Api_Key" to "{{secret:API_KEY}}"
+                ),
+                id = "safe-http"
+            ))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(1, host.httpCalls.size)
+        assertEquals("Bearer test-secret-value", host.httpCalls.single().headers["Authorization"])
+        assertEquals("test-secret-value", host.httpCalls.single().headers["X_Api_Key"])
+        assertFalse(result.log.any { it.contains("test-secret-value") })
+    }
+
     @Test
     fun `non-idempotent HTTP retries require an idempotency key`() = runTest {
         host.nextHttpResult = HttpResult(success = false, statusCode = 503, body = "")
