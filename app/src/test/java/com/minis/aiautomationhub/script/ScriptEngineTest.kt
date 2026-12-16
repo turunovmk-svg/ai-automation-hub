@@ -399,6 +399,37 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `open url rejects secret placeholders before calling host`() = runTest {
+        AppSecrets.put("URL_TOKEN", "private-url-token-value")
+        val script = ScriptDefinition(
+            id = "secret-url", name = "Reject secret URL",
+            steps = listOf(ScriptStep.OpenUrl("https://example.com/{{secret:URL_TOKEN}}", id = "o-secret"))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(host.openUrlCalls.isEmpty())
+        assertFalse(result.log.joinToString("\n").contains("private-url-token-value"))
+        assertFalse(result.error.orEmpty().contains("private-url-token-value"))
+    }
+
+    @Test
+    fun `open url rejects user info before logging it`() = runTest {
+        val script = ScriptDefinition(
+            id = "userinfo-url", name = "Reject user info URL",
+            steps = listOf(ScriptStep.OpenUrl("https://user:private-password@example.com/path", id = "o-userinfo"))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(host.openUrlCalls.isEmpty())
+        assertFalse(result.log.joinToString("\n").contains("private-password"))
+        assertFalse(result.error.orEmpty().contains("private-password"))
+    }
+
+    @Test
     fun `open url success completes`() = runTest {
         host.openUrlResult = HostResult(true, "opened")
         val script = ScriptDefinition(
