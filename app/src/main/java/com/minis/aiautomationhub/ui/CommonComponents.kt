@@ -21,6 +21,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Button
@@ -32,6 +41,14 @@ import com.minis.aiautomationhub.ui.HubSpacing
 
 @Composable
 fun commonStatusBar() {
+    val colors = hubColors()
+    var currentTime by remember { mutableStateOf(formatHubTime()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            currentTime = formatHubTime()
+        }
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -41,11 +58,14 @@ fun commonStatusBar() {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "09:41",
-            color = Color.White
+            text = currentTime,
+            color = colors.onSurfaceVariant
         )
     }
 }
+
+private fun formatHubTime(): String =
+    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 
 @Composable
 fun androidx.compose.foundation.layout.ColumnScope.commonSheet(
@@ -70,6 +90,7 @@ fun androidx.compose.foundation.layout.ColumnScope.commonSheet(
 
 @Composable
 fun commonMarginalia(text: String = "ЛИСТ 014 · АККАУНТ · HUB/07") {
+    val colors = hubColors()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -78,13 +99,16 @@ fun commonMarginalia(text: String = "ЛИСТ 014 · АККАУНТ · HUB/07") 
     ) {
         Text(
             text = text,
-            color = Color.LightGray
+            color = colors.onSurfaceVariant
         )
     }
 }
 
 @Composable
 fun commonMasthead(title: String, subtitle: String) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    val currentDate = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date())
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -97,22 +121,26 @@ fun commonMasthead(title: String, subtitle: String) {
         ) {
             Text(
                 text = "Оперативный лист · 014",
-                color = Color.LightGray
+                style = typography.monoSmall,
+                color = colors.onSurfaceVariant
             )
             Text(
-                text = "07.12.2026",
-                color = Color.LightGray
+                text = currentDate,
+                style = typography.monoSmall,
+                color = colors.onSurfaceVariant
             )
         }
 
         Text(
             text = title,
+            style = typography.headlineLarge,
             modifier = Modifier.padding(top = 14.dp, bottom = 12.dp),
-            color = Color.White
+            color = colors.onSurface
         )
         Text(
             text = subtitle,
-            color = Color.LightGray
+            style = typography.monoSmall,
+            color = colors.onSurfaceVariant
         )
     }
 }

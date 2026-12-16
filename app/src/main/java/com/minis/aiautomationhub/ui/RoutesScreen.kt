@@ -656,7 +656,7 @@ fun RoutesScreen(
                     )
                 }
 
-                // Live-прогресс выполнения последнего запуска (шаг 7: визуал выполнения).
+                // Показываем результат последнего завершённого запуска; живой прогресс во время выполнения пока не реализован.
                 lastExecution?.let { result ->
                     val topLevelStepIds = editing?.steps?.map { it.id }.orEmpty()
                     val completedStepIds = result.log
