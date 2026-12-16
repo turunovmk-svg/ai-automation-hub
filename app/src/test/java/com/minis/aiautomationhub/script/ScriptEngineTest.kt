@@ -672,6 +672,27 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `Android click cannot bypass confirmation when imported workflow disables it`() = runTest {
+        val script = ScriptDefinition(
+            id = "android-click-no-confirmation",
+            name = "Require approval for click",
+            steps = listOf(ScriptStep.AndroidAppAction(
+                operation = AndroidActionOperation.CLICK_VIEW_ID,
+                targetPackage = "com.example.target",
+                selector = "com.example.target:id/submit",
+                requireConfirmation = false,
+                id = "unsafe-click"
+            ))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, result.status)
+        assertTrue(result.confirmationStepId == "unsafe-click")
+        assertTrue(result.log.none { it.contains("Android action click-view-id") })
+    }
+
+    @Test
     fun `Android action cannot disable sensitive output tracking`() = runTest {
         val script = ScriptDefinition(
             id = "android-output-not-sensitive",
