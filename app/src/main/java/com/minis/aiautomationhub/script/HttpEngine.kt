@@ -54,10 +54,14 @@ private fun isSensitiveRedirectHeader(rawName: String): Boolean {
         "${match.groupValues[1]}_${match.groupValues[2]}"
     }
     val name = camelSeparated.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
-    return name == "host" || name == "cookie" || name == "set_cookie" ||
-        name == "authorization" || name == "proxy_authorization" ||
+    if (name == "host" || name == "cookie" || name == "set_cookie" ||
+        name == "authorization" || name == "proxy_authorization"
+    ) return true
+    val candidates = listOf(name, name.removePrefix("x_"), name.removePrefix("x"))
+    return candidates.any { candidate ->
         Regex("""(?:^|_)(?:token|secret|password|passwd|api_key|access_key|authorization|cookie|session|credential|signature|auth)(?:$|_)""")
-            .containsMatchIn(name)
+            .containsMatchIn(candidate)
+    }
 }
 
 internal fun stripSensitiveHeadersOnCrossOriginRedirect(headers: MutableMap<String, String>) {
