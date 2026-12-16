@@ -9,6 +9,9 @@ class HttpTransportPolicyTest {
     fun `blocks sensitive credentials in URL queries even over HTTPS`() {
         assertTrue(containsSensitiveUrlCredential("https://example.com/callback?access_token=literal"))
         assertTrue(containsSensitiveUrlCredential("https://example.com/callback?api%5Fkey=literal"))
+        assertTrue(containsSensitiveUrlCredential("https://example.com/callback?accessToken=literal"))
+        assertTrue(containsSensitiveUrlCredential("https://example.com/callback?clientSecret=literal"))
+        assertTrue(containsSensitiveUrlCredential("https://example.com/callback?user%5BsessionId%5D=literal"))
         assertFalse(containsSensitiveUrlCredential("https://example.com/callback?state=random"))
         assertFalse(containsSensitiveUrlCredential("https://example.com/path"))
     }
@@ -62,6 +65,20 @@ class HttpTransportPolicyTest {
             "http://api.example.com/post", """{"password":"value"}""",
             emptyMap(), emptyMap(), false
         ))
+    }
+
+    @Test
+    fun `camelCase credential names are sensitive in headers and query maps`() {
+        listOf("accessToken", "clientSecret", "apiKey", "sessionId", "XRefreshToken").forEach { name ->
+            assertTrue("Expected sensitive name: $name", requiresHttpsForSensitiveHttpRequest(
+                "http://api.example.com/post", null,
+                mapOf(name to "literal-secret"), emptyMap(), false
+            ))
+            assertTrue("Expected sensitive query name: $name", requiresHttpsForSensitiveHttpRequest(
+                "http://api.example.com/post", null,
+                emptyMap(), mapOf(name to "literal-secret"), false
+            ))
+        }
     }
 
     @Test
