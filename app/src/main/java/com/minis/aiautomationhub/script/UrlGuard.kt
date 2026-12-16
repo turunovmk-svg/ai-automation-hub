@@ -85,17 +85,23 @@ object UrlGuard {
         // syntax stage too. Callers such as ACTION_VIEW cannot rely on HttpEngine's
         // later DNS validation, so accepting 127.0.0.1 or RFC1918 literals here
         // would bypass the network-request guard.
-        if (unbracketedHost.matches(Regex("[0-9.]+"))) {
-            // Non-canonical numeric hosts (for example 2130706433) are interpreted
-            // as IPv4 by some URL stacks. Never fall back to treating an invalid
-            // numeric literal as a DNS name.
+        val numericIpLike = unbracketedHost.matches(
+            Regex("""(?i)(?:[0-9]+|0x[0-9a-f]+)(?:\.(?:[0-9]+|0x[0-9a-f]+)){0,3}""")
+        )
+        if (numericIpLike) {
+            // Browsers may interpret integer, octal, hexadecimal, or abbreviated
+            // numeric hosts as IPv4. Accept only canonical four-part decimal IPv4.
+            val octets = unbracketedHost.split('.')
+            val canonicalIpv4 = octets.size == 4 && octets.all { part ->
+                part.matches(Regex("[0-9]{1,3}")) &&
+                    (part == "0" || !part.startsWith('0')) &&
+                    part.toIntOrNull()?.let { it in 0..255 } == true
+            }
+            if (!canonicalIpv4) return UrlCheck(false, "Non-canonical numeric IP address is blocked")
             val literalAddress = runCatching { InetAddress.getByName(unbracketedHost) }.getOrNull()
                 ?: return UrlCheck(false, "Invalid numeric IP address")
-            if (isBlockedAddress(literalAddress)) {
+            if (literalAddress !is Inet4Address || isBlockedAddress(literalAddress)) {
                 return UrlCheck(false, "Access to private or reserved IP address is blocked")
-            }
-            if (literalAddress !is Inet4Address || unbracketedHost.split('.').size != 4) {
-                return UrlCheck(false, "Non-canonical numeric IP address is blocked")
             }
         }
         if (lowerHost in BLOCKED_HOSTNAMES) {
