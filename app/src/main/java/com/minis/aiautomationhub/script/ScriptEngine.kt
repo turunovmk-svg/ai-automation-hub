@@ -3,6 +3,8 @@ package com.minis.aiautomationhub.script
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.yield
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 
 /** Защита от бесконечных/ресурсоёмких циклов (паспорт §4.1). */
 const val MAX_LOOP_ITERATIONS = 1000
@@ -26,7 +28,7 @@ typealias UserConfirmationHandler = suspend (stepId: String, prompt: String) -> 
  * Вызывается перед каждым шагом верхнего уровня с текущим индексом и переменными.
  */
 typealias CheckpointListener = (stepIndex: Int, variables: Map<String, ScriptValue>, completedStepIds: Set<String>) -> Unit
-typealias CheckpointStateListener = (stepIndex: Int, variables: Map<String, ScriptValue>, completedStepIds: Set<String>, secretDerivedVariables: Set<String>) -> Unit
+typealias CheckpointStateListener = (stepIndex: Int, variables: Map<String, ScriptValue>, completedStepIds: Set<String>, secretDerivedVariables: Set<String>, resumeSafe: Boolean) -> Unit
 
 /**
  * Чекпоинт выполнения для восстановления (resume).
@@ -41,8 +43,26 @@ data class ExecutionCheckpoint(
     val stepIndex: Int = 0,
     val variables: Map<String, ScriptValue> = emptyMap(),
     val completedStepIds: Set<String> = emptySet(),
-    val secretDerivedVariables: Set<String> = emptySet()
+    val secretDerivedVariables: Set<String> = emptySet(),
+    /** Legacy checkpoints without a fingerprint are rejected rather than replayed. */
+    val workflowFingerprint: String = "",
+    /** False while a step may have produced an external side effect or inside repeated bodies. */
+    val resumeSafe: Boolean = false
 )
+
+internal fun workflowFingerprint(script: ScriptDefinition): String {
+    val snapshot = mapOf(
+        "id" to script.id,
+        "name" to script.name,
+        "version" to script.version,
+        "steps" to script.steps,
+        "connections" to script.connections
+    )
+    val serialized = ModelGson.gson.toJson(snapshot)
+    val digest = MessageDigest.getInstance("SHA-256")
+        .digest(serialized.toByteArray(StandardCharsets.UTF_8))
+    return digest.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+}
 
 /** Результат исполнения сценария. */
 data class ExecutionResult(
