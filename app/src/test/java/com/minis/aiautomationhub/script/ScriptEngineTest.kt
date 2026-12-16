@@ -904,4 +904,30 @@ class ScriptEngineTest {
         assertTrue(hasPartialRepeatedContainer(steps, setOf("foreach-child")))
         assertFalse(hasPartialRepeatedContainer(steps, setOf("foreach-child", "foreach")))
     }
+
+    @Test
+    fun `duplicate nested step IDs fail before any side effect`() = runTest {
+        val script = ScriptDefinition(
+            id = "duplicate-step-ids",
+            name = "Duplicate identities",
+            steps = listOf(
+                ScriptStep.Notification("first", "must not run", id = "same-id"),
+                ScriptStep.Condition(
+                    left = ScriptValue.Bool(true),
+                    operator = "==",
+                    right = ScriptValue.Bool(true),
+                    onTrue = listOf(ScriptStep.Log("nested", id = "same-id")),
+                    onFalse = emptyList(),
+                    id = "condition"
+                )
+            )
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("DUPLICATE_STEP_IDS", result.error)
+        assertTrue("no side effects may start when IDs are ambiguous", host.notifications.isEmpty())
+    }
+
 }
