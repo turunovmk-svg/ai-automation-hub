@@ -110,6 +110,31 @@ class ScriptRepository private constructor(context: Context) {
     }
 
     /**
+     * Save an imported workflow batch as one storage transaction.
+     * All conflicts are checked before writing; a failed validation or commit
+     * never leaves only part of a backup restored.
+     */
+    @Synchronized
+    fun saveScriptsAtomically(scripts: List<ScriptDefinition>, overwrite: Boolean = false): Boolean {
+        if (scripts.isEmpty() || scripts.map { it.id }.toSet().size != scripts.size) return false
+        for (script in scripts) {
+            if (!isValidStorageId(script.id)) return false
+            if (!overwrite && getScriptById(script.id) != null) return false
+            val tombstoneKey = "deleted_script_${script.id}"
+            val rawTombstone = prefs.getString(tombstoneKey, null)
+            val tombstoneVersion = if (rawTombstone == null) null else
+                parseDeletionTombstoneVersion(rawTombstone, script.id) ?: return false
+            if (tombstoneVersion != null && script.version <= tombstoneVersion) return false
+        }
+        val editor = prefs.edit()
+        for (script in scripts) {
+            editor.putString("script_${script.id}", gson.toJson(script))
+            editor.remove("deleted_script_${script.id}")
+        }
+        return editor.commit()
+    }
+
+    /**
      * Persist a scheduled single-step edit and its idempotency marker in one
      * SharedPreferences commit. A worker retry after process death can distinguish
      * "script saved, plan status not yet updated" from a real workflow conflict.
