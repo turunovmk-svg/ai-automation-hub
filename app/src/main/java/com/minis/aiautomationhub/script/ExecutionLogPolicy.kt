@@ -17,7 +17,7 @@ object ExecutionLogPolicy {
     // Cookie headers are a compound value: masking only the first semicolon-delimited
     // pair leaves subsequent session/authentication cookies exposed in diagnostics.
     private val cookieHeaderPattern = Regex(
-        """(?i)\b(?:cookie|set-cookie)\b\s*[:=]\s*[^\r\n]+"""
+        """(?i)\b(cookie|set-cookie)(\s*[:=]\s*)[^\r\n]+"""
     )
     private val keyValueSecretPattern = Regex(
         """(?i)\b(?:authorization|proxy-authorization|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|session(?:[_-]?id)?|credential|signature)\b\s*[:=]\s*([^&\s,;]+)"""
@@ -27,7 +27,7 @@ object ExecutionLogPolicy {
         var safe = bearerPattern.replace(input, "Bearer ***")
         safe = querySecretPattern.replace(safe) { match -> match.groupValues[1] + "***" }
         safe = cookieHeaderPattern.replace(safe) { match ->
-            match.value.substringBefore(Regex("""\s*[:=]\s*""").find(match.value)?.value ?: "") + "***"
+            match.groupValues[1] + match.groupValues[2] + "***"
         }
         safe = keyValueSecretPattern.replace(safe) { match ->
             match.value.substringBefore(match.groupValues[1]) + "***"
