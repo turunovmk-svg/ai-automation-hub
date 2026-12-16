@@ -47,8 +47,21 @@ class ShiftPlanValidationTest {
     }
 
     @Test
+    fun `undo requires an original step snapshot`() {
+        assertEquals("INVALID_ORIGINAL_STEP", validPlan().copy(originalStepJson = "").validate(now = 1_500_000L))
+    }
+
+    @Test
     fun `applied plans require a completion timestamp`() {
         assertEquals("MISSING_APPLIED_TIME", validPlan().copy(status = ShiftStatus.APPLIED).validate(now = 1_500_000L))
+    }
+
+    @Test
+    fun `applied plans require a valid post-apply fingerprint`() {
+        assertEquals("MISSING_APPLIED_FINGERPRINT", validPlan().copy(
+            status = ShiftStatus.APPLIED,
+            appliedAtEpochMillis = 1_600_000L
+        ).validate(now = 1_500_000L))
     }
 
     @Test
