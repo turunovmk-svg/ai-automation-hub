@@ -289,6 +289,36 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
+    fun `resume rejects checkpoint claiming both confirmation outcomes completed`() = runTest {
+        val script = ScriptDefinition(
+            id = "conflicting-confirmation",
+            name = "Conflicting confirmation progress",
+            steps = listOf(
+                ScriptStep.UserConfirmation(
+                    prompt = "Continue?",
+                    onConfirm = listOf(ScriptStep.Notification("title", "confirmed", id = "confirmed-child")),
+                    onCancel = listOf(ScriptStep.Notification("title", "cancelled", id = "cancelled-child")),
+                    id = "confirmation"
+                )
+            )
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            completedStepIds = setOf("confirmed-child", "cancelled-child"),
+            workflowFingerprint = workflowFingerprint(script),
+            resumeSafe = true
+        )
+
+        val host = CountingHost()
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertTrue("Conflicting confirmation state must not run either outcome", host.sent.isEmpty())
+    }
+
+    @Test
     fun `resume rejects workflows with duplicate stable step IDs`() = runTest {
         val script = ScriptDefinition(
             id = "duplicate-resume",
