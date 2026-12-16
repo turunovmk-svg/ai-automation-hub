@@ -2,7 +2,12 @@ name: Build Debug APK and Test Backend
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - "fix/**"
+      - "work/**"
+      - "quality/**"
+      - "ci/**"
   pull_request:
     branches: [main]
   workflow_dispatch:
