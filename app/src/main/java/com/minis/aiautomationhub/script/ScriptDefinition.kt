@@ -544,6 +544,15 @@ sealed class ScriptStep {
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            // A user confirmation does not authorize disclosing app secrets to a website.
+            // Reject both direct secret placeholders and variables tainted by secrets or
+            // authenticated page output before any browser prompt or external action.
+            if (SECRET_PATTERN.containsMatchIn(selector) || SECRET_PATTERN.containsMatchIn(value) ||
+                hasSecretDerivedSubstitution(selector, ctx::isSecretDerived) ||
+                hasSecretDerivedSubstitution(value, ctx::isSecretDerived)
+            ) {
+                throw ScriptExecutionException("Browser actions cannot use secret or secret-derived values")
+            }
             val confirmedOrigin = if (operation != BrowserOperation.READ_TEXT) {
                 if (selector.isBlank()) throw ScriptExecutionException("Browser action requires a CSS selector")
                 val origin = BrowserAutomationCoordinator.currentOrigin()
