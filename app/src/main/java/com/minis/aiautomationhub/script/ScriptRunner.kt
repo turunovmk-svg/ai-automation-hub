@@ -97,12 +97,13 @@ class ScriptRunner(private val context: Context) {
                 .getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
                 .getInt("step_timeout_sec", 15)
                 .coerceIn(15, 60) * 1_000L
+            val fingerprint = workflowFingerprint(script)
             val engine = ScriptEngine(
                 host = host,
                 confirmationHandler = confirmationHandler,
                 isCancelled = { cancelFlag.get() },
                 checkpointStateListener = { index, vars, completed, secretDerived, resumeSafe ->
-                    saveCheckpoint(script, index, vars, completed, secretDerived, resumeSafe)
+                    saveCheckpoint(script.id, fingerprint, index, vars, completed, secretDerived, resumeSafe)
                 },
                 maxHttpTimeoutMs = maxHttpTimeoutMs
             )
@@ -286,21 +287,21 @@ class ScriptRunner(private val context: Context) {
     // --- Checkpoints (SharedPreferences + Gson) ---
 
     private fun saveCheckpoint(
-        script: ScriptDefinition,
+        scriptId: String,
+        fingerprint: String,
         stepIndex: Int,
         variables: Map<String, ScriptValue>,
         completed: Set<String>,
         secretDerivedVariables: Set<String>,
         resumeSafe: Boolean
     ) {
-        val scriptId = script.id
         val checkpoint = ExecutionCheckpoint(
             scriptId = scriptId,
             stepIndex = stepIndex,
             variables = variables,
             completedStepIds = completed,
             secretDerivedVariables = secretDerivedVariables,
-            workflowFingerprint = workflowFingerprint(script),
+            workflowFingerprint = fingerprint,
             resumeSafe = resumeSafe
         )
         val invalidKey = "cp_invalid_$scriptId"
