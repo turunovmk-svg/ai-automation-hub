@@ -56,6 +56,28 @@ class HttpTransportPolicyTest {
     }
 
     @Test
+    fun sessionCredentialAndSignatureHeadersAreSensitiveAcrossPolicies() {
+        listOf(
+            "X-Session-Id",
+            "X-Credential",
+            "X-Signature",
+            "X-Refresh-Token"
+        ).forEach { name ->
+            assertTrue("Header should be classified as sensitive: $name", HeaderSecretValidator.isSensitiveHeaderName(name))
+            assertTrue(
+                "Cleartext request should be blocked for $name",
+                requiresHttpsForSensitiveHttpRequest(
+                    "http://api.example.com/post",
+                    null,
+                    mapOf(name to "literal-secret"),
+                    emptyMap(),
+                    false
+                )
+            )
+        }
+    }
+
+    @Test
     fun permitsPublicCleartextRequestsOnlyWhenNoCredentialOrSecretDataIsPresent() {
         assertFalse(requiresHttpsForSensitiveHttpRequest(
             "http://api.example.com/status", null,
