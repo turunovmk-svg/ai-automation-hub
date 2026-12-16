@@ -81,6 +81,7 @@ object WorkflowValidator {
     private fun validateAiComplexity(steps: List<com.minis.aiautomationhub.script.ScriptStep>) {
         var totalSteps = 0
         fun visit(items: List<com.minis.aiautomationhub.script.ScriptStep>, depth: Int) {
+            if (items.isEmpty()) return
             require(depth <= 5) { "AI-сценарий превышает допустимую глубину вложенности (5)" }
             totalSteps += items.size
             require(totalSteps <= 100) { "AI-сценарий превышает лимит в 100 шагов" }
