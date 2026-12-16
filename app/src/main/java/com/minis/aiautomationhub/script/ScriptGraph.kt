@@ -355,9 +355,17 @@ object ScriptGraphValidator {
     }
 
     private fun isSensitiveCredentialField(name: String): Boolean {
+        // Normalize separators so imported query/header names cannot bypass the
+        // same credential checks by spelling api_key as api-key or APIKEY.
         val key = name.trim().lowercase()
-        return key in setOf("authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key", "x_api_key", "api-key", "apikey", "access-key", "x-access-key", "x-auth-token") ||
-            key.contains("token") || key.contains("secret") || key.contains("password")
+        val canonical = key.replace("-", "").replace("_", "")
+        return HeaderSecretValidator.isSensitiveHeaderName(name) ||
+            canonical in setOf(
+                "key", "apikey", "auth", "session", "clientsecret",
+                "refreshtoken", "accesstoken", "accesskey", "secret"
+            ) ||
+            canonical.contains("token") || canonical.contains("secret") ||
+            canonical.contains("password")
     }
 
     private fun isCredentialPlaceholder(name: String, value: String): Boolean {
