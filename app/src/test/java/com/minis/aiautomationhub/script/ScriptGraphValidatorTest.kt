@@ -588,4 +588,32 @@ class ScriptGraphValidatorTest {
         assertTrue(ScriptGraphValidator.validate(script).none { it.stepId == "step1" && it.severity == Severity.ERROR })
     }
 
+    @Test
+    fun `connections to nested steps are recognized for cycle validation`() {
+        val nested = delay("nested-delay")
+        val script = ScriptDefinition(
+            id = "nested-connection-cycle",
+            name = "Связь с вложенным шагом",
+            steps = listOf(
+                ScriptStep.Loop(count = 1, body = listOf(nested), id = "loop"),
+                delay("after-loop")
+            ),
+            connections = mapOf(
+                "nested-delay" to listOf("after-loop"),
+                "after-loop" to listOf("nested-delay")
+            )
+        )
+
+        val issues = ScriptGraphValidator.validate(script)
+        assertTrue(
+            "Вложенный шаг должен распознаваться, а цикл — обнаруживаться: $issues",
+            issues.any { it.severity == Severity.ERROR && it.message.contains("цикл", ignoreCase = true) }
+        )
+        assertTrue(
+            "Связь с существующим вложенным шагом не должна считаться неизвестной: $issues",
+            issues.none { it.message.contains("неизвестного шага nested-delay", ignoreCase = true) ||
+                it.message.contains("неизвестный шаг nested-delay", ignoreCase = true) }
+        )
+    }
+
 }
