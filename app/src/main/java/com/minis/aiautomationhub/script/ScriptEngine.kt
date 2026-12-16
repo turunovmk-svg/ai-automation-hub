@@ -64,6 +64,25 @@ internal fun workflowFingerprint(script: ScriptDefinition): String {
     return digest.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 }
 
+internal fun hasUniqueStepIds(steps: List<ScriptStep>): Boolean {
+    val ids = mutableSetOf<String>()
+    fun visit(items: List<ScriptStep>): Boolean {
+        for (step in items) {
+            if (!ids.add(step.id)) return false
+            val nested = when (step) {
+                is ScriptStep.Condition -> step.onTrue + step.onFalse
+                is ScriptStep.Foreach -> step.body
+                is ScriptStep.Loop -> step.body
+                is ScriptStep.UserConfirmation -> step.onConfirm + step.onCancel
+                else -> emptyList()
+            }
+            if (!visit(nested)) return false
+        }
+        return true
+    }
+    return visit(steps)
+}
+
 /** Результат исполнения сценария. */
 data class ExecutionResult(
     val status: ScriptStatus,
