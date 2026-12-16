@@ -34,7 +34,14 @@ private fun hasLiteralSensitiveUrlPath(rawUrl: String): Boolean {
 }
 
 private fun isSensitiveCredentialName(raw: String): Boolean {
-    val normalized = raw.trim().lowercase().replace('-', '_').replace(' ', '_')
+    // Normalize common API naming styles before classification: accessToken,
+    // X-Refresh-Token, access_token and user[access_token] must agree.
+    val camelSeparated = raw.trim().replace(Regex("([a-z0-9])([A-Z])")) { match ->
+        "${match.groupValues[1]}_${match.groupValues[2]}"
+    }
+    val normalized = camelSeparated.lowercase()
+        .replace(Regex("[^a-z0-9]+"), "_")
+        .trim('_')
     return normalized in sensitiveNames ||
         Regex("""(?:^|_)(?:token|secret|password|api_key|access_key|authorization|cookie|session|credential|signature)(?:$|_)""")
             .containsMatchIn(normalized)
