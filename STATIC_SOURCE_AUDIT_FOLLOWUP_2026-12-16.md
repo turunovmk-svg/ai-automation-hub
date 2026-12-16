@@ -56,3 +56,11 @@ A source review found that checkpoint validation checked script ID, step index a
 - Added regression coverage for changed workflow content and legacy checkpoints without a fingerprint; updated resume fixtures to carry a matching fingerprint.
 
 **Verification:** files were read back from GitHub after the edits. Android build and JVM tests have **not** run; this remains source-reviewed, not unit-tested or build-verified. The fix is isolated on the named working branch; `main`, deployment and release were not touched.
+
+
+## Additional user-facing reliability fixes — 2026-12-16
+
+- `HistoryScreen.kt`: execution history and scenario list were initialized once with `remember { mutableStateOf(...)}` and had no lifecycle refresh. If the destination remained composed while a run completed elsewhere, the Journal could show stale history. It now refreshes both collections on `Lifecycle.Event.ON_RESUME` and unregisters its observer on disposal.
+- `IntegrationsScreen.kt`: the generic `HTTP API / Webhook` capability and an empty event-trigger list were shown with green `IndexStatus.Ok` despite not proving an external endpoint was connected or any trigger was configured. They now show a warning state; event triggers become green only when at least one is configured.
+
+These changes were read back from GitHub. They have not been compiled or exercised on-device. They are isolated on this working branch; no merge, deployment, or production data changes were made.
