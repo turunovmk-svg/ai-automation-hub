@@ -418,11 +418,17 @@ fun SecretsScreen(
                         } else if (!name.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) {
                             message = "Имя: латиница, цифры, _, начинается с буквы"
                         } else {
-                            AppSecrets.put(name, newValue)
-                            newName = ""
-                            newValue = ""
-                            namesVersion++
-                            message = "Секрет сохранён"
+                            try {
+                                AppSecrets.put(name, newValue)
+                                newName = ""
+                                newValue = ""
+                                namesVersion++
+                                message = "Секрет сохранён"
+                            } catch (_: Exception) {
+                                // Never include exception details: crypto/storage failures may
+                                // contain implementation data and must not imply a successful save.
+                                message = "Не удалось надёжно сохранить секрет"
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(HubComponent.buttonHeight),
@@ -493,9 +499,13 @@ fun SecretsScreen(
                             }
                         }
                         IconButton(onClick = {
-                            AppSecrets.delete(name)
-                            namesVersion++
-                            message = "Секрет удалён"
+                            try {
+                                AppSecrets.delete(name)
+                                namesVersion++
+                                message = "Секрет удалён"
+                            } catch (_: Exception) {
+                                message = "Не удалось надёжно удалить секрет"
+                            }
                         }) {
                             Icon(Icons.Filled.Delete, contentDescription = "Удалить", tint = colors.error)
                         }
