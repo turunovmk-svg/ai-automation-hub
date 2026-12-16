@@ -162,16 +162,23 @@ object UrlGuard {
                 "signature", "session", "bearer", "jwt", "oauth", "api_key"
             ).any { name.contains(it) }
         }
-        val query = uri.rawQuery.orEmpty()
-        for (part in query.split('&')) {
-            if (part.isBlank()) continue
-            val pieces = part.split('=', limit = 2)
-            val name = runCatching {
-                java.net.URLDecoder.decode(pieces[0].replace("+", "%2B"), "UTF-8")
-            }.getOrDefault(pieces[0])
-            val value = pieces.getOrElse(1) { "" }.trim()
-            if (isCredentialName(name) && value.isNotBlank()) {
-                return "open-url must not contain credentials in query parameters"
+        // OAuth implicit-flow and SPA tokens commonly live in the fragment
+        // (e.g. #access_token=...). Browsers keep fragments in history and page
+        // scripts can read them, so treat them as credentials just like query data.
+        for ((rawParams, location) in listOf(
+            uri.rawQuery.orEmpty() to "query",
+            uri.rawFragment.orEmpty() to "fragment"
+        )) {
+            for (part in rawParams.split('&')) {
+                if (part.isBlank()) continue
+                val pieces = part.split('=', limit = 2)
+                val name = runCatching {
+                    java.net.URLDecoder.decode(pieces[0].replace("+", "%2B"), "UTF-8")
+                }.getOrDefault(pieces[0])
+                val value = pieces.getOrElse(1) { "" }.trim()
+                if (isCredentialName(name) && value.isNotBlank()) {
+                    return "open-url must not contain credentials in URL $location parameters"
+                }
             }
         }
         val decodedPath = runCatching {
