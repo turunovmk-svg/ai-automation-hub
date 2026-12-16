@@ -81,6 +81,29 @@ object UrlGuard {
         if (unbracketedHost.startsWith("::")) {
             return UrlCheck(false, "IPv4-compatible or mapped IPv6 destinations are blocked")
         }
+        // Apply the reserved/private-address policy to IPv4 literals at the
+        // syntax stage too. Callers such as ACTION_VIEW cannot rely on HttpEngine's
+        // later DNS validation, so accepting 127.0.0.1 or RFC1918 literals here
+        // would bypass the network-request guard.
+        val numericIpLike = unbracketedHost.matches(
+            Regex("""(?i)(?:[0-9]+|0x[0-9a-f]+)(?:\.(?:[0-9]+|0x[0-9a-f]+)){0,3}""")
+        )
+        if (numericIpLike) {
+            // Browsers may interpret integer, octal, hexadecimal, or abbreviated
+            // numeric hosts as IPv4. Accept only canonical four-part decimal IPv4.
+            val octets = unbracketedHost.split('.')
+            val canonicalIpv4 = octets.size == 4 && octets.all { part ->
+                part.matches(Regex("[0-9]{1,3}")) &&
+                    (part == "0" || !part.startsWith('0')) &&
+                    part.toIntOrNull()?.let { it in 0..255 } == true
+            }
+            if (!canonicalIpv4) return UrlCheck(false, "Non-canonical numeric IP address is blocked")
+            val literalAddress = runCatching { InetAddress.getByName(unbracketedHost) }.getOrNull()
+                ?: return UrlCheck(false, "Invalid numeric IP address")
+            if (literalAddress !is Inet4Address || isBlockedAddress(literalAddress)) {
+                return UrlCheck(false, "Access to private or reserved IP address is blocked")
+            }
+        }
         if (lowerHost in BLOCKED_HOSTNAMES) {
             return UrlCheck(false, "Access to local host '$host' is blocked")
         }
