@@ -101,8 +101,8 @@ class ScriptRunner(private val context: Context) {
                 host = host,
                 confirmationHandler = confirmationHandler,
                 isCancelled = { cancelFlag.get() },
-                checkpointStateListener = { index, vars, completed, secretDerived ->
-                    saveCheckpoint(script.id, index, vars, completed, secretDerived)
+                checkpointStateListener = { index, vars, completed, secretDerived, resumeSafe ->
+                    saveCheckpoint(script, index, vars, completed, secretDerived, resumeSafe)
                 },
                 maxHttpTimeoutMs = maxHttpTimeoutMs
             )
@@ -256,16 +256,33 @@ class ScriptRunner(private val context: Context) {
     // --- Checkpoints (SharedPreferences + Gson) ---
 
     private fun saveCheckpoint(
-        scriptId: String,
+        script: ScriptDefinition,
         stepIndex: Int,
         variables: Map<String, ScriptValue>,
         completed: Set<String>,
-        secretDerivedVariables: Set<String>
+        secretDerivedVariables: Set<String>,
+        resumeSafe: Boolean
     ) {
-        val checkpoint = ExecutionCheckpoint(scriptId, stepIndex, variables, completed, secretDerivedVariables)
-        // Continuing after a failed durable checkpoint would make "resume" skip or repeat
-        // actions unpredictably. Fail the run rather than pretending progress was persisted.
+        val scriptId = script.id
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = scriptId,
+            stepIndex = stepIndex,
+            variables = variables,
+            completedStepIds = completed,
+            secretDerivedVariables = secretDerivedVariables,
+            workflowFingerprint = workflowFingerprint(script),
+            resumeSafe = resumeSafe
+        )
+        val invalidKey = "cp_invalid_$scriptId"
+        // Invalidate first. If a crash or storage error interrupts replacement, loadCheckpoint
+        // must not fall back to an older snapshot that could repeat an external side effect.
+        if (!prefs.putStringSync(invalidKey, "1")) {
+            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+        }
         if (!prefs.putStringSync("cp_$scriptId", gson.toJson(checkpoint))) {
+            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+        }
+        if (!prefs.removeSync(invalidKey)) {
             throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
         }
     }
