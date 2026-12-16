@@ -75,6 +75,10 @@ fun BrowserScreen() {
     val aiPrefs = remember { context.getSharedPreferences("ai_automation_hub_ai", Context.MODE_PRIVATE) }
     var browserAiTask by remember { mutableStateOf("") }
     var showAiPageConsent by remember { mutableStateOf(false) }
+    var aiConsentUrl by remember { mutableStateOf<String?>(null) }
+    var aiConsentPageText by remember { mutableStateOf("") }
+    var aiConsentPageGeneration by remember { mutableStateOf(-1) }
+    var aiConsentTask by remember { mutableStateOf("") }
     var aiSuggestionBusy by remember { mutableStateOf(false) }
     var aiSuggestionMessage by remember { mutableStateOf<String?>(null) }
     var availableScripts by remember { mutableStateOf(repository.getScripts()) }
@@ -93,6 +97,11 @@ fun BrowserScreen() {
     var showClearConfirmation by remember { mutableStateOf(false) }
     var clearingSession by remember { mutableStateOf(false) }
     var pendingAction by remember { mutableStateOf<String?>(null) }
+    // Bind a manual write confirmation to the exact page and inputs shown when it was opened.
+    var pendingActionOrigin by remember { mutableStateOf<String?>(null) }
+    var pendingActionPageGeneration by remember { mutableStateOf(-1) }
+    var pendingActionSelector by remember { mutableStateOf("") }
+    var pendingActionValue by remember { mutableStateOf("") }
     var selector by remember { mutableStateOf("") }
     var fillValue by remember { mutableStateOf("") }
     var actionResult by remember { mutableStateOf<String?>(null) }
@@ -219,6 +228,17 @@ fun BrowserScreen() {
                     aiSuggestionMessage = null
                     selector = ""
                     fillValue = ""
+                    // A navigation invalidates every pending consent tied to the old document.
+                    pendingAction = null
+                    pendingActionOrigin = null
+                    pendingActionPageGeneration = -1
+                    pendingActionSelector = ""
+                    pendingActionValue = ""
+                    showAiPageConsent = false
+                    aiConsentUrl = null
+                    aiConsentPageText = ""
+                    aiConsentPageGeneration = -1
+                    aiConsentTask = ""
                     // Clear the previous navigation's message before attempting the new
                     // document. Do not clear it in onPageFinished: WebView may finish an
                     // interstitial/error page after onReceivedSslError has cancelled TLS.
@@ -535,7 +555,13 @@ fun BrowserScreen() {
                 maxLines = 3
             )
             Button(
-                onClick = { showAiPageConsent = true },
+                onClick = {
+                    aiConsentUrl = currentUrl
+                    aiConsentPageText = pageText.take(12_000)
+                    aiConsentPageGeneration = pageGeneration
+                    aiConsentTask = browserAiTask
+                    showAiPageConsent = true
+                },
                 enabled = proxyVerified && currentUrl.startsWith("https://", ignoreCase = true) &&
                     pageText.isNotBlank() && browserAiTask.isNotBlank() && !aiSuggestionBusy,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp),
@@ -566,16 +592,34 @@ fun BrowserScreen() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
-                    onClick = { pendingAction = "fill" },
+                    onClick = {
+                        pendingActionOrigin = secureOrigin(browser.url.orEmpty())
+                        pendingActionPageGeneration = pageGeneration
+                        pendingActionSelector = selector
+                        pendingActionValue = fillValue
+                        pendingAction = "fill"
+                    },
                     enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse)
                 ) { Text("Заполнить…") }
                 Button(
-                    onClick = { pendingAction = "click" },
+                    onClick = {
+                        pendingActionOrigin = secureOrigin(browser.url.orEmpty())
+                        pendingActionPageGeneration = pageGeneration
+                        pendingActionSelector = selector
+                        pendingActionValue = fillValue
+                        pendingAction = "click"
+                    },
                     enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank()
                 ) { Text("Нажать…") }
                 Button(
-                    onClick = { pendingAction = "submit" },
+                    onClick = {
+                        pendingActionOrigin = secureOrigin(browser.url.orEmpty())
+                        pendingActionPageGeneration = pageGeneration
+                        pendingActionSelector = selector
+                        pendingActionValue = fillValue
+                        pendingAction = "submit"
+                    },
                     enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank()
                 ) { Text("Отправить…") }
             }
@@ -604,19 +648,38 @@ fun BrowserScreen() {
 
     if (showAiPageConsent) {
         AlertDialog(
-            onDismissRequest = { showAiPageConsent = false },
+            onDismissRequest = {
+                showAiPageConsent = false
+                aiConsentUrl = null
+                aiConsentPageText = ""
+                aiConsentPageGeneration = -1
+                aiConsentTask = ""
+            },
             title = { Text("Передать текст страницы AI-провайдеру?") },
             text = { Text("Будут отправлены задача, URL и до 12 000 символов видимого текста текущей страницы на настроенный AI endpoint. Страница может содержать личные данные. Сайт рассматривается как недоверенный источник; AI только предложит действие, ничего не нажмёт и не отправит автоматически.") },
             confirmButton = {
                 TextButton(onClick = {
+                    val consentedUrl = aiConsentUrl
+                    val consentedText = aiConsentPageText
+                    val consentedGeneration = aiConsentPageGeneration
+                    val taskSnapshot = aiConsentTask
                     showAiPageConsent = false
+                    aiConsentUrl = null
+                    aiConsentPageText = ""
+                    aiConsentPageGeneration = -1
+                    aiConsentTask = ""
+                    if (!com.minis.aiautomationhub.script.isBrowserPageConsentStillValid(
+                            consentedUrl, browser.url.orEmpty(), consentedGeneration, pageGeneration, proxyVerified
+                        )) {
+                        aiSuggestionMessage = "Страница изменилась после открытия подтверждения. Текст не отправлен; откройте подтверждение заново."
+                        return@TextButton
+                    }
                     aiSuggestionBusy = true
                     aiSuggestionMessage = null
-                    val taskSnapshot = browserAiTask
-                    val currentUrlSnapshot = currentUrl
+                    val currentUrlSnapshot = consentedUrl.orEmpty()
                     val urlSnapshot = maskUrlForLog(currentUrlSnapshot)
-                    val pageTextSnapshot = pageText.take(12_000)
-                    val pageGenerationSnapshot = pageGeneration
+                    val pageTextSnapshot = consentedText
+                    val pageGenerationSnapshot = consentedGeneration
                     scope.launch {
                         val requestJob = currentCoroutineContext()[Job]
                         try {
@@ -635,8 +698,11 @@ fun BrowserScreen() {
                                 )
                                 provider.suggestBrowserAction(taskSnapshot, urlSnapshot, pageTextSnapshot) { requestJob?.isActive != true }
                             }
-                            if (pageGeneration != pageGenerationSnapshot || currentUrl != currentUrlSnapshot) {
-                                aiSuggestionMessage = "Страница изменилась во время анализа. Запросите предложение заново для текущей страницы."
+                            if (currentUrl != currentUrlSnapshot ||
+                                !com.minis.aiautomationhub.script.isBrowserPageConsentStillValid(
+                                    currentUrlSnapshot, browser.url.orEmpty(), pageGenerationSnapshot, pageGeneration, proxyVerified
+                                )) {
+                                aiSuggestionMessage = "Страница или защищённое соединение изменились во время анализа. Запросите предложение заново для текущей страницы."
                             } else {
                                 selector = suggestion.selector
                                 fillValue = suggestion.value
@@ -653,14 +719,26 @@ fun BrowserScreen() {
                 }) { Text("Передать текст и предложить действие") }
             },
             dismissButton = {
-                TextButton(onClick = { showAiPageConsent = false }) { Text("Не отправлять") }
+                TextButton(onClick = {
+                    showAiPageConsent = false
+                    aiConsentUrl = null
+                    aiConsentPageText = ""
+                    aiConsentPageGeneration = -1
+                    aiConsentTask = ""
+                }) { Text("Не отправлять") }
             }
         )
     }
 
     pendingAction?.let { action ->
         AlertDialog(
-            onDismissRequest = { pendingAction = null },
+            onDismissRequest = {
+                pendingAction = null
+                pendingActionOrigin = null
+                pendingActionPageGeneration = -1
+                pendingActionSelector = ""
+                pendingActionValue = ""
+            },
             title = {
                 Text(
                     when (action) {
@@ -671,27 +749,47 @@ fun BrowserScreen() {
                 )
             },
             text = {
-                Text("Селектор: $selector\n\n${if (action == "fill") "Будет изменено значение поля (само значение здесь не отображается)." else "Это действие выполняется в открытой авторизованной сессии сайта. Проверь последствия перед продолжением."}")
+                Text("Сайт: ${pendingActionOrigin ?: "неизвестный сайт"}\nСелектор: $pendingActionSelector\n\n${if (action == "fill") "Будет изменено значение поля (само значение здесь не отображается)." else "Это действие выполняется в открытой авторизованной сессии сайта. Проверь последствия перед продолжением."}")
             },
             confirmButton = {
                 TextButton(onClick = {
+                    val confirmedOrigin = pendingActionOrigin
+                    val confirmedPageGeneration = pendingActionPageGeneration
+                    val confirmedSelector = pendingActionSelector
+                    val confirmedValue = pendingActionValue
                     pendingAction = null
+                    pendingActionOrigin = null
+                    pendingActionPageGeneration = -1
+                    pendingActionSelector = ""
+                    pendingActionValue = ""
                     scope.launch {
+                        val activeOrigin = secureOrigin(browser.url.orEmpty())
+                        if (!com.minis.aiautomationhub.script.isBrowserConfirmationStillValid(
+                                confirmedOrigin, activeOrigin, confirmedPageGeneration, pageGeneration, proxyReady, proxyVerified
+                            )) {
+                            actionResult = "Страница или защищённое соединение изменились после открытия подтверждения. Действие отменено."
+                            return@launch
+                        }
                         val operation = when (action) {
                             "fill" -> BrowserOperation.FILL
                             "submit" -> BrowserOperation.SUBMIT
                             else -> BrowserOperation.CLICK
                         }
-                        val result = executeBrowserRequest(
-                            browser,
-                            BrowserActionRequest(operation, selector = selector, value = fillValue)
+                        val result = executeBrowserRequestWithNavigationWait(
+                            BrowserActionRequest(operation, selector = confirmedSelector, value = confirmedValue)
                         )
                         actionResult = result.output
                     }
                 }) { Text("Подтвердить действие") }
             },
             dismissButton = {
-                TextButton(onClick = { pendingAction = null }) { Text("Отмена") }
+                TextButton(onClick = {
+                    pendingAction = null
+                    pendingActionOrigin = null
+                    pendingActionPageGeneration = -1
+                    pendingActionSelector = ""
+                    pendingActionValue = ""
+                }) { Text("Отмена") }
             }
         )
     }
