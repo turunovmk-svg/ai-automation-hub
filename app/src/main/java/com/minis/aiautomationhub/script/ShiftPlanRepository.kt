@@ -10,6 +10,9 @@ enum class ShiftStatus {
 }
 
 /** Explicit state machine: terminal plans cannot be silently reopened or rewritten. */
+internal fun isFutureShiftSchedule(scheduledAtEpochMillis: Long, nowEpochMillis: Long): Boolean =
+    nowEpochMillis > 0L && scheduledAtEpochMillis > nowEpochMillis
+
 internal fun ShiftStatus.canTransitionTo(next: ShiftStatus): Boolean = when (this) {
     ShiftStatus.SCHEDULED -> next == ShiftStatus.APPLYING ||
         next == ShiftStatus.CONFLICT || next == ShiftStatus.CANCELLED || next == ShiftStatus.FAILED
@@ -95,7 +98,7 @@ class ShiftPlanRepository(context: Context) {
     @Synchronized
     fun create(plan: ShiftPlan, now: Long = System.currentTimeMillis()): Boolean {
         // A plan created for a time already in the past must not be reported as scheduled.
-        if (now <= 0L || plan.scheduledAtEpochMillis <= now ||
+        if (!isFutureShiftSchedule(plan.scheduledAtEpochMillis, now) ||
             plan.validate(now) != null || plan.status != ShiftStatus.SCHEDULED || get(plan.id) != null
         ) return false
         return prefs.edit().putString(PLAN_PREFIX + plan.id, gson.toJson(plan)).commit()
