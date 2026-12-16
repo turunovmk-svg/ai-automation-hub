@@ -24,6 +24,17 @@ class ExecutionLogPolicyTest {
     }
 
     @Test
+    fun `redacts camelCase proxy authorization and SetCookie values`() {
+        val safe = ExecutionLogPolicy.redactSensitiveText(
+            "proxyAuthorization=proxy-private-secret SetCookie=cookie-private-secret"
+        )
+        assertFalse(safe.contains("proxy-private-secret"))
+        assertFalse(safe.contains("cookie-private-secret"))
+        assertTrue(safe.contains("proxyAuthorization=***"))
+        assertTrue(safe.contains("SetCookie=***"))
+    }
+
+    @Test
     fun `redacts entire compound cookie header`() {
         val raw = "Cookie: session=first-secret; auth=second-secret; preferences=third-value"
         val safe = ExecutionLogPolicy.redactSensitiveText(raw)
