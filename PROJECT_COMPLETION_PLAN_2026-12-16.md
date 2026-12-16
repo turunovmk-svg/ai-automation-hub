@@ -100,3 +100,7 @@
 
 - Updated the Integrations screen to display the AI endpoint probe's caveat instead of hiding it behind a generic "not verified" label.
 - Latest integration-status UI commit: `2d169019c4e801431a3d5f0d461eb6494e43dcab`.
+
+- Runner/history source audit found `recordExecution` ignored the Boolean result from durable history persistence. It now returns an explicit failure status if history cannot be committed and warns that external side effects may already have happened, preventing a silent false-success. Rejected confirmation history no longer copies the raw prompt into the execution log, reducing the chance of page-derived or sensitive text being retained.
+- Graph audit found a missing control-flow path after a Condition: branch exits did not reconnect to the next top-level step, and empty branches had no continuation edge. The graph builder now connects each non-empty branch's final step to the next step and routes empty TRUE/FALSE branches directly onward. Added a regression test for both cases.
+- Latest relevant commits: `86fc75a32e08dad6ecc1487ece34938326bc056f` (history safety), `d131460696bca779a494415f051d4acf968df8f9` (condition exits), `0ada2e7077f063d54e6b468343ce13fcf98336ee` (condition continuation test).
