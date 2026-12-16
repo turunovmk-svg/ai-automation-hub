@@ -149,6 +149,10 @@ class HttpEngineTest {
         val headers = linkedMapOf(
             "Authorization" to "Bearer top-secret",
             "X-Api-Key" to "private",
+            "X-Access-Key" to "access-secret",
+            "access-key" to "access-secret-2",
+            "X_Api_Key" to "underscore-secret",
+            "X-Auth-Token" to "token-secret",
             "Cookie" to "session=secret",
             "Accept" to "application/json",
             "Content-Type" to "application/json"
@@ -156,6 +160,10 @@ class HttpEngineTest {
         stripSensitiveHeadersOnCrossOriginRedirect(headers)
         assertFalse(headers.containsKey("Authorization"))
         assertFalse(headers.containsKey("X-Api-Key"))
+        assertFalse(headers.containsKey("X-Access-Key"))
+        assertFalse(headers.containsKey("access-key"))
+        assertFalse(headers.containsKey("X_Api_Key"))
+        assertFalse(headers.containsKey("X-Auth-Token"))
         assertFalse(headers.containsKey("Cookie"))
         assertTrue(headers.containsKey("Accept"))
         assertTrue(headers.containsKey("Content-Type"))
