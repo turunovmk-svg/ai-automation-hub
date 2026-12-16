@@ -1,6 +1,10 @@
 package com.minis.aiautomationhub.script
 
 import android.content.Context
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -91,33 +95,36 @@ class ShiftApplyWorker(
         }
 
         if (scripts.wasShiftApplied(plan.id, plan.scriptId)) {
-            return if (plans.transition(
+            val finalized = plans.transition(
+                plan.id,
+                ShiftStatus.APPLYING,
+                ShiftStatus.APPLIED,
+                appliedAtEpochMillis = System.currentTimeMillis()
+            )
+            if (finalized) notifyShiftResult(applicationContext, plan, ShiftStatus.APPLIED)
+            return if (finalized) Result.success() else Result.retry()
+        }
+
+        return when (val outcome = scripts.applyShiftPlan(plan)) {
+            is ShiftPersistenceResult.Applied, ShiftPersistenceResult.AlreadyApplied -> {
+                val finalized = plans.transition(
                     plan.id,
                     ShiftStatus.APPLYING,
                     ShiftStatus.APPLIED,
                     appliedAtEpochMillis = System.currentTimeMillis()
                 )
-            ) Result.success() else Result.retry()
-        }
-
-        return when (val outcome = scripts.applyShiftPlan(plan)) {
-            is ShiftPersistenceResult.Applied, ShiftPersistenceResult.AlreadyApplied -> {
-                if (plans.transition(
-                        plan.id,
-                        ShiftStatus.APPLYING,
-                        ShiftStatus.APPLIED,
-                        appliedAtEpochMillis = System.currentTimeMillis()
-                    )
-                ) Result.success() else Result.retry()
+                if (finalized) notifyShiftResult(applicationContext, plan, ShiftStatus.APPLIED)
+                if (finalized) Result.success() else Result.retry()
             }
             is ShiftPersistenceResult.Conflict -> {
-                if (plans.transition(
-                        plan.id,
-                        ShiftStatus.APPLYING,
-                        ShiftStatus.CONFLICT,
-                        errorCode = outcome.code.take(64).uppercase().replace(Regex("[^A-Z0-9_]"), "_")
-                    )
-                ) Result.success() else Result.retry()
+                val finalized = plans.transition(
+                    plan.id,
+                    ShiftStatus.APPLYING,
+                    ShiftStatus.CONFLICT,
+                    errorCode = outcome.code.take(64).uppercase().replace(Regex("[^A-Z0-9_]"), "_")
+                )
+                if (finalized) notifyShiftResult(applicationContext, plan, ShiftStatus.CONFLICT)
+                if (finalized) Result.success() else Result.retry()
             }
             ShiftPersistenceResult.PersistenceFailure -> Result.retry()
         }
@@ -125,5 +132,34 @@ class ShiftApplyWorker(
 
     companion object {
         const val KEY_PLAN_ID = "shift_plan_id"
+    }
+}
+
+
+/** Status-only notification: never include workflow payloads, step contents, or secrets. */
+private fun notifyShiftResult(context: Context, plan: ShiftPlan, status: ShiftStatus) {
+    runCatching {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channelId = "ai_automation_hub_shift_status"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(channelId, "Сдвиг", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "Результаты запланированных изменений сценариев"
+                }
+            )
+        }
+        val (title, message) = when (status) {
+            ShiftStatus.APPLIED -> "Сдвиг применён" to "Изменён один шаг сохранённого сценария."
+            ShiftStatus.CONFLICT -> "Конфликт сдвига" to "Сценарий изменился. Запланированное изменение не перезаписало его."
+            ShiftStatus.FAILED -> "Сдвиг не выполнен" to "Проверьте состояние запланированного изменения в приложении."
+            else -> return@runCatching
+        }
+        val notification = Notification.Builder(context, channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setAutoCancel(true)
+            .build()
+        manager.notify((plan.id.hashCode() and 0x7fffffff), notification)
     }
 }
