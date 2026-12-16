@@ -228,6 +228,7 @@ class ScriptEngine(
     private val completedStepIds = mutableSetOf<String>()
     /** Nested loop bodies have no durable iteration cursor; their checkpoints must fail closed. */
     private var nonResumableNestedDepth = 0
+    private var executionStartNotified = false
     /** Переменные, значение которых получено из секрета — маскируются в логах/выводе. */
     private val secretDerivedVars = mutableSetOf<String>()
 
@@ -278,6 +279,7 @@ class ScriptEngine(
         val startTime = System.currentTimeMillis()
         variables.clear()
         nonResumableNestedDepth = 0
+        executionStartNotified = false
         secretDerivedVars.clear()
         logLines.clear()
         toolResults.clear()
@@ -449,7 +451,10 @@ class ScriptEngine(
             // For resumed approvals, distinguish preflight/cancellation from a step
             // that may have performed an external side effect. Mark immediately before
             // entering the first not-yet-completed step; skipped completed steps do not count.
-            executionStartListener?.invoke()
+            if (!executionStartNotified) {
+                executionStartNotified = true
+                executionStartListener?.invoke()
+            }
             executeStep(step)
             // Emit completion only after the step returns successfully; UI must not
             // count a merely-started or failed step as completed.
