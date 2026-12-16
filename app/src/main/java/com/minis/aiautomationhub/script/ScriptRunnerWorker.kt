@@ -37,6 +37,15 @@ class ScriptRunnerWorker(
         val script = repository.getScriptById(scriptId)
             ?: return Result.failure(workDataOf(KEY_ERROR to "Сценарий $scriptId не найден"))
 
+        // Defense in depth: stale WorkManager jobs created by an older app version
+        // must not attempt to launch activities or use accessibility from background.
+        if (stepsRequireForegroundInteraction(script.steps)) {
+            ScheduleManager(applicationContext).setStatus(scriptId, ScheduleStatus.PAUSED)
+            return Result.failure(workDataOf(
+                KEY_ERROR to "Сценарий требует открытого экрана; запустите его из приложения на переднем плане"
+            ))
+        }
+
         // PC-04: после фактического старта ожидание сети завершено
         ScheduleManager(applicationContext).markExecutionStarted(scriptId)
 
