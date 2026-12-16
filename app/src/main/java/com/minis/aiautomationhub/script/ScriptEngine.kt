@@ -486,6 +486,7 @@ class ScriptEngine(
                 if (trackCompletion) {
                     completedStepIds.add(step.id)
                 }
+                checkpointStepInFlight = false
                 notifyCheckpoint()
                 if (isCancelled()) {
                     throw kotlinx.coroutines.CancellationException("Выполнение отменено")
