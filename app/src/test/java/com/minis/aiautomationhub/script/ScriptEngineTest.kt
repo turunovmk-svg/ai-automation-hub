@@ -714,8 +714,9 @@ class ScriptEngineTest {
         assertEquals(4, host.httpCalls.size)
     }
 
+    // This is an engine-level test with FakeScriptHost, not a full Android/UI/network end-to-end test.
     @Test
-    fun endToEndWorkflowMultiStepExecutesAndRecordsEveryStepResult() = runTest {
+    fun engineExecutesMultiStepWorkflowAndRecordsEveryStepResult() = runTest {
         val host = FakeScriptHost()
         host.nextHttpResult = HttpResult(true, 200, "{\"status\":\"ok\"}")
         val script = ScriptDefinition(
@@ -775,7 +776,7 @@ class ScriptEngineTest {
     }
 
     @Test
-    fun failedStepStopsExecutionAndRecordsFailureWithoutRunningLaterSteps() = runTest {
+    fun failedHttpStepStopsEngineExecutionAndRecordsFailureWithoutRunningLaterSteps() = runTest {
         host.nextHttpResult = HttpResult(false, 503, "", "unavailable")
         val script = ScriptDefinition(
             id = "wf-fail",
