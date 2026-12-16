@@ -142,6 +142,36 @@ object ScriptGraphBuilder {
     }
 }
 
+
+/**
+ * Applies a visual "connect A → B" gesture to the executable top-level sequence.
+ *
+ * The current engine executes the ordered ScriptStep tree, not arbitrary graph edges.
+ * Therefore the only safe free-form connection gesture supported here is reordering
+ * two top-level, non-Condition steps. Branches must be edited through Condition's
+ * onTrue/onFalse lists so the diagram never promises behavior the engine won't run.
+ */
+fun reorderTopLevelStepAfter(
+    script: ScriptDefinition,
+    fromStepId: String,
+    toStepId: String
+): ScriptDefinition? {
+    if (fromStepId == toStepId) return null
+    val sourceIndex = script.steps.indexOfFirst { it.id == fromStepId }
+    val targetIndex = script.steps.indexOfFirst { it.id == toStepId }
+    if (sourceIndex < 0 || targetIndex < 0) return null
+    if (script.steps[sourceIndex] is ScriptStep.Condition) return null
+
+    val reordered = script.steps.toMutableList()
+    val target = reordered.removeAt(targetIndex)
+    val newSourceIndex = reordered.indexOfFirst { it.id == fromStepId }
+    if (newSourceIndex < 0) return null
+    reordered.add(newSourceIndex + 1, target)
+    if (reordered == script.steps) return script
+    // Old arbitrary connection metadata is intentionally not used to drive execution.
+    return script.copy(steps = reordered, connections = emptyMap())
+}
+
 /** Валидатор графа сценария. */
 object ScriptGraphValidator {
 
