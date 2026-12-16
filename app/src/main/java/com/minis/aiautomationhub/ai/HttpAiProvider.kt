@@ -93,6 +93,9 @@ class HttpAiProvider(
         if (description.isBlank()) {
             return AiResult.Error("Введите описание сценария")
         }
+        if (description.length > 12_000) {
+            return AiResult.Error("Описание слишком длинное (максимум 12000 символов)")
+        }
         if (baseUrl.isBlank() || model.isBlank()) {
             return AiResult.Error("Не заданы endpoint или модель AI-провайдера")
         }
@@ -103,8 +106,11 @@ class HttpAiProvider(
         ) {
             return AiResult.Error("AI endpoint должен быть корректным HTTPS URL без встроенных учётных данных")
         }
-        val apiKey = secretStore.get(apiKeySecretName)
-            ?: return AiResult.Error("Секрет '$apiKeySecretName' не найден. Добавьте его на экране «Секреты».")
+        val apiKey = try {
+            secretStore.get(apiKeySecretName)
+        } catch (_: Exception) {
+            return AiResult.Error("Не удалось прочитать секрет AI-провайдера")
+        } ?: return AiResult.Error("Секрет '$apiKeySecretName' не найден. Добавьте его на экране «Секреты».")
 
         val url = baseUrl.trim().trimEnd('/') + "/chat/completions"
         val body = JSONObject().apply {
@@ -133,7 +139,12 @@ class HttpAiProvider(
             timeoutMs = timeoutMs
         )
 
-        val response = httpEngine.execute(spec)
+        val response = try {
+            httpEngine.execute(spec)
+        } catch (_: Exception) {
+            // Never surface transport exception details; they may include request data.
+            return AiResult.Error("Ошибка запроса к AI-провайдеру")
+        }
         if (!response.success) {
             // Не показываем произвольные сетевые ошибки: они могут содержать
             // фрагменты запроса, заголовки или другие пользовательские данные.
