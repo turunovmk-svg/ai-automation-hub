@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -65,7 +66,7 @@ fun ShiftScreen(onBack: () -> Unit) {
     val timeFormatter = remember { DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", Locale.getDefault()) }
     val zone = remember { ZoneId.systemDefault() }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxSize()) {
         commonStatusBar()
         commonSheet(scrollable = true) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
