@@ -50,7 +50,7 @@ class ExecutionLogPolicyTest {
         val record = ExecutionRecord(
             id = "exec-id",
             scriptId = "script-id",
-            scriptName = "n".repeat(ExecutionLogPolicy.MAX_SCRIPT_NAME_CHARS + 100),
+            scriptName = "api_key=workflow-secret-" + "n".repeat(ExecutionLogPolicy.MAX_SCRIPT_NAME_CHARS + 100),
             status = ScriptStatus.FAILED,
             startedAt = "s".repeat(100),
             finishedAt = "f".repeat(100),
@@ -59,6 +59,7 @@ class ExecutionLogPolicyTest {
         )
         val bounded = ExecutionLogPolicy.boundRecord(record)
         assertEquals(ExecutionLogPolicy.MAX_SCRIPT_NAME_CHARS, bounded.scriptName.length)
+        assertTrue(!bounded.scriptName.contains("workflow-secret-"))
         assertEquals(64, bounded.startedAt.length)
         assertEquals(64, bounded.finishedAt!!.length)
         assertEquals(0L, bounded.durationMs)
