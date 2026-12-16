@@ -868,6 +868,8 @@ fun RoutesScreen(
     }
 }
 
+}
+
 /** Кнопка переключения режима редактора. */
 @Composable
 private fun ModeButton(
