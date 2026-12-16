@@ -149,8 +149,7 @@ object UrlGuard {
                 // whole block rather than relying on a short list of individual subranges.
                 val isIetfProtocolAssignment = bytes[0] == 0x20.toByte() &&
                     bytes[1] == 0x01.toByte() &&
-                    (bytes[2].toInt() and 0xFF) == 0x00 &&
-                    (bytes[3].toInt() and 0xFE) == 0x00
+                    (bytes[2].toInt() and 0xFE) == 0x00
                 if (isIetfProtocolAssignment) return true
                 // Teredo (2001:0000::/32) and 6to4 (2002::/16) can tunnel to
                 // embedded IPv4 destinations, so reject them instead of trying to
