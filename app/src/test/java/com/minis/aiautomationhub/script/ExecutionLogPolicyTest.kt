@@ -17,6 +17,13 @@ class ExecutionLogPolicyTest {
     }
 
     @Test
+    fun `redacts compact X prefixed credentials in diagnostic text`() {
+        val safe = ExecutionLogPolicy.redactSensitiveText("XApiKey=private-api-key XAccessKey=private-access-key")
+        assertFalse(safe.contains("private-api-key"))
+        assertFalse(safe.contains("private-access-key"))
+    }
+
+    @Test
     fun `redacts entire compound cookie header`() {
         val raw = "Cookie: session=first-secret; auth=second-secret; preferences=third-value"
         val safe = ExecutionLogPolicy.redactSensitiveText(raw)
