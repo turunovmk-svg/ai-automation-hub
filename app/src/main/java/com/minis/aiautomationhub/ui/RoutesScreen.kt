@@ -307,35 +307,28 @@ fun RoutesScreen(
                         color = colors.onSurfaceVariant
                     )
                 }
-                if (experienceMode == "professional") {
-                    Row {
-                        ModeButton(mode = EditorMode.Graph, current = mode, label = "СХЕМА") {
-                            mode = EditorMode.Graph
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        ModeButton(mode = EditorMode.List, current = mode, label = "СПИС") {
-                            mode = EditorMode.List
-                        }
+                Row {
+                    ModeButton(mode = EditorMode.List, current = mode, label = "СПИСОК") {
+                        mode = EditorMode.List
                     }
-                } else {
-                    Text(
-                        text = "ПРОСТОЙ РЕЖИМ · СПИСОК ШАГОВ",
-                        style = typography.monoSmall,
-                        color = colors.plot
-                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    ModeButton(mode = EditorMode.Graph, current = mode, label = "ВИЗУАЛЬНАЯ СХЕМА") {
+                        mode = EditorMode.Graph
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            if (experienceMode == "simple") {
-                Text(
-                    text = "Добавляйте шаги снизу и нажимайте на шаг, чтобы настроить его. Перед запуском проверьте предупреждения.",
-                    style = typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-            }
+            Text(
+                text = if (mode == EditorMode.Graph)
+                    "Собирайте сценарий узлами: перетащите блоки, коснитесь выходного порта, затем нужного блока — между ними появится связь. Масштабируйте и перемещайте полотно двумя пальцами."
+                else
+                    "Добавляйте шаги снизу и нажимайте на шаг, чтобы настроить его. Перед запуском проверьте предупреждения.",
+                style = typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
 
             // Сообщения валидации и сохранения
             validationMessage?.let { msg ->
