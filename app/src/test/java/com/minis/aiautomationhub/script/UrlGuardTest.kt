@@ -43,7 +43,10 @@ class UrlGuardTest {
             "http://172.16.0.1/",
             "http://192.168.1.1/",
             "http://169.254.169.254/",
-            "http://2130706433/"
+            "http://2130706433/",
+            "http://0x7f000001/",
+            "http://0177.0.0.1/",
+            "http://127.1/"
         ).forEach { url ->
             assertFalse("Should block $url", UrlGuard.checkSyntax(url).valid)
         }
