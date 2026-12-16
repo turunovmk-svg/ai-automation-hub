@@ -463,10 +463,32 @@ class ScriptRepository private constructor(context: Context) {
             }
     }
 
+    @Synchronized
     fun savePendingConfirmation(confirmation: PendingConfirmation): Boolean {
         if (!isValidStorageId(confirmation.id) || !isValidStorageId(confirmation.scriptId)) return false
         val json = gson.toJson(confirmation)
         return prefs.edit().putString("pending_${confirmation.id}", json).commit()
+    }
+
+    /**
+     * Atomically claim one unresolved confirmation. The record is re-read and removed
+     * under the repository monitor, so concurrent approve/reject calls cannot both win.
+     * The returned value is usable only when the synchronous removal commit succeeds.
+     */
+    @Synchronized
+    fun consumePendingConfirmation(id: String, expectedScriptId: String): PendingConfirmation? {
+        if (!isValidStorageId(id) || !isValidStorageId(expectedScriptId)) return null
+        val key = "pending_$id"
+        val raw = prefs.getString(key, null) ?: return null
+        val pending = try {
+            gson.fromJson(raw, PendingConfirmation::class.java)
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        if (pending.id != id || pending.scriptId != expectedScriptId ||
+            !isValidStorageId(pending.id) || pending.confirmed != null
+        ) return null
+        return if (prefs.edit().remove(key).commit()) pending else null
     }
 
     fun deletePendingConfirmation(id: String): Boolean {
