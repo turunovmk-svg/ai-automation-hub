@@ -92,6 +92,14 @@ class ScriptRunner(private val context: Context) {
         script: ScriptDefinition,
         resume: Boolean = false,
         confirmationHandler: UserConfirmationHandler? = null
+    ): ExecutionResult = runInternal(script, resume, confirmationHandler, reservation = null)
+
+    /** Uses an execution token already reserved by approvePending, if supplied. */
+    private suspend fun runInternal(
+        script: ScriptDefinition,
+        resume: Boolean,
+        confirmationHandler: UserConfirmationHandler?,
+        reservation: AtomicBoolean?
     ): ExecutionResult {
         // WorkManager отменяет корутину doWork через её Job (onStopped() final в 2.9.0).
         // Движок переводит отмену корутины в кооперативную остановку: проверяет и
@@ -103,18 +111,28 @@ class ScriptRunner(private val context: Context) {
         // Any existing entry means another invocation owns this script ID.
         // Checking only the existing flag allowed two callers to run concurrently
         // while the first invocation had not yet requested cancellation.
-        val alreadyRunning = synchronized(running) {
-            running.putIfAbsent(script.id, AtomicBoolean(false)) != null
-        }
-        if (alreadyRunning) {
-            return@withContext ExecutionResult(
+        val cancelFlag = if (reservation == null) {
+            val acquired = synchronized(running) {
+                val token = AtomicBoolean(false)
+                if (running.putIfAbsent(script.id, token) == null) token else null
+            }
+            acquired ?: return@withContext ExecutionResult(
                 status = ScriptStatus.FAILED,
                 log = listOf("Сценарий уже выполняется"),
                 durationMs = 0,
                 error = "ALREADY_RUNNING"
             )
+        } else {
+            if (running[script.id] !== reservation) {
+                return@withContext ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = listOf("Резерв выполнения потерян; действие не запускалось"),
+                    durationMs = 0,
+                    error = "EXECUTION_RESERVATION_LOST"
+                )
+            }
+            reservation
         }
-        val cancelFlag = running[script.id]!!
         executionProgress[script.id] = ScriptExecutionProgress(totalSteps = script.steps.size)
 
         try {
@@ -191,7 +209,7 @@ class ScriptRunner(private val context: Context) {
 
             return@withContext recordExecution(script, result)
         } finally {
-            running.remove(script.id)
+            running.remove(script.id, cancelFlag)
             executionProgress.remove(script.id)
         }
     }
@@ -287,45 +305,60 @@ class ScriptRunner(private val context: Context) {
                 error = "RESUME_CHECKPOINT_MISSING_OR_INVALID"
             )
         }
-        // Re-read and atomically claim the exact candidate. Concurrent approve/reject
-        // requests for this same record cannot both proceed past this point.
-        val pending = repository.consumePendingConfirmation(candidate.id, script.id, candidate.stepId)
-            ?: return ExecutionResult(
-                status = ScriptStatus.FAILED,
-                log = listOf("Подтверждение уже использовано или изменено другим запросом; действие не запускалось этим запросом"),
-                durationMs = 0,
-                error = "PENDING_CONFIRMATION_ALREADY_CONSUMED"
-            )
-        val claimedStepId = pending.stepId ?: return ExecutionResult(
+        // Reserve execution ownership BEFORE consuming the approval. A competing fresh
+        // run or second approval cannot acquire this script ID between claim and resume.
+        val reservation = synchronized(running) {
+            val token = AtomicBoolean(false)
+            if (running.putIfAbsent(script.id, token) == null) token else null
+        } ?: return ExecutionResult(
             status = ScriptStatus.FAILED,
-            log = listOf("Ожидающее подтверждение не связано с конкретным шагом; действие не запускалось"),
+            log = listOf("Сценарий уже выполняется; ожидающее подтверждение сохранено"),
             durationMs = 0,
-            error = "PENDING_CONFIRMATION_STEP_UNKNOWN"
+            error = "ALREADY_RUNNING"
         )
-        val result = run(
-            script,
-            resume = true,
-            confirmationHandler = { stepId, prompt ->
-                if (stepId == claimedStepId) true
-                else throw ConfirmationRequiredException(prompt, stepId)
-            }
-        )
-        // Restore the pending approval only for errors that prove execution never
-        // reached the engine's side-effecting steps. Never restore it after an arbitrary
-        // failure/cancellation: the approved action may already have happened.
-        val definitelyNotStarted = result.error in setOf(
-            "ALREADY_RUNNING",
-            "VALIDATION_FAILED",
-            "RESUME_CHECKPOINT_MISSING_OR_INVALID"
-        )
-        if (definitelyNotStarted && !repository.savePendingConfirmation(pending)) {
-            return result.copy(
+
+        var claimedPending: PendingConfirmation? = null
+        try {
+            currentCoroutineContext().ensureActive()
+            val pending = repository.consumePendingConfirmation(candidate.id, script.id, candidate.stepId)
+                ?: return ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = listOf("Подтверждение уже использовано или изменено другим запросом; действие не запускалось этим запросом"),
+                    durationMs = 0,
+                    error = "PENDING_CONFIRMATION_ALREADY_CONSUMED"
+                )
+            claimedPending = pending
+            val claimedStepId = pending.stepId ?: return ExecutionResult(
                 status = ScriptStatus.FAILED,
-                error = "PENDING_CONFIRMATION_RESTORE_FAILED",
-                log = result.log + "Не удалось восстановить ожидающее подтверждение. Автоматическое повторение запрещено; проверьте состояние сценария."
+                log = listOf("Ожидающее подтверждение не связано с конкретным шагом; действие не запускалось"),
+                durationMs = 0,
+                error = "PENDING_CONFIRMATION_STEP_UNKNOWN"
             )
+            val result = runInternal(
+                script,
+                resume = true,
+                confirmationHandler = { stepId, prompt ->
+                    if (stepId == claimedStepId) true
+                    else throw ConfirmationRequiredException(prompt, stepId)
+                },
+                reservation = reservation
+            )
+            val definitelyNotStarted = result.error in setOf(
+                "VALIDATION_FAILED",
+                "RESUME_CHECKPOINT_MISSING_OR_INVALID"
+            )
+            if (definitelyNotStarted && !repository.savePendingConfirmation(pending)) {
+                return result.copy(
+                    status = ScriptStatus.FAILED,
+                    error = "PENDING_CONFIRMATION_RESTORE_FAILED",
+                    log = result.log + "Не удалось восстановить ожидающее подтверждение. Автоматическое повторение запрещено; проверьте состояние сценария."
+                )
+            }
+            return result
+        } finally {
+            running.remove(script.id, reservation)
+            if (claimedPending == null) executionProgress.remove(script.id)
         }
-        return result
     }
 
     /** Отклонить ожидающее действие: сценарий завершается как CANCELLED. */
