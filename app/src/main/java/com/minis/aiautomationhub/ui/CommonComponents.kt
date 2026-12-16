@@ -226,57 +226,6 @@ fun commonIndexBlock(
     }
 }
 
-@Composable
-fun commonDock(items: List<DockItem>) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 10.dp, bottom = 18.dp, start = 18.dp, end = 12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            items.forEach { item ->
-                commonDockItemComposable(
-                    icon = item.icon,
-                    label = item.label,
-                    active = item.active
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun commonDockItemComposable(
-    icon: ImageVector,
-    label: String,
-    active: Boolean
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        androidx.compose.material3.Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (active) Color.White else Color.LightGray
-        )
-        Text(
-            text = label,
-            color = if (active) Color.White else Color.LightGray,
-            modifier = Modifier.padding(top = 6.dp)
-        )
-    }
-}
-
-data class DockItem(
-    val icon: ImageVector,
-    val label: String,
-    val active: Boolean
-)
-
 object commonIcons {
     val dockPulse = Icons.Filled.AccessAlarm
     val dockRoutes = Icons.Filled.List
