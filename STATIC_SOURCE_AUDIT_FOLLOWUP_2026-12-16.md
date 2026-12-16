@@ -80,7 +80,8 @@ MiniS's read-only production report documented a live Worker response shaped as 
 **Fix on this branch:**
 - Added `isCompatibleBackendHealth`, requiring HTTP 200, `success: true`, the expected service name, and numeric API version `1`.
 - Integrations now distinguishes a Worker that responds but has an incompatible health contract from a compatible backend.
-- Added `BackendHealthContractTest` for the expected contract, the reported legacy response, failed health and malformed JSON.
+- Added `BackendHealthContractTest` for the expected contract, the reported legacy response, failed health, malformed JSON, coercible string/number fields, and fractional API versions.
+- Tightened JSON type validation: `success` must be a JSON boolean, `service` a JSON string, and `version` a JSON number mathematically equal to 1 (not a truncated fractional value).
 
 **Evidence status:** source and test files were read back from GitHub. JVM tests and Android build have not been run, so tests are added but not executed. No Cloudflare changes, deploy, main-branch changes or merge.
 
