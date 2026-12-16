@@ -77,4 +77,12 @@ class WorkflowValidatorAndroidActionTest {
         assertTrue("nested branches must not bypass publication secret checks", error is IllegalArgumentException)
     }
 
+
+    @Test
+    fun aiWorkflowRejectsBlankStepIdentity() {
+        val invalid = """{"id":"blank-step","name":"Blank step","version":1,"steps":[{"type":"log","message":"hello","id":""}]}"""
+        val error = runCatching { WorkflowValidator.validate(invalid, emptySet()) }.exceptionOrNull()
+        assertTrue("AI must not emit steps that cannot be tracked or resumed", error is IllegalArgumentException)
+    }
+
 }
