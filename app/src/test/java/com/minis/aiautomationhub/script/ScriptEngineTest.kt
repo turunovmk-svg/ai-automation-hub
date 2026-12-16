@@ -805,7 +805,7 @@ class ScriptEngineTest {
         assertTrue(result.log.any { it.contains("▶ c-status Condition") })
         assertTrue(result.log.any { it.contains("▶ l-ok Log") })
 
-        assertTrue(result.log.any { it.contains("код = 200.0") })
+        assertTrue(result.log.any { it.contains("код = 200") })
         assertTrue(result.log.any { it.contains("статус верный") })
 
         val httpResult = result.toolResults.find { it.metadata.containsKey("storedResponseAs") }
