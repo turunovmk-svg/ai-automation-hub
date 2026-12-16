@@ -79,6 +79,27 @@ class UrlGuardTest {
         assertNull(UrlGuard.checkOpenUrlCredentialSafety("https://example.com/path?lang=en"))
     }
 
+    @Test fun sanitizesPageUrlsBeforeSendingContextToRemoteAi() {
+        assertEquals(
+            "https://example.com/account",
+            UrlGuard.sanitizePageUrlForAi("https://example.com/account?search=private#section")
+        )
+        listOf(
+            "http://example.com/",
+            "https://user:pass@example.com/",
+            "https://127.0.0.1/",
+            "https://example.com/?access_token=secret",
+            "https://example.com/path/{{secret:API_KEY}}"
+        ).forEach { url ->
+            try {
+                UrlGuard.sanitizePageUrlForAi(url)
+                throw AssertionError("Should reject unsafe AI page URL: $url")
+            } catch (_: IllegalArgumentException) {
+                // Expected: sensitive or non-public URLs must never be sent to remote AI.
+            }
+        }
+    }
+
     @Test fun rejectsInvalidPorts() {
         assertFalse(UrlGuard.checkSyntax("https://example.com:0/").valid)
         assertFalse(UrlGuard.checkSyntax("https://example.com:65536/").valid)
