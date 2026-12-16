@@ -33,12 +33,22 @@ object ScriptTransfer {
     /** Сформировать документ экспорта. */
     fun export(scripts: List<ScriptDefinition>, exportedAt: Long = System.currentTimeMillis()): String {
         require(scripts.size <= MAX_IMPORTED_SCRIPTS) { "Слишком много сценариев для экспорта" }
-        scripts.forEachIndexed { index, script -> validateImportedScript(script, index + 1) }
+        val serializedScripts = ArrayList<Map<*, *>>(scripts.size)
+        var serializedChars = 0L
+        scripts.forEachIndexed { index, script ->
+            validateImportedScript(script, index + 1)
+            val serialized = gson.toJson(script)
+            serializedChars += serialized.length
+            require(serializedChars <= MAX_IMPORT_CHARS) {
+                "Экспорт слишком большой для безопасного импорта"
+            }
+            serializedScripts += gson.fromJson(serialized, Map::class.java)
+        }
         val doc = mapOf(
             "app" to APP_ID,
             "version" to FORMAT_VERSION,
             "exportedAt" to exportedAt,
-            "scripts" to scripts.map { gson.fromJson(gson.toJson(it), Map::class.java) }
+            "scripts" to serializedScripts
         )
         val json = gson.toJson(doc)
         require(json.length <= MAX_IMPORT_CHARS) { "Экспорт слишком большой для безопасного импорта" }
