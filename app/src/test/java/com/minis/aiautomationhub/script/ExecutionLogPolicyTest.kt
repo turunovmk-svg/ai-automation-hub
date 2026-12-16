@@ -35,6 +35,17 @@ class ExecutionLogPolicyTest {
     }
 
     @Test
+    fun `redacts credential-bearing URL path segments and bot tokens`() {
+        val raw = "GET https://api.example.test/api/accessToken/path-private-secret " +
+            "https://api.telegram.test/bot123456:abcdefghijklmnopqrstuvwxyzABCDE/sendMessage"
+        val safe = ExecutionLogPolicy.redactSensitiveText(raw)
+        assertFalse(safe.contains("path-private-secret"))
+        assertFalse(safe.contains("abcdefghijklmnopqrstuvwxyzABCDE"))
+        assertTrue(safe.contains("/accessToken/***"))
+        assertTrue(safe.contains("/bot123456:***"))
+    }
+
+    @Test
     fun `redacts entire compound cookie header`() {
         val raw = "Cookie: session=first-secret; auth=second-secret; preferences=third-value"
         val safe = ExecutionLogPolicy.redactSensitiveText(raw)
