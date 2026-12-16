@@ -348,7 +348,7 @@ class ScriptEngine(
     }
 
     private fun log(message: String) {
-        logLines.add(message)
+        ExecutionLogPolicy.appendBounded(logLines, message)
     }
 
     private fun ScriptValue.toDisplayString(): String = when (this) {
