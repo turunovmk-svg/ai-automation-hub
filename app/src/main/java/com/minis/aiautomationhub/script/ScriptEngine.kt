@@ -253,7 +253,7 @@ class ScriptEngine(
             }
             val checkpointSaved = try {
                 checkpointStepInFlight = false
-                notifyCheckpoint()
+                notifyCheckpoint(includeLegacyListener = false)
                 true
             } catch (_: Exception) {
                 false
@@ -315,10 +315,10 @@ class ScriptEngine(
         return ids
     }
 
-    private fun notifyCheckpoint() {
+    private fun notifyCheckpoint(includeLegacyListener: Boolean = true) {
         val vars = variables.toMap()
         val completed = completedStepIds.toSet()
-        checkpointListener?.invoke(currentTopIndex, vars, completed)
+        if (includeLegacyListener) checkpointListener?.invoke(currentTopIndex, vars, completed)
         checkpointStateListener?.invoke(
             currentTopIndex, vars, completed, secretDerivedVars.toSet(),
             resumeSafe = nonResumableNestedDepth == 0 && !checkpointStepInFlight
@@ -351,7 +351,7 @@ class ScriptEngine(
             // If storage fails, the action is not entered. If the process dies after the
             // action but before completion is committed, resume will fail closed.
             checkpointStepInFlight = true
-            notifyCheckpoint()
+            notifyCheckpoint(includeLegacyListener = false)
             executeStep(step)
 
             // A step that returned successfully is complete even if cancellation arrives
