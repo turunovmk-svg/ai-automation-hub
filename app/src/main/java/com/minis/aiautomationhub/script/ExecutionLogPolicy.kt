@@ -10,13 +10,31 @@ object ExecutionLogPolicy {
     const val MAX_TOTAL_CHARS = 100_000
     const val MAX_SCRIPT_NAME_CHARS = 200
     private const val TRUNCATED_MARKER = "[часть журнала сокращена]"
+    private val bearerPattern = Regex("""(?i)\\bBearer\\s+[A-Za-z0-9._~+/=-]{6,}""")
+    private val querySecretPattern = Regex(
+        """(?i)([?&](?:access_token|refresh_token|token|api_key|client_secret|password|secret|session|credential|signature)=)[^&#\\s]+"""
+    )
+    private val keyValueSecretPattern = Regex(
+        """(?i)\\b(?:authorization|proxy-authorization|cookie|set-cookie|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|session(?:[_-]?id)?|credential|signature)\\b\\s*[:=]\\s*([^&\\s,;]+)"""
+    )
+
+    fun redactSensitiveText(input: String): String {
+        var safe = bearerPattern.replace(input, "Bearer ***")
+        safe = querySecretPattern.replace(safe) { match -> match.groupValues[1] + "***" }
+        safe = keyValueSecretPattern.replace(safe) { match ->
+            val prefix = match.value.substringBefore(match.groupValues[1])
+            prefix + "***"
+        }
+        return safe
+    }
 
     fun boundLines(input: List<String>): List<String> {
         val candidates = input.takeLast(MAX_LINES)
         val selectedNewestFirst = ArrayList<String>(candidates.size)
         var total = 0
         var truncated = input.size > candidates.size
-        for (raw in candidates.asReversed()) {
+        for (untrusted in candidates.asReversed()) {
+            val raw = redactSensitiveText(untrusted)
             if (total >= MAX_TOTAL_CHARS) {
                 truncated = true
                 break
@@ -44,7 +62,7 @@ object ExecutionLogPolicy {
     }
 
     fun appendBounded(target: MutableList<String>, message: String) {
-        target += message.take(MAX_LINE_CHARS)
+        target += redactSensitiveText(message).take(MAX_LINE_CHARS)
         while (target.size > MAX_LINES) target.removeAt(0)
         var total = target.sumOf { it.length.toLong() }
         while (target.isNotEmpty() && total > MAX_TOTAL_CHARS) {
