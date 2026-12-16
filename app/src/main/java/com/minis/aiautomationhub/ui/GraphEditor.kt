@@ -190,10 +190,19 @@ private fun GraphNodeView(
     val colors = hubColors()
     val nodeWidth = (200f * scale).coerceIn(120f, 320f)
     val borderColor = if (selected) colors.plot else colors.outlineVariant
+    val typeColor = when (node.step) {
+        is ScriptStep.Condition -> Color(0xFFB18CFF)       // decision / branching
+        is ScriptStep.BrowserAction, is ScriptStep.OpenUrl -> Color(0xFF54D9F5) // browser
+        is ScriptStep.HttpRequest -> Color(0xFF6CA8FF)     // network / API
+        is ScriptStep.Delay, is ScriptStep.Loop, is ScriptStep.Foreach -> Color(0xFFFFC857) // timing / loops
+        is ScriptStep.XPublishText -> Color(0xFFFF8DB3)    // social
+        is ScriptStep.AndroidAppAction, is ScriptStep.LaunchApp -> Color(0xFF7CE7A6) // device
+        else -> colors.plot
+    }
     val branchColor = when (node.branchLabel) {
         "TRUE" -> Color(0xFF34D399)
         "FALSE" -> Color(0xFFFF6A55)
-        else -> colors.plot
+        else -> typeColor
     }
 
     Box(
