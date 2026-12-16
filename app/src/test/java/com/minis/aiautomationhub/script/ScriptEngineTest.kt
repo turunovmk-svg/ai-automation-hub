@@ -130,6 +130,25 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `successful top-level step clears in-flight checkpoint marker`() = runTest {
+        val resumeSafety = mutableListOf<Boolean>()
+        val script = ScriptDefinition(
+            id = "checkpoint-top-level-success",
+            name = "Checkpoint top-level success",
+            steps = listOf(ScriptStep.Log("safe", id = "safe-step"))
+        )
+
+        val result = ScriptEngine(
+            host = host,
+            checkpointStateListener = { _, _, _, _, resumeSafe -> resumeSafety += resumeSafe }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertTrue("pre-step checkpoint must fail closed", resumeSafety.first() == false)
+        assertTrue("successful step must persist a safe checkpoint", resumeSafety.last())
+    }
+
+    @Test
     fun `progress listener reports active and completed top-level steps`() = runTest {
         val snapshots = mutableListOf<ScriptExecutionProgress>()
         val script = ScriptDefinition(
