@@ -45,3 +45,13 @@
 - Source reviewed: partial, focused on `HubTheme.kt`, `CommonComponents.kt`, `HomeScreen.kt`, `OnboardingScreen.kt`, `RoutesScreen.kt`, `SettingsScreen.kt`, `IntegrationsScreen.kt`, and `AppNavigator.kt`.
 - Build/tests/runtime visual verification: not performed.
 - No merge, PR, release, APK install, or changes to `main`.
+
+
+## Follow-up changes — two editor variants and graph geometry
+
+After the initial audit, two source changes were committed to this same work branch:
+
+1. `RoutesScreen.kt` now exposes **both “СПИСОК” and “ВИЗУАЛЬНАЯ СХЕМА”** regardless of simple/professional experience mode. The simple experience starts in list mode, the professional experience starts in graph mode, but users can switch either way. The graph view has plain-language guidance for dragging nodes, selecting a source port, selecting a target node, and moving/zooming the canvas.
+2. `GraphEditor.kt` now overlays saved `ScriptDefinition.layout` positions on generated defaults, instead of ignoring persisted positions. Connection paths are drawn as curved wires in dp-to-pixel-converted canvas coordinates, aligned with node positions/pan/scale; node dragging converts pointer pixels back to dp before persisting positions.
+
+These are source-level fixes only. No compile or runtime verification was run. The graph remains subject to follow-up tests for branch-specific ports, dragging, zoom/pan, saving/reopening, connection geometry on the target phone, and touch/accessibility behavior. Do not label this editor visually complete until those checks pass.
