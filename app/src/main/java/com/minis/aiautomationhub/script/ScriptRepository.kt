@@ -215,7 +215,7 @@ class ScriptRepository private constructor(context: Context) {
     /** Сохранить execution record и ограничить историю одним атомарным commit. */
     @Synchronized
     fun saveExecutionRecord(record: ExecutionRecord): Boolean {
-        if (record.id.isBlank() || record.scriptId.isBlank()) return false
+        if (!isValidStorageId(record.id) || !isValidStorageId(record.scriptId)) return false
         val json = try {
             gson.toJson(record)
         } catch (_: Exception) {
