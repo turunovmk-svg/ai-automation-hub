@@ -321,14 +321,31 @@ class ScriptRunner(private val context: Context) {
         val checkpoint = ExecutionCheckpoint(
             scriptId, stepIndex, variables, completed, secretDerivedVariables, fingerprint, resumeSafe
         )
-        // Continuing after a failed durable checkpoint would make "resume" skip or repeat
-        // actions unpredictably. Fail the run rather than pretending progress was persisted.
+        // A durable invalidation marker closes the stale-checkpoint window. If the
+        // process dies during replacement, loadCheckpoint refuses the old snapshot.
+        // The marker is cleared only after the new checkpoint is synchronously committed.
+        val invalidKey = "cp_invalid_$scriptId"
+        if (!prefs.putStringSync(invalidKey, "1")) {
+            // Best-effort cleanup; if storage is unavailable, do not continue execution.
+            prefs.removeSync("cp_$scriptId")
+            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+        }
         if (!prefs.putStringSync("cp_$scriptId", gson.toJson(checkpoint))) {
+            // Keep the invalidation marker even if removing the stale value also fails.
+            prefs.removeSync("cp_$scriptId")
+            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+        }
+        if (!prefs.removeSync(invalidKey)) {
+            // A committed snapshot is still not resumable while the marker remains.
+            prefs.removeSync("cp_$scriptId")
             throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
         }
     }
 
     private fun loadCheckpoint(script: ScriptDefinition): ExecutionCheckpoint? {
+        // A marker means a checkpoint write/cleanup was interrupted or failed.
+        // Never fall back to the older value that may still exist under cp_<id>.
+        if (prefs.getString("cp_invalid_${script.id}", null) != null) return null
         val json = prefs.getString("cp_${script.id}", null) ?: return null
         return try {
             val checkpoint = gson.fromJson(json, ExecutionCheckpoint::class.java) ?: return null
@@ -380,7 +397,12 @@ class ScriptRunner(private val context: Context) {
     }
 
     fun clearCheckpoint(scriptId: String): Boolean {
-        return prefs.removeSync("cp_$scriptId")
+        // Mark invalid first so a crash between the two removals cannot expose a stale
+        // checkpoint to a later resume request.
+        val invalidKey = "cp_invalid_$scriptId"
+        if (!prefs.putStringSync(invalidKey, "1")) return false
+        if (!prefs.removeSync("cp_$scriptId")) return false
+        return prefs.removeSync(invalidKey)
     }
 
     fun hasCheckpoint(scriptId: String): Boolean = prefs.getString("cp_$scriptId", null) != null
