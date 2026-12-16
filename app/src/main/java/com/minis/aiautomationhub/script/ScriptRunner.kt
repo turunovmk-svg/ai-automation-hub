@@ -336,19 +336,25 @@ class ScriptRunner(private val context: Context) {
         // process dies during replacement, loadCheckpoint refuses the old snapshot.
         // The marker is cleared only after the new checkpoint is synchronously committed.
         val invalidKey = "cp_invalid_$scriptId"
-        if (!prefs.putStringSync(invalidKey, "1")) {
-            // Best-effort cleanup; if storage is unavailable, do not continue execution.
-            prefs.removeSync("cp_$scriptId")
-            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
-        }
-        if (!prefs.putStringSync("cp_$scriptId", gson.toJson(checkpoint))) {
-            // Keep the invalidation marker even if removing the stale value also fails.
-            prefs.removeSync("cp_$scriptId")
-            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
-        }
-        if (!prefs.removeSync(invalidKey)) {
-            // A committed snapshot is still not resumable while the marker remains.
-            prefs.removeSync("cp_$scriptId")
+        try {
+            if (!prefs.putStringSync(invalidKey, "1")) {
+                throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+            }
+            if (!prefs.putStringSync("cp_$scriptId", gson.toJson(checkpoint))) {
+                throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+            }
+            if (!prefs.removeSync(invalidKey)) {
+                throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+            }
+        } catch (_: Exception) {
+            // Storage APIs can throw as well as return false. Best-effort removal avoids
+            // leaving an older checkpoint available after a partially failed replacement.
+            // Never expose storage exception text in logs/results.
+            try {
+                prefs.removeSync("cp_$scriptId")
+            } catch (_: Exception) {
+                // If storage itself is unavailable, the caller still fails this execution.
+            }
             throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
         }
     }
@@ -409,16 +415,29 @@ class ScriptRunner(private val context: Context) {
 
     fun clearCheckpoint(scriptId: String): Boolean {
         // Mark invalid first so a crash between the two removals cannot expose a stale
-        // checkpoint to a later resume request.
+        // checkpoint to a later resume request. Treat thrown storage errors as failure too.
         val invalidKey = "cp_invalid_$scriptId"
-        if (!prefs.putStringSync(invalidKey, "1")) return false
-        if (!prefs.removeSync("cp_$scriptId")) return false
-        return prefs.removeSync(invalidKey)
+        return try {
+            if (!prefs.putStringSync(invalidKey, "1")) return false
+            if (!prefs.removeSync("cp_$scriptId")) return false
+            prefs.removeSync(invalidKey)
+        } catch (_: Exception) {
+            // If invalidation fails, best-effort removal prevents reuse of a stale snapshot.
+            try {
+                prefs.removeSync("cp_$scriptId")
+            } catch (_: Exception) {
+                // Keep failure closed at the caller; storage is unavailable.
+            }
+            false
+        }
     }
 
-    fun hasCheckpoint(scriptId: String): Boolean =
+    fun hasCheckpoint(scriptId: String): Boolean = try {
         prefs.getString("cp_invalid_$scriptId", null) == null &&
             prefs.getString("cp_$scriptId", null) != null
+    } catch (_: Exception) {
+        false
+    }
 
     private fun formatTimestamp(epochMs: Long): String {
         val format = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
