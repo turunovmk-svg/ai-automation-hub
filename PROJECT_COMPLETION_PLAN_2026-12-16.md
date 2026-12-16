@@ -106,3 +106,7 @@
 - Latest relevant commits: `86fc75a32e08dad6ecc1487ece34938326bc056f` (history safety), `d131460696bca779a494415f051d4acf968df8f9` (condition exits), `0ada2e7077f063d54e6b468343ce13fcf98336ee` (condition continuation test).
 
 - CI workflow hardened: manual build gate now runs `testDebugUnitTest lintDebug assembleDebug` and treats a missing APK artifact as an error instead of a warning. Workflow remains unrun due to the user's CI quota/date constraint.
+
+- Execution history retention now validates record IDs and commits the new record plus deletion of oldest valid records atomically. The old implementation performed multiple asynchronous removals and could ignore failures or overcount malformed history entries.
+- Successful script execution now checks that its durable checkpoint was actually removed. If cleanup fails, the result is explicitly marked as a failure with a warning not to resume automatically, because the workflow's external side effects may already have occurred. This prevents a stale checkpoint from being silently left behind as if cleanup succeeded.
+- These changes are source-reviewed only; unit tests and compilation remain pending until the approved CI window.
