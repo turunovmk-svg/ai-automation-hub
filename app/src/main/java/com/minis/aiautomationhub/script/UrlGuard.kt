@@ -172,6 +172,24 @@ object UrlGuard {
     }
 
     /**
+     * Validates a page URL before its context is sent to a remote AI provider.
+     * Query strings and fragments are deliberately omitted; credential-bearing
+     * query/path values and non-public URL targets are rejected instead.
+     */
+    fun sanitizePageUrlForAi(url: String): String {
+        val normalized = url.trim()
+        require(normalized.length <= MAX_URL_LENGTH) { "Page URL is too long" }
+        val syntax = checkSyntax(normalized)
+        require(syntax.valid && syntax.scheme == "https") {
+            "A safe public HTTPS page URL is required"
+        }
+        require(checkOpenUrlCredentialSafety(normalized) == null) {
+            "Page URL contains credentials and cannot be sent to an AI provider"
+        }
+        return normalized.substringBefore('#').substringBefore('?')
+    }
+
+    /**
      * Проверяет реальные адреса хоста после DNS-резолвинга.
      * Возвращает текст ошибки или null, если все адреса допустимы.
      */
