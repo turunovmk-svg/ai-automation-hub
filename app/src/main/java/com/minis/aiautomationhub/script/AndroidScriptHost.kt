@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import java.net.InetAddress
 
 /**
  * Android-реализация [ScriptHost].
@@ -85,6 +86,20 @@ class AndroidScriptHost(private val context: Context) : ScriptHost {
         val credentialError = UrlGuard.checkOpenUrlCredentialSafety(url)
         if (credentialError != null) {
             return HostResult(false, credentialError)
+        }
+        // ACTION_VIEW bypasses HttpEngine, so perform a DNS preflight here too.
+        // Every returned address must be public; never open a hostname whose answer
+        // includes a private/reserved destination. The external browser still owns
+        // its own DNS lookup, so sensitive automation must use the pinned Browser Manager.
+        val host = syntax.host ?: return HostResult(false, "URL must contain a host")
+        val addresses = try {
+            InetAddress.getAllByName(host).toList()
+        } catch (_: Exception) {
+            return HostResult(false, "Не удалось проверить DNS-адрес URL")
+        }
+        val addressError = UrlGuard.checkResolvedAddresses(host, addresses)
+        if (addressError != null) {
+            return HostResult(false, "Открытие URL заблокировано: адрес не является публичным")
         }
         return try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
