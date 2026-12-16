@@ -8,7 +8,7 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "ai-automation-hub-db"
-database_id = "REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID"
+database_id = "b48a0a36-9a8e-4b91-bba3-d2c09f706a21"
 migrations_dir = "migrations"
 
 [observability]
