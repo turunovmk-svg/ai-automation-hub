@@ -381,9 +381,16 @@ class ScriptRunner(private val context: Context) {
         }
     }
 
-    fun hasCheckpoint(scriptId: String): Boolean =
-        prefs.getString("cp_invalid_$scriptId", null) == null &&
-            prefs.getString("cp_$scriptId", null) != null
+    fun hasCheckpoint(scriptId: String): Boolean {
+        if (prefs.getString("cp_invalid_$scriptId", null) != null) return false
+        val json = prefs.getString("cp_$scriptId", null) ?: return false
+        return runCatching {
+            val checkpoint = gson.fromJson(json, ExecutionCheckpoint::class.java) ?: return@runCatching false
+            checkpoint.scriptId == scriptId &&
+                checkpoint.workflowFingerprint.isNotBlank() &&
+                checkpoint.resumeSafe
+        }.getOrDefault(false)
+    }
 
     private fun formatTimestamp(epochMs: Long): String {
         val format = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
