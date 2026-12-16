@@ -1,9 +1,15 @@
 name: Build Debug APK
 
 on:
+  # Manual runs can target the active work branch without consuming CI minutes
+  # on every source-only commit. Select the branch in the Actions UI.
+  workflow_dispatch:
   push:
     branches:
       - circleci/cloud-build-config
+
+permissions:
+  contents: read
 
 jobs:
   android_build:
