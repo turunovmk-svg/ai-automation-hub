@@ -729,4 +729,26 @@ class ScriptGraphValidatorTest {
         assertTrue(graph.edges.contains(GraphEdge("confirm", "cancel", "cancelled-child")))
         assertTrue(graph.nodes.filter { it.stepId.endsWith("-child") }.all { it.isBranchChild })
     }
+
+    @Test
+    fun `validator rejects blank and malformed step IDs`() {
+        val blank = ScriptDefinition(
+            id = "blank-id",
+            name = "Blank ID",
+            steps = listOf(ScriptStep.Log("message", id = ""))
+        )
+        val malformed = ScriptDefinition(
+            id = "bad-id",
+            name = "Bad ID",
+            steps = listOf(ScriptStep.Log("message", id = "step with spaces"))
+        )
+
+        assertTrue(ScriptGraphValidator.validate(blank).any {
+            it.severity == Severity.ERROR && it.message.contains("Step ID")
+        })
+        assertTrue(ScriptGraphValidator.validate(malformed).any {
+            it.severity == Severity.ERROR && it.message.contains("Step ID")
+        })
+    }
+
 }
