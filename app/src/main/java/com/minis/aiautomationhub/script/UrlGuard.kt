@@ -76,6 +76,17 @@ object UrlGuard {
         }
         val lowerHost = host.lowercase()
         val unbracketedHost = lowerHost.removePrefix("[").removeSuffix("]")
+        // openUrl() uses this syntax-only guard before launching an external browser.
+        // Reject private/reserved IP literals here as well; DNS names are validated
+        // after resolution by HttpEngine, so this check never performs a DNS lookup.
+        val isAddressLiteral = unbracketedHost.contains(':') ||
+            unbracketedHost.matches(Regex("[0-9.]+"))
+        if (isAddressLiteral) {
+            val address = runCatching { InetAddress.getByName(unbracketedHost) }.getOrNull()
+            if (address == null || isBlockedAddress(address)) {
+                return UrlCheck(false, "Access to private or reserved IP address is blocked")
+            }
+        }
         // IPv6 literals beginning with :: are unspecified, loopback, mapped, or
         // deprecated IPv4-compatible forms; do not accept them as network targets.
         if (unbracketedHost.startsWith("::")) {
