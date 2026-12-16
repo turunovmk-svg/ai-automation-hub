@@ -58,6 +58,7 @@ class UrlGuardTest {
         listOf(
             "https://[fc00::1]/",
             "https://[fe80::1]/",
+            "https://[2606:4700:4700::1111%25eth0]/",
             "https://[2001:db8::1]/",
             "https://[::ffff:192.168.1.2]/",
             "https://[2002:7f00:1::]/"
