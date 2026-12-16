@@ -77,6 +77,13 @@ fun HomeScreen(
     // TASK D: опрос реального состояния выполнения (без фиктивных статусов)
     LaunchedEffect(runningScriptId) {
         val id = runningScriptId ?: return@LaunchedEffect
+        // The runner is launched from the app shell; allow that coroutine to register
+        // the run before polling, and still refresh if a very short run already finished.
+        var checks = 0
+        while (!runner.isRunning(id) && checks < 20) {
+            delay(50)
+            checks++
+        }
         while (runner.isRunning(id)) {
             delay(700)
         }
@@ -204,8 +211,8 @@ fun HomeScreen(
                     },
                     onRunNow = {
                         if (runningScriptId == activeScript.id) {
+                            // Keep observing until ScriptRunner confirms that cancellation has settled.
                             runner.cancel(activeScript.id)
-                            runningScriptId = null
                         } else {
                             runningScriptId = activeScript.id
                             onRunScript(activeScript)
