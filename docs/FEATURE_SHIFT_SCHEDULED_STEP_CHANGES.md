@@ -8,15 +8,19 @@ Date: 2026-12-16.
 Implemented in source:
 - Pure conflict-safe nested-step replacement with stable-ID uniqueness, same-step-type enforcement, expected-version and workflow-fingerprint checks.
 - Validated local plan persistence with explicit lifecycle states and guarded transitions.
-- WorkManager one-time scheduling, startup recovery for persisted pending plans, cancellation and rescheduling primitives.
+- Compose screen linked from «Расписания»: workflow and nested-step selection, supported typed editors, before/after preview, date/time picker, plan list, cancel and reschedule actions.
+- WorkManager one-time scheduling, startup recovery for persisted pending plans, cancellation and rescheduling.
 - Atomic saved-script update plus idempotency marker in one SharedPreferences commit.
 - Cross-instance process locking for plan state transitions and atomic due-time claiming, preventing a reschedule/worker race.
-- Unit tests for step replacement/conflict cases, plan validation, lifecycle transitions, and future-time predicate.
+- Status-only notifications for successful application and conflicts; notification content excludes step data and secrets.
+- Explicit stored time-zone ID; the epoch timestamp remains authoritative across device time-zone changes.
+- Unit tests for step replacement/conflict cases, plan validation, lifecycle transitions, future-time predicate, and invalid time-zone IDs.
 
 Still missing before calling this complete:
-- User-facing Compose UI, workflow/step selection, typed configuration editor, date/time picker, before/after preview, and confirmation.
-- Audit/history UI, notifications, apply-now, safe undo, explicit time-zone/DST policy, and comprehensive crash/restart integration tests.
-- Full compile and test run on the actual branch. GitHub Actions quota is unavailable; source inspection is not a substitute for a successful build.
+- The visual editor currently supports string variables, Log, Notification, OpenUrl (HTTP/HTTPS without embedded credentials), and XPublishText. Other step types remain visible but cannot yet be edited in this screen.
+- A dedicated apply-now action, safe undo with revision guards, and a richer audit trail are not implemented yet.
+- DST gaps/overlaps are interpreted by Android's date/time picker; the selected time-zone ID and resulting instant are saved, but the UI does not yet offer a dedicated DST ambiguity warning.
+- Full compile and test run on the actual branch. No CI status checks were returned for the latest commit; source inspection is not a substitute for a successful build.
 - End-to-end integration verification that nested workflow graph connections and runtime execution snapshots remain valid.
 
 Do not present the feature as complete until the missing items are implemented and verified.
