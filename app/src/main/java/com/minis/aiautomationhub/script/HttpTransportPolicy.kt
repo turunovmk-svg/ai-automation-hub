@@ -4,7 +4,7 @@ import java.net.URI
 
 private val secretTemplate = Regex("""\{\{\s*([^{}]+?)\s*}}""")
 private val sensitiveBodyField = Regex(
-    """(?i)["']?(?:access[_-]?token|accessToken|refresh[_-]?token|refreshToken|api[_-]?key|apiKey|accessKey|client[_-]?secret|clientSecret|sessionId|password|authorization|proxyAuthorization|xAuthToken|cookie|setCookie|session|credential|signature)["']?\s*[:=]\s*["']?[^"'&\s,}]+"""
+    """(?i)["']?(?:[a-z0-9]+[_-])*(?:access[_-]?token|refresh[_-]?token|api[_-]?key|access[_-]?key|client[_-]?secret|session[_-]?id|password|passwd|authorization|proxy[_-]?authorization|auth[_-]?token|cookie|set[_-]?cookie|session|credential|signature)["']?\s*[:=]\s*["']?[^"'&\s,}]+"""
 )
 
 private val sensitiveNames = setOf(
