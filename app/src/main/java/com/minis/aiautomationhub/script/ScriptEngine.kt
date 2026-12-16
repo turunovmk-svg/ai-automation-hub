@@ -319,10 +319,15 @@ class ScriptEngine(
         val vars = variables.toMap()
         val completed = completedStepIds.toSet()
         if (includeLegacyListener) checkpointListener?.invoke(currentTopIndex, vars, completed)
-        checkpointStateListener?.invoke(
-            currentTopIndex, vars, completed, secretDerivedVars.toSet(),
-            resumeSafe = nonResumableNestedDepth == 0 && !checkpointStepInFlight
-        )
+        // The enclosing Loop/Foreach already persisted an unsafe marker. Rewriting the
+        // encrypted checkpoint for every repeated body step adds I/O without making that
+        // ambiguous mid-iteration state resumable.
+        if (nonResumableNestedDepth == 0) {
+            checkpointStateListener?.invoke(
+                currentTopIndex, vars, completed, secretDerivedVars.toSet(),
+                resumeSafe = !checkpointStepInFlight
+            )
+        }
     }
 
     private suspend fun executeSteps(
