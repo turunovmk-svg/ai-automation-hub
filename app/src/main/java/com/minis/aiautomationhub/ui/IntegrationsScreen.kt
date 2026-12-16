@@ -51,6 +51,7 @@ import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.backend.BackendClient
+import com.minis.aiautomationhub.backend.isCompatibleBackendHealth
 import com.minis.aiautomationhub.backend.SecurePreferences
 import com.minis.aiautomationhub.integration.IntegrationChecker
 import com.minis.aiautomationhub.integration.XOAuthManager
@@ -273,16 +274,17 @@ fun IntegrationsScreen(
                                     val service = try {
                                         (ModelGson.gson.fromJson(response.body, Map::class.java)?.get("service") as? String)
                                     } catch (_: Exception) { null }
-                                    val healthy = response.success && service == "ai-automation-hub-backend"
+                                    val healthy = isCompatibleBackendHealth(response)
                                     if (backendUrl.trim().trimEnd('/') != testedUrl) {
                                         backendState = IntegrationChecker.State.NOT_VERIFIED
                                         backendMessage = "URL изменился во время проверки. Сохраните адрес и повторите."
                                     } else {
                                         backendState = if (healthy) IntegrationChecker.State.CONNECTED else IntegrationChecker.State.FAILED
-                                        backendMessage = if (healthy) {
-                                            "Backend доступен по HTTPS"
-                                        } else {
-                                            "Проверка не пройдена. Проверьте URL, Worker и D1-конфигурацию."
+                                        backendMessage = when {
+                                            healthy -> "Backend и формат API совместимы с приложением"
+                                            response.success && service == "ai-automation-hub-backend" ->
+                                                "Worker отвечает, но контракт /health отличается от ожидаемого API приложения. Версия backend несовместима; проверьте серверный код и схему D1."
+                                            else -> "Проверка не пройдена. Проверьте URL, Worker и D1-конфигурацию."
                                         }
                                     }
                                 } catch (_: Exception) {
