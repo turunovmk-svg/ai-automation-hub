@@ -70,3 +70,6 @@ Latest source commits:
 - Responsive mode selector: `e6fc5acdf3d5f17e24b6a6d4743249974890a02a`
 
 This is not a claim that the UI matches the concept image or that the app compiles. The implementation has only been edited through source changes; build/tests/device rendering remain intentionally unrun because the user requested no GitHub Actions before 2027-01-01 and no local POCO build. Next source pass should trace graph model/execution semantics, branch-port affordances, and whether the selected node panel is truly available and usable on a phone.
+
+- Node types now have distinct accent colors for conditions, browser/URL, HTTP/API, timing/loops, social publishing, and Android/device actions; TRUE/FALSE branch accents remain green/red.
+- Important functional finding from the source trace: `ScriptGraphBuilder` renders manual `ScriptDefinition.connections`, but `ScriptEngine.executeSteps` is driven by the nested `steps` sequence and branch bodies. Therefore a manually drawn arbitrary connection is not yet proven to alter execution order. The UI must not imply that every drawn wire changes runtime behavior. Before calling the visual editor a complete automation builder, align graph editing with the executable model (or constrain connections to supported sequence/branch semantics) and add tests. This is a functional gap, not just a visual polish issue.
