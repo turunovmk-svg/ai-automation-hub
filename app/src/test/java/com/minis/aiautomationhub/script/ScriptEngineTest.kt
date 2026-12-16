@@ -811,6 +811,10 @@ class ScriptEngineTest {
             "notification should receive the resolved value",
             host.notifications.any { it.first == "Статус" && it.second == "код = 200" }
         )
+        assertFalse(
+            "resolved notification text must not be copied into the persistent execution log",
+            result.log.any { it.contains("код = 200") }
+        )
         assertTrue(result.log.any { it.contains("статус верный") })
 
         val httpResult = result.toolResults.find { it.metadata.containsKey("storedResponseAs") }
