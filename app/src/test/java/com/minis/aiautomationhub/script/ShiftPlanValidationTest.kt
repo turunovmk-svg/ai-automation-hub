@@ -13,6 +13,7 @@ class ShiftPlanValidationTest {
         expectedScriptVersion = 2,
         expectedWorkflowFingerprint = "a".repeat(64),
         replacementStepJson = """{"type":"Log","id":"step-1","message":"updated"}""",
+        originalStepJson = """{"type":"Log","id":"step-1","message":"original"}""",
         scheduledAtEpochMillis = 2_000_000L,
         createdAtEpochMillis = 1_000_000L
     )
@@ -60,6 +61,8 @@ class ShiftPlanValidationTest {
         assertEquals(true, ShiftStatus.SCHEDULED.canTransitionTo(ShiftStatus.APPLYING))
         assertEquals(true, ShiftStatus.APPLYING.canTransitionTo(ShiftStatus.APPLIED))
         assertEquals(true, ShiftStatus.APPLYING.canTransitionTo(ShiftStatus.CONFLICT))
+        assertEquals(true, ShiftStatus.APPLIED.canTransitionTo(ShiftStatus.UNDONE))
+        assertEquals(false, ShiftStatus.UNDONE.canTransitionTo(ShiftStatus.APPLIED))
         assertEquals(false, ShiftStatus.APPLIED.canTransitionTo(ShiftStatus.FAILED))
         assertEquals(false, ShiftStatus.CANCELLED.canTransitionTo(ShiftStatus.SCHEDULED))
         assertEquals(false, ShiftStatus.FAILED.canTransitionTo(ShiftStatus.APPLYING))
