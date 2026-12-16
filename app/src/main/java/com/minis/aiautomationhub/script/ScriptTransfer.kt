@@ -17,8 +17,9 @@ import com.google.gson.reflect.TypeToken
  * ```
  * Принимается также одиночный сценарий (объект с id/name/version/steps).
  *
- * Импорт валидируется через [ScriptDefinition.fromJsonSafe] — битые
- * записи отбрасываются. Экспорт содержит только валидные сценарии.
+ * Импорт валидируется через [ScriptDefinition.fromJsonSafe]; если хотя бы одна
+ * запись повреждена, отклоняется весь пакет без частичного восстановления.
+ * Экспорт содержит только валидные сценарии.
  */
 object ScriptTransfer {
 
@@ -58,9 +59,12 @@ object ScriptTransfer {
             return listOf(root)
         }
 
-        val map: Map<*, *> = try {
-            gson.fromJson(json, object : TypeToken<Map<*, *>>() {}.type)
-        } catch (e: Exception) {
+        val map = try {
+            gson.fromJson(json, object : TypeToken<Map<*, *>>() {}.type) as? Map<*, *>
+                ?: throw IllegalArgumentException("Документ должен быть JSON-объектом")
+        } catch (e: IllegalArgumentException) {
+            throw e
+        } catch (_: Exception) {
             throw IllegalArgumentException("Некорректный JSON")
         }
 
