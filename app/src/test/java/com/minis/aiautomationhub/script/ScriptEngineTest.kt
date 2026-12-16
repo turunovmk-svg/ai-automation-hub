@@ -261,6 +261,27 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `secret values are not recursively parsed as template tokens`() = runTest {
+        AppSecrets.put("TOKEN", "literal-{{missing}}-end")
+        val script = ScriptDefinition(
+            id = "non-recursive-secret-expansion",
+            name = "Non-recursive secret expansion",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/{{secret:TOKEN}}",
+                    id = "http-secret-template"
+                )
+            )
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals("https://example.com/literal-{{missing}}-end", host.httpCalls.single().url)
+    }
+
+    @Test
     fun `http response variables are masked when later logged`() = runTest {
         host.nextHttpResult = HttpResult(
             success = true,
