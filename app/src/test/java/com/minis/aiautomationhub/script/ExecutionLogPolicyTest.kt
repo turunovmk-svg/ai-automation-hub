@@ -47,6 +47,20 @@ class ExecutionLogPolicyTest {
     }
 
     @Test
+    fun `redacts set-cookie headers and cookie query parameters`() {
+        val raw = "Set-Cookie: session=header-secret; HttpOnly URL https://example.test/?cookie=query-secret&ok=1"
+        val safe = ExecutionLogPolicy.redactSensitiveText(raw)
+        assertTrue(!safe.contains("header-secret"))
+        assertTrue(!safe.contains("query-secret"))
+    }
+
+    @Test
+    fun `redacts cookie values written as key value diagnostics`() {
+        val safe = ExecutionLogPolicy.redactSensitiveText("cookie=private-cookie")
+        assertTrue(!safe.contains("private-cookie"))
+    }
+
+    @Test
     fun `redaction also applies to live and persisted logs`() {
         val live = mutableListOf<String>()
         ExecutionLogPolicy.appendBounded(live, "api_key=secret-value")
