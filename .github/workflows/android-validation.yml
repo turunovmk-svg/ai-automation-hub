@@ -1,9 +1,6 @@
 name: Android validation
 
 on:
-  push:
-    branches:
-      - "fix/graph-validator-connections-cycle-2026-12-16"
   pull_request:
   workflow_dispatch:
 
