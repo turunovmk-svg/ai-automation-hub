@@ -84,6 +84,42 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
+    fun `resume start marker fires before first incomplete step only`() = runTest {
+        val script = ScriptDefinition(
+            id = "resume-start-marker", name = "Возобновление",
+            steps = listOf(
+                ScriptStep.Notification("Уже выполнено", "не повторять", id = "done"),
+                ScriptStep.Notification("Нужно выполнить", "один раз", id = "pending")
+            )
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 1,
+            variables = emptyMap(),
+            completedStepIds = setOf("done"),
+            workflowFingerprint = workflowFingerprint(script),
+            resumeSafe = true
+        )
+        val host = CountingHost()
+        var notifications = 0
+        var sentAtStart = -1
+        val result = ScriptEngine(
+            host,
+            executionStartListener = {
+                notifications++
+                sentAtStart = host.sent.size
+            }
+        ).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(1, notifications)
+        assertEquals("Маркер до первого незавершённого действия", 0, sentAtStart)
+        assertEquals(1, host.sent.size)
+        assertTrue(host.sent.single().contains("один раз"))
+        assertFalse(host.sent.any { it.contains("не повторять") })
+    }
+
+    @Test
     fun `cancelled before first step does not signal execution start`() = runTest {
         val script = ScriptDefinition(
             id = "cancel-before-start", name = "Отмена до старта",
