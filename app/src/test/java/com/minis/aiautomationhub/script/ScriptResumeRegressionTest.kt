@@ -179,6 +179,41 @@ class ScriptResumeRegressionTest {
         assertTrue(result.log.any { it.contains("token=***") })
     }
     @Test
+    fun `workflow fingerprint changes when saved workflow identity or version changes`() {
+        val base = ScriptDefinition(
+            id = "fingerprint-id",
+            name = "Original name",
+            version = 1,
+            steps = listOf(ScriptStep.Log("same steps", id = "log-1"))
+        )
+        assertTrue(workflowFingerprint(base) != workflowFingerprint(base.copy(name = "Renamed")))
+        assertTrue(workflowFingerprint(base) != workflowFingerprint(base.copy(version = 2)))
+        assertTrue(workflowFingerprint(base) != workflowFingerprint(base.copy(id = "different-id")))
+    }
+
+    @Test
+    fun `resume rejects checkpoint after workflow metadata changes`() = runTest {
+        val original = ScriptDefinition(
+            id = "versioned",
+            name = "Workflow",
+            version = 1,
+            steps = listOf(ScriptStep.Log("do not replay", id = "step-1"))
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = original.id,
+            stepIndex = 0,
+            variables = emptyMap(),
+            completedStepIds = emptySet(),
+            workflowFingerprint = workflowFingerprint(original)
+        )
+        val changed = original.copy(version = 2)
+        val result = ScriptEngine(CountingHost()).execute(changed, resumeFrom = checkpoint)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertFalse(result.log.contains("do not replay"))
+    }
+
+    @Test
     fun `legacy checkpoint without workflow fingerprint cannot resume`() = runTest {
         // Старый формат не связывает контрольную точку с точным содержимым сценария.
         val json = """{"scriptId":"s5","stepIndex":0,"variables":{},"completedStepIds":[]}"""
