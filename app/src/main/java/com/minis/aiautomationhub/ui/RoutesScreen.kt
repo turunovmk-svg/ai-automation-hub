@@ -199,17 +199,6 @@ fun RoutesScreen(
         pendingPort = null
     }
 
-    /** Удалить связь */
-    fun disconnect(fromId: String, toId: String) {
-        val current = editing ?: return
-        val newTargets = (current.connections[fromId] ?: emptyList()) - toId
-        val newConnections = if (newTargets.isEmpty()) {
-            current.connections - fromId
-        } else {
-            current.connections + (fromId to newTargets)
-        }
-        persist(current.copy(connections = newConnections, version = current.version + 1))
-    }
     var layout by remember(editing?.id) { mutableStateOf(editing?.layout ?: emptyMap()) }
 
     val graph: GraphModel? = remember(editing) {
@@ -460,49 +449,6 @@ fun RoutesScreen(
                 }
 
                 if (experienceMode == "professional") {
-                // Список связей (TASK B: удаление)
-                val currentEdit = editing
-                if (currentEdit != null && currentEdit.connections.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = "СВЯЗИ (${currentEdit.connections.values.sumOf { it.size }})",
-                            style = typography.monoSmall,
-                            color = colors.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 4.dp)
-                        )
-                        currentEdit.connections.forEach { (fromId, targets) ->
-                            targets.forEach { toId ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    
-                                ) {
-                                    Text(
-                                        text = "$fromId → $toId",
-                                        style = typography.monoSmall,
-                                        color = colors.onSurface,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(
-                                        text = "УДАЛИТЬ",
-                                        style = typography.monoSmall,
-                                        color = colors.error,
-                                        modifier = Modifier
-                                            .clickable { disconnect(fromId, toId) }
-                                            .padding(4.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                }
-
                 // Добавление шагов
                 Row(
                     modifier = Modifier
