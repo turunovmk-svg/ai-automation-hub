@@ -77,6 +77,28 @@ internal fun workflowFingerprint(script: ScriptDefinition): String {
     return digest.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 }
 
+/**
+ * Stable step IDs are the resume cursor. Duplicate IDs make completion ambiguous
+ * and could cause resume to skip multiple side effects, so reject such workflows.
+ */
+internal fun hasUniqueStepIds(steps: List<ScriptStep>): Boolean {
+    val ids = mutableListOf<String>()
+    fun visit(items: List<ScriptStep>) {
+        for (step in items) {
+            ids += step.id
+            when (step) {
+                is ScriptStep.Condition -> { visit(step.onTrue); visit(step.onFalse) }
+                is ScriptStep.Foreach -> visit(step.body)
+                is ScriptStep.Loop -> visit(step.body)
+                is ScriptStep.UserConfirmation -> { visit(step.onConfirm); visit(step.onCancel) }
+                else -> Unit
+            }
+        }
+    }
+    visit(steps)
+    return ids.all { it.isNotBlank() } && ids.size == ids.toSet().size
+}
+
 /** Результат исполнения сценария. */
 data class ExecutionResult(
     val status: ScriptStatus,
@@ -160,6 +182,7 @@ class ScriptEngine(
         // position as a valid resume; doing so can skip or repeat external side effects.
         if (resumeFrom != null && (
                 resumeFrom.scriptId != script.id ||
+                !hasUniqueStepIds(script.steps) ||
                 resumeFrom.workflowFingerprint != workflowFingerprint(script) ||
                 resumeFrom.stepIndex !in script.steps.indices ||
                 resumeFrom.variables.keys.any { it.isBlank() } ||
