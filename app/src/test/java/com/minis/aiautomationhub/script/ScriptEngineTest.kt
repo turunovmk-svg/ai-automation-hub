@@ -646,6 +646,26 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `resume rejects a checkpoint from a changed workflow`() = runTest {
+        val original = ScriptDefinition(
+            id = "fingerprint-checkpoint",
+            name = "Original workflow",
+            steps = listOf(ScriptStep.Notification("title", "must-not-send", id = "notify"))
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = original.id,
+            stepIndex = 0,
+            completedStepIds = emptySet(),
+            workflowFingerprint = workflowFingerprint(original),
+            resumeSafe = true
+        )
+        val changed = original.copy(name = "Changed workflow")
+        val result = ScriptEngine(host).execute(changed, resumeFrom = checkpoint)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(host.notifications.isEmpty())
+    }
+
+    @Test
     fun `numeric comparison across operators`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Числа",
