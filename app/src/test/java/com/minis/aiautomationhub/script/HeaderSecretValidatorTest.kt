@@ -10,6 +10,7 @@ class HeaderSecretValidatorTest {
         assertFalse(HeaderSecretValidator.hasUnsafeSensitiveHeaders(mapOf(
             "Authorization" to "Bearer {{secret:API_KEY}}",
             "Proxy-Authorization" to "Bearer {{secret:PROXY_KEY}}",
+            "Proxy_Authorization" to "Bearer {{secret:PROXY_KEY}}",
             "X-Api-Key" to "{{secret:SERVICE_KEY}}",
             "X-Auth-Token" to "{{tokenVariable}}",
             "Content-Type" to "application/json"
@@ -21,6 +22,8 @@ class HeaderSecretValidatorTest {
         listOf(
             mapOf("Authorization" to "Bearer literal-token"),
             mapOf("Authorization" to "{{secret:API_KEY}}"),
+            mapOf("Proxy_Authorization" to "{{secret:PROXY_KEY}}"),
+            mapOf("Proxy_Authorization" to "Bearer {{secret:PROXY_KEY}} suffix"),
             mapOf("Authorization" to "Bearer {{secret:API_KEY}} suffix"),
             mapOf("X-Api-Key" to "prefix {{secret:API_KEY}}"),
             mapOf("X_Api_Key" to "literal-api-key"),
