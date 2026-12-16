@@ -25,6 +25,8 @@ Execution failures from `ScriptExecutionException` also use a fixed public error
 
 Saving execution history and pending confirmations treats storage exceptions the same as a failed synchronous commit and returns `false`. This lets the runner surface a persistence failure instead of allowing a storage exception to escape after workflow side effects may already have happened. This does not make a failed history write recoverable; the UI must warn the user to verify external effects before retrying.
 
+
+Execution-history reads skip malformed or wrongly typed individual records and return an empty list if the backing storage itself cannot be enumerated. Clearing history returns `false` on storage exceptions. Retention calculations likewise ignore invalid records so one corrupt item does not prevent new valid history from being saved; invalid entries are not automatically deleted by this recovery path.
 ## Deliberate limitation
 
 Iteration-aware resume is not implemented. The safe behavior is to reject a checkpoint written while executing a repeated body. A future implementation must persist and validate the loop/foreach step ID, iteration cursor, collection identity/snapshot, variables, completed nested step IDs, and workflow fingerprint before allowing resume.
