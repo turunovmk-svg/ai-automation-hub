@@ -158,15 +158,40 @@ internal fun hasConsistentTopLevelProgress(
         }
     }
 
-    return steps.withIndex().all { (index, step) ->
-        val idsForTopLevelStep = collectIds(listOf(step))
-        val cursorConsistent = when {
+    // At every ordered step list, completed direct children must form a prefix.
+    // The engine skips any ID already in completedStepIds, so a later child marked
+    // complete while an earlier sibling is incomplete would silently skip that work.
+    fun hasOrderedProgress(items: List<ScriptStep>): Boolean {
+        var foundIncomplete = false
+        for (step in items) {
+            val complete = step.id in completedStepIds
+            if (!complete) foundIncomplete = true
+            else if (foundIncomplete) return false
+
+            val nestedIsOrdered = when (step) {
+                is ScriptStep.Condition ->
+                    hasOrderedProgress(step.onTrue) && hasOrderedProgress(step.onFalse)
+                is ScriptStep.UserConfirmation ->
+                    hasOrderedProgress(step.onConfirm) && hasOrderedProgress(step.onCancel)
+                is ScriptStep.Foreach -> hasOrderedProgress(step.body)
+                is ScriptStep.Loop -> hasOrderedProgress(step.body)
+                else -> true
+            }
+            if (!nestedIsOrdered) return false
+        }
+        return true
+    }
+
+    val topLevelCursorConsistent = steps.withIndex().all { (index, step) ->
+        when {
             index < stepIndex -> step.id in completedStepIds
-            index > stepIndex -> idsForTopLevelStep.none { it in completedStepIds }
+            index > stepIndex -> collectIds(listOf(step)).none { it in completedStepIds }
             else -> true
         }
-        cursorConsistent && hasCompatibleBranchProgress(step)
     }
+    return topLevelCursorConsistent &&
+        hasOrderedProgress(steps) &&
+        steps.all(::hasCompatibleBranchProgress)
 }
 
 /** Результат исполнения сценария. */
