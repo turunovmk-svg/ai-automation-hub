@@ -158,8 +158,12 @@ object UrlGuard {
                 if (isTeredo || isSixToFour) return true
                 // Unique-local (fc00::/7).
                 if ((bytes[0].toInt() and 0xFE) == 0xFC) return true
-                // IPv6 documentation (2001:db8::/32), benchmarking (2001:2::/48),
-                // and deprecated/current ORCHID ranges are not public targets.
+                // IETF protocol assignments 2001::/23 (including 2001:1:: and
+                // 2001:100::/23) are special-purpose, not public automation targets.
+                if ((bytes[0].toInt() and 0xFF) == 0x20 &&
+                    (bytes[1].toInt() and 0xFF) == 0x01 &&
+                    (bytes[2].toInt() and 0xFF) <= 0x01) return true
+                // IPv6 documentation (2001:db8::/32), benchmarking, and ORCHID ranges.
                 if ((bytes[0].toInt() and 0xFF) == 0x20 &&
                     (bytes[1].toInt() and 0xFF) == 0x01 &&
                     (bytes[2].toInt() and 0xFF) == 0x0D &&
