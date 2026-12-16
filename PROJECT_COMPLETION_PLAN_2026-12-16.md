@@ -147,3 +147,11 @@
 - Добавлен регрессионный тест `DeletionTombstonePolicyTest.kt` на совпадение ID, malformed JSON, отсутствующую/отрицательную/нулевую/дробную/переполненную версию и недопустимый ID.
 - Коммиты: `6bf037c16579608190fbeec62e92eedf1d73a7ef` (исправление), `2888d499836618249f4b5419acc9ccdd456f7e49` (тест).
 - Тесты и сборка не запускались; исправление проверено только чтением исходников и добавлением регрессионного теста. Следующий шаг — проверить обработку версий при синхронизации целиком и затем проверить checkpoint/approval crash recovery.
+
+### Дополнительный проход — утечка чувствительных заголовков при redirect (2026-12-16)
+
+- Найден P0 security gap в `HttpEngine.stripSensitiveHeadersOnCrossOriginRedirect()`: отдельный ручной список удалял Authorization/Cookie и часть ключей, но пропускал допустимые чувствительные имена вроде `X-Access-Key`, `access-key` и `X_Api_Key`.
+- Исправлено: удаление заголовков при смене origin использует общий `HeaderSecretValidator.isSensitiveHeaderName()`; обычные заголовки вроде Accept и Content-Type сохраняются, `Host` всегда удаляется.
+- Расширен `HttpEngineTest.kt`: регрессия покрывает X-Access-Key, access-key, X_Api_Key и X-Auth-Token наряду с Authorization/Cookie.
+- Коммиты: `5c7b6a20f249cb227fbfaa086a27efd932de93c8` (исправление), `37af865a0ad12012cbd7ed96d3743debc27835ad` (тест).
+- Тесты/сборка не запускались. Далее проверить redirect-политику и общий перечень чувствительных заголовков на согласованность с URL/query/body guard.
