@@ -15,6 +15,10 @@ Status: source-level hardening; not runtime-verified until Android unit tests an
 - Legacy plaintext checkpoint migration is isolated per entry. A malformed legacy value must not crash runner initialization; valid checkpoint data is removed from plaintext storage only after an encrypted copy is already present or synchronously committed. A malformed invalidation marker is migrated as an invalid marker, preserving fail-closed behavior.
 - A fresh (non-resume) run must successfully invalidate any checkpoint from an earlier invocation before it can start executing steps. The UI's `hasCheckpoint` check also treats an invalidation marker as no resumable checkpoint.
 
+
+- Pending confirmations are claimed by re-reading the exact record and synchronously removing it while holding the repository monitor. The claim verifies the script ID, unresolved state, and expected step ID. Concurrent approve/reject requests for the same pending record must not both proceed; a failed commit grants no approval.
+- Rejection claims the pending record before invalidating its checkpoint. If checkpoint invalidation fails, it attempts to restore the pending record so the user can retry. These guarantees are process-local to the singleton repository and rely on SharedPreferences' synchronous commit; multi-process writers would need a cross-process transactional store.
+
 ## Deliberate limitation
 
 Iteration-aware resume is not implemented. The safe behavior is to reject a checkpoint written while executing a repeated body. A future implementation must persist and validate the loop/foreach step ID, iteration cursor, collection identity/snapshot, variables, completed nested step IDs, and workflow fingerprint before allowing resume.
