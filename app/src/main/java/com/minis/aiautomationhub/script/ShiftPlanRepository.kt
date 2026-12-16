@@ -9,6 +9,15 @@ enum class ShiftStatus {
     SCHEDULED, APPLYING, APPLIED, CONFLICT, CANCELLED, FAILED
 }
 
+/** Explicit state machine: terminal plans cannot be silently reopened or rewritten. */
+internal fun ShiftStatus.canTransitionTo(next: ShiftStatus): Boolean = when (this) {
+    ShiftStatus.SCHEDULED -> next == ShiftStatus.APPLYING ||
+        next == ShiftStatus.CONFLICT || next == ShiftStatus.CANCELLED || next == ShiftStatus.FAILED
+    ShiftStatus.APPLYING -> next == ShiftStatus.APPLIED ||
+        next == ShiftStatus.CONFLICT || next == ShiftStatus.FAILED
+    ShiftStatus.APPLIED, ShiftStatus.CONFLICT, ShiftStatus.CANCELLED, ShiftStatus.FAILED -> false
+}
+
 /**
  * Persisted instruction for a future single-step edit.
  *
@@ -84,8 +93,11 @@ class ShiftPlanRepository(context: Context) {
     fun get(id: String): ShiftPlan? = getAll().firstOrNull { it.id == id }
 
     @Synchronized
-    fun create(plan: ShiftPlan): Boolean {
-        if (plan.validate() != null || plan.status != ShiftStatus.SCHEDULED || get(plan.id) != null) return false
+    fun create(plan: ShiftPlan, now: Long = System.currentTimeMillis()): Boolean {
+        // A plan created for a time already in the past must not be reported as scheduled.
+        if (now <= 0L || plan.scheduledAtEpochMillis <= now ||
+            plan.validate(now) != null || plan.status != ShiftStatus.SCHEDULED || get(plan.id) != null
+        ) return false
         return prefs.edit().putString(PLAN_PREFIX + plan.id, gson.toJson(plan)).commit()
     }
 
@@ -102,8 +114,14 @@ class ShiftPlanRepository(context: Context) {
         appliedAtEpochMillis: Long? = null
     ): Boolean {
         val current = get(id) ?: return false
-        if (current.status != expectedStatus) return false
-        if (nextStatus == ShiftStatus.SCHEDULED && expectedStatus != ShiftStatus.SCHEDULED) return false
+        if (current.status != expectedStatus || !expectedStatus.canTransitionTo(nextStatus)) return false
+        // Applied state is meaningful only with a timestamp; error states need a
+        // stable, non-secret diagnostic code. Never persist exception text here.
+        if (nextStatus == ShiftStatus.APPLIED && (appliedAtEpochMillis ?: 0L) <= 0L) return false
+        if ((nextStatus == ShiftStatus.CONFLICT || nextStatus == ShiftStatus.FAILED) &&
+            (errorCode == null || !ERROR_CODE_PATTERN.matches(errorCode))
+        ) return false
+        if (nextStatus != ShiftStatus.CONFLICT && nextStatus != ShiftStatus.FAILED && errorCode != null) return false
         val updated = current.copy(
             status = nextStatus,
             lastErrorCode = errorCode,
@@ -136,5 +154,6 @@ class ShiftPlanRepository(context: Context) {
     companion object {
         private const val PREFS_NAME = "ai_automation_hub_shift_plans"
         private const val PLAN_PREFIX = "shift_plan_"
+        private val ERROR_CODE_PATTERN = Regex("^[A-Z0-9_]{1,64}$")
     }
 }
