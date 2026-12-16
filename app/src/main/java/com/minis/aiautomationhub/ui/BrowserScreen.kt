@@ -808,7 +808,7 @@ private suspend fun executeBrowserRequest(
                 // Do not automate password-like controls, even if a site mislabels their input type.
                 "var ls=e.labels?Array.from(e.labels).map(function(l){return l.innerText||l.textContent||'';}):[];" +
                 "var h=[e.name||'',e.id||'',e.getAttribute('autocomplete')||'',e.getAttribute('aria-label')||'',e.getAttribute('placeholder')||'',e.getAttribute('title')||''].concat(ls).join(' ').toLowerCase();" +
-                "if(e.disabled||e.readOnly||(e instanceof HTMLInputElement&&['password','hidden','file'].includes(String(e.type).toLowerCase()))||/password|passwd|passcode|credential|secret|one-time-code|verification.code|security.code|\\botp\\b|\\bcvv\\b|\\bcvc\\b|card.number|credit.card|bank.account|routing.number/.test(h))" +
+                "if(e.disabled||e.readOnly||(e instanceof HTMLInputElement&&['password','hidden','file'].includes(String(e.type).toLowerCase()))||/password|passwd|passcode|credential|secret|pin|one-time-code|verification.code|security.code|auth.code|\\\\botp\\\\b|\\\\bcvv\\\\b|\\\\bcvc\\\\b|card.(number|no)|credit.card|debit.card|bank.account|account.number|routing.number|private.key|api.key|access.token|refresh.token|auth.token|client.secret|consumer.key|social.security.test(h))" +
                 "return 'ERROR:Заполнение защищённых, скрытых, файловых или недоступных полей запрещено';" +
                 "if(e.getAttribute('aria-hidden')==='true'||e.getClientRects().length===0)" +
                 "return 'ERROR:Нельзя заполнять скрытое поле';" +
