@@ -30,6 +30,11 @@ class ShiftPlanValidationTest {
     }
 
     @Test
+    fun `rejects invalid time zone identifiers`() {
+        assertEquals("INVALID_TIME_ZONE", validPlan().copy(timeZoneId = "Mars/Olympus").validate(now = 1_500_000L))
+    }
+
+    @Test
     fun `rejects unsafe identifiers`() {
         assertEquals("INVALID_ID", validPlan().copy(scriptId = "../workflow").validate(now = 1_500_000L))
     }
