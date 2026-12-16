@@ -142,7 +142,8 @@ internal fun hasUniqueStepIds(steps: List<ScriptStep>): Boolean {
         }
     }
     visit(steps)
-    return ids.all { it.isNotBlank() } && ids.size == ids.toSet().size
+    return ids.all { it.matches(Regex("^[A-Za-z0-9_.:-]{1,128}$")) } &&
+        ids.size == ids.toSet().size
 }
 
 /** Результат исполнения сценария. */
