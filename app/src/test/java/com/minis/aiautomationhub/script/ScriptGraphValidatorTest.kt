@@ -751,4 +751,23 @@ class ScriptGraphValidatorTest {
         })
     }
 
+
+    @Test
+    fun `validator rejects custom edges that the engine would ignore`() {
+        val script = ScriptDefinition(
+            id = "non-executable-edge",
+            name = "Non-executable edge",
+            steps = listOf(
+                ScriptStep.Log("first", id = "first"),
+                ScriptStep.Log("second", id = "second")
+            ),
+            connections = mapOf("second" to listOf("first"))
+        )
+
+        val issues = ScriptGraphValidator.validate(script)
+        assertTrue(issues.any {
+            it.severity == Severity.ERROR && it.message.contains("не исполняется движком")
+        })
+    }
+
 }
