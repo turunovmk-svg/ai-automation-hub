@@ -43,10 +43,11 @@ typealias ExecutionProgressListener = (ScriptExecutionProgress) -> Unit
 /**
  * Чекпоинт выполнения для восстановления (resume).
  *
- * PC-11: прогресс хранится как множество завершённых шагов по их УСТОЙЧИВЫМ
- * UUID (не по индексу), поэтому resume корректен на любой глубине — включая
- * вложенные condition/loop/foreach. Индекс оставлен для совместимости
- * прежних записей и логов.
+ * PC-11: прогресс хранится по устойчивым ID завершённых шагов. Условные ветки
+ * могут возобновляться по ID, но тела Foreach/Loop не сохраняют курсор итерации.
+ * Поэтому контрольные точки внутри повторяемого тела помечаются небезопасными и
+ * отклоняются при resume, чтобы не повторять внешние действия. Индекс оставлен
+ * для совместимости прежних записей и логов.
  */
 data class ExecutionCheckpoint(
     val scriptId: String,
@@ -176,6 +177,7 @@ class ScriptEngine(
     ): ExecutionResult {
         val startTime = System.currentTimeMillis()
         variables.clear()
+        nonResumableNestedDepth = 0
         secretDerivedVars.clear()
         logLines.clear()
         toolResults.clear()
