@@ -1,0 +1,15 @@
+{
+  "name": "ai-automation-hub-live-worker-recovery",
+  "private": true,
+  "type": "module",
+  "description": "Forensic source snapshot of the deployed queue worker; not a production deployment target.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build:dry-run": "wrangler deploy --dry-run --outdir .wrangler-dry-run"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241230.0",
+    "typescript": "^5.7.2",
+    "wrangler": "^3.101.0"
+  }
+}
