@@ -149,6 +149,54 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `loop body checkpoints remain unsafe until the loop completes`() = runTest {
+        val resumeSafety = mutableListOf<Boolean>()
+        val script = ScriptDefinition(
+            id = "checkpoint-loop-safety",
+            name = "Checkpoint loop safety",
+            steps = listOf(
+                ScriptStep.Loop(
+                    count = 2,
+                    body = listOf(ScriptStep.Log("iteration", id = "loop-body-log")),
+                    id = "loop-step"
+                )
+            )
+        )
+
+        val result = ScriptEngine(
+            host = host,
+            checkpointStateListener = { _, _, _, _, resumeSafe -> resumeSafety += resumeSafe }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertTrue("at least one in-flight checkpoint must be unsafe", resumeSafety.any { !it })
+        assertTrue("only a completed top-level loop may leave a safe checkpoint", resumeSafety.last())
+    }
+
+    @Test
+    fun `completion checkpoint write failure fails execution after side effect`() = runTest {
+        val resumeSafety = mutableListOf<Boolean>()
+        val script = ScriptDefinition(
+            id = "checkpoint-completion-failure",
+            name = "Checkpoint completion failure",
+            steps = listOf(ScriptStep.Notification("title", "sent-once", id = "notify"))
+        )
+
+        val result = ScriptEngine(
+            host = host,
+            checkpointStateListener = { _, _, _, _, resumeSafe ->
+                resumeSafety += resumeSafe
+                if (resumeSafe) throw IllegalStateException("simulated checkpoint commit failure")
+            }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("the external action ran before its completion checkpoint failed", 1, host.notifications.size)
+        assertTrue("the last successfully persisted state would still be the unsafe pre-step marker", resumeSafety.first() == false)
+        assertTrue("the completion write was attempted", resumeSafety.last())
+    }
+
+    @Test
     fun `progress listener reports active and completed top-level steps`() = runTest {
         val snapshots = mutableListOf<ScriptExecutionProgress>()
         val script = ScriptDefinition(
