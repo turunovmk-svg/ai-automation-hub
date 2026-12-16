@@ -33,8 +33,8 @@ class ScheduleIntervalPolicyTest {
 
     @Test
     fun `foreground browser requirement propagates through nested steps`() {
-        assertEquals(false, stepsRequireForegroundBrowser(listOf(ScriptStep.XPublishText("Post"))))
-        assertEquals(false, stepsRequireForegroundBrowser(listOf(ScriptStep.AndroidAppAction(
+        assertEquals(false, stepsRequireForegroundInteraction(listOf(ScriptStep.XPublishText("Post"))))
+        assertEquals(false, stepsRequireForegroundInteraction(listOf(ScriptStep.AndroidAppAction(
             operation = AndroidActionOperation.WAIT_FOR_TEXT,
             targetPackage = "com.example.target",
             selector = "Continue"
@@ -48,7 +48,19 @@ class ScheduleIntervalPolicyTest {
             ))),
             onFalse = emptyList()
         )
-        assertEquals(true, stepsRequireForegroundBrowser(listOf(nestedBrowser)))
+        assertEquals(true, stepsRequireForegroundInteraction(listOf(nestedBrowser)))
+    }
+
+    @Test
+    fun `foreground interaction steps cannot be scheduled as background work`() {
+        assertEquals(true, stepsRequireForegroundInteraction(listOf(ScriptStep.OpenUrl("https://example.com"))))
+        assertEquals(true, stepsRequireForegroundInteraction(listOf(ScriptStep.LaunchApp("com.example.target"))))
+        assertEquals(true, stepsRequireForegroundInteraction(listOf(ScriptStep.AndroidAppAction(
+            operation = AndroidActionOperation.WAIT_FOR_TEXT,
+            targetPackage = "com.example.target",
+            selector = "Continue"
+        ))))
+        assertEquals(false, stepsRequireForegroundInteraction(listOf(ScriptStep.XPublishText("Post to X"))))
     }
 
     @Test

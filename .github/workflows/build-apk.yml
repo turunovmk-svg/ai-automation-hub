@@ -38,6 +38,10 @@ jobs:
         working-directory: ./backend
         run: npm test
 
+      - name: Run production Worker security and OAuth tests
+        working-directory: ./backend/worker
+        run: npm test
+
       - name: Run SQL atomicity check for idempotency keys
         working-directory: ./backend
         run: npm run test:sql
@@ -144,11 +148,11 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build Debug APK
+      - name: Verify Android unit tests and build Debug APK
         env:
           ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
         run: |
-          ./gradlew assembleDebug --no-daemon \
+          ./gradlew testDebugUnitTest assembleDebug --no-daemon \
             -Dorg.gradle.filewatching.enabled=false \
             -Dorg.gradle.daemon=false
 
