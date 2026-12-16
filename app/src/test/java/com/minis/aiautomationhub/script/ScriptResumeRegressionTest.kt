@@ -58,7 +58,7 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
-    fun `resume inside condition branch does not repeat side effects`() = runTest {
+    fun `resume inside partially completed condition branch fails closed`() = runTest {
         // Сценарий: Condition → onTrue содержит ДВА уведомления
         val script = ScriptDefinition(
             id = "s2", name = "Ветка с эффектами",
@@ -88,16 +88,18 @@ class ScriptResumeRegressionTest {
         assertTrue("t1 в чекпоинте", checkpoint!!.completedStepIds.contains("t1"))
         assertFalse("t2 НЕ в чекпоинте", checkpoint!!.completedStepIds.contains("t2"))
 
-        // 2) Resume: t1 НЕ повторяется, t2 выполняется ровно один раз
+        // The legacy checkpoint has no nested-branch cursor. Continuing could
+        // either repeat an external effect or skip the remainder of the branch.
+        // Fail closed until an exact nested execution cursor is persisted.
         val host2 = CountingHost()
         val result = ScriptEngine(host2).execute(script, resumeFrom = checkpoint)
-        assertEquals(ScriptStatus.COMPLETED, result.status)
-        assertEquals(1, host2.sent.size)
-        assertEquals("Доклад|часть2", host2.sent.first())
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("UNSAFE_NESTED_CONTAINER_RESUME", result.error)
+        assertTrue("unsafe resume must not repeat or skip into new side effects", host2.sent.isEmpty())
     }
 
     @Test
-    fun `foreach body progress survives resume`() = runTest {
+    fun `resume inside partially completed foreach fails closed`() = runTest {
         // Цикл по 3 элементам: body — Notification. Падение после 2-й итерации.
         val script = ScriptDefinition(
             id = "s3", name = "Перебор",
@@ -126,10 +128,9 @@ class ScriptResumeRegressionTest {
 
         val host2 = CountingHost()
         val result = ScriptEngine(host2).execute(script, resumeFrom = checkpoint)
-        assertEquals(ScriptStatus.COMPLETED, result.status)
-        // Осталась ровно одна итерация (c)
-        assertTrue(host2.sent.size >= 1)
-        assertTrue("Повторных доставок нет", host2.sent.toSet().size == host2.sent.size)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("UNSAFE_NESTED_CONTAINER_RESUME", result.error)
+        assertTrue("unsafe resume must not repeat an item or silently skip later iterations", host2.sent.isEmpty())
     }
 
     @Test
