@@ -17,7 +17,6 @@
 
     <application
         android:allowBackup="false"
-        android:resizeableActivity="true"
         android:label="Llama Diagnostic · AI Hub"
         android:theme="@style/AppTheme"
         android:icon="@mipmap/ic_launcher"
@@ -25,7 +24,8 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:resizeableActivity="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
