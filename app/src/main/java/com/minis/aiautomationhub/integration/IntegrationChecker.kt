@@ -126,16 +126,14 @@ class IntegrationChecker(
                 timeoutMs = 10_000
             )
         )
-        return when {
-            response.statusCode in 200..499 -> Result(
-                State.CONNECTED,
-                "Endpoint ответил (HTTP ${response.statusCode}); ключ не отправлялся"
+        val state = aiEndpointProbeState(response.statusCode)
+        return if (state == State.NOT_VERIFIED) {
+            Result(
+                state,
+                "Endpoint доступен (HTTP ${response.statusCode}); API-ключ и модель этим тестом не проверялись"
             )
-            response.success -> Result(
-                State.CONNECTED,
-                "Endpoint ответил (HTTP 200); ключ не отправлялся"
-            )
-            else -> Result(
+        } else {
+            Result(
                 State.FAILED,
                 sanitizedIntegrationFailure("AI endpoint", response.statusCode)
             )
@@ -180,3 +178,9 @@ internal fun tikTokTokenResponseConfirmsUser(statusCode: Int, body: String): Boo
         (user?.get("open_id") as? String).isNullOrBlank().not() && error?.get("code") == "ok"
     }.getOrDefault(false)
 }
+
+
+/** An unauthenticated root probe proves reachability only, never valid credentials/model access. */
+internal fun aiEndpointProbeState(statusCode: Int): IntegrationChecker.State =
+    if (statusCode in 200..499) IntegrationChecker.State.NOT_VERIFIED
+    else IntegrationChecker.State.FAILED
