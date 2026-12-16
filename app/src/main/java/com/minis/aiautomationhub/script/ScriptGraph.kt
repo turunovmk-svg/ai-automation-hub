@@ -201,6 +201,10 @@ object ScriptGraphValidator {
         // Validation and the visual graph both traverse every nested step body.
         val allStepIds = allSteps.map { it.id }.toSet()
         allSteps.forEach { step ->
+            if (step.id.isBlank() || step.id.length > 128 ||
+                !step.id.matches(Regex("^[A-Za-z0-9_.:-]{1,128}$"))) {
+                issues.add(ValidationIssue(Severity.ERROR, step.id, "Step ID must be 1–128 safe identifier characters"))
+            }
             when (step) {
                 is ScriptStep.XPublishText -> {
                     if (step.text.isBlank() || step.text.codePointCount(0, step.text.length) > 280) {
