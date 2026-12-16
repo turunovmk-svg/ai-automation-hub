@@ -83,3 +83,8 @@ MiniS's read-only production report documented a live Worker response shaped as 
 - Added `BackendHealthContractTest` for the expected contract, the reported legacy response, failed health and malformed JSON.
 
 **Evidence status:** source and test files were read back from GitHub. JVM tests and Android build have not been run, so tests are added but not executed. No Cloudflare changes, deploy, main-branch changes or merge.
+
+
+## Account onboarding diagnostic — 2026-12-16
+
+The production report also records `POST /auth/register` returning `401 Unauthorized` without a bearer token, while the repository's documented contract is unauthenticated registration returning a token. The Account screen previously displayed only a generic login error. It now reports the specific registration/authentication contract mismatch for HTTP 401, without retrying, creating accounts, or sending additional requests. This is a UI diagnostic, not a server-side repair.
