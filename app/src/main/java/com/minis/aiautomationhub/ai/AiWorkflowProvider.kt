@@ -52,6 +52,7 @@ object WorkflowValidator {
         val parsed = ScriptDefinition.fromJsonSafe(ModelGson.gson, json)
             ?: throw IllegalArgumentException("Некорректная структура сценария (нужны id, name, version, steps)")
         validateAiSafety(parsed.steps)
+        validateAiComplexity(parsed.steps)
 
         // AI output is untrusted input. Apply the same structural, credential,
         // duplicate-ID, and graph-cycle checks used by the visual editor before
@@ -75,6 +76,31 @@ object WorkflowValidator {
         val baseId = parsed.id.ifBlank { "ai-${UUID.randomUUID().toString().take(8)}" }
         val id = if (baseId in existingIds) "ai-${UUID.randomUUID().toString().take(8)}" else baseId
         return parsed.copy(id = id)
+    }
+
+    private fun validateAiComplexity(steps: List<com.minis.aiautomationhub.script.ScriptStep>) {
+        var totalSteps = 0
+        fun visit(items: List<com.minis.aiautomationhub.script.ScriptStep>, depth: Int) {
+            require(depth <= 5) { "AI-сценарий превышает допустимую глубину вложенности (5)" }
+            totalSteps += items.size
+            require(totalSteps <= 100) { "AI-сценарий превышает лимит в 100 шагов" }
+            items.forEach { step ->
+                when (step) {
+                    is com.minis.aiautomationhub.script.ScriptStep.Condition -> {
+                        visit(step.onTrue, depth + 1)
+                        visit(step.onFalse, depth + 1)
+                    }
+                    is com.minis.aiautomationhub.script.ScriptStep.Loop -> visit(step.body, depth + 1)
+                    is com.minis.aiautomationhub.script.ScriptStep.Foreach -> visit(step.body, depth + 1)
+                    is com.minis.aiautomationhub.script.ScriptStep.UserConfirmation -> {
+                        visit(step.onConfirm, depth + 1)
+                        visit(step.onCancel, depth + 1)
+                    }
+                    else -> Unit
+                }
+            }
+        }
+        visit(steps, 1)
     }
 
     private fun validateAiSafety(steps: List<com.minis.aiautomationhub.script.ScriptStep>) {
