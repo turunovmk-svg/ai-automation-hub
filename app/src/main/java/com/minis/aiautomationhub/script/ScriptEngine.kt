@@ -326,14 +326,16 @@ class ScriptEngine(
                 toolResults = toolResults.toList()
             )
         } catch (e: ScriptExecutionException) {
-            log("Ошибка: ${e.message}")
+            // Exception messages may include resolved variables, server text, URLs, or secrets.
+            // Keep the classifier's internal input, but never persist free-form details in logs/results.
             val diagnosis = StepErrorClassifier.classify(e, stepId = script.steps.getOrNull(currentTopIndex)?.id)
-            log("Диагностика [${diagnosis.category}] transient=${diagnosis.isTransient}: ${diagnosis.explanation} | ${diagnosis.suggestedAction}")
+            log("Ошибка выполнения шага (подробности скрыты для защиты данных)")
+            log("Диагностика [${diagnosis.category}] transient=${diagnosis.isTransient}")
             ExecutionResult(
                 status = ScriptStatus.FAILED,
                 log = logLines.toList(),
                 durationMs = System.currentTimeMillis() - startTime,
-                error = e.message,
+                error = "STEP_EXECUTION_FAILED",
                 toolResults = toolResults.toList()
             )
         } catch (e: CancellationException) {
