@@ -6,7 +6,15 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - main
       - circleci/cloud-build-config
+      - "fix/**"
+      - "work/**"
+      - "quality/**"
+      - "ci/**"
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read
