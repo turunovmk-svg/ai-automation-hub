@@ -238,6 +238,25 @@ fun ShiftScreen(onBack: () -> Unit) {
                                 statusMessage = if (scheduler.cancel(plan.id)) "Сдвиг отменён." else "Не удалось отменить: он мог уже начать применяться."
                                 refresh++
                             }, modifier = Modifier.padding(top = 6.dp)) { Text("Отменить") }
+                            OutlinedButton(onClick = {
+                                val calendar = Calendar.getInstance().apply { timeInMillis = plan.scheduledAtEpochMillis }
+                                DatePickerDialog(context, { _, year, month, day ->
+                                    val chosen = Calendar.getInstance().apply {
+                                        timeInMillis = plan.scheduledAtEpochMillis
+                                        set(Calendar.YEAR, year); set(Calendar.MONTH, month); set(Calendar.DAY_OF_MONTH, day)
+                                    }
+                                    TimePickerDialog(context, { _, hour, minute ->
+                                        chosen.set(Calendar.HOUR_OF_DAY, hour); chosen.set(Calendar.MINUTE, minute)
+                                        chosen.set(Calendar.SECOND, 0); chosen.set(Calendar.MILLISECOND, 0)
+                                        statusMessage = if (scheduler.reschedule(plan.id, chosen.timeInMillis)) {
+                                            "Время сдвига изменено."
+                                        } else {
+                                            "Не удалось перенести: проверь новое время."
+                                        }
+                                        refresh++
+                                    }, calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), true).show()
+                                }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH)).show()
+                            }, modifier = Modifier.padding(top = 6.dp)) { Text("Перенести") }
                         }
                         plan.lastErrorCode?.let { Text("Код: $it", style = typography.monoSmall, color = colors.warning) }
                     }
