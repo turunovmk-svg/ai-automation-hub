@@ -57,7 +57,7 @@ class HttpTransportPolicyTest {
 
     @Test
     fun `camelCase and header-style credential names are blocked over HTTP`() {
-        listOf("accessToken", "clientSecret", "apiKey", "sessionId", "X-Refresh-Token").forEach { name ->
+        listOf("accessToken", "clientSecret", "apiKey", "sessionId", "X-Refresh-Token", "XApiKey", "XAccessKey").forEach { name ->
             assertTrue("Expected sensitive header: $name", requiresHttpsForSensitiveHttpRequest(
                 "http://api.example.com/post", null, mapOf(name to "literal-secret"), emptyMap(), false
             ))
