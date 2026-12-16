@@ -12,6 +12,8 @@ internal sealed class ShiftPersistenceResult {
     object PersistenceFailure : ShiftPersistenceResult()
 }
 
+internal enum class ShiftUndoOutcome { UNDONE, ALREADY_UNDONE, CONFLICT, PERSISTENCE_FAILURE }
+
 /**
  * Репозиторий сценариев (P0: пункт 5, 6 OVERHAUL-108).
  *
@@ -163,6 +165,58 @@ class ScriptRepository private constructor(context: Context) {
     internal fun wasShiftApplied(planId: String, scriptId: String): Boolean {
         if (!isValidStorageId(planId) || !isValidStorageId(scriptId)) return false
         return prefs.getString("shift_applied_$planId", null) == scriptId
+    }
+
+    /**
+     * Undo only if the saved workflow is still exactly the state produced by this
+     * shift. The restored step and an idempotency marker are committed together.
+     */
+    @Synchronized
+    internal fun undoShiftPlan(plan: ShiftPlan): ShiftUndoOutcome {
+        if (plan.status != ShiftStatus.APPLIED || plan.validate() != null ||
+            !isValidStorageId(plan.id) || !isValidStorageId(plan.scriptId)
+        ) return ShiftUndoOutcome.CONFLICT
+        val markerKey = "shift_undone_${plan.id}"
+        if (prefs.getString(markerKey, null) == plan.scriptId) return ShiftUndoOutcome.ALREADY_UNDONE
+        val appliedFingerprint = plan.appliedWorkflowFingerprint ?: return ShiftUndoOutcome.CONFLICT
+        if (plan.expectedScriptVersion == Int.MAX_VALUE) return ShiftUndoOutcome.CONFLICT
+        val current = getScriptById(plan.scriptId) ?: return ShiftUndoOutcome.CONFLICT
+        if (current.version != plan.expectedScriptVersion + 1 ||
+            workflowFingerprint(current) != appliedFingerprint
+        ) return ShiftUndoOutcome.CONFLICT
+        val currentTarget = ShiftStepEditor.findUniqueStep(current.steps, plan.targetStepId)
+            ?: return ShiftUndoOutcome.CONFLICT
+        val replacement = try {
+            gson.fromJson(plan.replacementStepJson, ScriptStep::class.java)
+        } catch (_: Exception) { null } ?: return ShiftUndoOutcome.CONFLICT
+        val original = try {
+            gson.fromJson(plan.originalStepJson, ScriptStep::class.java)
+        } catch (_: Exception) { null } ?: return ShiftUndoOutcome.CONFLICT
+        if (currentTarget != replacement || original.id != plan.targetStepId ||
+            original.javaClass != replacement.javaClass
+        ) return ShiftUndoOutcome.CONFLICT
+
+        val result = ShiftStepEditor.apply(
+            current = current,
+            expectedScriptId = current.id,
+            expectedVersion = current.version,
+            expectedFingerprint = appliedFingerprint,
+            targetStepId = plan.targetStepId,
+            replacement = original
+        )
+        if (result !is ShiftStepEditor.Result.Applied) return ShiftUndoOutcome.CONFLICT
+        val updated = result.script
+        val tombstoneKey = "deleted_script_${updated.id}"
+        val tombstoneJson = prefs.getString(tombstoneKey, null)
+        val tombstoneVersion = if (tombstoneJson == null) null else
+            parseDeletionTombstoneVersion(tombstoneJson, updated.id) ?: return ShiftUndoOutcome.CONFLICT
+        if (tombstoneVersion != null && updated.version <= tombstoneVersion) return ShiftUndoOutcome.CONFLICT
+        val editor = prefs.edit()
+            .putString("script_${updated.id}", gson.toJson(updated))
+            .putString(markerKey, updated.id)
+        if (tombstoneVersion != null) editor.remove(tombstoneKey)
+        if (!editor.commit()) return ShiftUndoOutcome.PERSISTENCE_FAILURE
+        return ShiftUndoOutcome.UNDONE
     }
 
     /** Получить сценарий по id. */
