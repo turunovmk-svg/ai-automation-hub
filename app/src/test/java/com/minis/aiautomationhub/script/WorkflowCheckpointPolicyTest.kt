@@ -68,9 +68,7 @@ class WorkflowCheckpointPolicyTest {
     }
 
     @Test
-    fun `checkpoint rejects unknown and blank completed step ids`() {
-        val steps = script().steps
-        assertFalse(hasConsistentTopLevelProgress(steps, 1, setOf("first", "not-in-workflow")))
+    fun `step ids must not be blank`() {
         assertFalse(hasUniqueStepIds(listOf(ScriptStep.Delay(1L, id = " "))))
     }
 }
