@@ -286,7 +286,7 @@ class ScriptRunner(private val context: Context) {
         }
         // Re-read and atomically claim the exact candidate. Concurrent approve/reject
         // requests for this same record cannot both proceed past this point.
-        val pending = repository.consumePendingConfirmation(candidate.id, script.id)
+        val pending = repository.consumePendingConfirmation(candidate.id, script.id, candidate.stepId)
             ?: return ExecutionResult(
                 status = ScriptStatus.FAILED,
                 log = listOf("Подтверждение уже использовано или изменено другим запросом; действие не запускалось этим запросом"),
