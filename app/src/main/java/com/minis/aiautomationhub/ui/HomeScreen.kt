@@ -180,8 +180,8 @@ fun HomeScreen(
                 commonRunBlock(
                     label = "Быстрый запуск",
                     number = "#${activeScript.id.takeLast(4)}",
-                    time = "${activeScript.steps.size} шагов",
-                    suffix = "версия ${activeScript.version}",
+                    time = "Версия ${activeScript.version}",
+                    suffix = "· ${activeScript.steps.size} шагов",
                     name = activeScript.name,
                     meta = statusDescription(activeScript.status) +
                         executions.firstOrNull { it.scriptId == activeScript.id }
@@ -218,7 +218,9 @@ fun HomeScreen(
                             onRunScript(activeScript)
                         }
                     },
-                    onOpenScenario = { onScriptClick(activeScript) }
+                    onOpenScenario = { onScriptClick(activeScript) },
+                    runButtonLabel = if (runningScriptId == activeScript.id) "Остановить" else "Запустить",
+                    openButtonLabel = "Изменить"
                 )
             } else {
                 commonEmptyState(
