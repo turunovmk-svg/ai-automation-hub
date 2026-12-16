@@ -13,7 +13,7 @@ internal fun isSensitiveAccessibilityField(vararg descriptors: CharSequence?): B
     val metadata = descriptors.filterNotNull().joinToString(" ").lowercase()
         .replace('-', '_').replace(' ', '_')
     return Regex(
-        """(?:^|[^a-z0-9])(?:password|passwd|passcode|pin|one[_ ]?time[_ ]?(?:password|code|pin)?|otp|verification[_ ]?code|security[_ ]?code|auth[_ ]?code|cvv|cvc|card[_ ]?(?:number|no)|credit[_ ]?card|debit[_ ]?card|bank[_ ]?account|routing[_ ]?number|private[_ ]?key|api[_ ]?key|access[_ ]?token|refresh[_ ]?token|secret|credential)(?:$|[^a-z0-9])"""
+        """(?:^|[^a-z0-9])(?:password|passwd|passcode|pin|one[_ ]?time[_ ]?(?:password|code|pin)?|onetime(?:password|code|pin)?|otp|verification[_ ]?code|verificationcode|security[_ ]?code|securitycode|auth[_ ]?code|cvv|cvc|card[_ ]?(?:number|no)|cardnumber|credit[_ ]?card|creditcard|creditcardnumber|debit[_ ]?card|debitcard|debitcardnumber|bank[_ ]?account|bankaccount|accountnumber|routing[_ ]?number|routingnumber|private[_ ]?key|privatekey|api[_ ]?key|apikey|access[_ ]?token|accesstoken|refresh[_ ]?token|refreshtoken|client[_ ]?secret|clientsecret|consumer[_ ]?key|consumerkey|auth[_ ]?token|authtoken|secret|credential)(?:$|[^a-z0-9])"""
     ).containsMatchIn(metadata)
 }
 
