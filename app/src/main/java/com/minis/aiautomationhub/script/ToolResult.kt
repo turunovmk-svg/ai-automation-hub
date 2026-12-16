@@ -171,9 +171,12 @@ class SimpleToolContext(
     }
 
     override fun trackSecretDerivation(name: String, rawValue: ScriptValue) {
-        val text = (rawValue as? ScriptValue.Str)?.value ?: return
-        val tainted = SECRET_PATTERN.containsMatchIn(text) ||
-            VARIABLE_PATTERN.findAll(text).any { it.groupValues[1] in secretDerivedVariables }
+        val text = (rawValue as? ScriptValue.Str)?.value
+        val tainted = text != null && (
+            SECRET_PATTERN.containsMatchIn(text) ||
+                VARIABLE_PATTERN.findAll(text).any { it.groupValues[1] in secretDerivedVariables }
+            )
+        // Reassignment replaces the old taint state even when the new value is not a string.
         if (tainted) secretDerivedVariables.add(name) else secretDerivedVariables.remove(name)
     }
 
