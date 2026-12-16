@@ -877,4 +877,31 @@ class ScriptEngineTest {
         assertTrue(result.toolResults.any { it.metadata["delivered"] == false })
     }
 
+
+    @Test
+    fun `checkpoint inside unfinished loop body fails closed`() {
+        val steps = listOf(
+            ScriptStep.Loop(
+                count = 3,
+                body = listOf(ScriptStep.Log("side effect", id = "loop-child")),
+                id = "loop"
+            )
+        )
+        assertTrue(hasPartialRepeatedContainer(steps, setOf("loop-child")))
+        assertFalse(hasPartialRepeatedContainer(steps, setOf("loop-child", "loop")))
+    }
+
+    @Test
+    fun `checkpoint inside unfinished foreach body fails closed`() {
+        val steps = listOf(
+            ScriptStep.Foreach(
+                collectionVariable = "items",
+                itemVariable = "item",
+                body = listOf(ScriptStep.Log("side effect", id = "foreach-child")),
+                id = "foreach"
+            )
+        )
+        assertTrue(hasPartialRepeatedContainer(steps, setOf("foreach-child")))
+        assertFalse(hasPartialRepeatedContainer(steps, setOf("foreach-child", "foreach")))
+    }
 }
