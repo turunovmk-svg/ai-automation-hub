@@ -303,6 +303,10 @@ object ScriptGraphValidator {
             }
         }
 
+        // ScriptEngine executes the ordered nested ScriptStep tree, not arbitrary
+        // connection metadata. Reject a custom edge that the engine would ignore so
+        // the visual editor/AI cannot claim a route will execute when it will not.
+        val executablePairs = graph.edges.map { it.fromStepId to it.toStepId }.toSet()
         script.connections.forEach { (fromId, toIds) ->
             if (fromId !in allStepIds) {
                 issues.add(ValidationIssue(Severity.WARNING, fromId, "Соединение из неизвестного шага $fromId"))
@@ -310,6 +314,8 @@ object ScriptGraphValidator {
             toIds.forEach { toId ->
                 if (toId !in allStepIds) {
                     issues.add(ValidationIssue(Severity.WARNING, toId, "Соединение в неизвестный шаг $toId"))
+                } else if (fromId in allStepIds && (fromId to toId) !in executablePairs) {
+                    issues.add(ValidationIssue(Severity.ERROR, fromId, "Соединение $fromId → $toId не исполняется движком; измените порядок/ветку шагов в структуре сценария"))
                 }
             }
         }
