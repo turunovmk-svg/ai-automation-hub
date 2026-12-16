@@ -56,6 +56,34 @@ class HttpTransportPolicyTest {
     }
 
     @Test
+    fun `camelCase and header-style credential names are blocked over HTTP`() {
+        listOf("accessToken", "clientSecret", "apiKey", "sessionId", "X-Refresh-Token", "XApiKey", "XAccessKey").forEach { name ->
+            assertTrue("Expected sensitive header: $name", requiresHttpsForSensitiveHttpRequest(
+                "http://api.example.com/post", null, mapOf(name to "literal-secret"), emptyMap(), false
+            ))
+            assertTrue("Expected sensitive query: $name", requiresHttpsForSensitiveHttpRequest(
+                "http://api.example.com/post", null, emptyMap(), mapOf(name to "literal-secret"), false
+            ))
+        }
+        listOf(
+            """{"clientSecret":"secret"}""",
+            """{"accessToken":"token"}""",
+            """{"X-Api-Key":"key"}""",
+            """{"refreshToken":"refresh"}"""
+        ).forEach { body ->
+            assertTrue("Expected sensitive body to require HTTPS: $body", requiresHttpsForSensitiveHttpRequest(
+                "http://api.example.com/post", body, emptyMap(), emptyMap(), false
+            ))
+        }
+        assertTrue(requiresHttpsForSensitiveHttpRequest(
+            "http://api.example.com/api/accessToken/literal-value", null, emptyMap(), emptyMap(), false
+        ))
+        assertTrue(requiresHttpsForSensitiveHttpRequest(
+            "http://api.example.com/api/clientSecret/literal-value", null, emptyMap(), emptyMap(), false
+        ))
+    }
+
+    @Test
     fun permitsPublicCleartextRequestsOnlyWhenNoCredentialOrSecretDataIsPresent() {
         assertFalse(requiresHttpsForSensitiveHttpRequest(
             "http://api.example.com/status", null,

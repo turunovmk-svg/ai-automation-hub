@@ -76,16 +76,19 @@ object UrlGuard {
         }
         val lowerHost = host.lowercase()
         val unbracketedHost = lowerHost.removePrefix("[").removeSuffix("]")
+        // DNS absolute names may end in a dot; strip it for policy comparisons so
+        // localhost. and metadata.google.internal. cannot bypass local-host checks.
+        val policyHost = unbracketedHost.trimEnd('.')
         // IPv6 literals beginning with :: are unspecified, loopback, mapped, or
         // deprecated IPv4-compatible forms; do not accept them as network targets.
-        if (unbracketedHost.startsWith("::")) {
+        if (policyHost.startsWith("::")) {
             return UrlCheck(false, "IPv4-compatible or mapped IPv6 destinations are blocked")
         }
-        if (lowerHost in BLOCKED_HOSTNAMES) {
+        if (policyHost in BLOCKED_HOSTNAMES) {
             return UrlCheck(false, "Access to local host '$host' is blocked")
         }
         for (suffix in BLOCKED_HOST_SUFFIXES) {
-            if (lowerHost.endsWith(suffix)) {
+            if (policyHost.endsWith(suffix)) {
                 return UrlCheck(false, "Access to local network host '$host' is blocked")
             }
         }
@@ -155,8 +158,12 @@ object UrlGuard {
                 if (isTeredo || isSixToFour) return true
                 // Unique-local (fc00::/7).
                 if ((bytes[0].toInt() and 0xFE) == 0xFC) return true
-                // IPv6 documentation (2001:db8::/32), benchmarking (2001:2::/48),
-                // and deprecated/current ORCHID ranges are not public targets.
+                // IETF protocol assignments 2001::/23 (including 2001:1:: and
+                // 2001:100::/23) are special-purpose, not public automation targets.
+                if ((bytes[0].toInt() and 0xFF) == 0x20 &&
+                    (bytes[1].toInt() and 0xFF) == 0x01 &&
+                    (bytes[2].toInt() and 0xFF) <= 0x01) return true
+                // IPv6 documentation (2001:db8::/32), benchmarking, and ORCHID ranges.
                 if ((bytes[0].toInt() and 0xFF) == 0x20 &&
                     (bytes[1].toInt() and 0xFF) == 0x01 &&
                     (bytes[2].toInt() and 0xFF) == 0x0D &&

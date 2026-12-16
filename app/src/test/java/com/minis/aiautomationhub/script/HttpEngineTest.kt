@@ -149,6 +149,10 @@ class HttpEngineTest {
         val headers = linkedMapOf(
             "Authorization" to "Bearer top-secret",
             "X-Api-Key" to "private",
+            "XApiKey" to "camelcase-api-secret",
+            "XAccessKey" to "camelcase-access-secret",
+            "clientSecret" to "camelcase-client-secret",
+            "proxyAuthorization" to "camelcase-proxy-secret",
             "Cookie" to "session=secret",
             "Accept" to "application/json",
             "Content-Type" to "application/json"
@@ -156,9 +160,48 @@ class HttpEngineTest {
         stripSensitiveHeadersOnCrossOriginRedirect(headers)
         assertFalse(headers.containsKey("Authorization"))
         assertFalse(headers.containsKey("X-Api-Key"))
+        assertFalse(headers.containsKey("XApiKey"))
+        assertFalse(headers.containsKey("XAccessKey"))
+        assertFalse(headers.containsKey("clientSecret"))
+        assertFalse(headers.containsKey("proxyAuthorization"))
         assertFalse(headers.containsKey("Cookie"))
         assertTrue(headers.containsKey("Accept"))
         assertTrue(headers.containsKey("Content-Type"))
+    }
+
+    @Test fun redirectToCleartextCredentialPathIsBlockedBeforeSecondConnection() {
+        ServerSocket(0).use { server ->
+            val target = "http://public.example:${server.localPort}/api/accessToken/literal-secret"
+            val serverThread = Thread {
+                try {
+                    server.accept().use { socket ->
+                        socket.soTimeout = 2000
+                        val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                        while (reader.readLine()?.isNotEmpty() == true) { }
+                        val response = "HTTP/1.1 302 Found\r\n" +
+                            "Location: $target\r\n" +
+                            "Content-Length: 0\r\n" +
+                            "Connection: close\r\n\r\n"
+                        socket.getOutputStream().write(response.toByteArray(Charsets.US_ASCII))
+                        socket.getOutputStream().flush()
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+
+            var lookups = 0
+            val engine = HttpEngine(
+                addressChecker = { _, _ -> null },
+                dnsResolver = {
+                    lookups++
+                    listOf(InetAddress.getByName("127.0.0.1"))
+                }
+            )
+            val result = engine.execute(request("http://public.example:${server.localPort}/start"))
+            serverThread.join(1500)
+            assertFalse(result.success)
+            assertTrue(result.errorMessage?.contains("Cleartext HTTP redirect blocked") == true)
+            assertEquals("Only the initial public URL may be resolved", 1, lookups)
+        }
     }
 
     @Test fun cancellationInterruptsAnInFlightHttpCall() {

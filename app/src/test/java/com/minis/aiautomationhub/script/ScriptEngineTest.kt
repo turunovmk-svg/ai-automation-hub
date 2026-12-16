@@ -24,6 +24,27 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `execution logs redact credentials before returning results`() = runTest {
+        val script = ScriptDefinition(
+            id = "redacted-log",
+            name = "Redacted log",
+            steps = listOf(
+                ScriptStep.Log(
+                    "Cookie: session=first-secret; auth=second-secret URL https://example.test/?accessToken=query-secret",
+                    id = "log-secret"
+                )
+            )
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        val output = result.log.joinToString("\\n")
+        listOf("first-secret", "second-secret", "query-secret").forEach { secret ->
+            assertFalse("Execution result leaked $secret", output.contains(secret))
+        }
+        assertTrue(output.contains("Cookie: ***"))
+    }
+
+    @Test
     fun `linear steps execute and log`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Линейный",
@@ -504,6 +525,102 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `checkpoint failure before a step prevents its side effect`() = runTest {
+        val script = ScriptDefinition(
+            id = "checkpoint-preflight-failure",
+            name = "Checkpoint preflight failure",
+            steps = listOf(ScriptStep.Notification("title", "must-not-send", id = "notify"))
+        )
+        val result = ScriptEngine(
+            host = host,
+            checkpointStateListener = { _, _, _, _, resumeSafe ->
+                if (!resumeSafe) throw IllegalStateException("simulated checkpoint storage failure")
+            }
+        ).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(host.notifications.isEmpty())
+    }
+
+    @Test
+    fun `completion checkpoint failure does not report success after side effect`() = runTest {
+        val states = mutableListOf<Boolean>()
+        val script = ScriptDefinition(
+            id = "checkpoint-completion-failure",
+            name = "Checkpoint completion failure",
+            steps = listOf(ScriptStep.Notification("title", "sent-once", id = "notify"))
+        )
+        val result = ScriptEngine(
+            host = host,
+            checkpointStateListener = { _, _, _, _, resumeSafe ->
+                states += resumeSafe
+                if (resumeSafe) throw IllegalStateException("simulated completion checkpoint failure")
+            }
+        ).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals(1, host.notifications.size)
+        assertEquals(listOf(false, true), states)
+    }
+
+    @Test
+    fun `loop body checkpoints stay unsafe until the repeated step finishes`() = runTest {
+        val states = mutableListOf<Boolean>()
+        val script = ScriptDefinition(
+            id = "checkpoint-loop-safety",
+            name = "Checkpoint loop safety",
+            steps = listOf(
+                ScriptStep.Loop(
+                    count = 2,
+                    body = listOf(ScriptStep.Log("iteration", id = "loop-body-log")),
+                    id = "loop-step"
+                )
+            )
+        )
+        val result = ScriptEngine(
+            host = host,
+            checkpointStateListener = { _, _, _, _, resumeSafe -> states += resumeSafe }
+        ).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertTrue(states.any { !it })
+        assertTrue(states.last())
+        assertTrue(states.dropLast(1).none { it })
+    }
+
+    @Test
+    fun `duplicate step IDs fail before any side effect`() = runTest {
+        val script = ScriptDefinition(
+            id = "duplicate-step-ids",
+            name = "Duplicate step IDs",
+            steps = listOf(
+                ScriptStep.Notification("first", "must-not-send", id = "duplicate"),
+                ScriptStep.Notification("second", "must-not-send-either", id = "duplicate")
+            )
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_WORKFLOW_STEP_IDS", result.error)
+        assertTrue(host.notifications.isEmpty())
+    }
+
+    @Test
+    fun `resume rejects legacy checkpoints without workflow fingerprint`() = runTest {
+        val script = ScriptDefinition(
+            id = "legacy-checkpoint",
+            name = "Legacy checkpoint",
+            steps = listOf(ScriptStep.Notification("title", "must-not-send", id = "notify"))
+        )
+        val result = ScriptEngine(host).execute(
+            script,
+            resumeFrom = ExecutionCheckpoint(
+                scriptId = script.id,
+                stepIndex = 0,
+                completedStepIds = emptySet()
+            )
+        )
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(host.notifications.isEmpty())
+    }
+
+    @Test
     fun `checkpoint listener invoked per top-level step`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Чекпоинты",
@@ -532,13 +649,36 @@ class ScriptEngineTest {
         val checkpoint = ExecutionCheckpoint(
             scriptId = "s1",
             stepIndex = 2, // два шага уже выполнены
-            variables = emptyMap()
+            variables = emptyMap(),
+            completedStepIds = setOf("l1", "l2"),
+            workflowFingerprint = workflowFingerprint(script),
+            resumeSafe = true
         )
         val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertFalse(result.log.contains("шаг 1"))
         assertFalse(result.log.contains("шаг 2"))
         assertTrue(result.log.contains("шаг 3"))
+    }
+
+    @Test
+    fun `resume rejects a checkpoint from a changed workflow`() = runTest {
+        val original = ScriptDefinition(
+            id = "fingerprint-checkpoint",
+            name = "Original workflow",
+            steps = listOf(ScriptStep.Notification("title", "must-not-send", id = "notify"))
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = original.id,
+            stepIndex = 0,
+            completedStepIds = emptySet(),
+            workflowFingerprint = workflowFingerprint(original),
+            resumeSafe = true
+        )
+        val changed = original.copy(name = "Changed workflow")
+        val result = ScriptEngine(host).execute(changed, resumeFrom = checkpoint)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(host.notifications.isEmpty())
     }
 
     @Test

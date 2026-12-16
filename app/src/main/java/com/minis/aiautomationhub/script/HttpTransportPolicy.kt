@@ -4,7 +4,7 @@ import java.net.URI
 
 private val secretTemplate = Regex("""\{\{\s*([^{}]+?)\s*}}""")
 private val sensitiveBodyField = Regex(
-    """(?i)["']?(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|authorization|cookie|session|credential)["']?\s*[:=]\s*["']?[^"'&\s,}]+"""
+    """(?i)["']?(?:[a-z0-9]+[_-])*(?:access[_-]?token|refresh[_-]?token|api[_-]?key|access[_-]?key|client[_-]?secret|session[_-]?id|password|passwd|authorization|proxy[_-]?authorization|auth[_-]?token|cookie|set[_-]?cookie|session|credential|signature)["']?\s*[:=]\s*["']?[^"'&\s,}]+"""
 )
 
 private val sensitiveNames = setOf(
@@ -18,11 +18,10 @@ private fun hasLiteralSensitiveUrlPath(rawUrl: String): Boolean {
     val path = uri.path.orEmpty()
     if (Regex("""(?i)/bot[0-9]{6,}:[A-Za-z0-9_-]{20,}""").containsMatchIn(path)) return true
     val segments = uri.path.orEmpty().split('/').filter { it.isNotBlank() }
-    val pathCredentialNames = setOf("access_token", "refresh_token", "api_key", "secret", "password")
     for (index in 0 until (segments.size - 1).coerceAtLeast(0)) {
-        val name = segments[index].trim().lowercase().replace('-', '_')
+        val name = segments[index]
         val value = segments[index + 1]
-        if (name in pathCredentialNames && value.isNotBlank() &&
+        if (isSensitiveCredentialName(name) && value.isNotBlank() &&
             !value.matches(Regex("""(?i)\{\{\s*secret:[A-Za-z0-9_.-]+}}"""))
         ) return true
     }
@@ -30,10 +29,20 @@ private fun hasLiteralSensitiveUrlPath(rawUrl: String): Boolean {
 }
 
 private fun isSensitiveCredentialName(raw: String): Boolean {
-    val normalized = raw.trim().lowercase().replace('-', '_').replace(' ', '_')
-    return normalized in sensitiveNames ||
-        Regex("""(?:^|_)(?:token|secret|password|api_key|access_key|authorization|cookie|session|credential|signature)(?:$|_)""")
-            .containsMatchIn(normalized)
+    // Canonicalize camelCase, separators and bracketed/namespaced forms consistently.
+    val camelSeparated = raw.trim().replace(Regex("([a-z0-9])([A-Z])")) { match ->
+        "${match.groupValues[1]}_${match.groupValues[2]}"
+    }
+    val normalized = camelSeparated.lowercase()
+        .replace(Regex("[^a-z0-9]+"), "_")
+        .trim('_')
+    // Some APIs use XApiKey/XAccessKey without a separator after the X prefix.
+    val candidates = listOf(normalized, normalized.removePrefix("x_"), normalized.removePrefix("x"))
+    return candidates.any { candidate ->
+        candidate in sensitiveNames ||
+            Regex("""(?:^|_)(?:token|secret|password|passwd|api_key|access_key|authorization|cookie|session|credential|signature)(?:$|_)""")
+                .containsMatchIn(candidate)
+    }
 }
 
 internal fun hasSecretDerivedSubstitution(

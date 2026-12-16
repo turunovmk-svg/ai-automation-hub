@@ -97,24 +97,47 @@ class ScriptRunner(private val context: Context) {
                 .getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
                 .getInt("step_timeout_sec", 15)
                 .coerceIn(15, 60) * 1_000L
+            val fingerprint = workflowFingerprint(script)
             val engine = ScriptEngine(
                 host = host,
                 confirmationHandler = confirmationHandler,
                 isCancelled = { cancelFlag.get() },
-                checkpointStateListener = { index, vars, completed, secretDerived ->
-                    saveCheckpoint(script.id, index, vars, completed, secretDerived)
+                checkpointStateListener = { index, vars, completed, secretDerived, resumeSafe ->
+                    saveCheckpoint(script.id, fingerprint, index, vars, completed, secretDerived, resumeSafe)
                 },
                 maxHttpTimeoutMs = maxHttpTimeoutMs
             )
 
             val checkpoint = if (resume) loadCheckpoint(script) else null
+            if (resume && checkpoint == null) {
+                return@withContext recordExecution(
+                    script,
+                    ExecutionResult(
+                        status = ScriptStatus.FAILED,
+                        log = listOf("Нет корректной безопасной контрольной точки; автоматический запуск с начала запрещён"),
+                        durationMs = 0,
+                        error = "RESUME_CHECKPOINT_MISSING_OR_INVALID"
+                    )
+                )
+            }
             // Чекпоинт НЕ удаляем заранее: если возобновлённый запуск упадёт,
             // он должен остаться для следующего resume.
             val result = engine.execute(script, resumeFrom = checkpoint)
 
-            // Успешное завершение — чекпоинт больше не нужен
+            // A completed run is not safely finalized until checkpoint cleanup succeeds.
             if (result.status == ScriptStatus.COMPLETED) {
-                clearCheckpoint(script.id)
+                try {
+                    clearCheckpoint(script.id)
+                } catch (_: Exception) {
+                    return@withContext recordExecution(
+                        script,
+                        result.copy(
+                            status = ScriptStatus.FAILED,
+                            error = "CHECKPOINT_CLEANUP_FAILED",
+                            log = result.log + "Не удалось надёжно очистить контрольную точку; автоматическое восстановление остановлено"
+                        )
+                    )
+                }
             }
 
             return@withContext recordExecution(script, result)
@@ -149,11 +172,13 @@ class ScriptRunner(private val context: Context) {
                 )
             }
         }
+        persistedResult = persistedResult.copy(log = ExecutionLogPolicy.boundLines(persistedResult.log))
         repository.saveExecutionRecord(
             ExecutionRecord(
                 id = UUID.randomUUID().toString(),
                 scriptId = script.id,
-                scriptName = script.name,
+                scriptName = ExecutionLogPolicy.redactSensitiveText(script.name)
+                    .take(ExecutionLogPolicy.MAX_SCRIPT_NAME_CHARS),
                 status = persistedResult.status,
                 startedAt = formatTimestamp(now - persistedResult.durationMs),
                 finishedAt = formatTimestamp(now),
@@ -220,11 +245,13 @@ class ScriptRunner(private val context: Context) {
                 else throw ConfirmationRequiredException(prompt, stepId)
             }
         )
-        if (result.error == "ALREADY_RUNNING" && !repository.savePendingConfirmation(pending)) {
+        if (result.error in setOf("ALREADY_RUNNING", "RESUME_CHECKPOINT_MISSING_OR_INVALID") &&
+            !repository.savePendingConfirmation(pending)
+        ) {
             return result.copy(
                 status = ScriptStatus.FAILED,
                 error = "PENDING_CONFIRMATION_RESTORE_FAILED",
-                log = result.log + "Не удалось восстановить подтверждение: сценарий уже выполнялся, автоматическое действие не запускалось"
+                log = result.log + "Не удалось восстановить подтверждение после безопасного отказа; автоматическое действие не запускалось"
             )
         }
         return result
@@ -239,7 +266,13 @@ class ScriptRunner(private val context: Context) {
         // Keep both the pending record and checkpoint if the rejection cannot be
         // durably recorded; otherwise a stale approval could survive a reported cancel.
         if (!repository.deletePendingConfirmation(pending.id)) return false
-        clearCheckpoint(script.id)
+        try {
+            clearCheckpoint(script.id)
+        } catch (_: Exception) {
+            // Restore the pending item if checkpoint invalidation did not complete.
+            repository.savePendingConfirmation(pending)
+            return false
+        }
         recordExecution(
             script,
             ExecutionResult(
@@ -255,31 +288,52 @@ class ScriptRunner(private val context: Context) {
 
     private fun saveCheckpoint(
         scriptId: String,
+        fingerprint: String,
         stepIndex: Int,
         variables: Map<String, ScriptValue>,
         completed: Set<String>,
-        secretDerivedVariables: Set<String>
+        secretDerivedVariables: Set<String>,
+        resumeSafe: Boolean
     ) {
-        val checkpoint = ExecutionCheckpoint(scriptId, stepIndex, variables, completed, secretDerivedVariables)
-        // Continuing after a failed durable checkpoint would make "resume" skip or repeat
-        // actions unpredictably. Fail the run rather than pretending progress was persisted.
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = scriptId,
+            stepIndex = stepIndex,
+            variables = variables,
+            completedStepIds = completed,
+            secretDerivedVariables = secretDerivedVariables,
+            workflowFingerprint = fingerprint,
+            resumeSafe = resumeSafe
+        )
+        val invalidKey = "cp_invalid_$scriptId"
+        // The pre-step snapshot is written with resumeSafe=false before any side effect.
+        // If this write fails, the step is not entered and the prior safe snapshot still
+        // points before this step. If a post-step write fails, the previous snapshot remains
+        // unsafe, so it cannot be replayed. Clear a prior invalidation marker only after the
+        // replacement is durable.
         if (!prefs.putStringSync("cp_$scriptId", gson.toJson(checkpoint))) {
+            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+        }
+        if (!prefs.removeSync(invalidKey)) {
             throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
         }
     }
 
     private fun loadCheckpoint(script: ScriptDefinition): ExecutionCheckpoint? {
+        // A failed/interrupted replacement must never fall back to an older checkpoint.
+        if (prefs.getString("cp_invalid_${script.id}", null) != null) return null
         val json = prefs.getString("cp_${script.id}", null) ?: return null
         return try {
             val checkpoint = gson.fromJson(json, ExecutionCheckpoint::class.java) ?: return null
-            // A parseable checkpoint is not necessarily a valid checkpoint. Bind it to
-            // this exact workflow and a real top-level step before any resume can skip
-            // or repeat side effects.
+            // A checkpoint must describe this exact workflow and a state safe to resume.
             if (checkpoint.scriptId != script.id ||
+                checkpoint.workflowFingerprint != workflowFingerprint(script) ||
+                !checkpoint.resumeSafe ||
                 checkpoint.stepIndex !in script.steps.indices ||
                 checkpoint.variables == null ||
                 checkpoint.completedStepIds == null ||
                 checkpoint.secretDerivedVariables == null ||
+                !hasUniqueStepIds(script.steps) ||
+                !hasConsistentTopLevelProgress(script.steps, checkpoint.stepIndex, checkpoint.completedStepIds) ||
                 checkpoint.variables.keys.any { it.isBlank() } ||
                 !checkpoint.variables.keys.containsAll(checkpoint.secretDerivedVariables) ||
                 !collectKnownStepIds(script.steps).containsAll(checkpoint.completedStepIds)
@@ -316,10 +370,34 @@ class ScriptRunner(private val context: Context) {
     }
 
     fun clearCheckpoint(scriptId: String) {
-        prefs.removeSync("cp_$scriptId")
+        val invalidKey = "cp_invalid_$scriptId"
+        if (!prefs.putStringSync(invalidKey, "1")) {
+            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+        }
+        if (!prefs.removeSync("cp_$scriptId")) {
+            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+        }
+        if (!prefs.removeSync(invalidKey)) {
+            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+        }
     }
 
-    fun hasCheckpoint(scriptId: String): Boolean = prefs.getString("cp_$scriptId", null) != null
+    fun hasCheckpoint(scriptId: String): Boolean {
+        if (prefs.getString("cp_invalid_$scriptId", null) != null) return false
+        val json = prefs.getString("cp_$scriptId", null) ?: return false
+        return runCatching {
+            val checkpoint = gson.fromJson(json, ExecutionCheckpoint::class.java) ?: return@runCatching false
+            checkpoint.scriptId == scriptId &&
+                checkpoint.workflowFingerprint.isNotBlank() &&
+                checkpoint.resumeSafe &&
+                checkpoint.stepIndex >= 0 &&
+                checkpoint.variables != null &&
+                checkpoint.completedStepIds != null &&
+                checkpoint.secretDerivedVariables != null &&
+                checkpoint.variables.keys.none { it.isBlank() } &&
+                checkpoint.variables.keys.containsAll(checkpoint.secretDerivedVariables)
+        }.getOrDefault(false)
+    }
 
     private fun formatTimestamp(epochMs: Long): String {
         val format = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)

@@ -49,14 +49,23 @@ internal fun shouldBlockCrossOriginBodyRedirect(
     return !redirectDropsBody
 }
 
+private fun isSensitiveRedirectHeader(rawName: String): Boolean {
+    val camelSeparated = rawName.trim().replace(Regex("([a-z0-9])([A-Z])")) { match ->
+        "${match.groupValues[1]}_${match.groupValues[2]}"
+    }
+    val name = camelSeparated.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+    if (name == "host" || name == "cookie" || name == "set_cookie" ||
+        name == "authorization" || name == "proxy_authorization"
+    ) return true
+    val candidates = listOf(name, name.removePrefix("x_"), name.removePrefix("x"))
+    return candidates.any { candidate ->
+        Regex("""(?:^|_)(?:token|secret|password|passwd|api_key|access_key|authorization|cookie|session|credential|signature|auth)(?:$|_)""")
+            .containsMatchIn(candidate)
+    }
+}
+
 internal fun stripSensitiveHeadersOnCrossOriginRedirect(headers: MutableMap<String, String>) {
-    headers.keys.filter { key ->
-        val name = key.lowercase()
-        name == "host" || name == "cookie" || name == "proxy-authorization" ||
-            name == "authorization" || name.contains("token") ||
-            name.contains("secret") || name.contains("api-key") ||
-            name.contains("api_key") || name.contains("auth")
-    }.toList().forEach(headers::remove)
+    headers.keys.filter(::isSensitiveRedirectHeader).toList().forEach(headers::remove)
 }
 
 class HttpEngine(
@@ -247,6 +256,17 @@ class HttpEngine(
                     it.equals("Content-Length", true) ||
                     it.equals("Transfer-Encoding", true)
                 }.toList().forEach(currentHeaders::remove)
+            }
+
+            // Re-run cleartext credential policy for every redirect target. The
+            // initial URL may be harmless while a Location header points to an
+            // HTTP credential path, query, or a request that still carries secrets.
+            if (requiresHttpsForSensitiveHttpRequest(
+                    nextUrl, currentBody, currentHeaders, emptyMap(),
+                    containsSecretDerivedSubstitution = false
+                )
+            ) {
+                return HttpResult(false, responseCode, "", "Cleartext HTTP redirect blocked for credential-bearing target")
             }
             currentUrl = nextUrl
         }
