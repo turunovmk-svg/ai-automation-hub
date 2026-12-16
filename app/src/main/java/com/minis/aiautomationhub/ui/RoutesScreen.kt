@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +59,7 @@ import com.minis.aiautomationhub.script.ValidationIssue
 import com.minis.aiautomationhub.script.ExecutionResult
 import com.minis.aiautomationhub.script.ScriptStatus
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 private enum class EditorMode { Graph, List }
 
