@@ -60,7 +60,7 @@ class ExecutionLogPolicyTest {
         val bounded = ExecutionLogPolicy.boundRecord(record)
         assertEquals(ExecutionLogPolicy.MAX_SCRIPT_NAME_CHARS, bounded.scriptName.length)
         assertEquals(64, bounded.startedAt.length)
-        assertEquals(64, bounded.finishedAt?.length)
+        assertEquals(64, bounded.finishedAt!!.length)
         assertEquals(0L, bounded.durationMs)
         assertTrue(bounded.log.sumOf { it.length } <= ExecutionLogPolicy.MAX_TOTAL_CHARS)
         assertTrue(bounded.log.any { it.contains("line-99") })
