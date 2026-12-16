@@ -7,6 +7,8 @@ Date: 2026-12-16.
 
 Implemented in source:
 - Pure conflict-safe nested-step replacement with stable-ID uniqueness, same-step-type enforcement, expected-version and workflow-fingerprint checks.
+- Recovery hardening: an idempotency marker alone no longer allows a worker to report `APPLIED`; recovery also checks that the persisted workflow is still at the expected post-edit version and that the target step still equals the planned replacement. A mismatch is finalized as `CONFLICT` instead of being falsely reported as applied.
+- Regression coverage added for a stale applied marker paired with a changed version, changed target contents, or a different target ID. These tests are source changes only until Gradle compiles and executes them.
 - Validated local plan persistence with explicit lifecycle states and guarded transitions.
 - Compose screen linked from «Расписания»: workflow and nested-step selection, supported typed editors, before/after preview, date/time picker, plan list, cancel, reschedule, and apply-now actions.
 - Safe undo for an applied change, guarded by the exact post-apply workflow fingerprint and version; the original step and undo marker are persisted atomically.
