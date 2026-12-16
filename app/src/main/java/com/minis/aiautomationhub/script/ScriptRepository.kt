@@ -354,27 +354,30 @@ class ScriptRepository private constructor(context: Context) {
     @Synchronized
     fun saveExecutionRecord(record: ExecutionRecord): Boolean {
         if (!isValidStorageId(record.id) || !isValidStorageId(record.scriptId)) return false
-        val json = try {
-            gson.toJson(record)
+        return try {
+            val json = gson.toJson(record)
+            val current = prefs.all.keys.filter { it.startsWith("exec_") }
+            val parsed = current.mapNotNull { key ->
+                val raw = prefs.getString(key, null) ?: return@mapNotNull null
+                try {
+                    val entry = gson.fromJson(raw, ExecutionRecord::class.java) ?: return@mapNotNull null
+                    if (entry.id.isBlank()) null else entry to key
+                } catch (_: Exception) {
+                    null
+                }
+            }.filterNot { it.second == "exec_${record.id}" }
+                .sortedBy { it.first.startedAt }
+            val excess = (parsed.size + 1 - MAX_EXECUTION_HISTORY).coerceAtLeast(0)
+            val editor = prefs.edit().putString("exec_${record.id}", json)
+            // Remove only valid, oldest records; never delete a script or checkpoint.
+            parsed.take(excess).forEach { (_, key) -> editor.remove(key) }
+            editor.commit()
         } catch (_: Exception) {
-            return false
+            // Storage APIs may throw as well as return false. Callers must receive
+            // a failed persistence result rather than an uncaught exception after
+            // workflow side effects may already have happened.
+            false
         }
-        val current = prefs.all.keys.filter { it.startsWith("exec_") }
-        val parsed = current.mapNotNull { key ->
-            val raw = prefs.getString(key, null) ?: return@mapNotNull null
-            try {
-                val entry = gson.fromJson(raw, ExecutionRecord::class.java) ?: return@mapNotNull null
-                if (entry.id.isBlank()) null else entry to key
-            } catch (_: Exception) {
-                null
-            }
-        }.filterNot { it.second == "exec_${record.id}" }
-            .sortedBy { it.first.startedAt }
-        val excess = (parsed.size + 1 - MAX_EXECUTION_HISTORY).coerceAtLeast(0)
-        val editor = prefs.edit().putString("exec_${record.id}", json)
-        // Remove only valid, oldest records; never delete a script or checkpoint.
-        parsed.take(excess).forEach { (_, key) -> editor.remove(key) }
-        return editor.commit()
     }
 
     /** Удалить все execution records. */
@@ -466,8 +469,12 @@ class ScriptRepository private constructor(context: Context) {
     @Synchronized
     fun savePendingConfirmation(confirmation: PendingConfirmation): Boolean {
         if (!isValidStorageId(confirmation.id) || !isValidStorageId(confirmation.scriptId)) return false
-        val json = gson.toJson(confirmation)
-        return prefs.edit().putString("pending_${confirmation.id}", json).commit()
+        return try {
+            val json = gson.toJson(confirmation)
+            prefs.edit().putString("pending_${confirmation.id}", json).commit()
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /**
