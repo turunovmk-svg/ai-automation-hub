@@ -805,7 +805,12 @@ class ScriptEngineTest {
         assertTrue(result.log.any { it.contains("▶ c-status Condition") })
         assertTrue(result.log.any { it.contains("▶ l-ok Log") })
 
-        assertTrue(result.log.any { it.contains("код = 200") })
+        // Notification text is intentionally excluded from the general execution log
+        // to avoid persisting resolved user data. Assert the delivered side effect instead.
+        assertTrue(
+            "notification should receive the resolved value",
+            host.notifications.any { it.first == "Статус" && it.second == "код = 200" }
+        )
         assertTrue(result.log.any { it.contains("статус верный") })
 
         val httpResult = result.toolResults.find { it.metadata.containsKey("storedResponseAs") }
