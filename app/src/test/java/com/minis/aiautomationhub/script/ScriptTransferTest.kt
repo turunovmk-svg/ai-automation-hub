@@ -136,6 +136,35 @@ class ScriptTransferTest {
         }
         assertTrue(!error.message.orEmpty().contains("private-api-token"))
     }
+
+    @Test
+    fun `parse rejects a single workflow with a critical graph error`() {
+        val json = """{"id":"bad-http","name":"Bad HTTP","version":1,"steps":[{"type":"http_request","id":"h1","method":"GET","url":"javascript:alert(1)"}]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
+    }
+
+    @Test
+    fun `parse rejects an entire package when one workflow graph is invalid`() {
+        val json = """{"app":"ai-automation-hub","version":1,"scripts":[{"id":"good","name":"Good","version":1,"steps":[{"type":"delay","id":"d1","ms":1000}]},{"id":"bad","name":"Bad","version":1,"steps":[{"type":"http_request","id":"h1","method":"GET","url":"javascript:alert(1)"}]}]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
+    }
+
+    @Test
+    fun `parse allows graph warnings but rejects only critical errors`() {
+        val script = ScriptDefinition(
+            id = "warning-only",
+            name = "Warning only",
+            steps = listOf(ScriptStep.Delay(1000L, id = "d1")),
+            connections = mapOf("d1" to listOf("legacy-missing-target"))
+        )
+        val parsed = ScriptTransfer.parse(com.google.gson.Gson().toJson(script))
+        assertEquals("warning-only", parsed.single().id)
+    }
+
     @Test
     fun `export contains format version`() {
         val json = ScriptTransfer.export(emptyList())
