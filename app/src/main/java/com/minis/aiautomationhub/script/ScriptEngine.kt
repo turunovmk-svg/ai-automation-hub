@@ -111,7 +111,35 @@ internal fun hasConsistentTopLevelProgress(
     steps: List<ScriptStep>,
     stepIndex: Int,
     completedStepIds: Set<String>
-): Boolean = steps.take(stepIndex).all { it.id in completedStepIds }
+): Boolean {
+    fun collectIds(items: List<ScriptStep>): Set<String> {
+        val ids = linkedSetOf<String>()
+        fun visit(current: List<ScriptStep>) {
+            for (step in current) {
+                ids += step.id
+                when (step) {
+                    is ScriptStep.Condition -> { visit(step.onTrue); visit(step.onFalse) }
+                    is ScriptStep.Foreach -> visit(step.body)
+                    is ScriptStep.Loop -> visit(step.body)
+                    is ScriptStep.UserConfirmation -> { visit(step.onConfirm); visit(step.onCancel) }
+                    else -> Unit
+                }
+            }
+        }
+        visit(items)
+        return ids
+    }
+
+    if (stepIndex !in steps.indices) return false
+    return steps.withIndex().all { (index, step) ->
+        val idsForTopLevelStep = collectIds(listOf(step))
+        when {
+            index < stepIndex -> step.id in completedStepIds
+            index > stepIndex -> idsForTopLevelStep.none { it in completedStepIds }
+            else -> true
+        }
+    }
+}
 
 /** Результат исполнения сценария. */
 data class ExecutionResult(
