@@ -76,6 +76,7 @@ fun BrowserScreen() {
     val scope = rememberCoroutineScope()
     val aiPrefs = remember { context.getSharedPreferences("ai_automation_hub_ai", Context.MODE_PRIVATE) }
     var browserAiTask by remember { mutableStateOf("") }
+    var browserAiAgentMode by remember { mutableStateOf(false) }
     var showAiPageConsent by remember { mutableStateOf(false) }
     var aiSuggestionBusy by remember { mutableStateOf(false) }
     var aiSuggestionMessage by remember { mutableStateOf<String?>(null) }
@@ -537,13 +538,21 @@ fun BrowserScreen() {
                 maxLines = 3
             )
             Button(
-                onClick = { showAiPageConsent = true },
+                onClick = { browserAiAgentMode = false; showAiPageConsent = true },
                 enabled = proxyVerified && currentUrl.startsWith("https://", ignoreCase = true) &&
                     pageText.isNotBlank() && browserAiTask.isNotBlank() && !aiSuggestionBusy,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
                 shape = HubShape.none
             ) { Text(if (aiSuggestionBusy) "AI АНАЛИЗИРУЕТ СТРАНИЦУ…" else "ПРЕДЛОЖИТЬ СЛЕДУЮЩЕЕ ДЕЙСТВИЕ") }
+            Button(
+                onClick = { browserAiAgentMode = true; showAiPageConsent = true },
+                enabled = proxyVerified && currentUrl.startsWith("https://", ignoreCase = true) &&
+                    pageText.isNotBlank() && browserAiTask.isNotBlank() && !aiSuggestionBusy,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
+                shape = HubShape.none
+            ) { Text(if (aiSuggestionBusy && browserAiAgentMode) "AI-АГЕНТ РАБОТАЕТ…" else "ЗАПУСТИТЬ AI-АГЕНТА · ДО 8 ШАГОВ") }
             aiSuggestionMessage?.let {
                 Text(it, style = typography.bodySmall, color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp))
@@ -607,8 +616,8 @@ fun BrowserScreen() {
     if (showAiPageConsent) {
         AlertDialog(
             onDismissRequest = { showAiPageConsent = false },
-            title = { Text("Передать текст страницы AI-провайдеру?") },
-            text = { Text("Будут отправлены задача, URL и до 12 000 символов видимого текста текущей страницы на настроенный AI endpoint. Страница может содержать личные данные. Сайт рассматривается как недоверенный источник; AI только предложит действие, ничего не нажмёт и не отправит автоматически.") },
+            title = { Text(if (browserAiAgentMode) "Разрешить AI-агенту анализ страниц?" else "Передать текст страницы AI-провайдеру?") },
+            text = { Text(if (browserAiAgentMode) "Задача, URL и до 12 000 символов видимого текста будут отправляться настроенному AI endpoint до 8 шагов. AI-агент может переходить по сайтам, но каждое изменение поля, нажатие и отправка формы потребуют отдельного подтверждения. Страница считается недоверенными данными." else "Будут отправлены задача, URL и до 12 000 символов видимого текста текущей страницы на настроенный AI endpoint. Страница может содержать личные данные. Сайт рассматривается как недоверенный источник; AI только предложит действие, ничего не нажмёт и не отправит автоматически.") },
             confirmButton = {
                 TextButton(onClick = {
                     showAiPageConsent = false
