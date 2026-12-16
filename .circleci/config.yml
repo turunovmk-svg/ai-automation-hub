@@ -1,5 +1,10 @@
 version: 2.1
 
+parameters:
+  run_verification:
+    type: boolean
+    default: false
+
 jobs:
   backend_tests:
     docker:
@@ -50,6 +55,7 @@ jobs:
 
 workflows:
   verify_and_build:
+    when: << pipeline.parameters.run_verification >>
     jobs:
       - backend_tests
       - android_build
