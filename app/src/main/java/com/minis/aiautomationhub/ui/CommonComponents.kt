@@ -257,7 +257,9 @@ fun commonRunBlock(
     meta: String,
     steps: List<RouteStep>,
     onRunNow: () -> Unit = {},
-    onOpenScenario: () -> Unit = {}
+    onOpenScenario: () -> Unit = {},
+    runButtonLabel: String = "Запустить",
+    openButtonLabel: String = "Открыть"
 ) {
     Column(
         modifier = Modifier
@@ -296,10 +298,10 @@ fun commonRunBlock(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Button(onClick = onRunNow) {
-                Text(text = "Запустить")
+                Text(text = runButtonLabel)
             }
             Button(onClick = onOpenScenario) {
-                Text(text = "Открыть")
+                Text(text = openButtonLabel)
             }
         }
     }
