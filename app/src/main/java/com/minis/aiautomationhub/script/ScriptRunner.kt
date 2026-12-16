@@ -169,7 +169,8 @@ class ScriptRunner(private val context: Context) {
                     saveCheckpoint(script.id, index, vars, completed, secretDerived, workflowFingerprint(script), resumeSafe)
                 },
                 progressListener = { snapshot -> executionProgress[script.id] = snapshot },
-                maxHttpTimeoutMs = maxHttpTimeoutMs
+                maxHttpTimeoutMs = maxHttpTimeoutMs,
+                executionStartListener = { executionStarted?.set(true) }
             )
 
             val checkpoint = if (resume) loadCheckpoint(script) else null
@@ -195,9 +196,6 @@ class ScriptRunner(private val context: Context) {
                 )
                 return@withContext recordExecution(script, invalidationFailed)
             }
-            // Mark the approval as execution-started only after validation and checkpoint
-            // preflight have passed. Cancellation before this point may safely restore it.
-            executionStarted?.set(true)
             // A resumed checkpoint is retained until execution ends so interruption
             // can be retried from the last durable state.
             var result = engine.execute(script, resumeFrom = checkpoint)
@@ -368,7 +366,20 @@ class ScriptRunner(private val context: Context) {
             // block, no workflow step could have run; restore the consumed approval.
             val pending = claimedPending
             if (pending != null && !executionStarted.get()) {
-                repository.savePendingConfirmation(pending)
+                val restored = repository.savePendingConfirmation(pending)
+                if (!restored) {
+                    // Preserve cancellation semantics, but make failed recovery visible in
+                    // history so the UI/operator has a durable diagnostic when possible.
+                    recordExecution(
+                        script,
+                        ExecutionResult(
+                            status = ScriptStatus.FAILED,
+                            log = listOf("Отмена до начала действий; не удалось восстановить ожидающее подтверждение. Не повторяйте запуск автоматически."),
+                            durationMs = 0,
+                            error = "PENDING_CONFIRMATION_RESTORE_FAILED"
+                        )
+                    )
+                }
             }
             throw cancelled
         } finally {
