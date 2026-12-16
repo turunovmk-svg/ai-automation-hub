@@ -111,6 +111,25 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `checkpoint failure before step prevents side effect`() = runTest {
+        val script = ScriptDefinition(
+            id = "checkpoint-preflight-failure",
+            name = "Checkpoint preflight failure",
+            steps = listOf(ScriptStep.Notification("title", "must-not-send", id = "notify"))
+        )
+
+        val result = ScriptEngine(
+            host = host,
+            checkpointStateListener = { _, _, _, _, resumeSafe ->
+                if (!resumeSafe) throw IllegalStateException("simulated checkpoint storage failure")
+            }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue("notification must not run unless the unsafe checkpoint is durable", host.notifications.isEmpty())
+    }
+
+    @Test
     fun `progress listener reports active and completed top-level steps`() = runTest {
         val snapshots = mutableListOf<ScriptExecutionProgress>()
         val script = ScriptDefinition(
