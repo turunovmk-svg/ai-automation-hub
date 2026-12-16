@@ -29,7 +29,7 @@ typealias UserConfirmationHandler = suspend (stepId: String, prompt: String) -> 
  * Вызывается перед каждым шагом верхнего уровня с текущим индексом и переменными.
  */
 typealias CheckpointListener = (stepIndex: Int, variables: Map<String, ScriptValue>, completedStepIds: Set<String>) -> Unit
-typealias CheckpointStateListener = (stepIndex: Int, variables: Map<String, ScriptValue>, completedStepIds: Set<String>, secretDerivedVariables: Set<String>) -> Unit
+typealias CheckpointStateListener = (stepIndex: Int, variables: Map<String, ScriptValue>, completedStepIds: Set<String>, secretDerivedVariables: Set<String>, resumeSafe: Boolean) -> Unit
 
 /** Immutable snapshot for real-time UI progress; contains IDs/types, never variable values or secrets. */
 data class ScriptExecutionProgress(
@@ -55,7 +55,9 @@ data class ExecutionCheckpoint(
     val completedStepIds: Set<String> = emptySet(),
     val secretDerivedVariables: Set<String> = emptySet(),
     /** Hash of executable workflow content; legacy checkpoints without it fail closed. */
-    val workflowFingerprint: String = ""
+    val workflowFingerprint: String = "",
+    /** False when the cursor is inside a repeated loop body and cannot be resumed safely. */
+    val resumeSafe: Boolean = true
 )
 
 /**
@@ -129,6 +131,8 @@ class ScriptEngine(
     private var totalTopLevelSteps = 0
     private var topLevelStepIds: Set<String> = emptySet()
     private val completedStepIds = mutableSetOf<String>()
+    /** Nested loop bodies have no durable iteration cursor; their checkpoints must fail closed. */
+    private var nonResumableNestedDepth = 0
     /** Переменные, значение которых получено из секрета — маскируются в логах/выводе. */
     private val secretDerivedVars = mutableSetOf<String>()
 
@@ -154,7 +158,12 @@ class ScriptEngine(
         override fun isSecretDerived(name: String): Boolean =
             this@ScriptEngine.secretDerivedVars.contains(name)
         override suspend fun executeNested(steps: List<ScriptStep>, trackCompletion: Boolean) {
-            this@ScriptEngine.executeSteps(steps, isBranch = true, trackCompletion = trackCompletion)
+            if (!trackCompletion) nonResumableNestedDepth++
+            try {
+                this@ScriptEngine.executeSteps(steps, isBranch = true, trackCompletion = trackCompletion)
+            } finally {
+                if (!trackCompletion) nonResumableNestedDepth--
+            }
         }
         override suspend fun saveCheckpoint() {
             this@ScriptEngine.notifyCheckpoint()
@@ -184,6 +193,7 @@ class ScriptEngine(
                 resumeFrom.scriptId != script.id ||
                 !hasUniqueStepIds(script.steps) ||
                 resumeFrom.workflowFingerprint != workflowFingerprint(script) ||
+                !resumeFrom.resumeSafe ||
                 resumeFrom.stepIndex !in script.steps.indices ||
                 resumeFrom.variables.keys.any { it.isBlank() } ||
                 !resumeFrom.variables.keys.containsAll(resumeFrom.secretDerivedVariables) ||
@@ -292,7 +302,10 @@ class ScriptEngine(
         val vars = variables.toMap()
         val completed = completedStepIds.toSet()
         checkpointListener?.invoke(currentTopIndex, vars, completed)
-        checkpointStateListener?.invoke(currentTopIndex, vars, completed, secretDerivedVars.toSet())
+        checkpointStateListener?.invoke(
+            currentTopIndex, vars, completed, secretDerivedVars.toSet(),
+            resumeSafe = nonResumableNestedDepth == 0
+        )
     }
 
     private suspend fun executeSteps(
