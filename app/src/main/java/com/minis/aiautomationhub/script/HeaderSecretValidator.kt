@@ -15,7 +15,7 @@ internal object HeaderSecretValidator {
             "authorization", "proxy_authorization", "cookie", "set_cookie",
             "x_api_key", "api_key", "apikey", "access_key", "x_access_key", "x_auth_token"
         ) || listOf(
-            "auth", "token", "secret", "password", "credential", "session",
+            "auth", "token", "secret", "password", "credential", "session", "cookie",
             "jwt", "signature", "api_key", "access_key", "client_key", "private_key", "bearer"
         ).any { normalized.contains(it) }
     }
