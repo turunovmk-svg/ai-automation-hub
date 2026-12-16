@@ -97,3 +97,6 @@
 
 - Corrected another source-audit issue in `IntegrationChecker`: an unauthenticated HTTP 200–499 response from the AI base URL was previously labelled `CONNECTED`, even though no API key or model request was tested. It now reports `NOT_VERIFIED` for reachability-only responses and explicitly says credentials/model are not verified; added status-class regression tests. The authenticated provider/model call remains a separate P1 task.
 - Latest additional commit: `13ce174f4644929ac5ee6ca28fce73b75bdfb5ca`.
+
+- Updated the Integrations screen to display the AI endpoint probe's caveat instead of hiding it behind a generic "not verified" label.
+- Latest integration-status UI commit: `2d169019c4e801431a3d5f0d461eb6494e43dcab`.
