@@ -257,6 +257,17 @@ class HttpEngine(
                     it.equals("Transfer-Encoding", true)
                 }.toList().forEach(currentHeaders::remove)
             }
+
+            // Re-run cleartext credential policy for every redirect target. The
+            // initial URL may be harmless while a Location header points to an
+            // HTTP credential path, query, or a request that still carries secrets.
+            if (requiresHttpsForSensitiveHttpRequest(
+                    nextUrl, currentBody, currentHeaders, emptyMap(),
+                    containsSecretDerivedSubstitution = false
+                )
+            ) {
+                return HttpResult(false, responseCode, "", "Cleartext HTTP redirect blocked for credential-bearing target")
+            }
             currentUrl = nextUrl
         }
     }
