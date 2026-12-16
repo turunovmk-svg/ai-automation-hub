@@ -761,31 +761,6 @@ internal fun compareScriptValues(left: ScriptValue, operator: String, right: Scr
     }
 }
 
-/**
- * Detect credential-bearing URLs before logging or handing them to an external app.
- * User-info is especially important: query masking does not hide it.
- */
-private fun containsSensitiveUrlCredential(url: String): Boolean {
-    val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return true
-    return uri.userInfo != null || UrlGuard.checkOpenUrlCredentialSafety(url) != null
-}
-
-/**
- * Secret placeholders and variables already tainted by secret-derived data must
- * never be expanded into external URLs, browser selectors, or form values.
- */
-private fun hasSecretDerivedSubstitution(
-    template: String,
-    isSecretDerived: (String) -> Boolean
-): Boolean {
-    val secretPlaceholder = Regex("""\{\{\s*secret\s*:[^}]+}}""", RegexOption.IGNORE_CASE)
-    if (secretPlaceholder.containsMatchIn(template)) return true
-    val variablePlaceholder = Regex("""\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*}}""")
-    return variablePlaceholder.findAll(template).any { match ->
-        isSecretDerived(match.groupValues[1])
-    }
-}
-
 /** Убирает параметры запроса из URL в логах, чтобы секреты не попадали в журнал. */
 internal fun maskUrlForLog(url: String): String {
     val qIndex = url.indexOf('?')
