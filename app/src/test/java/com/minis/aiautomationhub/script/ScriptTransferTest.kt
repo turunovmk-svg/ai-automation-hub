@@ -182,7 +182,7 @@ class ScriptTransferTest {
             steps = listOf(ScriptStep.Delay(1000L, id = "d1")),
             connections = mapOf("d1" to listOf("legacy-missing-target"))
         )
-        val parsed = ScriptTransfer.parse(com.google.gson.Gson().toJson(script))
+        val parsed = ScriptTransfer.parse(ModelGson.gson.toJson(script))
         assertEquals("warning-only", parsed.single().id)
     }
 
