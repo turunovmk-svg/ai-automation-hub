@@ -77,6 +77,9 @@ internal fun requiresHttpsForSensitiveHttpRequest(
     val scheme = runCatching { URI(resolvedUrl).scheme?.lowercase() }.getOrNull()
     if (scheme != "http") return false
     if (containsSecretDerivedSubstitution) return true
+    // Reuse the full URL credential detector here so OAuth/signed URL parameter
+    // variants cannot slip through the narrower cleartext-only name list.
+    if (containsSensitiveUrlCredential(resolvedUrl)) return true
     if (hasLiteralSensitiveUrlPath(resolvedUrl)) return true
     if (headers.any { (name, value) -> value.isNotBlank() && isSensitiveCredentialName(name) }) return true
     if (query.any { (name, value) -> value.isNotBlank() && isSensitiveCredentialName(name) }) return true
