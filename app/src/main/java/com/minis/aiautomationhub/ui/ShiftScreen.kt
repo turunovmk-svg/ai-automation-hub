@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -67,7 +65,10 @@ fun ShiftScreen(onBack: () -> Unit) {
     val timeFormatter = remember { DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", Locale.getDefault()) }
     val zone = remember { ZoneId.systemDefault() }
 
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        commonStatusBar()
+        commonSheet(scrollable = true) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onBack) { Text("← Расписания") }
             Text("СДВИГ / ПЛАНИРОВАНИЕ", style = typography.monoSmall, color = colors.onSurfaceVariant,
@@ -84,8 +85,8 @@ fun ShiftScreen(onBack: () -> Unit) {
         } else {
             Text("1 · СЦЕНАРИЙ", style = typography.monoSmall, color = colors.plot,
                 modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
-            LazyColumn(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(scripts, key = { it.id }) { script ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                scripts.forEach { script ->
                     SelectableShiftRow(
                         title = script.name,
                         detail = "v${script.version} · ${countShiftTargets(script.steps)} шагов",
@@ -99,8 +100,8 @@ fun ShiftScreen(onBack: () -> Unit) {
             if (targets.isEmpty()) {
                 Text("В этом сценарии нет доступных шагов.", style = typography.bodyMedium, color = colors.onSurfaceVariant)
             } else {
-                LazyColumn(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(targets, key = { it.path + it.step.id }) { target ->
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    targets.forEach { target ->
                         SelectableShiftRow(
                             title = target.step.javaClass.simpleName,
                             detail = "${target.path} · ID ${target.step.id}",
@@ -241,6 +242,8 @@ fun ShiftScreen(onBack: () -> Unit) {
                     }
                 }
             }
+        }
+        }
         }
     }
 }
