@@ -24,6 +24,8 @@ object ScriptTransfer {
 
     const val APP_ID = "ai-automation-hub"
     const val FORMAT_VERSION = 1
+    const val MAX_IMPORT_CHARS = 1_000_000
+    const val MAX_IMPORTED_SCRIPTS = 1_000
 
     private val gson = ModelGson.gson
 
@@ -46,6 +48,9 @@ object ScriptTransfer {
         if (json.isBlank()) {
             throw IllegalArgumentException("Импортируемый документ пуст")
         }
+        if (json.length > MAX_IMPORT_CHARS) {
+            throw IllegalArgumentException("Документ импорта слишком большой (максимум 1 000 000 символов)")
+        }
 
         val root = ScriptDefinition.fromJsonSafe(gson, json)
         if (root != null) {
@@ -63,20 +68,25 @@ object ScriptTransfer {
         if (app != null && app != APP_ID) {
             throw IllegalArgumentException("Документ от другого приложения: $app")
         }
-        val version = (map["version"] as? Number)?.toInt() ?: FORMAT_VERSION
-        if (version > FORMAT_VERSION) {
-            throw IllegalArgumentException("Версия формата $version не поддерживается (максимум $FORMAT_VERSION)")
+        val version = (map["version"] as? Number)?.toInt()
+            ?: throw IllegalArgumentException("Документ не содержит корректную версию формата")
+        if (version != FORMAT_VERSION) {
+            throw IllegalArgumentException("Неподдерживаемая версия формата: " + version)
         }
 
-        @Suppress("UNCHECKED_CAST")
-        val scriptsRaw = map["scripts"] as? List<Map<String, Any>>
+        val scriptsRaw = map["scripts"] as? List<*>
             ?: throw IllegalArgumentException("Документ не содержит массива scripts")
+        if (scriptsRaw.isEmpty()) throw IllegalArgumentException("В документе нет сценариев")
+        if (scriptsRaw.size > MAX_IMPORTED_SCRIPTS) throw IllegalArgumentException("Слишком много сценариев")
 
-        val parsed = scriptsRaw.mapNotNull { raw ->
-            ScriptDefinition.fromJsonSafe(gson, gson.toJson(raw))
+        val parsed = scriptsRaw.mapIndexed { index, raw ->
+            val item = raw as? Map<*, *>
+                ?: throw IllegalArgumentException("Неверный формат сценария №" + (index + 1))
+            ScriptDefinition.fromJsonSafe(gson, gson.toJson(item))
+                ?: throw IllegalArgumentException("Повреждён сценарий №" + (index + 1))
         }
-        if (parsed.isEmpty()) {
-            throw IllegalArgumentException("В документе нет валидных сценариев")
+        if (parsed.map { it.id }.toSet().size != parsed.size) {
+            throw IllegalArgumentException("Повторяющиеся ID сценариев в импорте")
         }
         return parsed
     }
