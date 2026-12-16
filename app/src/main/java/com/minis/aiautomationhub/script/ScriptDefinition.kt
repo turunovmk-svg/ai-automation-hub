@@ -770,8 +770,12 @@ internal fun compareScriptValues(left: ScriptValue, operator: String, right: Scr
 
 /** Убирает параметры запроса из URL в логах, чтобы секреты не попадали в журнал. */
 internal fun maskUrlForLog(url: String): String {
-    val qIndex = url.indexOf('?')
-    return if (qIndex >= 0) url.substring(0, qIndex) + "?***" else url
+    // Fragments are never sent in HTTP requests but often carry OAuth tokens in
+    // browser URLs. Never persist them; query values are replaced by a marker.
+    val fragmentIndex = url.indexOf('#')
+    val withoutFragment = if (fragmentIndex >= 0) url.substring(0, fragmentIndex) else url
+    val queryIndex = withoutFragment.indexOf('?')
+    return if (queryIndex >= 0) withoutFragment.substring(0, queryIndex) + "?***" else withoutFragment
 }
 
 /**
