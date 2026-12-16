@@ -4,6 +4,7 @@ import android.content.Context
 import com.minis.aiautomationhub.backend.SecurePreferences
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -99,7 +100,8 @@ class ScriptRunner(private val context: Context) {
         script: ScriptDefinition,
         resume: Boolean,
         confirmationHandler: UserConfirmationHandler?,
-        reservation: AtomicBoolean?
+        reservation: AtomicBoolean?,
+        executionStarted: AtomicBoolean? = null
     ): ExecutionResult {
         // WorkManager отменяет корутину doWork через её Job (onStopped() final в 2.9.0).
         // Движок переводит отмену корутины в кооперативную остановку: проверяет и
@@ -133,6 +135,7 @@ class ScriptRunner(private val context: Context) {
             }
             reservation
         }
+        executionStarted?.set(true)
         executionProgress[script.id] = ScriptExecutionProgress(totalSteps = script.steps.size)
 
         try {
@@ -318,6 +321,7 @@ class ScriptRunner(private val context: Context) {
         )
 
         var claimedPending: PendingConfirmation? = null
+        val executionStarted = AtomicBoolean(false)
         try {
             currentCoroutineContext().ensureActive()
             val pending = repository.consumePendingConfirmation(candidate.id, script.id, candidate.stepId)
@@ -341,9 +345,11 @@ class ScriptRunner(private val context: Context) {
                     if (stepId == claimedStepId) true
                     else throw ConfirmationRequiredException(prompt, stepId)
                 },
-                reservation = reservation
+                reservation = reservation,
+                executionStarted = executionStarted
             )
             val definitelyNotStarted = result.error in setOf(
+                "EXECUTION_RESERVATION_LOST",
                 "VALIDATION_FAILED",
                 "RESUME_CHECKPOINT_MISSING_OR_INVALID"
             )
@@ -355,6 +361,14 @@ class ScriptRunner(private val context: Context) {
                 )
             }
             return result
+        } catch (cancelled: CancellationException) {
+            // If cancellation prevented the internal runner from entering its execution
+            // block, no workflow step could have run; restore the consumed approval.
+            val pending = claimedPending
+            if (pending != null && !executionStarted.get()) {
+                repository.savePendingConfirmation(pending)
+            }
+            throw cancelled
         } finally {
             running.remove(script.id, reservation)
             if (claimedPending == null) executionProgress.remove(script.id)
