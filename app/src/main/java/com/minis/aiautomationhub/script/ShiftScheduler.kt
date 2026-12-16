@@ -96,23 +96,38 @@ class ShiftApplyWorker(
         }
 
         if (scripts.wasShiftApplied(plan.id, plan.scriptId)) {
+            val currentScript = scripts.getScriptById(plan.scriptId) ?: return Result.retry()
             val finalized = plans.transition(
                 plan.id,
                 ShiftStatus.APPLYING,
                 ShiftStatus.APPLIED,
-                appliedAtEpochMillis = System.currentTimeMillis()
+                appliedAtEpochMillis = System.currentTimeMillis(),
+                appliedWorkflowFingerprint = workflowFingerprint(currentScript)
             )
             if (finalized) notifyShiftResult(applicationContext, plan, ShiftStatus.APPLIED)
             return if (finalized) Result.success() else Result.retry()
         }
 
         return when (val outcome = scripts.applyShiftPlan(plan)) {
-            is ShiftPersistenceResult.Applied, ShiftPersistenceResult.AlreadyApplied -> {
+            is ShiftPersistenceResult.Applied -> {
                 val finalized = plans.transition(
                     plan.id,
                     ShiftStatus.APPLYING,
                     ShiftStatus.APPLIED,
-                    appliedAtEpochMillis = System.currentTimeMillis()
+                    appliedAtEpochMillis = System.currentTimeMillis(),
+                    appliedWorkflowFingerprint = workflowFingerprint(outcome.script)
+                )
+                if (finalized) notifyShiftResult(applicationContext, plan, ShiftStatus.APPLIED)
+                if (finalized) Result.success() else Result.retry()
+            }
+            ShiftPersistenceResult.AlreadyApplied -> {
+                val currentScript = scripts.getScriptById(plan.scriptId) ?: return Result.retry()
+                val finalized = plans.transition(
+                    plan.id,
+                    ShiftStatus.APPLYING,
+                    ShiftStatus.APPLIED,
+                    appliedAtEpochMillis = System.currentTimeMillis(),
+                    appliedWorkflowFingerprint = workflowFingerprint(currentScript)
                 )
                 if (finalized) notifyShiftResult(applicationContext, plan, ShiftStatus.APPLIED)
                 if (finalized) Result.success() else Result.retry()
