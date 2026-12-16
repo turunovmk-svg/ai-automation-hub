@@ -201,16 +201,28 @@ sealed class ScriptStep {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
             val resolvedTitle = ctx.resolve(title)
             val resolvedText = ctx.resolve(text)
-            ctx.log("Уведомление: ${ctx.resolveMasked(title)}")
             val result = ctx.host.postNotification(resolvedTitle, resolvedText)
             if (!result.success) {
                 throw ScriptExecutionException("Уведомление не доставлено")
             }
             val maskedTitle = ctx.resolveMasked(title)
             val maskedText = ctx.resolveMasked(text)
+            if (result.suppressed) {
+                ctx.log("Уведомление пропущено: отключено в настройках")
+            } else {
+                ctx.log("Уведомление: $maskedTitle")
+            }
             return ToolResult.fromHost(result).copy(
-                output = "Notification sent: $maskedTitle",
-                metadata = ToolResult.fromHost(result).metadata + mapOf("title" to maskedTitle, "text" to maskedText)
+                output = if (result.suppressed) {
+                    "Notification skipped: disabled in app settings"
+                } else {
+                    "Notification sent: $maskedTitle"
+                },
+                metadata = ToolResult.fromHost(result).metadata + mapOf(
+                    "title" to maskedTitle,
+                    "text" to maskedText,
+                    "delivered" to !result.suppressed
+                )
             )
         }
     }

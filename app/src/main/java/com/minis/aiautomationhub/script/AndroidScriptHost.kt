@@ -46,6 +46,14 @@ class AndroidScriptHost(private val context: Context) : ScriptHost {
     }
 
     override fun postNotification(title: String, message: String): HostResult {
+        val settings = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+        if (!settings.getBoolean("notifications_enabled", true)) {
+            return HostResult(
+                success = true,
+                message = "Notification suppressed by app settings",
+                suppressed = true
+            )
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED

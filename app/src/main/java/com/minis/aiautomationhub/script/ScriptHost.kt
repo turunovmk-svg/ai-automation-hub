@@ -72,7 +72,9 @@ interface ScriptHost {
  */
 data class HostResult(
     val success: Boolean,
-    val message: String
+    val message: String,
+    /** True when the requested side effect was intentionally suppressed by a user setting. */
+    val suppressed: Boolean = false
 )
 
 /**

@@ -800,4 +800,31 @@ class ScriptEngineTest {
         assertFalse(result.log.any { it.contains("after-http") })
         assertEquals(1, host.httpCalls.size)
     }
+    @Test
+    fun notificationDisabledByAppSettingIsSkippedWithoutFailingWorkflow() = runTest {
+        val suppressingHost = object : ScriptHost by host {
+            override fun postNotification(title: String, message: String): HostResult =
+                HostResult(
+                    success = true,
+                    message = "Notification suppressed by app settings",
+                    suppressed = true
+                )
+        }
+        val script = ScriptDefinition(
+            id = "notifications-off",
+            name = "Уведомления отключены",
+            steps = listOf(
+                ScriptStep.Notification("Проверка", "Не показывать", id = "n-suppressed"),
+                ScriptStep.Log("сценарий продолжился", id = "after-notification")
+            )
+        )
+
+        val result = ScriptEngine(suppressingHost).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertTrue(result.log.any { it.contains("Уведомление пропущено") })
+        assertTrue(result.log.any { it.contains("сценарий продолжился") })
+        assertTrue(result.toolResults.any { it.metadata["delivered"] == false })
+    }
+
 }
