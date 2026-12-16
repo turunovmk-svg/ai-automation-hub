@@ -87,6 +87,9 @@ object UrlGuard {
         // Validate literal IPv6 addresses here so ULA, link-local, documentation,
         // mapped, and transition addresses cannot reach the system browser unchecked.
         if (unbracketedHost.contains(':')) {
+            // Scoped IPv6 literals depend on local interface names and are not
+            // portable/public automation destinations; reject them before resolution.
+            if ('%' in unbracketedHost) return UrlCheck(false, "Scoped IPv6 addresses are blocked")
             val literalAddress = runCatching { InetAddress.getByName(unbracketedHost) }.getOrNull()
                 ?: return UrlCheck(false, "Invalid IPv6 address")
             if (literalAddress !is Inet6Address || isBlockedAddress(literalAddress)) {
