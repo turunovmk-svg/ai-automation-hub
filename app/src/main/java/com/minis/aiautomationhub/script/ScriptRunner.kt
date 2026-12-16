@@ -37,12 +37,32 @@ class ScriptRunner(private val context: Context) {
      */
     private fun migrateLegacyCheckpoints(context: Context) {
         val legacy = context.getSharedPreferences("ai_automation_hub_checkpoints", Context.MODE_PRIVATE)
-        legacy.all.keys.filter { it.startsWith("cp_") }.forEach { key ->
-            val value = legacy.getString(key, null) ?: return@forEach
-            if (prefs.getString(key, null) == null && !prefs.putStringSync(key, value)) {
-                return@forEach
+        // Corrupt or wrongly typed legacy entries must not crash ScriptRunner construction.
+        // If encrypted storage is unavailable, leave valid plaintext data untouched rather
+        // than deleting the only recoverable copy; each entry is handled independently.
+        val keys = try {
+            legacy.all.keys.filter { it.startsWith("cp_") }
+        } catch (_: Exception) {
+            return
+        }
+        keys.forEach { key ->
+            try {
+                val rawValue = legacy.all[key]
+                val value = rawValue as? String
+                if (value == null) {
+                    // A non-string value cannot be a serialized checkpoint or marker.
+                    legacy.edit().remove(key).commit()
+                    return@forEach
+                }
+                if (prefs.getString(key, null) == null && !prefs.putStringSync(key, value)) {
+                    return@forEach
+                }
+                // Remove plaintext only after an encrypted value is already present or was
+                // synchronously committed. If commit fails, the legacy copy remains available.
+                legacy.edit().remove(key).commit()
+            } catch (_: Exception) {
+                // Keep this legacy entry for recovery; do not abort app/script initialization.
             }
-            legacy.edit().remove(key).commit()
         }
     }
 
