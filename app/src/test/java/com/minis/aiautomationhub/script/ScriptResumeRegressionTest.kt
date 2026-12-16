@@ -257,6 +257,41 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
+    fun `resume rejects nested checkpoint that skips an unfinished earlier sibling`() = runTest {
+        val script = ScriptDefinition(
+            id = "nested-order",
+            name = "Nested checkpoint ordering",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = ">=",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = listOf(
+                        ScriptStep.Notification("title", "first must run", id = "nested-first"),
+                        ScriptStep.Notification("title", "second claimed done", id = "nested-second")
+                    ),
+                    onFalse = emptyList(),
+                    id = "condition"
+                )
+            )
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            completedStepIds = setOf("nested-second"),
+            workflowFingerprint = workflowFingerprint(script),
+            resumeSafe = true
+        )
+
+        val host = CountingHost()
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertTrue("An out-of-order nested checkpoint must not skip the earlier action", host.sent.isEmpty())
+    }
+
+    @Test
     fun `resume rejects checkpoint claiming both mutually exclusive branches completed`() = runTest {
         val script = ScriptDefinition(
             id = "conflicting-branches",
