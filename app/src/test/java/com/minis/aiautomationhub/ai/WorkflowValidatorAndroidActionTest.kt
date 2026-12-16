@@ -58,4 +58,23 @@ class WorkflowValidatorAndroidActionTest {
         assertTrue("nested duplicate IDs make checkpoint/resume ambiguous", error is IllegalArgumentException)
     }
 
+
+    @Test
+    fun aiWorkflowRejectsUnsafeAndroidActionsInsideNestedContainers() {
+        val nestedUnsafe = """{"id":"nested-unsafe","name":"Nested unsafe","version":1,"steps":[{"type":"loop","count":2,"body":[{"type":"android-app-action","operation":"click-text","targetPackage":"com.example.target","selector":"Delete","requireConfirmation":false,"allowPasswordField":false,"sensitiveOutput":true}]}]}"""
+        val error = runCatching {
+            WorkflowValidator.validate(nestedUnsafe, emptySet())
+        }.exceptionOrNull()
+        assertTrue("safety checks must traverse nested Loop bodies", error is IllegalArgumentException)
+    }
+
+    @Test
+    fun aiWorkflowRejectsSecretPublicationInsideNestedBranches() {
+        val nestedSecret = """{"id":"nested-secret","name":"Nested secret","version":1,"steps":[{"type":"condition","left":{"type":"boolean","value":true},"operator":"==","right":{"type":"boolean","value":true},"onTrue":[{"type":"x-publish-text","text":"{{secret:API_KEY}}"}],"onFalse":[]}]}"""
+        val error = runCatching {
+            WorkflowValidator.validate(nestedSecret, emptySet())
+        }.exceptionOrNull()
+        assertTrue("nested branches must not bypass publication secret checks", error is IllegalArgumentException)
+    }
+
 }
