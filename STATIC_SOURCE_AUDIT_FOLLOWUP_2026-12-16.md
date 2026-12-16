@@ -50,8 +50,8 @@ Do not mark a feature as working solely because a class, UI element, test, or co
 A source review found that checkpoint validation checked script ID, step index and known step IDs, but did not bind the saved state to the executable contents of that workflow. Editing a workflow while an old checkpoint remained could therefore resume against changed steps and potentially skip/repeat side effects.
 
 **Source change on `fix/checkpoint-workflow-fingerprint-2026-12-16`:**
-- Checkpoints now carry a SHA-256 fingerprint of serialized executable steps.
-- Both `ScriptRunner.loadCheckpoint` and `ScriptEngine.execute(resumeFrom=...)` require an exact fingerprint match before resume.
+- Checkpoints now carry a SHA-256 fingerprint of the saved workflow identity, name, version, executable steps, and connection metadata (excluding runtime status and visual layout).
+- Both `ScriptRunner.loadCheckpoint` and `ScriptEngine.execute(resumeFrom=...)` require an exact fingerprint match and unique, nonblank stable step IDs before resume.
 - Old checkpoints without a fingerprint fail closed; they are not silently resumed.
 - Added regression coverage for changed workflow content and legacy checkpoints without a fingerprint; updated resume fixtures to carry a matching fingerprint.
 
