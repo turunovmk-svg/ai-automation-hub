@@ -61,6 +61,11 @@ internal object ShiftStepEditor {
         return Result.Applied(current.copy(steps = updatedSteps, version = current.version + 1))
     }
 
+    internal fun findUniqueStep(steps: List<ScriptStep>, id: String): ScriptStep? {
+        if (countMatches(steps, id) != 1) return null
+        return findStep(steps, id)
+    }
+
     private fun countMatches(steps: List<ScriptStep>, id: String): Int =
         steps.sumOf { step ->
             (if (step.id == id) 1 else 0) + nestedSteps(step).let { countMatches(it, id) }
