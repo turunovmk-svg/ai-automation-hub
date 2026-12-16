@@ -410,26 +410,23 @@ class ScriptEngine(
 
     private fun resolve(text: String): String {
         if (text.isEmpty()) return text
-        var result = text
-        // Секреты
-        SECRET_PATTERN.findAll(result).forEach { match ->
-            val name = match.groupValues[1]
-            val secretValue = host.resolveSecret(name)
-                ?: if (host.isSecretCorrupted(name)) {
-                    throw ScriptExecutionException(
-                        "Секрет '$name' повреждён или недоступен (ошибка хранилища). " +
-                            "Пересоздайте секрет на экране «Секреты»."
-                    )
-                } else ""
-            result = result.replace(match.value, secretValue)
+        // Resolve only tokens present in the original template. Never re-parse braces
+        // that came from a secret or variable value (JSON and passwords may contain them).
+        return TEMPLATE_TOKEN_PATTERN.replace(text) { match ->
+            val secretName = match.groups[1]?.value
+            if (secretName != null) {
+                host.resolveSecret(secretName)
+                    ?: if (host.isSecretCorrupted(secretName)) {
+                        throw ScriptExecutionException(
+                            "Секрет '$secretName' повреждён или недоступен (ошибка хранилища). " +
+                                "Пересоздайте секрет на экране «Секреты»."
+                        )
+                    } else ""
+            } else {
+                val name = match.groups[2]?.value.orEmpty()
+                variables[name]?.toDisplayString() ?: ""
+            }
         }
-        // Переменные
-        VARIABLE_PATTERN.findAll(result).forEach { match ->
-            val name = match.groupValues[1]
-            val value = variables[name]?.toDisplayString() ?: ""
-            result = result.replace(match.value, value)
-        }
-        return result
     }
 
     private fun resolveValue(value: ScriptValue): ScriptValue = when (value) {
