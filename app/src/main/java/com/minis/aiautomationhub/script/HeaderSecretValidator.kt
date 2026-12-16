@@ -48,11 +48,12 @@ internal object HeaderSecretValidator {
 
     /** Является ли имя чувствительным заголовком (регистронезависимо). */
     internal fun isSensitiveHeaderName(name: String): Boolean {
-        val key = name.trim().lowercase()
+        // Header names are case-insensitive; normalize separators too so a
+        // spelling variation cannot bypass redirect stripping or sync validation.
+        val key = name.trim().lowercase().replace('-', '_')
         return key in setOf(
-            "authorization", "proxy-authorization", "cookie", "set-cookie",
-            "x-api-key", "api-key", "apikey", "api_key", "x_api_key",
-            "access-key", "x-access-key", "x-auth-token"
+            "authorization", "proxy_authorization", "cookie", "set_cookie",
+            "x_api_key", "api_key", "apikey", "access_key", "x_access_key", "x_auth_token"
         ) || key.contains("token") || key.contains("secret") || key.contains("password")
     }
 
