@@ -87,6 +87,7 @@ class ScriptRepository private constructor(context: Context) {
     fun getScriptById(id: String): ScriptDefinition? {
         if (!isValidStorageId(id)) return null
         return prefs.getString("script_$id", null)?.let { parseScriptSafe(it) }
+            ?.takeIf { it.id == id }
     }
 
     /** Удалить сценарий по id и сохранить tombstone для последующей синхронизации. */
