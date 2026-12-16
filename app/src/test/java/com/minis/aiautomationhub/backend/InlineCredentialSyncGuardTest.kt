@@ -100,6 +100,26 @@ class InlineCredentialSyncGuardTest {
     }
 
     @Test
+    fun `blocks credentials in open-url including HTTPS and secret placeholders`() {
+        assertTrue(containsInlineSensitiveHeader(mapOf("steps" to listOf(mapOf(
+            "type" to "open-url", "url" to "https://example.com/?access_token=literal"
+        )))))
+        assertTrue(containsInlineSensitiveHeader(mapOf("steps" to listOf(mapOf(
+            "type" to "open-url", "url" to "https://example.com/api-key/literal"
+        )))))
+        assertTrue(containsInlineSensitiveHeader(mapOf("steps" to listOf(mapOf(
+            "type" to "open-url", "url" to "https://example.com/?token={{secret:API_TOKEN}}"
+        )))))
+        assertFalse(containsInlineSensitiveHeader(mapOf("steps" to listOf(mapOf(
+            "type" to "open-url", "url" to "https://example.com/status"
+        )))))
+        // Secret placeholders remain valid for HTTP requests, which resolve them in a header/body.
+        assertFalse(containsInlineSensitiveHeader(mapOf("steps" to listOf(mapOf(
+            "type" to "http-request", "url" to "https://example.com/?access_token={{secret:API_TOKEN}}"
+        )))))
+    }
+
+    @Test
     fun `blocks literal credentials embedded in legacy HTTP bodies`() {
         val literal = mapOf("steps" to listOf(mapOf(
             "type" to "http-request",
