@@ -257,6 +257,38 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
+    fun `resume rejects checkpoint claiming both mutually exclusive branches completed`() = runTest {
+        val script = ScriptDefinition(
+            id = "conflicting-branches",
+            name = "Conflicting branch progress",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = ">=",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = listOf(ScriptStep.Notification("title", "true branch", id = "true-child")),
+                    onFalse = listOf(ScriptStep.Notification("title", "false branch", id = "false-child")),
+                    id = "condition"
+                )
+            )
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            completedStepIds = setOf("true-child", "false-child"),
+            workflowFingerprint = workflowFingerprint(script),
+            resumeSafe = true
+        )
+
+        val host = CountingHost()
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertTrue("Conflicting branch state must not skip the selected side", host.sent.isEmpty())
+    }
+
+    @Test
     fun `resume rejects workflows with duplicate stable step IDs`() = runTest {
         val script = ScriptDefinition(
             id = "duplicate-resume",
