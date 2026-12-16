@@ -291,11 +291,11 @@ class ScriptRunner(private val context: Context) {
             resumeSafe = resumeSafe
         )
         val invalidKey = "cp_invalid_$scriptId"
-        // Invalidate first. If a crash or storage error interrupts replacement, loadCheckpoint
-        // must not fall back to an older snapshot that could repeat an external side effect.
-        if (!prefs.putStringSync(invalidKey, "1")) {
-            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
-        }
+        // The pre-step snapshot is written with resumeSafe=false before any side effect.
+        // If this write fails, the step is not entered and the prior safe snapshot still
+        // points before this step. If a post-step write fails, the previous snapshot remains
+        // unsafe, so it cannot be replayed. Clear a prior invalidation marker only after the
+        // replacement is durable.
         if (!prefs.putStringSync("cp_$scriptId", gson.toJson(checkpoint))) {
             throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
         }
