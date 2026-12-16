@@ -46,6 +46,12 @@ internal object HeaderSecretValidator {
                 !isSafeSensitiveHeaderValue(key, value)
         }
 
+    /** True if any sensitive header would expose a literal or malformed value at runtime. */
+    internal fun hasUnsafeSensitiveHeaders(headers: Map<String, String>): Boolean =
+        headers.any { (name, value) ->
+            isSensitiveHeaderName(name) && !isSafeSensitiveHeaderValue(name, value)
+        }
+
     /** Является ли имя чувствительным заголовком (регистронезависимо). */
     internal fun isSensitiveHeaderName(name: String): Boolean {
         // Header names are case-insensitive; normalize separators too so a
