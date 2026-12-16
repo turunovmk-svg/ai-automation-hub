@@ -288,17 +288,21 @@ class ScriptRunner(private val context: Context) {
     }
 
     private fun loadCheckpoint(script: ScriptDefinition): ExecutionCheckpoint? {
+        // A failed/interrupted replacement must never fall back to an older checkpoint.
+        if (prefs.getString("cp_invalid_${script.id}", null) != null) return null
         val json = prefs.getString("cp_${script.id}", null) ?: return null
         return try {
             val checkpoint = gson.fromJson(json, ExecutionCheckpoint::class.java) ?: return null
-            // A parseable checkpoint is not necessarily a valid checkpoint. Bind it to
-            // this exact workflow and a real top-level step before any resume can skip
-            // or repeat side effects.
+            // A checkpoint must describe this exact workflow and a state safe to resume.
             if (checkpoint.scriptId != script.id ||
+                checkpoint.workflowFingerprint != workflowFingerprint(script) ||
+                !checkpoint.resumeSafe ||
                 checkpoint.stepIndex !in script.steps.indices ||
                 checkpoint.variables == null ||
                 checkpoint.completedStepIds == null ||
                 checkpoint.secretDerivedVariables == null ||
+                !hasUniqueStepIds(script.steps) ||
+                !hasConsistentTopLevelProgress(script.steps, checkpoint.stepIndex, checkpoint.completedStepIds) ||
                 checkpoint.variables.keys.any { it.isBlank() } ||
                 !checkpoint.variables.keys.containsAll(checkpoint.secretDerivedVariables) ||
                 !collectKnownStepIds(script.steps).containsAll(checkpoint.completedStepIds)
@@ -335,10 +339,21 @@ class ScriptRunner(private val context: Context) {
     }
 
     fun clearCheckpoint(scriptId: String) {
-        prefs.removeSync("cp_$scriptId")
+        val invalidKey = "cp_invalid_$scriptId"
+        if (!prefs.putStringSync(invalidKey, "1")) {
+            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+        }
+        if (!prefs.removeSync("cp_$scriptId")) {
+            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+        }
+        if (!prefs.removeSync(invalidKey)) {
+            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+        }
     }
 
-    fun hasCheckpoint(scriptId: String): Boolean = prefs.getString("cp_$scriptId", null) != null
+    fun hasCheckpoint(scriptId: String): Boolean =
+        prefs.getString("cp_invalid_$scriptId", null) == null &&
+            prefs.getString("cp_$scriptId", null) != null
 
     private fun formatTimestamp(epochMs: Long): String {
         val format = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
