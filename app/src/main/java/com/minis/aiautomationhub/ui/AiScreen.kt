@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -104,6 +105,9 @@ fun AiScreen(
         onDispose { settingsPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     var showProviderSettings by remember { mutableStateOf(experienceMode != "simple") }
+    LaunchedEffect(experienceMode) {
+        showProviderSettings = experienceMode != "simple"
+    }
     val aiConfigured = baseUrl.isNotBlank() && model.isNotBlank() && AppSecrets.has(secretName.trim())
 
 
