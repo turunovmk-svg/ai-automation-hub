@@ -64,7 +64,9 @@ class UrlGuardTest {
         ).forEach { url ->
             assertFalse("Should block $url", UrlGuard.checkSyntax(url).valid)
         }
-        assertTrue(UrlGuard.checkSyntax("https://[2606:4700:4700::1111]/").valid)
+        val publicIpv6 = UrlGuard.checkSyntax("https://[2606:4700:4700::1111]/")
+        assertTrue(publicIpv6.valid)
+        assertEquals("2606:4700:4700::1111", publicIpv6.host)
     }
 
     @Test fun rejectsCredentialsAndSecretPlaceholdersForExternalOpenUrl() {
