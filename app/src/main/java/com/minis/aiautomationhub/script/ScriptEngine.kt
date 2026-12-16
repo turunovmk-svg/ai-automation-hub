@@ -93,6 +93,8 @@ class ScriptEngine(
     private val completedStepIds = mutableSetOf<String>()
     /** Переменные, значение которых получено из секрета — маскируются в логах/выводе. */
     private val secretDerivedVars = mutableSetOf<String>()
+    private var checkpointStepInFlight = false
+    private var nonResumableNestedDepth = 0
 
     /** Контекст исполнения, передаваемый каждому шагу. */
     private val context = EngineToolContext()
@@ -116,7 +118,12 @@ class ScriptEngine(
         override fun isSecretDerived(name: String): Boolean =
             this@ScriptEngine.secretDerivedVars.contains(name)
         override suspend fun executeNested(steps: List<ScriptStep>, trackCompletion: Boolean) {
-            this@ScriptEngine.executeSteps(steps, isBranch = true, trackCompletion = trackCompletion)
+            if (!trackCompletion) nonResumableNestedDepth++
+            try {
+                this@ScriptEngine.executeSteps(steps, isBranch = true, trackCompletion = trackCompletion)
+            } finally {
+                if (!trackCompletion) nonResumableNestedDepth--
+            }
         }
         override suspend fun saveCheckpoint() {
             this@ScriptEngine.notifyCheckpoint()
@@ -134,11 +141,16 @@ class ScriptEngine(
         toolResults.clear()
         stepCount = 0
         completedStepIds.clear()
+        checkpointStepInFlight = false
+        nonResumableNestedDepth = 0
 
         // Never reinterpret a checkpoint from another workflow or an impossible
         // position as a valid resume; doing so can skip or repeat external side effects.
         if (resumeFrom != null && (
                 resumeFrom.scriptId != script.id ||
+                resumeFrom.workflowFingerprint != workflowFingerprint(script) ||
+                !resumeFrom.resumeSafe ||
+                !hasUniqueStepIds(script.steps) ||
                 resumeFrom.stepIndex !in script.steps.indices ||
                 resumeFrom.variables == null ||
                 resumeFrom.completedStepIds == null ||
