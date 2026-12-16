@@ -3,6 +3,7 @@ package com.minis.aiautomationhub.script
 import android.content.Context
 import com.google.gson.JsonParseException
 import java.util.UUID
+import java.time.ZoneId
 
 /** Lifecycle state of a scheduled, single-step workflow edit. */
 enum class ShiftStatus {
@@ -35,6 +36,8 @@ data class ShiftPlan(
     val expectedWorkflowFingerprint: String,
     val replacementStepJson: String,
     val scheduledAtEpochMillis: Long,
+    /** The zone used to interpret/display the selected local time; epoch millis remains authoritative. */
+    val timeZoneId: String = ZoneId.systemDefault().id,
     val createdAtEpochMillis: Long = System.currentTimeMillis(),
     val status: ShiftStatus = ShiftStatus.SCHEDULED,
     val lastErrorCode: String? = null,
@@ -50,6 +53,7 @@ data class ShiftPlan(
             return "INVALID_REPLACEMENT"
         }
         if (scheduledAtEpochMillis <= 0L || createdAtEpochMillis <= 0L) return "INVALID_TIME"
+        if (runCatching { ZoneId.of(timeZoneId) }.isFailure) return "INVALID_TIME_ZONE"
         if (scheduledAtEpochMillis < createdAtEpochMillis - MAX_PAST_SKEW_MS) return "TIME_IN_PAST"
         if (lastErrorCode != null && !ERROR_PATTERN.matches(lastErrorCode)) return "INVALID_ERROR_CODE"
         if (status == ShiftStatus.APPLIED && (appliedAtEpochMillis ?: 0L) <= 0L) return "MISSING_APPLIED_TIME"
