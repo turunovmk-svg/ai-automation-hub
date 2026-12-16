@@ -64,6 +64,9 @@ class ShiftPlanValidationTest {
     fun `scheduled plan creation rejects already due plans`() {
         val plan = validPlan().copy(scheduledAtEpochMillis = 1_400_000L, createdAtEpochMillis = 1_000_000L)
         assertEquals(null, plan.validate(now = 1_500_000L))
-        assertEquals(false, plan.scheduledAtEpochMillis > 1_500_000L)
+        assertEquals(false, isFutureShiftSchedule(plan.scheduledAtEpochMillis, 1_500_000L))
+        assertEquals(true, isFutureShiftSchedule(1_600_000L, 1_500_000L))
+        assertEquals(false, isFutureShiftSchedule(1_500_000L, 1_500_000L))
+        assertEquals(false, isFutureShiftSchedule(1_600_000L, 0L))
     }
 }
