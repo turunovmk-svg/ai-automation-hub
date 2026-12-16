@@ -139,17 +139,30 @@ class ScriptTransferTest {
 
     @Test
     fun `parse rejects a single workflow with a critical graph error`() {
-        val json = """{"id":"bad-http","name":"Bad HTTP","version":1,"steps":[{"type":"http_request","id":"h1","method":"GET","url":"javascript:alert(1)"}]}"""
+        val invalid = ScriptDefinition(
+            id = "bad-http",
+            name = "Bad HTTP",
+            steps = listOf(ScriptStep.HttpRequest(method = "GET", url = "javascript:alert(1)", id = "h1"))
+        )
         assertThrows(IllegalArgumentException::class.java) {
-            ScriptTransfer.parse(json)
+            ScriptTransfer.parse(ModelGson.gson.toJson(invalid))
         }
     }
 
     @Test
     fun `parse rejects an entire package when one workflow graph is invalid`() {
-        val json = """{"app":"ai-automation-hub","version":1,"scripts":[{"id":"good","name":"Good","version":1,"steps":[{"type":"delay","id":"d1","ms":1000}]},{"id":"bad","name":"Bad","version":1,"steps":[{"type":"http_request","id":"h1","method":"GET","url":"javascript:alert(1)"}]}]}"""
+        val good = ScriptDefinition(
+            id = "good",
+            name = "Good",
+            steps = listOf(ScriptStep.Delay(1000L, id = "d1"))
+        )
+        val invalid = ScriptDefinition(
+            id = "bad",
+            name = "Bad",
+            steps = listOf(ScriptStep.HttpRequest(method = "GET", url = "javascript:alert(1)", id = "h1"))
+        )
         assertThrows(IllegalArgumentException::class.java) {
-            ScriptTransfer.parse(json)
+            ScriptTransfer.parse(ScriptTransfer.export(listOf(good, invalid)))
         }
     }
 
