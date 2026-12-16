@@ -74,7 +74,8 @@ object UrlGuard {
         if (host.isNullOrBlank()) {
             return UrlCheck(false, "URL must contain a host")
         }
-        val lowerHost = host.lowercase()
+        // A trailing DNS root dot must not bypass local-host or numeric-IP checks.
+        val lowerHost = host.lowercase().removeSuffix(".")
         val unbracketedHost = lowerHost.removePrefix("[").removeSuffix("]")
         // IPv6 literals beginning with :: are unspecified, loopback, mapped, or
         // deprecated IPv4-compatible forms; do not accept them as network targets.
