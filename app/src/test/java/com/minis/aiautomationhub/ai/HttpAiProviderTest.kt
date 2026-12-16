@@ -26,8 +26,9 @@ class HttpAiProviderTest {
         val result = provider.generate("x".repeat(12_001), emptySet())
 
         assertTrue(result is AiResult.Error)
-        assertTrue((result as AiResult.Error).message.contains("12000"))
-        assertFalse(result.message.contains("private secret detail"))
+        val error = result as AiResult.Error
+        assertTrue(error.message.contains("12000"))
+        assertFalse(error.message.contains("private secret detail"))
     }
 
     @Test
@@ -42,7 +43,8 @@ class HttpAiProviderTest {
         val result = provider.generate("Create a notification workflow", emptySet())
 
         assertTrue(result is AiResult.Error)
-        assertTrue((result as AiResult.Error).message.contains("Не удалось прочитать секрет"))
-        assertFalse(result.message.contains("private secret detail"))
+        val error = result as AiResult.Error
+        assertTrue(error.message.contains("Не удалось прочитать секрет"))
+        assertFalse(error.message.contains("private secret detail"))
     }
 }
