@@ -185,7 +185,6 @@ object ScriptGraphValidator {
     fun validate(script: ScriptDefinition): List<ValidationIssue> {
         val issues = mutableListOf<ValidationIssue>()
         val graph = ScriptGraphBuilder.build(script)
-        val nodeIds = graph.nodes.map { it.stepId }.toSet()
         val allSteps = mutableListOf<ScriptStep>()
 
         fun collect(steps: List<ScriptStep>) {
@@ -201,8 +200,9 @@ object ScriptGraphValidator {
             }
         }
         collect(script.steps)
-
-        // Validate every nested step, not only top-level steps.
+        // The visual graph currently flattens Condition branches only. Validation must
+        // nevertheless recognize IDs inside Loop, Foreach, and UserConfirmation bodies.
+        val allStepIds = allSteps.map { it.id }.toSet()
         allSteps.forEach { step ->
             when (step) {
                 is ScriptStep.XPublishText -> {
@@ -303,17 +303,17 @@ object ScriptGraphValidator {
         }
 
         script.connections.forEach { (fromId, toIds) ->
-            if (fromId !in nodeIds) {
+            if (fromId !in allStepIds) {
                 issues.add(ValidationIssue(Severity.WARNING, fromId, "Соединение из неизвестного шага $fromId"))
             }
             toIds.forEach { toId ->
-                if (toId !in nodeIds) {
+                if (toId !in allStepIds) {
                     issues.add(ValidationIssue(Severity.WARNING, toId, "Соединение в неизвестный шаг $toId"))
                 }
             }
         }
 
-        val cycleNode = findCycle(graph, script.connections)
+        val cycleNode = findCycle(graph, script.connections, allStepIds)
         if (cycleNode != null) {
             issues.add(ValidationIssue(Severity.ERROR, cycleNode, "Обнаружен цикл in graph — выполнение невозможно"))
         }
@@ -371,7 +371,8 @@ object ScriptGraphValidator {
 
     private fun findCycle(
         graph: GraphModel,
-        connections: Map<String, List<String>>
+        connections: Map<String, List<String>>,
+        allStepIds: Set<String>
     ): String? {
         // Check executable edges and legacy/manual connection metadata together for
         // cycles, without treating connections as executable graph edges.
@@ -380,8 +381,8 @@ object ScriptGraphValidator {
                 getOrPut(edge.fromStepId) { mutableListOf() }.add(edge.toStepId)
             }
             connections.forEach { (fromId, toIds) ->
-                if (graph.nodes.any { it.stepId == fromId }) {
-                    toIds.filter { toId -> graph.nodes.any { it.stepId == toId } }
+                if (fromId in allStepIds) {
+                    toIds.filter { toId -> toId in allStepIds }
                         .forEach { toId ->
                             getOrPut(fromId) { mutableListOf() }.add(toId)
                         }
@@ -407,8 +408,8 @@ object ScriptGraphValidator {
             return false
         }
 
-        graph.nodes.forEach { node ->
-            if (dfs(node.stepId)) return cycleFound
+        allStepIds.forEach { stepId ->
+            if (dfs(stepId)) return cycleFound
         }
         return null
     }
