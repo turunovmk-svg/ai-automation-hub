@@ -40,6 +40,9 @@ class ScriptEngineTest {
         assertEquals("Привет", host.notifications.first().first)
         assertEquals("x=5", host.notifications.first().second)
         assertTrue(result.log.any { it.contains("x = 5") })
+        assertTrue("successful first step must be marked completed", result.log.contains("✓ v1"))
+        assertTrue("successful notification step must be marked completed", result.log.contains("✓ n1"))
+        assertTrue("successful final step must be marked completed", result.log.contains("✓ l1"))
     }
 
     @Test
