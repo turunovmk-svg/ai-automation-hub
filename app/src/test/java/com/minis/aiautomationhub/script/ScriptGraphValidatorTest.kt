@@ -698,4 +698,35 @@ class ScriptGraphValidatorTest {
 
         assertEquals(mapOf("Accept" to "application/json"), headers)
     }
+
+    @Test
+    fun `graph exposes Loop Foreach and confirmation branch children`() {
+        val script = ScriptDefinition(
+            id = "nested-graph",
+            name = "nested graph",
+            steps = listOf(
+                ScriptStep.Loop(count = 2, body = listOf(ScriptStep.Log("loop child", id = "loop-child")), id = "loop"),
+                ScriptStep.Foreach(
+                    collectionVariable = "items",
+                    itemVariable = "item",
+                    body = listOf(ScriptStep.Log("foreach child", id = "foreach-child")),
+                    id = "foreach"
+                ),
+                ScriptStep.UserConfirmation(
+                    prompt = "Continue?",
+                    onConfirm = listOf(ScriptStep.Log("confirmed", id = "confirmed-child")),
+                    onCancel = listOf(ScriptStep.Log("cancelled", id = "cancelled-child")),
+                    id = "confirm"
+                )
+            )
+        )
+        val graph = ScriptGraphBuilder.build(script)
+        val ids = graph.nodes.map { it.stepId }.toSet()
+        assertTrue(ids.containsAll(setOf("loop-child", "foreach-child", "confirmed-child", "cancelled-child")))
+        assertTrue(graph.edges.contains(GraphEdge("loop", "body", "loop-child")))
+        assertTrue(graph.edges.contains(GraphEdge("foreach", "body", "foreach-child")))
+        assertTrue(graph.edges.contains(GraphEdge("confirm", "confirm", "confirmed-child")))
+        assertTrue(graph.edges.contains(GraphEdge("confirm", "cancel", "cancelled-child")))
+        assertTrue(graph.nodes.filter { it.stepId.endsWith("-child") }.all { it.isBranchChild })
+    }
 }
