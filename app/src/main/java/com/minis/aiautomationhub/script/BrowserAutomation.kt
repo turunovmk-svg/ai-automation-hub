@@ -41,7 +41,10 @@ data class BrowserActionRequest(
     val value: String = "",
     val maxChars: Int = 12_000,
     val confirmationAlreadyGranted: Boolean = false,
-    val confirmedOrigin: String? = null
+    val confirmedOrigin: String? = null,
+    /** Bind an approval to the exact document state observed before the dialog. */
+    val confirmedUrl: String? = null,
+    val confirmedPageGeneration: Int? = null
 )
 
 
