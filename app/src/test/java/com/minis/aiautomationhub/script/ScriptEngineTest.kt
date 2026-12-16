@@ -926,7 +926,7 @@ class ScriptEngineTest {
         val result = ScriptEngine(host).execute(script)
 
         assertEquals(ScriptStatus.FAILED, result.status)
-        assertEquals("DUPLICATE_STEP_IDS", result.error)
+        assertEquals("INVALID_STEP_IDENTITIES", result.error)
         assertTrue("no side effects may start when IDs are ambiguous", host.notifications.isEmpty())
     }
 
@@ -973,7 +973,7 @@ class ScriptEngineTest {
         val result = ScriptEngine(host).execute(script)
 
         assertEquals(ScriptStatus.FAILED, result.status)
-        assertEquals("DUPLICATE_STEP_IDS", result.error)
+        assertEquals("INVALID_STEP_IDENTITIES", result.error)
         assertTrue(host.notifications.isEmpty())
     }
 
