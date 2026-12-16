@@ -32,4 +32,30 @@ class WorkflowValidatorAndroidActionTest {
             assertTrue(rejected is IllegalArgumentException)
         }
     }
+
+    @Test
+    fun aiWorkflowRejectsInlineCredentialsAndGraphCycles() {
+        val inlineCredential = """{"id":"ai-unsafe-url","name":"Unsafe URL","version":1,"steps":[{"type":"http-request","method":"GET","url":"https://example.com/api?api_key=literal-secret"}]}"""
+        val cycle = """{"id":"ai-cycle","name":"Cycle","version":1,"steps":[{"type":"log","message":"hello","id":"step-a"}],"connections":{"step-a":["step-a"]}}"""
+
+        val credentialError = runCatching {
+            WorkflowValidator.validate(inlineCredential, emptySet())
+        }.exceptionOrNull()
+        val cycleError = runCatching {
+            WorkflowValidator.validate(cycle, emptySet())
+        }.exceptionOrNull()
+
+        assertTrue("AI output must not smuggle literal URL credentials", credentialError is IllegalArgumentException)
+        assertTrue("AI output must not introduce graph cycles", cycleError is IllegalArgumentException)
+    }
+
+    @Test
+    fun aiWorkflowRejectsDuplicateNestedStepIds() {
+        val duplicateIds = """{"id":"ai-duplicate","name":"Duplicate IDs","version":1,"steps":[{"type":"condition","left":{"type":"boolean","value":true},"operator":"==","right":{"type":"boolean","value":true},"onTrue":[{"type":"log","message":"true","id":"same-step"}],"onFalse":[{"type":"log","message":"false","id":"same-step"}],"id":"condition"}]}"""
+        val error = runCatching {
+            WorkflowValidator.validate(duplicateIds, emptySet())
+        }.exceptionOrNull()
+        assertTrue("nested duplicate IDs make checkpoint/resume ambiguous", error is IllegalArgumentException)
+    }
+
 }
