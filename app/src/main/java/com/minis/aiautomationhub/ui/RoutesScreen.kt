@@ -799,10 +799,8 @@ fun RoutesScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("СОХРАНИТЬ МАРШРУТ", style = typography.monoMedium, color = colors.plotInverse)
                 }
-            }
         }
 
-                }
 
         if (showMoreStepTypes) {
             AlertDialog(
@@ -854,6 +852,9 @@ fun RoutesScreen(
         }
 
     }
+}
+}
+}
 }
 
 /** Кнопка переключения режима редактора. */
@@ -936,7 +937,7 @@ private fun StepListRow(
         Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stepLabel(step),
+                text = stepLabelOf(step),
                 style = typography.bodyLarge,
                 color = colors.onSurface,
                 maxLines = 1

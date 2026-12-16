@@ -88,7 +88,7 @@ fun GraphEditor(
             }
         }
         // Saved coordinates override generated defaults, including after reopening.
-        map.putAll(script.layout)
+        map.putAll(script.layout ?: emptyMap())
         map
     }
 

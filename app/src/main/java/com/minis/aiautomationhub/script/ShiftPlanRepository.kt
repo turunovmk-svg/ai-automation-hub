@@ -84,8 +84,8 @@ data class ShiftPlan(
         private const val MAX_STEP_JSON_CHARS = 256_000
         private const val MAX_PAST_SKEW_MS = 60_000L
         private val ID_PATTERN = Regex("^[A-Za-z0-9_.:-]{1,128}$")
-        private val FINGERPRINT_PATTERN = Regex("^[a-f0-9]{64}$")
-        private val ERROR_PATTERN = Regex("^[A-Z0-9_]{1,64}$")
+        internal val FINGERPRINT_PATTERN = Regex("^[a-f0-9]{64}$")
+        internal val ERROR_PATTERN = Regex("^[A-Z0-9_]{1,64}$")
     }
 }
 
@@ -148,10 +148,10 @@ class ShiftPlanRepository(context: Context) {
         if (nextStatus == ShiftStatus.APPLIED &&
             ((appliedAtEpochMillis ?: 0L) <= 0L ||
                 appliedWorkflowFingerprint == null ||
-                !FINGERPRINT_PATTERN.matches(appliedWorkflowFingerprint))
+                !ShiftPlan.FINGERPRINT_PATTERN.matches(appliedWorkflowFingerprint))
         ) return@synchronized false
         if ((nextStatus == ShiftStatus.CONFLICT || nextStatus == ShiftStatus.FAILED) &&
-            (errorCode == null || !ERROR_CODE_PATTERN.matches(errorCode))
+            (errorCode == null || !ShiftPlan.ERROR_PATTERN.matches(errorCode))
         ) return@synchronized false
         if (nextStatus != ShiftStatus.CONFLICT && nextStatus != ShiftStatus.FAILED && errorCode != null) return@synchronized false
         val updated = current.copy(
