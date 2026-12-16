@@ -566,6 +566,26 @@ data class BackendResponse(
     val conflictScript: com.minis.aiautomationhub.script.ScriptDefinition? = null
 )
 
+/**
+ * Require the health payload contract implemented by this Android client.
+ * A generic 200/"service" response is not proof that auth/sync endpoints match.
+ */
+internal fun isCompatibleBackendHealth(response: BackendResponse): Boolean {
+    if (!response.success || response.statusCode != 200 || response.body.isNullOrBlank()) return false
+    return try {
+        val json = com.google.gson.JsonParser.parseString(response.body).asJsonObject
+        val success = json.get("success")?.takeUnless { it.isJsonNull }?.asBoolean == true
+        val service = json.get("service")?.takeUnless { it.isJsonNull }?.asString
+        val versionElement = json.get("version")
+        val version = versionElement != null && !versionElement.isJsonNull &&
+            versionElement.isJsonPrimitive && versionElement.asJsonPrimitive.isNumber &&
+            versionElement.asInt == 1
+        success && service == "ai-automation-hub-backend" && version
+    } catch (_: Exception) {
+        false
+    }
+}
+
 
 /**
  * Reject duplicate identities in a sync batch, including an ID present in both
