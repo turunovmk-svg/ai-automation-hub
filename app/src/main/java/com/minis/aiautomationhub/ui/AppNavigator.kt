@@ -145,8 +145,21 @@ fun AppNavigator(activity: ComponentActivity) {
                 prefs.edit().putBoolean("first_run", false).commit()
                 firstRun = false
                 val demo = ensureWelcomeDemo()
-                if (demo != null) scope.launch { ScriptRunner(context).run(demo) }
                 selectedRoute = HubScreenRoute.Home
+                if (demo != null) {
+                    scope.launch {
+                        try {
+                            ScriptRunner(context).run(demo)
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // ScriptRunner records ordinary execution failures in history.
+                        } finally {
+                            // Show the actual execution record so a new user can inspect what happened.
+                            selectedRoute = HubScreenRoute.History
+                        }
+                    }
+                }
             },
             onOpenScenario = {
                 val demo = ensureWelcomeDemo()
