@@ -91,8 +91,10 @@ class AndroidScriptHost(private val context: Context) : ScriptHost {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
             HostResult(true, "opened")
-        } catch (e: Exception) {
-            HostResult(false, "Нет приложения для открытия URL: ${e.message}")
+        } catch (_: Exception) {
+            // Intent/URI exceptions can echo the target URL; never return them to
+            // workflow history, logs, or an AI agent.
+            HostResult(false, "Не удалось открыть URL")
         }
     }
 
