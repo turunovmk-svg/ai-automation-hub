@@ -549,7 +549,10 @@ fun RoutesScreen(
                             } else {
                                 try {
                                     val imported = ScriptTransfer.parse(json)
-                                    val failed = imported.count { !repository.saveScript(it, overwrite = true) }
+                                    // Import must never silently overwrite an existing local workflow: it may be
+                                    // the only current copy of user data. Conflicts are reported so
+                                    // the user can resolve them deliberately.
+                                    val failed = imported.count { !repository.saveScript(it, overwrite = false) }
                                     scripts = repository.getScripts()
                                     editing = scripts.firstOrNull { current -> current.id == editing?.id } ?: editing ?: scripts.firstOrNull()
                                     validationMessage = if (failed == 0) {
