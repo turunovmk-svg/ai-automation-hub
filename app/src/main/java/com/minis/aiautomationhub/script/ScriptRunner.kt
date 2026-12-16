@@ -19,6 +19,7 @@ class ScriptRunner(private val context: Context) {
 
     companion object {
         private val running = ConcurrentHashMap<String, AtomicBoolean>()
+        private val executionProgress = ConcurrentHashMap<String, ScriptExecutionProgress>()
     }
 
     // Checkpoints include workflow variables, which may contain secret-derived values.
@@ -47,6 +48,9 @@ class ScriptRunner(private val context: Context) {
 
     /** Проверить, выполняется ли сценарий прямо сейчас. */
     fun isRunning(scriptId: String): Boolean = running.containsKey(scriptId)
+
+    /** Read-only progress snapshot shared by UI instances that observe this run. */
+    fun progress(scriptId: String): ScriptExecutionProgress? = executionProgress[scriptId]
 
     /** Отменить выполнение сценария. */
     fun cancel(scriptId: String) {
@@ -99,6 +103,7 @@ class ScriptRunner(private val context: Context) {
             )
         }
         val cancelFlag = running[script.id]!!
+        executionProgress[script.id] = ScriptExecutionProgress(totalSteps = script.steps.size)
 
         try {
             val host = AndroidScriptHost(context)
@@ -114,6 +119,7 @@ class ScriptRunner(private val context: Context) {
                 checkpointStateListener = { index, vars, completed, secretDerived ->
                     saveCheckpoint(script.id, index, vars, completed, secretDerived)
                 },
+                progressListener = { snapshot -> executionProgress[script.id] = snapshot },
                 maxHttpTimeoutMs = maxHttpTimeoutMs
             )
 
@@ -130,6 +136,7 @@ class ScriptRunner(private val context: Context) {
             return@withContext recordExecution(script, result)
         } finally {
             running.remove(script.id)
+            executionProgress.remove(script.id)
         }
     }
 }
