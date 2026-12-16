@@ -17,7 +17,11 @@ class AccessibilitySensitiveFieldPolicyTest {
             "credit_card_number",
             "bank_account",
             "api_key",
-            "refresh_token"
+            "refresh_token",
+            "creditCardNumber",
+            "apiKey",
+            "accessToken",
+            "securityCode"
         ).forEach { descriptor ->
             assertTrue("Should block $descriptor", isSensitiveAccessibilityField(descriptor))
         }
