@@ -1,0 +1,45 @@
+# Static source audit follow-up — 2026-12-16
+
+## Scope and verified baseline
+
+- Repository: `turunovmk-svg/ai-automation-hub`
+- Working branch: `work/continuous-ai-automation-hub`
+- This follow-up is a source/configuration review only. No Android build, JVM test suite, emulator, or device run was performed.
+- `main` was not modified. No PR, merge, release, deployment, or APK installation was performed.
+
+## Confirmed findings
+
+### P0 — the configured CI workflow did not support manual verification of the active work branch
+
+Before this change, `.github/workflows/build-apk.yml` ran only on pushes to `circleci/cloud-build-config`. A push to `work/continuous-ai-automation-hub` could not start that workflow, so the current branch had no straightforward manual path through the repository's existing build/test workflow.
+
+**Change made:** added `workflow_dispatch` and explicit read-only repository permissions. The existing push trigger for `circleci/cloud-build-config` remains unchanged. This does not automatically start a build and does not spend CI minutes until a user manually starts the workflow from GitHub Actions and selects the work branch.
+
+### P0 — current source state is not build/test-verified
+
+The workflow configuration calls `./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace`, but no successful run or status has been observed for the current source baseline. The presence of unit tests is not evidence that they pass.
+
+### P1 — test coverage does not prove the end-to-end Android execution path
+
+`ScriptEngineTest.kt` explicitly uses `FakeScriptHost`. It is useful for engine logic, but does not prove that the Compose button, `ScriptRunner`, Android host, persistent execution history, live progress, and cancellation work together in a real app. The current test tree contains many focused JVM tests, but no dedicated `ScriptRunnerTest.kt` was found in the repository tree at this baseline.
+
+### P1 — external integration readiness is not equivalent to a successful integration workflow
+
+`IntegrationChecker.checkAiEndpoint` intentionally treats HTTP 200–499 as endpoint reachability, and documents that it does not send the API key. This can confirm that a server responded, but cannot confirm that the configured model, API key, or `/chat/completions` operation works. UI wording must preserve that distinction.
+
+### P1 — Browser Manager security remains partly runtime-dependent
+
+The source contains a pinned-proxy path and checks for observed CONNECT tunnels before enabling browser actions. Static inspection alone cannot prove that the installed Android System WebView actually routes every relevant request through that proxy or that redirects/subresources fail closed in practice. Keep this feature unaccepted until the actual network route is tested in a controlled environment.
+
+## Next verification order
+
+1. Run the manual GitHub Actions workflow against this exact branch when CI quota/availability permits.
+2. Fix all compile and JVM test failures before claiming build readiness.
+3. Add direct tests for `ScriptRunner` duplicate-run prevention, validation failure, progress registration/cleanup, cancellation and persisted history.
+4. Perform a controlled end-to-end run covering create → save → execute → progress/log/history → cancel/failure → retry.
+5. Validate browser proxy routing and fail-closed behavior before accepting browser security.
+6. Verify AI model/key operation separately from endpoint reachability, and verify each external provider with test credentials.
+
+## Acceptance rule
+
+Do not mark a feature as working solely because a class, UI element, test, or configuration exists. Record separate statuses for **source-reviewed**, **unit-tested**, **built**, **runtime-tested**, and **end-to-end verified**.
