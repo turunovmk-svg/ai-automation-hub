@@ -136,8 +136,19 @@ class ScriptRunner(private val context: Context) {
                 )
                 return@withContext recordExecution(script, invalidResume)
             }
-            // Чекпоинт НЕ удаляем заранее: если возобновлённый запуск упадёт,
-            // он должен остаться для следующего resume.
+            if (!resume && !clearCheckpoint(script.id)) {
+                // A fresh run must not inherit a checkpoint from an earlier invocation.
+                // If invalidation cannot be committed, abort before any side effects.
+                val invalidationFailed = ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = listOf("Новый запуск остановлен: не удалось безопасно сбросить старую контрольную точку. Действия не запускались."),
+                    durationMs = 0,
+                    error = "CHECKPOINT_INVALIDATION_FAILED"
+                )
+                return@withContext recordExecution(script, invalidationFailed)
+            }
+            // A resumed checkpoint is retained until execution ends so interruption
+            // can be retried from the last durable state.
             var result = engine.execute(script, resumeFrom = checkpoint)
 
             // A stale checkpoint can replay external side effects after a completed run.
@@ -405,7 +416,9 @@ class ScriptRunner(private val context: Context) {
         return prefs.removeSync(invalidKey)
     }
 
-    fun hasCheckpoint(scriptId: String): Boolean = prefs.getString("cp_$scriptId", null) != null
+    fun hasCheckpoint(scriptId: String): Boolean =
+        prefs.getString("cp_invalid_$scriptId", null) == null &&
+            prefs.getString("cp_$scriptId", null) != null
 
     private fun formatTimestamp(epochMs: Long): String {
         val format = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
