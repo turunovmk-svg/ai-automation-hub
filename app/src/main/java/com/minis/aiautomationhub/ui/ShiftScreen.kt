@@ -197,7 +197,8 @@ fun ShiftScreen(onBack: () -> Unit) {
                                     expectedScriptVersion = script.version,
                                     expectedWorkflowFingerprint = workflowFingerprint(script),
                                     replacementStepJson = ModelGson.gson.toJson(replacement),
-                                    scheduledAtEpochMillis = scheduleTime
+                                    scheduledAtEpochMillis = scheduleTime,
+                                    timeZoneId = zone.id
                                 )
                                 if (plan.validate() != null || !plansRepo.create(plan)) {
                                     statusMessage = "Не удалось сохранить план. Обнови список и проверь время."
@@ -230,7 +231,7 @@ fun ShiftScreen(onBack: () -> Unit) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text("${scriptsRepo.getScriptById(plan.scriptId)?.name ?: plan.scriptId} · ${plan.status.name}",
                             style = typography.bodyMedium, color = colors.onSurface)
-                        Text("Шаг ${plan.targetStepId} · ${Instant.ofEpochMilli(plan.scheduledAtEpochMillis).atZone(zone).format(timeFormatter)}",
+                        Text("Шаг ${plan.targetStepId} · ${Instant.ofEpochMilli(plan.scheduledAtEpochMillis).atZone(runCatching { ZoneId.of(plan.timeZoneId) }.getOrDefault(zone)).format(timeFormatter)} · ${plan.timeZoneId}",
                             style = typography.bodySmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                         if (plan.status == ShiftStatus.SCHEDULED) {
                             OutlinedButton(onClick = {
@@ -276,16 +277,28 @@ private fun editableText(step: ScriptStep): String = when (step) {
 
 private fun buildReplacement(step: ScriptStep, value: String): ScriptStep? = try {
     when (step) {
-        is ScriptStep.Log -> step.copy(message = value)
+        is ScriptStep.Log -> if (value.length <= 20_000) step.copy(message = value) else null
         is ScriptStep.Notification -> {
+            if (value.length > 20_000) return null
             val split = value.split("\n", limit = 2)
-            step.copy(title = split.firstOrNull().orEmpty(), text = split.getOrElse(1) { "" })
+            val title = split.firstOrNull().orEmpty()
+            val body = split.getOrElse(1) { "" }
+            if (title.isBlank() || body.isBlank()) null else step.copy(title = title, text = body)
         }
         is ScriptStep.OpenUrl -> {
-            if (value.contains("@") && value.substringBefore("://").contains(":")) null
-            else step.copy(url = value.trim())
+            val trimmed = value.trim()
+            val uri = java.net.URI(trimmed)
+            val scheme = uri.scheme?.lowercase(Locale.ROOT)
+            if (uri.userInfo != null || scheme !in setOf("http", "https") || uri.host.isNullOrBlank() ||
+                trimmed.contains("{{secret:", ignoreCase = true)
+            ) null else step.copy(url = trimmed)
         }
-        is ScriptStep.XPublishText -> step.copy(text = value)
+        is ScriptStep.XPublishText -> {
+            val text = value.trim()
+            if (text.isEmpty() || text.codePointCount(0, text.length) > 280 ||
+                text.contains("{{secret:", ignoreCase = true)
+            ) null else step.copy(text = text)
+        }
         else -> null
     }
 } catch (_: Exception) { null }
