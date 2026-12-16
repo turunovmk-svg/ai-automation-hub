@@ -84,4 +84,47 @@ export async function handleCreateRun(request: Request, env: Env, storage: RunSt
     if (record.requestHash !== requestHash || record.workflowId !== workflowId) {
       return errorResponse('IDEMPOTENCY_KEY_CONFLICT', 'Idempotency-Key was already used with different request', 409, true)
     }
-    // Повтор с тем же ключом и отпечатком: возвращаем сохранённый --- TRUNCATED --- 5,131 chars
+    // Повтор с тем же ключом и отпечатком: возвращаем сохранённый run без нового выполнения
+    const existingRun = await storage.getById(record.runId)
+    if (!existingRun) {
+      return errorResponse('RUN_NOT_FOUND', `Run with id "${record.runId}" not found`, 500, true)
+    }
+    if (!isTerminalRunStatus(existingRun.status)) {
+      // Результат запуска ещё не сохранён
+      return successResponse(existingRun, 202)
+    }
+    return successResponse(existingRun, 200)
+  }
+
+  return successResponse({ runId: existing.run.id, outboxId: existing.outboxId, status: 'queued' }, 202)
+}
+
+export async function handleGetRun(request: Request, env: Env, storage: RunStorage): Promise<Response> {
+  const { pathname } = new URL(request.url)
+  const runId = pathname.split('/')[3]
+  const run = await storage.getById(runId)
+  if (!run) return errorResponse('RUN_NOT_FOUND', 'Run not found', 404, true)
+  return successResponse(run)
+}
+
+export async function handleGetRunSteps(request: Request, env: Env, storage: RunStorage): Promise<Response> {
+  const { pathname } = new URL(request.url)
+  const runId = pathname.split('/')[3]
+  const run = await storage.getById(runId)
+  if (!run) return errorResponse('RUN_NOT_FOUND', 'Run not found', 404, true)
+  return successResponse(run.steps || [])
+}
+
+function errorResponse(code: string, message: string, status: number, includeDetails: boolean): Response {
+  return new Response(JSON.stringify({ error: { code, message } }), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+function successResponse(data: any, status: number = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
