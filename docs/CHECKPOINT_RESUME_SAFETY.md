@@ -19,6 +19,10 @@ Status: source-level hardening; not runtime-verified until Android unit tests an
 - Pending confirmations are claimed by re-reading the exact record and synchronously removing it while holding the repository monitor. The claim verifies the script ID, unresolved state, and expected step ID. Concurrent approve/reject requests for the same pending record must not both proceed; a failed commit grants no approval.
 - Rejection claims the pending record before invalidating its checkpoint and serializes that operation with execution-start registration, so it cannot clear a checkpoint while a new run is acquiring ownership of the same script ID. If checkpoint invalidation fails, it attempts to restore the pending record so the user can retry. These guarantees are process-local and rely on the runner's shared execution map, singleton repository, and SharedPreferences' synchronous commit; multi-process writers would need a cross-process transactional store.
 
+## Persistence exception handling
+
+Saving execution history and pending confirmations treats storage exceptions the same as a failed synchronous commit and returns `false`. This lets the runner surface a persistence failure instead of allowing a storage exception to escape after workflow side effects may already have happened. This does not make a failed history write recoverable; the UI must warn the user to verify external effects before retrying.
+
 ## Deliberate limitation
 
 Iteration-aware resume is not implemented. The safe behavior is to reject a checkpoint written while executing a repeated body. A future implementation must persist and validate the loop/foreach step ID, iteration cursor, collection identity/snapshot, variables, completed nested step IDs, and workflow fingerprint before allowing resume.
