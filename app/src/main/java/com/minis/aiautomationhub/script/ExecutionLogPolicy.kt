@@ -14,6 +14,11 @@ object ExecutionLogPolicy {
     private val querySecretPattern = Regex(
         """(?i)([?&](?:access_token|refresh_token|token|api_key|client_secret|password|secret|session|credential|signature|cookie|set-cookie)=)[^&#\s]+"""
     )
+    private val sensitivePathPattern = Regex(
+        """(?i)(/[^/?#]*(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|session[_-]?id|password|secret|credential|signature|cookie|set[_-]?cookie)[^/?#]*/)[^/?#]+"""
+    )
+    private val botTokenPathPattern = Regex("""(?i)(/bot[0-9]{6,}:)[A-Za-z0-9_-]{20,}""")
+
     // Cookie headers are compound values; mask the complete line, not just the first pair.
     private val cookieHeaderPattern = Regex(
         """(?i)\b(cookie|set-cookie)(\s*[:=]\s*)[^\r\n]+"""
@@ -25,6 +30,8 @@ object ExecutionLogPolicy {
     fun redactSensitiveText(input: String): String {
         var safe = bearerPattern.replace(input, "Bearer ***")
         safe = querySecretPattern.replace(safe) { match -> match.groupValues[1] + "***" }
+        safe = sensitivePathPattern.replace(safe) { match -> match.groupValues[1] + "***" }
+        safe = botTokenPathPattern.replace(safe) { match -> match.groupValues[1] + "***" }
         safe = cookieHeaderPattern.replace(safe) { match ->
             match.groupValues[1] + match.groupValues[2] + "***"
         }
