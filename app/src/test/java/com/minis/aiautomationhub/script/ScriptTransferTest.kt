@@ -52,6 +52,20 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun `parse rejects JSON null root`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse("null")
+        }
+    }
+
+    @Test
+    fun `parse rejects primitive JSON root`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse("true")
+        }
+    }
+
+    @Test
     fun `parse empty document throws`() {
         assertThrows(IllegalArgumentException::class.java) {
             ScriptTransfer.parse("")
