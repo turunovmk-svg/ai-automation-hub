@@ -319,7 +319,11 @@ fun IntegrationsScreen(
                 label = "AI Provider",
                 value = when (aiState) {
                     IntegrationChecker.State.NOT_CONFIGURED -> "нужен AI_API_KEY"
-                    IntegrationChecker.State.NOT_VERIFIED -> if (aiKey) "не проверено" else "нужен AI_API_KEY"
+                    IntegrationChecker.State.NOT_VERIFIED -> when {
+                        aiDetail.isNotBlank() -> aiDetail
+                        aiKey -> "не проверено"
+                        else -> "нужен AI_API_KEY"
+                    }
                     IntegrationChecker.State.CONNECTED -> "соединение проверено"
                     IntegrationChecker.State.FAILED -> "ошибка: $aiDetail"
                 },
