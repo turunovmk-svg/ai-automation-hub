@@ -618,6 +618,27 @@ class ScriptEngineTest {
         override fun resolveSecret(name: String): String? = AppSecrets.get(name)
     }
     @Test
+    fun `browser actions reject secret placeholders before requesting confirmation`() = runTest {
+        AppSecrets.put("API_KEY", "test-secret-value")
+        val script = ScriptDefinition(
+            id = "browser-secret-input",
+            name = "Reject browser secret",
+            steps = listOf(ScriptStep.BrowserAction(
+                operation = BrowserOperation.FILL,
+                selector = "#email",
+                value = "{{secret:API_KEY}}",
+                id = "unsafe-browser-fill"
+            ))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error.orEmpty().contains("cannot use secret or secret-derived values"))
+        assertTrue(result.log.none { it.contains("test-secret-value") })
+    }
+
+    @Test
     fun `Android action cannot disable sensitive output tracking`() = runTest {
         val script = ScriptDefinition(
             id = "android-output-not-sensitive",
