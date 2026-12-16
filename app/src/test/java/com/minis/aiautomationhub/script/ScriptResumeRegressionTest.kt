@@ -189,6 +189,33 @@ class ScriptResumeRegressionTest {
         assertTrue(workflowFingerprint(base) != workflowFingerprint(base.copy(name = "Renamed")))
         assertTrue(workflowFingerprint(base) != workflowFingerprint(base.copy(version = 2)))
         assertTrue(workflowFingerprint(base) != workflowFingerprint(base.copy(id = "different-id")))
+        assertTrue(workflowFingerprint(base) != workflowFingerprint(
+            base.copy(connections = mapOf("log-1" to listOf("next-step")))
+        ))
+    }
+
+    @Test
+    fun `resume rejects workflows with duplicate stable step IDs`() = runTest {
+        val script = ScriptDefinition(
+            id = "duplicate-resume",
+            name = "Ambiguous IDs",
+            steps = listOf(
+                ScriptStep.Log("first", id = "duplicate"),
+                ScriptStep.Notification("title", "second", id = "duplicate")
+            )
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            variables = emptyMap(),
+            completedStepIds = setOf("duplicate"),
+            workflowFingerprint = workflowFingerprint(script)
+        )
+
+        val result = ScriptEngine(CountingHost()).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
     }
 
     @Test
