@@ -68,7 +68,7 @@ internal fun hasUniqueStepIds(steps: List<ScriptStep>): Boolean {
     val ids = mutableSetOf<String>()
     fun visit(items: List<ScriptStep>): Boolean {
         for (step in items) {
-            if (!ids.add(step.id)) return false
+            if (step.id.isBlank() || !ids.add(step.id)) return false
             val nested = when (step) {
                 is ScriptStep.Condition -> step.onTrue + step.onFalse
                 is ScriptStep.Foreach -> step.body
@@ -177,6 +177,17 @@ class ScriptEngine(
         completedStepIds.clear()
         checkpointStepInFlightDepth = 0
         nonResumableNestedDepth = 0
+
+        // Stable IDs are the execution identity used by completion tracking. Reject
+        // malformed graphs before running any side effect, not only during resume.
+        if (!hasUniqueStepIds(script.steps)) {
+            return ExecutionResult(
+                status = ScriptStatus.FAILED,
+                log = listOf("Сценарий содержит пустые или повторяющиеся ID шагов; выполнение остановлено"),
+                durationMs = System.currentTimeMillis() - startTime,
+                error = "INVALID_WORKFLOW_STEP_IDS"
+            )
+        }
 
         // Never reinterpret a checkpoint from another workflow or an impossible
         // position as a valid resume; doing so can skip or repeat external side effects.
