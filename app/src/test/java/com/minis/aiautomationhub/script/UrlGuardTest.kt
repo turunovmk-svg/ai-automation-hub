@@ -36,6 +36,19 @@ class UrlGuardTest {
         assertFalse(UrlGuard.checkSyntax("https://[::1]/").valid)
     }
 
+    @Test fun blocksPrivateIpLiteralsBeforeExternalBrowserLaunch() {
+        listOf(
+            "http://127.0.0.1/",
+            "http://10.0.0.2/",
+            "http://192.168.1.1/",
+            "http://[::1]/",
+            "http://[fc00::1]/"
+        ).forEach { url ->
+            assertFalse("Should block private address literal $url", UrlGuard.checkSyntax(url).valid)
+        }
+        assertTrue(UrlGuard.checkSyntax("https://8.8.8.8/").valid)
+    }
+
     @Test fun rejectsInvalidPorts() {
         assertFalse(UrlGuard.checkSyntax("https://example.com:0/").valid)
         assertFalse(UrlGuard.checkSyntax("https://example.com:65536/").valid)
