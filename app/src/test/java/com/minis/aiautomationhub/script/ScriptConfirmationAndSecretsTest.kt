@@ -329,7 +329,7 @@ class ScriptConfirmationAndSecretsTest {
         // Чекпоинт без поля variables — должен десериализоваться без NPE.
         // Пустые переменные — валидное состояние (сценарий начинается без переменных).
         val incomplete = ModelGson.gson.fromJson(
-            """{"scriptId":"${script.id}","stepIndex":0}""",
+            """{"scriptId":"${script.id}","stepIndex":0,"workflowFingerprint":"${workflowFingerprint(script)}"}""",
             ExecutionCheckpoint::class.java
         )
         assertNotNull(incomplete)
