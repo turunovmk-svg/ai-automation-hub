@@ -631,8 +631,8 @@ fun BrowserScreen() {
                     scope.launch {
                         val requestJob = currentCoroutineContext()[Job]
                         try {
-                            val suggestion = withContext(Dispatchers.IO) {
-                                val provider = HttpAiProvider(
+                            val provider = withContext(Dispatchers.IO) {
+                                HttpAiProvider(
                                     baseUrl = aiPrefs.getString("base_url", "").orEmpty(),
                                     model = aiPrefs.getString("model", "").orEmpty(),
                                     apiKeySecretName = aiPrefs.getString("secret_name", "AI_API_KEY").orEmpty(),
@@ -644,14 +644,136 @@ fun BrowserScreen() {
                                         override fun replaceAll(values: Map<String, String>) = AppSecrets.replaceAll(values)
                                     }
                                 )
-                                provider.suggestBrowserAction(taskSnapshot, urlSnapshot, pageTextSnapshot) { requestJob?.isActive != true }
                             }
-                            if (pageGeneration != pageGenerationSnapshot || currentUrl != currentUrlSnapshot) {
-                                aiSuggestionMessage = "Страница изменилась во время анализа. Запросите предложение заново для текущей страницы."
+                            if (browserAiAgentMode) {
+                                var observedText = pageTextSnapshot
+                                var actionCount = 0
+                                var completed = false
+                                while (actionCount < 8 && requestJob?.isActive == true) {
+                                    val urlBefore = browser.url.orEmpty()
+                                    val uiUrlBefore = currentUrl
+                                    val generationBefore = pageGeneration
+                                    val suggestion = withContext(Dispatchers.IO) {
+                                        provider.suggestBrowserAction(
+                                            taskSnapshot,
+                                            maskUrlForLog(urlBefore),
+                                            observedText
+                                        ) { requestJob?.isActive != true }
+                                    }
+                                    if (pageGeneration != generationBefore ||
+                                        currentUrl != uiUrlBefore ||
+                                        browser.url.orEmpty() != urlBefore
+                                    ) {
+                                        aiSuggestionMessage = "Страница изменилась во время анализа. AI-агент остановлен; проверьте текущую страницу."
+                                        break
+                                    }
+                                    if (suggestion.operation == "done") {
+                                        completed = true
+                                        aiSuggestionMessage = "AI-агент завершил задачу: ${suggestion.explanation}"
+                                        break
+                                    }
+                                    val operation = when (suggestion.operation) {
+                                        "read-text" -> BrowserOperation.READ_TEXT
+                                        "click" -> BrowserOperation.CLICK
+                                        "fill" -> BrowserOperation.FILL
+                                        "submit" -> BrowserOperation.SUBMIT
+                                        else -> {
+                                            aiSuggestionMessage = "AI-агент остановлен: неизвестное действие."
+                                            break
+                                        }
+                                    }
+                                    val result: BrowserActionResult
+                                    if (operation.requiresExplicitConfirmation()) {
+                                        val origin = secureOrigin(browser.url.orEmpty())
+                                        if (origin == null) {
+                                            aiSuggestionMessage = "AI-агент остановлен: невозможно подтвердить HTTPS-источник."
+                                            break
+                                        }
+                                        val deferred = CompletableDeferred<Boolean>()
+                                        withContext(Dispatchers.Main.immediate) {
+                                            if (confirmationDecision != null) deferred.complete(false)
+                                            else {
+                                                confirmationPrompt = operation.confirmationPrompt(origin, suggestion.selector)
+                                                confirmationDecision = deferred
+                                            }
+                                        }
+                                        val approved = try {
+                                            deferred.await()
+                                        } finally {
+                                            withContext(Dispatchers.Main.immediate) {
+                                                if (confirmationDecision === deferred) {
+                                                    confirmationDecision = null
+                                                    confirmationPrompt = null
+                                                }
+                                            }
+                                        }
+                                        if (!approved) {
+                                            aiSuggestionMessage = "AI-агент остановлен: действие отклонено пользователем."
+                                            break
+                                        }
+                                        if (secureOrigin(browser.url.orEmpty()) != origin) {
+                                            aiSuggestionMessage = "AI-агент остановлен: сайт изменился после подтверждения."
+                                            break
+                                        }
+                                        result = executeBrowserRequestWithNavigationWait(
+                                            BrowserActionRequest(
+                                                operation = operation,
+                                                selector = suggestion.selector,
+                                                value = suggestion.value,
+                                                confirmationAlreadyGranted = true,
+                                                confirmedOrigin = origin
+                                            )
+                                        )
+                                    } else {
+                                        result = executeBrowserRequestWithNavigationWait(
+                                            BrowserActionRequest(
+                                                operation = operation,
+                                                selector = suggestion.selector,
+                                                value = suggestion.value
+                                            )
+                                        )
+                                    }
+                                    if (!result.success) {
+                                        aiSuggestionMessage = "AI-агент остановлен: ${result.output.take(300)}"
+                                        break
+                                    }
+                                    val refreshed = executeBrowserRequestWithNavigationWait(
+                                        BrowserActionRequest(
+                                            operation = BrowserOperation.READ_TEXT,
+                                            maxChars = 12_000
+                                        )
+                                    )
+                                    if (!refreshed.success) {
+                                        aiSuggestionMessage = "AI-агент остановлен: не удалось проверить результат действия."
+                                        break
+                                    }
+                                    observedText = refreshed.output.take(12_000)
+                                    pageText = observedText
+                                    actionCount++
+                                    aiSuggestionMessage = "AI-агент: проверен шаг $actionCount из 8 · ${suggestion.explanation}"
+                                }
+                                if (!completed && actionCount >= 8) {
+                                    aiSuggestionMessage = "AI-агент остановлен после 8 шагов. Проверьте результат и при необходимости запустите снова."
+                                } else if (!completed && aiSuggestionMessage.isNullOrBlank()) {
+                                    aiSuggestionMessage = "AI-агент остановлен без подтверждения завершения задачи."
+                                }
                             } else {
-                                selector = suggestion.selector
-                                fillValue = suggestion.value
-                                aiSuggestionMessage = "Предложение AI: ${suggestion.operation} · ${suggestion.explanation}. Селектор заполнен, действие НЕ выполнено. Проверьте его и нажмите нужную кнопку."
+                                val suggestion = withContext(Dispatchers.IO) {
+                                    provider.suggestBrowserAction(taskSnapshot, urlSnapshot, pageTextSnapshot) {
+                                        requestJob?.isActive != true
+                                    }
+                                }
+                                if (pageGeneration != pageGenerationSnapshot || currentUrl != currentUrlSnapshot) {
+                                    aiSuggestionMessage = "Страница изменилась во время анализа. Запросите предложение заново для текущей страницы."
+                                } else {
+                                    selector = suggestion.selector
+                                    fillValue = suggestion.value
+                                    aiSuggestionMessage = if (suggestion.operation == "done") {
+                                        "AI считает, что задача уже выполнена: ${suggestion.explanation}"
+                                    } else {
+                                        "Предложение AI: ${suggestion.operation} · ${suggestion.explanation}. Селектор заполнен, действие НЕ выполнено. Проверьте его и нажмите нужную кнопку."
+                                    }
+                                }
                             }
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
                             throw cancelled
