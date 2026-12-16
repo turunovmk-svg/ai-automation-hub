@@ -60,7 +60,10 @@ internal object HeaderSecretValidator {
         return key in setOf(
             "authorization", "proxy_authorization", "cookie", "set_cookie",
             "x_api_key", "api_key", "apikey", "access_key", "x_access_key", "x_auth_token"
-        ) || key.contains("token") || key.contains("secret") || key.contains("password")
+        ) || listOf(
+            "auth", "token", "secret", "password", "credential", "session",
+            "jwt", "signature", "api_key", "access_key", "client_key", "private_key", "bearer"
+        ).any(key::contains)
     }
 
     /** Является ли заголовок авторизационным (Authorization / Proxy-Authorization). */
