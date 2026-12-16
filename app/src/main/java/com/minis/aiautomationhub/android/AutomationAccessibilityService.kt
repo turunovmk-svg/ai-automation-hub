@@ -9,6 +9,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
+internal fun isSensitiveAccessibilityField(vararg descriptors: CharSequence?): Boolean {
+    val metadata = descriptors.filterNotNull().joinToString(" ").lowercase()
+        .replace('-', '_').replace(' ', '_')
+    return Regex(
+        """(?:^|[^a-z0-9])(?:password|passwd|passcode|pin|one[_ ]?time[_ ]?(?:password|code|pin)?|otp|verification[_ ]?code|security[_ ]?code|auth[_ ]?code|cvv|cvc|card[_ ]?(?:number|no)|credit[_ ]?card|debit[_ ]?card|bank[_ ]?account|routing[_ ]?number|private[_ ]?key|api[_ ]?key|access[_ ]?token|refresh[_ ]?token|secret|credential)(?:$|[^a-z0-9])"""
+    ).containsMatchIn(metadata)
+}
+
 data class AccessibilityActionResult(
     val success: Boolean,
     val output: String = "",
@@ -78,8 +86,11 @@ class AutomationAccessibilityService : AccessibilityService() {
                 AndroidActionOperation.CLICK_TEXT, AndroidActionOperation.CLICK_VIEW_ID ->
                     AccessibilityActionResult(clickNodeOrParent(node), safeMessage = "Android UI click failed")
                 AndroidActionOperation.SET_TEXT_BY_VIEW_ID -> {
-                    if (node.isPassword || allowPasswordField) {
-                        AccessibilityActionResult(false, safeMessage = "Password-field automation is disabled for security")
+                    if (node.isPassword || allowPasswordField || isSensitiveAccessibilityField(
+                            node.viewIdResourceName, node.hintText, node.contentDescription, node.text
+                        )
+                    ) {
+                        AccessibilityActionResult(false, safeMessage = "Sensitive-field automation is disabled for security")
                     } else if (!node.isEditable) {
                         AccessibilityActionResult(false, safeMessage = "Selected UI element is not editable")
                     } else {
@@ -93,9 +104,23 @@ class AutomationAccessibilityService : AccessibilityService() {
                     }
                 }
                 AndroidActionOperation.READ_TEXT_BY_VIEW_ID ->
-                    AccessibilityActionResult(true, node.text?.toString() ?: node.contentDescription?.toString().orEmpty())
+                    if (isSensitiveAccessibilityField(
+                            node.viewIdResourceName, node.hintText, node.contentDescription, node.text
+                        )
+                    ) {
+                        AccessibilityActionResult(false, safeMessage = "Reading sensitive Android fields is disabled for security")
+                    } else {
+                        AccessibilityActionResult(true, node.text?.toString() ?: node.contentDescription?.toString().orEmpty())
+                    }
                 AndroidActionOperation.WAIT_FOR_TEXT ->
-                    AccessibilityActionResult(true, node.text?.toString() ?: selector)
+                    if (isSensitiveAccessibilityField(
+                            node.viewIdResourceName, node.hintText, node.contentDescription, node.text
+                        )
+                    ) {
+                        AccessibilityActionResult(false, safeMessage = "Reading sensitive Android fields is disabled for security")
+                    } else {
+                        AccessibilityActionResult(true, node.text?.toString() ?: selector)
+                    }
                 AndroidActionOperation.SCROLL_FORWARD ->
                     AccessibilityActionResult(node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD), safeMessage = "Android scroll failed")
                 AndroidActionOperation.SCROLL_BACKWARD ->
