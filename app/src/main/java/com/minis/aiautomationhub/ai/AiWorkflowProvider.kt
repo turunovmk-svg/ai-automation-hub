@@ -115,6 +115,18 @@ object WorkflowValidator {
                         "AI-сценарий не может публиковать секреты в X"
                     }
                 }
+                is com.minis.aiautomationhub.script.ScriptStep.BrowserAction -> {
+                    require(step.selector.length <= 500 && step.value.length <= 4_000) {
+                        "AI-сценарий содержит слишком длинный селектор или значение браузера"
+                    }
+                    require(!step.selector.contains("{{secret:", ignoreCase = true) &&
+                        !step.value.contains("{{secret:", ignoreCase = true)) {
+                        "AI-сценарий не может передавать секреты в браузерные поля или селекторы"
+                    }
+                    if (step.operation != com.minis.aiautomationhub.script.BrowserOperation.READ_TEXT) {
+                        require(step.selector.isNotBlank()) { "AI-сценарий не может изменять страницу без CSS-селектора" }
+                    }
+                }
                 is com.minis.aiautomationhub.script.ScriptStep.AndroidAppAction -> {
                     require(step.requireConfirmation) { "AI-сценарий не может отключать подтверждение действий Android" }
                     require(!step.allowPasswordField) { "AI-сценарий не может разрешать ввод в поля пароля" }
