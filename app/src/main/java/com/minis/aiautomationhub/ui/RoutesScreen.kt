@@ -128,8 +128,26 @@ fun RoutesScreen(
     val runner = remember { com.minis.aiautomationhub.script.ScriptRunner(context) }
     val runScope = rememberCoroutineScope()
     var runningScriptId by remember { mutableStateOf<String?>(null) }
-    /** Результат последнего запуска активного сценария: отображается как live-прогресс выполнения. */
+    /** Final result of the most recent run; separate from live progress below. */
     var lastExecution by remember { mutableStateOf<ExecutionResult?>(null) }
+    var liveProgress by remember {
+        mutableStateOf<com.minis.aiautomationhub.script.ScriptExecutionProgress?>(null)
+    }
+
+    LaunchedEffect(runningScriptId) {
+        val id = runningScriptId ?: return@LaunchedEffect
+        var checks = 0
+        while (!runner.isRunning(id) && checks < 20) {
+            liveProgress = runner.progress(id)
+            delay(50)
+            checks++
+        }
+        while (runner.isRunning(id)) {
+            liveProgress = runner.progress(id)
+            delay(300)
+        }
+        liveProgress = null
+    }
 
     /** TASK B: тап по порту выбирает источник связи */
     fun selectPort(stepId: String, portId: String) {
