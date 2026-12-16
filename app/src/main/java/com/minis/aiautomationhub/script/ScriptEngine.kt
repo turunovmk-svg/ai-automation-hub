@@ -104,8 +104,8 @@ internal fun hasUniqueStepIds(steps: List<ScriptStep>): Boolean {
 
 /**
  * A checkpoint index is a top-level resume cursor. Every earlier top-level step
- * must be recorded as completed; otherwise executeSteps(startIndex) would silently
- * skip it and could lose an external side effect.
+ * must be completed, and no step (including a nested step) owned by a later
+ * top-level step may be marked complete. Otherwise resume could silently skip work.
  */
 internal fun hasConsistentTopLevelProgress(
     steps: List<ScriptStep>,
