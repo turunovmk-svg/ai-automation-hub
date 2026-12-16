@@ -232,9 +232,9 @@ class ScriptResumeRegressionTest {
             steps = listOf(
                 ScriptStep.Log("first", id = "first"),
                 ScriptStep.Condition(
-                    left = ScriptValue.Str("yes"),
-                    operator = "==",
-                    right = ScriptValue.Str("yes"),
+                    left = ScriptValue.Num(1.0),
+                    operator = ">=",
+                    right = ScriptValue.Num(1.0),
                     onTrue = listOf(ScriptStep.Notification("title", "must run", id = "future-nested")),
                     id = "future-parent"
                 )
