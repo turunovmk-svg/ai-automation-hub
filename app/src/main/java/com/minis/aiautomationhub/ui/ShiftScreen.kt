@@ -26,6 +26,7 @@ import com.minis.aiautomationhub.script.ModelGson
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStep
+import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ShiftPlan
 import com.minis.aiautomationhub.script.ShiftPlanRepository
 import com.minis.aiautomationhub.script.ShiftScheduler
@@ -74,14 +75,14 @@ fun ShiftScreen(onBack: () -> Unit) {
             Text("СДВИГ / ПЛАНИРОВАНИЕ", style = typography.monoSmall, color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(top = 12.dp))
         }
-        Text("Изменить один шаг в будущем", style = typography.headlineSmall, color = colors.onSurface,
+        Text("Изменить один шаг в будущем", style = typography.bodyLarge, color = colors.onSurface,
             modifier = Modifier.padding(top = 12.dp))
         Text("Меняется сохранённый сценарий для следующих запусков. Уже запущенный сценарий не меняется.",
             style = typography.bodySmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
 
         if (scripts.isEmpty()) {
             Text("Пока нет сохранённых сценариев. Создайте сценарий в разделе «Маршруты».",
-                style = typography.bodyMedium, color = colors.onSurface, modifier = Modifier.padding(top = 18.dp))
+                style = typography.bodyLarge, color = colors.onSurface, modifier = Modifier.padding(top = 18.dp))
         } else {
             Text("1 · СЦЕНАРИЙ", style = typography.monoSmall, color = colors.plot,
                 modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
@@ -116,6 +117,15 @@ fun ShiftScreen(onBack: () -> Unit) {
                 Text("3 · НОВАЯ КОНФИГУРАЦИЯ", style = typography.monoSmall, color = colors.plot,
                     modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
                 when (val step = selectedTarget?.step) {
+                    is ScriptStep.SetVariable -> if (step.value is ScriptValue.Str) {
+                        OutlinedTextField(value = replacementText, onValueChange = { replacementText = it },
+                            label = { Text("Текст переменной «${step.name}»") },
+                            supportingText = { Text("Подходит для шаблонов и промптов, хранящихся в строковой переменной.") },
+                            modifier = Modifier.fillMaxWidth(), minLines = 2)
+                    } else {
+                        Text("Визуальное редактирование поддерживает только строковые переменные.",
+                            style = typography.bodySmall, color = colors.warning)
+                    }
                     is ScriptStep.Log -> {
                         OutlinedTextField(value = replacementText, onValueChange = { replacementText = it },
                             label = { Text("Текст записи в журнал") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
@@ -137,7 +147,7 @@ fun ShiftScreen(onBack: () -> Unit) {
                     }
                     null -> Unit
                     else -> Text(
-                        "Для шага типа ${step.javaClass.simpleName} пока нет безопасного визуального редактора. Выбери шаг Log, Notification, OpenUrl или XPublishText. Остальные типы не изменяются через этот экран.",
+                        "Для шага типа ${step.javaClass.simpleName} пока нет безопасного визуального редактора. Поддерживаются строковая переменная, Log, Notification, OpenUrl и XPublishText.",
                         style = typography.bodySmall, color = colors.warning, modifier = Modifier.padding(vertical = 6.dp))
                 }
                 Text("4 · ДАТА И ВРЕМЯ", style = typography.monoSmall, color = colors.plot,
@@ -284,9 +294,11 @@ private fun SelectableShiftRow(title: String, detail: String, selected: Boolean,
 
 private fun supportsShiftEdit(step: ScriptStep): Boolean =
     step is ScriptStep.Log || step is ScriptStep.Notification ||
-        step is ScriptStep.OpenUrl || step is ScriptStep.XPublishText
+        step is ScriptStep.OpenUrl || step is ScriptStep.XPublishText ||
+        (step is ScriptStep.SetVariable && step.value is ScriptValue.Str)
 
 private fun editableText(step: ScriptStep): String = when (step) {
+    is ScriptStep.SetVariable -> (step.value as? ScriptValue.Str)?.value.orEmpty()
     is ScriptStep.Log -> step.message
     is ScriptStep.Notification -> "${step.title}\n${step.text}"
     is ScriptStep.OpenUrl -> step.url
@@ -296,6 +308,8 @@ private fun editableText(step: ScriptStep): String = when (step) {
 
 private fun buildReplacement(step: ScriptStep, value: String): ScriptStep? = try {
     when (step) {
+        is ScriptStep.SetVariable -> if (step.value is ScriptValue.Str && value.length <= 20_000)
+            step.copy(value = ScriptValue.Str(value)) else null
         is ScriptStep.Log -> if (value.length <= 20_000) step.copy(message = value) else null
         is ScriptStep.Notification -> {
             if (value.length > 20_000) null else {
