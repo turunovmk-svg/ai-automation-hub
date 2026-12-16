@@ -178,20 +178,23 @@ fun RoutesScreen(
         }
     }
 
-    /** Тап по узлу завершает связь из выбранного порта (если выбран) */
+    /** A wire gesture reorders executable top-level steps; it never creates decorative edges. */
     fun connectTo(stepId: String) {
         val from = pendingPort ?: return
         val current = editing ?: return
-        if (from.first == stepId) return // самосвязь запрещена
-        val existing = current.connections[from.first] ?: emptyList()
-        if (stepId in existing) {
-            validationMessage = "Связь уже существует"
+        if (from.second != "out") {
+            validationMessage = "Ветви TRUE/FALSE настраиваются внутри блока «Условие»"
             pendingPort = null
             return
         }
-        val newConnections = current.connections + (from.first to (existing + stepId))
-        persist(current.copy(connections = newConnections, version = current.version + 1))
-        validationMessage = "Связь ${from.second} → узел сохранена"
+        val reordered = reorderTopLevelStepAfter(current, from.first, stepId)
+        if (reordered == null) {
+            validationMessage = "Соединять можно только обычные шаги верхнего уровня. Ветви настройте внутри блока «Условие»."
+        } else if (reordered.steps == current.steps) {
+            validationMessage = "Эти шаги уже стоят в таком порядке"
+        } else if (persist(reordered.copy(connections = emptyMap(), version = current.version + 1))) {
+            validationMessage = "Порядок шагов изменён: выбранный блок будет выполнен сразу после источника"
+        }
         pendingPort = null
     }
 
