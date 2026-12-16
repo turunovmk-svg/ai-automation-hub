@@ -112,9 +112,20 @@ class ScriptRunner(private val context: Context) {
             // он должен остаться для следующего resume.
             val result = engine.execute(script, resumeFrom = checkpoint)
 
-            // Успешное завершение — чекпоинт больше не нужен
+            // A completed run is not safely finalized until checkpoint cleanup succeeds.
             if (result.status == ScriptStatus.COMPLETED) {
-                clearCheckpoint(script.id)
+                try {
+                    clearCheckpoint(script.id)
+                } catch (_: Exception) {
+                    return@withContext recordExecution(
+                        script,
+                        result.copy(
+                            status = ScriptStatus.FAILED,
+                            error = "CHECKPOINT_CLEANUP_FAILED",
+                            log = result.log + "Не удалось надёжно очистить контрольную точку; автоматическое восстановление остановлено"
+                        )
+                    )
+                }
             }
 
             return@withContext recordExecution(script, result)
@@ -241,7 +252,13 @@ class ScriptRunner(private val context: Context) {
         // Keep both the pending record and checkpoint if the rejection cannot be
         // durably recorded; otherwise a stale approval could survive a reported cancel.
         if (!repository.deletePendingConfirmation(pending.id)) return false
-        clearCheckpoint(script.id)
+        try {
+            clearCheckpoint(script.id)
+        } catch (_: Exception) {
+            // Restore the pending item if checkpoint invalidation did not complete.
+            repository.savePendingConfirmation(pending)
+            return false
+        }
         recordExecution(
             script,
             ExecutionResult(
