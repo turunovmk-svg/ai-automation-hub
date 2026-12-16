@@ -107,6 +107,26 @@ class ScriptEngineTest {
         // Self-healing foundation (step 2): structured diagnosis lands in the log.
         assertTrue("log must contain diagnosis line", result.log.any { it.contains("Диагностика [") })
         assertTrue("log must name EXECUTION category", result.log.any { it.contains("[EXECUTION]") })
+        assertFalse("failed step must not be marked completed", result.log.any { it.startsWith("✓ c1") })
+    }
+
+    @Test
+    fun `progress listener reports active and completed top-level steps`() = runTest {
+        val snapshots = mutableListOf<ScriptExecutionProgress>()
+        val script = ScriptDefinition(
+            id = "progress-test",
+            name = "Прогресс",
+            steps = listOf(ScriptStep.Log("готово", id = "step-1"))
+        )
+
+        val result = ScriptEngine(host, progressListener = { snapshots += it }).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertTrue("listener should identify the active step", snapshots.any { it.currentStepId == "step-1" })
+        assertTrue(
+            "listener should report the completed step",
+            snapshots.any { it.currentStepId == null && "step-1" in it.completedStepIds && it.totalSteps == 1 }
+        )
     }
 
     @Test
