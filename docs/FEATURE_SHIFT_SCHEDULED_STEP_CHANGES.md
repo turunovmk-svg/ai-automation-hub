@@ -1,7 +1,25 @@
 # Feature proposal: «Сдвиг» — scheduled changes to workflow steps
 
-Status: product specification / backlog candidate. Not implemented yet.
+Status: partially implemented on the feature branch; NOT user-ready.
 Date: 2026-12-16.
+
+## Implementation status (2026-12-16)
+
+Implemented in source:
+- Pure conflict-safe nested-step replacement with stable-ID uniqueness, same-step-type enforcement, expected-version and workflow-fingerprint checks.
+- Validated local plan persistence with explicit lifecycle states and guarded transitions.
+- WorkManager one-time scheduling, startup recovery for persisted pending plans, cancellation and rescheduling primitives.
+- Atomic saved-script update plus idempotency marker in one SharedPreferences commit.
+- Cross-instance process locking for plan state transitions and atomic due-time claiming, preventing a reschedule/worker race.
+- Unit tests for step replacement/conflict cases, plan validation, lifecycle transitions, and future-time predicate.
+
+Still missing before calling this complete:
+- User-facing Compose UI, workflow/step selection, typed configuration editor, date/time picker, before/after preview, and confirmation.
+- Audit/history UI, notifications, apply-now, safe undo, explicit time-zone/DST policy, and comprehensive crash/restart integration tests.
+- Full compile and test run on the actual branch. GitHub Actions quota is unavailable; source inspection is not a substitute for a successful build.
+- End-to-end integration verification that nested workflow graph connections and runtime execution snapshots remain valid.
+
+Do not present the feature as complete until the missing items are implemented and verified.
 Target product: AI Automation Hub Android app.
 
 ## Product intent
