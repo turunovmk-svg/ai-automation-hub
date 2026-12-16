@@ -64,3 +64,10 @@ A source review found that checkpoint validation checked script ID, step index a
 - `IntegrationsScreen.kt`: the generic `HTTP API / Webhook` capability and an empty event-trigger list were shown with green `IndexStatus.Ok` despite not proving an external endpoint was connected or any trigger was configured. They now show a warning state; event triggers become green only when at least one is configured.
 
 These changes were read back from GitHub. They have not been compiled or exercised on-device. They are isolated on this working branch; no merge, deployment, or production data changes were made.
+
+
+## Regression-fixture consistency follow-up — 2026-12-16
+
+A repository-wide source scan of all 36 Kotlin unit-test files found checkpoint constructors in `ScriptEngineTest.kt`, `ScriptResumeRegressionTest.kt`, and `ScriptConfirmationAndSecretsTest.kt`. The fixtures that intentionally test a valid resume now include a matching workflow fingerprint. Fixtures testing invalid IDs/positions retain the intended invalid condition while carrying the correct fingerprint, and malformed/incomplete checkpoint tests verify defaults without bypassing the new workflow binding.
+
+This was a source-level scan/read-back only. No JVM test task or Android build has been run, so compilation and runtime behavior remain unverified.
