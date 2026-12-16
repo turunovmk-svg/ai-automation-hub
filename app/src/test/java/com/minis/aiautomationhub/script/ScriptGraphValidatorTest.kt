@@ -217,6 +217,22 @@ class ScriptGraphValidatorTest {
     }
 
     @Test
+    fun `single backward manual connection creates cycle with sequential edges`() {
+        val script = ScriptDefinition(
+            id = "s1",
+            name = "Обратная связь",
+            steps = listOf(delay("d1"), delay("d2"), delay("d3")),
+            connections = mapOf("d3" to listOf("d1"))
+        )
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue(
+            "Ожидалась ошибка цикла из последовательных и ручных связей, получено: $errors",
+            errors.any { it.message.contains("цикл", ignoreCase = true) }
+        )
+    }
+
+    @Test
     fun `self connection produces cycle error`() {
         val script = ScriptDefinition(
             id = "s1",
