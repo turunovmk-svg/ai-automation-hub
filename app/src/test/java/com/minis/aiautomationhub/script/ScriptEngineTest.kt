@@ -592,13 +592,39 @@ class ScriptEngineTest {
         val checkpoint = ExecutionCheckpoint(
             scriptId = "s1",
             stepIndex = 2, // два шага уже выполнены
-            variables = emptyMap()
+            variables = emptyMap(),
+            workflowFingerprint = workflowFingerprint(script)
         )
         val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertFalse(result.log.contains("шаг 1"))
         assertFalse(result.log.contains("шаг 2"))
         assertTrue(result.log.contains("шаг 3"))
+    }
+
+
+    @Test
+    fun `resume rejects checkpoint when executable workflow changed`() = runTest {
+        val original = ScriptDefinition(
+            id = "fingerprint-check",
+            name = "Checkpoint test",
+            steps = listOf(ScriptStep.Log("original action", id = "step-1"))
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = original.id,
+            stepIndex = 0,
+            completedStepIds = emptySet(),
+            workflowFingerprint = workflowFingerprint(original)
+        )
+        val changed = original.copy(
+            steps = listOf(ScriptStep.Log("changed action", id = "step-1"))
+        )
+
+        val result = ScriptEngine(host).execute(changed, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertFalse(result.log.contains("changed action"))
     }
 
     @Test
