@@ -59,6 +59,25 @@ class ScriptGraphEngineConsistencyTest {
         assertEquals(listOf("FALSE-BRANCH"), host.notifications)
     }
 
+
+    @Test
+    fun `condition branch exits reconnect to next top-level step`() {
+        val condition = ScriptStep.Condition(
+            left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+            onTrue = listOf(ScriptStep.Log("inside true", id = "true-child")),
+            onFalse = emptyList(),
+            id = "condition"
+        )
+        val script = ScriptDefinition(
+            "s", "Продолжение после условия",
+            steps = listOf(condition, ScriptStep.Log("after", id = "after"))
+        )
+
+        val graph = ScriptGraphBuilder.build(script)
+        assertTrue(graph.edges.any { it.fromStepId == "true-child" && it.toStepId == "after" })
+        assertTrue(graph.edges.any { it.fromStepId == "condition" && it.fromPortId == "false" && it.toStepId == "after" })
+    }
+
     @Test
     fun `sequential steps chain matches validator graph`() {
         val script = ScriptDefinition(
