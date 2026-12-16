@@ -184,12 +184,12 @@ class ScriptEngine(
                 resumeFrom.scriptId != script.id ||
                 resumeFrom.workflowFingerprint != workflowFingerprint(script) ||
                 !resumeFrom.resumeSafe ||
-                !hasUniqueStepIds(script.steps) ||
-                !hasConsistentTopLevelProgress(script.steps, resumeFrom.stepIndex, resumeFrom.completedStepIds) ||
                 resumeFrom.stepIndex !in script.steps.indices ||
                 resumeFrom.variables == null ||
                 resumeFrom.completedStepIds == null ||
                 resumeFrom.secretDerivedVariables == null ||
+                !hasUniqueStepIds(script.steps) ||
+                !hasConsistentTopLevelProgress(script.steps, resumeFrom.stepIndex, resumeFrom.completedStepIds) ||
                 resumeFrom.variables.keys.any { it.isBlank() } ||
                 !resumeFrom.variables.keys.containsAll(resumeFrom.secretDerivedVariables) ||
                 !collectKnownStepIds(script.steps).containsAll(resumeFrom.completedStepIds)
