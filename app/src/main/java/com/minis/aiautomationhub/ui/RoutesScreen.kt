@@ -659,13 +659,19 @@ fun RoutesScreen(
                 // Показываем результат последнего завершённого запуска; живой прогресс во время выполнения пока не реализован.
                 lastExecution?.let { result ->
                     val topLevelStepIds = editing?.steps?.map { it.id }.orEmpty()
-                    val completedStepIds = result.log
-                        .filter { it.startsWith("▶ ") }
-                        .map { it.substringAfter("▶ ").substringBefore(" ") }
-                        .filter { it in topLevelStepIds }
-                        .distinct()
+                    val completedStepIds = topLevelStepIds.filter { stepId ->
+                        result.log.any { it.startsWith("✓ ${stepId.take(8)}") }
+                    }
                     val totalSteps = topLevelStepIds.size
                     val progress = if (totalSteps > 0) completedStepIds.size.toFloat() / totalSteps else 0f
+                    val statusLabel = when (result.status) {
+                        ScriptStatus.COMPLETED -> "ЗАВЕРШЁН"
+                        ScriptStatus.FAILED -> "ОШИБКА"
+                        ScriptStatus.CANCELLED -> "ОТМЕНЁН"
+                        ScriptStatus.WAITING_CONFIRMATION -> "ЖДЁТ ПОДТВЕРЖДЕНИЯ"
+                        ScriptStatus.RUNNING -> "ВЫПОЛНЯЕТСЯ"
+                        ScriptStatus.QUEUED -> "В ОЧЕРЕДИ"
+                    }
                     val statusColor = when (result.status) {
                         ScriptStatus.COMPLETED -> colors.plot
                         ScriptStatus.FAILED -> colors.error
@@ -691,7 +697,7 @@ fun RoutesScreen(
                                 color = colors.onSurfaceVariant
                             )
                             Text(
-                                text = result.status.name,
+                                text = statusLabel,
                                 style = typography.monoSmall,
                                 color = statusColor,
                                 fontWeight = FontWeight.W600
