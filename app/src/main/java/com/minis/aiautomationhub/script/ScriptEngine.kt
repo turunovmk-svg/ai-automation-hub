@@ -229,6 +229,8 @@ class ScriptEngine(
     /** Nested loop bodies have no durable iteration cursor; their checkpoints must fail closed. */
     private var nonResumableNestedDepth = 0
     private var executionStartNotified = false
+    /** Durable fail-closed marker around every step that may have side effects. */
+    private var checkpointStepInFlight = false
     /** Переменные, значение которых получено из секрета — маскируются в логах/выводе. */
     private val secretDerivedVars = mutableSetOf<String>()
 
@@ -280,6 +282,7 @@ class ScriptEngine(
         variables.clear()
         nonResumableNestedDepth = 0
         executionStartNotified = false
+        checkpointStepInFlight = false
         secretDerivedVars.clear()
         logLines.clear()
         toolResults.clear()
@@ -411,7 +414,7 @@ class ScriptEngine(
         checkpointListener?.invoke(currentTopIndex, vars, completed)
         checkpointStateListener?.invoke(
             currentTopIndex, vars, completed, secretDerivedVars.toSet(),
-            resumeSafe = nonResumableNestedDepth == 0
+            resumeSafe = nonResumableNestedDepth == 0 && !checkpointStepInFlight
         )
     }
 
@@ -455,6 +458,12 @@ class ScriptEngine(
                 executionStartNotified = true
                 executionStartListener?.invoke()
             }
+            // Persist an unsafe in-flight marker BEFORE entering a step. If the process
+            // dies after an external side effect but before the completion checkpoint,
+            // resume must refuse to replay this step. If this write fails, execution
+            // stops before the step is entered.
+            checkpointStepInFlight = true
+            notifyCheckpoint()
             executeStep(step)
             // Emit completion only after the step returns successfully; UI must not
             // count a merely-started or failed step as completed.
@@ -466,6 +475,7 @@ class ScriptEngine(
                 if (trackCompletion) {
                     completedStepIds.add(step.id)
                 }
+                checkpointStepInFlight = false
                 notifyCheckpoint()
                 if (isCancelled()) {
                     throw kotlinx.coroutines.CancellationException("Выполнение отменено")
