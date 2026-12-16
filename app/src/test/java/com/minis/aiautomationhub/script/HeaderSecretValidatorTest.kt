@@ -26,6 +26,9 @@ class HeaderSecretValidatorTest {
             mapOf("Proxy_Authorization" to "Bearer {{secret:PROXY_KEY}} suffix"),
             mapOf("X-Api-Key" to "prefix {{secret:API_KEY}}"),
             mapOf("X_Api_Key" to "literal-api-key"),
+            mapOf("X-Authorization" to "Bearer literal-token"),
+            mapOf("X-Client-Key" to "client-secret"),
+            mapOf("X-Signature" to "literal-signature"),
             mapOf("X-Auth-Token" to "{{tokenVariable}} suffix")
         ).forEach { headers ->
             assertTrue("Should reject $headers", HeaderSecretValidator.hasUnsafeSensitiveHeaders(headers))
