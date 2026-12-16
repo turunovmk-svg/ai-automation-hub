@@ -643,7 +643,14 @@ fun RoutesScreen(
                                 try {
                                     val result = runner.run(script)
                                     lastExecution = result
-                                    validationMessage = "Выполнение завершено: " + result.status.name
+                                    validationMessage = "Выполнение завершено: " + when (result.status) {
+                                        ScriptStatus.COMPLETED -> "успешно"
+                                        ScriptStatus.FAILED -> "ошибка"
+                                        ScriptStatus.CANCELLED -> "отменено"
+                                        ScriptStatus.WAITING_CONFIRMATION -> "ожидает подтверждения"
+                                        ScriptStatus.RUNNING -> "выполняется"
+                                        ScriptStatus.QUEUED -> "в очереди"
+                                    }
                                 } catch (_: kotlinx.coroutines.CancellationException) {
                                     validationMessage = "Выполнение отменено"
                                 } catch (_: Exception) {
