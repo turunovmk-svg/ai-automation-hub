@@ -678,8 +678,9 @@ fun RoutesScreen(
 
                 if (isThisRunning) {
                     val progressSnapshot = liveProgress
-                    val progressFraction = if ((progressSnapshot?.totalSteps ?: 0) > 0) {
-                        progressSnapshot!!.completedStepIds.size.toFloat() / progressSnapshot.totalSteps
+                    val progressTotal = progressSnapshot?.totalSteps ?: 0
+                    val progressFraction = if (progressSnapshot != null && progressTotal > 0) {
+                        progressSnapshot.completedStepIds.size.toFloat() / progressTotal
                     } else 0f
                     val currentStepLabel = when (progressSnapshot?.currentStepType) {
                         "SetVariable" -> "установка переменной"
@@ -697,7 +698,7 @@ fun RoutesScreen(
                         "BrowserAction" -> "действие в браузере"
                         "HttpRequest" -> "HTTP-запрос"
                         null -> "подготовка следующего шага"
-                        else -> progressSnapshot.currentStepType
+                        else -> progressSnapshot?.currentStepType ?: "подготовка следующего шага"
                     }
                     Column(
                         modifier = Modifier
