@@ -27,6 +27,8 @@ Saving execution history and pending confirmations treats storage exceptions the
 
 
 Execution-history reads skip malformed or wrongly typed individual records and return an empty list if the backing storage itself cannot be enumerated. Clearing history returns `false` on storage exceptions. Retention calculations likewise ignore invalid records so one corrupt item does not prevent new valid history from being saved; invalid entries are not automatically deleted by this recovery path.
+
+Pending-confirmation storage reads, consume/removal operations and listing now fail closed on storage exceptions: a failed consume returns no claim, so the approval path must not execute the protected action. Malformed individual pending records are skipped without crashing the list screen. The in-process repository monitor does not provide a cross-process transaction guarantee.
 ## Deliberate limitation
 
 Iteration-aware resume is not implemented. The safe behavior is to reject a checkpoint written while executing a repeated body. A future implementation must persist and validate the loop/foreach step ID, iteration cursor, collection identity/snapshot, variables, completed nested step IDs, and workflow fingerprint before allowing resume.
