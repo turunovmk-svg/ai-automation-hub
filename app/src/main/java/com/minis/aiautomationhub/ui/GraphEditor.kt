@@ -131,10 +131,11 @@ fun GraphEditor(
                     // Convert dp coordinates to canvas pixels and use the same pan
                     // transform as the node modifiers, so wires stay attached.
                     val nodeWidthDp = (200f * scale).coerceIn(120f, 320f)
-                    val startX = (fromPos.x + pan.x / scale + nodeWidthDp) * density
-                    val startY = (fromPos.y + pan.y / scale + 40f) * density
-                    val endX = (toPos.x + pan.x / scale) * density
-                    val endY = (toPos.y + pan.y / scale + 40f) * density
+                    // Node positions are stored in dp; pan is in pixels and zoom scales positions.
+                    val startX = fromPos.x * scale * density + pan.x + nodeWidthDp * density
+                    val startY = fromPos.y * scale * density + pan.y + 40f * density
+                    val endX = toPos.x * scale * density + pan.x
+                    val endY = toPos.y * scale * density + pan.y + 40f * density
                     val color = when (edge.fromPortId) {
                         "true" -> Color(0xFF34D399)
                         "false" -> Color(0xFFFF6A55)
@@ -208,8 +209,8 @@ private fun GraphNodeView(
     Box(
         modifier = Modifier
             .padding(
-                start = (pos.x + pan.x / scale).dp.coerceAtLeast(4.dp),
-                top = (pos.y + pan.y / scale).dp.coerceAtLeast(4.dp)
+                start = (pos.x * scale + pan.x / density).dp.coerceAtLeast(4.dp),
+                top = (pos.y * scale + pan.y / density).dp.coerceAtLeast(4.dp)
             )
             .width(nodeWidth.dp)
             .height(80.dp)
