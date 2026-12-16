@@ -261,6 +261,14 @@ fun BrowserScreen() {
         }
         val urlBefore = browser.url.orEmpty()
         val generationBefore = pageGeneration
+        if (request.confirmationAlreadyGranted && (
+                request.confirmedOrigin.isNullOrBlank() ||
+                !request.confirmedOrigin.equals(secureOrigin(urlBefore), ignoreCase = true) ||
+                request.confirmedUrl != urlBefore ||
+                request.confirmedPageGeneration != generationBefore
+            )) {
+            return BrowserActionResult(false, "Страница изменилась после подтверждения. Действие отменено.")
+        }
         val result = executeBrowserRequest(browser, request)
         if (!result.success || request.operation !in setOf(BrowserOperation.CLICK, BrowserOperation.SUBMIT)) {
             return result
@@ -776,7 +784,9 @@ fun BrowserScreen() {
                                                 selector = suggestion.selector,
                                                 value = suggestion.value,
                                                 confirmationAlreadyGranted = true,
-                                                confirmedOrigin = origin
+                                                confirmedOrigin = origin,
+                                                confirmedUrl = pageUrlAtConfirmation,
+                                                confirmedPageGeneration = pageGenerationAtConfirmation
                                             )
                                         )
                                     } else {
