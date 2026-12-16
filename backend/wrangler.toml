@@ -1,14 +1,23 @@
-# Compatibility entry point for running Wrangler from /backend.
-# The canonical deployment config is /backend/worker/wrangler.toml.
+# WARNING: this config targets the legacy backend/src implementation, not the currently deployed queue-consumer bundle.
+# Do not deploy this Worker to production until backend/src is reconciled with the deployed source.
 name = "ai-automation-hub-backend"
-main = "worker/src/index.ts"
-compatibility_date = "2026-12-01"
+main = "src/index.ts"
+compatibility_date = "2026-11-21"
+
+[vars]
+ENVIRONMENT = "production"
+LOG_LEVEL = "info"
+
+[[workflows]]
+binding = "TEST_WORKFLOW"
+name = "test-workflow"
+class_name = "TestWorkflow"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "ai-automation-hub-db"
 database_id = "b48a0a36-9a8e-4b91-bba3-d2c09f706a21"
-migrations_dir = "worker/migrations"
+migrations_dir = "migrations"
 
 [observability]
 enabled = true
