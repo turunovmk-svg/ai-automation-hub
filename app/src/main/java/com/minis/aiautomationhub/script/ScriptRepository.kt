@@ -42,7 +42,9 @@ class ScriptRepository private constructor(context: Context) {
         return prefs.all.keys
             .mapNotNull { key ->
                 if (key.startsWith("script_")) {
+                    val keyId = key.removePrefix("script_")
                     prefs.getString(key, null)?.let { json -> parseScriptSafe(json) }
+                        ?.takeIf { it.id == keyId && isValidStorageId(it.id) }
                 } else null
             }
             .sortedBy { it.name }
@@ -174,7 +176,10 @@ class ScriptRepository private constructor(context: Context) {
             prefs.getString(key, null)?.let { raw ->
                 try {
                     @Suppress("UNCHECKED_CAST")
-                    gson.fromJson(raw, Map::class.java) as? Map<String, Any>
+                    val item = gson.fromJson(raw, Map::class.java) as? Map<String, Any>
+                        ?: return@mapNotNull null
+                    val id = item["id"] as? String ?: return@mapNotNull null
+                    if (id == key.removePrefix("deleted_script_") && isValidStorageId(id)) item else null
                 } catch (_: Exception) { null }
             }
         }
@@ -197,6 +202,7 @@ class ScriptRepository private constructor(context: Context) {
                     prefs.getString(key, null)?.let { json ->
                         try {
                             gson.fromJson(json, ExecutionRecord::class.java)
+                                ?.takeIf { it.id == key.removePrefix("exec_") && isValidStorageId(it.id) && isValidStorageId(it.scriptId) }
                         } catch (e: Exception) {
                             null
                         }
@@ -281,6 +287,7 @@ class ScriptRepository private constructor(context: Context) {
                     prefs.getString(key, null)?.let { json ->
                         try {
                             gson.fromJson(json, EventTrigger::class.java)
+                                ?.takeIf { it.id == key.removePrefix("trigger_") && isValidStorageId(it.id) && isValidStorageId(it.scriptId) }
                         } catch (e: Exception) {
                             null
                         }
@@ -309,6 +316,7 @@ class ScriptRepository private constructor(context: Context) {
                     prefs.getString(key, null)?.let { json ->
                         try {
                             gson.fromJson(json, PendingConfirmation::class.java)
+                                ?.takeIf { it.id == key.removePrefix("pending_") && isValidStorageId(it.id) && isValidStorageId(it.scriptId) }
                         } catch (e: Exception) {
                             null
                         }
