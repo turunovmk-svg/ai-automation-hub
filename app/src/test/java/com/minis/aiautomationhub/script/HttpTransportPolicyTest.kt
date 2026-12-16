@@ -48,6 +48,12 @@ class HttpTransportPolicyTest {
             "http://example.com/api/session/session-id", null, emptyMap(), emptyMap(), false
         ))
         assertTrue(requiresHttpsForSensitiveHttpRequest(
+            "http://example.com/api/accessToken/literal-value", null, emptyMap(), emptyMap(), false
+        ))
+        assertTrue(requiresHttpsForSensitiveHttpRequest(
+            "http://example.com/api/clientSecret/literal-value", null, emptyMap(), emptyMap(), false
+        ))
+        assertTrue(requiresHttpsForSensitiveHttpRequest(
             "http://example.com/api/signature/abc123", null, emptyMap(), emptyMap(), false
         ))
         assertTrue(requiresHttpsForSensitiveHttpRequest(
