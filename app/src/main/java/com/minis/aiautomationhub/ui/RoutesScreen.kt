@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.minis.aiautomationhub.script.GraphModel
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
@@ -160,9 +164,21 @@ fun RoutesScreen(
             initialScript?.id?.let(repository::getScriptById) ?: initialScript ?: scripts.firstOrNull()
         )
     }
-    val experienceMode = remember {
+    val settingsPrefs = remember {
         context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
-            .getString("experience_mode", "simple") ?: "simple"
+    }
+    var experienceMode by remember {
+        mutableStateOf(settingsPrefs.getString("experience_mode", "simple") ?: "simple")
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, settingsPrefs) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                experienceMode = settingsPrefs.getString("experience_mode", "simple") ?: "simple"
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var mode by remember(experienceMode) {
         mutableStateOf(if (experienceMode == "professional") EditorMode.Graph else EditorMode.List)
