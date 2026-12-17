@@ -103,6 +103,8 @@ fun ScenarioDetailScreen(
                                     val result = onRunNow(script)
                                     refreshVersion++
                                     runMessage = "РЕЗУЛЬТАТ ЗАПУСКА: ${result.status}"
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
                                 } catch (_: Exception) {
                                     runMessage = "Запуск не завершён штатно. Проверьте журнал выполнения."
                                 } finally {
