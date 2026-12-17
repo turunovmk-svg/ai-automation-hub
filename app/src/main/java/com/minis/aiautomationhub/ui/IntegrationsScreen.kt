@@ -708,14 +708,23 @@ fun IntegrationsScreen(
                     onClick = {
                         checkingX = true
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                if (AppSecrets.has("X_REFRESH_TOKEN")) XOAuthManager.refreshIfNeeded(context)
-                                checker.checkX()
+                            try {
+                                val result = withContext(Dispatchers.IO) {
+                                    if (AppSecrets.has("X_REFRESH_TOKEN")) XOAuthManager.refreshIfNeeded(context)
+                                    checker.checkX()
+                                }
+                                xState = result.state
+                                xDetail = result.detail
+                                integrationMessage = "X: ${result.detail}"
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                xState = IntegrationChecker.State.FAILED
+                                xDetail = "Проверка не выполнена; проверьте сеть и OAuth-настройки"
+                                integrationMessage = "X: проверка не выполнена; проверьте сеть и OAuth-настройки"
+                            } finally {
+                                checkingX = false
                             }
-                            xState = result.state
-                            xDetail = result.detail
-                            checkingX = false
-                            integrationMessage = "X: ${result.detail}"
                         }
                     },
                     enabled = !checkingX,
@@ -726,14 +735,23 @@ fun IntegrationsScreen(
                     onClick = {
                         checkingTikTok = true
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                if (AppSecrets.has("TIKTOK_REFRESH_TOKEN")) TikTokOAuthManager.refreshIfNeeded(context)
-                                checker.checkTikTok()
+                            try {
+                                val result = withContext(Dispatchers.IO) {
+                                    if (AppSecrets.has("TIKTOK_REFRESH_TOKEN")) TikTokOAuthManager.refreshIfNeeded(context)
+                                    checker.checkTikTok()
+                                }
+                                tikTokState = result.state
+                                tikTokDetail = result.detail
+                                integrationMessage = "TikTok: ${result.detail}"
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                tikTokState = IntegrationChecker.State.FAILED
+                                tikTokDetail = "Проверка не выполнена; проверьте сеть и OAuth-настройки"
+                                integrationMessage = "TikTok: проверка не выполнена; проверьте сеть и OAuth-настройки"
+                            } finally {
+                                checkingTikTok = false
                             }
-                            tikTokState = result.state
-                            tikTokDetail = result.detail
-                            checkingTikTok = false
-                            integrationMessage = "TikTok: ${result.detail}"
                         }
                     },
                     enabled = !checkingTikTok,
