@@ -448,20 +448,6 @@ fun RoutesScreen(
                     }
                 }
 
-                if (experienceMode == "professional") {
-                // Добавление шагов
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    AddStepButton("ЗАДЕРЖКА") { addStepOfType("delay") }
-                    AddStepButton("УВЕД") { addStepOfType("notification") }
-                    AddStepButton("HTTP") { addStepOfType("http") }
-                    AddStepButton("БРАУЗЕР") { addStepOfType("browser") }
-                    AddStepButton("УСЛОВИЕ") { addStepOfType("condition") }
-                }
                 if (experienceMode == "simple") {
                     Button(
                         onClick = { addStepOfType("xPublish") },
@@ -483,8 +469,20 @@ fun RoutesScreen(
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 6.dp)
                     )
-                }
-                if (experienceMode == "professional") {
+                } else {
+                    // Добавление шагов в профессиональном режиме.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        AddStepButton("ЗАДЕРЖКА") { addStepOfType("delay") }
+                        AddStepButton("УВЕД") { addStepOfType("notification") }
+                        AddStepButton("HTTP") { addStepOfType("http") }
+                        AddStepButton("БРАУЗЕР") { addStepOfType("browser") }
+                        AddStepButton("УСЛОВИЕ") { addStepOfType("condition") }
+                    }
                     Button(
                         onClick = { showMoreStepTypes = true },
                         modifier = Modifier.fillMaxWidth().height(HubComponent.ghostButtonHeight),
