@@ -2,6 +2,8 @@ package com.minis.aiautomationhub.script
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.yield
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
@@ -294,6 +296,10 @@ class ScriptEngine(
                 toolResults = toolResults.toList()
             )
         } catch (e: CancellationException) {
+            // Preserve structured concurrency: cancellation of the caller/WorkManager
+            // must propagate to the parent job. Only the engine's explicit cancel flag
+            // is converted to a normal CANCELLED result while this coroutine is active.
+            if (!currentCoroutineContext().isActive) throw e
             ExecutionResult(
                 status = ScriptStatus.CANCELLED,
                 log = logLines.toList(),
