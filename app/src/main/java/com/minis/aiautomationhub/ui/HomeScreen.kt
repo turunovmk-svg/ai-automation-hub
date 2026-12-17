@@ -62,9 +62,11 @@ fun HomeScreen(
     val colors = hubColors()
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
-    val experienceMode = remember {
+    val settingsPrefs = remember(context) {
         context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
-            .getString("experience_mode", "simple") ?: "simple"
+    }
+    var experienceMode by remember {
+        mutableStateOf(settingsPrefs.getString("experience_mode", "simple") ?: "simple")
     }
 
     var scripts by remember { mutableStateOf(repository.getScripts()) }
@@ -74,6 +76,7 @@ fun HomeScreen(
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 scripts = repository.getScripts()
+                experienceMode = settingsPrefs.getString("experience_mode", "simple") ?: "simple"
                 executionsVersion++
             }
         }
