@@ -301,10 +301,13 @@ fun RoutesScreen(
             "openUrl" -> ScriptStep.OpenUrl("https://example.com")
             else -> return
         }
-        persist(current.copy(steps = current.steps + newStep, version = current.version + 1))
-        // Open the actual property editor immediately; otherwise new blocks keep
-        // placeholder values (for example https://example.com or a fixed delay).
-        stepToEdit = newStep
+        if (persist(current.copy(steps = current.steps + newStep, version = current.version + 1))) {
+            // Open the property editor only after the new step is durably saved.
+            // Otherwise a failed write leaves an editor for a step that does not exist.
+            stepToEdit = newStep
+            selectedStepId = newStep.id
+            validationMessage = null
+        }
     }
 
     fun deleteStep(stepId: String) {
