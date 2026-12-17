@@ -2,6 +2,7 @@ package com.minis.aiautomationhub.script
 
 import android.content.Context
 import com.minis.aiautomationhub.backend.SecurePreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -138,7 +139,32 @@ class ScriptRunner(private val context: Context) {
             }
             // Чекпоинт НЕ удаляем заранее: если возобновлённый запуск упадёт,
             // он должен остаться для следующего resume.
-            var result = engine.execute(script, resumeFrom = checkpoint)
+            var result = try {
+                engine.execute(script, resumeFrom = checkpoint)
+            } catch (cancelled: CancellationException) {
+                // Cancellation may interrupt a side-effecting step before its checkpoint
+                // is committed. The previous checkpoint could replay that step, so fail
+                // closed by removing it before recording cancellation.
+                val checkpointRemoved = clearCheckpoint(script.id)
+                val cancellationResult = if (checkpointRemoved) {
+                    ExecutionResult(
+                        status = ScriptStatus.CANCELLED,
+                        log = listOf("Выполнение отменено. Контрольная точка удалена, так как результат текущего действия мог быть неизвестен; безопасное продолжение недоступно."),
+                        durationMs = 0,
+                        error = "EXECUTION_CANCELLED"
+                    )
+                } else {
+                    ExecutionResult(
+                        status = ScriptStatus.FAILED,
+                        log = listOf("Выполнение отменено, но контрольную точку не удалось удалить. Не возобновляйте сценарий автоматически: внешнее действие могло уже выполниться."),
+                        durationMs = 0,
+                        error = "CANCELLED_CHECKPOINT_CLEANUP_FAILED"
+                    )
+                }
+                // Do not let a history-storage exception mask the original cancellation.
+                runCatching { recordExecution(script, cancellationResult) }
+                throw cancelled
+            }
 
             // A stale checkpoint can replay external side effects after a completed run.
             // If its durable removal fails, report the cleanup failure explicitly.
