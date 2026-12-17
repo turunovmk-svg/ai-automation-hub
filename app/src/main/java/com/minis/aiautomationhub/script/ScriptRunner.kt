@@ -166,6 +166,23 @@ class ScriptRunner(private val context: Context) {
                 throw cancelled
             }
 
+            // Cancellation may leave the current step's remote outcome unknown even
+            // when the caller used ScriptRunner.cancel() instead of cancelling its Job.
+            // Never leave an older checkpoint that could replay that step on resume.
+            if (result.status == ScriptStatus.CANCELLED) {
+                if (!clearCheckpoint(script.id)) {
+                    result = result.copy(
+                        status = ScriptStatus.FAILED,
+                        error = "CANCELLED_CHECKPOINT_CLEANUP_FAILED",
+                        log = result.log + "Выполнение отменено, но контрольную точку не удалось удалить. Не возобновляйте сценарий автоматически: внешнее действие могло уже выполниться."
+                    )
+                } else {
+                    result = result.copy(
+                        log = result.log + "Контрольная точка удалена после отмены: безопасное продолжение не гарантировано, поскольку результат текущего действия мог быть неизвестен."
+                    )
+                }
+            }
+
             // A stale checkpoint can replay external side effects after a completed run.
             // If its durable removal fails, report the cleanup failure explicitly.
             if (result.status == ScriptStatus.COMPLETED && !clearCheckpoint(script.id)) {
