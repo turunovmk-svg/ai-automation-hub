@@ -393,7 +393,15 @@ class ScriptRunner(private val context: Context) {
     }
 
     private fun loadCheckpoint(script: ScriptDefinition): ExecutionCheckpoint? {
-        val json = prefs.getString("cp_${script.id}", null) ?: return null
+        // Old or partially migrated preferences may contain a value of the wrong type.
+        // A malformed checkpoint is unavailable, never a reason to crash the runner.
+        val json = try {
+            prefs.getString("cp_${script.id}", null)
+        } catch (_: ClassCastException) {
+            null
+        } catch (_: Exception) {
+            null
+        } ?: return null
         return try {
             val checkpoint = gson.fromJson(json, ExecutionCheckpoint::class.java) ?: return null
             // A parseable checkpoint is not necessarily a valid checkpoint. Bind it to
@@ -445,7 +453,16 @@ class ScriptRunner(private val context: Context) {
         return prefs.removeSync("cp_$scriptId")
     }
 
-    fun hasCheckpoint(scriptId: String): Boolean = prefs.getString("cp_$scriptId", null) != null
+    fun hasCheckpoint(scriptId: String): Boolean {
+        if (scriptId.isBlank()) return false
+        return try {
+            prefs.getString("cp_$scriptId", null) != null
+        } catch (_: ClassCastException) {
+            false
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     private fun formatTimestamp(epochMs: Long): String {
         val format = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
