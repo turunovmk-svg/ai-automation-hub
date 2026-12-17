@@ -9,6 +9,24 @@ import org.junit.Test
 
 class NestedStepUpdateTest {
     @Test
+    fun `removes nested step without dropping siblings and returns descendant ids`() {
+        val target = ScriptStep.Log("remove", id = "target")
+        val sibling = ScriptStep.Log("keep", id = "sibling")
+        val nested = ScriptStep.Loop(2, listOf(target, sibling), id = "loop")
+        val condition = ScriptStep.Condition(
+            left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+            onTrue = listOf(nested), onFalse = listOf(ScriptStep.Log("other", id = "false")),
+            id = "condition"
+        )
+
+        val removed = removeStepRecursively(listOf(condition), "target").single() as ScriptStep.Condition
+        val loop = removed.onTrue.single() as ScriptStep.Loop
+        assertEquals(listOf("sibling"), loop.body.map { it.id })
+        assertEquals(listOf("false"), removed.onFalse.map { it.id })
+        assertEquals(setOf("loop", "target", "sibling"), collectStepIdsRecursively(nested))
+    }
+
+    @Test
     fun `script version advancement avoids integer overflow`() {
         assertEquals(6, nextScriptVersion(5, 5))
         assertEquals(9, nextScriptVersion(5, 9))
