@@ -19,12 +19,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.script.ScriptDefinition
@@ -48,6 +52,14 @@ fun ConfirmationsScreen(
     val repository = ScriptRepository.getInstance(context)
 
     var refreshKey by remember { mutableStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, repository) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshKey++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val pending = remember(refreshKey) { repository.listPendingConfirmations() }
     val scripts = remember(refreshKey) {
         repository.getScripts().associateBy { it.id }
@@ -79,10 +91,18 @@ fun ConfirmationsScreen(
                         .padding(start = HubSpacing.screenPadding, top = 16.dp, end = HubSpacing.screenPadding)
                 ) {
                     Text(
-                        text = script?.name ?: item.scriptId,
+                        text = script?.name ?: "Сценарий удалён: " + item.scriptId,
                         style = typography.bodyLarge,
-                        color = colors.onSurface
+                        color = if (script == null) colors.error else colors.onSurface
                     )
+                    if (script == null) {
+                        Text(
+                            text = "Подтверждение больше нельзя выполнить. Удалите устаревшую запись.",
+                            style = typography.monoSmall,
+                            color = colors.error,
+                            modifier = Modifier.padding(vertical = 6.dp)
+                        )
+                    }
                     Text(
                         text = item.prompt,
                         style = typography.monoMedium,
@@ -99,30 +119,44 @@ fun ConfirmationsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Button(
-                            onClick = {
-                                script?.let(onApprove)
-                                refreshKey++
-                            },
-                            modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.plot,
-                                contentColor = colors.plotInverse
-                            ),
-                            shape = HubShape.none
-                        ) {
-                            Text("ПОДТВЕРДИТЬ", style = typography.monoMedium, color = colors.plotInverse)
-                        }
-                        Button(
-                            onClick = {
-                                script?.let(onReject)
-                                refreshKey++
-                            },
-                            modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                            shape = HubShape.none
-                        ) {
-                            Text("ОТКЛОНИТЬ", style = typography.monoMedium, color = colors.error)
+                        if (script != null) {
+                            Button(
+                                onClick = {
+                                    onApprove(script)
+                                    refreshKey++
+                                },
+                                modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.plot,
+                                    contentColor = colors.plotInverse
+                                ),
+                                shape = HubShape.none
+                            ) {
+                                Text("ПОДТВЕРДИТЬ", style = typography.monoMedium, color = colors.plotInverse)
+                            }
+                            Button(
+                                onClick = {
+                                    onReject(script)
+                                    refreshKey++
+                                },
+                                modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                                shape = HubShape.none
+                            ) {
+                                Text("ОТКЛОНИТЬ", style = typography.monoMedium, color = colors.error)
+                            }
+                        } else {
+                            Button(
+                                onClick = {
+                                    repository.deletePendingConfirmation(item.id)
+                                    refreshKey++
+                                },
+                                modifier = Modifier.fillMaxWidth().height(HubComponent.ghostButtonHeight),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                                shape = HubShape.none
+                            ) {
+                                Text("УДАЛИТЬ УСТАРЕВШУЮ ЗАПИСЬ", style = typography.monoMedium, color = colors.error)
+                            }
                         }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
