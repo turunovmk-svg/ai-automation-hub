@@ -102,8 +102,6 @@ class ScheduleManager(private val context: Context) {
             return
         }
         val networkRequired = requiresNetwork || script?.let { stepsRequireNetwork(it.steps) } == true
-        // PC-04: пользователь видит состояние ДО фактического запуска воркера
-        setStatus(scriptId, if (networkRequired) ScheduleStatus.PENDING_NETWORK else ScheduleStatus.SCHEDULED)
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(if (networkRequired) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED)
             .build()
@@ -123,12 +121,15 @@ class ScheduleManager(private val context: Context) {
             ExistingPeriodicWorkPolicy.UPDATE,
             request
         )
+        // Publish the new status only after WorkManager accepted the enqueue request.
+        // If enqueue throws, the previous status remains truthful and the UI can roll back.
+        setStatus(scriptId, if (networkRequired) ScheduleStatus.PENDING_NETWORK else ScheduleStatus.SCHEDULED)
     }
 
     /** Отменить периодическую задачу сценария. */
     fun cancelPeriodic(scriptId: String) {
-        setStatus(scriptId, ScheduleStatus.NOT_SCHEDULED)
         workManager.cancelUniqueWork(periodicWorkName(scriptId))
+        setStatus(scriptId, ScheduleStatus.NOT_SCHEDULED)
     }
 
     /** Разовый фоновый запуск сценария. */
