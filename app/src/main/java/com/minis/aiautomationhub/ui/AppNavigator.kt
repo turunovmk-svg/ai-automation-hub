@@ -423,7 +423,7 @@ private fun ScreenContent(
                     onScriptClick = { script ->
                         onEditingScriptChange(script)
                         onScenarioIdChange(script.id)
-                        onRouteChange(HubScreenRoute.History)
+                        onRouteChange(HubScreenRoute.Scenarios)
                     },
                     onTemplateClick = { onRouteChange(HubScreenRoute.Templates) },
                     onHistoryClick = { onRouteChange(HubScreenRoute.History) },
