@@ -85,6 +85,20 @@ data class ScriptDefinition(
                 // ScriptRunner can dereference a missing step.
                 if (steps.any { it == null }) return null
                 val connections = parsed.connections ?: emptyMap()
+                val layout = parsed.layout
+                // Gson can bypass Kotlin non-null declarations. Reject corrupt graph metadata
+                // before Compose receives NaN/Infinity coordinates or malformed connection lists.
+                if (layout?.any { (nodeId, position) ->
+                        nodeId.isBlank() || position == null ||
+                            !position.x.isFinite() || !position.y.isFinite() ||
+                            !position.width.isFinite() || !position.height.isFinite() ||
+                            position.width <= 0f || position.height <= 0f
+                    } == true
+                ) return null
+                if (connections.any { (source, targets) ->
+                        source.isBlank() || targets == null || targets.any { it.isNullOrBlank() }
+                    }
+                ) return null
                 val version = if (parsed.version <= 0) 1 else parsed.version
                 val status = parsed.status ?: ScriptStatus.QUEUED
                 if (parsed.id.isNullOrBlank() || parsed.name.isNullOrBlank()) return null
