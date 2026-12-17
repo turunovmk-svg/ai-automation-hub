@@ -54,6 +54,7 @@ fun TemplatesScreen(
     val repository = ScriptRepository.getInstance(context)
 
     var dialogTemplate by remember { mutableStateOf<ScenarioTemplate?>(null) }
+    var creationMessage by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         commonStatusBar()
@@ -65,6 +66,15 @@ fun TemplatesScreen(
                 title = "Шаблоны",
                 subtitle = "ПАРАМЕТРЫ → СЦЕНАРИЙ"
             )
+
+            creationMessage?.let { message ->
+                Text(
+                    text = message,
+                    style = typography.bodySmall,
+                    color = if (message.startsWith("Ошибка")) colors.error else colors.plot,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
+                )
+            }
 
             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 items(
@@ -88,10 +98,13 @@ fun TemplatesScreen(
             template = template,
             onDismiss = { dialogTemplate = null },
             onConfirm = { params ->
-                dialogTemplate = null
                 val script = BuiltinTemplates.createScenarioWithParams(template.id, params)
                 if (repository.saveScript(script)) {
+                    dialogTemplate = null
+                    creationMessage = "Сценарий «${script.name}» создан."
                     onCreateFromTemplate(script)
+                } else {
+                    creationMessage = "Ошибка: сценарий не сохранён. Возможно, такой сценарий уже существует."
                 }
             }
         )
