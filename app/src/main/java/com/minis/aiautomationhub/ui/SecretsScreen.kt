@@ -212,6 +212,8 @@ fun SecretsScreen(
             } else if (response.statusCode == 409) {
                 "Ошибка: конфликт версии облачной копии. Получите её заново и подтвердите перезапись."
             } else "Ошибка: не удалось сохранить зашифрованную копию. Проверьте соединение и сервер."
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             vaultMessage = "Ошибка: резервную копию не удалось зашифровать или сохранить. Открытые секреты серверу не передаются."
         } finally {
@@ -252,6 +254,8 @@ fun SecretsScreen(
             } else {
                 "Зашифрованная копия восстановлена на этом устройстве."
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             namesVersion++
             // Do not reconcile theme or scheduled jobs when restore failed or was rolled back.
@@ -333,7 +337,9 @@ fun SecretsScreen(
                     onClick = {
                         scope.launch {
                             vaultBusy = true
-                            val state = try { fetchVaultState() } catch (_: Exception) {
+                            val state = try { fetchVaultState() } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
                                 vaultMessage = "Ошибка: сервер зашифрованной копии недоступен."; null
                             } finally { vaultBusy = false }
                             if (state != null) {
@@ -353,7 +359,9 @@ fun SecretsScreen(
                     onClick = {
                         scope.launch {
                             vaultBusy = true
-                            val state = try { fetchVaultState() } catch (_: Exception) {
+                            val state = try { fetchVaultState() } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
                                 vaultMessage = "Ошибка: сервер зашифрованной копии недоступен."; null
                             } finally { vaultBusy = false }
                             if (state == null) { vaultPassphrase = ""; return@launch }
