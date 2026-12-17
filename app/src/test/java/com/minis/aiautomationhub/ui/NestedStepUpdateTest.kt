@@ -33,6 +33,23 @@ class NestedStepUpdateTest {
     }
 
     @Test
+    fun `deletes a nested step without deleting sibling branch steps`() {
+        val target = ScriptStep.Log("remove", id = "remove")
+        val sibling = ScriptStep.Log("keep", id = "keep")
+        val condition = ScriptStep.Condition(
+            left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+            onTrue = listOf(target, sibling), onFalse = listOf(ScriptStep.Log("false", id = "false")),
+            id = "condition"
+        )
+
+        val result = deleteStepRecursively(listOf(condition), "remove")
+        val updated = result.single() as ScriptStep.Condition
+        assertEquals(listOf(sibling), updated.onTrue)
+        assertEquals("false", (updated.onFalse.single() as ScriptStep.Log).message)
+        assertEquals(listOf(condition), deleteStepRecursively(listOf(condition), "missing"))
+    }
+
+    @Test
     fun `updates a step nested in condition branch without dropping sibling branch`() {
         val nested = ScriptStep.Log("before", id = "nested")
         val sibling = ScriptStep.Log("false", id = "false")
