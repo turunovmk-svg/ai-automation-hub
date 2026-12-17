@@ -126,12 +126,19 @@ object XOAuthManager {
         val accessToken = payload.optString("access_token").takeIf { it.isNotBlank() }
             ?: return "В ответе X отсутствует access token."
         AppSecrets.put("X_ACCESS_TOKEN", accessToken)
-        payload.optString("refresh_token").takeIf { it.isNotBlank() }?.let {
-            AppSecrets.put("X_REFRESH_TOKEN", it)
+        val refreshToken = payload.optString("refresh_token").takeIf { it.isNotBlank() }
+        if (refreshToken != null) {
+            AppSecrets.put("X_REFRESH_TOKEN", refreshToken)
+        } else {
+            // A new authorization must not inherit a refresh token from an older account/session.
+            AppSecrets.delete("X_REFRESH_TOKEN")
         }
         val expiresIn = payload.optLong("expires_in", 0L)
-        if (expiresIn > 0L) {
-            secure.putStringSync("x_token_expires_at", (System.currentTimeMillis() + expiresIn * 1000L).toString())
+        if (expiresIn > 0L && expiresIn <= Long.MAX_VALUE / 1000L) {
+            check(secure.putStringSync("x_token_expires_at", (System.currentTimeMillis() + expiresIn * 1000L).toString()))
+        } else {
+            // Missing expiry is unknown, not proof that a previous token's expiry still applies.
+            check(secure.removeSync("x_token_expires_at"))
         }
         return "Вход X завершён. Токен сохранён в защищённом хранилище."
     }
@@ -168,8 +175,10 @@ object XOAuthManager {
         AppSecrets.put("X_ACCESS_TOKEN", accessToken)
         payload.optString("refresh_token").takeIf { it.isNotBlank() }?.let { AppSecrets.put("X_REFRESH_TOKEN", it) }
         val expiresIn = payload.optLong("expires_in", 0L)
-        if (expiresIn > 0L) {
-            secure.putStringSync("x_token_expires_at", (System.currentTimeMillis() + expiresIn * 1000L).toString())
+        if (expiresIn > 0L && expiresIn <= Long.MAX_VALUE / 1000L) {
+            check(secure.putStringSync("x_token_expires_at", (System.currentTimeMillis() + expiresIn * 1000L).toString()))
+        } else {
+            check(secure.removeSync("x_token_expires_at"))
         }
         return true
     }
