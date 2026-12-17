@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -1033,8 +1034,22 @@ private fun StepListRow(
                 maxLines = 1
             )
         }
-        Text("↑", color = colors.onSurfaceVariant, modifier = Modifier.clickable { onMoveUp() }.padding(4.dp))
-        Text("↓", color = colors.onSurfaceVariant, modifier = Modifier.clickable { onMoveDown() }.padding(4.dp))
+        Box(
+            modifier = Modifier
+                .sizeIn(minWidth = HubSpacing.minTouchTarget, minHeight = HubSpacing.minTouchTarget)
+                .clickable { onMoveUp() },
+            contentAlignment = androidx.compose.ui.Alignment.Center
+        ) {
+            Text("↑", color = colors.onSurfaceVariant)
+        }
+        Box(
+            modifier = Modifier
+                .sizeIn(minWidth = HubSpacing.minTouchTarget, minHeight = HubSpacing.minTouchTarget)
+                .clickable { onMoveDown() },
+            contentAlignment = androidx.compose.ui.Alignment.Center
+        ) {
+            Text("↓", color = colors.onSurfaceVariant)
+        }
         IconButton(onClick = onDelete) {
             Icon(Icons.Filled.Delete, contentDescription = "Удалить шаг", tint = colors.error)
         }
