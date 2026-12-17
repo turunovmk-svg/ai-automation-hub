@@ -649,8 +649,9 @@ fun RoutesScreen(
                                         ScriptStatus.RUNNING -> "выполняется"
                                         ScriptStatus.QUEUED -> "в очереди"
                                     }
-                                } catch (_: kotlinx.coroutines.CancellationException) {
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                     validationMessage = "Выполнение отменено"
+                                    throw cancelled
                                 } catch (_: Exception) {
                                     validationMessage = "Ошибка выполнения сценария"
                                 } finally {
