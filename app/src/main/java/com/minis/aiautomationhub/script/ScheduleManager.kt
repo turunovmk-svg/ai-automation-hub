@@ -168,9 +168,12 @@ class ScheduleManager(private val context: Context) {
         }
         if (!backgroundExecutionEnabled()) {
             setStatus(scriptId, ScheduleStatus.PAUSED)
+            // Do not leave an older one-time request queued after background execution
+            // has been disabled; the worker would later wake only to fail its guard.
+            workManager.cancelUniqueWork(onceWorkName(scriptId))
             return
         }
-        val requiresNetwork = script?.let { stepsRequireNetwork(it.steps) } == true
+        val requiresNetwork = stepsRequireNetwork(script.steps)
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(if (requiresNetwork) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED)
             .build()
