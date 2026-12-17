@@ -302,7 +302,7 @@ class HttpEngineTest {
                             if (line.isEmpty()) break
                         }
                         socket.getOutputStream().write(
-                            "HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\nok".toByteArray(Charsets.US_ASCII)
+                            "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".toByteArray(Charsets.US_ASCII)
                         )
                         socket.getOutputStream().flush()
                     }
