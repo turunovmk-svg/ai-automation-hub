@@ -359,7 +359,9 @@ fun SecretsScreen(
                     onClick = {
                         scope.launch {
                             vaultBusy = true
-                            val state = try { fetchVaultState() } catch (_: Exception) {
+                            val state = try { fetchVaultState() } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
                                 vaultMessage = "Ошибка: сервер зашифрованной копии недоступен."; null
                             } finally { vaultBusy = false }
                             if (state == null) { vaultPassphrase = ""; return@launch }
