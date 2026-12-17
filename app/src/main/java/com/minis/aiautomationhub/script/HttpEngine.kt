@@ -9,6 +9,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.InetAddress
+import java.net.Proxy
 import java.net.URI
 import java.net.URLEncoder
 import java.net.UnknownHostException
@@ -121,6 +122,10 @@ class HttpEngine(
                     }
                 }
                 val client = OkHttpClient.Builder()
+                    // SSRF validation pins the destination IP. A system-configured
+                    // HTTP proxy would resolve/connect to the target on our behalf,
+                    // bypassing this process's validated DNS addresses.
+                    .proxy(Proxy.NO_PROXY)
                     .dns(pinnedDns)
                     .followRedirects(false)
                     .followSslRedirects(false)
