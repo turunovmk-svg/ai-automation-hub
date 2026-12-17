@@ -79,7 +79,7 @@ fun GraphEditor(
 
         // Lay out every nested node, not only direct Condition children. Without this,
         // nodes inside confirmation/loop/foreach blocks fall back to (24, 0) and overlap.
-        lateinit var place: (ScriptStep, Float, Float) -> Float
+        var place: (ScriptStep, Float, Float) -> Float = { _, _, y -> y + 80f }
 
         fun placeSequence(steps: List<ScriptStep>, x: Float, startY: Float): Float {
             var cursor = startY
@@ -306,7 +306,7 @@ private fun GraphNodeView(
 
         // Порты выхода (справа)
         node.ports.forEachIndexed { index, port ->
-            val portY = 16 + index * 24
+            val portY = 8 + index * 48
             val isPending = pendingPort?.first == node.stepId && pendingPort.second == port.id
             Box(
                 modifier = Modifier
