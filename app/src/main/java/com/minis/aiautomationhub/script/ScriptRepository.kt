@@ -71,7 +71,7 @@ class ScriptRepository private constructor(context: Context) {
             .mapNotNull { key ->
                 if (key.startsWith("script_")) {
                     val keyId = key.removePrefix("script_")
-                    prefs.getString(key, null)?.let { json -> parseScriptSafe(json) }
+                    storedString(key)?.let { json -> parseScriptSafe(json) }
                         ?.takeIf { it.id == keyId && isValidStorageId(it.id) }
                 } else null
             }
@@ -82,6 +82,20 @@ class ScriptRepository private constructor(context: Context) {
     private fun parseScriptSafe(json: String): ScriptDefinition? {
         return ScriptDefinition.fromJsonSafe(gson, json)
     }
+
+    /**
+     * SharedPreferences can contain legacy values written with the wrong type.
+     * Treat malformed entries as unavailable so one bad key cannot crash all
+     * workflow, history, trigger, or sync screens.
+     */
+    private fun storedString(key: String): String? =
+        try {
+            prefs.getString(key, null)
+        } catch (_: ClassCastException) {
+            null
+        } catch (_: Exception) {
+            null
+        }
 
     /** Bound identifiers before they become persistent preference keys. */
     private fun isValidStorageId(id: String): Boolean = STORAGE_ID_PATTERN.matches(id)
@@ -104,7 +118,7 @@ class ScriptRepository private constructor(context: Context) {
         // Commit both changes together: separate commits could leave a newer live
         // script beside an obsolete tombstone if the second write failed.
         val tombstoneKey = "deleted_script_${script.id}"
-        val tombstoneJson = prefs.getString(tombstoneKey, null)
+        val tombstoneJson = storedString(tombstoneKey)
         val tombstoneVersion = if (tombstoneJson == null) null else
             parseDeletionTombstoneVersion(tombstoneJson, script.id) ?: return false
         // Do not create a live script at or below its deletion version. That split
@@ -132,7 +146,7 @@ class ScriptRepository private constructor(context: Context) {
             return ShiftPersistenceResult.Conflict("INVALID_ID")
         }
         val markerKey = "shift_applied_${plan.id}"
-        if (prefs.getString(markerKey, null) == plan.scriptId) {
+        if (storedString(markerKey) == plan.scriptId) {
             return ShiftPersistenceResult.AlreadyApplied
         }
         val current = getScriptById(plan.scriptId)
@@ -155,7 +169,7 @@ class ScriptRepository private constructor(context: Context) {
         }
         val updated = (result as ShiftStepEditor.Result.Applied).script
         val tombstoneKey = "deleted_script_${updated.id}"
-        val tombstoneJson = prefs.getString(tombstoneKey, null)
+        val tombstoneJson = storedString(tombstoneKey)
         val tombstoneVersion = if (tombstoneJson == null) null else
             parseDeletionTombstoneVersion(tombstoneJson, updated.id)
                 ?: return ShiftPersistenceResult.Conflict("INVALID_TOMBSTONE")
@@ -172,7 +186,7 @@ class ScriptRepository private constructor(context: Context) {
 
     internal fun wasShiftApplied(planId: String, scriptId: String): Boolean {
         if (!isValidStorageId(planId) || !isValidStorageId(scriptId)) return false
-        return prefs.getString("shift_applied_$planId", null) == scriptId
+        return storedString("shift_applied_$planId") == scriptId
     }
 
     /**
@@ -185,7 +199,7 @@ class ScriptRepository private constructor(context: Context) {
             !isValidStorageId(plan.id) || !isValidStorageId(plan.scriptId)
         ) return ShiftUndoOutcome.CONFLICT
         val markerKey = "shift_undone_${plan.id}"
-        if (prefs.getString(markerKey, null) == plan.scriptId) return ShiftUndoOutcome.ALREADY_UNDONE
+        if (storedString(markerKey) == plan.scriptId) return ShiftUndoOutcome.ALREADY_UNDONE
         val appliedFingerprint = plan.appliedWorkflowFingerprint ?: return ShiftUndoOutcome.CONFLICT
         if (plan.expectedScriptVersion == Int.MAX_VALUE) return ShiftUndoOutcome.CONFLICT
         val current = getScriptById(plan.scriptId) ?: return ShiftUndoOutcome.CONFLICT
@@ -215,7 +229,7 @@ class ScriptRepository private constructor(context: Context) {
         if (result !is ShiftStepEditor.Result.Applied) return ShiftUndoOutcome.CONFLICT
         val updated = result.script
         val tombstoneKey = "deleted_script_${updated.id}"
-        val tombstoneJson = prefs.getString(tombstoneKey, null)
+        val tombstoneJson = storedString(tombstoneKey)
         val tombstoneVersion = if (tombstoneJson == null) null else
             parseDeletionTombstoneVersion(tombstoneJson, updated.id) ?: return ShiftUndoOutcome.CONFLICT
         if (tombstoneVersion != null && updated.version <= tombstoneVersion) return ShiftUndoOutcome.CONFLICT
@@ -230,7 +244,7 @@ class ScriptRepository private constructor(context: Context) {
     /** Получить сценарий по id. */
     fun getScriptById(id: String): ScriptDefinition? {
         if (!isValidStorageId(id)) return null
-        return prefs.getString("script_$id", null)?.let { parseScriptSafe(it) }
+        return storedString("script_$id")?.let { parseScriptSafe(it) }
             ?.takeIf { it.id == id }
     }
 
@@ -255,7 +269,7 @@ class ScriptRepository private constructor(context: Context) {
         if (!isValidStorageId(id) || version < 1) return false
         val local = getScriptById(id)
         if (local != null && local.version > version) return false
-        val localTombstoneRaw = prefs.getString("deleted_script_$id", null)
+        val localTombstoneRaw = storedString("deleted_script_$id")
         val localTombstoneVersion = if (localTombstoneRaw == null) null else
             parseDeletionTombstoneVersion(localTombstoneRaw, id) ?: return false
         // A stale server tombstone must not erase a newer local delete intent.
@@ -297,7 +311,7 @@ class ScriptRepository private constructor(context: Context) {
     @Synchronized
     fun advanceDeletionTombstone(id: String, minimumVersion: Int): Boolean {
         if (!isValidStorageId(id) || minimumVersion < 1) return false
-        val raw = prefs.getString("deleted_script_$id", null) ?: return false
+        val raw = storedString("deleted_script_$id") ?: return false
         val current = try {
             gson.fromJson(raw, Map::class.java)
         } catch (_: Exception) { null } ?: return false
@@ -317,7 +331,7 @@ class ScriptRepository private constructor(context: Context) {
     /** Список локальных tombstones, передаваемых при sync. */
     fun getDeletionTombstones(): List<Map<String, Any>> =
         prefs.all.keys.filter { it.startsWith("deleted_script_") }.mapNotNull { key ->
-            prefs.getString(key, null)?.let { raw ->
+            storedString(key)?.let { raw ->
                 try {
                     @Suppress("UNCHECKED_CAST")
                     val item = gson.fromJson(raw, Map::class.java) as? Map<String, Any>
@@ -346,7 +360,7 @@ class ScriptRepository private constructor(context: Context) {
         return prefs.all.keys
             .mapNotNull { key ->
                 if (!key.startsWith("exec_")) return@mapNotNull null
-                val json = prefs.getString(key, null) ?: return@mapNotNull null
+                val json = storedString(key) ?: return@mapNotNull null
                 try {
                     // Gson can construct Kotlin data classes with missing non-null fields set to null.
                     // Validate the raw payload first so one damaged preference cannot crash the history screen.
@@ -400,7 +414,7 @@ class ScriptRepository private constructor(context: Context) {
         ) return false
         val current = prefs.all.keys.filter { it.startsWith("exec_") }
         val parsed = current.mapNotNull { key ->
-            val raw = prefs.getString(key, null) ?: return@mapNotNull null
+            val raw = storedString(key) ?: return@mapNotNull null
             try {
                 val entry = gson.fromJson(raw, ExecutionRecord::class.java) ?: return@mapNotNull null
                 if (entry.id.isBlank()) null else entry to key
@@ -463,7 +477,7 @@ class ScriptRepository private constructor(context: Context) {
         return prefs.all.keys
             .mapNotNull { key ->
                 if (key.startsWith("trigger_")) {
-                    prefs.getString(key, null)?.let { json ->
+                    storedString(key)?.let { json ->
                         try {
                             gson.fromJson(json, EventTrigger::class.java)
                                 ?.takeIf { it.id == key.removePrefix("trigger_") && isValidStorageId(it.id) && isValidStorageId(it.scriptId) }
@@ -492,7 +506,7 @@ class ScriptRepository private constructor(context: Context) {
         return prefs.all.keys
             .mapNotNull { key ->
                 if (key.startsWith("pending_")) {
-                    prefs.getString(key, null)?.let { json ->
+                    storedString(key)?.let { json ->
                         try {
                             gson.fromJson(json, PendingConfirmation::class.java)
                                 ?.takeIf { it.id == key.removePrefix("pending_") && isValidStorageId(it.id) && isValidStorageId(it.scriptId) }
