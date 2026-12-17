@@ -84,6 +84,19 @@ fun AccountScreen(
     var showClearHistoryConfirm by remember { mutableStateOf(false) }
     var historyMessage by remember { mutableStateOf<String?>(null) }
 
+    // Keep the account badge and available actions in sync when returning from
+    // another screen or after an external auth flow changes the stored session.
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, repository) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                isAuthenticated = repository.isBackendAuthenticated()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
         commonStatusBar()
