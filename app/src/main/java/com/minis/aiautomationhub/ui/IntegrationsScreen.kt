@@ -156,7 +156,9 @@ fun IntegrationsScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 // Re-read the configured AI secret alias as well as secret presence.
-                aiSecretName = prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY"
+                val refreshedAiSecretName =
+                    prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY"
+                aiSecretName = refreshedAiSecretName
                 // Reconcile presence and absence after returning from account/vault/settings.
                 xState = if (AppSecrets.has("X_ACCESS_TOKEN")) {
                     xDetail = "OAuth-токен сохранён; проверьте подключение"
@@ -178,7 +180,7 @@ fun IntegrationsScreen(
                     !telegramToken -> IntegrationChecker.State.NOT_CONFIGURED
                     else -> IntegrationChecker.State.NOT_VERIFIED
                 }
-                aiState = if (AppSecrets.has(aiSecretName)) {
+                aiState = if (AppSecrets.has(refreshedAiSecretName)) {
                     IntegrationChecker.State.NOT_VERIFIED
                 } else {
                     IntegrationChecker.State.NOT_CONFIGURED
