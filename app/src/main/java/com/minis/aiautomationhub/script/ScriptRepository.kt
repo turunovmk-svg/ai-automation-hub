@@ -392,7 +392,6 @@ class ScriptRepository private constructor(context: Context) {
 
     /** Сохранить execution record и ограничить историю одним атомарным commit. */
     @Synchronized
-    @Synchronized
     fun saveExecutionRecord(record: ExecutionRecord): Boolean {
         if (!isValidStorageId(record.id) || !isValidStorageId(record.scriptId) ||
             record.scriptName.isBlank() || record.startedAt.isBlank() ||
@@ -412,16 +411,12 @@ class ScriptRepository private constructor(context: Context) {
             payload["scriptId"] != record.scriptId ||
             payload["log"] !is List<*>
         ) return false
-        val current = prefs.all.keys.filter { it.startsWith("exec_") }
-        val parsed = current.mapNotNull { key ->
-            val raw = storedString(key) ?: return@mapNotNull null
-            try {
-                val entry = gson.fromJson(raw, ExecutionRecord::class.java) ?: return@mapNotNull null
-                if (entry.id.isBlank()) null else entry to key
-            } catch (_: Exception) {
-                null
-            }
-        }.filterNot { it.second == "exec_${record.id}" }
+        // Reuse the strict history parser here. Gson may instantiate a data class
+        // with missing Kotlin non-null fields set to null; touching entry.id or sorting
+        // by entry.startedAt directly can otherwise crash the next history write.
+        val parsed = getExecutionHistory()
+            .map { entry -> entry to "exec_${entry.id}" }
+            .filterNot { it.second == "exec_${record.id}" }
             .sortedBy { it.first.startedAt }
         val excess = (parsed.size + 1 - MAX_EXECUTION_HISTORY).coerceAtLeast(0)
         val editor = prefs.edit().putString("exec_${record.id}", json)
