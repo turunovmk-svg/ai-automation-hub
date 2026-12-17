@@ -340,7 +340,13 @@ fun RoutesScreen(
         val target = index + direction
         if (target in steps.indices) {
             steps.add(target, steps.removeAt(index))
-            persist(current.copy(steps = steps.toList(), version = current.version + 1))
+            // Manual reordering defines the execution order; discard old explicit edges
+            // so a stale graph cannot contradict the reordered list.
+            persist(current.copy(
+                steps = steps.toList(),
+                connections = emptyMap(),
+                version = current.version + 1
+            ))
         }
     }
 
