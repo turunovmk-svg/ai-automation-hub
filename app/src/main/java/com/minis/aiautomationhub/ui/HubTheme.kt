@@ -146,6 +146,7 @@ private fun toMaterialTypography(t: HubTypography): Typography =
         titleLarge = t.titleLarge,
         bodyLarge = t.bodyLarge,
         bodyMedium = t.bodyMedium,
+        bodySmall = t.bodySmall,
         labelLarge = t.labelLarge,
         labelMedium = t.monoSmall,
         labelSmall = t.monoSmall
