@@ -137,12 +137,23 @@ fun IntegrationsScreen(
         }
     }
     var xPublishMessage by remember { mutableStateOf<String?>(null) }
+    var telegramState by remember {
+        mutableStateOf(
+            if (AppSecrets.has("BOT_TOKEN")) IntegrationChecker.State.NOT_VERIFIED
+            else IntegrationChecker.State.NOT_CONFIGURED
+        )
+    }
+    var aiState by remember { mutableStateOf(if (AppSecrets.has(aiSecretName)) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
+    var telegramDetail by remember { mutableStateOf("") }
+    var aiDetail by remember { mutableStateOf("") }
+    var chatId by remember { mutableStateOf(AppSecrets.has("CHAT_ID")) }
+    var telegramToken by remember { mutableStateOf(AppSecrets.has("BOT_TOKEN")) }
+    val aiKey = AppSecrets.has(aiSecretName)
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                // Reconcile both presence and absence: a token may have been removed
-                // from the vault while another destination was open.
+                // Reconcile presence and absence after returning from account/vault/settings.
                 xState = if (AppSecrets.has("X_ACCESS_TOKEN")) {
                     xDetail = "OAuth-токен сохранён; проверьте подключение"
                     IntegrationChecker.State.NOT_VERIFIED
@@ -157,23 +168,22 @@ fun IntegrationsScreen(
                     tikTokDetail = ""
                     IntegrationChecker.State.NOT_CONFIGURED
                 }
+                telegramToken = AppSecrets.has("BOT_TOKEN")
+                chatId = AppSecrets.has("CHAT_ID")
+                telegramState = when {
+                    !telegramToken -> IntegrationChecker.State.NOT_CONFIGURED
+                    else -> IntegrationChecker.State.NOT_VERIFIED
+                }
+                aiState = if (AppSecrets.has(aiSecretName)) {
+                    IntegrationChecker.State.NOT_VERIFIED
+                } else {
+                    IntegrationChecker.State.NOT_CONFIGURED
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    var telegramState by remember {
-        mutableStateOf(
-            if (AppSecrets.has("BOT_TOKEN")) IntegrationChecker.State.NOT_VERIFIED
-            else IntegrationChecker.State.NOT_CONFIGURED
-        )
-    }
-    var aiState by remember { mutableStateOf(if (AppSecrets.has(aiSecretName)) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
-    var telegramDetail by remember { mutableStateOf("") }
-    var aiDetail by remember { mutableStateOf("") }
-    var chatId by remember { mutableStateOf(AppSecrets.has("CHAT_ID")) }
-    var telegramToken by remember { mutableStateOf(AppSecrets.has("BOT_TOKEN")) }
-    val aiKey = AppSecrets.has(aiSecretName)
     val tikTokCallbackUri = backendUrl.trim().trimEnd('/').takeIf { it.startsWith("https://") }
         ?.plus("/oauth/tiktok/callback")
 
