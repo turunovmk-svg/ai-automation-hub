@@ -69,6 +69,24 @@ internal fun nextScriptVersion(currentVersion: Int, proposedVersion: Int): Int? 
     return if (proposedVersion <= currentVersion) currentVersion + 1 else proposedVersion
 }
 
+/** Find a step by ID in any condition branch, confirmation branch, or loop body. */
+internal fun findStepRecursively(steps: List<ScriptStep>, stepId: String): ScriptStep? {
+    for (step in steps) {
+        if (step.id == stepId) return step
+        val nested = when (step) {
+            is ScriptStep.Condition -> findStepRecursively(step.onTrue, stepId)
+                ?: findStepRecursively(step.onFalse, stepId)
+            is ScriptStep.UserConfirmation -> findStepRecursively(step.onConfirm, stepId)
+                ?: findStepRecursively(step.onCancel, stepId)
+            is ScriptStep.Loop -> findStepRecursively(step.body, stepId)
+            is ScriptStep.Foreach -> findStepRecursively(step.body, stepId)
+            else -> null
+        }
+        if (nested != null) return nested
+    }
+    return null
+}
+
 /** Replace a step by ID at any nesting depth, preserving all other branch/body data. */
 internal fun replaceStepRecursively(steps: List<ScriptStep>, updated: ScriptStep): List<ScriptStep> =
     steps.map { current ->
@@ -394,7 +412,7 @@ fun RoutesScreen(
                                         connectTo(stepId)
                                     } else {
                                         selectedStepId = stepId
-                                        editing?.steps?.firstOrNull { it.id == stepId }?.let { stepToEdit = it }
+                                        editing?.let { script -> findStepRecursively(script.steps, stepId)?.let { stepToEdit = it } }
                                     }
                                 },
                                 onPortTap = ::selectPort,
