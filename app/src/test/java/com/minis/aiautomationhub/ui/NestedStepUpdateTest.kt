@@ -33,6 +33,22 @@ class NestedStepUpdateTest {
     }
 
     @Test
+    fun `collects all descendant IDs before deleting a parent step`() {
+        val condition = ScriptStep.Condition(
+            left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+            onTrue = listOf(ScriptStep.Log("true", id = "true-child")),
+            onFalse = listOf(ScriptStep.Loop(1, listOf(ScriptStep.Log("nested", id = "deep-child")), id = "false-loop")),
+            id = "parent"
+        )
+
+        assertEquals(
+            setOf("parent", "true-child", "false-loop", "deep-child"),
+            collectStepIdsRecursively(listOf(condition), "parent")
+        )
+        assertTrue(collectStepIdsRecursively(listOf(condition), "missing").isEmpty())
+    }
+
+    @Test
     fun `deletes a nested step without deleting sibling branch steps`() {
         val target = ScriptStep.Log("remove", id = "remove")
         val sibling = ScriptStep.Log("keep", id = "keep")
