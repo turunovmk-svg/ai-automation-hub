@@ -229,6 +229,25 @@ class BackendClient private constructor(private val context: Context) {
         }
     }
 
+    /**
+     * A successful login/register response whose new token cannot be persisted must
+     * not leave an older account's token silently active. Attempt to clear it and
+     * report cleanup failure explicitly instead of claiming the client is signed out.
+     */
+    private fun tokenPersistenceFailure(statusCode: Int): BackendResponse {
+        val oldTokenCleared = clearAuthToken()
+        return BackendResponse(
+            success = false,
+            statusCode = statusCode,
+            body = null,
+            error = if (oldTokenCleared) {
+                "Не удалось безопасно сохранить новый токен. Старая сессия очищена; проверьте защищённое хранилище и повторите вход."
+            } else {
+                "Не удалось сохранить новый токен и очистить старую сессию. Защищённое хранилище недоступно; не считайте выход выполненным."
+            }
+        )
+    }
+
     /** Создать новый аккаунт и сохранить полученный токен. */
     fun register(username: String, password: String): BackendResponse {
         val payload = gson.toJson(mapOf("username" to username, "password" to password))
@@ -240,10 +259,7 @@ class BackendClient private constructor(private val context: Context) {
         } catch (_: Exception) { null }
         if (token == null) return BackendResponse(false, response.statusCode, null,
             "Ответ сервера не содержит действительный токен авторизации")
-        if (!setAuthToken(token)) {
-            return BackendResponse(false, response.statusCode, null,
-                "Не удалось безопасно сохранить токен авторизации; повторите вход")
-        }
+        if (!setAuthToken(token)) return tokenPersistenceFailure(response.statusCode)
         return response
     }
 
@@ -268,10 +284,7 @@ class BackendClient private constructor(private val context: Context) {
                 error = "Ответ сервера не содержит действительный токен авторизации"
             )
         }
-        if (!setAuthToken(token)) {
-            return BackendResponse(false, response.statusCode, null,
-                "Не удалось безопасно сохранить токен авторизации; повторите вход")
-        }
+        if (!setAuthToken(token)) return tokenPersistenceFailure(response.statusCode)
         return response
     }
 
