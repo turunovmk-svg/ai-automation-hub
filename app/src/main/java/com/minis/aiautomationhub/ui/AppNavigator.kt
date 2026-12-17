@@ -717,9 +717,16 @@ private fun ScreenContent(
                 )
             ) {
                 AiScreen(
-                    onDraftSaved = { onRouteChange(HubScreenRoute.Scenarios) },
+                    onDraftSaved = { script ->
+                        // Keep the newly saved draft selected; otherwise the editor may
+                        // reopen the previously edited scenario.
+                        onEditingScriptChange(script)
+                        onScenarioIdChange(script.id)
+                        onRouteChange(HubScreenRoute.Scenarios)
+                    },
                     onOpenDraftInEditor = { script ->
                         onEditingScriptChange(script)
+                        onScenarioIdChange(script.id)
                         onRouteChange(HubScreenRoute.Routes)
                     }
                 )
