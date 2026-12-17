@@ -90,9 +90,18 @@ fun SettingsScreen(
     var clearHistoryMessage by remember { mutableStateOf<String?>(null) }
     var accessibilityEnabled by remember { mutableStateOf(isAccessibilityServiceEnabled(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, prefs, repository) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                // Settings may be changed in system screens or other app screens while
+                // this destination remains composed. Refresh all displayed persisted state.
+                themeMode = prefs.getString("theme_mode", "system") ?: "system"
+                notificationsEnabled = prefs.getBoolean("notifications_enabled", true)
+                language = prefs.getString("language", "ru") ?: "ru"
+                timeoutSec = prefs.getInt("step_timeout_sec", 15)
+                backgroundEnabled = prefs.getBoolean("background_enabled", false)
+                experienceMode = prefs.getString("experience_mode", "simple") ?: "simple"
+                pendingConfirmations = repository.listPendingConfirmations().count { it.confirmed == null }
                 accessibilityEnabled = isAccessibilityServiceEnabled(context)
             }
         }
