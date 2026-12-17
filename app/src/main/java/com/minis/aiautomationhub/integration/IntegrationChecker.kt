@@ -54,8 +54,7 @@ class IntegrationChecker(
                 timeoutMs = 10_000
             )
         )
-        val confirmedOk = response.statusCode == 200 &&
-            Regex("\"ok\"\\s*:\\s*true", RegexOption.IGNORE_CASE).containsMatchIn(response.body)
+        val confirmedOk = telegramTokenResponseConfirmsOk(response.statusCode, response.body)
         if (confirmedOk) return Result(State.CONNECTED, "Telegram getMe подтвердил токен")
         return Result(
             State.FAILED,
@@ -156,6 +155,15 @@ internal fun sanitizedIntegrationFailure(provider: String, statusCode: Int): Str
     else "$providerLabel request failed; check network and endpoint settings"
 }
 
+
+/** Only a literal top-level JSON boolean ok=true from Telegram confirms the token. */
+internal fun telegramTokenResponseConfirmsOk(statusCode: Int, body: String): Boolean {
+    if (statusCode != 200) return false
+    return runCatching {
+        val root = com.minis.aiautomationhub.script.ModelGson.gson.fromJson(body, Map::class.java)
+        root?.get("ok") == true
+    }.getOrDefault(false)
+}
 
 /** Strictly validate the provider's successful user-context response, not status alone. */
 internal fun xTokenResponseConfirmsUser(statusCode: Int, body: String): Boolean {
