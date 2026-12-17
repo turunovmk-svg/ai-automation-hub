@@ -87,6 +87,22 @@ internal fun findStepRecursively(steps: List<ScriptStep>, stepId: String): Scrip
     return null
 }
 
+/** Collect every node ID contained in a step subtree before deleting it. */
+internal fun collectStepIdsRecursively(steps: List<ScriptStep>, stepId: String): Set<String> {
+    val target = findStepRecursively(steps, stepId) ?: return emptySet()
+    fun collect(step: ScriptStep): Set<String> {
+        val nested = when (step) {
+            is ScriptStep.Condition -> step.onTrue + step.onFalse
+            is ScriptStep.UserConfirmation -> step.onConfirm + step.onCancel
+            is ScriptStep.Loop -> step.body
+            is ScriptStep.Foreach -> step.body
+            else -> emptyList()
+        }
+        return setOf(step.id) + nested.flatMap { collect(it) }
+    }
+    return collect(target)
+}
+
 /** Delete a step at any nesting depth while preserving all sibling steps and branches. */
 internal fun deleteStepRecursively(steps: List<ScriptStep>, stepId: String): List<ScriptStep> =
     steps.filterNot { it.id == stepId }.map { current ->
@@ -277,27 +293,36 @@ fun RoutesScreen(
             "openUrl" -> ScriptStep.OpenUrl("https://example.com")
             else -> return
         }
-        persist(current.copy(steps = current.steps + newStep, version = current.version + 1))
-        // Open the actual property editor immediately; otherwise new blocks keep
-        // placeholder values (for example https://example.com or a fixed delay).
-        stepToEdit = newStep
+        if (persist(current.copy(steps = current.steps + newStep, version = current.version + 1))) {
+            // Open the actual property editor immediately; otherwise new blocks keep
+            // placeholder values (for example https://example.com or a fixed delay).
+            stepToEdit = newStep
+        }
     }
 
     fun deleteStep(stepId: String) {
         val current = editing ?: return
-        val updatedSteps = deleteStepRecursively(current.steps, stepId)
-        if (updatedSteps == current.steps) {
+        val removedIds = collectStepIdsRecursively(current.steps, stepId)
+        if (removedIds.isEmpty()) {
             validationMessage = "Шаг не найден: сценарий не изменён"
             return
         }
-        persist(
+        val updatedSteps = deleteStepRecursively(current.steps, stepId)
+        val updatedConnections = current.connections
+            .filterNot { (source, targets) -> source in removedIds || targets.any { it in removedIds } }
+            .mapValues { (_, targets) -> targets.filterNot { it in removedIds } }
+        val updatedLayout = current.layout?.filterKeys { it !in removedIds }
+        if (persist(
             current.copy(
                 steps = updatedSteps,
-                connections = current.connections.filterNot { it.key == stepId || it.value.contains(stepId) },
+                layout = updatedLayout,
+                connections = updatedConnections,
                 version = current.version + 1
             )
-        )
-        if (selectedStepId == stepId) selectedStepId = null
+        )) {
+            if (selectedStepId in removedIds) selectedStepId = null
+            if (stepToEdit?.id in removedIds) stepToEdit = null
+        }
     }
 
     fun moveStep(index: Int, direction: Int) {
@@ -879,6 +904,9 @@ fun RoutesScreen(
                 onSave = { updatedStep ->
                     val current = editing
                     if (current == null) {
+                        stepToEdit = null
+                    } else if (findStepRecursively(current.steps, updatedStep.id) == null) {
+                        validationMessage = "Шаг не найден: изменения не сохранены"
                         stepToEdit = null
                     } else {
                         val newSteps = replaceStepRecursively(current.steps, updatedStep)
