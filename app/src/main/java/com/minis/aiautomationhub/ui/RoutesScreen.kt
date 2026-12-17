@@ -309,8 +309,8 @@ fun RoutesScreen(
             )
         )
         if (saved) {
-            if (selectedStepId in removedIds) selectedStepId = null
-            if (stepToEdit?.id in removedIds) stepToEdit = null
+            if (selectedStepId?.let { it in removedIds } == true) selectedStepId = null
+            if (stepToEdit?.id?.let { it in removedIds } == true) stepToEdit = null
             pendingPort = pendingPort?.takeIf { it.first !in removedIds }
         }
     }
