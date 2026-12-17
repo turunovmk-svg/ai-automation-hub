@@ -90,15 +90,22 @@ class ScheduleManager(private val context: Context) {
 
     /** Запланировать периодическое выполнение сценария. */
     fun schedulePeriodic(scriptId: String, intervalMinutes: Long, requiresNetwork: Boolean = false) {
+        require(scriptId.isNotBlank()) { "scriptId не может быть пустым" }
         val script = ScriptRepository.getInstance(context).getScriptById(scriptId)
-        if (script != null && stepsRequireForegroundBrowser(script.steps)) {
+            ?: run {
+                cancelPeriodic(scriptId)
+                throw IllegalArgumentException("Сценарий не найден: $scriptId")
+            }
+        if (stepsRequireForegroundBrowser(script.steps)) {
             setStatus(scriptId, ScheduleStatus.PAUSED)
             workManager.cancelUniqueWork(periodicWorkName(scriptId))
+            workManager.cancelUniqueWork(onceWorkName(scriptId))
             return
         }
         if (!backgroundExecutionEnabled()) {
             setStatus(scriptId, ScheduleStatus.PAUSED)
             workManager.cancelUniqueWork(periodicWorkName(scriptId))
+            workManager.cancelUniqueWork(onceWorkName(scriptId))
             return
         }
         val networkRequired = requiresNetwork || script?.let { stepsRequireNetwork(it.steps) } == true
@@ -121,8 +128,9 @@ class ScheduleManager(private val context: Context) {
             ExistingPeriodicWorkPolicy.UPDATE,
             request
         )
-        // Publish the new status only after WorkManager accepted the enqueue request.
-        // If enqueue throws, the previous status remains truthful and the UI can roll back.
+        // WorkManager returns an asynchronous Operation. This status means the enqueue
+        // request was submitted, not that the scheduler has already run the work.
+        // Synchronous enqueue errors still propagate so the UI can restore its preference.
         setStatus(scriptId, if (networkRequired) ScheduleStatus.PENDING_NETWORK else ScheduleStatus.SCHEDULED)
     }
 
@@ -143,8 +151,15 @@ class ScheduleManager(private val context: Context) {
     }
 
     private fun enqueueOnce(scriptId: String, resume: Boolean) {
+        require(scriptId.isNotBlank()) { "scriptId не может быть пустым" }
         val script = ScriptRepository.getInstance(context).getScriptById(scriptId)
-        if (script != null && stepsRequireForegroundBrowser(script.steps)) {
+            ?: throw IllegalArgumentException("Сценарий не найден: $scriptId")
+        if (stepsRequireForegroundBrowser(script.steps)) {
+            setStatus(scriptId, ScheduleStatus.PAUSED)
+            workManager.cancelUniqueWork(onceWorkName(scriptId))
+            return
+        }
+        if (!backgroundExecutionEnabled()) {
             setStatus(scriptId, ScheduleStatus.PAUSED)
             return
         }
