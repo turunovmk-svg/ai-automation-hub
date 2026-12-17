@@ -474,9 +474,19 @@ class ScriptRepository private constructor(context: Context) {
                 if (key.startsWith("trigger_")) {
                     storedString(key)?.let { json ->
                         try {
+                            val payload = gson.fromJson(json, Map::class.java) ?: return@let null
+                            val id = payload["id"] as? String ?: return@let null
+                            val scriptId = payload["scriptId"] as? String ?: return@let null
+                            val type = payload["type"] as? String ?: return@let null
+                            val packageFilter = payload["packageFilter"]
+                            if (id != key.removePrefix("trigger_") ||
+                                !isValidStorageId(id) ||
+                                !isValidStorageId(scriptId) ||
+                                EventTriggerType.values().none { it.name == type } ||
+                                (packageFilter != null && packageFilter !is String)
+                            ) return@let null
                             gson.fromJson(json, EventTrigger::class.java)
-                                ?.takeIf { it.id == key.removePrefix("trigger_") && isValidStorageId(it.id) && isValidStorageId(it.scriptId) }
-                        } catch (e: Exception) {
+                        } catch (_: Exception) {
                             null
                         }
                     }
@@ -503,9 +513,23 @@ class ScriptRepository private constructor(context: Context) {
                 if (key.startsWith("pending_")) {
                     storedString(key)?.let { json ->
                         try {
+                            val payload = gson.fromJson(json, Map::class.java) ?: return@let null
+                            val id = payload["id"] as? String ?: return@let null
+                            val scriptId = payload["scriptId"] as? String ?: return@let null
+                            val prompt = payload["prompt"] as? String ?: return@let null
+                            val createdAt = payload["createdAt"] as? String ?: return@let null
+                            val confirmed = payload["confirmed"]
+                            val stepId = payload["stepId"]
+                            if (id != key.removePrefix("pending_") ||
+                                !isValidStorageId(id) ||
+                                !isValidStorageId(scriptId) ||
+                                prompt.isBlank() ||
+                                createdAt.isBlank() ||
+                                (confirmed != null && confirmed !is Boolean) ||
+                                (stepId != null && (stepId !is String || !isValidStorageId(stepId)))
+                            ) return@let null
                             gson.fromJson(json, PendingConfirmation::class.java)
-                                ?.takeIf { it.id == key.removePrefix("pending_") && isValidStorageId(it.id) && isValidStorageId(it.scriptId) }
-                        } catch (e: Exception) {
+                        } catch (_: Exception) {
                             null
                         }
                     }
