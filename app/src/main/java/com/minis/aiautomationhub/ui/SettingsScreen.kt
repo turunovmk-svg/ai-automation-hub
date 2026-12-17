@@ -89,6 +89,7 @@ fun SettingsScreen(
     var showClearHistoryConfirm by remember { mutableStateOf(false) }
     var clearHistoryMessage by remember { mutableStateOf<String?>(null) }
     var accessibilityEnabled by remember { mutableStateOf(isAccessibilityServiceEnabled(context)) }
+    var backendAuthenticated by remember { mutableStateOf(repository.isBackendAuthenticated()) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, prefs, repository) {
         val observer = LifecycleEventObserver { _, event ->
@@ -103,6 +104,7 @@ fun SettingsScreen(
                 experienceMode = prefs.getString("experience_mode", "simple") ?: "simple"
                 pendingConfirmations = repository.listPendingConfirmations().count { it.confirmed == null }
                 accessibilityEnabled = isAccessibilityServiceEnabled(context)
+                backendAuthenticated = repository.isBackendAuthenticated()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -271,7 +273,7 @@ fun SettingsScreen(
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
             )
-            if (repository.isBackendAuthenticated()) {
+            if (backendAuthenticated) {
                 SettingRow(
                     label = "Синхронизировать сценарии",
                     value = if (syncing) "выполняется…" else "выполнить сейчас",
