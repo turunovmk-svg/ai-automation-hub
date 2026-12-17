@@ -79,10 +79,11 @@ val LightHubColors = HubColors(
     onSurfaceInverse = SurfaceLight,
     outline = OutlineLight,
     outlineVariant = OutlineVariantLight,
-    plot = Plot,
-    plotInverse = PlotInverse,
+    // Lime is reserved for the dark theme: on white it does not provide enough contrast.
+    plot = Color(0xFF3B5A00),
+    plotInverse = SurfaceLight,
     plotContainer = Color(0xFFEFFBDA),
-    activeStatus = Plot,
+    activeStatus = Color(0xFF3B5A00),
     completedStatus = Color(0xFF2E7D32),
     idleStatus = PaperTertiary,
     warning = Warn,
@@ -166,13 +167,13 @@ val LightHubTypography = HubTypography(
     titleMedium = HubTextStyle(14, FontWeight.W600, lineHeight = 20, letterSpacing = 0.2f),
     bodyLarge = HubTextStyle(15, FontWeight.W500, lineHeight = 22, letterSpacing = 0.1f),
     bodyMedium = HubTextStyle(13, FontWeight.W500, lineHeight = 20, letterSpacing = 0.1f),
-    bodySmall = HubTextStyle(11, FontWeight.W500, lineHeight = 16, letterSpacing = 0.1f),
+    bodySmall = HubTextStyle(12, FontWeight.W500, lineHeight = 18, letterSpacing = 0.1f),
     labelLarge = HubTextStyle(12, FontWeight.W600, lineHeight = 16, letterSpacing = 0.3f),
-    labelMedium = HubTextStyle(10, FontWeight.W600, lineHeight = 14, letterSpacing = 0.3f),
-    labelSmall = HubTextStyle(9, FontWeight.W600, lineHeight = 12, letterSpacing = 0.3f),
+    labelMedium = HubTextStyle(11, FontWeight.W600, lineHeight = 16, letterSpacing = 0.3f),
+    labelSmall = HubTextStyle(10, FontWeight.W600, lineHeight = 14, letterSpacing = 0.3f),
     monoLarge = HubTextStyle(16, FontWeight.W500, lineHeight = 22, fontFamily = Mono),
     monoMedium = HubTextStyle(13, FontWeight.W500, lineHeight = 20, fontFamily = Mono),
-    monoSmall = HubTextStyle(10, FontWeight.W500, lineHeight = 16, fontFamily = Mono)
+    monoSmall = HubTextStyle(11, FontWeight.W500, lineHeight = 17, fontFamily = Mono)
 )
 
 val DarkHubTypography = LightHubTypography
