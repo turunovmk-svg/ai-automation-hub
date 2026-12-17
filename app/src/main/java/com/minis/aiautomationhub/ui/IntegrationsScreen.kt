@@ -877,9 +877,9 @@ fun IntegrationsScreen(
                     try {
                         AppSecrets.delete("X_ACCESS_TOKEN")
                         AppSecrets.delete("X_REFRESH_TOKEN")
-                        secure.removeSync("x_token_expires_at")
-                        secure.removeSync("x_oauth_state")
-                        secure.removeSync("x_oauth_verifier")
+                        check(secure.removeSync("x_token_expires_at")) { "Failed to remove OAuth metadata: x_token_expires_at" }
+                        check(secure.removeSync("x_oauth_state")) { "Failed to remove OAuth metadata: x_oauth_state" }
+                        check(secure.removeSync("x_oauth_verifier")) { "Failed to remove OAuth metadata: x_oauth_verifier" }
                         if (AppSecrets.has("X_ACCESS_TOKEN") || AppSecrets.has("X_REFRESH_TOKEN")) {
                             throw IllegalStateException("X token remains in secret store")
                         }
@@ -910,13 +910,13 @@ fun IntegrationsScreen(
                     try {
                         AppSecrets.delete("TIKTOK_ACCESS_TOKEN")
                         AppSecrets.delete("TIKTOK_REFRESH_TOKEN")
-                        secure.removeSync("tiktok_token_expires_at")
-                        secure.removeSync("tiktok_refresh_expires_at")
-                        secure.removeSync("tiktok_open_id")
-                        secure.removeSync("tiktok_granted_scopes")
-                        secure.removeSync("tiktok_oauth_state")
-                        secure.removeSync("tiktok_oauth_verifier")
-                        secure.removeSync("tiktok_oauth_redirect_uri")
+                        check(secure.removeSync("tiktok_token_expires_at")) { "Failed to remove OAuth metadata: tiktok_token_expires_at" }
+                        check(secure.removeSync("tiktok_refresh_expires_at")) { "Failed to remove OAuth metadata: tiktok_refresh_expires_at" }
+                        check(secure.removeSync("tiktok_open_id")) { "Failed to remove OAuth metadata: tiktok_open_id" }
+                        check(secure.removeSync("tiktok_granted_scopes")) { "Failed to remove OAuth metadata: tiktok_granted_scopes" }
+                        check(secure.removeSync("tiktok_oauth_state")) { "Failed to remove OAuth metadata: tiktok_oauth_state" }
+                        check(secure.removeSync("tiktok_oauth_verifier")) { "Failed to remove OAuth metadata: tiktok_oauth_verifier" }
+                        check(secure.removeSync("tiktok_oauth_redirect_uri")) { "Failed to remove OAuth metadata: tiktok_oauth_redirect_uri" }
                         if (AppSecrets.has("TIKTOK_ACCESS_TOKEN") || AppSecrets.has("TIKTOK_REFRESH_TOKEN")) {
                             throw IllegalStateException("TikTok token remains in secret store")
                         }
