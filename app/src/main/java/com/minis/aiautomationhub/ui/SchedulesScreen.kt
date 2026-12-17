@@ -57,8 +57,22 @@ fun SchedulesScreen() {
         return
     }
 
-    val scripts by remember { mutableStateOf(repository.getScripts()) }
+    var scripts by remember { mutableStateOf(repository.getScripts()) }
     var refreshKey by remember { mutableStateOf(0) }
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+
+    // Refresh schedules after returning from the editor; the screen may remain composed
+    // underneath navigation, so an initial remember(repository.getScripts()) is stale.
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, repository) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                scripts = repository.getScripts()
+                refreshKey++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // TASK E: сценарий с HTTP требует сети — WorkManager отложит запуск,
     // вместо того чтобы завершить его ошибкой (не создаём фиктивный SKIPPED)
