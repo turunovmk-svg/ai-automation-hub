@@ -273,6 +273,12 @@ fun IntegrationsScreen(
                         backendMessage = "HTTPS-адрес сохранён; доступность сервера ещё не проверена"
                     } catch (_: IllegalArgumentException) {
                         backendMessage = "Укажите корректный HTTPS URL без логина, пароля, query и fragment"
+                    } catch (_: IllegalStateException) {
+                        backendMessage = "Не удалось безопасно сохранить адрес. Проверьте защищённое хранилище и повторите попытку."
+                        backendState = IntegrationChecker.State.NOT_VERIFIED
+                    } catch (_: Exception) {
+                        backendMessage = "Не удалось сохранить адрес из-за внутренней ошибки. Проверьте настройки и повторите попытку."
+                        backendState = IntegrationChecker.State.NOT_VERIFIED
                     }
                 },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp),
