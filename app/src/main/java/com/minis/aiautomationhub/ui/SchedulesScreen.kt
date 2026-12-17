@@ -59,6 +59,7 @@ fun SchedulesScreen() {
 
     var scripts by remember { mutableStateOf(repository.getScripts()) }
     var refreshKey by remember { mutableStateOf(0) }
+    var scheduleMessage by remember { mutableStateOf<String?>(null) }
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
 
     // Refresh schedules after returning from the editor; the screen may remain composed
@@ -132,6 +133,15 @@ fun SchedulesScreen() {
                 subtitle = "ФОНОВОЕ ВЫПОЛНЕНИЕ · ТОЧНОЕ ВРЕМЯ НЕ ГАРАНТИРУЕТСЯ"
             )
 
+            scheduleMessage?.let { message ->
+                Text(
+                    text = message,
+                    style = typography.monoSmall,
+                    color = if (message.startsWith("Ошибка")) colors.error else colors.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
+                )
+            }
+
             androidx.compose.material3.Button(
                 onClick = { showShift = true },
                 modifier = Modifier.fillMaxWidth().padding(
@@ -161,26 +171,68 @@ fun SchedulesScreen() {
                     scheduleStatus = scheduleManager.statusOf(script.id),
                     requiresOpenBrowser = requiresOpenBrowser(script),
                     onToggle = { newValue ->
-                        prefs.edit().putBoolean("enabled_${script.id}", newValue).apply()
-                        if (newValue) {
-                            scheduleManager.schedulePeriodic(
-                                script.id,
-                                intervals(script.id),
-                                requiresNetwork = needsNetwork(script)
-                            )
+                        val oldEnabled = enabled(script.id)
+                        val persisted = prefs.edit().putBoolean("enabled_${script.id}", newValue).commit()
+                        if (!persisted) {
+                            scheduleMessage = "Ошибка: не удалось сохранить состояние расписания."
                         } else {
-                            scheduleManager.cancelPeriodic(script.id)
+                            try {
+                                if (newValue) {
+                                    scheduleManager.schedulePeriodic(
+                                        script.id,
+                                        intervals(script.id),
+                                        requiresNetwork = needsNetwork(script)
+                                    )
+                                } else {
+                                    scheduleManager.cancelPeriodic(script.id)
+                                }
+                                scheduleMessage = null
+                            } catch (_: Exception) {
+                                prefs.edit().putBoolean("enabled_${script.id}", oldEnabled).commit()
+                                runCatching {
+                                    if (oldEnabled) {
+                                        scheduleManager.schedulePeriodic(
+                                            script.id,
+                                            intervals(script.id),
+                                            requiresNetwork = needsNetwork(script)
+                                        )
+                                    } else {
+                                        scheduleManager.cancelPeriodic(script.id)
+                                    }
+                                }
+                                scheduleMessage = "Ошибка: WorkManager не подтвердил изменение расписания. Предыдущее состояние восстановлено, проверьте фоновые ограничения."
+                            }
                         }
                         refreshKey++
                     },
                     onIntervalChange = { newInterval ->
-                        prefs.edit().putLong("interval_${script.id}", newInterval).apply()
-                        if (enabled(script.id)) {
-                            scheduleManager.schedulePeriodic(
-                                script.id,
-                                newInterval,
-                                requiresNetwork = needsNetwork(script)
-                            )
+                        val oldInterval = intervals(script.id)
+                        val persisted = prefs.edit().putLong("interval_${script.id}", newInterval).commit()
+                        if (!persisted) {
+                            scheduleMessage = "Ошибка: не удалось сохранить интервал."
+                        } else {
+                            try {
+                                if (enabled(script.id)) {
+                                    scheduleManager.schedulePeriodic(
+                                        script.id,
+                                        newInterval,
+                                        requiresNetwork = needsNetwork(script)
+                                    )
+                                }
+                                scheduleMessage = null
+                            } catch (_: Exception) {
+                                prefs.edit().putLong("interval_${script.id}", oldInterval).commit()
+                                runCatching {
+                                    if (enabled(script.id)) {
+                                        scheduleManager.schedulePeriodic(
+                                            script.id,
+                                            oldInterval,
+                                            requiresNetwork = needsNetwork(script)
+                                        )
+                                    }
+                                }
+                                scheduleMessage = "Ошибка: не удалось применить интервал. Предыдущее значение восстановлено."
+                            }
                         }
                         refreshKey++
                     }
