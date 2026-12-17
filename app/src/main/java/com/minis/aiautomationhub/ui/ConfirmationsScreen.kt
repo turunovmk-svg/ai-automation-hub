@@ -95,34 +95,53 @@ fun ConfirmationsScreen(
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 10.dp)
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    if (script == null) {
+                        Text(
+                            text = "Сценарий больше не существует. Это подтверждение устарело и не может быть выполнено.",
+                            style = typography.bodySmall,
+                            color = colors.error,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
                         Button(
                             onClick = {
-                                script?.let(onApprove)
-                                refreshKey++
+                                if (repository.deletePendingConfirmation(item.id)) refreshKey++
                             },
-                            modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.plot,
-                                contentColor = colors.plotInverse
-                            ),
-                            shape = HubShape.none
-                        ) {
-                            Text("ПОДТВЕРДИТЬ", style = typography.monoMedium, color = colors.plotInverse)
-                        }
-                        Button(
-                            onClick = {
-                                script?.let(onReject)
-                                refreshKey++
-                            },
-                            modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
+                            modifier = Modifier.fillMaxWidth().height(HubComponent.ghostButtonHeight),
                             colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                             shape = HubShape.none
                         ) {
-                            Text("ОТКЛОНИТЬ", style = typography.monoMedium, color = colors.error)
+                            Text("УДАЛИТЬ УСТАРЕВШЕЕ ПОДТВЕРЖДЕНИЕ", style = typography.monoSmall, color = colors.error)
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    onApprove(script)
+                                    refreshKey++
+                                },
+                                modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.plot,
+                                    contentColor = colors.plotInverse
+                                ),
+                                shape = HubShape.none
+                            ) {
+                                Text("ПОДТВЕРДИТЬ", style = typography.monoMedium, color = colors.plotInverse)
+                            }
+                            Button(
+                                onClick = {
+                                    onReject(script)
+                                    refreshKey++
+                                },
+                                modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                                shape = HubShape.none
+                            ) {
+                                Text("ОТКЛОНИТЬ", style = typography.monoMedium, color = colors.error)
+                            }
                         }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
