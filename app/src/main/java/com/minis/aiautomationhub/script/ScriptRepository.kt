@@ -89,9 +89,17 @@ class ScriptRepository private constructor(context: Context) {
     /** Сохранить сценарий. Возвращает false, если сценарий с таким id уже существует и overwrite=false. */
     @Synchronized
     fun saveScript(script: ScriptDefinition, overwrite: Boolean = true): Boolean {
-        if (!isValidStorageId(script.id)) return false
+        // Validate at the persistence boundary, not only when a saved script is later loaded.
+        // Gson can bypass Kotlin constructor invariants, so never persist a blank name,
+        // non-positive version, or a payload the safe loader would subsequently reject.
+        if (!isValidStorageId(script.id) || script.name.isBlank() || script.version < 1) return false
         if (!overwrite && getScriptById(script.id) != null) return false
-        val json = gson.toJson(script)
+        val json = try {
+            gson.toJson(script)
+        } catch (_: Exception) {
+            return false
+        }
+        if (ScriptDefinition.fromJsonSafe(gson, json) == null) return false
         // A restored workflow and its tombstone are one logical state transition.
         // Commit both changes together: separate commits could leave a newer live
         // script beside an obsolete tombstone if the second write failed.
@@ -371,12 +379,24 @@ class ScriptRepository private constructor(context: Context) {
     /** Сохранить execution record и ограничить историю одним атомарным commit. */
     @Synchronized
     fun saveExecutionRecord(record: ExecutionRecord): Boolean {
-        if (!isValidStorageId(record.id) || !isValidStorageId(record.scriptId)) return false
+        if (!isValidStorageId(record.id) || !isValidStorageId(record.scriptId) ||
+            record.scriptName.isBlank() || record.startedAt.isBlank() ||
+            record.durationMs < 0L || record.log.any { it.length > 16_384 }
+        ) return false
         val json = try {
             gson.toJson(record)
         } catch (_: Exception) {
             return false
         }
+        // Reject records that serialize but cannot be safely read back (for example,
+        // an object assembled from corrupted Java/Gson data with missing Kotlin fields).
+        val payload = try { gson.fromJson(json, Map::class.java) } catch (_: Exception) { null }
+            ?: return false
+        if (payload["status"] != record.status.name ||
+            payload["id"] != record.id ||
+            payload["scriptId"] != record.scriptId ||
+            payload["log"] !is List<*>
+        ) return false
         val current = prefs.all.keys.filter { it.startsWith("exec_") }
         val parsed = current.mapNotNull { key ->
             val raw = prefs.getString(key, null) ?: return@mapNotNull null
@@ -454,7 +474,7 @@ class ScriptRepository private constructor(context: Context) {
 
     fun createEventTrigger(trigger: EventTrigger): Boolean {
         if (!isValidStorageId(trigger.id) || !isValidStorageId(trigger.scriptId)) return false
-        val json = gson.toJson(trigger)
+        val json = try { gson.toJson(trigger) } catch (_: Exception) { return false }
         return prefs.edit().putString("trigger_${trigger.id}", json).commit()
     }
 
@@ -482,8 +502,10 @@ class ScriptRepository private constructor(context: Context) {
     }
 
     fun savePendingConfirmation(confirmation: PendingConfirmation): Boolean {
-        if (!isValidStorageId(confirmation.id) || !isValidStorageId(confirmation.scriptId)) return false
-        val json = gson.toJson(confirmation)
+        if (!isValidStorageId(confirmation.id) || !isValidStorageId(confirmation.scriptId) ||
+            confirmation.prompt.isBlank() || confirmation.createdAt.isBlank()
+        ) return false
+        val json = try { gson.toJson(confirmation) } catch (_: Exception) { return false }
         return prefs.edit().putString("pending_${confirmation.id}", json).commit()
     }
 
