@@ -568,6 +568,20 @@ class ScriptRepository private constructor(context: Context) {
         return prefs.edit().putString("pending_${confirmation.id}", json).commit()
     }
 
+    /**
+     * Atomically consume a still-pending approval. Unlike deleting an arbitrary key,
+     * this returns false when another caller has already consumed the one-time approval.
+     */
+    @Synchronized
+    fun consumePendingConfirmation(id: String): Boolean {
+        if (!isValidStorageId(id)) return false
+        val pending = listPendingConfirmations().firstOrNull {
+            it.id == id && it.confirmed == null
+        } ?: return false
+        if (pending.stepId.isNullOrBlank() || !isValidStorageId(pending.scriptId)) return false
+        return prefs.edit().remove("pending_$id").commit()
+    }
+
     @Synchronized
     fun deletePendingConfirmation(id: String): Boolean {
         if (!isValidStorageId(id)) return false
