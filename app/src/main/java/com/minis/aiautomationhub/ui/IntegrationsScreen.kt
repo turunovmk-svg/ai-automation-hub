@@ -104,8 +104,8 @@ fun IntegrationsScreen(
     var checkingAi by remember { mutableStateOf(false) }
     var checkingX by remember { mutableStateOf(false) }
     var checkingTikTok by remember { mutableStateOf(false) }
-    var xState by remember { mutableStateOf(if (AppSecrets.has("X_ACCESS_TOKEN")) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
-    var tikTokState by remember { mutableStateOf(if (AppSecrets.has("TIKTOK_ACCESS_TOKEN")) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
+    var xState by remember { mutableStateOf(if (AppSecrets.has("X_ACCESS_TOKEN") || AppSecrets.has("X_REFRESH_TOKEN")) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
+    var tikTokState by remember { mutableStateOf(if (AppSecrets.has("TIKTOK_ACCESS_TOKEN") || AppSecrets.has("TIKTOK_REFRESH_TOKEN")) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
     var xDetail by remember { mutableStateOf("") }
     var tikTokDetail by remember { mutableStateOf("") }
     var integrationMessage by remember { mutableStateOf<String?>(null) }
@@ -179,14 +179,14 @@ fun IntegrationsScreen(
                     prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY"
                 aiSecretName = refreshedAiSecretName
                 // Reconcile presence and absence after returning from account/vault/settings.
-                xState = if (AppSecrets.has("X_ACCESS_TOKEN")) {
+                xState = if (AppSecrets.has("X_ACCESS_TOKEN") || AppSecrets.has("X_REFRESH_TOKEN")) {
                     xDetail = "OAuth-токен сохранён; проверьте подключение"
                     IntegrationChecker.State.NOT_VERIFIED
                 } else {
                     xDetail = ""
                     IntegrationChecker.State.NOT_CONFIGURED
                 }
-                tikTokState = if (AppSecrets.has("TIKTOK_ACCESS_TOKEN")) {
+                tikTokState = if (AppSecrets.has("TIKTOK_ACCESS_TOKEN") || AppSecrets.has("TIKTOK_REFRESH_TOKEN")) {
                     tikTokDetail = "OAuth-токен сохранён; проверьте подключение"
                     IntegrationChecker.State.NOT_VERIFIED
                 } else {
