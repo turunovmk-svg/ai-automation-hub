@@ -76,16 +76,41 @@ fun GraphEditor(
     // Автоматическая раскладка по умолчанию, если layout пуст
     val layout = remember(script.id, script.layout, script.steps) {
         val map = mutableMapOf<String, NodePosition>()
-        script.steps.forEachIndexed { index, step ->
-            map[step.id] = NodePosition(x = 24f, y = index * 160f)
-            if (step is ScriptStep.Condition) {
-                step.onTrue.forEachIndexed { i, child ->
-                    map[child.id] = NodePosition(x = 260f, y = index * 160f + 90f + i * 80f)
+
+        // Place nested nodes recursively. The old default layout only placed
+        // Condition children; Loop, Foreach, and confirmation children therefore
+        // fell back to (24dp, 0dp) and overlapped the first top-level node.
+        fun placeNested(step: ScriptStep, x: Float, y: Float) {
+            map[step.id] = NodePosition(x = x, y = y)
+            when (step) {
+                is ScriptStep.Condition -> {
+                    step.onTrue.forEachIndexed { i, child ->
+                        placeNested(child, x = x + 236f, y = y + 90f + i * 80f)
+                    }
+                    step.onFalse.forEachIndexed { i, child ->
+                        placeNested(child, x = x, y = y + 90f + i * 80f)
+                    }
                 }
-                step.onFalse.forEachIndexed { i, child ->
-                    map[child.id] = NodePosition(x = 24f, y = index * 160f + 90f + i * 80f)
+                is ScriptStep.Loop -> step.body.forEachIndexed { i, child ->
+                    placeNested(child, x = x + 236f, y = y + 90f + i * 80f)
                 }
+                is ScriptStep.Foreach -> step.body.forEachIndexed { i, child ->
+                    placeNested(child, x = x + 236f, y = y + 90f + i * 80f)
+                }
+                is ScriptStep.UserConfirmation -> {
+                    step.onConfirm.forEachIndexed { i, child ->
+                        placeNested(child, x = x + 236f, y = y + 90f + i * 80f)
+                    }
+                    step.onCancel.forEachIndexed { i, child ->
+                        placeNested(child, x = x, y = y + 90f + i * 80f)
+                    }
+                }
+                else -> Unit
             }
+        }
+
+        script.steps.forEachIndexed { index, step ->
+            placeNested(step, x = 24f, y = index * 160f)
         }
         // Saved coordinates override generated defaults, including after reopening.
         map.putAll(script.layout ?: emptyMap())
