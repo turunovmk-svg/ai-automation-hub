@@ -136,8 +136,15 @@ class ScheduleManager(private val context: Context) {
 
     /** Отменить периодическую задачу сценария. */
     fun cancelPeriodic(scriptId: String) {
+        require(scriptId.isNotBlank()) { "scriptId не может быть пустым" }
         workManager.cancelUniqueWork(periodicWorkName(scriptId))
         setStatus(scriptId, ScheduleStatus.NOT_SCHEDULED)
+    }
+
+    /** Отменить отложенный/выполняющийся разовый запуск сценария. */
+    fun cancelOnce(scriptId: String) {
+        require(scriptId.isNotBlank()) { "scriptId не может быть пустым" }
+        workManager.cancelUniqueWork(onceWorkName(scriptId))
     }
 
     /** Разовый фоновый запуск сценария. */
