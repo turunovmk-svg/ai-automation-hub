@@ -79,37 +79,44 @@ fun GraphEditor(
 
         // Lay out every nested node, not only direct Condition children. Without this,
         // nodes inside confirmation/loop/foreach blocks fall back to (24, 0) and overlap.
-        fun place(step: ScriptStep, x: Float, y: Float) {
+        lateinit var place: (ScriptStep, Float, Float) -> Float
+
+        fun placeSequence(steps: List<ScriptStep>, x: Float, startY: Float): Float {
+            var cursor = startY
+            steps.forEach { step ->
+                cursor = place(step, x, cursor) + 16f
+            }
+            return if (steps.isEmpty()) startY else cursor - 16f
+        }
+
+        place = { step, x, y ->
             map[step.id] = NodePosition(x = x, y = y)
             when (step) {
-                is ScriptStep.Condition -> {
-                    step.onTrue.forEachIndexed { index, child ->
-                        place(child, x + 236f, y + 96f + index * 92f)
-                    }
-                    step.onFalse.forEachIndexed { index, child ->
-                        place(child, x, y + 96f + index * 92f)
-                    }
-                }
-                is ScriptStep.UserConfirmation -> {
-                    step.onConfirm.forEachIndexed { index, child ->
-                        place(child, x + 236f, y + 96f + index * 92f)
-                    }
-                    step.onCancel.forEachIndexed { index, child ->
-                        place(child, x, y + 96f + index * 92f)
-                    }
-                }
-                is ScriptStep.Loop -> step.body.forEachIndexed { index, child ->
-                    place(child, x + 236f, y + 96f + index * 92f)
-                }
-                is ScriptStep.Foreach -> step.body.forEachIndexed { index, child ->
-                    place(child, x + 236f, y + 96f + index * 92f)
-                }
-                else -> Unit
+                is ScriptStep.Condition -> maxOf(
+                    y + 80f,
+                    placeSequence(step.onTrue, x + 236f, y + 96f),
+                    placeSequence(step.onFalse, x, y + 96f)
+                )
+                is ScriptStep.UserConfirmation -> maxOf(
+                    y + 80f,
+                    placeSequence(step.onConfirm, x + 236f, y + 96f),
+                    placeSequence(step.onCancel, x, y + 96f)
+                )
+                is ScriptStep.Loop -> maxOf(
+                    y + 80f,
+                    placeSequence(step.body, x + 236f, y + 96f)
+                )
+                is ScriptStep.Foreach -> maxOf(
+                    y + 80f,
+                    placeSequence(step.body, x + 236f, y + 96f)
+                )
+                else -> y + 80f
             }
         }
 
-        script.steps.forEachIndexed { index, step ->
-            place(step, x = 24f, y = index * 176f)
+        var rootY = 24f
+        script.steps.forEach { step ->
+            rootY = place(step, 24f, rootY) + 48f
         }
         // Saved coordinates override generated defaults, including after reopening.
         map.putAll(script.layout ?: emptyMap())
@@ -303,23 +310,31 @@ private fun GraphNodeView(
             val isPending = pendingPort?.first == node.stepId && pendingPort.second == port.id
             Box(
                 modifier = Modifier
-                    .padding(start = (nodeWidth - 6f).dp, top = portY.dp)
-                    .size(12.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(
-                        when (port.id) {
-                            "true" -> Color(0xFF34D399)
-                            "false" -> Color(0xFFFF6A55)
-                            else -> colors.plot
-                        }
-                    )
-                    .border(
-                        width = if (isPending) 2.dp else 0.dp,
-                        color = if (isPending) colors.plot else Color.Transparent,
-                        shape = RoundedCornerShape(6.dp)
-                    )
-                    .clickable { onPortTap(node.stepId, port.id) }
-            )
+                    .padding(start = (nodeWidth - 24f).dp, top = (portY - 18).dp)
+                    .size(48.dp)
+                    .clickable(
+                        onClickLabel = "Порт " + port.label.ifBlank { "следующий шаг" }
+                    ) { onPortTap(node.stepId, port.id) },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(
+                            when (port.id) {
+                                "true" -> Color(0xFF34D399)
+                                "false" -> Color(0xFFFF6A55)
+                                else -> colors.plot
+                            }
+                        )
+                        .border(
+                            width = if (isPending) 2.dp else 0.dp,
+                            color = if (isPending) colors.plot else Color.Transparent,
+                            shape = RoundedCornerShape(6.dp)
+                        )
+                )
+            }
         }
 
         // Индикатор выделения
