@@ -109,8 +109,14 @@ fun SchedulesScreen() {
     LaunchedEffect(scripts) {
         var cancelledLegacySchedule = false
         scripts.filter { requiresOpenBrowser(it) && prefs.getBoolean("enabled_${it.id}", false) }.forEach { script ->
-            prefs.edit().putBoolean("enabled_${script.id}", false).commit()
+            // Cancel both periodic and queued one-time work: a headless worker cannot
+            // safely execute a browser step even if it was queued by an older app version.
             scheduleManager.cancelPeriodic(script.id)
+            scheduleManager.cancelOnce(script.id)
+            val saved = prefs.edit().putBoolean("enabled_${script.id}", false).commit()
+            if (!saved) {
+                scheduleMessage = "Ошибка: фоновая задача браузера отменена, но не удалось сохранить выключенное расписание."
+            }
             cancelledLegacySchedule = true
         }
         if (cancelledLegacySchedule) refreshKey++
@@ -188,7 +194,7 @@ fun SchedulesScreen() {
                                 }
                                 scheduleMessage = null
                             } catch (_: Exception) {
-                                prefs.edit().putBoolean("enabled_${script.id}", oldEnabled).commit()
+                                val rollbackSaved = prefs.edit().putBoolean("enabled_${script.id}", oldEnabled).commit()
                                 runCatching {
                                     if (oldEnabled) {
                                         scheduleManager.schedulePeriodic(
@@ -200,7 +206,11 @@ fun SchedulesScreen() {
                                         scheduleManager.cancelPeriodic(script.id)
                                     }
                                 }
-                                scheduleMessage = "Ошибка: изменение расписания не применено. Предыдущее значение переключателя сохранено; проверьте состояние фонового задания и ограничения системы."
+                                scheduleMessage = if (rollbackSaved) {
+                                    "Ошибка: изменение расписания не применено. Предыдущее значение переключателя восстановлено; проверьте состояние фонового задания и ограничения системы."
+                                } else {
+                                    "Ошибка: изменение расписания не применено, и не удалось восстановить сохранённое значение переключателя. Проверьте настройки расписания."
+                                }
                             }
                         }
                         refreshKey++
@@ -221,7 +231,7 @@ fun SchedulesScreen() {
                                 }
                                 scheduleMessage = null
                             } catch (_: Exception) {
-                                prefs.edit().putLong("interval_${script.id}", oldInterval).commit()
+                                val rollbackSaved = prefs.edit().putLong("interval_${script.id}", oldInterval).commit()
                                 runCatching {
                                     if (enabled(script.id)) {
                                         scheduleManager.schedulePeriodic(
@@ -231,7 +241,11 @@ fun SchedulesScreen() {
                                         )
                                     }
                                 }
-                                scheduleMessage = "Ошибка: не удалось применить интервал. Предыдущее значение восстановлено."
+                                scheduleMessage = if (rollbackSaved) {
+                                    "Ошибка: не удалось применить интервал. Предыдущее значение восстановлено."
+                                } else {
+                                    "Ошибка: не удалось применить интервал и восстановить сохранённое значение. Проверьте настройки расписания."
+                                }
                             }
                         }
                         refreshKey++
