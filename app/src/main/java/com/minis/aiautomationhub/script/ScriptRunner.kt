@@ -315,7 +315,7 @@ class ScriptRunner(private val context: Context) {
         }
         // Consume this one-time approval durably before resuming. Deleting it only
         // after execution leaves a replay window if persistence fails after side effects.
-        if (!repository.deletePendingConfirmation(pending.id)) {
+        if (!repository.consumePendingConfirmation(pending.id)) {
             return ExecutionResult(
                 status = ScriptStatus.FAILED,
                 log = listOf("Не удалось надёжно использовать одноразовое подтверждение; действие не запускалось"),
