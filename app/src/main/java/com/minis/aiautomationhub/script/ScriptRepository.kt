@@ -332,20 +332,38 @@ class ScriptRepository private constructor(context: Context) {
     /** Удалить сценарий по объекту. */
     fun deleteScript(script: ScriptDefinition): Boolean = deleteScript(script.id)
 
-    /** Все execution records (история запусков). */
+    /** Все execution records (история запусков). Reject incomplete legacy/corrupt JSON before UI reads it. */
     fun getExecutionHistory(): List<ExecutionRecord> {
+        val validStatuses = ScriptStatus.values().map { it.name }.toSet()
         return prefs.all.keys
             .mapNotNull { key ->
-                if (key.startsWith("exec_")) {
-                    prefs.getString(key, null)?.let { json ->
-                        try {
-                            gson.fromJson(json, ExecutionRecord::class.java)
-                                ?.takeIf { it.id == key.removePrefix("exec_") && isValidStorageId(it.id) && isValidStorageId(it.scriptId) }
-                        } catch (e: Exception) {
-                            null
-                        }
-                    }
-                } else null
+                if (!key.startsWith("exec_")) return@mapNotNull null
+                val json = prefs.getString(key, null) ?: return@mapNotNull null
+                try {
+                    // Gson can construct Kotlin data classes with missing non-null fields set to null.
+                    // Validate the raw payload first so one damaged preference cannot crash the history screen.
+                    val payload = gson.fromJson(json, Map::class.java) ?: return@mapNotNull null
+                    val id = payload["id"] as? String ?: return@mapNotNull null
+                    val scriptId = payload["scriptId"] as? String ?: return@mapNotNull null
+                    val scriptName = payload["scriptName"] as? String ?: return@mapNotNull null
+                    val startedAt = payload["startedAt"] as? String ?: return@mapNotNull null
+                    val status = payload["status"] as? String ?: return@mapNotNull null
+                    val duration = payload["durationMs"] as? Number ?: return@mapNotNull null
+                    val log = payload["log"] as? List<*> ?: return@mapNotNull null
+                    if (id != key.removePrefix("exec_") ||
+                        !isValidStorageId(id) ||
+                        !isValidStorageId(scriptId) ||
+                        scriptName.isBlank() ||
+                        startedAt.isBlank() ||
+                        status !in validStatuses ||
+                        !duration.toDouble().isFinite() ||
+                        duration.toDouble() < 0.0 ||
+                        log.any { it !is String }
+                    ) return@mapNotNull null
+                    gson.fromJson(json, ExecutionRecord::class.java)
+                } catch (_: Exception) {
+                    null
+                }
             }
             .sortedByDescending { it.startedAt }
     }
