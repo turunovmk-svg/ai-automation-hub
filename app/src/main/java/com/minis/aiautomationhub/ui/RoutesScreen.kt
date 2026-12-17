@@ -962,6 +962,7 @@ private fun ModeButton(
     val active = mode == current
     Box(
         modifier = modifier
+            .sizeIn(minHeight = HubSpacing.minTouchTarget)
             .background(
                 if (active) colors.plot else colors.surfaceElevated,
                 RoundedCornerShape(2.dp)
@@ -986,6 +987,7 @@ private fun AddStepButton(label: String, onClick: () -> Unit) {
     val typography = hubTypography()
     Box(
         modifier = Modifier
+            .sizeIn(minHeight = HubSpacing.minTouchTarget)
             .background(colors.surfaceElevated, RoundedCornerShape(2.dp))
             .clickable { onClick() }
             .padding(horizontal = 10.dp, vertical = 8.dp)
