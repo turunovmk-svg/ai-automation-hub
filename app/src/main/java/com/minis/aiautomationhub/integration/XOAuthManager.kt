@@ -133,10 +133,9 @@ object XOAuthManager {
             // A new authorization must not inherit a refresh token from an older account/session.
             AppSecrets.delete("X_REFRESH_TOKEN")
         }
-        val expiresIn = payload.optLong("expires_in", 0L)
-        val now = System.currentTimeMillis()
-        if (expiresIn > 0L && expiresIn <= (Long.MAX_VALUE - now) / 1000L) {
-            check(secure.putStringSync("x_token_expires_at", (now + expiresIn * 1000L).toString()))
+        val expiry = tokenExpiryTimestamp(System.currentTimeMillis(), payload.optLong("expires_in", 0L))
+        if (expiry != null) {
+            check(secure.putStringSync("x_token_expires_at", expiry.toString()))
         } else {
             // Missing or out-of-range expiry is unknown, not proof that a previous token's expiry still applies.
             check(secure.removeSync("x_token_expires_at"))
@@ -175,10 +174,9 @@ object XOAuthManager {
         val accessToken = payload.optString("access_token").takeIf { it.isNotBlank() } ?: return false
         AppSecrets.put("X_ACCESS_TOKEN", accessToken)
         payload.optString("refresh_token").takeIf { it.isNotBlank() }?.let { AppSecrets.put("X_REFRESH_TOKEN", it) }
-        val expiresIn = payload.optLong("expires_in", 0L)
-        val now = System.currentTimeMillis()
-        if (expiresIn > 0L && expiresIn <= (Long.MAX_VALUE - now) / 1000L) {
-            check(secure.putStringSync("x_token_expires_at", (now + expiresIn * 1000L).toString()))
+        val expiry = tokenExpiryTimestamp(System.currentTimeMillis(), payload.optLong("expires_in", 0L))
+        if (expiry != null) {
+            check(secure.putStringSync("x_token_expires_at", expiry.toString()))
         } else {
             check(secure.removeSync("x_token_expires_at"))
         }
