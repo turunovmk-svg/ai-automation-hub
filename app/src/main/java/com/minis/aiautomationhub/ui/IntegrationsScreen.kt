@@ -287,6 +287,8 @@ fun IntegrationsScreen(
                                             else -> "Проверка не пройдена. Проверьте URL, Worker и D1-конфигурацию."
                                         }
                                     }
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
                                 } catch (_: Exception) {
                                     backendState = IntegrationChecker.State.FAILED
                                     backendMessage = "Проверка не пройдена. Проверьте URL, Worker и подключение."
@@ -512,6 +514,8 @@ fun IntegrationsScreen(
                             } else {
                                 tikTokOAuthMessage = "Подтвердите доступ в TikTok. Вернитесь сюда после завершения."
                             }
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
                         } catch (_: Exception) {
                             tikTokOAuthMessage = "Не удалось начать вход TikTok. Проверьте HTTPS backend, аккаунт Hub и секреты Worker."
                         } finally {
@@ -583,6 +587,8 @@ fun IntegrationsScreen(
                             } else {
                                 "Настройки автора загружены. Выберите уровень приватности."
                             }
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
                         } catch (_: Exception) {
                             tikTokPublishMessage = "Не удалось загрузить настройки автора. Проверьте токен и разрешение video.publish."
                         } finally {
