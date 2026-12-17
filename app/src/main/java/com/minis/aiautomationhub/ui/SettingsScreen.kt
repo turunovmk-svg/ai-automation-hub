@@ -272,6 +272,8 @@ fun SettingsScreen(
                             scope.launch {
                                 syncMessage = try {
                                     onSyncToggle(true) ?: "Синхронизация не вернула результат."
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
                                 } catch (_: Exception) {
                                     "Ошибка: синхронизация не завершена. Проверьте подключение и аккаунт."
                                 } finally {
