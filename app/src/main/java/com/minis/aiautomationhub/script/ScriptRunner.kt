@@ -255,6 +255,15 @@ class ScriptRunner(private val context: Context) {
             )
         )
         if (!historySaved) {
+            // A durable pending approval is the source of truth for a paused workflow.
+            // Do not turn it into FAILED: the UI/worker might then encourage a fresh run
+            // while the actionable pending record and checkpoint still exist.
+            if (persistedResult.status == ScriptStatus.WAITING_CONFIRMATION) {
+                return persistedResult.copy(
+                    log = persistedResult.log +
+                        "Ожидающее подтверждение сохранено, но запись истории не удалось сохранить. Не запускайте сценарий заново; откройте список подтверждений и проверьте состояние."
+                )
+            }
             // The side effects may already have happened; never silently report a fully
             // recorded run when its audit/history record could not be durably committed.
             return persistedResult.copy(
