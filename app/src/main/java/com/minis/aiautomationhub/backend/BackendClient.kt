@@ -29,6 +29,7 @@ class BackendClient private constructor(private val context: Context) {
     companion object {
         private const val MAX_REQUEST_BYTES = 900 * 1024
         private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+        private const val MAX_AUTH_TOKEN_CHARS = 16_384
         @Volatile private var instance: BackendClient? = null
 
         fun getInstance(context: Context): BackendClient {
@@ -67,15 +68,17 @@ class BackendClient private constructor(private val context: Context) {
         prefs.putString("backend_base_url", normalized)
     }
 
-    /** Сохранить auth токен после успешного входа (шифрованно). */
-    fun setAuthToken(token: String) {
-        prefs.putString("backend_auth_token", token)
+    /** Сохранить auth токен после успешного входа (шифрованно и синхронно). */
+    fun setAuthToken(token: String): Boolean {
+        val normalized = token.trim()
+        if (normalized.isEmpty() || normalized.length > MAX_AUTH_TOKEN_CHARS ||
+            normalized.any { it.isWhitespace() || it.isISOControl() }
+        ) return false
+        return prefs.putStringSync("backend_auth_token", normalized)
     }
 
     /** Очистить токен (выход). */
-    fun clearAuthToken() {
-        prefs.remove("backend_auth_token")
-    }
+    fun clearAuthToken(): Boolean = prefs.removeSync("backend_auth_token")
 
     /** Проверить, авторизован ли клиент. */
     fun isAuthenticated(): Boolean = !authToken.isNullOrEmpty()
@@ -228,7 +231,10 @@ class BackendClient private constructor(private val context: Context) {
         } catch (_: Exception) { null }
         if (token == null) return BackendResponse(false, response.statusCode, null,
             "Ответ сервера не содержит действительный токен авторизации")
-        setAuthToken(token)
+        if (!setAuthToken(token)) {
+            return BackendResponse(false, response.statusCode, null,
+                "Не удалось безопасно сохранить токен авторизации; повторите вход")
+        }
         return response
     }
 
@@ -253,7 +259,10 @@ class BackendClient private constructor(private val context: Context) {
                 error = "Ответ сервера не содержит действительный токен авторизации"
             )
         }
-        setAuthToken(token)
+        if (!setAuthToken(token)) {
+            return BackendResponse(false, response.statusCode, null,
+                "Не удалось безопасно сохранить токен авторизации; повторите вход")
+        }
         return response
     }
 
