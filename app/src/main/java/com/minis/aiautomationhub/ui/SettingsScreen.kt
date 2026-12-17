@@ -335,7 +335,7 @@ fun SettingsScreen(
 
             SettingRow(
                 label = "Аккаунт и синхронизация",
-                value = if (repository.isBackendAuthenticated()) "авторизован" else "не авторизован",
+                value = if (backendAuthenticated) "авторизован" else "не авторизован",
                 onClick = onAccountClick
             )
 
