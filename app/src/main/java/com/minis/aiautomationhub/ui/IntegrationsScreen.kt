@@ -110,6 +110,7 @@ fun IntegrationsScreen(
     var tikTokDetail by remember { mutableStateOf("") }
     var integrationMessage by remember { mutableStateOf<String?>(null) }
     var xClientId by remember { mutableStateOf(secure.getString("x_oauth_client_id", "") ?: "") }
+    var savedXClientId by remember { mutableStateOf(secure.getString("x_oauth_client_id", "") ?: "") }
     var xPostText by remember { mutableStateOf("") }
     var showXPublishConfirmation by remember { mutableStateOf(false) }
     var showXDisconnectConfirmation by remember { mutableStateOf(false) }
@@ -155,6 +156,24 @@ fun IntegrationsScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                // Refresh persisted integration settings without discarding unsaved edits.
+                if (backendUrl.trim().trimEnd('/') == savedBackendUrl) {
+                    val refreshedBackendUrl = (secure.getString("backend_base_url", "") ?: "").trim().trimEnd('/')
+                    if (refreshedBackendUrl != savedBackendUrl) {
+                        backendUrl = refreshedBackendUrl
+                        savedBackendUrl = refreshedBackendUrl
+                        backendState = if (refreshedBackendUrl.isBlank()) {
+                            IntegrationChecker.State.NOT_CONFIGURED
+                        } else {
+                            IntegrationChecker.State.NOT_VERIFIED
+                        }
+                        backendMessage = null
+                    }
+                }
+                val persistedXClientId = secure.getString("x_oauth_client_id", "") ?: ""
+                if (xClientId == savedXClientId) xClientId = persistedXClientId
+                savedXClientId = persistedXClientId
+
                 // Re-read the configured AI secret alias as well as secret presence.
                 val refreshedAiSecretName =
                     prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY"
@@ -463,6 +482,7 @@ fun IntegrationsScreen(
                 onClick = {
                     try {
                         xPublishMessage = XOAuthManager.beginAuthorization(context, xClientId)
+                        savedXClientId = secure.getString("x_oauth_client_id", "") ?: xClientId
                     } catch (_: Exception) {
                         xPublishMessage = "Не удалось начать OAuth X. Проверьте Client ID и настройки приложения."
                     }
