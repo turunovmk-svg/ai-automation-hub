@@ -141,13 +141,21 @@ fun IntegrationsScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                if (AppSecrets.has("X_ACCESS_TOKEN")) {
-                    xState = IntegrationChecker.State.NOT_VERIFIED
+                // Reconcile both presence and absence: a token may have been removed
+                // from the vault while another destination was open.
+                xState = if (AppSecrets.has("X_ACCESS_TOKEN")) {
                     xDetail = "OAuth-токен сохранён; проверьте подключение"
+                    IntegrationChecker.State.NOT_VERIFIED
+                } else {
+                    xDetail = ""
+                    IntegrationChecker.State.NOT_CONFIGURED
                 }
-                if (AppSecrets.has("TIKTOK_ACCESS_TOKEN")) {
-                    tikTokState = IntegrationChecker.State.NOT_VERIFIED
+                tikTokState = if (AppSecrets.has("TIKTOK_ACCESS_TOKEN")) {
                     tikTokDetail = "OAuth-токен сохранён; проверьте подключение"
+                    IntegrationChecker.State.NOT_VERIFIED
+                } else {
+                    tikTokDetail = ""
+                    IntegrationChecker.State.NOT_CONFIGURED
                 }
             }
         }
