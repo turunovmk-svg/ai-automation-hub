@@ -386,11 +386,20 @@ fun IntegrationsScreen(
                         checkingTelegram = true
                         integrationMessage = null
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) { checker.checkTelegram() }
-                            telegramState = result.state
-                            telegramDetail = result.detail
-                            checkingTelegram = false
-                            integrationMessage = "Telegram: ${result.detail}"
+                            try {
+                                val result = withContext(Dispatchers.IO) { checker.checkTelegram() }
+                                telegramState = result.state
+                                telegramDetail = result.detail
+                                integrationMessage = "Telegram: ${result.detail}"
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                telegramState = IntegrationChecker.State.FAILED
+                                telegramDetail = "Не удалось проверить подключение"
+                                integrationMessage = "Telegram: проверка не завершена. Проверьте сеть и секреты."
+                            } finally {
+                                checkingTelegram = false
+                            }
                         }
                     },
                     enabled = !checkingTelegram,
@@ -402,16 +411,25 @@ fun IntegrationsScreen(
                         checkingAi = true
                         integrationMessage = null
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                checker.checkAiEndpoint(
-                                    prefs.getString("base_url", "") ?: "",
-                                    prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY"
-                                )
+                            try {
+                                val result = withContext(Dispatchers.IO) {
+                                    checker.checkAiEndpoint(
+                                        prefs.getString("base_url", "") ?: "",
+                                        prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY"
+                                    )
+                                }
+                                aiState = result.state
+                                aiDetail = result.detail
+                                integrationMessage = "AI endpoint: ${result.detail}"
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                aiState = IntegrationChecker.State.FAILED
+                                aiDetail = "Не удалось проверить endpoint"
+                                integrationMessage = "AI endpoint: проверка не завершена. Проверьте URL, ключ и сеть."
+                            } finally {
+                                checkingAi = false
                             }
-                            aiState = result.state
-                            aiDetail = result.detail
-                            checkingAi = false
-                            integrationMessage = "AI endpoint: ${result.detail}"
                         }
                     },
                     enabled = !checkingAi,
@@ -658,14 +676,23 @@ fun IntegrationsScreen(
                     onClick = {
                         checkingX = true
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                if (AppSecrets.has("X_REFRESH_TOKEN")) XOAuthManager.refreshIfNeeded(context)
-                                checker.checkX()
+                            try {
+                                val result = withContext(Dispatchers.IO) {
+                                    if (AppSecrets.has("X_REFRESH_TOKEN")) XOAuthManager.refreshIfNeeded(context)
+                                    checker.checkX()
+                                }
+                                xState = result.state
+                                xDetail = result.detail
+                                integrationMessage = "X: ${result.detail}"
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                xState = IntegrationChecker.State.FAILED
+                                xDetail = "Не удалось проверить подключение"
+                                integrationMessage = "X: проверка не завершена. Проверьте токены и сеть."
+                            } finally {
+                                checkingX = false
                             }
-                            xState = result.state
-                            xDetail = result.detail
-                            checkingX = false
-                            integrationMessage = "X: ${result.detail}"
                         }
                     },
                     enabled = !checkingX,
@@ -676,14 +703,23 @@ fun IntegrationsScreen(
                     onClick = {
                         checkingTikTok = true
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                if (AppSecrets.has("TIKTOK_REFRESH_TOKEN")) TikTokOAuthManager.refreshIfNeeded(context)
-                                checker.checkTikTok()
+                            try {
+                                val result = withContext(Dispatchers.IO) {
+                                    if (AppSecrets.has("TIKTOK_REFRESH_TOKEN")) TikTokOAuthManager.refreshIfNeeded(context)
+                                    checker.checkTikTok()
+                                }
+                                tikTokState = result.state
+                                tikTokDetail = result.detail
+                                integrationMessage = "TikTok: ${result.detail}"
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                tikTokState = IntegrationChecker.State.FAILED
+                                tikTokDetail = "Не удалось проверить подключение"
+                                integrationMessage = "TikTok: проверка не завершена. Проверьте токены и сеть."
+                            } finally {
+                                checkingTikTok = false
                             }
-                            tikTokState = result.state
-                            tikTokDetail = result.detail
-                            checkingTikTok = false
-                            integrationMessage = "TikTok: ${result.detail}"
                         }
                     },
                     enabled = !checkingTikTok,
