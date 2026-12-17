@@ -39,10 +39,24 @@ class ScriptRunner(private val context: Context) {
     private fun migrateLegacyCheckpoints(context: Context) {
         val legacy = context.getSharedPreferences("ai_automation_hub_checkpoints", Context.MODE_PRIVATE)
         legacy.all.keys.filter { it.startsWith("cp_") }.forEach { key ->
-            val value = legacy.getString(key, null) ?: return@forEach
+            // SharedPreferences.getString throws if a legacy key was written with a
+            // different value type. One malformed checkpoint must not prevent every
+            // workflow from starting; discard only that unreadable legacy entry.
+            val value = try {
+                legacy.getString(key, null)
+            } catch (_: ClassCastException) {
+                legacy.edit().remove(key).commit()
+                null
+            } catch (_: Exception) {
+                null
+            } ?: return@forEach
+
+            // Remove plaintext only after the encrypted copy is durably present.
             if (prefs.getString(key, null) == null && !prefs.putStringSync(key, value)) {
                 return@forEach
             }
+            // If removal fails, leave the entry for a later retry rather than
+            // pretending migration completed. The encrypted copy remains available.
             legacy.edit().remove(key).commit()
         }
     }
