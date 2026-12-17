@@ -65,7 +65,9 @@ class BackendClient private constructor(private val context: Context) {
             !uri.host.isNullOrBlank() && uri.userInfo == null &&
             uri.query == null && uri.fragment == null
         ) { "Backend URL must be a valid HTTPS origin/path without credentials, query, or fragment" }
-        prefs.putString("backend_base_url", normalized)
+        check(prefs.putStringSync("backend_base_url", normalized)) {
+            "Could not securely persist backend URL"
+        }
     }
 
     /** Сохранить auth токен после успешного входа (шифрованно и синхронно). */
