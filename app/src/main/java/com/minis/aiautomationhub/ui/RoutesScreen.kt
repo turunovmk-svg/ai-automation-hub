@@ -87,6 +87,24 @@ internal fun findStepRecursively(steps: List<ScriptStep>, stepId: String): Scrip
     return null
 }
 
+/** Delete a step at any nesting depth while preserving all sibling steps and branches. */
+internal fun deleteStepRecursively(steps: List<ScriptStep>, stepId: String): List<ScriptStep> =
+    steps.filterNot { it.id == stepId }.map { current ->
+        when (current) {
+            is ScriptStep.Condition -> current.copy(
+                onTrue = deleteStepRecursively(current.onTrue, stepId),
+                onFalse = deleteStepRecursively(current.onFalse, stepId)
+            )
+            is ScriptStep.UserConfirmation -> current.copy(
+                onConfirm = deleteStepRecursively(current.onConfirm, stepId),
+                onCancel = deleteStepRecursively(current.onCancel, stepId)
+            )
+            is ScriptStep.Loop -> current.copy(body = deleteStepRecursively(current.body, stepId))
+            is ScriptStep.Foreach -> current.copy(body = deleteStepRecursively(current.body, stepId))
+            else -> current
+        }
+    }
+
 /** Replace a step by ID at any nesting depth, preserving all other branch/body data. */
 internal fun replaceStepRecursively(steps: List<ScriptStep>, updated: ScriptStep): List<ScriptStep> =
     steps.map { current ->
@@ -267,9 +285,14 @@ fun RoutesScreen(
 
     fun deleteStep(stepId: String) {
         val current = editing ?: return
+        val updatedSteps = deleteStepRecursively(current.steps, stepId)
+        if (updatedSteps == current.steps) {
+            validationMessage = "Шаг не найден: сценарий не изменён"
+            return
+        }
         persist(
             current.copy(
-                steps = current.steps.filterNot { it.id == stepId },
+                steps = updatedSteps,
                 connections = current.connections.filterNot { it.key == stepId || it.value.contains(stepId) },
                 version = current.version + 1
             )
