@@ -7,6 +7,15 @@ import org.junit.Test
 class IntegrationCheckerTest {
 
     @Test
+    fun `Telegram is connected only when top-level ok is true`() {
+        assertTrue(telegramTokenResponseConfirmsOk(200, """{"ok":true,"result":{"id":1}}"""))
+        assertFalse(telegramTokenResponseConfirmsOk(200, """{"ok":false,"message":"error","nested":{"ok":true}}"""))
+        assertFalse(telegramTokenResponseConfirmsOk(200, """{"message":"ok true"}"""))
+        assertFalse(telegramTokenResponseConfirmsOk(401, """{"ok":true}"""))
+        assertFalse(telegramTokenResponseConfirmsOk(200, "not json"))
+    }
+
+    @Test
     fun `unauthenticated AI endpoint probe never claims provider is connected`() {
         assertTrue(aiEndpointProbeState(200) == IntegrationChecker.State.NOT_VERIFIED)
         assertTrue(aiEndpointProbeState(401) == IntegrationChecker.State.NOT_VERIFIED)
