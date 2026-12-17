@@ -162,9 +162,12 @@ class BackendClient private constructor(private val context: Context) {
             }
 
             val statusCode = connection.responseCode
-            if (statusCode == 401 && requireAuth) {
-                // Do not keep presenting an expired/revoked session as authenticated.
+            val authTokenCleared = if (statusCode == 401 && requireAuth) {
+                // Do not silently ignore a failed credential cleanup: otherwise the
+                // client keeps presenting an expired token on every subsequent request.
                 clearAuthToken()
+            } else {
+                true
             }
             if (statusCode in 300..399) {
                 return BackendResponse(false, statusCode, null,
@@ -210,6 +213,10 @@ class BackendClient private constructor(private val context: Context) {
                 conflictScript = conflictScript,
                 error = when {
                     successful -> null
+                    statusCode == 401 && requireAuth && !authTokenCleared ->
+                        "Session expired or was rejected, and the saved token could not be cleared. Retry after checking secure storage; do not assume the session is signed out."
+                    statusCode == 401 && requireAuth ->
+                        "Session expired or was rejected. Sign in again."
                     statusCode == 409 && (path == "/auth/sync" || path == "/api/v1/scripts") ->
                         "Workflow version conflict: another device has different edits at the same version. Keep the local copy and resolve the conflict before retrying."
                     else -> "Backend request failed (HTTP $statusCode)"
