@@ -97,7 +97,9 @@ fun IntegrationsScreen(
     val repository = remember { ScriptRepository.getInstance(context) }
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("ai_automation_hub_ai", Context.MODE_PRIVATE) }
-    val aiSecretName = prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY"
+    var aiSecretName by remember {
+        mutableStateOf(prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY")
+    }
     var checkingTelegram by remember { mutableStateOf(false) }
     var checkingAi by remember { mutableStateOf(false) }
     var checkingX by remember { mutableStateOf(false) }
@@ -153,6 +155,8 @@ fun IntegrationsScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                // Re-read the configured AI secret alias as well as secret presence.
+                aiSecretName = prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY"
                 // Reconcile presence and absence after returning from account/vault/settings.
                 xState = if (AppSecrets.has("X_ACCESS_TOKEN")) {
                     xDetail = "OAuth-токен сохранён; проверьте подключение"
