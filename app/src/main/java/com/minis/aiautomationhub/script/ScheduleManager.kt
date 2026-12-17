@@ -106,7 +106,7 @@ class ScheduleManager(private val context: Context) {
             setStatus(scriptId, ScheduleStatus.PAUSED)
             workManager.cancelUniqueWork(periodicWorkName(scriptId))
             workManager.cancelUniqueWork(onceWorkName(scriptId))
-            return
+            throw IllegalStateException("Фоновое выполнение отключено в настройках приложения")
         }
         val networkRequired = requiresNetwork || script?.let { stepsRequireNetwork(it.steps) } == true
         val constraints = Constraints.Builder()
@@ -171,7 +171,7 @@ class ScheduleManager(private val context: Context) {
             // Do not leave an older one-time request queued after background execution
             // has been disabled; the worker would later wake only to fail its guard.
             workManager.cancelUniqueWork(onceWorkName(scriptId))
-            return
+            throw IllegalStateException("Фоновое выполнение отключено в настройках приложения")
         }
         val requiresNetwork = stepsRequireNetwork(script.steps)
         val constraints = Constraints.Builder()
