@@ -245,7 +245,7 @@ fun RoutesScreen(
         val from = pendingPort ?: return
         val current = editing ?: return
         if (from.second != "out") {
-            validationMessage = "Ветви TRUE/FALSE настраиваются внутри блока «Условие»"
+            validationMessage = "Выходы ветвей и циклов нельзя переназначить вручную. Настройте вложенные шаги в свойствах блока."
             pendingPort = null
             return
         }
