@@ -378,6 +378,7 @@ class ScriptRepository private constructor(context: Context) {
 
     /** Сохранить execution record и ограничить историю одним атомарным commit. */
     @Synchronized
+    @Synchronized
     fun saveExecutionRecord(record: ExecutionRecord): Boolean {
         if (!isValidStorageId(record.id) || !isValidStorageId(record.scriptId) ||
             record.scriptName.isBlank() || record.startedAt.isBlank() ||
@@ -416,6 +417,7 @@ class ScriptRepository private constructor(context: Context) {
     }
 
     /** Удалить все execution records. */
+    @Synchronized
     fun clearExecutionHistory(): Boolean {
         val editor = prefs.edit()
         prefs.all.keys.filter { it.startsWith("exec_") }.forEach { editor.remove(it) }
