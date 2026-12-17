@@ -770,4 +770,27 @@ class ScriptGraphValidatorTest {
         })
     }
 
+
+
+    @Test
+    fun `free-form reorder rejects a condition as either endpoint`() {
+        val condition = ScriptStep.Condition(
+            left = "x",
+            operator = "==",
+            right = "1",
+            onTrue = listOf(ScriptStep.Log("yes", id = "yes")),
+            onFalse = listOf(ScriptStep.Log("no", id = "no")),
+            id = "condition"
+        )
+        val ordinary = ScriptStep.Log("ordinary", id = "ordinary")
+        val script = ScriptDefinition(
+            id = "reorder-condition",
+            name = "Reorder condition",
+            steps = listOf(ordinary, condition)
+        )
+
+        assertNull(reorderTopLevelStepAfter(script, "ordinary", "condition"))
+        assertNull(reorderTopLevelStepAfter(script, "condition", "ordinary"))
+    }
+
 }
