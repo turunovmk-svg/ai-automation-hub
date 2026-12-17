@@ -92,6 +92,50 @@ internal fun replaceStepRecursively(steps: List<ScriptStep>, updated: ScriptStep
     }
 
 
+internal fun findStepRecursively(step: ScriptStep, stepId: String): ScriptStep? {
+    if (step.id == stepId) return step
+    val children = when (step) {
+        is ScriptStep.Condition -> step.onTrue + step.onFalse
+        is ScriptStep.UserConfirmation -> step.onConfirm + step.onCancel
+        is ScriptStep.Loop -> step.body
+        is ScriptStep.Foreach -> step.body
+        else -> emptyList()
+    }
+    return children.firstNotNullOfOrNull { findStepRecursively(it, stepId) }
+}
+
+/** Remove a step at any nesting depth without discarding sibling branches or loop bodies. */
+internal fun removeStepRecursively(steps: List<ScriptStep>, stepId: String): List<ScriptStep> =
+    steps.filterNot { it.id == stepId }.map { current ->
+        when (current) {
+            is ScriptStep.Condition -> current.copy(
+                onTrue = removeStepRecursively(current.onTrue, stepId),
+                onFalse = removeStepRecursively(current.onFalse, stepId)
+            )
+            is ScriptStep.UserConfirmation -> current.copy(
+                onConfirm = removeStepRecursively(current.onConfirm, stepId),
+                onCancel = removeStepRecursively(current.onCancel, stepId)
+            )
+            is ScriptStep.Loop -> current.copy(body = removeStepRecursively(current.body, stepId))
+            is ScriptStep.Foreach -> current.copy(body = removeStepRecursively(current.body, stepId))
+            else -> current
+        }
+    }
+
+/** Collect IDs from a step and all descendants before removing graph metadata. */
+internal fun collectStepIdsRecursively(step: ScriptStep): Set<String> = buildSet {
+    add(step.id)
+    val children = when (step) {
+        is ScriptStep.Condition -> step.onTrue + step.onFalse
+        is ScriptStep.UserConfirmation -> step.onConfirm + step.onCancel
+        is ScriptStep.Loop -> step.body
+        is ScriptStep.Foreach -> step.body
+        else -> emptyList()
+    }
+    children.forEach { addAll(collectStepIdsRecursively(it)) }
+}
+
+
 @Composable
 fun RoutesScreen(
     context: Context,
@@ -249,14 +293,26 @@ fun RoutesScreen(
 
     fun deleteStep(stepId: String) {
         val current = editing ?: return
-        persist(
+        val target = current.steps.firstNotNullOfOrNull { root ->
+            findStepRecursively(root, stepId)
+        } ?: return
+        val removedIds = collectStepIdsRecursively(target)
+        val saved = persist(
             current.copy(
-                steps = current.steps.filterNot { it.id == stepId },
-                connections = current.connections.filterNot { it.key == stepId || it.value.contains(stepId) },
+                steps = removeStepRecursively(current.steps, stepId),
+                connections = current.connections
+                    .filterKeys { it !in removedIds }
+                    .mapValues { (_, targets) -> targets.filterNot { it in removedIds } }
+                    .filterValues { it.isNotEmpty() },
+                layout = current.layout?.filterKeys { it !in removedIds },
                 version = current.version + 1
             )
         )
-        if (selectedStepId == stepId) selectedStepId = null
+        if (saved) {
+            if (selectedStepId in removedIds) selectedStepId = null
+            if (stepToEdit?.id in removedIds) stepToEdit = null
+            pendingPort = pendingPort?.takeIf { it.first !in removedIds }
+        }
     }
 
     fun moveStep(index: Int, direction: Int) {
