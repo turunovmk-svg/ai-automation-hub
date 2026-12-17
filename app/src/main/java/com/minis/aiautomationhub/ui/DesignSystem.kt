@@ -146,7 +146,10 @@ fun HubTextStyle(
         fontWeight = fontWeight,
         fontFamily = fontFamily,
         lineHeight = lineHeight?.let { it.sp } ?: TextUnit.Unspecified,
-        letterSpacing = TextUnit(letterSpacing, TextUnitType.Em)
+        // Use Sp consistently: TextField label animation interpolates TextStyles, and
+        // Compose cannot interpolate a Sp letterSpacing with an Em letterSpacing.
+        // The design tokens (-0.5, 0.4, etc.) are conventional letter-spacing values in sp.
+        letterSpacing = letterSpacing.sp
     )
 
 /*
