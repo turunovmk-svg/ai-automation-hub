@@ -178,6 +178,8 @@ fun DiagnosticsScreen(
             }
             items = result
             lastRun = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 items = listOf(
                     DiagnosticItem(
