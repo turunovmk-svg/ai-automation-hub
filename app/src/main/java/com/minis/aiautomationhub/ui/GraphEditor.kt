@@ -76,16 +76,40 @@ fun GraphEditor(
     // Автоматическая раскладка по умолчанию, если layout пуст
     val layout = remember(script.id, script.layout, script.steps) {
         val map = mutableMapOf<String, NodePosition>()
-        script.steps.forEachIndexed { index, step ->
-            map[step.id] = NodePosition(x = 24f, y = index * 160f)
-            if (step is ScriptStep.Condition) {
-                step.onTrue.forEachIndexed { i, child ->
-                    map[child.id] = NodePosition(x = 260f, y = index * 160f + 90f + i * 80f)
+
+        // Lay out every nested node, not only direct Condition children. Without this,
+        // nodes inside confirmation/loop/foreach blocks fall back to (24, 0) and overlap.
+        fun place(step: ScriptStep, x: Float, y: Float) {
+            map[step.id] = NodePosition(x = x, y = y)
+            when (step) {
+                is ScriptStep.Condition -> {
+                    step.onTrue.forEachIndexed { index, child ->
+                        place(child, x + 236f, y + 96f + index * 92f)
+                    }
+                    step.onFalse.forEachIndexed { index, child ->
+                        place(child, x, y + 96f + index * 92f)
+                    }
                 }
-                step.onFalse.forEachIndexed { i, child ->
-                    map[child.id] = NodePosition(x = 24f, y = index * 160f + 90f + i * 80f)
+                is ScriptStep.UserConfirmation -> {
+                    step.onConfirm.forEachIndexed { index, child ->
+                        place(child, x + 236f, y + 96f + index * 92f)
+                    }
+                    step.onCancel.forEachIndexed { index, child ->
+                        place(child, x, y + 96f + index * 92f)
+                    }
                 }
+                is ScriptStep.Loop -> step.body.forEachIndexed { index, child ->
+                    place(child, x + 236f, y + 96f + index * 92f)
+                }
+                is ScriptStep.Foreach -> step.body.forEachIndexed { index, child ->
+                    place(child, x + 236f, y + 96f + index * 92f)
+                }
+                else -> Unit
             }
+        }
+
+        script.steps.forEachIndexed { index, step ->
+            place(step, x = 24f, y = index * 176f)
         }
         // Saved coordinates override generated defaults, including after reopening.
         map.putAll(script.layout ?: emptyMap())
