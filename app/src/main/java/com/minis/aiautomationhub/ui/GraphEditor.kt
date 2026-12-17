@@ -310,7 +310,7 @@ private fun GraphNodeView(
             val isPending = pendingPort?.first == node.stepId && pendingPort.second == port.id
             Box(
                 modifier = Modifier
-                    .padding(start = (nodeWidth - 24f).dp, top = (portY - 18).dp)
+                    .offset(x = (nodeWidth - 24f).dp, y = (portY - 18).dp)
                     .size(48.dp)
                     .clickable(
                         onClickLabel = "Порт " + port.label.ifBlank { "следующий шаг" }
