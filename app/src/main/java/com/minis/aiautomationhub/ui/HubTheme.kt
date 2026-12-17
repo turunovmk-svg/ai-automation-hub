@@ -53,12 +53,6 @@ private val ThemeModeSaver: Saver<ThemeMode, Any> = listSaver(
     }
 )
 
-private fun ThemeMode.toString(): String = when (this) {
-    is ThemeMode.Light -> "Light"
-    is ThemeMode.Dark -> "Dark"
-    is ThemeMode.System -> "System"
-}
-
 /**
  * Корневая тема приложения.
  */
@@ -149,13 +143,17 @@ private fun toMaterialTypography(t: HubTypography): Typography =
     Typography(
         displayLarge = t.displayLarge,
         displayMedium = t.headlineLarge,
+        displaySmall = t.headlineLarge,
         headlineLarge = t.headlineLarge,
         headlineMedium = t.headlineLarge,
+        headlineSmall = t.titleLarge,
         titleLarge = t.titleLarge,
+        titleMedium = t.titleMedium,
+        titleSmall = t.labelLarge,
         bodyLarge = t.bodyLarge,
         bodyMedium = t.bodyMedium,
         bodySmall = t.bodySmall,
         labelLarge = t.labelLarge,
-        labelMedium = t.monoSmall,
-        labelSmall = t.monoSmall
+        labelMedium = t.labelMedium,
+        labelSmall = t.labelSmall
     )
