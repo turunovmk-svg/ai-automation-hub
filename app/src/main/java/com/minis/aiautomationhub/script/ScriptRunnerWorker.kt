@@ -65,7 +65,11 @@ class ScriptRunnerWorker(
                 // The pending confirmation is already durably stored by ScriptRunner.
                 // Notification permission/channel failures must not turn that valid
                 // state into a failed WorkManager job or cause an unsafe rerun.
-                runCatching { notifyConfirmationRequired() }
+                try {
+                    notifyConfirmationRequired()
+                } catch (_: Exception) {
+                    // The app's pending-confirmation screen remains the source of truth.
+                }
                 Result.success(
                     workDataOf(KEY_STATUS to "waiting_confirmation", KEY_DURATION to result.durationMs)
                 )
