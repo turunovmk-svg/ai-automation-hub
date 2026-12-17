@@ -501,11 +501,34 @@ class ScriptRepository private constructor(context: Context) {
             }
     }
 
+    @Synchronized
     fun savePendingConfirmation(confirmation: PendingConfirmation): Boolean {
         if (!isValidStorageId(confirmation.id) || !isValidStorageId(confirmation.scriptId) ||
-            confirmation.prompt.isBlank() || confirmation.createdAt.isBlank()
+            confirmation.prompt.isBlank() || confirmation.createdAt.isBlank() ||
+            (confirmation.stepId != null && !isValidStorageId(confirmation.stepId))
         ) return false
+
+        // A workflow has one durable checkpoint at a time. Multiple outstanding
+        // approvals for the same script could make the UI approve a stale prompt while
+        // the checkpoint points at a different action.
+        val conflictingPending = listPendingConfirmations().any {
+            it.scriptId == confirmation.scriptId &&
+                it.id != confirmation.id &&
+                it.confirmed == null
+        }
+        if (conflictingPending) return false
+
         val json = try { gson.toJson(confirmation) } catch (_: Exception) { return false }
+        val parsed = try {
+            gson.fromJson(json, PendingConfirmation::class.java)
+        } catch (_: Exception) {
+            null
+        } ?: return false
+        if (parsed.id != confirmation.id ||
+            parsed.scriptId != confirmation.scriptId ||
+            parsed.stepId != confirmation.stepId ||
+            parsed.confirmed != confirmation.confirmed
+        ) return false
         return prefs.edit().putString("pending_${confirmation.id}", json).commit()
     }
 
