@@ -451,10 +451,11 @@ class ScriptRepository private constructor(context: Context) {
     /** Проверить, настроен ли HTTPS endpoint синхронизации. */
     fun isBackendConfigured(): Boolean = backend.isConfigured()
 
-    /** Выйти из backend. */
-    fun logoutFromBackend() {
-        backend.clearAuthToken()
-    }
+    /**
+     * Выйти из backend. Возвращает false, если защищённое хранилище не подтвердило
+     * удаление токена; вызывающий экран не должен показывать успешный выход в этом случае.
+     */
+    fun logoutFromBackend(): Boolean = backend.clearAuthToken()
 
     // --- Event triggers ---
 
