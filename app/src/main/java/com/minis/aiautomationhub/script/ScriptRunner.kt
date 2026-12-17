@@ -139,6 +139,7 @@ class ScriptRunner(private val context: Context) {
             }
             // Чекпоинт НЕ удаляем заранее: если возобновлённый запуск упадёт,
             // он должен остаться для следующего resume.
+            val executionStartedAt = System.currentTimeMillis()
             var result = try {
                 engine.execute(script, resumeFrom = checkpoint)
             } catch (cancelled: CancellationException) {
@@ -150,14 +151,14 @@ class ScriptRunner(private val context: Context) {
                     ExecutionResult(
                         status = ScriptStatus.CANCELLED,
                         log = listOf("Выполнение отменено. Контрольная точка удалена, так как результат текущего действия мог быть неизвестен; безопасное продолжение недоступно."),
-                        durationMs = 0,
+                        durationMs = System.currentTimeMillis() - executionStartedAt,
                         error = "EXECUTION_CANCELLED"
                     )
                 } else {
                     ExecutionResult(
                         status = ScriptStatus.FAILED,
                         log = listOf("Выполнение отменено, но контрольную точку не удалось удалить. Не возобновляйте сценарий автоматически: внешнее действие могло уже выполниться."),
-                        durationMs = 0,
+                        durationMs = System.currentTimeMillis() - executionStartedAt,
                         error = "CANCELLED_CHECKPOINT_CLEANUP_FAILED"
                     )
                 }
