@@ -69,12 +69,23 @@ fun HomeScreen(
     }
 
     var scripts by remember { mutableStateOf(repository.getScripts()) }
+    var executionsVersion by remember { mutableStateOf(0) }
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, repository) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                scripts = repository.getScripts()
+                executionsVersion++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val runner = remember { com.minis.aiautomationhub.script.ScriptRunner(context) }
     var runningScriptId by remember { mutableStateOf<String?>(null) }
     var liveProgress by remember {
         mutableStateOf<com.minis.aiautomationhub.script.ScriptExecutionProgress?>(null)
     }
-    var executionsVersion by remember { mutableStateOf(0) }
     val executions by remember(executionsVersion) { mutableStateOf(repository.getExecutionHistory()) }
 
     // TASK D: опрос реального состояния выполнения (без фиктивных статусов)
