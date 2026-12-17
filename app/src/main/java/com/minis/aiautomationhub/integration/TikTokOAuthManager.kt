@@ -182,9 +182,9 @@ object TikTokOAuthManager {
     }
 
     private fun storeExpiry(secure: SecurePreferences, key: String, seconds: Long) {
-        val now = System.currentTimeMillis()
-        if (seconds > 0L && seconds <= (Long.MAX_VALUE - now) / 1000L) {
-            check(secure.putStringSync(key, (now + seconds * 1000L).toString()))
+        val expiry = tokenExpiryTimestamp(System.currentTimeMillis(), seconds)
+        if (expiry != null) {
+            check(secure.putStringSync(key, expiry.toString()))
         } else {
             // Never reuse expiry metadata from a previous token when the provider omits it.
             check(secure.removeSync(key))
