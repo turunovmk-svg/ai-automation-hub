@@ -309,8 +309,9 @@ fun RoutesScreen(
         }
         val updatedSteps = deleteStepRecursively(current.steps, stepId)
         val updatedConnections = current.connections
-            .filterNot { (source, targets) -> source in removedIds || targets.any { it in removedIds } }
+            .filterKeys { it !in removedIds }
             .mapValues { (_, targets) -> targets.filterNot { it in removedIds } }
+            .filterValues { it.isNotEmpty() }
         val updatedLayout = current.layout?.filterKeys { it !in removedIds }
         if (persist(
             current.copy(
