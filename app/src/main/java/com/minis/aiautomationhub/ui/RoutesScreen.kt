@@ -855,16 +855,19 @@ fun RoutesScreen(
                 onDismiss = { stepToEdit = null },
                 onSave = { updatedStep ->
                     val current = editing
-                    if (current != null) {
+                    if (current == null) {
+                        stepToEdit = null
+                    } else {
                         val newSteps = replaceStepRecursively(current.steps, updatedStep)
                         if (persist(current.copy(
                             steps = newSteps,
                             version = current.version + 1
                         ))) {
                             validationMessage = "Шаг «${stepLabelOf(updatedStep)}» сохранён"
+                            stepToEdit = null
                         }
+                        // Keep the dialog and the user's edits open when persistence fails.
                     }
-                    stepToEdit = null
                 }
             )
         }
