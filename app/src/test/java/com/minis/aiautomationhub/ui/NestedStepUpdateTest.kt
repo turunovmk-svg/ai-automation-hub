@@ -4,6 +4,7 @@ import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptValue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,6 +14,22 @@ class NestedStepUpdateTest {
         assertEquals(6, nextScriptVersion(5, 5))
         assertEquals(9, nextScriptVersion(5, 9))
         assertTrue(nextScriptVersion(Int.MAX_VALUE, Int.MAX_VALUE) == null)
+    }
+
+    @Test
+    fun `finds nested steps for graph editor selection`() {
+        val nested = ScriptStep.Log("inside", id = "nested")
+        val scriptSteps = listOf(
+            ScriptStep.Condition(
+                left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+                onTrue = listOf(nested), onFalse = emptyList(), id = "condition"
+            ),
+            ScriptStep.Loop(1, listOf(ScriptStep.Log("loop", id = "loop-child")), id = "loop")
+        )
+
+        assertEquals(nested, findStepRecursively(scriptSteps, "nested"))
+        assertEquals("loop", (findStepRecursively(scriptSteps, "loop-child") as ScriptStep.Log).message)
+        assertNull(findStepRecursively(scriptSteps, "missing"))
     }
 
     @Test
