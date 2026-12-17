@@ -62,7 +62,10 @@ class ScriptRunnerWorker(
                 workDataOf(KEY_DURATION to result.durationMs)
             )
             ScriptStatus.WAITING_CONFIRMATION -> {
-                notifyConfirmationRequired()
+                // The pending confirmation is already durably stored by ScriptRunner.
+                // Notification permission/channel failures must not turn that valid
+                // state into a failed WorkManager job or cause an unsafe rerun.
+                runCatching { notifyConfirmationRequired() }
                 Result.success(
                     workDataOf(KEY_STATUS to "waiting_confirmation", KEY_DURATION to result.durationMs)
                 )
