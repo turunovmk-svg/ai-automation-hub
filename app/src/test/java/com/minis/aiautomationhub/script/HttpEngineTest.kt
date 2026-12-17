@@ -5,6 +5,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.ProxySelector
+import java.net.SocketAddress
+import java.net.URI
 import java.net.ServerSocket
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -276,5 +281,50 @@ class HttpEngineTest {
             serverThread.join(1000)
         }
     }
+
+
+    @Test fun systemProxyCannotOverridePinnedDirectConnection() {
+        val previousSelector = ProxySelector.getDefault()
+        ServerSocket(0).use { server ->
+            server.soTimeout = 2000
+            ProxySelector.setDefault(object : ProxySelector() {
+                override fun select(uri: URI): List<Proxy> =
+                    listOf(Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", 1)))
+
+                override fun connectFailed(uri: URI, sa: SocketAddress, ioe: java.io.IOException) = Unit
+            })
+            val serverThread = Thread {
+                try {
+                    server.accept().use { socket ->
+                        val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                        while (true) {
+                            val line = reader.readLine() ?: break
+                            if (line.isEmpty()) break
+                        }
+                        socket.getOutputStream().write(
+                            "HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\nok".toByteArray(Charsets.US_ASCII)
+                        )
+                        socket.getOutputStream().flush()
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            try {
+                val engine = HttpEngine(
+                    addressChecker = { _, _ -> null },
+                    dnsResolver = { listOf(InetAddress.getByName("127.0.0.1")) }
+                )
+                val result = engine.execute(
+                    request("http://pinned.example:${server.localPort}/").copy(timeoutMs = 1500)
+                )
+                assertTrue("Request should connect to the validated destination, not the system proxy: ${result.errorMessage}", result.success)
+                assertEquals("ok", result.body)
+            } finally {
+                ProxySelector.setDefault(previousSelector)
+                server.close()
+                serverThread.join(1000)
+            }
+        }
+    }
+
 
 }
