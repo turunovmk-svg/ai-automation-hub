@@ -532,6 +532,7 @@ class ScriptRepository private constructor(context: Context) {
         return prefs.edit().putString("pending_${confirmation.id}", json).commit()
     }
 
+    @Synchronized
     fun deletePendingConfirmation(id: String): Boolean {
         if (!isValidStorageId(id)) return false
         return prefs.edit().remove("pending_$id").commit()
