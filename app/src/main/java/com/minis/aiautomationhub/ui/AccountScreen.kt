@@ -189,6 +189,8 @@ fun AccountScreen(
                                                 "Ошибка входа: ${response.error ?: response.statusCode}"
                                         }
                                     }
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
                                 } catch (e: Exception) {
                                     loginMessage = "Не удалось выполнить вход. Проверьте сеть и настройки сервера."
                                 } finally {
@@ -289,6 +291,8 @@ fun AccountScreen(
                                         }
                                     }
                                 }
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
                             } catch (e: Exception) {
                                 syncMessage = "Не удалось выполнить синхронизацию. Проверьте сеть и настройки сервера."
                             } finally {
