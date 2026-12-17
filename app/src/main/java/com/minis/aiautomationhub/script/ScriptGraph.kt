@@ -165,7 +165,12 @@ fun reorderTopLevelStepAfter(
     val sourceIndex = script.steps.indexOfFirst { it.id == fromStepId }
     val targetIndex = script.steps.indexOfFirst { it.id == toStepId }
     if (sourceIndex < 0 || targetIndex < 0) return null
-    if (script.steps[sourceIndex] is ScriptStep.Condition) return null
+    // Free-form graph gestures only reorder ordinary top-level steps. Conditions
+    // own explicit true/false child lists, so moving one through this path would
+    // make the visual gesture ambiguous and could misrepresent branch semantics.
+    if (script.steps[sourceIndex] is ScriptStep.Condition ||
+        script.steps[targetIndex] is ScriptStep.Condition
+    ) return null
 
     val reordered = script.steps.toMutableList()
     val target = reordered.removeAt(targetIndex)
