@@ -44,19 +44,40 @@ class SecurePreferences private constructor(context: Context) {
     }
 
     fun getString(key: String, defaultValue: String?): String? =
-        prefs.getString(key, defaultValue) ?: defaultValue
+        try {
+            prefs.getString(key, defaultValue) ?: defaultValue
+        } catch (_: Exception) {
+            defaultValue
+        }
 
     fun putString(key: String, value: String) {
-        prefs.edit().putString(key, value).apply()
+        try {
+            prefs.edit().putString(key, value).apply()
+        } catch (_: Exception) {
+            // Never fall back to plaintext storage if the encrypted store is unavailable.
+        }
     }
 
-    /** Synchronous write for execution checkpoints that must persist before continuing. */
+    /** Synchronous write for credentials/checkpoints that must persist before continuing. */
     fun putStringSync(key: String, value: String): Boolean =
-        prefs.edit().putString(key, value).commit()
+        try {
+            prefs.edit().putString(key, value).commit()
+        } catch (_: Exception) {
+            false
+        }
 
     fun remove(key: String) {
-        prefs.edit().remove(key).apply()
+        try {
+            prefs.edit().remove(key).apply()
+        } catch (_: Exception) {
+            // Keep failure contained; callers needing certainty should use removeSync().
+        }
     }
 
-    fun removeSync(key: String): Boolean = prefs.edit().remove(key).commit()
+    fun removeSync(key: String): Boolean =
+        try {
+            prefs.edit().remove(key).commit()
+        } catch (_: Exception) {
+            false
+        }
 }
