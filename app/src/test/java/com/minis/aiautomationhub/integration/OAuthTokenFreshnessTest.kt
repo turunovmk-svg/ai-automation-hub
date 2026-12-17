@@ -1,5 +1,6 @@
 package com.minis.aiautomationhub.integration
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,4 +24,18 @@ class OAuthTokenFreshnessTest {
     fun farFutureExpiryDoesNotOverflow() {
         assertTrue(isAccessTokenFresh(Long.MAX_VALUE, 1_000_000L))
     }
+
+    @Test
+    fun missingNonPositiveAndOverflowingLifetimesHaveNoExpiry() {
+        assertEquals(null, tokenExpiryTimestamp(1_000L, 0L))
+        assertEquals(null, tokenExpiryTimestamp(1_000L, -1L))
+        assertEquals(null, tokenExpiryTimestamp(-1L, 60L))
+        assertEquals(null, tokenExpiryTimestamp(1_000L, Long.MAX_VALUE))
+    }
+
+    @Test
+    fun convertsValidLifetimeToAbsoluteExpiry() {
+        assertEquals(61_000L, tokenExpiryTimestamp(1_000L, 60L))
+    }
+
 }
