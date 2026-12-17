@@ -917,16 +917,26 @@ fun RoutesScreen(
                 onDismiss = { stepToEdit = null },
                 onSave = { updatedStep ->
                     val current = editing
-                    if (current != null) {
-                        val newSteps = replaceStepRecursively(current.steps, updatedStep)
-                        if (persist(current.copy(
-                            steps = newSteps,
-                            version = current.version + 1
-                        ))) {
-                            validationMessage = "Шаг «${stepLabelOf(updatedStep)}» сохранён"
+                    if (current == null) {
+                        validationMessage = "Ошибка: сценарий больше не выбран; изменения шага не сохранены"
+                    } else {
+                        val stepStillExists = current.steps.any { root ->
+                            findStepRecursively(root, updatedStep.id) != null
+                        }
+                        if (!stepStillExists) {
+                            validationMessage = "Ошибка: шаг уже удалён; повторно откройте редактор"
+                            stepToEdit = null
+                        } else {
+                            val newSteps = replaceStepRecursively(current.steps, updatedStep)
+                            if (persist(current.copy(
+                                steps = newSteps,
+                                version = current.version + 1
+                            ))) {
+                                validationMessage = "Шаг «${stepLabelOf(updatedStep)}» сохранён"
+                                stepToEdit = null
+                            }
                         }
                     }
-                    stepToEdit = null
                 }
             )
         }
