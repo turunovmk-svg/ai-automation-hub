@@ -660,7 +660,7 @@ private fun NestedStepsEditor(
             step = nested,
             onDismiss = { selectedStep = null },
             onSave = { updated ->
-                onChange(steps.map { if (it.id == updated.id) updated else it })
+                onChange(replaceStepRecursively(steps, updated))
                 selectedStep = null
             }
         )
