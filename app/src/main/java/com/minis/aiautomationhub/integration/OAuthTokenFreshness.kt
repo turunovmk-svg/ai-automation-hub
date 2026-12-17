@@ -10,3 +10,13 @@ internal fun isAccessTokenFresh(expiresAtMillis: Long?, nowMillis: Long): Boolea
     // Avoid subtraction overflow when parsing malformed persisted metadata.
     return expiresAtMillis > nowMillis && expiresAtMillis - nowMillis > 60_000L
 }
+
+/**
+ * Convert provider lifetime seconds to an absolute timestamp without overflow.
+ * Null means missing, invalid, or out-of-range expiry metadata.
+ */
+internal fun tokenExpiryTimestamp(nowMillis: Long, expiresInSeconds: Long): Long? {
+    if (nowMillis < 0L || expiresInSeconds <= 0L) return null
+    if (expiresInSeconds > (Long.MAX_VALUE - nowMillis) / 1000L) return null
+    return nowMillis + expiresInSeconds * 1000L
+}
