@@ -34,7 +34,15 @@ fun rememberThemeMode(): MutableState<ThemeMode> {
 }
 
 private val ThemeModeSaver: Saver<ThemeMode, Any> = listSaver(
-    save = { listOf(it.toString()) },
+    save = {
+        listOf(
+            when (it) {
+                ThemeMode.Light -> "Light"
+                ThemeMode.Dark -> "Dark"
+                ThemeMode.System -> "System"
+            }
+        )
+    },
     restore = { list ->
         val str = list.firstOrNull() ?: "System"
         when (str) {
