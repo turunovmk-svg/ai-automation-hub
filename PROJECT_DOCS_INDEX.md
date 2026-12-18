@@ -43,10 +43,10 @@ This index prevents old reports from being mistaken for the current state. Docum
 
 ## CI configurations
 
-- `.github/workflows/android-validation.yml`: GitHub Actions Android validation workflow.
-- `.github/workflows/build-apk.yml`: separate APK build workflow.
-- `.gitlab-ci.yml`: gated GitLab pipeline.
-- `.circleci/config.yml`: CircleCI pipeline with its own parameter/trigger rules.
+- `.github/workflows/android-validation.yml`: GitHub Actions Android validation on pull requests or manual dispatch.
+- `.github/workflows/build-apk.yml`: APK build is manual-dispatch only; pushes do not automatically consume CI minutes.
+- `.gitlab-ci.yml`: gated GitLab pipeline (`RUN_VERIFICATION=true`, `[verify]` commit marker, or tag).
+- `.circleci/config.yml`: CircleCI pipeline gated by the `run_verification` boolean, default `false`.
 
 These are separate provider integrations, not proof of a working or successful CI run. Keep them only while their intended provider-specific use is understood; do not trigger them during source-only work.
 
