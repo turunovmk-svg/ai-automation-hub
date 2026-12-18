@@ -62,6 +62,7 @@ fun NotesScreen(context: Context) {
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
     var minutesText by remember { mutableStateOf("") }
+    var editingNoteId by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("ЗАМЕТКИ И ТАЙМЕР", style = hubTypography().monoMedium)
@@ -87,22 +88,38 @@ fun NotesScreen(context: Context) {
                 cleanTitle.isBlank() -> message = "Добавь заголовок заметки."
                 minutesText.isNotBlank() && (minutes == null || minutes < 1L) -> message = "Укажи таймер в минутах: число от 1."
                 else -> {
-                    val note = HubNote(UUID.randomUUID().toString(), cleanTitle, cleanBody, System.currentTimeMillis(), minutes)
-                    val updated = listOf(note) + notes
+                    val editingId = editingNoteId
+                    val previous = notes.firstOrNull { it.id == editingId }
+                    val note = HubNote(
+                        id = previous?.id ?: UUID.randomUUID().toString(),
+                        title = cleanTitle,
+                        body = cleanBody,
+                        createdAt = previous?.createdAt ?: System.currentTimeMillis(),
+                        reminderMinutes = minutes
+                    )
+                    val updated = if (editingId == null) listOf(note) + notes else notes.map { if (it.id == editingId) note else it }
                     if (!store.save(updated)) message = "Не удалось сохранить заметку." else {
                         notes = updated
-                        if (minutes != null) {
+                        val workManager = WorkManager.getInstance(appContext)
+                        if (minutes == null) {
+                            workManager.cancelUniqueWork(NoteReminderWorker.uniqueWorkName(note.id))
+                        } else {
                             val request = OneTimeWorkRequestBuilder<NoteReminderWorker>()
                                 .setInputData(Data.Builder().putString(NoteReminderWorker.KEY_NOTE_ID, note.id).putString(NoteReminderWorker.KEY_TITLE, note.title).putString(NoteReminderWorker.KEY_BODY, note.body.ifBlank { "Время вернуться к заметке." }).build())
                                 .setInitialDelay(minutes, TimeUnit.MINUTES).build()
-                            WorkManager.getInstance(appContext).enqueueUniqueWork(NoteReminderWorker.uniqueWorkName(note.id), ExistingWorkPolicy.REPLACE, request)
+                            workManager.enqueueUniqueWork(NoteReminderWorker.uniqueWorkName(note.id), ExistingWorkPolicy.REPLACE, request)
                         }
-                        title = ""; body = ""; minutesText = ""
-                        message = if (minutes == null) "Заметка сохранена." else "Заметка сохранена; напоминание через $minutes мин."
+                        title = ""; body = ""; minutesText = ""; editingNoteId = null
+                        message = if (editingId != null) "Изменения сохранены." else if (minutes == null) "Заметка сохранена." else "Заметка сохранена; напоминание через $minutes мин."
                     }
                 }
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Сохранить заметку") }
+        }, modifier = Modifier.fillMaxWidth()) { Text(if (editingNoteId == null) "Сохранить заметку" else "Сохранить изменения") }
+        if (editingNoteId != null) {
+            OutlinedButton(onClick = {
+                editingNoteId = null; title = ""; body = ""; minutesText = ""; message = "Редактирование отменено."
+            }, modifier = Modifier.fillMaxWidth()) { Text("Отменить редактирование") }
+        }
         message?.let { Text(it) }
         Text("СОХРАНЁННЫЕ ЗАМЕТКИ · ${notes.size}", style = hubTypography().monoMedium)
         LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -113,6 +130,9 @@ fun NotesScreen(context: Context) {
                         if (note.body.isNotBlank()) Text(note.body)
                         note.reminderMinutes?.let { Text("Напоминание: через $it мин. после создания", style = hubTypography().monoSmall) }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                title = note.title; body = note.body; minutesText = note.reminderMinutes?.toString() ?: ""; editingNoteId = note.id; message = "Редактирование заметки."
+                            }) { Text("Изменить") }
                             OutlinedButton(onClick = {
                                 val updated = notes.filterNot { it.id == note.id }
                                 if (store.save(updated)) {
