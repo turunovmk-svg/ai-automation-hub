@@ -157,3 +157,14 @@ No Android build, Gradle command, JVM test, Worker test, APK generation, deploym
 - Static review confirmed that `backend/worker/wrangler.toml` still contains `database_id = "REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID"`. This is a real deployment blocker until a valid D1 database ID is supplied; do not substitute a guessed ID. Deployment and backend live behavior remain UNVERIFIED.
 - Important GitHub Actions limitation: GitHub documents that a `workflow_dispatch` workflow must exist on the default branch to be manually triggered from the UI/API. These workflow edits are currently only on the work branch and must not be merged to the default branch without approval. Therefore, the manual GitHub workflows are source-configured but are not yet proven runnable through the UI while the no-merge restriction remains in force. Reference: https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows.
 - No deployment, CI validation, workflow, build, test, lint, Gradle command, or pipeline was run.
+
+
+## 2026-12-18 CircleCI compile failure fixes
+
+- **Observed evidence:** CircleCI pipeline #3 on commit `16ea4c7f16df2340aedcf474b4f2c3a818120a8f` failed in `:app:compileDebugKotlin`; the compiler reported an unresolved `ID_PATTERN` reference in `script/ShiftPlanRepository.kt`, unresolved `activity` references in `ui/AppNavigator.kt`, an expression-body return error in `ui/NotesScreen.kt`, and an extra top-level closing brace in `ui/RoutesScreen.kt`. No APK was produced.
+- **Source fixes committed on the existing work branch (not main):**
+  - `a6abf033222330d42331fb44924490b281b2b535` — add the repository-scoped ID validation pattern used by the audit-trail reader.
+  - `0fc0f154546d39a299431bc7d93f1fad33819430` — pass the Activity-backed context through tablet/phone layouts to ScreenContent.
+  - `69379b25f645669e438a7034cbf98713c5a61146` — change the notes store loader to a block body so early return is valid Kotlin.
+  - `1920ffdac0e3c50081d26df873d0a465b34e07b5` — remove the extra closing brace at the end of RoutesScreen.
+- **Verification status:** these edits are source-level only until a new manual CircleCI debug APK build succeeds. No tests were added or run in this correction cycle; no merge or release was performed.
