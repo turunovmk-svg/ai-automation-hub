@@ -1,5 +1,8 @@
 # MiniS task: finish autonomous free cloud APK build
 
+> **Historical task handoff.** The branch, expected commit and build-service assumptions below belong to an earlier task. Do not execute it as-is; consult `PROJECT_DOCS_INDEX.md` and current build instructions first.
+
+
 ## Goal
 Set up and operate a free cloud build of this private Android project from the user's phone, using CircleCI, so the user does not have to configure services or download artifacts manually. This task is performed by MiniS with its browser and shell tools. ChatGPT prepared this file and the CircleCI config; MiniS must verify everything and report evidence.
 
