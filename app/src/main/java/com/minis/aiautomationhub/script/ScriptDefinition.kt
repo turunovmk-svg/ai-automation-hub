@@ -646,6 +646,19 @@ sealed class ScriptStep {
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            val normalizedMethod = method.trim().uppercase()
+            if (normalizedMethod !in setOf("GET", "HEAD", "OPTIONS")) {
+                val safeUrl = maskUrlForLog(ctx.resolveMasked(url))
+                val prompt = "Выполнить HTTP-запрос $normalizedMethod к $safeUrl?\n\nЗапрос может изменить данные во внешнем сервисе. Тело и заголовки скрыты."
+                val handler = ctx.confirmationHandler ?: run {
+                    ctx.saveCheckpoint()
+                    throw ConfirmationRequiredException(prompt, id)
+                }
+                if (!handler(id, prompt)) {
+                    throw CancellationException("HTTP write request rejected by user")
+                }
+            }
+
             val resolvedUrl = ctx.resolve(url)
             val resolvedBody = body?.let { ctx.resolve(it) }
             val resolvedHeaders = headers.mapValues { ctx.resolve(it.value) }
@@ -694,7 +707,6 @@ sealed class ScriptStep {
                 // Retrying a non-idempotent request after a lost response can duplicate a
                 // payment/post/publish side effect. POST/PATCH retries require an explicit
                 // Idempotency-Key; safe/idempotent HTTP methods may use bounded retries.
-                val normalizedMethod = method.uppercase()
                 val methodAllowsRetry = normalizedMethod in setOf("GET", "HEAD", "OPTIONS", "PUT", "DELETE") ||
                     (normalizedMethod in setOf("POST", "PATCH") &&
                         resolvedHeaders.any { (key, value) ->
