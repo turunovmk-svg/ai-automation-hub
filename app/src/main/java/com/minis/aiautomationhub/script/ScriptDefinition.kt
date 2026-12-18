@@ -556,7 +556,7 @@ sealed class ScriptStep {
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
-            val safeUrl = maskUrlForLog(ctx.resolveMasked(url))
+            val safeUrl = safeOriginForConfirmation(ctx.resolveMasked(url))
             val prompt = "Открыть внешний адрес $safeUrl? Проверьте домен назначения; параметры и секреты не показываются."
             val handler = ctx.confirmationHandler ?: run {
                 ctx.saveCheckpoint()
@@ -831,6 +831,22 @@ internal fun compareScriptValues(left: ScriptValue, operator: String, right: Scr
 internal fun maskUrlForLog(url: String): String {
     val qIndex = url.indexOf('?')
     return if (qIndex >= 0) url.substring(0, qIndex) + "?***" else url
+}
+
+/**
+ * Safe URL label for confirmation dialogs. Show only the parsed origin:
+ * never echo user-info, path tokens, query parameters, fragments or placeholders.
+ */
+internal fun safeOriginForConfirmation(url: String): String {
+    val candidate = url.trim().replace(Regex("""\{\{[^}]+}}"""), "placeholder")
+    val uri = runCatching { java.net.URI(candidate) }.getOrNull() ?: return "адрес (детали скрыты)"
+    val scheme = uri.scheme?.lowercase()
+    val host = uri.host?.lowercase()
+    if (scheme !in setOf("http", "https") || host.isNullOrBlank()) {
+        return "адрес (детали скрыты)"
+    }
+    val port = if (uri.port in 1..65535) ":" + uri.port else ""
+    return scheme + "://" + host + port
 }
 
 /**
