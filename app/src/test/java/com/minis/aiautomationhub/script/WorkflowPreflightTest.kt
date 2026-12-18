@@ -36,6 +36,8 @@ class WorkflowPreflightTest {
         assertEquals(1, report.externalWrites)
         assertTrue(report.warnings.any { it.startsWith("СЕТЬ:") })
         assertTrue(report.warnings.any { it.startsWith("ВНЕШНИЕ ИЗМЕНЕНИЯ:") })
+        assertTrue(report.findings.any { it.category == "HTTP POST" })
+        assertTrue(report.findings.any { it.category == "ВНЕШНЕЕ ИЗМЕНЕНИЕ" })
     }
 
     @Test
@@ -56,5 +58,6 @@ class WorkflowPreflightTest {
 
         assertEquals(1, report.secretReferences)
         assertTrue(report.warnings.none { it.contains("PRIVATE_TOKEN") })
+        assertTrue(report.findings.none { it.explanation.contains("PRIVATE_TOKEN") || it.category.contains("PRIVATE_TOKEN") })
     }
 }
