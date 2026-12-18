@@ -123,10 +123,15 @@ class ScriptRunner(private val context: Context) {
             }
 
             val host = AndroidScriptHost(context)
-            val maxHttpTimeoutMs = context
-                .getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
-                .getInt("step_timeout_sec", 15)
-                .coerceIn(15, 60) * 1_000L
+            // A stale or malformed preference must not abort the whole workflow
+            // before the engine starts. Use the conservative default on type mismatch.
+            val configuredTimeoutSeconds = try {
+                context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+                    .getInt("step_timeout_sec", 15)
+            } catch (_: ClassCastException) {
+                15
+            }
+            val maxHttpTimeoutMs = configuredTimeoutSeconds.coerceIn(15, 60) * 1_000L
             val engine = ScriptEngine(
                 host = host,
                 confirmationHandler = confirmationHandler,
