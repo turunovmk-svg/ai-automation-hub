@@ -163,12 +163,19 @@ fun NotesScreen(context: Context) {
         ).show()
     }
 
-    Column(
-        Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text("ЗАМЕТКИ И ТАЙМЕР", style = hubTypography().monoMedium)
-        Text("Мысли, задачи и напоминания — по таймеру или в конкретные дату и время.")
+    Column(Modifier.fillMaxSize()) {
+        commonStatusBar()
+        commonMarginalia("ЛИСТ 014 · ЗАМЕТКИ И ТАЙМЕР · HUB/07")
+        commonMasthead(
+            title = "Заметки и таймер",
+            subtitle = "МЫСЛИ · ЗАДАЧИ · НАПОМИНАНИЯ ПО ВРЕМЕНИ"
+        )
+        Column(
+            Modifier.fillMaxWidth()
+                .padding(horizontal = HubSpacing.screenPadding)
+                .weight(1f),
+            verticalArrangement = Arrangement.spacedBy(HubSpacing.m)
+        ) {
 
         if (!NotificationManagerCompat.from(appContext).areNotificationsEnabled()) {
             OutlinedButton(
@@ -363,6 +370,7 @@ fun NotesScreen(context: Context) {
                     }
                 }
             }
+        }
         }
     }
 }
