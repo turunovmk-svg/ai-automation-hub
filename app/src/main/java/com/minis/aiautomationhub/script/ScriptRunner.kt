@@ -121,6 +121,18 @@ class ScriptRunner(private val context: Context) {
         try {
             // Register the run before validation so observers cannot miss slow validation.
             // Imports, schedules and background workers must not bypass this execution-boundary gate.
+            val preflight = runCatching { WorkflowPreflight.analyze(script) }.getOrNull()
+            if (preflight == null || preflight.hasBlockingIssues) {
+                val blockingCount = preflight?.warnings?.count { it.startsWith("ОШИБКА:") } ?: 1
+                val invalid = ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = listOf("Предварительная проверка остановила запуск: $blockingCount критических проблем"),
+                    durationMs = 0,
+                    error = "PREFLIGHT_FAILED"
+                )
+                return@withContext recordExecution(script, invalid)
+            }
+
             val validationIssues = runCatching { ScriptGraphValidator.validate(script) }.getOrNull()
             val validationErrors = validationIssues?.filter { it.severity == Severity.ERROR }.orEmpty()
             if (validationIssues == null || validationErrors.isNotEmpty()) {
