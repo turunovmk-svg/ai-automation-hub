@@ -42,6 +42,29 @@ class WorkflowPreflightTest {
     }
 
     @Test
+    fun mutatingAndroidActionWithoutApprovalIsBlocking() {
+        val script = ScriptDefinition(
+            id = "android-no-approval",
+            name = "Unsafe Android action",
+            steps = listOf(
+                ScriptStep.AndroidAppAction(
+                    operation = AndroidActionOperation.SET_TEXT_BY_VIEW_ID,
+                    targetPackage = "com.example.app",
+                    selector = "message",
+                    value = "private",
+                    requireConfirmation = false
+                )
+            )
+        )
+
+        val report = WorkflowPreflight.analyze(script)
+
+        assertTrue(report.hasBlockingIssues)
+        assertTrue(report.warnings.any { it.startsWith("ОШИБКА:") })
+        assertTrue(report.findings.any { it.category == "НЕТ ПОДТВЕРЖДЕНИЯ" })
+    }
+
+    @Test
     fun secretReferencesAreCountedWithoutReturningTheirNames() {
         val script = ScriptDefinition(
             id = "secret",
