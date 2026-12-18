@@ -1,8 +1,6 @@
 package com.minis.aiautomationhub.ui
 
 import androidx.compose.foundation.border
-import com.minis.aiautomationhub.ui.hubColors
-import com.minis.aiautomationhub.ui.hubTypography
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
