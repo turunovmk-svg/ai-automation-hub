@@ -282,6 +282,7 @@ private fun TabletLayout(
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenContent(
                 context = context,
+                activityContext = activity,
                 selectedRoute = selectedRoute,
                 scenarioIdToView = scenarioIdToView,
                 currentEditingScript = currentEditingScript,
@@ -336,6 +337,7 @@ private fun PhoneLayout(
         ) {
             ScreenContent(
                 context = context,
+                activityContext = activity,
                 selectedRoute = selectedRoute,
                 scenarioIdToView = scenarioIdToView,
                 currentEditingScript = currentEditingScript,
@@ -356,6 +358,7 @@ private fun PhoneLayout(
 @Composable
 private fun ScreenContent(
     context: Context,
+    activityContext: Context,
     selectedRoute: HubScreenRoute,
     scenarioIdToView: String?,
     currentEditingScript: ScriptDefinition?,
@@ -688,7 +691,7 @@ private fun ScreenContent(
             }
         }
         HubScreenRoute.Notes -> {
-            NotesScreen(context = activity)
+            NotesScreen(context = activityContext)
         }
         HubScreenRoute.Schedules -> {
             AnimatedVisibility(
