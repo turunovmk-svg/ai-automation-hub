@@ -254,6 +254,7 @@ class ShiftPlanRepository(context: Context) {
         private const val PREFS_NAME = "ai_automation_hub_shift_plans"
         private const val PLAN_PREFIX = "shift_plan_"
         private const val AUDIT_PREFIX = "shift_audit_"
+        private val ID_PATTERN = Regex("^[A-Za-z0-9_.:-]{1,128}$")
         private val EVENT_PATTERN = Regex("^[A-Z_]{1,64}$")
         private val LOCK = ShiftPlanRepository::class.java
     }
