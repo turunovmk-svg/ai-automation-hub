@@ -8,7 +8,7 @@ parameters:
 jobs:
   android_debug_build:
     docker:
-      - image: cimg/android:2026.11
+      - image: cimg/android:2026.11.3
     working_directory: ~/project
     environment:
       GRADLE_USER_HOME: ~/.gradle
