@@ -35,8 +35,11 @@ object TikTokOAuthManager {
         val secure = SecurePreferences.getInstance(context)
         val state = randomUrlSafe(32)
         val verifier = randomVerifier()
-        check(secure.putStringSync("tiktok_oauth_state", state))
-        check(secure.putStringSync("tiktok_oauth_verifier", verifier))
+        if (!secure.putStringSync("tiktok_oauth_state", state) ||
+            !secure.putStringSync("tiktok_oauth_verifier", verifier)) {
+            clearPending(secure)
+            throw IllegalStateException("Не удалось безопасно сохранить данные входа TikTok.")
+        }
 
         val response = backend.startTikTokOAuth(state, verifier)
         if (!response.success || response.body.isNullOrBlank()) {
@@ -167,28 +170,42 @@ object TikTokOAuthManager {
         if (accessToken.isBlank() || refreshToken.isBlank()) {
             return "В ответе TikTok отсутствуют обязательные токены."
         }
-        AppSecrets.put("TIKTOK_ACCESS_TOKEN", accessToken)
-        AppSecrets.put("TIKTOK_REFRESH_TOKEN", refreshToken)
-        payload.get("open_id")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }?.let {
-            secure.putStringSync("tiktok_open_id", it)
+        try {
+            AppSecrets.put("TIKTOK_ACCESS_TOKEN", accessToken)
+            AppSecrets.put("TIKTOK_REFRESH_TOKEN", refreshToken)
+        } catch (_: Exception) {
+            return "TikTok авторизовал запрос, но сохранить токены не удалось. Проверьте защищённое хранилище и повторите вход."
         }
-        payload.get("scope")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }?.let {
-            secure.putStringSync("tiktok_granted_scopes", it)
+
+        val openId = payload.get("open_id")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }
+        if (openId != null && !secure.putStringSync("tiktok_open_id", openId)) {
+            return "Токены TikTok сохранены, но профильные данные не удалось сохранить. Проверьте хранилище перед публикацией."
         }
-        storeExpiry(secure, "tiktok_token_expires_at", payload.get("expires_in")?.asLong ?: 0L)
-        storeExpiry(secure, "tiktok_refresh_expires_at", payload.get("refresh_expires_in")?.asLong ?: 0L)
-        clearPending(secure)
+        val scopes = payload.get("scope")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }
+        if (scopes != null && !secure.putStringSync("tiktok_granted_scopes", scopes)) {
+            return "Токены TikTok сохранены, но разрешения не удалось сохранить. Проверьте хранилище перед публикацией."
+        }
+        if (!storeExpiry(secure, "tiktok_token_expires_at", payload.get("expires_in")?.asLong ?: 0L) ||
+            !storeExpiry(secure, "tiktok_refresh_expires_at", payload.get("refresh_expires_in")?.asLong ?: 0L)) {
+            return "Токены TikTok сохранены, но срок действия не удалось сохранить. Выполните повторный вход перед публикацией."
+        }
+        if (!clearPending(secure)) {
+            return "Токены TikTok получены, но одноразовые данные OAuth не удалось удалить. Не повторяйте callback; проверьте защищённое хранилище."
+        }
         return "Вход TikTok завершён. Токены сохранены в защищённом хранилище."
     }
 
-    private fun storeExpiry(secure: SecurePreferences, key: String, seconds: Long) {
-        if (seconds > 0L) secure.putStringSync(key, (System.currentTimeMillis() + seconds * 1000L).toString())
+    private fun storeExpiry(secure: SecurePreferences, key: String, seconds: Long): Boolean {
+        if (seconds <= 0L) return true
+        return secure.putStringSync(key, (System.currentTimeMillis() + seconds * 1000L).toString())
     }
 
-    private fun clearPending(secure: SecurePreferences) {
-        secure.removeSync("tiktok_oauth_state")
-        secure.removeSync("tiktok_oauth_verifier")
-        secure.removeSync("tiktok_oauth_redirect_uri")
+    private fun clearPending(secure: SecurePreferences): Boolean {
+        // Attempt every removal and report success only if all three persisted.
+        val stateRemoved = secure.removeSync("tiktok_oauth_state")
+        val verifierRemoved = secure.removeSync("tiktok_oauth_verifier")
+        val redirectRemoved = secure.removeSync("tiktok_oauth_redirect_uri")
+        return stateRemoved && verifierRemoved && redirectRemoved
     }
 
     private fun stateMatches(expected: String, returned: String): Boolean =
