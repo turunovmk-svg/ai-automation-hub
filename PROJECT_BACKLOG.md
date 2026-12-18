@@ -10,6 +10,7 @@ This checkpoint supersedes older branch/status labels below where they conflict.
 - **Telegram:** not implemented in this branch's tracked source. A real user-session/MTProto approach, secure session handling, channel search, deduplication and Saved Messages flow are still required; do not substitute Bot API claims.
 - **Local inference:** not implemented; current AI provider path is remote OpenAI-compatible HTTP. This is not offline/on-device inference.
 - **Sync/vault and social integrations:** source exists, but deployment, migrations, provider credentials/scopes, live OAuth/publication and two-device restore/conflict paths remain unverified.
+- **Repository hygiene:** removed the automatic push trigger from `.github/workflows/build-apk.yml`; APK builds now require manual dispatch. CI trigger descriptions are synchronized in `README.md` and `PROJECT_DOCS_INDEX.md`. Legacy status/history sections below are explicitly labelled historical rather than current instructions.
 - **Verification boundary:** this is source/static verification only. No Android build, Gradle, JVM tests, Worker tests, APK check or device test was run for this checkpoint. Never label the app complete until remaining acceptance criteria and authorized verification are satisfied.
 
 
