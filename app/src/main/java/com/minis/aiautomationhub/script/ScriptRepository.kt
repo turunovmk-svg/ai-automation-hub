@@ -53,6 +53,19 @@ class ScriptRepository private constructor(context: Context) {
             }
         }
 
+        /** Preserve an existing deletion's version when deleting an already-absent workflow. */
+        internal fun nextDeletionTombstoneVersion(
+            existingScriptVersion: Int?,
+            existingTombstoneVersion: Int?
+        ): Int? {
+            if (existingScriptVersion != null && existingScriptVersion < 1) return null
+            if (existingTombstoneVersion != null && existingTombstoneVersion < 1) return null
+            val scriptDeletionVersion = existingScriptVersion?.let {
+                if (it == Int.MAX_VALUE) Int.MAX_VALUE else it + 1
+            } ?: 1
+            return maxOf(scriptDeletionVersion, existingTombstoneVersion ?: 1)
+        }
+
         @Volatile private var instance: ScriptRepository? = null
 
         fun getInstance(context: Context): ScriptRepository {
@@ -253,13 +266,23 @@ class ScriptRepository private constructor(context: Context) {
     fun deleteScript(id: String): Boolean {
         if (!isValidStorageId(id)) return false
         val existing = getScriptById(id)
+        val tombstoneKey = "deleted_script_$id"
+        val rawTombstone = storedString(tombstoneKey)
+        // Never replace a malformed tombstone with version 1: that could weaken an
+        // existing deletion barrier and let a stale device resurrect an old workflow.
+        val existingTombstoneVersion = if (rawTombstone == null) null
+            else parseDeletionTombstoneVersion(rawTombstone, id) ?: return false
+        val deletionVersion = nextDeletionTombstoneVersion(
+            existingScriptVersion = existing?.version,
+            existingTombstoneVersion = existingTombstoneVersion
+        ) ?: return false
         val tombstone = mapOf(
             "id" to id,
-            "version" to (existing?.version?.let { if (it == Int.MAX_VALUE) Int.MAX_VALUE else it + 1 } ?: 1),
+            "version" to deletionVersion,
             "deletedAt" to System.currentTimeMillis()
         )
         val editor = prefs.edit().remove("script_$id")
-            .putString("deleted_script_$id", gson.toJson(tombstone))
+            .putString(tombstoneKey, gson.toJson(tombstone))
         return editor.commit()
     }
 
