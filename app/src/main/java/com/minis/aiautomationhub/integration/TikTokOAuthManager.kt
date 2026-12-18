@@ -155,8 +155,10 @@ object TikTokOAuthManager {
         if (accessToken.isBlank() || rotatedRefreshToken.isBlank()) return false
         AppSecrets.put("TIKTOK_ACCESS_TOKEN", accessToken)
         AppSecrets.put("TIKTOK_REFRESH_TOKEN", rotatedRefreshToken)
-        storeExpiry(secure, "tiktok_token_expires_at", payload.get("expires_in")?.asLong ?: 0L)
-        storeExpiry(secure, "tiktok_refresh_expires_at", payload.get("refresh_expires_in")?.asLong ?: 0L)
+        if (!storeExpiry(secure, "tiktok_token_expires_at", payload.get("expires_in")?.asLong ?: 0L) ||
+            !storeExpiry(secure, "tiktok_refresh_expires_at", payload.get("refresh_expires_in")?.asLong ?: 0L)) {
+            return false
+        }
         return true
     }
 
@@ -196,7 +198,9 @@ object TikTokOAuthManager {
     }
 
     private fun storeExpiry(secure: SecurePreferences, key: String, seconds: Long): Boolean {
-        if (seconds <= 0L) return true
+        // Remove stale metadata when the provider omits an expiry; retaining the previous
+        // token's timestamp could incorrectly mark a newly refreshed token as fresh.
+        if (seconds <= 0L) return secure.removeSync(key)
         return secure.putStringSync(key, (System.currentTimeMillis() + seconds * 1000L).toString())
     }
 
