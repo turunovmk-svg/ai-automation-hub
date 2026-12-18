@@ -146,11 +146,16 @@ object XOAuthManager {
             return "X авторизовал запрос, но сохранить токены не удалось. Повторите вход после проверки защищённого хранилища."
         }
         val expiresIn = payload.optLong("expires_in", 0L)
-        if (expiresIn > 0L && !secure.putStringSync(
+        val expirySaved = if (expiresIn > 0L) {
+            secure.putStringSync(
                 "x_token_expires_at",
                 (System.currentTimeMillis() + expiresIn * 1000L).toString()
-            )) {
-            return "Токен X сохранён, но срок действия не удалось сохранить. Выполните повторный вход перед публикацией."
+            )
+        } else {
+            secure.removeSync("x_token_expires_at")
+        }
+        if (!expirySaved) {
+            return "Токен X сохранён, но срок действия не удалось надёжно обновить. Выполните повторный вход перед публикацией."
         }
         return "Вход X завершён. Токен сохранён в защищённом хранилище."
     }
@@ -193,10 +198,15 @@ object XOAuthManager {
             return false
         }
         val expiresIn = payload.optLong("expires_in", 0L)
-        if (expiresIn > 0L && !secure.putStringSync(
+        val expirySaved = if (expiresIn > 0L) {
+            secure.putStringSync(
                 "x_token_expires_at",
                 (System.currentTimeMillis() + expiresIn * 1000L).toString()
-            )) return false
+            )
+        } else {
+            secure.removeSync("x_token_expires_at")
+        }
+        if (!expirySaved) return false
         return true
     }
 
