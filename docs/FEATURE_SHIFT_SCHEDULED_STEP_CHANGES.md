@@ -14,12 +14,12 @@ Implemented in source:
 - Atomic saved-script update plus idempotency marker in one SharedPreferences commit.
 - Cross-instance process locking for plan state transitions and atomic due-time claiming, preventing a reschedule/worker race.
 - Status-only notifications for successful application and conflicts; notification content excludes step data and secrets.
+- Append-only, secret-free lifecycle audit events for creation, claiming, status transitions, rescheduling and terminal-plan deletion; the UI shows the latest five events per plan.
 - Explicit stored time-zone ID; the epoch timestamp remains authoritative across device time-zone changes.
 - Unit tests for step replacement/conflict cases, plan validation, lifecycle transitions, future-time predicate, and invalid time-zone IDs.
 
 Still missing before calling this complete:
 - The visual editor currently supports string variables, Log, Notification, OpenUrl (HTTP/HTTPS without embedded credentials), and XPublishText. Other step types remain visible but cannot yet be edited in this screen.
-- A richer append-only audit trail is not implemented; the plan record currently preserves current status and a safe diagnostic code rather than every lifecycle event.
 - DST gaps/overlaps are interpreted by Android's date/time picker; the selected time-zone ID and resulting instant are saved, but the UI does not yet offer a dedicated DST ambiguity warning.
 - Full compile and test run on the actual branch. No CI status checks were returned for the latest commit; source inspection is not a substitute for a successful build.
 - End-to-end integration verification that nested workflow graph connections and runtime execution snapshots remain valid.
