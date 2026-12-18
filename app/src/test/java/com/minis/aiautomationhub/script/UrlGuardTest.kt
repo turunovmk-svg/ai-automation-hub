@@ -9,6 +9,20 @@ import org.junit.Test
 import java.net.InetAddress
 
 class UrlGuardTest {
+    @Test fun confirmationOriginNeverEchoesCredentialsPathOrQuery() {
+        val label = safeOriginForConfirmation(
+            "https://user:private-password@example.com/private/token-path?api_key=secret#fragment"
+        )
+        assertEquals("https://example.com", label)
+        assertFalse(label.contains("private-password"))
+        assertFalse(label.contains("token-path"))
+        assertFalse(label.contains("api_key"))
+    }
+
+    @Test fun malformedConfirmationUrlUsesGenericLabel() {
+        assertEquals("адрес (детали скрыты)", safeOriginForConfirmation("https:///broken"))
+    }
+
     @Test fun acceptsOrdinaryHttpsUrlAndNormalizesHost() {
         val result = UrlGuard.checkSyntax("https://Example.COM/path?q=1")
         assertTrue(result.valid)
