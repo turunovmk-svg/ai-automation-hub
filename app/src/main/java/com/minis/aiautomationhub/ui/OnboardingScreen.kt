@@ -30,11 +30,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import com.minis.aiautomationhub.ui.hubColors
-import com.minis.aiautomationhub.ui.hubTypography
-import com.minis.aiautomationhub.ui.RouteStep
-import com.minis.aiautomationhub.ui.HubComponent
-import com.minis.aiautomationhub.ui.HubShape
 
 @Composable
 fun OnboardingScreen(
