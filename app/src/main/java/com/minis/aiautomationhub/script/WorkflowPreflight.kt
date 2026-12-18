@@ -157,9 +157,15 @@ object WorkflowPreflight {
             }
         }
 
-        visit(script.steps)
-
-        if (script.steps.isEmpty()) warnings += "ОШИБКА: сценарий пуст — выполнять нечего."
+        val steps = runCatching { script.steps }.getOrNull()
+        if (steps == null) {
+            warnings += "ОШИБКА: список шагов повреждён или отсутствует."
+        } else {
+            runCatching { visit(steps) }.onFailure {
+                warnings += "ОШИБКА: не удалось безопасно проанализировать один из шагов сценария."
+            }
+            if (steps.isEmpty()) warnings += "ОШИБКА: сценарий пуст — выполнять нечего."
+        }
         if (totalSteps > MAX_STEPS_PER_RUN) {
             warnings += "ПРЕДУПРЕЖДЕНИЕ: количество описанных шагов превышает лимит одного запуска."
         }
