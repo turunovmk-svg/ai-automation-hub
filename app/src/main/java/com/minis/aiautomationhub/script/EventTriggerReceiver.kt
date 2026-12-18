@@ -22,8 +22,15 @@ class EventTriggerReceiver : BroadcastReceiver() {
             return
         }
 
-        if (!context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
-                .getBoolean("background_enabled", false)) return
+        val backgroundEnabled = try {
+            context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+                .getBoolean("background_enabled", false)
+        } catch (_: ClassCastException) {
+            // Corrupt/legacy preference types must fail closed rather than crash
+            // the BOOT_COMPLETED receiver and risk blocking unrelated boot handling.
+            false
+        }
+        if (!backgroundEnabled) return
 
         val repository = ScriptRepository.getInstance(context)
         val scheduleManager = ScheduleManager(context)
