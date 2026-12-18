@@ -141,3 +141,11 @@ No Android build, Gradle command, JVM test, Worker test, APK generation, deploym
 - GitHub Android validation is now `workflow_dispatch` only. GitLab pipeline admission now requires `RUN_VERIFICATION=true` or a commit message containing `[verify]`; tags alone no longer start a pipeline. GitLab release packaging is manual for branches and tags.
 - Commits: GitHub workflow `e13a5a472f2c47bd846d42e955727b265f182e79`; GitLab config `704e4fcebcec63a3dddc40e185f04a8198c98120`.
 - This is a source-level trigger review only. No GitHub Actions, GitLab pipeline, CircleCI pipeline, Gradle command, build, or tests were started. CI platform syntax/behavior remains unvalidated until authorized static validation is available.
+
+
+## 2026-12-18 Manual GitHub APK fallback aligned with build-only policy
+
+- Static review found that `.github/workflows/build-apk.yml` was manual-only but still ran `testDebugUnitTest lintDebug assembleDebug`, which conflicts with the current approved first-step policy of only `assembleDebug`.
+- Updated it to run only `./gradlew :app:assembleDebug --no-daemon --stacktrace`, restrict the job to `fix/usability-navigation-2026-12-17`, and retain the real Gradle exit code while uploading the full build log and metadata even on failure. If an APK exists, the artifact includes the APK and SHA-256 checksum. Artifact retention is seven days.
+- Commits: workflow policy update `4399c16dea66d6059779c06aa1cffa6607eadbcc`; diagnostics newline correction `56f03eb36d2e497bb84858eb87f963785d8aaf73`.
+- No workflow, build, Gradle command, tests, lint, or pipeline was executed. This is static source editing only; GitHub Actions workflow validation remains pending.
