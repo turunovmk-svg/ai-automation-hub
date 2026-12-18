@@ -91,3 +91,9 @@ No Android build, Gradle command, JVM test, Worker test, APK generation, deploym
 - The workflow remains manual-only (run_debug_build: false by default), restricted to fix/usability-navigation-2026-12-17, and runs only assembleDebug. No build, tests, Gradle commands, or CircleCI pipeline were run.
 - Official CircleCI guidance says circleci config validate can validate configuration without triggering a pipeline; see https://support.circleci.com/en/articles/15090477-how-to-validate-your-circleci-configuration and https://cli.circleci.com/reference/. The CLI/validator is not available in this session, so validation is still UNVERIFIED.
 - Remaining checks: validate the edited YAML using CircleCI's validator; confirm the configured Docker image exists and its default Java matches JDK 17; then, only after separate authorization, trigger one controlled debug build and collect its run URL, credit usage, logs, APK and SHA-256.
+
+
+## 2026-12-18 CircleCI setup determinism fix
+
+- Re-reviewed the current CI config and fixed two concrete setup issues in commit 424256f5d42850d51e97ebc13797e66d73db2e17: (1) verify that `gradlew` exists as a file, then set its executable bit before invoking Gradle; (2) request both `platforms;android-34` and `build-tools;34.0.0` unconditionally through `sdkmanager`, instead of skipping installation of build-tools whenever the platform alone was already installed.
+- This is a source-level correction only. No CircleCI validator, build, test, Gradle command, or pipeline was run. CircleCI integration remains unavailable in the current tool session, so server-side validation, executor image/JDK compatibility, credit usage and artifact results remain UNVERIFIED.
