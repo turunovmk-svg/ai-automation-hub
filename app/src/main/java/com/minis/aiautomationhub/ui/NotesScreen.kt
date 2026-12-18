@@ -128,7 +128,7 @@ fun NotesScreen(context: Context) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(note.title, style = hubTypography().monoMedium)
                         if (note.body.isNotBlank()) Text(note.body)
-                        note.reminderMinutes?.let { Text("Напоминание: через $it мин. после создания", style = hubTypography().monoSmall) }
+                        note.reminderMinutes?.let { Text("Таймер: $it мин. от последнего сохранения", style = hubTypography().monoSmall) }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = {
                                 title = note.title; body = note.body; minutesText = note.reminderMinutes?.toString() ?: ""; editingNoteId = note.id; message = "Редактирование заметки."
