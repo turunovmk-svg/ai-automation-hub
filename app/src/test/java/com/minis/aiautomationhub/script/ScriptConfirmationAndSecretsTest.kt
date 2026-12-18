@@ -210,6 +210,8 @@ class ScriptConfirmationAndSecretsTest {
         assertEquals(ScriptStatus.WAITING_CONFIRMATION, waiting.status)
         assertTrue(host.httpCalls.isEmpty())
         assertTrue(waiting.error.orEmpty().contains("POST"))
+        assertTrue(waiting.error.orEmpty().contains("https://example.com"))
+        assertFalse(waiting.error.orEmpty().contains("/api"))
         assertFalse(waiting.error.orEmpty().contains("PRIVATE_REQUEST_BODY"))
         assertFalse(waiting.error.orEmpty().contains("PRIVATE_HEADER_VALUE"))
 
