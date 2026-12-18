@@ -138,7 +138,9 @@ fun ScenarioDetailScreen(
                 ) {
                     Button(
                         onClick = {
-                            if (!isRunning) scope.launch {
+                            if (preflightReport?.hasBlockingIssues == true) {
+                                runMessage = "Запуск заблокирован: сначала исправь критические проблемы в проверке."
+                            } else if (!isRunning) scope.launch {
                                 isRunning = true
                                 runMessage = null
                                 try {
@@ -156,12 +158,14 @@ fun ScenarioDetailScreen(
                         },
                         enabled = !isRunning,
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.plot),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (preflightReport?.hasBlockingIssues == true) colors.error else colors.plot
+                        ),
                         shape = RoundedCornerShape(2.dp)
                     ) {
                         Text(
-                            if (isRunning) "ВЫПОЛНЯЕТСЯ…" else "ЗАПУСТИТЬ",
-                            color = Color.Black,
+                            if (isRunning) "ВЫПОЛНЯЕТСЯ…" else if (preflightReport?.hasBlockingIssues == true) "ИСПРАВИТЬ ПРОБЛЕМЫ" else "ЗАПУСТИТЬ",
+                            color = if (preflightReport?.hasBlockingIssues == true) colors.onError else Color.Black,
                             style = typography.monoSmall
                         )
                     }
