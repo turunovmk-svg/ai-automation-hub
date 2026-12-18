@@ -1,8 +1,6 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi::class)
 package com.minis.aiautomationhub
 
-
-
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
