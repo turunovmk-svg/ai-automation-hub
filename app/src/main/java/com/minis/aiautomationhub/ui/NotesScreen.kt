@@ -133,7 +133,7 @@ fun NotesScreen(context: Context) {
             if (reminderAtMillis == null) add(Calendar.MINUTE, 30)
         }
         DatePickerDialog(
-            appContext,
+            context,
             { _, year, month, day ->
                 val date = Calendar.getInstance().apply {
                     timeInMillis = initial.timeInMillis
@@ -142,7 +142,7 @@ fun NotesScreen(context: Context) {
                     set(Calendar.DAY_OF_MONTH, day)
                 }
                 TimePickerDialog(
-                    appContext,
+                    context,
                     { _, hour, minute ->
                         date.set(Calendar.HOUR_OF_DAY, hour)
                         date.set(Calendar.MINUTE, minute)
@@ -331,8 +331,9 @@ fun NotesScreen(context: Context) {
                                             else -> "Заметка возвращена в активные."
                                         }
                                     } else message = "Не удалось обновить статус заметки."
-                                }
-                            , modifier = Modifier.weight(1f)) { Text(if (note.completed) "Вернуть" else "Готово") }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text(if (note.completed) "Вернуть" else "Готово") }
                             OutlinedButton(
                                 onClick = {
                                     title = note.title
@@ -341,8 +342,9 @@ fun NotesScreen(context: Context) {
                                     reminderAtMillis = if (note.reminderMinutes == null) note.reminderAtMillis else null
                                     editingNoteId = note.id
                                     message = "Редактирование заметки."
-                                }
-                            , modifier = Modifier.weight(1f)) { Text("Правка") }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Правка") }
                             OutlinedButton(
                                 onClick = {
                                     val updated = notes.filterNot { it.id == note.id }
@@ -354,8 +356,9 @@ fun NotesScreen(context: Context) {
                                             "Заметка удалена, но отмену напоминания подтвердить не удалось; уведомление ещё может прийти."
                                         } else "Заметка удалена."
                                     } else message = "Не удалось удалить заметку."
-                                }
-                            , modifier = Modifier.weight(1f)) { Text("Удалить") }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Удалить") }
                         }
                     }
                 }
