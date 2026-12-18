@@ -477,10 +477,11 @@ class ScriptConfirmationAndSecretsTest {
         val corrupted: Set<String> = emptySet()
     ) : ScriptHost {
         val httpCalls = mutableListOf<HttpRequestSpec>()
+        val openUrlCalls = mutableListOf<String>()
         val publishedXPosts = mutableListOf<String>()
         override fun postNotification(title: String, message: String) = HostResult(true, "ok")
         override fun launchApp(packageName: String) = HostResult(true, "ok")
-        override fun openUrl(url: String) = HostResult(true, "ok")
+        override fun openUrl(url: String) = HostResult(true, "ok").also { openUrlCalls.add(url) }
         override fun executeHttp(request: HttpRequestSpec) =
             HttpResult(true, 200, "{}").also { httpCalls.add(request) }
         override suspend fun publishXText(text: String) = HostResult(true, "published").also { publishedXPosts.add(text) }
