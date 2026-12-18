@@ -1,5 +1,18 @@
 # PROJECT_BACKLOG.md — AI Automation Hub
 
+## Current branch checkpoint — 2026-12-18
+
+This checkpoint supersedes older branch/status labels below where they conflict. Active implementation branch: `fix/usability-navigation-2026-12-17`. Do not merge to `main` or release without user approval. Builds, Gradle commands and tests are intentionally not run by user instruction.
+
+- **Notes/reminders:** source added in `app/src/main/java/com/minis/aiautomationhub/ui/NotesScreen.kt` and `app/src/main/java/com/minis/aiautomationhub/script/NoteReminderWorker.kt`. Local create/edit/delete and relative-minute WorkManager reminders are implemented in source; size validation (title ≤120, body ≤12,000) and editor reset after deleting the edited note were added in this pass. Notification route handling is wired through `MainActivity.kt` / `AppNavigator.kt`. Still partial: no absolute due-date/time picker, completion/overdue state, or runtime/reboot delivery verification.
+- **Browser URL helper:** `BrowserAutomation.kt` now requires an absolute HTTPS URI with a non-empty host and rejects embedded user-info and invalid/zero ports. `BrowserAutomationTest.kt` now includes malformed/credential-bearing URL cases. Tests were added but deliberately not run.
+- **Shift plan audit:** `ShiftPlanRepository.kt` persists audit events for key plan transitions; `ShiftScreen.kt` displays recent events. Runtime persistence and UX remain unverified.
+- **Telegram:** not implemented in this branch's tracked source. A real user-session/MTProto approach, secure session handling, channel search, deduplication and Saved Messages flow are still required; do not substitute Bot API claims.
+- **Local inference:** not implemented; current AI provider path is remote OpenAI-compatible HTTP. This is not offline/on-device inference.
+- **Sync/vault and social integrations:** source exists, but deployment, migrations, provider credentials/scopes, live OAuth/publication and two-device restore/conflict paths remain unverified.
+- **Verification boundary:** this is source/static verification only. No Android build, Gradle, JVM tests, Worker tests, APK check or device test was run for this checkpoint. Never label the app complete until remaining acceptance criteria and authorized verification are satisfied.
+
+
 **Дата:** 2026-12-09  
 **Ветка:** `work/recover-local-progress`
 
