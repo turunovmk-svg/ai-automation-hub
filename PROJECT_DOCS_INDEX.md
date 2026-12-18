@@ -26,7 +26,7 @@ This index prevents old reports from being mistaken for the current state. Docum
 | File | Role | Status |
 |---|---|---|
 | `PROJECT_BACKLOG.md` | Feature ledger and current remaining gaps | Current source-of-truth for implementation status |
-| `PROJECT_STATUS.md` | Product vision and collaboration rules, followed by a dated archive | The opening goal/rules are current; everything after “Historical journal” is a 2026-12-09 snapshot |
+| `PROJECT_STATUS.md` | Current product charter and collaboration rules | Current concise entry point; detailed old status history is archived |
 | `README.md` | Repository entry point, modules, CI overview | Current entry point |
 | `QUALITY_GATES.md` | Quality-check design | Instructions only; no current pass implied |
 | `PROJECT_AUDIT.md` | Broad audit from 2026-12-09 | Historical; older branch/repository snapshot |
@@ -36,10 +36,18 @@ This index prevents old reports from being mistaken for the current state. Docum
 | `FACTUAL_UX_AUDIT_2026-12-16.md` | UX review | Historical; commit/branch references are snapshots |
 | `PREBUILD_READINESS.md` | Older readiness snapshot | Historical; not current readiness proof |
 | `quality-gates-report.md` | Past quality report | Historical; applies only to its recorded branch/commit |
-| `CURRENT_HANDOFF.md` | Earlier handoff notes | Historical branch references; this index/backlog take precedence |
+| `CURRENT_HANDOFF.md` | Current continuation note | Current constraints and starting point; detailed old handoff is archived |
 | `REMOTE_BUILD.md` | Cloud-build research | Historical; service/quota status may have changed |
 | `MINIS_AUTONOMOUS_BUILD_TASK.md` | Earlier MiniS task | Historical; do not execute without reconciling branch and service assumptions |
 | `MINIS_STORAGE_AUDIT.md` | Machine storage snapshot | Historical and time-bound; not current storage information |
+
+## Preserved historical journals
+
+- `docs/archive/PROJECT_STATUS_HISTORY_2026-12-09.md`: verbatim former long-form project status journal.
+- `docs/archive/PROJECT_BACKLOG_HISTORY_2026-12-09.md`: verbatim former long-form backlog and dated engineering entries.
+- `docs/archive/CURRENT_HANDOFF_HISTORY.md`: verbatim former long handoff.
+
+These files preserve context and findings. Their branch names, SHAs, CI states, and instructions are historical; use the concise root documents for current direction.
 
 ## CI configurations
 
