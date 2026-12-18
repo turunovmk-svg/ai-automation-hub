@@ -662,7 +662,7 @@ sealed class ScriptStep {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
             val normalizedMethod = method.trim().uppercase()
             if (normalizedMethod !in setOf("GET", "HEAD", "OPTIONS")) {
-                val safeUrl = maskUrlForLog(ctx.resolveMasked(url))
+                val safeUrl = safeOriginForConfirmation(ctx.resolveMasked(url))
                 val prompt = "Выполнить HTTP-запрос $normalizedMethod к $safeUrl?\n\nЗапрос может изменить данные во внешнем сервисе. Тело и заголовки скрыты."
                 val handler = ctx.confirmationHandler ?: run {
                     ctx.saveCheckpoint()
