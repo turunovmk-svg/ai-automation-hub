@@ -101,16 +101,27 @@ fun NotesScreen(context: Context) {
                     if (!store.save(updated)) message = "Не удалось сохранить заметку." else {
                         notes = updated
                         val workManager = WorkManager.getInstance(appContext)
+                        var reminderOperationFailed = false
                         if (minutes == null) {
-                            workManager.cancelUniqueWork(NoteReminderWorker.uniqueWorkName(note.id))
+                            reminderOperationFailed = runCatching {
+                                workManager.cancelUniqueWork(NoteReminderWorker.uniqueWorkName(note.id))
+                            }.isFailure
                         } else {
-                            val request = OneTimeWorkRequestBuilder<NoteReminderWorker>()
-                                .setInputData(Data.Builder().putString(NoteReminderWorker.KEY_NOTE_ID, note.id).putString(NoteReminderWorker.KEY_TITLE, note.title).putString(NoteReminderWorker.KEY_BODY, note.body.ifBlank { "Время вернуться к заметке." }).build())
-                                .setInitialDelay(minutes, TimeUnit.MINUTES).build()
-                            workManager.enqueueUniqueWork(NoteReminderWorker.uniqueWorkName(note.id), ExistingWorkPolicy.REPLACE, request)
+                            reminderOperationFailed = runCatching {
+                                val request = OneTimeWorkRequestBuilder<NoteReminderWorker>()
+                                    .setInputData(Data.Builder().putString(NoteReminderWorker.KEY_NOTE_ID, note.id).putString(NoteReminderWorker.KEY_TITLE, note.title).putString(NoteReminderWorker.KEY_BODY, note.body.ifBlank { "Время вернуться к заметке." }).build())
+                                    .setInitialDelay(minutes, TimeUnit.MINUTES).build()
+                                workManager.enqueueUniqueWork(NoteReminderWorker.uniqueWorkName(note.id), ExistingWorkPolicy.REPLACE, request)
+                            }.isFailure
                         }
                         title = ""; body = ""; minutesText = ""; editingNoteId = null
-                        message = if (editingId != null) "Изменения сохранены." else if (minutes == null) "Заметка сохранена." else "Заметка сохранена; напоминание через $minutes мин."
+                        message = when {
+                            reminderOperationFailed && minutes != null -> "Заметка сохранена, но таймер не удалось поставить. Измени заметку и попробуй снова."
+                            reminderOperationFailed -> "Заметка сохранена, но отмену старого таймера подтвердить не удалось."
+                            editingId != null -> "Изменения сохранены."
+                            minutes == null -> "Заметка сохранена."
+                            else -> "Заметка сохранена; напоминание через $minutes мин."
+                        }
                     }
                 }
             }
@@ -136,8 +147,13 @@ fun NotesScreen(context: Context) {
                             OutlinedButton(onClick = {
                                 val updated = notes.filterNot { it.id == note.id }
                                 if (store.save(updated)) {
-                                    WorkManager.getInstance(appContext).cancelUniqueWork(NoteReminderWorker.uniqueWorkName(note.id))
-                                    notes = updated; message = "Заметка удалена."
+                                    val cancellationFailed = runCatching {
+                                        WorkManager.getInstance(appContext).cancelUniqueWork(NoteReminderWorker.uniqueWorkName(note.id))
+                                    }.isFailure
+                                    notes = updated
+                                    message = if (cancellationFailed) {
+                                        "Заметка удалена, но отмену таймера подтвердить не удалось; уведомление ещё может прийти."
+                                    } else "Заметка удалена."
                                 } else message = "Не удалось удалить заметку."
                             }) { Text("Удалить") }
                         }
