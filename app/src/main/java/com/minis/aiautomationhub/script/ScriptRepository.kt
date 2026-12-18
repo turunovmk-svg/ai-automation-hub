@@ -612,7 +612,10 @@ class ScriptRepository private constructor(context: Context) {
         val pending = listPendingConfirmations().firstOrNull {
             it.id == id && it.confirmed == null
         } ?: return false
-        if (pending.stepId.isNullOrBlank() || !isValidStorageId(pending.scriptId)) return false
+        // Consuming is also required for safely rejecting legacy approvals that predate
+        // step IDs. Approval itself validates stepId in ScriptRunner before calling here;
+        // deletion must not be blocked, otherwise the UI cannot dismiss those stale prompts.
+        if (!isValidStorageId(pending.scriptId)) return false
         return prefs.edit().remove("pending_$id").commit()
     }
 
