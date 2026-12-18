@@ -154,7 +154,7 @@ fun NotesScreen(context: Context) {
                     },
                     initial.get(Calendar.HOUR_OF_DAY),
                     initial.get(Calendar.MINUTE),
-                    true
+                    android.text.format.DateFormat.is24HourFormat(context)
                 ).show()
             },
             initial.get(Calendar.YEAR),
