@@ -1,5 +1,8 @@
 # MINIS_STORAGE_AUDIT.md — Аудит дискового пространства MiniS
 
+> **Historical environment snapshot (2026-12-09).** Disk sizes and MiniS machine paths are time-bound and must not be used as current storage facts. Retained only for historical context.
+
+
 **Дата:** 2026-12-09
 **Общий размер диска:** 107 ГБ (используется 78.5 ГБ, 74%, доступно 28.0 ГБ)
 
