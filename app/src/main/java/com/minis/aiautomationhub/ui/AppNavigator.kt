@@ -852,40 +852,6 @@ private fun setBackgroundEnabled(context: Context, enabled: Boolean) {
     if (enabled) schedules.resumeEnabledSchedules() else schedules.pauseAll()
 }
 
-/** Заглушка экрана (для неиспользуемых маршрутов). */
-@Composable
-private fun ScreenPlaceholder(
-    route: HubScreenRoute,
-    message: String
-) {
-    val colors = hubColors()
-    val typography = hubTypography()
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
-    ) {
-        androidx.compose.material3.Icon(
-            imageVector = route.icon(androidx.compose.material.icons.Icons.Filled),
-            contentDescription = null,
-            tint = colors.plot,
-            modifier = Modifier.size(48.dp)
-        )
-        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = route.label,
-            style = typography.titleLarge,
-            color = colors.onSurface
-        )
-        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = message,
-            style = typography.bodyMedium,
-            color = colors.onSurfaceVariant
-        )
-    }
-}
-
 /** Режим темы из строкового значения preference. */
 private fun modeFromPrefs(value: String?): ThemeMode {
     if (value == "light") return ThemeMode.Light
