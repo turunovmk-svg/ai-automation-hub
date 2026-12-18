@@ -245,7 +245,7 @@ class ShiftPlanRepository(context: Context) {
         } catch (_: RuntimeException) { emptyList() }
         val safeEvent = event.copy(
             eventType = event.eventType.takeIf { EVENT_PATTERN.matches(it) } ?: "UNKNOWN",
-            diagnosticCode = event.diagnosticCode?.takeIf { ERROR_PATTERN.matches(it) }
+            diagnosticCode = event.diagnosticCode?.takeIf { ShiftPlan.ERROR_PATTERN.matches(it) }
         )
         editor.putString(AUDIT_PREFIX + id, gson.toJson(existing.filter { it.planId == id } + safeEvent))
     }
