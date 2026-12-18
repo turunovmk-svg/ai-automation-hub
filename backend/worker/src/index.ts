@@ -540,19 +540,31 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
   }
 
   for (const script of activeScripts) {
-    const tombstoneVersion = tombstoneVersionsForScripts.get(script.id);
-    if (tombstoneVersion !== undefined && script.version > tombstoneVersion) {
-      statements.push(env.DB.prepare(
-        "DELETE FROM deleted_scripts WHERE user_id = ? AND script_id = ?",
-      ).bind(userId, script.id));
-    }
+    // Reconcile against the database state at batch execution, not only the earlier
+    // preflight snapshot. A concurrent newer deletion must never be erased by a stale
+    // resurrection that was prepared before that deletion committed.
+    statements.push(env.DB.prepare(
+      "DELETE FROM deleted_scripts WHERE user_id = ? AND script_id = ? AND version < ?",
+    ).bind(userId, script.id, script.version));
     statements.push(env.DB.prepare(
       `INSERT INTO scripts (user_id, script_id, name, version, script_json, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)
+       SELECT ?, ?, ?, ?, ?, ?
+       WHERE NOT EXISTS (
+         SELECT 1 FROM deleted_scripts
+         WHERE user_id = ? AND script_id = ? AND version >= ?
+       )
        ON CONFLICT(user_id, script_id) DO UPDATE SET
          name = excluded.name, version = excluded.version, script_json = excluded.script_json, updated_at = excluded.updated_at
-       WHERE excluded.version > scripts.version`,
-    ).bind(userId, script.id, script.name, script.version, script.json, new Date().toISOString()));
+       WHERE excluded.version > scripts.version
+         AND NOT EXISTS (
+           SELECT 1 FROM deleted_scripts
+           WHERE user_id = ? AND script_id = ? AND version >= excluded.version
+         )`,
+    ).bind(
+      userId, script.id, script.name, script.version, script.json, new Date().toISOString(),
+      userId, script.id, script.version,
+      userId, script.id, script.version,
+    ));
   }
   if (statements.length) await env.DB.batch(statements);
 
