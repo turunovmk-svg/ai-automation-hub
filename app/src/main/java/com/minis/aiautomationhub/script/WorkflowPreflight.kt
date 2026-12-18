@@ -96,7 +96,7 @@ object WorkflowPreflight {
                         if (step.requireConfirmation) {
                             confirmationSteps++
                         } else {
-                            warnings += "ПРЕДУПРЕЖДЕНИЕ: действие Android настроено без дополнительного подтверждения."
+                            warnings += "ОШИБКА: действие Android настроено без дополнительного подтверждения и не может безопасно запускаться."
                             findings += WorkflowPreflightFinding(
                                 stepNumber,
                                 "НЕТ ПОДТВЕРЖДЕНИЯ",
