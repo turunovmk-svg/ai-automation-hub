@@ -21,6 +21,13 @@ class ScriptRunner(private val context: Context) {
     companion object {
         private val running = ConcurrentHashMap<String, AtomicBoolean>()
         private val executionProgress = ConcurrentHashMap<String, ScriptExecutionProgress>()
+
+        // Serialize the execution-start gate with pending-action rejection. The monitor
+        // is held only for short state transitions, never across a suspending operation.
+        private val lifecycleLocks = ConcurrentHashMap<String, Any>()
+
+        private fun lifecycleLock(scriptId: String): Any =
+            lifecycleLocks.getOrPut(scriptId) { Any() }
     }
 
     // Checkpoints include workflow variables, which may contain secret-derived values.
@@ -89,11 +96,18 @@ class ScriptRunner(private val context: Context) {
         currentCoroutineContext().ensureActive()
         val callerJob = currentCoroutineContext()[Job]
         return withContext(Dispatchers.IO) {
-        // Защита от дублирующего исполнения
-        // Any existing entry means another invocation owns this script ID.
-        // Checking only the existing flag allowed two callers to run concurrently
-        // while the first invocation had not yet requested cancellation.
-        if (running.putIfAbsent(script.id, AtomicBoolean(false)) != null) {
+        // Coordinate the start gate with rejection's checkpoint cleanup. Without the
+        // same monitor, rejection could clear a checkpoint just before a run registers.
+        val lifecycleLock = lifecycleLock(script.id)
+        val cancelFlag = synchronized(lifecycleLock) {
+            val newFlag = AtomicBoolean(false)
+            if (running.putIfAbsent(script.id, newFlag) != null) {
+                null
+            } else {
+                newFlag
+            }
+        }
+        if (cancelFlag == null) {
             return@withContext ExecutionResult(
                 status = ScriptStatus.FAILED,
                 log = listOf("Сценарий уже выполняется"),
@@ -101,7 +115,6 @@ class ScriptRunner(private val context: Context) {
                 error = "ALREADY_RUNNING"
             )
         }
-        val cancelFlag = running[script.id]!!
         executionProgress[script.id] = ScriptExecutionProgress(totalSteps = script.steps.size)
 
         try {
@@ -357,33 +370,37 @@ class ScriptRunner(private val context: Context) {
     /** Отклонить ожидающее действие: сценарий завершается как CANCELLED. */
     fun rejectPending(script: ScriptDefinition): Boolean {
         val repository = ScriptRepository.getInstance(context)
-        val pending = repository.listPendingConfirmations()
-            .firstOrNull { it.scriptId == script.id && it.confirmed == null }
-            ?: return false
+        // Use the same short-lived monitor as run()'s start gate. If a run already
+        // owns the script, rejection must not delete its checkpoint underneath it.
+        return synchronized(lifecycleLock(script.id)) {
+            if (running.containsKey(script.id)) return@synchronized false
 
-        // Claim the same one-time record used by approvePending before touching the
-        // checkpoint. This closes the race where approval read the checkpoint just
-        // before rejection removed it and then restored a cancelled approval.
-        if (!repository.consumePendingConfirmation(pending.id)) return false
+            val pending = repository.listPendingConfirmations()
+                .firstOrNull { it.scriptId == script.id && it.confirmed == null }
+                ?: return@synchronized false
 
-        if (!clearCheckpoint(script.id)) {
-            // Rejection did not commit, so restore the prompt for a deliberate retry.
-            // The checkpoint remains intact because clearCheckpoint reported failure.
-            if (!repository.savePendingConfirmation(pending)) return false
-            return false
-        }
+            // Claim the one-time record before mutating the checkpoint. Approval and
+            // rejection cannot both consume this same pending action.
+            if (!repository.consumePendingConfirmation(pending.id)) return@synchronized false
 
-        val recorded = recordExecution(
-            script,
-            ExecutionResult(
-                status = ScriptStatus.CANCELLED,
-                // Prompts can contain page-derived text or sensitive values; keep them
-                // out of execution history and diagnostics.
-                log = listOf("Отклонено пользователем: действие отклонено до выполнения."),
-                durationMs = 0
+            if (!clearCheckpoint(script.id)) {
+                // Rejection did not commit; restore the prompt for a deliberate retry.
+                if (!repository.savePendingConfirmation(pending)) return@synchronized false
+                return@synchronized false
+            }
+
+            recordExecution(
+                script,
+                ExecutionResult(
+                    status = ScriptStatus.CANCELLED,
+                    // Prompts may contain page-derived text or sensitive values; never
+                    // copy them into general execution history or diagnostics.
+                    log = listOf("Отклонено пользователем: действие отклонено до выполнения."),
+                    durationMs = 0
+                )
             )
-        )
-        return recorded.status == ScriptStatus.CANCELLED
+            true
+        }
     }
 
     // --- Checkpoints (SharedPreferences + Gson) ---
