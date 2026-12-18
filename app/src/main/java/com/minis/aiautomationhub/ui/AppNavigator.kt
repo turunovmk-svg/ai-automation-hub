@@ -83,6 +83,10 @@ fun AppNavigator(activity: ComponentActivity) {
                 prefs.edit().remove("start_route").apply()
                 HubScreenRoute.Confirmations
             }
+            "notes" -> {
+                prefs.edit().remove("start_route").apply()
+                HubScreenRoute.Notes
+            }
             else -> HubScreenRoute.Home
         }
     }
@@ -97,6 +101,7 @@ fun AppNavigator(activity: ComponentActivity) {
                 prefs.edit().remove("start_route").apply()
                 when (route) {
                     "confirmations" -> selectedRoute = HubScreenRoute.Confirmations
+                    "notes" -> selectedRoute = HubScreenRoute.Notes
                 }
             }
         }
