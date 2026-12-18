@@ -266,7 +266,7 @@ class ScriptConfirmationAndSecretsTest {
         val waiting = ScriptEngine(FakeHost()).execute(script)
 
         assertEquals(ScriptStatus.WAITING_CONFIRMATION, waiting.status)
-        assertTrue(waiting.error.orEmpty().contains("android-input").not())
+        assertTrue(waiting.error.orEmpty().contains("set-text-by-view-id"))
         assertFalse(waiting.error.orEmpty().contains("PRIVATE_INPUT_VALUE"))
     }
 
