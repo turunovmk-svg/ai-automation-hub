@@ -43,6 +43,31 @@ class DeletionTombstonePolicyTest {
     }
 
     @Test
+    fun `repeated delete preserves a newer existing tombstone`() {
+        assertEquals(9, ScriptRepository.nextDeletionTombstoneVersion(null, 9))
+    }
+
+    @Test
+    fun `delete advances beyond a live workflow without lowering an existing tombstone`() {
+        assertEquals(10, ScriptRepository.nextDeletionTombstoneVersion(4, 10))
+        assertEquals(5, ScriptRepository.nextDeletionTombstoneVersion(4, 2))
+    }
+
+    @Test
+    fun `delete version saturates safely at integer maximum`() {
+        assertEquals(
+            Int.MAX_VALUE,
+            ScriptRepository.nextDeletionTombstoneVersion(Int.MAX_VALUE, null)
+        )
+    }
+
+    @Test
+    fun `rejects invalid versions when computing a deletion tombstone`() {
+        assertNull(ScriptRepository.nextDeletionTombstoneVersion(0, null))
+        assertNull(ScriptRepository.nextDeletionTombstoneVersion(null, 0))
+    }
+
+    @Test
     fun `rejects invalid expected storage ids`() {
         assertNull(
             ScriptRepository.parseDeletionTombstoneVersion(
