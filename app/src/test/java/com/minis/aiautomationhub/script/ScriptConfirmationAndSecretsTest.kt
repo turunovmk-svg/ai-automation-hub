@@ -233,7 +233,7 @@ class ScriptConfirmationAndSecretsTest {
             name = "Confirm external navigation",
             steps = listOf(
                 ScriptStep.OpenUrl(
-                    "https://example.com/private/path?token=PRIVATE_TOKEN",
+                    "https://example.com/private/path?page=3",
                     id = "open-url"
                 )
             )
@@ -245,7 +245,7 @@ class ScriptConfirmationAndSecretsTest {
         assertTrue(host.openUrlCalls.isEmpty())
         assertTrue(waiting.error.orEmpty().contains("https://example.com"))
         assertFalse(waiting.error.orEmpty().contains("private/path"))
-        assertFalse(waiting.error.orEmpty().contains("PRIVATE_TOKEN"))
+        assertFalse(waiting.error.orEmpty().contains("?page"))
     }
 
     @Test
