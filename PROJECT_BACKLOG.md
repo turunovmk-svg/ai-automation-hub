@@ -1051,3 +1051,41 @@ This section supersedes conflicting older status rows below; historical notes ar
 ## CI quota conservation
 - [x] Gate GitLab verification behind `RUN_VERIFICATION=true` (tags remain enabled) to avoid wasting pipeline attempts during implementation.
 - [ ] At final verification stage, explicitly start one pipeline with `RUN_VERIFICATION=true`; wait for Android JVM tests, APK build and Worker tests before declaring build readiness.
+
+---
+
+## User requirements ledger — recovered from project context
+
+**Purpose:** prevent previously discussed requirements from disappearing between sessions. This ledger records requested outcomes separately from implementation evidence. A feature is not complete merely because a screen, model, API stub, or partial source implementation exists.
+
+**Verification policy:** do not run Gradle, builds, or tests until the user explicitly asks. Do not merge into main or release without approval. Keep the unified app; do not restore a separate Llama Diagnostic app/module. Report exact paths, commit SHA, what was verified, and what remains unverified.
+
+| ID | Requirement | Current evidence/status | Acceptance criteria before calling it done |
+|---|---|---|---|
+| UR-01 | Unified AI Automation Hub, including diagnostics | Partial; source has a unified app and diagnostics screen, but full navigation and dead-end audit remain | One installable app; no duplicate diagnostic app; all visible routes work and all buttons have real outcomes |
+| UR-02 | AI browser agent using a user-authorized, manually logged-in browser session | Partial / runtime unverified; WebView and proxy-related source exists | Agent can plan, navigate, observe, click and fill forms in the authorized session; read/write actions are separated; risky writes require confirmation; session/profile handling, prompt-injection defenses, URL policy and SSRF controls are verified; secrets and sensitive page data never enter logs |
+| UR-03 | Natural-language request to visual workflow | Partial; workflow editor/engine source exists | User request produces an editable graph of typed blocks; graph validates, serializes and reloads; user can inspect and change every step; deterministic steps run without requiring AI at each step |
+| UR-04 | Visual workflow editor suitable for beginners and advanced users | Partial / UX unverified | Clear block connections, configuration, validation errors, empty/loading/error/success states, execution progress, logs and history; no decorative or inert controls |
+| UR-05 | Reliable workflow execution, schedules, history, cancellation and recovery | Partial; persistence, locks, history and scheduling source exists | Correct state transitions, duplicate-run protection, cancellation, checkpoint/recovery behavior, visible errors and consistent persistence are verified |
+| UR-06 | Notes with a timer / timed reminders | NOT VERIFIED; prior source inventory did not identify a dedicated Notes/Timer feature | User can create/edit/delete a note, set a due time or timer, receive a reliable notification, inspect completed/overdue items, and retain data across restart; permissions and failure states are handled. Workflow schedules do not count as this feature |
+| UR-07 | Telegram search across subscribed channels by word or meaning and save matches to Saved Messages | NOT VERIFIED; no dedicated implementation was confirmed in the prior inventory | Secure authorized account access; search across accessible subscribed channels; semantic/keyword matching, deduplication, result context, and explicit save-to-Saved-Messages action; safe handling of session credentials and failures |
+| UR-08 | X/Twitter and TikTok integrations | PARTIAL / live account behavior unverified; source components and OAuth/publication paths are described in backlog | Provider configuration, scopes, OAuth, token refresh, errors and real test publication are verified; supported actions are available as workflow steps where promised; TikTok video publishing must not be represented as a workflow step if it remains only a UI flow |
+| UR-09 | AI through a configured provider or a genuinely local model | PARTIAL; OpenAI-compatible HTTP endpoint exists; true on-device GGUF/llama.cpp/LiteRT-LM inference is not implemented per current backlog | Provider mode handles configuration, secrets, errors and model responses; local mode runs inference on-device without a remote inference call and clearly reports device/runtime constraints |
+| UR-10 | Account, settings, credentials and workflow sync to another phone | PARTIAL / deployment and round-trip unverified; Worker/D1 and client-encrypted vault source exists | Deployed service and migrations verified; secure authentication; encrypted vault backup/restore; two-device sync, conflicts, recovery and persistence errors verified end-to-end |
+| UR-11 | Professional, polished UI with visible automation actions | PARTIAL / visual runtime review outstanding | Consistent design system; legible advanced and beginner flows; action-by-action progress; clear confirmations and errors; responsive layouts; no fake progress or false success |
+| UR-12 | Free-first and phone-oriented workflow | Constraint, not a feature claim | Prefer free tiers and avoid mandatory paid services where feasible; do not require local phone builds; clearly identify unavoidable external credentials, quotas or hosting dependencies |
+| UR-13 | Project memory and continuity | PARTIAL; this ledger is a tracking artifact, not implementation of a runtime memory system | Maintain architecture, decisions, requirements, P0–P3 backlog and evidence/checkpoints; distinguish requested, implemented, verified and blocked; never infer completion from plans |
+| UR-14 | Future research candidates: Personal OS, UI/UX Pro Max, Firecrawl and Microsoft AI Agents for Beginners | FUTURE CANDIDATES, not confirmed release requirements | Evaluate separately after core functionality and the user’s existing requirements are addressed; do not silently substitute research for implementation |
+
+### Immediate implementation priority
+1. Audit the actual current branch source and navigation against UR-01 to UR-13; correct stale backlog statements when source evidence contradicts them.
+2. Implement or explicitly scope the missing Notes + Timer feature (UR-06), because it was specifically requested and is not satisfied by workflow scheduling.
+3. Audit Telegram capability and identify the real implementation gap (UR-07).
+4. Continue browser-agent safety and observe/act/verify loop, then workflow execution and integration reliability.
+5. Keep local inference and sync/deployment gaps visible; do not call the product complete until acceptance criteria and authorized verification are satisfied.
+
+### Status vocabulary
+- **NOT VERIFIED:** evidence is absent or insufficient; do not assume implemented.
+- **PARTIAL:** some source implementation exists, but one or more acceptance criteria are missing or unverified.
+- **BLOCKED:** a named external dependency or explicit decision prevents completion.
+- **VERIFIED:** acceptance criteria have supporting source/runtime evidence recorded with paths, revision, and verification method.
