@@ -32,8 +32,6 @@ import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.template.BuiltinTemplates
-import com.minis.aiautomationhub.ui.hubColors
-import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.template.ScenarioTemplate
 
 /**
