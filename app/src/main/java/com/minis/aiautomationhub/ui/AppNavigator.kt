@@ -217,6 +217,7 @@ fun AppNavigator(activity: ComponentActivity) {
         if (isTablet) {
             TabletLayout(
                 context = context,
+                activityContext = activity,
                 selectedRoute = selectedRoute,
                 onRunScript = runScript,
                 scenarioIdToView = scenarioIdToView,
@@ -232,6 +233,7 @@ fun AppNavigator(activity: ComponentActivity) {
         } else {
             PhoneLayout(
                 context = context,
+                activityContext = activity,
                 selectedRoute = selectedRoute,
                 onRunScript = runScript,
                 scenarioIdToView = scenarioIdToView,
@@ -251,6 +253,7 @@ fun AppNavigator(activity: ComponentActivity) {
 @Composable
 private fun TabletLayout(
     context: Context,
+    activityContext: Context,
     selectedRoute: HubScreenRoute,
     scenarioIdToView: String?,
     currentEditingScript: ScriptDefinition?,
@@ -282,7 +285,7 @@ private fun TabletLayout(
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenContent(
                 context = context,
-                activityContext = activity,
+                activityContext = activityContext,
                 selectedRoute = selectedRoute,
                 scenarioIdToView = scenarioIdToView,
                 currentEditingScript = currentEditingScript,
@@ -303,6 +306,7 @@ private fun TabletLayout(
 @Composable
 private fun PhoneLayout(
     context: Context,
+    activityContext: Context,
     selectedRoute: HubScreenRoute,
     scenarioIdToView: String?,
     currentEditingScript: ScriptDefinition?,
@@ -337,7 +341,7 @@ private fun PhoneLayout(
         ) {
             ScreenContent(
                 context = context,
-                activityContext = activity,
+                activityContext = activityContext,
                 selectedRoute = selectedRoute,
                 scenarioIdToView = scenarioIdToView,
                 currentEditingScript = currentEditingScript,
