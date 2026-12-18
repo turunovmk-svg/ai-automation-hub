@@ -28,6 +28,7 @@ import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ShiftPlan
+import com.minis.aiautomationhub.script.ShiftAuditEvent
 import com.minis.aiautomationhub.script.ShiftPlanRepository
 import com.minis.aiautomationhub.script.ShiftScheduler
 import com.minis.aiautomationhub.script.ShiftStatus
@@ -237,6 +238,9 @@ fun ShiftScreen(onBack: () -> Unit) {
         Text("АКТИВНЫЕ И ЗАВЕРШЁННЫЕ СДВИГИ", style = typography.monoSmall, color = colors.plot,
             modifier = Modifier.padding(top = 22.dp, bottom = 8.dp))
         val plans = remember(refresh) { plansRepo.getAll() }
+        val auditByPlan = remember(refresh, plans) {
+            plans.associate { plan -> plan.id to plansRepo.getAuditTrail(plan.id).takeLast(5).asReversed() }
+        }
         if (plans.isEmpty()) {
             Text("Здесь появятся запланированные изменения и их статусы.", style = typography.bodySmall, color = colors.onSurfaceVariant)
         } else {
@@ -298,6 +302,18 @@ fun ShiftScreen(onBack: () -> Unit) {
                             }, modifier = Modifier.padding(top = 6.dp)) { Text("Безопасно отменить изменение") }
                         }
                         plan.lastErrorCode?.let { Text("Код: $it", style = typography.monoSmall, color = colors.warning) }
+                        val auditEvents = auditByPlan[plan.id].orEmpty()
+                        if (auditEvents.isNotEmpty()) {
+                            Text("ЖУРНАЛ ИЗМЕНЕНИЙ", style = typography.monoSmall, color = colors.plot, modifier = Modifier.padding(top = 8.dp))
+                            auditEvents.forEach { event ->
+                                Text(
+                                    "${Instant.ofEpochMilli(event.timestampEpochMillis).atZone(zone).format(timeFormatter)} · ${shiftAuditLabel(event)}",
+                                    style = typography.bodySmall,
+                                    color = colors.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 3.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -319,6 +335,15 @@ private fun SelectableShiftRow(title: String, detail: String, selected: Boolean,
             Text(detail, style = hubTypography().monoSmall, color = colors.onSurfaceVariant)
         }
     }
+}
+
+private fun shiftAuditLabel(event: ShiftAuditEvent): String = when (event.eventType) {
+    "CREATED" -> "План создан"
+    "CLAIMED" -> "Начато применение"
+    "RESCHEDULED" -> "Изменено время"
+    "PLAN_DELETED" -> "План удалён из списка"
+    "STATUS_TRANSITION" -> "Статус: ${event.fromStatus?.let(::shiftStatusLabel) ?: "—"} → ${event.toStatus?.let(::shiftStatusLabel) ?: "—"}"
+    else -> "Событие: ${event.eventType}"
 }
 
 private fun supportsShiftEdit(step: ScriptStep): Boolean =
