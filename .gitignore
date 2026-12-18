@@ -1,16 +1,42 @@
-# Built application files
+# Android build outputs
 *.apk
 *.aab
-
-# Gradle
-.gradle/
+*.ap_
+*.dex
+*.class
+bin/
+gen/
+out/
 build/
+.gradle/
+.externalNativeBuild/
+.cxx/
 
-# Local configuration files
+# Android Studio / IntelliJ local state
+.idea/
+*.iml
+captures/
+.navigation/
+
+# Machine-specific Android SDK configuration
 local.properties
 
-# Kotlin
-*.class
+# Local signing material and secrets (never commit real credentials)
+*.jks
+*.keystore
+key.properties
+.env
+.env.*
+!.env.example
+!.env.*.example
 
-# OS
+# Node.js dependencies and generated output
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Kotlin / OS
+.kotlin/
 .DS_Store
+Thumbs.db
