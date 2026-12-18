@@ -3,7 +3,6 @@ package com.minis.aiautomationhub.ui
 import android.content.Context
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,8 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -60,8 +57,6 @@ import com.minis.aiautomationhub.integration.TikTokPublisher
 import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.ModelGson
 import com.minis.aiautomationhub.ui.IndexStatus
-import com.minis.aiautomationhub.ui.RouteStep
-import com.minis.aiautomationhub.ui.CommonIcons
 
 /**
  * Экран «Интеграции».
