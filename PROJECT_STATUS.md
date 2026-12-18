@@ -1,5 +1,8 @@
 # AI Automation Hub — Project Status / Shared Handoff
 
+> **Current-status pointer:** This file records product goals and working rules, but detailed implementation status belongs in `PROJECT_BACKLOG.md`. The active branch for the current source-only work is `fix/usability-navigation-2026-12-17`; current HEAD is not evidence of build/test success.
+
+
 > Durable source of truth for ChatGPT and MiniS. This file is not proof that code works: verify repository state and CI evidence.
 
 ## Product goal
