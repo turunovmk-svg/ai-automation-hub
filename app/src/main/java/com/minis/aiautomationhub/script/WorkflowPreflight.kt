@@ -4,6 +4,12 @@ package com.minis.aiautomationhub.script
  * Static, local-only execution preview. It never runs a step, resolves a secret,
  * performs a network request, or includes user data in its findings.
  */
+data class WorkflowPreflightFinding(
+    val stepNumber: Int,
+    val category: String,
+    val explanation: String
+)
+
 data class WorkflowPreflightReport(
     val totalSteps: Int,
     val networkSteps: Int,
@@ -12,6 +18,7 @@ data class WorkflowPreflightReport(
     val externalWrites: Int,
     val confirmationSteps: Int,
     val secretReferences: Int,
+    val findings: List<WorkflowPreflightFinding>,
     val warnings: List<String>
 ) {
     val hasBlockingIssues: Boolean get() = warnings.any { it.startsWith("ОШИБКА:") }
@@ -28,15 +35,29 @@ object WorkflowPreflight {
         var externalWrites = 0
         var confirmationSteps = 0
         val warnings = linkedSetOf<String>()
+        val findings = mutableListOf<WorkflowPreflightFinding>()
 
         fun visit(steps: List<ScriptStep>) {
             steps.forEach { step ->
                 totalSteps++
+                val stepNumber = totalSteps
                 when (step) {
                     is ScriptStep.HttpRequest -> {
                         networkSteps++
                         val method = step.method.trim().uppercase()
-                        if (method !in setOf("GET", "HEAD", "OPTIONS")) externalWrites++
+                        findings += WorkflowPreflightFinding(
+                            stepNumber,
+                            if (method.isBlank()) "HTTP" else "HTTP $method",
+                            "Отправляет запрос в сеть; доступность адреса и ответ сервера заранее не проверяются."
+                        )
+                        if (method !in setOf("GET", "HEAD", "OPTIONS")) {
+                            externalWrites++
+                            findings += WorkflowPreflightFinding(
+                                stepNumber,
+                                "ВНЕШНЕЕ ИЗМЕНЕНИЕ",
+                                "HTTP-метод $method может изменить данные на удалённой стороне."
+                            )
+                        }
                         if (method.isBlank()) warnings += "ОШИБКА: HTTP-шаг содержит пустой метод."
                     }
                     is ScriptStep.BrowserAction -> {
@@ -44,6 +65,11 @@ object WorkflowPreflight {
                         if (step.operation != BrowserOperation.READ_TEXT) {
                             externalWrites++
                             confirmationSteps++
+                            findings += WorkflowPreflightFinding(
+                                stepNumber,
+                                "БРАУЗЕР · ${step.operation.name}",
+                                "Действие может изменить страницу или отправить данные; перед выполнением требуется подтверждение."
+                            )
                         }
                     }
                     is ScriptStep.AndroidAppAction -> {
@@ -55,18 +81,38 @@ object WorkflowPreflight {
                             )
                         ) {
                             externalWrites++
+                            findings += WorkflowPreflightFinding(
+                                stepNumber,
+                                "ANDROID · ${step.operation.wireName}",
+                                "Действие взаимодействует с другим приложением и может изменить его состояние."
+                            )
                         }
                         if (step.requireConfirmation) {
                             confirmationSteps++
                         } else {
                             warnings += "ПРЕДУПРЕЖДЕНИЕ: действие Android настроено без дополнительного подтверждения."
+                            findings += WorkflowPreflightFinding(
+                                stepNumber,
+                                "НЕТ ПОДТВЕРЖДЕНИЯ",
+                                "Действие Android настроено без дополнительного подтверждения."
+                            )
                         }
                     }
                     is ScriptStep.XPublishText -> {
                         externalWrites++
                         confirmationSteps++
+                        findings += WorkflowPreflightFinding(
+                            stepNumber,
+                            "ПУБЛИКАЦИЯ В X",
+                            "Пост будет отправлен во внешний сервис после явного подтверждения."
+                        )
                     }
                     is ScriptStep.OpenUrl -> {
+                        findings += WorkflowPreflightFinding(
+                            stepNumber,
+                            "ПЕРЕХОД ПО ССЫЛКЕ",
+                            "Открывает внешний адрес; проверьте назначение перед запуском."
+                        )
                         if (step.url.isBlank()) warnings += "ОШИБКА: шаг открытия ссылки не содержит URL."
                     }
                     is ScriptStep.UserConfirmation -> {
@@ -136,6 +182,7 @@ object WorkflowPreflight {
             externalWrites = externalWrites,
             confirmationSteps = confirmationSteps,
             secretReferences = secretReferences,
+            findings = findings,
             warnings = warnings.toList()
         )
     }
