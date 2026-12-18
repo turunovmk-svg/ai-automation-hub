@@ -23,6 +23,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +32,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 
@@ -44,12 +46,13 @@ import com.minis.aiautomationhub.script.ScriptRepository
 @Composable
 fun ConfirmationsScreen(
     context: Context,
-    onApprove: (ScriptDefinition) -> Unit = {},
-    onReject: (ScriptDefinition) -> Unit = {},
+    onApprove: suspend (ScriptDefinition) -> Unit = {},
+    onReject: suspend (ScriptDefinition) -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
+    val decisionScope = rememberCoroutineScope()
 
     var refreshKey by remember { mutableStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -122,8 +125,10 @@ fun ConfirmationsScreen(
                         if (script != null) {
                             Button(
                                 onClick = {
-                                    onApprove(script)
-                                    refreshKey++
+                                    decisionScope.launch {
+                                        onApprove(script)
+                                        refreshKey++
+                                    }
                                 },
                                 modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
                                 colors = ButtonDefaults.buttonColors(
@@ -136,8 +141,10 @@ fun ConfirmationsScreen(
                             }
                             Button(
                                 onClick = {
-                                    onReject(script)
-                                    refreshKey++
+                                    decisionScope.launch {
+                                        onReject(script)
+                                        refreshKey++
+                                    }
                                 },
                                 modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
