@@ -217,15 +217,50 @@ class ScheduleManager(private val context: Context) {
         val repository = ScriptRepository.getInstance(context)
         val prefs = context.getSharedPreferences("ai_automation_hub_schedules", Context.MODE_PRIVATE)
         val scripts = repository.getScripts().associateBy { it.id }
+
+        // Restore entries independently: one malformed legacy preference must not prevent
+        // every other schedule from being restored after background execution is enabled.
         prefs.all.keys.filter { it.startsWith("enabled_") }.forEach { key ->
-            if (prefs.getBoolean(key, false)) {
-                val scriptId = key.removePrefix("enabled_")
-                val script = scripts[scriptId] ?: return@forEach
+            val enabled = try {
+                prefs.getBoolean(key, false)
+            } catch (_: ClassCastException) {
+                // A wrong-typed preference cannot safely be interpreted as enabled.
+                prefs.edit().putBoolean(key, false).commit()
+                false
+            }
+            if (!enabled) return@forEach
+
+            val scriptId = key.removePrefix("enabled_")
+            if (scriptId.isBlank()) {
+                prefs.edit().putBoolean(key, false).commit()
+                return@forEach
+            }
+            val script = scripts[scriptId]
+            if (script == null) {
+                // The scenario was deleted but its old schedule flag survived. Remove both
+                // current and legacy work names and repair the persisted visible state.
+                workManager.cancelUniqueWork(periodicWorkName(scriptId))
+                workManager.cancelUniqueWork(onceWorkName(scriptId))
+                prefs.edit().putBoolean(key, false).commit()
+                setStatus(scriptId, ScheduleStatus.NOT_SCHEDULED)
+                return@forEach
+            }
+
+            try {
+                val rawInterval = try {
+                    prefs.getLong("interval_$scriptId", 60L)
+                } catch (_: ClassCastException) {
+                    60L
+                }
                 schedulePeriodic(
                     scriptId,
-                    normalizeScheduleIntervalMinutes(prefs.getLong("interval_$scriptId", 60L)),
+                    normalizeScheduleIntervalMinutes(rawInterval),
                     requiresNetwork = stepsRequireNetwork(script.steps)
                 )
+            } catch (_: Exception) {
+                // Keep the user's enabled preference so a later retry can restore it,
+                // but don't claim that a WorkManager request was scheduled successfully.
+                setStatus(scriptId, ScheduleStatus.PAUSED)
             }
         }
     }
