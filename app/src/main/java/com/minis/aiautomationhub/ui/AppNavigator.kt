@@ -206,14 +206,12 @@ fun AppNavigator(activity: ComponentActivity) {
         }
     }
 
-    val confirmDecision: (ScriptDefinition, Boolean) -> Unit = { script, approved ->
-        scope.launch {
-            val runner = ScriptRunner(context)
-            if (approved) {
-                runner.approvePending(script)
-            } else {
-                runner.rejectPending(script)
-            }
+    val confirmDecision: suspend (ScriptDefinition, Boolean) -> Unit = { script, approved ->
+        val runner = ScriptRunner(context)
+        if (approved) {
+            runner.approvePending(script)
+        } else {
+            runner.rejectPending(script)
         }
     }
 
@@ -264,7 +262,7 @@ private fun TabletLayout(
     onRunScript: (ScriptDefinition) -> Unit,
     onThemeSwitch: () -> Unit,
     onSettingsRestored: () -> Unit,
-    onConfirmDecision: (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
+    onConfirmDecision: suspend (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
     prefs: SharedPreferences
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
@@ -315,7 +313,7 @@ private fun PhoneLayout(
     onRunScript: (ScriptDefinition) -> Unit,
     onThemeSwitch: () -> Unit,
     onSettingsRestored: () -> Unit,
-    onConfirmDecision: (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
+    onConfirmDecision: suspend (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
     prefs: SharedPreferences
 ) {
     Scaffold(
@@ -369,7 +367,7 @@ private fun ScreenContent(
     onRunScript: (ScriptDefinition) -> Unit,
     onThemeSwitch: () -> Unit,
     onSettingsRestored: () -> Unit,
-    onConfirmDecision: (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
+    onConfirmDecision: suspend (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
     prefs: SharedPreferences
 ) {
     val colors = hubColors()
