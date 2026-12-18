@@ -41,6 +41,9 @@ This file is the single current source for feature status. Historical implementa
 
 ## Repository hygiene and CI
 
+- Removed unused imports confirmed by static reference counts in `BackendClient.kt`, `TikTokPublisher.kt`, `ModelGson.kt`, `ScriptEngine.kt`, `ScriptTransfer.kt`, and multiple UI files. Compose `getValue` / `setValue` imports were preserved because delegated state uses compiler operator resolution.
+- Removed the empty `debug {}` block from `app/build.gradle.kts`; debug uses Gradle's default configuration.
+- `QUALITY_GATES.md` now distinguishes the intended checks from historical environment limitations; it no longer presents old tool failures as current status.
 - APK build workflow `.github/workflows/build-apk.yml` is manual-dispatch only; pushes do not automatically trigger it.
 - Android validation is on pull requests or manual dispatch. GitLab and CircleCI are gated by their respective settings.
 - `.gitignore` excludes build artifacts, IDE state, local SDK configuration and signing/secrets files.
