@@ -10,8 +10,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.minis.aiautomationhub.android.AutomationAccessibilityService
 import androidx.compose.foundation.background
-import com.minis.aiautomationhub.ui.hubColors
-import com.minis.aiautomationhub.ui.hubTypography
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
