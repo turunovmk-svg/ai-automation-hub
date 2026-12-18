@@ -369,6 +369,8 @@ sealed class ScriptStep {
             for (i in 0 until iterations) {
                 if (ctx.isCancelled()) throw CancellationException("Выполнение отменено")
                 ctx.variables["__loop_index"] = ScriptValue.Num(i.toDouble())
+                // This public counter can overwrite a previously tainted variable.
+                ctx.trackSecretDerivation("__loop_index", ScriptValue.Num(i.toDouble()))
                 // Тело Loop выполняется многократно — не отслеживаем шаги в completedStepIds
                 ctx.executeNested(body, trackCompletion = false)
             }
@@ -524,7 +526,12 @@ sealed class ScriptStep {
                     throw ScriptExecutionException("Android action output variable name is invalid")
                 }
                 ctx.variables[storeAs] = ScriptValue.Str(result.output.take(5_000))
-                if (sensitiveOutput) ctx.markSecretDerived(storeAs)
+                if (sensitiveOutput) {
+                    ctx.markSecretDerived(storeAs)
+                } else {
+                    // Recompute taint when a public action overwrites a previously secret value.
+                    ctx.trackSecretDerivation(storeAs, ScriptValue.Str(result.output.take(5_000)))
+                }
             }
             return ToolResult.success(
                 output = "Android action completed",
@@ -722,6 +729,8 @@ sealed class ScriptStep {
                 }
                 storeStatusAs?.let { name ->
                     ctx.variables[name] = ScriptValue.Num(lastResult.statusCode.toDouble())
+                    // HTTP status is public metadata; clear stale taint on reassignment.
+                    ctx.trackSecretDerivation(name, ScriptValue.Num(lastResult.statusCode.toDouble()))
                     ctx.log("Статус сохранён в $name (${lastResult.statusCode})")
                 }
                 extract.forEach { (jsonPath, varName) ->
