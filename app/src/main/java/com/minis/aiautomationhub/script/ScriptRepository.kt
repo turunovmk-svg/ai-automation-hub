@@ -450,7 +450,7 @@ class ScriptRepository private constructor(context: Context) {
         // Reuse the strict history parser here. It excludes malformed legacy entries
         // before fields are accessed or records are sorted.
         val parsed = getExecutionHistory()
-            .map { entry -> entry to "exec_\${entry.id}" }
+            .map { entry -> entry to "exec_${entry.id}" }
             .filterNot { it.second == "exec_$id" }
             .sortedBy { it.first.startedAt }
         val excess = (parsed.size + 1 - MAX_EXECUTION_HISTORY).coerceAtLeast(0)
