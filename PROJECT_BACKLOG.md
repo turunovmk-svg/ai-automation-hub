@@ -97,3 +97,12 @@ No Android build, Gradle command, JVM test, Worker test, APK generation, deploym
 
 - Re-reviewed the current CI config and fixed two concrete setup issues in commit 424256f5d42850d51e97ebc13797e66d73db2e17: (1) verify that `gradlew` exists as a file, then set its executable bit before invoking Gradle; (2) request both `platforms;android-34` and `build-tools;34.0.0` unconditionally through `sdkmanager`, instead of skipping installation of build-tools whenever the platform alone was already installed.
 - This is a source-level correction only. No CircleCI validator, build, test, Gradle command, or pipeline was run. CircleCI integration remains unavailable in the current tool session, so server-side validation, executor image/JDK compatibility, credit usage and artifact results remain UNVERIFIED.
+
+
+## 2026-12-18 CircleCI JDK selection correction
+
+- Official CircleCI image documentation and the published image definition show that the Android convenience image includes multiple JDKs and selects a newer JDK by default; the current config's strict JDK 17 check could therefore fail even when JDK 17 is installed. References: https://circleci.com/developer/images/image/cimg/android and https://github.com/CircleCI-Public/cimg-android/blob/main/Dockerfile.template.
+- Updated `.circleci/config.yml` in commit `09db0400f11692e79662eb6062661a6651a252ba` to explicitly select `/usr/lib/jvm/java-17-openjdk-amd64` and prepend its `bin` directory to `PATH` in both the setup and Gradle build steps, before checking/running Java.
+- The configured image tag `cimg/android:2026.10.1` is documented as an available image tag; the image documentation also confirms that it contains Android SDK tooling. Availability is evidence from published docs, not a pull or runtime check.
+- **Not verified:** the exact JDK 17 filesystem path inside the live container, CircleCI config validation, SDK manager behavior, build execution, artifact upload, credit consumption and APK hash. No build, tests, Gradle command, or pipeline was run.
+- Next safe step: validate this exact branch config with `circleci config validate` using CircleCI CLI or its in-app/VS Code validator. This is a static check and does not start a workflow. Only after that should the first debug build be considered, subject to explicit authorization.
