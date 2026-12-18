@@ -471,7 +471,8 @@ private fun ScreenContent(
                         if (scriptToSave != null) {
                             repository.saveScript(scriptToSave, overwrite = true)
                         }
-                    },                    onAiGenerate = { onRouteChange(HubScreenRoute.AiGenerate) },
+                    },
+                    onAiGenerate = { onRouteChange(HubScreenRoute.AiGenerate) },
                     onAddStep = {
                         val repository = ScriptRepository.getInstance(context)
                         val scriptToEdit = currentEditingScript
@@ -529,7 +530,8 @@ private fun ScreenContent(
                         if (scriptToSave != null) {
                             repository.saveScript(scriptToSave, overwrite = true)
                         }
-                    },                    onAiGenerate = { onRouteChange(HubScreenRoute.AiGenerate) },
+                    },
+                    onAiGenerate = { onRouteChange(HubScreenRoute.AiGenerate) },
                     onAddStep = {
                         val repository = ScriptRepository.getInstance(context)
                         val scriptToEdit = currentEditingScript
