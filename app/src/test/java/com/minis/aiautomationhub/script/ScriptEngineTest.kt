@@ -261,6 +261,50 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `missing JSON path clears a previously extracted value`() = runTest {
+        host.nextHttpResult = HttpResult(
+            success = true,
+            statusCode = 200,
+            body = """{"access_token":"stale-secret"}"""
+        )
+        var calls = 0
+        host.onHttpCall = {
+            calls++
+            if (calls == 2) {
+                host.nextHttpResult = HttpResult(success = true, statusCode = 200, body = "{}")
+            }
+        }
+        val script = ScriptDefinition(
+            id = "missing-json-path-clears-value",
+            name = "Missing JSON path clears value",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET", url = "https://example.com/first",
+                    extract = mapOf("access_token" to "token"), id = "first-response"
+                ),
+                ScriptStep.HttpRequest(
+                    method = "GET", url = "https://example.com/second",
+                    extract = mapOf("access_token" to "token"), id = "second-response"
+                ),
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("{{token}}"),
+                    operator = "==",
+                    right = ScriptValue.Str("stale-secret"),
+                    onTrue = listOf(ScriptStep.Log("STALE VALUE REUSED", id = "stale-value")),
+                    onFalse = listOf(ScriptStep.Log("stale value cleared", id = "value-cleared")),
+                    id = "check-stale-value"
+                )
+            )
+        )
+
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertTrue(result.log.any { it.contains("stale value cleared") })
+        assertFalse(result.log.any { it.contains("STALE VALUE REUSED") })
+        assertFalse(result.log.any { it.contains("stale-secret") })
+    }
+
+    @Test
     fun `http response variables are masked when later logged`() = runTest {
         host.nextHttpResult = HttpResult(
             success = true,
