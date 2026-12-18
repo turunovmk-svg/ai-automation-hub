@@ -131,3 +131,13 @@ No Android build, Gradle command, JVM test, Worker test, APK generation, deploym
 - Config change commit: `01b97acbcd68a3fcb074e213e1c03ec0034c77af`.
 - Source-level only; no CircleCI config compilation, image pull, build, tests, Gradle commands, or pipeline run was performed. Confirm the selected path against the live `cimg/android:2026.11.3` image during authorized validation.
 - Official references: https://github.com/CircleCI-Public/cimg-android/blob/main/Dockerfile.template and https://discuss.circleci.com/t/circleci-response-to-cve-2026-114938-java4shell-openjdk-vulnerability/55015.
+
+
+## 2026-12-18 Cross-provider CI trigger audit
+
+- Static audit found two additional automatic-trigger paths outside the manual-only CircleCI workflow:
+  - `.github/workflows/android-validation.yml` ran compile and JVM unit tests on every pull request.
+  - `.gitlab-ci.yml` allowed tag-triggered pipelines and tag-based automatic release packaging.
+- GitHub Android validation is now `workflow_dispatch` only. GitLab pipeline admission now requires `RUN_VERIFICATION=true` or a commit message containing `[verify]`; tags alone no longer start a pipeline. GitLab release packaging is manual for branches and tags.
+- Commits: GitHub workflow `e13a5a472f2c47bd846d42e955727b265f182e79`; GitLab config `704e4fcebcec63a3dddc40e185f04a8198c98120`.
+- This is a source-level trigger review only. No GitHub Actions, GitLab pipeline, CircleCI pipeline, Gradle command, build, or tests were started. CI platform syntax/behavior remains unvalidated until authorized static validation is available.
