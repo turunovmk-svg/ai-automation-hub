@@ -24,6 +24,10 @@ jobs:
             set +e
             {
               set -eu
+              # cimg/android images may default to a newer JDK. Select the
+              # installed JDK 17 explicitly before validating the toolchain.
+              export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+              export PATH="$JAVA_HOME/bin:$PATH"
               java -version
               java -version 2>&1 | grep -E 'version "17|openjdk version "17'
               test -f ./gradlew
@@ -46,6 +50,8 @@ jobs:
               printf '%s\n' 'Gradle build skipped because Android/JDK setup failed.' > /tmp/assembleDebug.log
               exit 0
             fi
+            export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+            export PATH="$JAVA_HOME/bin:$PATH"
             chmod +x ./gradlew
             ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/assembleDebug.log
             build_status=${PIPESTATUS[0]}
