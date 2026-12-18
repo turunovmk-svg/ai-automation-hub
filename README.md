@@ -10,7 +10,7 @@ Android-приложение для создания и запуска сцен�
 
 - `app/` — Android-приложение на Kotlin, Jetpack Compose.
 - `backend/worker/` — backend-компонент на JavaScript/TypeScript-совместимом Node.js runtime; тесты запускаются отдельным npm-скриптом.
-- `.circleci/config.yml`, `.github/workflows/` и `.gitlab-ci.yml` — конфигурации разных CI-платформ. Они не эквивалентны по триггерам: CircleCI отключает проверки по умолчанию (`run_verification: false`); GitHub Actions содержит проверку на Pull Request/ручной запуск и отдельную сборку APK по ручному запуску или push в `circleci/cloud-build-config`; GitLab запускает pipeline только при `RUN_VERIFICATION=true`, маркере `[verify]` или теге. Это конфигурация, а не подтверждение успешного запуска.
+- `.circleci/config.yml`, `.github/workflows/` и `.gitlab-ci.yml` — конфигурации разных CI-платформ. Они не эквивалентны по триггерам: CircleCI отключает проверки по умолчанию (`run_verification: false`); GitHub Actions содержит проверку на Pull Request/ручной запуск и отдельную сборку APK только по ручному запуску; GitLab запускает pipeline только при `RUN_VERIFICATION=true`, маркере `[verify]` или теге. Это конфигурация, а не подтверждение успешного запуска.
 
 ## Консолидация приложения
 
