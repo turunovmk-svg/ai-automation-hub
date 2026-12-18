@@ -757,7 +757,7 @@ class ScriptEngineTest {
                 body = """{"message":"publish"}""", maxRetries = 5, retryDelayMs = 0
             ))
         )
-        ScriptEngine(host).execute(unsafePost)
+        ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(unsafePost)
         assertEquals(1, host.httpCalls.size)
 
         host.httpCalls.clear()
@@ -769,7 +769,7 @@ class ScriptEngineTest {
                 body = """{"message":"publish"}""", maxRetries = 2, retryDelayMs = 0
             ))
         )
-        ScriptEngine(host).execute(protectedPost)
+        ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(protectedPost)
         assertEquals(3, host.httpCalls.size)
     }
 
