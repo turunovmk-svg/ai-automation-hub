@@ -1,5 +1,8 @@
 # PROJECT_AUDIT.md — Полный аудит AI Automation Hub
 
+> **Historical audit (2026-12-09).** This audit names an older GitLab branch and repository snapshot. It is retained as historical evidence, not as current branch/status truth. See `PROJECT_DOCS_INDEX.md` and `PROJECT_BACKLOG.md`.
+
+
 **Дата:** 2026-12-09
 **Автор:** Minis (автономный инженерный ИИ-агент)
 **Рабочая ветка:** `work/recover-local-progress` (GitLab)
