@@ -14,7 +14,15 @@ This checkpoint supersedes older branch/status labels below where they conflict.
 
 
 **Дата:** 2026-12-09  
-**Ветка:** `work/recover-local-progress`
+---
+
+## Historical implementation journal (2026-12-09 and earlier)
+
+The entries below are retained as a historical engineering journal. Their branch names, SHAs, CI states, priorities, and statements like “current” describe the historical checkpoint only. They are not the active branch status and must not override the dated checkpoint at the top of this file.
+
+---
+
+**Historical branch at time of journal:** `work/recover-local-progress`
 
 ## Current source-of-truth status — 2026-12-09 12:08 UTC
 This section supersedes conflicting older status rows below; historical notes are retained for audit trail.
