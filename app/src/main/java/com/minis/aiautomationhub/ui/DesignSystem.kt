@@ -64,6 +64,8 @@ private val RuleDark = Color(0xFF23272B)
 private val RuleVariantDark = Color(0xFF30363B)
 private val Warn = Color(0xFFE9A93C)
 private val Err = Color(0xFFFF6A55)
+private val WarningLight = Color(0xFF8A4B00)
+private val ErrorLight = Color(0xFFB3261E)
 
 private val SurfaceLight = Color(0xFFFFFFFF)
 private val SurfaceElevatedLight = Color(0xFFF5F2E8)
@@ -86,10 +88,10 @@ val LightHubColors = HubColors(
     activeStatus = Color(0xFF3B5A00),
     completedStatus = Color(0xFF2E7D32),
     idleStatus = PaperTertiary,
-    warning = Warn,
-    onWarning = Ink,
-    error = Err,
-    onError = Ink,
+    warning = WarningLight,
+    onWarning = SurfaceLight,
+    error = ErrorLight,
+    onError = SurfaceLight,
     scrim = Color(0x80000000)
 )
 
