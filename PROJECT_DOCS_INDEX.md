@@ -55,7 +55,6 @@ These files preserve context and findings. Their branch names, SHAs, CI states, 
 - `.github/workflows/build-apk.yml`: APK build is manual-dispatch only; pushes do not automatically consume CI minutes.
 - `.gitlab-ci.yml`: gated GitLab pipeline (`RUN_VERIFICATION=true`, `[verify]` commit marker, or tag).
 - `.circleci/config.yml`: gated CircleCI workflow (`run_verification: false` by default).
-- `.circleci/config.yml`: CircleCI pipeline gated by the `run_verification` boolean, default `false`.
 
 These are separate provider integrations, not proof of a working or successful CI run. Keep them only while their intended provider-specific use is understood; do not trigger them during source-only work.
 
