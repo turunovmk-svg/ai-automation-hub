@@ -49,8 +49,6 @@ import com.minis.aiautomationhub.backend.VaultCrypto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.minis.aiautomationhub.ui.hubColors
-import com.minis.aiautomationhub.ui.hubTypography
 
 
 private fun readVaultSettings(context: Context): Map<String, String> {
