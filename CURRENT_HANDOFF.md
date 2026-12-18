@@ -21,7 +21,8 @@ Active branch: `fix/usability-navigation-2026-12-17`
 ## Latest source-only implementation checkpoint (2026-12-18)
 
 - Added relative and absolute date/time reminders, note completion/reopen and overdue state, safer form limits and shared editorial layout to `NotesScreen.kt`; `AppNavigator.kt` passes the Activity context needed by date/time dialogs.
-- Added local workflow preflight analysis in `script/WorkflowPreflight.kt`, integrated it into `ScenarioDetailScreen.kt`, and authored `WorkflowPreflightTest.kt` cases. The report counts network/browser/Android actions, potential external writes, confirmations and secret references without exposing names or values.
+- Added local workflow preflight analysis in `script/WorkflowPreflight.kt`, integrated it into `ScenarioDetailScreen.kt` and `RoutesScreen.kt`, and authored `WorkflowPreflightTest.kt` cases. The report provides step-numbered risk explanations, counts network/browser/Android actions, potential external writes, confirmations and secret references without exposing names or values. Run entry points block on preflight errors.
+- Improved light-theme warning/error contrast, made typography selection theme-aware, removed an unused private screen placeholder, fixed compressed callback formatting and removed a duplicate CircleCI entry from the docs index.
 - Updated `PROJECT_BACKLOG.md` as the single feature ledger with implementation evidence and remaining verification limits.
 - Prior hygiene remains: APK workflow is manual-dispatch only; CI documentation is synced; historical status/backlog/handoff journals are preserved under `docs/archive/`.
 - No build/test/Gradle/device verification, deployment, merge or release was performed. All new Kotlin code and tests are source-reviewed only.
