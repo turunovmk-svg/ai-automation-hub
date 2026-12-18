@@ -53,6 +53,10 @@ class ScriptRepository private constructor(context: Context) {
             }
         }
 
+        /** A malformed local tombstone must block remote deletion cleanup. */
+        internal fun isDeletionTombstoneTrusted(raw: String?, expectedId: String): Boolean =
+            raw == null || parseDeletionTombstoneVersion(raw, expectedId) != null
+
         /** Preserve an existing deletion's version when deleting an already-absent workflow. */
         internal fun nextDeletionTombstoneVersion(
             existingScriptVersion: Int?,
@@ -303,7 +307,8 @@ class ScriptRepository private constructor(context: Context) {
     /**
      * Apply a server batch of deletion tombstones with one SharedPreferences commit.
      * Validate every entry before building the editor so a conflict or failed commit
-     * cannot leave only the first part of the batch deleted.
+     * cannot leave only the first part of the batch deleted. A malformed local tombstone
+     * is an unknown deletion barrier, not permission to clear it from a remote response.
      */
     @Synchronized
     fun applyRemoteDeletionsAtomically(deletions: List<Pair<String, Int>>): Boolean {
@@ -315,6 +320,8 @@ class ScriptRepository private constructor(context: Context) {
 
         for ((id, version) in deletions) {
             if (!isValidStorageId(id) || version < 1) return false
+            val rawTombstone = storedString("deleted_script_$id")
+            if (!isDeletionTombstoneTrusted(rawTombstone, id)) return false
             val localTombstoneVersion = tombstoneVersions[id]
             if (localTombstoneVersion != null && localTombstoneVersion > version) continue
             val local = getScriptById(id)
