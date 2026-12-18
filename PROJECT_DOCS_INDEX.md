@@ -26,7 +26,7 @@ This index prevents old reports from being mistaken for the current state. Docum
 | File | Role | Status |
 |---|---|---|
 | `PROJECT_BACKLOG.md` | Feature ledger and current remaining gaps | Current source-of-truth for implementation status |
-| `PROJECT_STATUS.md` | Product vision and collaboration rules | Current goals; implementation details defer to backlog |
+| `PROJECT_STATUS.md` | Product vision and collaboration rules, followed by a dated archive | The opening goal/rules are current; everything after “Historical journal” is a 2026-12-09 snapshot |
 | `README.md` | Repository entry point, modules, CI overview | Current entry point |
 | `QUALITY_GATES.md` | Quality-check design | Instructions only; no current pass implied |
 | `PROJECT_AUDIT.md` | Broad audit from 2026-12-09 | Historical; older branch/repository snapshot |
@@ -46,6 +46,7 @@ This index prevents old reports from being mistaken for the current state. Docum
 - `.github/workflows/android-validation.yml`: GitHub Actions Android validation on pull requests or manual dispatch.
 - `.github/workflows/build-apk.yml`: APK build is manual-dispatch only; pushes do not automatically consume CI minutes.
 - `.gitlab-ci.yml`: gated GitLab pipeline (`RUN_VERIFICATION=true`, `[verify]` commit marker, or tag).
+- `.circleci/config.yml`: gated CircleCI workflow (`run_verification: false` by default).
 - `.circleci/config.yml`: CircleCI pipeline gated by the `run_verification` boolean, default `false`.
 
 These are separate provider integrations, not proof of a working or successful CI run. Keep them only while their intended provider-specific use is understood; do not trigger them during source-only work.
