@@ -4,8 +4,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import android.content.Context
 import androidx.compose.foundation.background
-import com.minis.aiautomationhub.ui.hubColors
-import com.minis.aiautomationhub.ui.hubTypography
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,8 +30,6 @@ import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.script.ScriptStep
-import com.minis.aiautomationhub.ui.RouteStep
-import com.minis.aiautomationhub.ui.TelemetryItem
 
 /**
  * Главный экран — «Оперативный лист».
