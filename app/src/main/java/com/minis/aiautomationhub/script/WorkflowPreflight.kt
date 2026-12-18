@@ -93,9 +93,18 @@ object WorkflowPreflight {
                                 "Действие взаимодействует с другим приложением и может изменить его состояние."
                             )
                         }
-                        if (step.requireConfirmation) {
+                        if (step.requireConfirmation || step.operation !in setOf(
+                                AndroidActionOperation.READ_TEXT_BY_VIEW_ID,
+                                AndroidActionOperation.WAIT_FOR_TEXT
+                            )
+                        ) {
                             confirmationSteps++
-                        } else {
+                        }
+                        if (!step.requireConfirmation && step.operation !in setOf(
+                                AndroidActionOperation.READ_TEXT_BY_VIEW_ID,
+                                AndroidActionOperation.WAIT_FOR_TEXT
+                            )
+                        ) {
                             warnings += "ОШИБКА: действие Android настроено без дополнительного подтверждения и не может безопасно запускаться."
                             findings += WorkflowPreflightFinding(
                                 stepNumber,
@@ -114,10 +123,11 @@ object WorkflowPreflight {
                         )
                     }
                     is ScriptStep.OpenUrl -> {
+                        confirmationSteps++
                         findings += WorkflowPreflightFinding(
                             stepNumber,
                             "ПЕРЕХОД ПО ССЫЛКЕ",
-                            "Открывает внешний адрес; проверьте назначение перед запуском."
+                            "Перед переходом потребуется подтверждение; отображается только источник без пути и параметров."
                         )
                         if (step.url.isBlank()) warnings += "ОШИБКА: шаг открытия ссылки не содержит URL."
                     }
