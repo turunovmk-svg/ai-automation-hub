@@ -465,7 +465,7 @@ class ScriptEngineTest {
             id = "s1", name = "Открытие URL",
             steps = listOf(ScriptStep.OpenUrl("https://example.com", id = "o1"))
         )
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.FAILED, result.status)
     }
 
@@ -476,7 +476,7 @@ class ScriptEngineTest {
             id = "s1", name = "URL ок",
             steps = listOf(ScriptStep.OpenUrl("https://example.com", id = "o1"))
         )
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertEquals("https://example.com", host.openUrlCalls.first())
     }
