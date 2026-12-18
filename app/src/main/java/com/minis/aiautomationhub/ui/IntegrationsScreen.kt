@@ -44,9 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.script.ScriptRepository
-import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.backend.BackendClient
 import com.minis.aiautomationhub.backend.isCompatibleBackendHealth
 import com.minis.aiautomationhub.backend.SecurePreferences
@@ -56,7 +54,6 @@ import com.minis.aiautomationhub.integration.TikTokOAuthManager
 import com.minis.aiautomationhub.integration.TikTokPublisher
 import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.ModelGson
-import com.minis.aiautomationhub.ui.IndexStatus
 
 /**
  * Экран «Интеграции».
