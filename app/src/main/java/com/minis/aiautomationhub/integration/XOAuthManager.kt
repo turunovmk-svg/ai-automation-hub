@@ -57,8 +57,11 @@ object XOAuthManager {
         val state = randomUrlSafe(32)
         val challenge = xPkceChallenge(verifier)
         check(secure.putStringSync("x_oauth_client_id", normalizedClientId))
-        check(secure.putStringSync("x_oauth_state", state))
-        check(secure.putStringSync("x_oauth_verifier", verifier))
+        if (!secure.putStringSync("x_oauth_state", state) ||
+            !secure.putStringSync("x_oauth_verifier", verifier)) {
+            clearPending(secure)
+            throw IllegalStateException("Не удалось безопасно сохранить данные входа X.")
+        }
 
         val uri = Uri.parse(AUTH_URL).buildUpon()
             .appendQueryParameter("response_type", "code")
@@ -89,19 +92,28 @@ object XOAuthManager {
 
         val providerError = callback.getQueryParameter("error")
         if (!providerError.isNullOrBlank()) {
-            clearPending(secure)
-            return "Авторизация X отменена или отклонена провайдером."
+            return if (clearPending(secure)) {
+                "Авторизация X отменена или отклонена провайдером."
+            } else {
+                "Не удалось очистить одноразовые данные OAuth X. Повторный вход заблокирован до очистки хранилища."
+            }
         }
         val code = callback.getQueryParameter("code")
         val verifier = secure.getString("x_oauth_verifier", null)
         val clientId = secure.getString("x_oauth_client_id", null)
         if (code.isNullOrBlank() || verifier.isNullOrBlank() || clientId.isNullOrBlank()) {
-            clearPending(secure)
-            return "Ответ авторизации X неполный. Запустите вход заново."
+            return if (clearPending(secure)) {
+                "Ответ авторизации X неполный. Запустите вход заново."
+            } else {
+                "Ответ X неполный, а одноразовые данные не удалось очистить. Не повторяйте вход до восстановления защищённого хранилища."
+            }
         }
 
-        // Remove one-time state before exchange to prevent callback replay.
-        clearPending(secure)
+        // Remove one-time state before exchange to prevent callback replay. Do not
+        // exchange the code if persistence cannot confirm that the state was consumed.
+        if (!clearPending(secure)) {
+            return "Не удалось безопасно завершить OAuth X: одноразовые данные не удалены. Запустите вход заново после восстановления хранилища."
+        }
         val form = formBody(
             "grant_type" to "authorization_code",
             "code" to code,
@@ -125,13 +137,20 @@ object XOAuthManager {
             ?: return "X вернул некорректный ответ авторизации."
         val accessToken = payload.optString("access_token").takeIf { it.isNotBlank() }
             ?: return "В ответе X отсутствует access token."
-        AppSecrets.put("X_ACCESS_TOKEN", accessToken)
-        payload.optString("refresh_token").takeIf { it.isNotBlank() }?.let {
-            AppSecrets.put("X_REFRESH_TOKEN", it)
+        try {
+            AppSecrets.put("X_ACCESS_TOKEN", accessToken)
+            payload.optString("refresh_token").takeIf { it.isNotBlank() }?.let {
+                AppSecrets.put("X_REFRESH_TOKEN", it)
+            }
+        } catch (_: Exception) {
+            return "X авторизовал запрос, но сохранить токены не удалось. Повторите вход после проверки защищённого хранилища."
         }
         val expiresIn = payload.optLong("expires_in", 0L)
-        if (expiresIn > 0L) {
-            secure.putStringSync("x_token_expires_at", (System.currentTimeMillis() + expiresIn * 1000L).toString())
+        if (expiresIn > 0L && !secure.putStringSync(
+                "x_token_expires_at",
+                (System.currentTimeMillis() + expiresIn * 1000L).toString()
+            )) {
+            return "Токен X сохранён, но срок действия не удалось сохранить. Выполните повторный вход перед публикацией."
         }
         return "Вход X завершён. Токен сохранён в защищённом хранилище."
     }
@@ -165,12 +184,19 @@ object XOAuthManager {
         if (isCancelled() || !response.success || response.statusCode !in 200..299) return false
         val payload = runCatching { JSONObject(response.body) }.getOrNull() ?: return false
         val accessToken = payload.optString("access_token").takeIf { it.isNotBlank() } ?: return false
-        AppSecrets.put("X_ACCESS_TOKEN", accessToken)
-        payload.optString("refresh_token").takeIf { it.isNotBlank() }?.let { AppSecrets.put("X_REFRESH_TOKEN", it) }
-        val expiresIn = payload.optLong("expires_in", 0L)
-        if (expiresIn > 0L) {
-            secure.putStringSync("x_token_expires_at", (System.currentTimeMillis() + expiresIn * 1000L).toString())
+        try {
+            AppSecrets.put("X_ACCESS_TOKEN", accessToken)
+            payload.optString("refresh_token").takeIf { it.isNotBlank() }?.let {
+                AppSecrets.put("X_REFRESH_TOKEN", it)
+            }
+        } catch (_: Exception) {
+            return false
         }
+        val expiresIn = payload.optLong("expires_in", 0L)
+        if (expiresIn > 0L && !secure.putStringSync(
+                "x_token_expires_at",
+                (System.currentTimeMillis() + expiresIn * 1000L).toString()
+            )) return false
         return true
     }
 
@@ -213,9 +239,12 @@ object XOAuthManager {
         return "Публикация создана в X (ID: ${postId.take(24)})."
     }
 
-    private fun clearPending(secure: SecurePreferences) {
-        secure.removeSync("x_oauth_state")
-        secure.removeSync("x_oauth_verifier")
+    private fun clearPending(secure: SecurePreferences): Boolean {
+        // Evaluate both operations even if the first fails; callers must not claim
+        // that the one-time authorization transaction was consumed unless both persist.
+        val stateRemoved = secure.removeSync("x_oauth_state")
+        val verifierRemoved = secure.removeSync("x_oauth_verifier")
+        return stateRemoved && verifierRemoved
     }
 
     private fun randomUrlSafe(bytes: Int): String {
