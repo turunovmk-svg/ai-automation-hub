@@ -18,12 +18,13 @@ Active branch: `fix/usability-navigation-2026-12-17`
 - Preserve all requirements and audit history. Do not infer implementation from UI placeholders or historical passing reports.
 - Prefer free-first, phone-oriented solutions and avoid unnecessary CI runs.
 
-## Latest source-only cleanup
+## Latest source-only implementation checkpoint (2026-12-18)
 
-- APK workflow is manual-dispatch only; the automatic push trigger was removed.
-- README and documentation index describe CI gates consistently.
-- Historical status/backlog/handoff journals have been preserved under `docs/archive/`; root documents are concise current entry points.
-- No build/test/Gradle/device verification, deployment, merge or release was performed.
+- Added relative and absolute date/time reminders, note completion/reopen and overdue state, safer form limits and shared editorial layout to `NotesScreen.kt`; `AppNavigator.kt` passes the Activity context needed by date/time dialogs.
+- Added local workflow preflight analysis in `script/WorkflowPreflight.kt`, integrated it into `ScenarioDetailScreen.kt`, and authored `WorkflowPreflightTest.kt` cases. The report counts network/browser/Android actions, potential external writes, confirmations and secret references without exposing names or values.
+- Updated `PROJECT_BACKLOG.md` as the single feature ledger with implementation evidence and remaining verification limits.
+- Prior hygiene remains: APK workflow is manual-dispatch only; CI documentation is synced; historical status/backlog/handoff journals are preserved under `docs/archive/`.
+- No build/test/Gradle/device verification, deployment, merge or release was performed. All new Kotlin code and tests are source-reviewed only.
 
 ## Historical handoff archive
 
