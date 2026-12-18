@@ -1,6 +1,9 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,6 +66,16 @@ fun NotesScreen(context: Context) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("ЗАМЕТКИ И ТАЙМЕР", style = hubTypography().monoMedium)
         Text("Сохраняй мысли и ставь напоминание через заданное число минут.")
+        if (!NotificationManagerCompat.from(appContext).areNotificationsEnabled()) {
+            OutlinedButton(onClick = {
+                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, appContext.packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                appContext.startActivity(intent)
+            }, modifier = Modifier.fillMaxWidth()) {
+                Text("Включить уведомления для таймера")
+            }
+        }
         OutlinedTextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Заголовок") }, singleLine = true)
         OutlinedTextField(value = body, onValueChange = { body = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Текст заметки") }, minLines = 3)
         OutlinedTextField(value = minutesText, onValueChange = { minutesText = it.filter(Char::isDigit).take(7) }, modifier = Modifier.fillMaxWidth(), label = { Text("Напомнить через N минут (необязательно)") }, singleLine = true)
