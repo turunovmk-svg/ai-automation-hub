@@ -1,5 +1,8 @@
 # Фактический аудит AI Automation Hub — 2026-12-16
 
+> **Historical UX audit (2026-12-16).** Commit/branch references in this report are a historical snapshot, not the current HEAD. Verify current source before relying on individual findings.
+
+
 ## Дополнение после двухперспективного UX-аудита
 
 Рабочая ветка продвинута до `78532d716eee6c0b6706bc854dcf6d64701b2b4f` (последнее изменение исходников на момент обновления этого отчёта). После исходного аудита внесены дополнительные source-only изменения:
