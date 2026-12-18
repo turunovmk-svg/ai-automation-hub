@@ -2,6 +2,7 @@ package com.minis.aiautomationhub.script
 
 import android.content.Context
 import com.google.gson.JsonParseException
+import com.google.gson.reflect.TypeToken
 import java.util.UUID
 import java.time.ZoneId
 
@@ -29,6 +30,18 @@ internal fun ShiftStatus.canTransitionTo(next: ShiftStatus): Boolean = when (thi
  * Replacement JSON contains only the serialized step configuration and is
  * validated again before use. Never store resolved secrets in this model.
  */
+/** Append-only, secret-free lifecycle record for a scheduled workflow edit. */
+data class ShiftAuditEvent(
+    val eventId: String = UUID.randomUUID().toString(),
+    val planId: String,
+    val timestampEpochMillis: Long = System.currentTimeMillis(),
+    val eventType: String,
+    val fromStatus: ShiftStatus? = null,
+    val toStatus: ShiftStatus? = null,
+    val scheduledAtEpochMillis: Long? = null,
+    val diagnosticCode: String? = null
+)
+
 data class ShiftPlan(
     val id: String = UUID.randomUUID().toString(),
     val scriptId: String,
@@ -129,7 +142,9 @@ class ShiftPlanRepository(context: Context) {
             plan.validate(now) != null || plan.status != ShiftStatus.SCHEDULED ||
             prefs.contains(PLAN_PREFIX + plan.id)
         ) return@synchronized false
-        prefs.edit().putString(PLAN_PREFIX + plan.id, gson.toJson(plan)).commit()
+        val editor = prefs.edit().putString(PLAN_PREFIX + plan.id, gson.toJson(plan))
+        appendAudit(editor, plan.id, ShiftAuditEvent(planId = plan.id, eventType = "CREATED", toStatus = ShiftStatus.SCHEDULED, scheduledAtEpochMillis = plan.scheduledAtEpochMillis))
+        editor.commit()
     }
 
     /**
@@ -170,7 +185,9 @@ class ShiftPlanRepository(context: Context) {
             } else current.appliedWorkflowFingerprint
         )
         if (updated.validate() != null) return@synchronized false
-        prefs.edit().putString(PLAN_PREFIX + id, gson.toJson(updated)).commit()
+        val editor = prefs.edit().putString(PLAN_PREFIX + id, gson.toJson(updated))
+        appendAudit(editor, id, ShiftAuditEvent(planId = id, eventType = "STATUS_TRANSITION", fromStatus = current.status, toStatus = nextStatus, scheduledAtEpochMillis = current.scheduledAtEpochMillis, diagnosticCode = errorCode))
+        editor.commit()
     }
 
     fun claimIfDue(id: String, now: Long = System.currentTimeMillis()): ShiftPlan? = synchronized(LOCK) {
@@ -178,7 +195,9 @@ class ShiftPlanRepository(context: Context) {
         if (current.status != ShiftStatus.SCHEDULED || current.scheduledAtEpochMillis > now) return@synchronized null
         val claimed = current.copy(status = ShiftStatus.APPLYING, lastErrorCode = null, appliedAtEpochMillis = null)
         if (claimed.validate(now) != null) return@synchronized null
-        if (!prefs.edit().putString(PLAN_PREFIX + id, gson.toJson(claimed)).commit()) return@synchronized null
+        val editor = prefs.edit().putString(PLAN_PREFIX + id, gson.toJson(claimed))
+        appendAudit(editor, id, ShiftAuditEvent(planId = id, eventType = "CLAIMED", fromStatus = ShiftStatus.SCHEDULED, toStatus = ShiftStatus.APPLYING, scheduledAtEpochMillis = current.scheduledAtEpochMillis))
+        if (!editor.commit()) return@synchronized null
         claimed
     }
 
@@ -191,19 +210,51 @@ class ShiftPlanRepository(context: Context) {
             appliedAtEpochMillis = null
         )
         if (updated.validate(now) != null) return@synchronized false
-        prefs.edit().putString(PLAN_PREFIX + id, gson.toJson(updated)).commit()
+        val editor = prefs.edit().putString(PLAN_PREFIX + id, gson.toJson(updated))
+        appendAudit(editor, id, ShiftAuditEvent(planId = id, eventType = "RESCHEDULED", fromStatus = current.status, toStatus = updated.status, scheduledAtEpochMillis = newTimeMillis))
+        editor.commit()
     }
 
     fun deleteTerminal(id: String): Boolean = synchronized(LOCK) {
         val current = get(id) ?: return@synchronized false
         if (current.status == ShiftStatus.SCHEDULED || current.status == ShiftStatus.APPLYING) return@synchronized false
-        prefs.edit().remove(PLAN_PREFIX + id).commit()
+        val editor = prefs.edit().remove(PLAN_PREFIX + id)
+        appendAudit(editor, id, ShiftAuditEvent(planId = id, eventType = "PLAN_DELETED", fromStatus = current.status, scheduledAtEpochMillis = current.scheduledAtEpochMillis))
+        editor.commit()
+    }
+
+    /** Read audit events in chronological order; payloads and secret values are never stored. */
+    fun getAuditTrail(id: String): List<ShiftAuditEvent> = synchronized(LOCK) {
+        if (!ID_PATTERN.matches(id)) return@synchronized emptyList()
+        try {
+            val raw = prefs.getString(AUDIT_PREFIX + id, null) ?: return@synchronized emptyList()
+            val type = object : TypeToken<List<ShiftAuditEvent>>() {}.type
+            (gson.fromJson<List<ShiftAuditEvent>>(raw, type) ?: emptyList())
+                .filter { it.planId == id && it.eventId.isNotBlank() && it.eventType.matches(EVENT_PATTERN) }
+                .sortedWith(compareBy<ShiftAuditEvent> { it.timestampEpochMillis }.thenBy { it.eventId })
+        } catch (_: RuntimeException) {
+            emptyList()
+        }
+    }
+
+    private fun appendAudit(editor: android.content.SharedPreferences.Editor, id: String, event: ShiftAuditEvent) {
+        val existing = try {
+            val raw = prefs.getString(AUDIT_PREFIX + id, null)
+            val type = object : TypeToken<List<ShiftAuditEvent>>() {}.type
+            if (raw == null) emptyList() else (gson.fromJson<List<ShiftAuditEvent>>(raw, type) ?: emptyList())
+        } catch (_: RuntimeException) { emptyList() }
+        val safeEvent = event.copy(
+            eventType = event.eventType.takeIf { EVENT_PATTERN.matches(it) } ?: "UNKNOWN",
+            diagnosticCode = event.diagnosticCode?.takeIf { ERROR_PATTERN.matches(it) }
+        )
+        editor.putString(AUDIT_PREFIX + id, gson.toJson(existing.filter { it.planId == id } + safeEvent))
     }
 
     companion object {
         private const val PREFS_NAME = "ai_automation_hub_shift_plans"
         private const val PLAN_PREFIX = "shift_plan_"
+        private const val AUDIT_PREFIX = "shift_audit_"
+        private val EVENT_PATTERN = Regex("^[A-Z_]{1,64}$")
         private val LOCK = ShiftPlanRepository::class.java
-        private val ERROR_CODE_PATTERN = Regex("^[A-Z0-9_]{1,64}$")
     }
 }
