@@ -126,8 +126,11 @@ fun ConfirmationsScreen(
                             Button(
                                 onClick = {
                                     decisionScope.launch {
-                                        onApprove(script)
-                                        refreshKey++
+                                        try {
+                                            onApprove(script)
+                                        } finally {
+                                            refreshKey++
+                                        }
                                     }
                                 },
                                 modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
@@ -142,8 +145,11 @@ fun ConfirmationsScreen(
                             Button(
                                 onClick = {
                                     decisionScope.launch {
-                                        onReject(script)
-                                        refreshKey++
+                                        try {
+                                            onReject(script)
+                                        } finally {
+                                            refreshKey++
+                                        }
                                     }
                                 },
                                 modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
