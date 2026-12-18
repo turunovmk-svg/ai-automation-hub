@@ -325,7 +325,16 @@ fun NotesScreen(context: Context) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedButton(
                                 onClick = {
-                                    val updatedNote = note.copy(completed = !note.completed)
+                                    val reopening = note.completed
+                                    val legacyDueAt = if (
+                                        reopening && note.reminderAtMillis == null && note.reminderMinutes != null
+                                    ) {
+                                        System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(note.reminderMinutes)
+                                    } else note.reminderAtMillis
+                                    val updatedNote = note.copy(
+                                        completed = !note.completed,
+                                        reminderAtMillis = legacyDueAt
+                                    )
                                     val updated = notes.map { if (it.id == note.id) updatedNote else it }
                                     if (store.save(updated)) {
                                         notes = updated
