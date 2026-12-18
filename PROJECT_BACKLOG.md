@@ -168,3 +168,14 @@ No Android build, Gradle command, JVM test, Worker test, APK generation, deploym
   - `69379b25f645669e438a7034cbf98713c5a61146` — change the notes store loader to a block body so early return is valid Kotlin.
   - `1920ffdac0e3c50081d26df873d0a465b34e07b5` — remove the extra closing brace at the end of RoutesScreen.
 - **Verification status:** these edits are source-level only until a new manual CircleCI debug APK build succeeds. No tests were added or run in this correction cycle; no merge or release was performed.
+
+
+## 2026-12-18 Global zero-paid-tools policy
+
+- **User requirement:** all tools and services used for AI Automation Hub and project work must be free or have a usable free tier/allowance.
+- Do not buy credits, subscribe, enable paid add-ons, or enable automatic wallet reload without explicit user approval.
+- Prefer connected GitHub capabilities and other already-available free integrations over metered browser automation.
+- Before adopting a service, document its free-tier limits, relevant quotas, and any payment-card requirement; do not imply a free tier is unlimited.
+- When a free quota is exhausted or a tool requires payment, stop that operation and look for a free alternative instead of spending money.
+- Prefer deterministic local code and optional local models where feasible; paid AI/API use must never be a hard dependency for core app workflows.
+- Apply this policy to CI/build services too: use free allowances only and check current quota/limits before starting expensive or repeated jobs.
