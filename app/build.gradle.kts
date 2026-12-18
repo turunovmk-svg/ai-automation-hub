@@ -20,8 +20,6 @@ android {
         release {
             isMinifyEnabled = false
         }
-        debug {
-        }
     }
 
     compileOptions {
