@@ -21,7 +21,7 @@ This file is the single current source for feature status. Historical implementa
 | UR-03 | Natural-language request becomes an editable workflow | PARTIAL | Verify generated workflows are schema-validated, editable, deterministic when executed, and safely handle malformed or unsafe AI output. |
 | UR-04 | Visual workflow/block editor suitable for both expert and beginner users | PARTIAL | Verify graph/editor/engine consistency, nested steps, mobile usability, explanations, error states and save/restore. |
 | UR-05 | Workflow execution, schedules, history, cancellation and recovery | PARTIAL | Verify persistence, retries/cancellation, locks, recovery, error classification, truthful history and scheduling behavior. |
-| UR-06 | Notes with timers/reminders | PARTIAL | Local create/edit/delete and relative-minute WorkManager reminders exist in source; title/body limits and editor reset after deleting the edited note are present. Add absolute due date/time, completion/overdue states, and verify notification delivery and reboot behavior. |
+| UR-06 | Notes with timers/reminders | PARTIAL | Source now supports relative timers, date/time reminders, completion/reopen, overdue indication, editor length counters and notification scheduling/cancellation. Existing JSON fields remain backward-compatible; older records with only relative-minute data are labelled as legacy until edited. Still needs runtime verification of notification delivery, exact scheduling, reboot behavior and date/time picker UX. |
 | UR-07 | Search subscribed Telegram channels by word/meaning, deduplicate, save matches to Saved Messages | MISSING | Implement a real user-session/MTProto flow, secure session storage, channel search, relevance/context, deduplication, and Saved Messages action. Do not misrepresent the Bot API as equivalent. |
 | UR-08 | X/Twitter and TikTok integrations | PARTIAL / UNVERIFIED | Source paths exist; verify app registration, scopes, OAuth, live publication/upload, error handling and workflow integration. TikTok UI flow alone is not proof of working video publication. |
 | UR-09 | Local/offline model support alongside remote providers | MISSING | Implement a maintainable provider interface and real on-device inference suitable for constrained Android memory; test cancellation, model lifecycle and memory pressure. Current HTTP AI provider is remote, not offline inference. |
@@ -35,7 +35,7 @@ This file is the single current source for feature status. Historical implementa
 
 - `app/src/main/java/com/minis/aiautomationhub/script/BrowserAutomation.kt` validates absolute HTTPS URLs, non-empty hosts, absence of embedded user-info and valid ports. Regression cases were added in `BrowserAutomationTest.kt`; tests were not run.
 - `ShiftPlanRepository.kt` records audit events for key plan transitions and `ShiftScreen.kt` displays recent events. Persistence and UX are unverified.
-- `app/src/main/java/com/minis/aiautomationhub/ui/NotesScreen.kt` and `script/NoteReminderWorker.kt` contain the current notes/reminder source.
+- `app/src/main/java/com/minis/aiautomationhub/ui/NotesScreen.kt` and `script/NoteReminderWorker.kt` contain the current notes/reminder source. `NotesScreen.kt` now has absolute date/time reminders, task completion/reopen state, overdue state, and compact mobile actions; `AppNavigator.kt` passes the Activity context required by Android date/time dialogs. Source changes are not build-verified.
 - `settings.gradle.kts` includes only `:app`. The historical `llama-diagnostic` module is not part of this branch; its existence in an archive does not mean local inference is integrated.
 - `backend/worker/wrangler.toml` contains a placeholder D1 database ID. Deployment requires real configuration and migrations; do not commit secrets.
 
@@ -60,3 +60,11 @@ No Android build, Gradle command, JVM test, Worker test, APK generation, deploym
 2. Fix confirmed issues directly and update this ledger with changed paths and evidence.
 3. Review the browser agent's safety and runtime gaps, notes/reminder completeness, workflow persistence/recovery, and integrations.
 4. Wait for explicit user authorization before any build/test/Gradle/device verification or merge/release.
+
+
+## 2026-12-18 implementation checkpoint
+
+- **Notes/reminders:** implemented source-level absolute date/time scheduling in addition to relative minutes, validation against past dates and conflicting reminder modes, completion/reopen state, overdue display, editor counters, and cancellation/rescheduling when status changes. Existing persisted JSON remains readable through default values for new fields. Runtime scheduling and notification delivery remain **UNVERIFIED**.
+- **Next product-quality work:** review every screen against the design system and phone constraints; improve consistent hierarchy, spacing, contrast, touch targets, empty/loading/error feedback, accessibility semantics and adaptive layouts. Do not call the design finished until each screen and state has been reviewed.
+- **Advanced differentiation candidates to implement and verify:** workflow preflight with human-readable risk/external-effects summary; dry-run/step-by-step trace with input/output redaction; explainable failure recovery that proposes a diff and requires approval; workflow snapshots/rollback and deterministic replay; local-first model adapter after selecting a realistic Android inference runtime. These are roadmap candidates, not implemented features.
+- **Current limits:** Telegram user-session search/save and actual offline model inference remain missing. Do not claim product superiority or feature parity without implementation evidence.
