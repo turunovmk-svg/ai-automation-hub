@@ -13,6 +13,7 @@ This Worker implements the API used by the Android app for account login and wor
 - `GET /api/v1/scripts` — fetches workflows.
 - `POST /api/v1/scripts` — saves one workflow as `{"script": {...}}`.
 - `POST /oauth/tiktok/start` — authenticated PKCE flow initializer; stores one-time state and verifier in D1 and returns the TikTok authorization URL.
+- `POST /oauth/tiktok/exchange` — authenticated native OpenSDK flow; atomically consumes the stored state, decrypts the PKCE verifier, exchanges the one-time code with TikTok and binds the refresh-token fingerprint to the Hub account.
 - `GET /oauth/tiktok/callback` — exchanges the one-time authorization code server-side using Worker secrets, temporarily encrypts the token response with an AES-GCM key derived from `AUTH_SECRET`, and redirects to the app with a short-lived claim code.
 - `POST /oauth/tiktok/claim` — authenticated one-time claim; validates state, decrypts the short-lived token bundle and deletes it.
 - `POST /oauth/tiktok/refresh` — authenticated token refresh proxy; `TIKTOK_CLIENT_SECRET` remains server-side.
@@ -44,6 +45,9 @@ Passwords are PBKDF2-HMAC-SHA256 hashed with a random per-user salt (210,000 ite
 9. Set the deployed HTTPS Worker root URL in Integrations inside the Android app.
 
 Do not commit `AUTH_SECRET`, passwords, access tokens, or the D1 database ID for a real deployment. Keep the Worker URL on HTTPS.
+
+
+`schema.sql` is a complete baseline snapshot of the tables created by the ordered migrations. For a new D1 database, use either the baseline schema once or the ordered migrations—not both on the same database. The snapshot includes `tiktok_user_tokens`, which is created by migration `0005_tiktok_token_binding.sql`.
 
 
 ## Local smoke-test checklist (after configuring D1 and AUTH_SECRET)
