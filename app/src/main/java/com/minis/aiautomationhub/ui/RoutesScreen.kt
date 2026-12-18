@@ -536,6 +536,13 @@ fun RoutesScreen(
                             style = typography.monoSmall,
                             color = if (report.hasBlockingIssues) colors.error else if (report.externalWrites > 0) colors.warning else colors.onSurfaceVariant
                         )
+                        report.findings.take(2).forEach { finding ->
+                            Text(
+                                "ШАГ ${finding.stepNumber} · ${finding.category}: ${finding.explanation}",
+                                style = typography.bodySmall,
+                                color = if (finding.category == "ВНЕШНЕЕ ИЗМЕНЕНИЕ" || finding.category == "НЕТ ПОДТВЕРЖДЕНИЯ") colors.warning else colors.onSurfaceVariant
+                            )
+                        }
                         report.warnings.filter {
                             it.startsWith("СЕТЬ:") || it.startsWith("ВНЕШНИЕ ИЗМЕНЕНИЯ:") ||
                                 it.startsWith("СЕКРЕТЫ:") || it.startsWith("ПРЕДУПРЕЖДЕНИЕ:")
