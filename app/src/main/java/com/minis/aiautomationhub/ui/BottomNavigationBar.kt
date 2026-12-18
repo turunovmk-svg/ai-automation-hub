@@ -67,6 +67,7 @@ enum class HubScreenRoute(
     Account("Аккаунт", { AccountCircle }),
     Secrets("Секреты", { Lock }),
     Schedules("Расписания", { Schedule }),
+    Notes("Заметки", { AccessAlarm }),
     Confirmations("Подтверждения", { Notifications }),
     AiGenerate("AI", { AutoAwesome }),
     Browser("Браузер", { Language }),
