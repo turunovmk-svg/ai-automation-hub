@@ -281,6 +281,25 @@ class ScheduleManager(private val context: Context) {
             .forEach { key -> scheduleEditor.putBoolean(key, false) }
         scheduleEditor.commit()
 
+        // Older app versions may have queued unique work before WORK_TAG was added.
+        // Cancel names for both current scripts and IDs retained in schedule preferences,
+        // including deleted scripts whose old work must not execute after "cancel all".
+        val knownScriptIds = ScriptRepository.getInstance(context).getScripts().map { it.id } +
+            schedulePrefs.all.keys
+                .filter { it.startsWith("enabled_") || it.startsWith("interval_") }
+                .map { key ->
+                    when {
+                        key.startsWith("enabled_") -> key.removePrefix("enabled_")
+                        else -> key.removePrefix("interval_")
+                    }
+                }
+        knownScriptIds.asSequence()
+            .filter { it.isNotBlank() }
+            .distinct()
+            .forEach { scriptId ->
+                workManager.cancelUniqueWork(periodicWorkName(scriptId))
+                workManager.cancelUniqueWork(onceWorkName(scriptId))
+            }
         workManager.cancelAllWorkByTag(WORK_TAG)
     }
 
