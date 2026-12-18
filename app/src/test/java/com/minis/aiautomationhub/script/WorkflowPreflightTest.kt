@@ -34,6 +34,7 @@ class WorkflowPreflightTest {
         assertEquals(1, report.totalSteps)
         assertEquals(1, report.networkSteps)
         assertEquals(1, report.externalWrites)
+        assertEquals(1, report.confirmationSteps)
         assertTrue(report.warnings.any { it.startsWith("СЕТЬ:") })
         assertTrue(report.warnings.any { it.startsWith("ВНЕШНИЕ ИЗМЕНЕНИЯ:") })
         assertTrue(report.findings.any { it.category == "HTTP POST" })
