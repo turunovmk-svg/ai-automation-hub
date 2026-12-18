@@ -735,14 +735,16 @@ sealed class ScriptStep {
                 }
                 extract.forEach { (jsonPath, varName) ->
                     val extracted = JsonPath.extract(lastResult.body, jsonPath)
-                    // extract возвращает ScriptValue; JSON_NULL означает «поле отсутствует»
-                    if (extracted !is ScriptValue.JsonNull) {
-                        ctx.variables[varName] = extracted
-                        // Поля из HTTP-ответа также считаются чувствительными по умолчанию.
-                        ctx.markSecretDerived(varName)
-                        ctx.log("Извлечено $jsonPath -> $varName")
+                    // Always overwrite the destination: keeping the previous value when a
+                    // JSON path is absent can reuse stale data from an earlier request/loop.
+                    ctx.variables[varName] = extracted
+                    // Extracted values, including an explicit/missing JSON null, originate
+                    // from the response and remain tainted so they cannot bypass log masking.
+                    ctx.markSecretDerived(varName)
+                    if (extracted is ScriptValue.JsonNull) {
+                        ctx.log("Поле $jsonPath отсутствует в ответе; $varName очищена")
                     } else {
-                        ctx.log("Поле $jsonPath не найдено в ответе")
+                        ctx.log("Извлечено $jsonPath -> $varName")
                     }
                 }
                 val extraMetadata = mutableMapOf<String, Any>()
