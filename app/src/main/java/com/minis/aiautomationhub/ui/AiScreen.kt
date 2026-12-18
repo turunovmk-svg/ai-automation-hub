@@ -36,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.ai.AiResult
-import com.minis.aiautomationhub.ui.HubSpacing
 import com.minis.aiautomationhub.ai.HttpAiProvider
 import com.minis.aiautomationhub.ai.NoAiProvider
 import com.minis.aiautomationhub.script.AppSecrets
