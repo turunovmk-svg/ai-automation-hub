@@ -82,3 +82,12 @@ No Android build, Gradle command, JVM test, Worker test, APK generation, deploym
 - Configuration commits: `04cf5c961c2fabdf2719a60cad03ff7225fd4f31` (initial CI change) and `9ae0632b068604bb518bf320c8f969f8a15752ad` (preserve logs and propagate build result).
 - **Not verified yet:** CircleCI config validation, image availability/JDK version in the live executor, actual CircleCI run, credit usage, artifact upload, APK generation and SHA-256. No CI run was triggered and no Gradle/build/test command was run during this change.
 - **Next:** inspect the final config at GitHub; if CircleCI config validation is available without starting a build, validate it first. Then obtain explicit confirmation before starting the first paid-credit-consuming run, unless the user has already authorized that specific run.
+
+
+## 2026-12-18 CircleCI static-audit follow-up
+
+- Re-read the current .circleci/config.yml from the active branch before editing. No CircleCI tools are exposed in this ChatGPT tool session, so server-side status/credit/run inspection and CircleCI compiler validation could not be performed.
+- Updated .circleci/config.yml in commit 673d73b118f10d48e2e869a36215c7b5e9f5ddcd to preserve Android/JDK setup output and its exit status, skip Gradle if setup fails, preserve Gradle's real exit status, and include setup/build logs and status metadata in diagnostic artifacts. This is a source change only.
+- The workflow remains manual-only (run_debug_build: false by default), restricted to fix/usability-navigation-2026-12-17, and runs only assembleDebug. No build, tests, Gradle commands, or CircleCI pipeline were run.
+- Official CircleCI guidance says circleci config validate can validate configuration without triggering a pipeline; see https://support.circleci.com/en/articles/15090477-how-to-validate-your-circleci-configuration and https://cli.circleci.com/reference/. The CLI/validator is not available in this session, so validation is still UNVERIFIED.
+- Remaining checks: validate the edited YAML using CircleCI's validator; confirm the configured Docker image exists and its default Java matches JDK 17; then, only after separate authorization, trigger one controlled debug build and collect its run URL, credit usage, logs, APK and SHA-256.
