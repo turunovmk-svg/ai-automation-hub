@@ -6,7 +6,15 @@ import kotlinx.coroutines.withTimeout
 
 /** Browser sessions may carry credentials; reject cleartext and non-web schemes. */
 internal fun isSecureBrowserUrl(url: String): Boolean =
-    runCatching { URI(url).scheme.equals("https", ignoreCase = true) }.getOrDefault(false)
+    runCatching {
+        val uri = URI(url.trim())
+        uri.isAbsolute &&
+            uri.scheme.equals("https", ignoreCase = true) &&
+            !uri.isOpaque &&
+            !uri.host.isNullOrBlank() &&
+            uri.rawUserInfo == null &&
+            uri.port in -1..65535
+    }.getOrDefault(false)
 
 enum class BrowserOperation(val wireName: String) {
     READ_TEXT("read-text"),
