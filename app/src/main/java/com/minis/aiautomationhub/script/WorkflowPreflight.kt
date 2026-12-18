@@ -41,11 +41,23 @@ object WorkflowPreflight {
                     }
                     is ScriptStep.BrowserAction -> {
                         browserSteps++
-                        if (step.operation != BrowserOperation.READ_TEXT) externalWrites++
+                        if (step.operation != BrowserOperation.READ_TEXT) {
+                            externalWrites++
+                            confirmationSteps++
+                        }
                     }
                     is ScriptStep.AndroidAppAction -> {
                         androidActions++
-                        if (!step.requireConfirmation) {
+                        if (step.operation !in setOf(
+                                AndroidActionOperation.READ_TEXT_BY_VIEW_ID,
+                                AndroidActionOperation.WAIT_FOR_TEXT
+                            )
+                        ) {
+                            externalWrites++
+                        }
+                        if (step.requireConfirmation) {
+                            confirmationSteps++
+                        } else {
                             warnings += "ПРЕДУПРЕЖДЕНИЕ: действие Android настроено без дополнительного подтверждения."
                         }
                     }
