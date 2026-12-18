@@ -1,11 +1,9 @@
 package com.minis.aiautomationhub.backend
 
 import android.content.Context
-import com.google.gson.Gson
 import com.minis.aiautomationhub.script.HeaderSecretValidator
 import com.minis.aiautomationhub.script.ModelGson
 import com.minis.aiautomationhub.script.ScriptRepository
-import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
