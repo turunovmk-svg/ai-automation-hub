@@ -6,6 +6,8 @@ import com.google.gson.reflect.TypeToken
 import java.util.UUID
 import java.time.ZoneId
 
+private val SHIFT_AUDIT_ID_PATTERN = Regex("^[A-Za-z0-9_.:-]{1,128}$")
+
 /** Lifecycle state of a scheduled, single-step workflow edit. */
 enum class ShiftStatus {
     SCHEDULED, APPLYING, APPLIED, UNDONE, CONFLICT, CANCELLED, FAILED
@@ -225,7 +227,7 @@ class ShiftPlanRepository(context: Context) {
 
     /** Read audit events in chronological order; payloads and secret values are never stored. */
     fun getAuditTrail(id: String): List<ShiftAuditEvent> = synchronized(LOCK) {
-        if (!ID_PATTERN.matches(id)) return@synchronized emptyList()
+        if (!SHIFT_AUDIT_ID_PATTERN.matches(id)) return@synchronized emptyList()
         try {
             val raw = prefs.getString(AUDIT_PREFIX + id, null) ?: return@synchronized emptyList()
             val type = object : TypeToken<List<ShiftAuditEvent>>() {}.type
