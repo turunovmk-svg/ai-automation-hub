@@ -43,8 +43,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
-import com.minis.aiautomationhub.ui.HubSpacing
-import com.minis.aiautomationhub.ui.IndexStatus
 
 @Composable
 fun AccountScreen(
