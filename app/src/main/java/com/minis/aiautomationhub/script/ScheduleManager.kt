@@ -78,15 +78,23 @@ class ScheduleManager(private val context: Context) {
 
     /** Текущее состояние запуска для пользователя. */
     fun statusOf(scriptId: String): ScheduleStatus {
-        val raw = statusPrefs.getString("status_$scriptId", ScheduleStatus.NOT_SCHEDULED.name)
+        val raw = try {
+            statusPrefs.getString("status_$scriptId", ScheduleStatus.NOT_SCHEDULED.name)
+        } catch (_: ClassCastException) {
+            null
+        }
         return ScheduleStatus.values().firstOrNull { it.name == raw } ?: ScheduleStatus.NOT_SCHEDULED
     }
 
     private val workManager = WorkManager.getInstance(context)
 
-    private fun backgroundExecutionEnabled(): Boolean =
+    private fun backgroundExecutionEnabled(): Boolean = try {
         context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
             .getBoolean("background_enabled", false)
+    } catch (_: ClassCastException) {
+        // Fail closed if a legacy/corrupt preference is not actually a Boolean.
+        false
+    }
 
     /** Запланировать периодическое выполнение сценария. */
     fun schedulePeriodic(scriptId: String, intervalMinutes: Long, requiresNetwork: Boolean = false) {
