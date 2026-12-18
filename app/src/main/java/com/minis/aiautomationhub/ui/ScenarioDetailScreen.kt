@@ -94,7 +94,7 @@ fun ScenarioDetailScreen(
                         Text(
                             "ПРОВЕРКА ПЕРЕД ЗАПУСКОМ",
                             style = typography.monoMedium,
-                            color = colors.plot
+                            color = if (report.hasBlockingIssues) colors.error else colors.plot
                         )
                         Text(
                             "${report.totalSteps} шагов · ${report.networkSteps} сетевых · ${report.browserSteps} браузерных · ${report.androidActions} Android-действий",
