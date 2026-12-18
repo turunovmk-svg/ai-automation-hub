@@ -28,6 +28,7 @@ import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.script.ScriptStep
+import com.minis.aiautomationhub.script.WorkflowPreflight
 import kotlinx.coroutines.launch
 
 @Composable
@@ -51,6 +52,7 @@ fun ScenarioDetailScreen(
         repository.getExecutionHistory().filter { it.scriptId == scenarioId }.take(30)
     }
     val latest = records.firstOrNull()
+    val preflightReport = remember(script) { script?.let(WorkflowPreflight::analyze) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         commonStatusBar()
@@ -82,6 +84,46 @@ fun ScenarioDetailScreen(
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
                 )
+                preflightReport?.let { report ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            "ПРОВЕРКА ПЕРЕД ЗАПУСКОМ",
+                            style = typography.monoMedium,
+                            color = colors.plot
+                        )
+                        Text(
+                            "${report.totalSteps} шагов · ${report.networkSteps} сетевых · ${report.browserSteps} браузерных · ${report.androidActions} Android-действий",
+                            style = typography.bodyMedium,
+                            color = colors.onSurface
+                        )
+                        Text(
+                            "${report.externalWrites} потенциально изменяющих действие · ${report.secretReferences} ссылок на секреты",
+                            style = typography.bodySmall,
+                            color = colors.onSurfaceVariant
+                        )
+                        report.warnings.take(6).forEach { warning ->
+                            Text(
+                                "• $warning",
+                                style = typography.bodySmall,
+                                color = when {
+                                    warning.startsWith("ОШИБКА:") -> colors.error
+                                    warning.startsWith("ВНЕШНИЕ ИЗМЕНЕНИЯ:") -> colors.warning
+                                    else -> colors.onSurfaceVariant
+                                }
+                            )
+                        }
+                        Text(
+                            "Анализ локальный: шаги не запускались, секреты не раскрывались. Это предварительная оценка, а не гарантия безопасности или успешного выполнения.",
+                            style = typography.bodySmall,
+                            color = colors.onSurfaceVariant
+                        )
+                    }
+                }
                 runMessage?.let { message ->
                     Text(
                         text = message,
