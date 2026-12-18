@@ -333,6 +333,14 @@ sealed class ScriptStep {
             limited.forEach { item ->
                 if (ctx.isCancelled()) throw CancellationException("Выполнение отменено")
                 ctx.variables[itemVariable] = ScriptValue.Str(item)
+                // Propagate secret taint from the collection to each item. Otherwise a
+                // secret-derived collection could be split into an unmasked loop variable.
+                // Recompute the public case too, so an old taint does not leak across runs.
+                if (ctx.isSecretDerived(collectionVariable)) {
+                    ctx.markSecretDerived(itemVariable)
+                } else {
+                    ctx.trackSecretDerivation(itemVariable, ScriptValue.Str(item))
+                }
                 // Тело Foreach выполняется многократно — не отслеживаем шаги в completedStepIds
                 ctx.executeNested(body, trackCompletion = false)
             }
