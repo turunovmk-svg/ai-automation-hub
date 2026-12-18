@@ -106,3 +106,11 @@ No Android build, Gradle command, JVM test, Worker test, APK generation, deploym
 - The configured image tag `cimg/android:2026.10.1` is documented as an available image tag; the image documentation also confirms that it contains Android SDK tooling. Availability is evidence from published docs, not a pull or runtime check.
 - **Not verified:** the exact JDK 17 filesystem path inside the live container, CircleCI config validation, SDK manager behavior, build execution, artifact upload, credit consumption and APK hash. No build, tests, Gradle command, or pipeline was run.
 - Next safe step: validate this exact branch config with `circleci config validate` using CircleCI CLI or its in-app/VS Code validator. This is a static check and does not start a workflow. Only after that should the first debug build be considered, subject to explicit authorization.
+
+
+## 2026-12-18 CircleCI executor image tag correction
+
+- Rechecked the official CircleCI Android image documentation. It currently demonstrates `cimg/android:2026.11`; the prior `cimg/android:2026.10.1` tag was not confirmed from the available official image page.
+- Changed `.circleci/config.yml` to use the documented `cimg/android:2026.11` tag in commit `fd4aeb558ce62c95c59200ee67d38808689b5fcb`. The official image page documents the Android image and SDK tooling: https://circleci.com/developer/images/image/cimg/android.
+- CircleCI's current changelog states that as of 2026-12-14, config validation warnings become hard failures. The intended static check should therefore include `circleci config validate --next` as well as the standard validator where supported: https://circleci.com/changelog/.
+- No CircleCI validator is exposed in this session. No pipeline, build, tests or Gradle commands were run. The exact image pull, JDK 17 path, config compilation, credit use and APK output remain UNVERIFIED.
