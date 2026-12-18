@@ -503,7 +503,13 @@ sealed class ScriptStep {
             if (operation == AndroidActionOperation.SET_TEXT_BY_VIEW_ID && resolvedValue.length > 8_000) {
                 throw ScriptExecutionException("Android text input is too long")
             }
-            if (requireConfirmation) {
+            val mutatingOperation = operation !in setOf(
+                AndroidActionOperation.READ_TEXT_BY_VIEW_ID,
+                AndroidActionOperation.WAIT_FOR_TEXT
+            )
+            // State-changing Android actions always require approval; a persisted
+            // requireConfirmation=false flag must never silently bypass this safety gate.
+            if (requireConfirmation || mutatingOperation) {
                 val prompt = "Разрешить действие «${operation.wireName}» в приложении $packageName? Значение ввода не показывается."
                 val handler = ctx.confirmationHandler ?: run {
                     ctx.saveCheckpoint()
@@ -550,6 +556,14 @@ sealed class ScriptStep {
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            val safeUrl = maskUrlForLog(ctx.resolveMasked(url))
+            val prompt = "Открыть внешний адрес $safeUrl? Проверьте домен назначения; параметры и секреты не показываются."
+            val handler = ctx.confirmationHandler ?: run {
+                ctx.saveCheckpoint()
+                throw ConfirmationRequiredException(prompt, id)
+            }
+            if (!handler(id, prompt)) throw CancellationException("Opening external URL rejected by user")
+
             val resolved = ctx.resolve(url)
             if (hasSecretDerivedSubstitution(url, ctx::isSecretDerived) ||
                 containsSensitiveUrlCredential(resolved)
