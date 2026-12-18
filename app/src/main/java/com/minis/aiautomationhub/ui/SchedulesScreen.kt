@@ -29,8 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.script.ScheduleManager
 import com.minis.aiautomationhub.script.ScriptStep
-import com.minis.aiautomationhub.ui.hubColors
-import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScheduleStatus
 import com.minis.aiautomationhub.script.ScriptRepository
