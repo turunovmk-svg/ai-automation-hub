@@ -26,7 +26,17 @@ jobs:
               set -eu
               # cimg/android images may default to a newer JDK. Select the
               # installed JDK 17 explicitly before validating the toolchain.
-              export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+              # Resolve the installed JDK 17 directory instead of assuming
+              # one distro-specific path; cimg/android uses Debian JDK naming.
+              JAVA17_HOME=""
+              for candidate in /usr/lib/jvm/java-17-openjdk-* /usr/lib/jvm/java-1.17.0-openjdk-*; do
+                if [ -x "$candidate/bin/java" ]; then
+                  JAVA17_HOME="$candidate"
+                  break
+                fi
+              done
+              test -n "$JAVA17_HOME"
+              export JAVA_HOME="$JAVA17_HOME"
               export PATH="$JAVA_HOME/bin:$PATH"
               java -version
               java -version 2>&1 | grep -E 'version "17|openjdk version "17'
@@ -50,7 +60,15 @@ jobs:
               printf '%s\n' 'Gradle build skipped because Android/JDK setup failed.' > /tmp/assembleDebug.log
               exit 0
             fi
-            export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+            JAVA17_HOME=""
+            for candidate in /usr/lib/jvm/java-17-openjdk-* /usr/lib/jvm/java-1.17.0-openjdk-*; do
+              if [ -x "$candidate/bin/java" ]; then
+                JAVA17_HOME="$candidate"
+                break
+              fi
+            done
+            test -n "$JAVA17_HOME"
+            export JAVA_HOME="$JAVA17_HOME"
             export PATH="$JAVA_HOME/bin:$PATH"
             chmod +x ./gradlew
             ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/assembleDebug.log
