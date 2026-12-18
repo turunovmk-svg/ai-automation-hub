@@ -86,6 +86,8 @@ fun NotesScreen(context: Context) {
             val minutes = minutesText.toLongOrNull()
             when {
                 cleanTitle.isBlank() -> message = "Добавь заголовок заметки."
+                cleanTitle.length > 120 -> message = "Заголовок должен быть не длиннее 120 символов."
+                cleanBody.length > 12000 -> message = "Текст заметки слишком длинный (максимум 12 000 символов)."
                 minutesText.isNotBlank() && (minutes == null || minutes < 1L) -> message = "Укажи таймер в минутах: число от 1."
                 else -> {
                     val editingId = editingNoteId
@@ -151,6 +153,12 @@ fun NotesScreen(context: Context) {
                                         WorkManager.getInstance(appContext).cancelUniqueWork(NoteReminderWorker.uniqueWorkName(note.id))
                                     }.isFailure
                                     notes = updated
+                                    if (editingNoteId == note.id) {
+                                        editingNoteId = null
+                                        title = ""
+                                        body = ""
+                                        minutesText = ""
+                                    }
                                     message = if (cancellationFailed) {
                                         "Заметка удалена, но отмену таймера подтвердить не удалось; уведомление ещё может прийти."
                                     } else "Заметка удалена."
