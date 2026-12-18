@@ -17,7 +17,13 @@ One polished, free-first Android app combining AI Automation Hub + Llama Diagnos
 - Never mark a feature complete based only on a UI placeholder, commit, or running pipeline.
 - Do not overwrite unrelated repositories or make unrequested destructive changes.
 
-## Current repository state (verified 2026-12-09)
+---
+
+## Historical journal — not current repository status
+
+Everything below this heading is a retained 2026-12-09 snapshot. Branch names, SHAs, CI quotas, pipeline IDs, implementation claims and “next step” instructions are historical and must not be used as current instructions. Current feature status is in `PROJECT_BACKLOG.md`; current document roles are in `PROJECT_DOCS_INDEX.md`. The detailed entries are kept to preserve audit history and prior findings, not because they describe the current branch.
+
+## Historical repository state (verified 2026-12-09)
 - GitLab project: https://gitlab.com/turunovmk-svg/ai-automation-hub (project ID 89953405; private).
 - Active branch: work/recover-local-progress.
 - Latest source checkpoint before this documentation refresh: 38372b2484f8ec4af0e891eb3c6801e18588b937; this documentation commit will advance the branch.
