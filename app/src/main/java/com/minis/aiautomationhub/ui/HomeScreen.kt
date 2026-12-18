@@ -15,10 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
@@ -37,7 +34,6 @@ import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.ui.RouteStep
 import com.minis.aiautomationhub.ui.TelemetryItem
-import com.minis.aiautomationhub.ui.CommonIcons
 
 /**
  * Главный экран — «Оперативный лист».
