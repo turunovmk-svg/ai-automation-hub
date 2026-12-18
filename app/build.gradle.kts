@@ -38,8 +38,7 @@ android {
         buildConfig = true
     }
 
-    // ПУТЬ К СБОРКЕ: Compose Compiler 1.5.14 совместим с Kotlin 1.9.22
-    // (дефолт AGP 8.1.1 = 1.3.2 требует Kotlin 1.7.20 -> compile error)
+    // Compose Compiler 1.5.10 совместим с Kotlin 1.9.22.
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.10"
     }
@@ -68,8 +67,8 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("com.tiktok.open.sdk:tiktok-open-sdk-core:2.2.0")
     implementation("com.tiktok.open.sdk:tiktok-open-sdk-auth:2.2.0")
-implementation("androidx.compose.animation:animation:1.6.4")
-implementation("androidx.compose.material3:material3-window-size-class:1.2.0")
+    implementation("androidx.compose.animation:animation:1.6.4")
+    implementation("androidx.compose.material3:material3-window-size-class:1.2.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
