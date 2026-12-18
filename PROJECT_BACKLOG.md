@@ -149,3 +149,11 @@ No Android build, Gradle command, JVM test, Worker test, APK generation, deploym
 - Updated it to run only `./gradlew :app:assembleDebug --no-daemon --stacktrace`, restrict the job to `fix/usability-navigation-2026-12-17`, and retain the real Gradle exit code while uploading the full build log and metadata even on failure. If an APK exists, the artifact includes the APK and SHA-256 checksum. Artifact retention is seven days.
 - Commits: workflow policy update `4399c16dea66d6059779c06aa1cffa6607eadbcc`; diagnostics newline correction `56f03eb36d2e497bb84858eb87f963785d8aaf73`.
 - No workflow, build, Gradle command, tests, lint, or pipeline was executed. This is static source editing only; GitHub Actions workflow validation remains pending.
+
+
+## 2026-12-18 Manual workflow branch guard and deployment blocker review
+
+- Added an explicit branch guard to `.github/workflows/android-validation.yml` so manual Android verification only runs on `fix/usability-navigation-2026-12-17`, matching the APK fallback and CircleCI scope. Commit: `d2011383636748fcaa51310f46640c11a215d2f0`.
+- Static review confirmed that `backend/worker/wrangler.toml` still contains `database_id = "REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID"`. This is a real deployment blocker until a valid D1 database ID is supplied; do not substitute a guessed ID. Deployment and backend live behavior remain UNVERIFIED.
+- Important GitHub Actions limitation: GitHub documents that a `workflow_dispatch` workflow must exist on the default branch to be manually triggered from the UI/API. These workflow edits are currently only on the work branch and must not be merged to the default branch without approval. Therefore, the manual GitHub workflows are source-configured but are not yet proven runnable through the UI while the no-merge restriction remains in force. Reference: https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows.
+- No deployment, CI validation, workflow, build, test, lint, Gradle command, or pipeline was run.
