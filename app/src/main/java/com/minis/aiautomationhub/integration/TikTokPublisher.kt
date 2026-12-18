@@ -11,7 +11,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.InetAddress
-import java.net.InetSocketAddress
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.CancellationException
