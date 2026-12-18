@@ -79,6 +79,20 @@ class ShiftApplyWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        return try {
+            executePlan()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            // WorkManager cancellation must remain cancellation, not become a retry.
+            throw cancelled
+        } catch (_: Exception) {
+            // Keep the durable plan in APPLYING and let WorkManager retry transient
+            // storage/read-back failures. The script+marker commit makes re-entry
+            // idempotent if the edit actually persisted before the exception.
+            Result.retry()
+        }
+    }
+
+    private suspend fun executePlan(): Result {
         val planId = inputData.getString(KEY_PLAN_ID) ?: return Result.failure()
         val plans = ShiftPlanRepository(applicationContext)
         val scripts = ScriptRepository.getInstance(applicationContext)
