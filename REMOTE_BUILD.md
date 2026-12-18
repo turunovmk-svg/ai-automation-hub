@@ -1,5 +1,8 @@
 # REMOTE_BUILD.md — План бесплатной удалённой сборки APK
 
+> **Historical build research (2026-12-09).** Branch names, quota status and service availability can be stale. This file is not evidence that any build service is configured or that an APK was produced. See `PROJECT_DOCS_INDEX.md`.
+
+
 **Дата:** 2026-12-09
 **Ветка:** `work/recover-local-progress`
 
