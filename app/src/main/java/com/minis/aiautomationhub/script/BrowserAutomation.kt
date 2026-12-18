@@ -13,7 +13,7 @@ internal fun isSecureBrowserUrl(url: String): Boolean =
             !uri.isOpaque &&
             !uri.host.isNullOrBlank() &&
             uri.rawUserInfo == null &&
-            uri.port in -1..65535
+            (uri.port == -1 || uri.port in 1..65535)
     }.getOrDefault(false)
 
 enum class BrowserOperation(val wireName: String) {
