@@ -499,13 +499,11 @@ async function syncScripts(request: Request, env: Env, userId: string): Promise<
   // Preflight every incoming workflow before writes. Keep the observed tombstone
   // version so resurrection can be planned into the same D1 batch as all other changes.
   const activeScripts: typeof incomingScripts = [];
-  const tombstoneVersionsForScripts = new Map<string, number>();
   for (const script of incomingScripts) {
     const tombstone = await env.DB.prepare(
       "SELECT version FROM deleted_scripts WHERE user_id = ? AND script_id = ?",
     ).bind(userId, script.id).first<{ version: number }>();
     if (tombstone && script.version <= tombstone.version) continue;
-    if (tombstone) tombstoneVersionsForScripts.set(script.id, tombstone.version);
     if (await hasVersionConflict(env, userId, script)) {
       const existing = await env.DB.prepare(
         "SELECT script_json FROM scripts WHERE user_id = ? AND script_id = ?",
