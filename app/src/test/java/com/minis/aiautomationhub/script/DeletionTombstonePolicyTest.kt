@@ -43,6 +43,26 @@ class DeletionTombstonePolicyTest {
     }
 
     @Test
+    fun `allows missing local tombstone but rejects malformed deletion barrier`() {
+        assertEquals(true, ScriptRepository.isDeletionTombstoneTrusted(null, "workflow-1"))
+        assertEquals(
+            true,
+            ScriptRepository.isDeletionTombstoneTrusted(
+                """{"id":"workflow-1","version":3}""",
+                "workflow-1"
+            )
+        )
+        assertEquals(false, ScriptRepository.isDeletionTombstoneTrusted("not-json", "workflow-1"))
+        assertEquals(
+            false,
+            ScriptRepository.isDeletionTombstoneTrusted(
+                """{"id":"other-workflow","version":3}""",
+                "workflow-1"
+            )
+        )
+    }
+
+    @Test
     fun `repeated delete preserves a newer existing tombstone`() {
         assertEquals(9, ScriptRepository.nextDeletionTombstoneVersion(null, 9))
     }
