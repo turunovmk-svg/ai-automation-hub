@@ -95,27 +95,29 @@ fun NotesScreen(context: Context) {
         editingNoteId = null
     }
 
-    fun scheduleReminder(note: HubNote): Boolean = try {
+    fun scheduleReminder(note: HubNote): Boolean {
         val dueAt = note.reminderAtMillis ?: return true
-        val delayMillis = (dueAt - System.currentTimeMillis()).coerceAtLeast(0L)
-        val request = OneTimeWorkRequestBuilder<NoteReminderWorker>()
-            .setInputData(
-                Data.Builder()
-                    .putString(NoteReminderWorker.KEY_NOTE_ID, note.id)
-                    .putString(NoteReminderWorker.KEY_TITLE, note.title)
-                    .putString(NoteReminderWorker.KEY_BODY, note.body.ifBlank { "Время вернуться к заметке." })
-                    .build()
+        return try {
+            val delayMillis = (dueAt - System.currentTimeMillis()).coerceAtLeast(0L)
+            val request = OneTimeWorkRequestBuilder<NoteReminderWorker>()
+                .setInputData(
+                    Data.Builder()
+                        .putString(NoteReminderWorker.KEY_NOTE_ID, note.id)
+                        .putString(NoteReminderWorker.KEY_TITLE, note.title)
+                        .putString(NoteReminderWorker.KEY_BODY, note.body.ifBlank { "Время вернуться к заметке." })
+                        .build()
+                )
+                .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
+                .build()
+            WorkManager.getInstance(appContext).enqueueUniqueWork(
+                NoteReminderWorker.uniqueWorkName(note.id),
+                ExistingWorkPolicy.REPLACE,
+                request
             )
-            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
-            .build()
-        WorkManager.getInstance(appContext).enqueueUniqueWork(
-            NoteReminderWorker.uniqueWorkName(note.id),
-            ExistingWorkPolicy.REPLACE,
-            request
-        )
-        true
-    } catch (_: Exception) {
-        false
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun cancelReminder(noteId: String): Boolean = try {
@@ -239,8 +241,9 @@ fun NotesScreen(context: Context) {
                     else -> {
                         val editingId = editingNoteId
                         val previous = notes.firstOrNull { it.id == editingId }
+                        val isAbsoluteReminder = reminderAtMillis != null
                         val dueAt = when {
-                            reminderAtMillis != null -> reminderAtMillis
+                            isAbsoluteReminder -> reminderAtMillis
                             minutes != null -> now + TimeUnit.MINUTES.toMillis(minutes)
                             else -> null
                         }
@@ -265,7 +268,7 @@ fun NotesScreen(context: Context) {
                                 !reminderOk -> "Заметка сохранена, но отмену старого напоминания подтвердить не удалось."
                                 editingId != null -> "Изменения сохранены."
                                 dueAt == null -> "Заметка сохранена."
-                                reminderAtMillis != null -> "Заметка сохранена; напоминание запланировано."
+                                isAbsoluteReminder -> "Заметка сохранена; напоминание запланировано."
                                 else -> "Заметка сохранена; напоминание через $minutes мин."
                             }
                         }
@@ -301,6 +304,7 @@ fun NotesScreen(context: Context) {
                                 note.completed -> "ВЫПОЛНЕНО"
                                 overdue -> "ПРОСРОЧЕНО"
                                 note.reminderAtMillis != null -> "ЗАПЛАНИРОВАНО · ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(note.reminderAtMillis))}"
+                                note.reminderMinutes != null -> "ТАЙМЕР · СТАРАЯ ЗАПИСЬ"
                                 else -> "БЕЗ НАПОМИНАНИЯ"
                             },
                             style = hubTypography().monoSmall,
@@ -311,7 +315,7 @@ fun NotesScreen(context: Context) {
                             }
                         )
                         if (note.body.isNotBlank()) Text(note.body)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedButton(
                                 onClick = {
                                     val updatedNote = note.copy(completed = !note.completed)
@@ -328,7 +332,7 @@ fun NotesScreen(context: Context) {
                                         }
                                     } else message = "Не удалось обновить статус заметки."
                                 }
-                            ) { Text(if (note.completed) "Вернуть" else "Выполнено") }
+                            , modifier = Modifier.weight(1f)) { Text(if (note.completed) "Вернуть" else "Готово") }
                             OutlinedButton(
                                 onClick = {
                                     title = note.title
@@ -338,7 +342,7 @@ fun NotesScreen(context: Context) {
                                     editingNoteId = note.id
                                     message = "Редактирование заметки."
                                 }
-                            ) { Text("Изменить") }
+                            , modifier = Modifier.weight(1f)) { Text("Правка") }
                             OutlinedButton(
                                 onClick = {
                                     val updated = notes.filterNot { it.id == note.id }
@@ -351,7 +355,7 @@ fun NotesScreen(context: Context) {
                                         } else "Заметка удалена."
                                     } else message = "Не удалось удалить заметку."
                                 }
-                            ) { Text("Удалить") }
+                            , modifier = Modifier.weight(1f)) { Text("Удалить") }
                         }
                     }
                 }
