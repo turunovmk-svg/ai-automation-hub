@@ -687,6 +687,9 @@ private fun ScreenContent(
                 )
             }
         }
+        HubScreenRoute.Notes -> {
+            NotesScreen(context = context)
+        }
         HubScreenRoute.Schedules -> {
             AnimatedVisibility(
                 visible = true,
