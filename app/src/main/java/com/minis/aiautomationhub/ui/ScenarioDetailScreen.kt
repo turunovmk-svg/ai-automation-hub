@@ -106,6 +106,13 @@ fun ScenarioDetailScreen(
                             style = typography.bodySmall,
                             color = colors.onSurfaceVariant
                         )
+                        report.findings.take(5).forEach { finding ->
+                            Text(
+                                "ШАГ ${finding.stepNumber} · ${finding.category}: ${finding.explanation}",
+                                style = typography.bodySmall,
+                                color = if (finding.category == "ВНЕШНЕЕ ИЗМЕНЕНИЕ" || finding.category == "НЕТ ПОДТВЕРЖДЕНИЯ") colors.warning else colors.onSurfaceVariant
+                            )
+                        }
                         report.warnings.take(6).forEach { warning ->
                             Text(
                                 "• $warning",
