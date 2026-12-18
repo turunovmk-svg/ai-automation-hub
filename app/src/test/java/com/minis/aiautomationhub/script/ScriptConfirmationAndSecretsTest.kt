@@ -224,6 +224,53 @@ class ScriptConfirmationAndSecretsTest {
     }
 
     @Test
+    fun `external URL navigation pauses and shows origin only`() = runTest {
+        val host = FakeHost()
+        val script = ScriptDefinition(
+            id = "open-url-confirm",
+            name = "Confirm external navigation",
+            steps = listOf(
+                ScriptStep.OpenUrl(
+                    "https://example.com/private/path?token=PRIVATE_TOKEN",
+                    id = "open-url"
+                )
+            )
+        )
+
+        val waiting = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, waiting.status)
+        assertTrue(host.openUrlCalls.isEmpty())
+        assertTrue(waiting.error.orEmpty().contains("https://example.com"))
+        assertFalse(waiting.error.orEmpty().contains("private/path"))
+        assertFalse(waiting.error.orEmpty().contains("PRIVATE_TOKEN"))
+    }
+
+    @Test
+    fun `mutating Android action cannot bypass approval with false flag`() = runTest {
+        val script = ScriptDefinition(
+            id = "android-no-bypass",
+            name = "Android approval",
+            steps = listOf(
+                ScriptStep.AndroidAppAction(
+                    operation = AndroidActionOperation.SET_TEXT_BY_VIEW_ID,
+                    targetPackage = "com.example.app",
+                    selector = "message",
+                    value = "PRIVATE_INPUT_VALUE",
+                    requireConfirmation = false,
+                    id = "android-input"
+                )
+            )
+        )
+
+        val waiting = ScriptEngine(FakeHost()).execute(script)
+
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, waiting.status)
+        assertTrue(waiting.error.orEmpty().contains("android-input").not())
+        assertFalse(waiting.error.orEmpty().contains("PRIVATE_INPUT_VALUE"))
+    }
+
+    @Test
     fun `X publishing rejects secret-derived variables before confirmation`() = runTest {
         AppSecrets.put("API_KEY", "secret123")
         val script = ScriptDefinition(
