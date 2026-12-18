@@ -28,44 +28,52 @@ jobs:
             test -d "$ANDROID_HOME"
             sdkmanager --list_installed | grep -F 'platforms;android-34' || sdkmanager "platforms;android-34" "build-tools;34.0.0"
       - run:
-          name: Build debug APK only
+          name: Build debug APK only (preserve exit status for artifact upload)
           command: |
+            set +e
             set -o pipefail
             chmod +x ./gradlew
             ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/assembleDebug.log
+            build_status=${PIPESTATUS[0]}
+            printf '%s\n' "$build_status" > /tmp/gradle-build-status
+            # Let artifact-upload steps run; the final step restores the real result.
+            exit 0
       - save_cache:
           key: gradle-v2-{{ checksum "gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "build.gradle.kts" }}-{{ checksum "settings.gradle.kts" }}-{{ checksum "app/build.gradle.kts" }}
           paths:
             - ~/.gradle/caches
             - ~/.gradle/wrapper
-      - when:
-          condition: always
-          steps:
-            - run:
-                name: Prepare build log and APK checksum
-                command: |
-                  set -eu
-                  mkdir -p ci-artifacts
-                  if [ -f /tmp/assembleDebug.log ]; then
-                    cp /tmp/assembleDebug.log ci-artifacts/assembleDebug.log
-                  else
-                    printf '%s\n' 'Gradle build log was not created; inspect earlier setup steps.' > ci-artifacts/assembleDebug.log
-                  fi
-                  apk="app/build/outputs/apk/debug/app-debug.apk"
-                  if [ -f "$apk" ]; then
-                    cp "$apk" ci-artifacts/app-debug.apk
-                    sha256sum ci-artifacts/app-debug.apk > ci-artifacts/app-debug.apk.sha256
-                    stat -c 'APK size bytes: %s' ci-artifacts/app-debug.apk > ci-artifacts/apk-metadata.txt
-                    printf 'Source commit: %s\n' "$CIRCLE_SHA1" >> ci-artifacts/apk-metadata.txt
-                    printf 'Branch: %s\n' "$CIRCLE_BRANCH" >> ci-artifacts/apk-metadata.txt
-                  else
-                    printf '%s\n' 'APK was not produced.' > ci-artifacts/apk-metadata.txt
-                    printf 'Source commit: %s\n' "$CIRCLE_SHA1" >> ci-artifacts/apk-metadata.txt
-                    printf 'Branch: %s\n' "$CIRCLE_BRANCH" >> ci-artifacts/apk-metadata.txt
-                  fi
-            - store_artifacts:
-                path: ci-artifacts
-                destination: debug-build-diagnostics
+      - run:
+          name: Prepare build log and APK checksum
+          command: |
+            set -eu
+            mkdir -p ci-artifacts
+            if [ -f /tmp/assembleDebug.log ]; then
+              cp /tmp/assembleDebug.log ci-artifacts/assembleDebug.log
+            else
+              printf '%s\n' 'Gradle build log was not created; inspect earlier setup steps.' > ci-artifacts/assembleDebug.log
+            fi
+            apk="app/build/outputs/apk/debug/app-debug.apk"
+            if [ -f "$apk" ]; then
+              cp "$apk" ci-artifacts/app-debug.apk
+              sha256sum ci-artifacts/app-debug.apk > ci-artifacts/app-debug.apk.sha256
+              stat -c 'APK size bytes: %s' ci-artifacts/app-debug.apk > ci-artifacts/apk-metadata.txt
+              printf 'Source commit: %s\n' "$CIRCLE_SHA1" >> ci-artifacts/apk-metadata.txt
+              printf 'Branch: %s\n' "$CIRCLE_BRANCH" >> ci-artifacts/apk-metadata.txt
+            else
+              printf '%s\n' 'APK was not produced.' > ci-artifacts/apk-metadata.txt
+              printf 'Source commit: %s\n' "$CIRCLE_SHA1" >> ci-artifacts/apk-metadata.txt
+              printf 'Branch: %s\n' "$CIRCLE_BRANCH" >> ci-artifacts/apk-metadata.txt
+            fi
+      - store_artifacts:
+          path: ci-artifacts
+          destination: debug-build-diagnostics
+      - run:
+          name: Report the real Gradle build result
+          command: |
+            test -f /tmp/gradle-build-status
+            test "$(cat /tmp/gradle-build-status)" -eq 0
+          when: always
 
 workflows:
   manual_debug_build:
