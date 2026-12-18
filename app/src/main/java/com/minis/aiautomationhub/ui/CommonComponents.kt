@@ -32,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptStatus
-import com.minis.aiautomationhub.ui.HubSpacing
 
 @Composable
 fun commonStatusBar() {
