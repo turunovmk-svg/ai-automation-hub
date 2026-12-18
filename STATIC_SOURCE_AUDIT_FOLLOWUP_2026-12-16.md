@@ -1,5 +1,8 @@
 # Static source audit follow-up — 2026-12-16
 
+> **Historical source audit (2026-12-16).** The inspected branch was `work/continuous-ai-automation-hub`, not the active branch. Findings are historical until rechecked against current source. See `PROJECT_BACKLOG.md`.
+
+
 ## Scope and verified baseline
 
 - Repository: `turunovmk-svg/ai-automation-hub`
