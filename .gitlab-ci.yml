@@ -9,8 +9,6 @@ workflow:
       when: always
     - if: '$CI_COMMIT_MESSAGE =~ /\[verify\]/'
       when: always
-    - if: '$CI_COMMIT_TAG'
-      when: always
     - when: never
 
 stages:
@@ -86,8 +84,7 @@ release_build:
       - app/build/outputs/apk/release/app-release-unsigned.apk
     expire_in: 1 week
   rules:
-    # Tags can build release automatically; branch release packaging is opt-in.
-    - if: '$CI_COMMIT_TAG'
-    - if: '$CI_COMMIT_BRANCH'
+    # Release packaging is always opt-in, including for tagged commits.
+    - if: '$CI_COMMIT_BRANCH || $CI_COMMIT_TAG'
       when: manual
       allow_failure: true
