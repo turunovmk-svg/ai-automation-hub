@@ -190,6 +190,40 @@ class ScriptConfirmationAndSecretsTest {
     }
 
     @Test
+    fun `HTTP POST requires approval before sending and hides request content`() = runTest {
+        val host = FakeHost()
+        val script = ScriptDefinition(
+            id = "http-post-confirm",
+            name = "Confirm HTTP write",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "POST",
+                    url = "https://example.com/api",
+                    body = "PRIVATE_REQUEST_BODY",
+                    headers = mapOf("X-Private" to "PRIVATE_HEADER_VALUE"),
+                    id = "http-post"
+                )
+            )
+        )
+
+        val waiting = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, waiting.status)
+        assertTrue(host.httpCalls.isEmpty())
+        assertTrue(waiting.error.orEmpty().contains("POST"))
+        assertFalse(waiting.error.orEmpty().contains("PRIVATE_REQUEST_BODY"))
+        assertFalse(waiting.error.orEmpty().contains("PRIVATE_HEADER_VALUE"))
+
+        val approved = ScriptEngine(host, confirmationHandler = { _, prompt ->
+            assertTrue(prompt.contains("POST"))
+            assertFalse(prompt.contains("PRIVATE_REQUEST_BODY"))
+            assertFalse(prompt.contains("PRIVATE_HEADER_VALUE"))
+            true
+        }).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, approved.status)
+        assertEquals(1, host.httpCalls.size)
+    }
+
+    @Test
     fun `X publishing rejects secret-derived variables before confirmation`() = runTest {
         AppSecrets.put("API_KEY", "secret123")
         val script = ScriptDefinition(
