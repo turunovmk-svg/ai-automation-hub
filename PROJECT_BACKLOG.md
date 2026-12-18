@@ -114,3 +114,11 @@ No Android build, Gradle command, JVM test, Worker test, APK generation, deploym
 - Changed `.circleci/config.yml` to use the documented `cimg/android:2026.11` tag in commit `fd4aeb558ce62c95c59200ee67d38808689b5fcb`. The official image page documents the Android image and SDK tooling: https://circleci.com/developer/images/image/cimg/android.
 - CircleCI's current changelog states that as of 2026-12-14, config validation warnings become hard failures. The intended static check should therefore include `circleci config validate --next` as well as the standard validator where supported: https://circleci.com/changelog/.
 - No CircleCI validator is exposed in this session. No pipeline, build, tests or Gradle commands were run. The exact image pull, JDK 17 path, config compilation, credit use and APK output remain UNVERIFIED.
+
+
+## 2026-12-18 CircleCI Android image security patch update
+
+- Rechecked current CircleCI security guidance. The CircleCI response to CVE-2026-114938 states that `cimg/android:2026.11.3` and later include fixed JDK builds; the unqualified `2026.11` tag is listed as patched in place, but using the explicit `2026.11.3` tag makes the intended baseline clearer: https://discuss.circleci.com/t/circleci-response-to-cve-2026-114938-java4shell-openjdk-vulnerability/55015.
+- Updated `.circleci/config.yml` to pin `cimg/android:2026.11.3` in commit `b45df40f80882c4197bb47e43da340605d09ff4f`.
+- This is a source change only. The image was not pulled and no CircleCI validation, build, tests, Gradle command or pipeline was run. JDK 17's exact path in this image and the full config compilation remain UNVERIFIED.
+- The next non-spending validation is `circleci config validate .circleci/config.yml` and `circleci config validate .circleci/config.yml --next`; the current CLI reference documents both flags. The CircleCI CLI/validator remains unavailable to this session.
