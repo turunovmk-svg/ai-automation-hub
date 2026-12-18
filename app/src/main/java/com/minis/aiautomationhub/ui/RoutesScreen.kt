@@ -56,6 +56,7 @@ import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptTransfer
 import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ValidationIssue
+import com.minis.aiautomationhub.script.WorkflowPreflight
 import com.minis.aiautomationhub.script.ExecutionResult
 import com.minis.aiautomationhub.script.ScriptStatus
 import kotlinx.coroutines.launch
@@ -263,6 +264,7 @@ fun RoutesScreen(
         if (editing == null) emptyList() else runCatching { ScriptGraphValidator.validate(editing!!) }
             .getOrElse { listOf(ValidationIssue(Severity.ERROR, null, "Не удалось проверить сценарий. Проверьте импортированные данные.")) }
     }
+    val preflightReport = remember(editing) { editing?.let(WorkflowPreflight::analyze) }
 
     fun addStepOfType(type: String) {
         val current = editing ?: return
@@ -520,6 +522,25 @@ fun RoutesScreen(
                                 color = if (issue.severity.name == "ERROR") colors.error else colors.warning,
                                 modifier = Modifier.padding(vertical = 2.dp)
                             )
+                        }
+                    }
+                }
+
+                preflightReport?.let { report ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            "ПРЕДЗАПУСК · ${report.totalSteps} шагов · ${report.networkSteps} сетевых · ${report.externalWrites} потенциальных изменений",
+                            style = typography.monoSmall,
+                            color = if (report.hasBlockingIssues) colors.error else if (report.externalWrites > 0) colors.warning else colors.onSurfaceVariant
+                        )
+                        report.warnings.filter {
+                            it.startsWith("СЕТЬ:") || it.startsWith("ВНЕШНИЕ ИЗМЕНЕНИЯ:") ||
+                                it.startsWith("СЕКРЕТЫ:") || it.startsWith("ПРЕДУПРЕЖДЕНИЕ:")
+                        }.take(3).forEach { warning ->
+                            Text(warning, style = typography.bodySmall, color = colors.onSurfaceVariant)
                         }
                     }
                 }
