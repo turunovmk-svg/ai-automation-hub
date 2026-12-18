@@ -48,9 +48,10 @@ object WorkflowPreflight {
                     }
                     is ScriptStep.AndroidAppAction -> {
                         androidActions++
-                        if (step.operation !in setOf(
-                                AndroidActionOperation.READ_TEXT_BY_VIEW_ID,
-                                AndroidActionOperation.WAIT_FOR_TEXT
+                        if (step.operation in setOf(
+                                AndroidActionOperation.CLICK_TEXT,
+                                AndroidActionOperation.CLICK_VIEW_ID,
+                                AndroidActionOperation.SET_TEXT_BY_VIEW_ID
                             )
                         ) {
                             externalWrites++
