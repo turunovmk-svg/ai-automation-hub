@@ -103,8 +103,11 @@ class ShiftPlanRepository(context: Context) {
             .filter { it.startsWith(PLAN_PREFIX) }
             .mapNotNull { key ->
                 val expectedId = key.removePrefix(PLAN_PREFIX)
-                val raw = prefs.getString(key, null) ?: return@mapNotNull null
+                // SharedPreferences may contain a legacy value of the wrong type.
+                // Read inside the guarded block so one corrupt entry cannot crash
+                // the entire list and prevent other scheduled plans from recovering.
                 try {
+                    val raw = prefs.getString(key, null) ?: return@mapNotNull null
                     val plan = gson.fromJson(raw, ShiftPlan::class.java) ?: return@mapNotNull null
                     plan.takeIf { it.id == expectedId && it.validate() == null }
                 } catch (_: JsonParseException) {
