@@ -1,6 +1,9 @@
-# Pre-build readiness — authoritative snapshot
+# Pre-build readiness — historical snapshot
 
-Updated: 2026-12-09
+> **Historical snapshot warning (2026-12-18):** The branch, commit and statuses in this document refer to an older snapshot (`work/recover-local-progress`, 2026-12-09), not the active branch. Do not use this file alone to decide readiness. Current source-of-truth branch: `fix/usability-navigation-2026-12-17`; consult `PROJECT_BACKLOG.md`. No build/test/Gradle commands were run in the latest source-only pass.
+
+
+Historical snapshot date: 2026-12-09
 Repository: https://gitlab.com/turunovmk-svg/ai-automation-hub
 Working branch: `work/recover-local-progress`
 Snapshot commit: `fba93936618e3026ced7f035ef73b5b16a4ff722`
