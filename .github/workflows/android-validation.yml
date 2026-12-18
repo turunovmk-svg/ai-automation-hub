@@ -1,7 +1,7 @@
 name: Android validation
 
 on:
-  pull_request:
+  # Manual-only while CI quota is constrained; PRs must not launch build/tests.
   workflow_dispatch:
 
 permissions:
