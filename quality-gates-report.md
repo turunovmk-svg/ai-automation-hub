@@ -1,4 +1,7 @@
-# Quality Gates Report
+# Quality Gates Report — Historical
+
+> **Historical report:** This report was generated on 2026-12-15 for branch `fix/header-rules-final-verification` at abbreviated HEAD `5177de2`. It is not evidence for the current branch or current source. Re-run verification only when the user authorizes it.
+
 Generated: 2026-12-15T13:17:58Z
 Branch: fix/header-rules-final-verification
 HEAD: 5177de2
