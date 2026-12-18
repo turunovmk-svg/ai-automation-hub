@@ -19,19 +19,32 @@ jobs:
             - gradle-v2-{{ checksum "gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "build.gradle.kts" }}-{{ checksum "settings.gradle.kts" }}-{{ checksum "app/build.gradle.kts" }}
             - gradle-v2-
       - run:
-          name: Verify JDK 17 and Android SDK
+          name: Verify JDK 17 and Android SDK (preserve setup diagnostics)
           command: |
-            set -eu
-            java -version
-            java -version 2>&1 | grep -E 'version "17|openjdk version "17'
-            test -x ./gradlew
-            test -d "$ANDROID_HOME"
-            sdkmanager --list_installed | grep -F 'platforms;android-34' || sdkmanager "platforms;android-34" "build-tools;34.0.0"
+            set +e
+            {
+              set -eu
+              java -version
+              java -version 2>&1 | grep -E 'version "17|openjdk version "17'
+              test -x ./gradlew
+              test -n "${ANDROID_HOME:-}"
+              test -d "$ANDROID_HOME"
+              sdkmanager --list_installed | grep -F 'platforms;android-34' || sdkmanager "platforms;android-34" "build-tools;34.0.0"
+            } 2>&1 | tee /tmp/android-setup.log
+            setup_status=${PIPESTATUS[0]}
+            printf '%s\n' "$setup_status" > /tmp/android-setup-status
+            # Defer the real status until diagnostics have been uploaded.
+            exit 0
       - run:
           name: Build debug APK only (preserve exit status for artifact upload)
           command: |
             set +e
             set -o pipefail
+            if [ ! -f /tmp/android-setup-status ] || [ "$(cat /tmp/android-setup-status)" -ne 0 ]; then
+              printf '%s\n' '125' > /tmp/gradle-build-status
+              printf '%s\n' 'Gradle build skipped because Android/JDK setup failed.' > /tmp/assembleDebug.log
+              exit 0
+            fi
             chmod +x ./gradlew
             ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/assembleDebug.log
             build_status=${PIPESTATUS[0]}
@@ -44,14 +57,29 @@ jobs:
             - ~/.gradle/caches
             - ~/.gradle/wrapper
       - run:
-          name: Prepare build log and APK checksum
+          name: Prepare diagnostic artifacts
           command: |
             set -eu
             mkdir -p ci-artifacts
+            if [ -f /tmp/android-setup.log ]; then
+              cp /tmp/android-setup.log ci-artifacts/android-setup.log
+            else
+              printf '%s\n' 'Android/JDK setup log was not created.' > ci-artifacts/android-setup.log
+            fi
+            if [ -f /tmp/android-setup-status ]; then
+              printf 'Setup exit status: %s\n' "$(cat /tmp/android-setup-status)" > ci-artifacts/setup-metadata.txt
+            else
+              printf '%s\n' 'Setup exit status: unavailable' > ci-artifacts/setup-metadata.txt
+            fi
             if [ -f /tmp/assembleDebug.log ]; then
               cp /tmp/assembleDebug.log ci-artifacts/assembleDebug.log
             else
-              printf '%s\n' 'Gradle build log was not created; inspect earlier setup steps.' > ci-artifacts/assembleDebug.log
+              printf '%s\n' 'Gradle build log was not created.' > ci-artifacts/assembleDebug.log
+            fi
+            if [ -f /tmp/gradle-build-status ]; then
+              printf 'Gradle exit status: %s\n' "$(cat /tmp/gradle-build-status)" >> ci-artifacts/setup-metadata.txt
+            else
+              printf '%s\n' 'Gradle exit status: unavailable' >> ci-artifacts/setup-metadata.txt
             fi
             apk="app/build/outputs/apk/debug/app-debug.apk"
             if [ -f "$apk" ]; then
@@ -69,8 +97,10 @@ jobs:
           path: ci-artifacts
           destination: debug-build-diagnostics
       - run:
-          name: Report the real Gradle build result
+          name: Report the real setup/build result
           command: |
+            test -f /tmp/android-setup-status
+            test "$(cat /tmp/android-setup-status)" -eq 0
             test -f /tmp/gradle-build-status
             test "$(cat /tmp/gradle-build-status)" -eq 0
           when: always
