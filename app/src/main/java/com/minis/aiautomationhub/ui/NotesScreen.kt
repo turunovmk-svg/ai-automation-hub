@@ -36,11 +36,17 @@ private data class HubNote(val id: String, val title: String, val body: String, 
 private class HubNotesStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("ai_automation_hub_notes", Context.MODE_PRIVATE)
     private val gson = Gson()
-    fun load(): List<HubNote> = try {
-        val raw = prefs.getString("notes", null) ?: return emptyList()
-        val type = object : TypeToken<List<HubNote>>() {}.type
-        (gson.fromJson<List<HubNote>>(raw, type) ?: emptyList()).filter { it.id.isNotBlank() && it.title.isNotBlank() }.sortedByDescending { it.createdAt }
-    } catch (_: Exception) { emptyList() }
+    fun load(): List<HubNote> {
+        return try {
+            val raw = prefs.getString("notes", null) ?: return emptyList()
+            val type = object : TypeToken<List<HubNote>>() {}.type
+            (gson.fromJson<List<HubNote>>(raw, type) ?: emptyList())
+                .filter { it.id.isNotBlank() && it.title.isNotBlank() }
+                .sortedByDescending { it.createdAt }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
     fun save(notes: List<HubNote>): Boolean = try { prefs.edit().putString("notes", gson.toJson(notes)).commit() } catch (_: Exception) { false }
 }
 
