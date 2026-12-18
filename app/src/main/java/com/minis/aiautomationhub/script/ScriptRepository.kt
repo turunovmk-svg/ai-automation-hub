@@ -423,38 +423,42 @@ class ScriptRepository private constructor(context: Context) {
     /** Сохранить execution record и ограничить историю одним атомарным commit. */
     @Synchronized
     fun saveExecutionRecord(record: ExecutionRecord): Boolean {
-        if (!isValidStorageId(record.id) || !isValidStorageId(record.scriptId) ||
-            record.scriptName.isBlank() || record.startedAt.isBlank() ||
-            record.durationMs < 0L || record.log.any { it.length > 16_384 }
-        ) return false
+        // Serialize first, then validate the JSON representation. Gson can create Kotlin
+        // objects with null non-null fields, so dereferencing record.id/status/log before
+        // validating the payload can crash history persistence instead of rejecting it.
         val json = try {
             gson.toJson(record)
         } catch (_: Exception) {
             return false
         }
-        // Reject records that serialize but cannot be safely read back (for example,
-        // an object assembled from corrupted Java/Gson data with missing Kotlin fields).
         val payload = try { gson.fromJson(json, Map::class.java) } catch (_: Exception) { null }
             ?: return false
-        if (payload["status"] != record.status.name ||
-            payload["id"] != record.id ||
-            payload["scriptId"] != record.scriptId ||
-            payload["log"] !is List<*>
+        val id = payload["id"] as? String ?: return false
+        val scriptId = payload["scriptId"] as? String ?: return false
+        val scriptName = payload["scriptName"] as? String ?: return false
+        val startedAt = payload["startedAt"] as? String ?: return false
+        val status = payload["status"] as? String ?: return false
+        val duration = payload["durationMs"] as? Number ?: return false
+        val log = payload["log"] as? List<*> ?: return false
+        val durationValue = duration.toDouble()
+        if (!isValidStorageId(id) || !isValidStorageId(scriptId) ||
+            scriptName.isBlank() || startedAt.isBlank() ||
+            status !in ScriptStatus.values().map { it.name }.toSet() ||
+            !durationValue.isFinite() || durationValue < 0.0 || durationValue % 1.0 != 0.0 ||
+            log.any { it !is String || it.length > 16_384 }
         ) return false
-        // Reuse the strict history parser here. Gson may instantiate a data class
-        // with missing Kotlin non-null fields set to null; touching entry.id or sorting
-        // by entry.startedAt directly can otherwise crash the next history write.
+        // Reuse the strict history parser here. It excludes malformed legacy entries
+        // before fields are accessed or records are sorted.
         val parsed = getExecutionHistory()
-            .map { entry -> entry to "exec_${entry.id}" }
-            .filterNot { it.second == "exec_${record.id}" }
+            .map { entry -> entry to "exec_\${entry.id}" }
+            .filterNot { it.second == "exec_$id" }
             .sortedBy { it.first.startedAt }
         val excess = (parsed.size + 1 - MAX_EXECUTION_HISTORY).coerceAtLeast(0)
-        val editor = prefs.edit().putString("exec_${record.id}", json)
+        val editor = prefs.edit().putString("exec_$id", json)
         // Remove only valid, oldest records; never delete a script or checkpoint.
         parsed.take(excess).forEach { (_, key) -> editor.remove(key) }
         return editor.commit()
     }
-
     /** Удалить все execution records. */
     @Synchronized
     fun clearExecutionHistory(): Boolean {
