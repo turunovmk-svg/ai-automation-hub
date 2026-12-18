@@ -122,3 +122,12 @@ No Android build, Gradle command, JVM test, Worker test, APK generation, deploym
 - Updated `.circleci/config.yml` to pin `cimg/android:2026.11.3` in commit `b45df40f80882c4197bb47e43da340605d09ff4f`.
 - This is a source change only. The image was not pulled and no CircleCI validation, build, tests, Gradle command or pipeline was run. JDK 17's exact path in this image and the full config compilation remain UNVERIFIED.
 - The next non-spending validation is `circleci config validate .circleci/config.yml` and `circleci config validate .circleci/config.yml --next`; the current CLI reference documents both flags. The CircleCI CLI/validator remains unavailable to this session.
+
+
+## 2026-12-18 CircleCI JDK path hardening
+
+- Static review found that the config hard-coded `/usr/lib/jvm/java-17-openjdk-amd64`. The official `cimg/android` image template uses Debian's versioned JDK directory naming (for example, `java-1.21.0-openjdk-amd64` for its default JDK), so the old JDK 17 path was not proven and could cause setup to fail.
+- Replaced the fixed path in both setup and build steps with a guarded search for installed JDK 17 directories matching `java-17-openjdk-*` or `java-1.17.0-openjdk-*`. The job fails closed if neither candidate exists, rather than silently building on another JDK.
+- Config change commit: `01b97acbcd68a3fcb074e213e1c03ec0034c77af`.
+- Source-level only; no CircleCI config compilation, image pull, build, tests, Gradle commands, or pipeline run was performed. Confirm the selected path against the live `cimg/android:2026.11.3` image during authorized validation.
+- Official references: https://github.com/CircleCI-Public/cimg-android/blob/main/Dockerfile.template and https://discuss.circleci.com/t/circleci-response-to-cve-2026-114938-java4shell-openjdk-vulnerability/55015.
