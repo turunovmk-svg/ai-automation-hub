@@ -26,10 +26,11 @@ jobs:
               set -eu
               java -version
               java -version 2>&1 | grep -E 'version "17|openjdk version "17'
-              test -x ./gradlew
+              test -f ./gradlew
+              chmod +x ./gradlew
               test -n "${ANDROID_HOME:-}"
               test -d "$ANDROID_HOME"
-              sdkmanager --list_installed | grep -F 'platforms;android-34' || sdkmanager "platforms;android-34" "build-tools;34.0.0"
+              sdkmanager "platforms;android-34" "build-tools;34.0.0"
             } 2>&1 | tee /tmp/android-setup.log
             setup_status=${PIPESTATUS[0]}
             printf '%s\n' "$setup_status" > /tmp/android-setup-status
