@@ -29,9 +29,13 @@ class EventTriggerReceiver : BroadcastReceiver() {
         val scheduleManager = ScheduleManager(context)
 
         repository.listEventTriggers()
+            .asSequence()
             .filter { it.type == EventTriggerType.BOOT_COMPLETED }
             .forEach { trigger ->
-                scheduleManager.runOnce(trigger.scriptId)
+                // A stale trigger may reference a deleted workflow or background
+                // execution may become unavailable between the initial check and enqueue.
+                // Isolate failures per trigger so one bad entry cannot block the rest.
+                runCatching { scheduleManager.runOnce(trigger.scriptId) }
             }
     }
 }
