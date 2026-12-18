@@ -2,8 +2,6 @@
 package com.minis.aiautomationhub.ui
 
 
-import com.minis.aiautomationhub.ui.hubColors
-import com.minis.aiautomationhub.ui.hubTypography
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
