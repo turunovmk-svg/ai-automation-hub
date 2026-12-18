@@ -52,10 +52,16 @@ object WorkflowPreflight {
                         )
                         if (method !in setOf("GET", "HEAD", "OPTIONS")) {
                             externalWrites++
+                            confirmationSteps++
                             findings += WorkflowPreflightFinding(
                                 stepNumber,
                                 "ВНЕШНЕЕ ИЗМЕНЕНИЕ",
                                 "HTTP-метод $method может изменить данные на удалённой стороне."
+                            )
+                            findings += WorkflowPreflightFinding(
+                                stepNumber,
+                                "ПОДТВЕРЖДЕНИЕ HTTP",
+                                "Перед запросом потребуется отдельное подтверждение; тело и заголовки в нём не показываются."
                             )
                         }
                         if (method.isBlank()) warnings += "ОШИБКА: HTTP-шаг содержит пустой метод."
