@@ -63,13 +63,15 @@ fun HubTheme(
         ThemeMode.System -> if (isSystemInDarkTheme()) DarkHubColors else LightHubColors
     }
 
+    val typography = if (colors == DarkHubColors) DarkHubTypography else LightHubTypography
+
     MaterialTheme(
         colorScheme = toColorScheme(colors),
-        typography = toMaterialTypography(LightHubTypography)
+        typography = toMaterialTypography(typography)
     ) {
         CompositionLocalProvider(
             LocalHubColors provides colors,
-            LocalHubTypography provides LightHubTypography,
+            LocalHubTypography provides typography,
             content = content
         )
     }
