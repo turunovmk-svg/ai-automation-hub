@@ -24,10 +24,11 @@ class ScriptRunner(private val context: Context) {
 
         // Serialize the execution-start gate with pending-action rejection. The monitor
         // is held only for short state transitions, never across a suspending operation.
-        private val lifecycleLocks = ConcurrentHashMap<String, Any>()
+        // Fixed stripes avoid retaining one monitor forever for every script ID.
+        private val lifecycleLocks = Array(64) { Any() }
 
         private fun lifecycleLock(scriptId: String): Any =
-            lifecycleLocks.getOrPut(scriptId) { Any() }
+            lifecycleLocks[(scriptId.hashCode() and Int.MAX_VALUE) % lifecycleLocks.size]
     }
 
     // Checkpoints include workflow variables, which may contain secret-derived values.
