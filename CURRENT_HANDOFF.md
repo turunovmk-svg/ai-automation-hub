@@ -1,5 +1,8 @@
 # CURRENT HANDOFF — AI Automation Hub
 
+> **Historical handoff warning (2026-12-18):** This file previously described branch `work/recover-local-progress` and an older HEAD. It is not the current implementation status. Active branch: `fix/usability-navigation-2026-12-17`; current HEAD is tracked by GitHub. Use `PROJECT_BACKLOG.md` for current feature status and remaining gaps. No build, Gradle, or test commands were run for the 2026-12-18 source-only pass.
+
+
 **Read first:** `PROJECT_STATUS.md`, then `PROJECT_BACKLOG.md` and `PROJECT_AUDIT.md`.
 
 - Repo: turunovmk-svg/ai-automation-hub (GitLab project ID 89953405).
