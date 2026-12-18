@@ -317,9 +317,20 @@ fun BrowserScreen() {
             } else if (!request.operation.requiresExplicitConfirmation()) {
                 executeBrowserRequestWithNavigationWait(request)
             } else if (request.confirmationAlreadyGranted) {
-                val activeOrigin = withContext(Dispatchers.Main.immediate) { secureOrigin(browser.url.orEmpty()) }
-                if (activeOrigin == null || request.confirmedOrigin.isNullOrBlank() ||
-                    !request.confirmedOrigin.equals(activeOrigin, ignoreCase = true)) {
+                // A pre-approved AI action must remain bound to the exact document
+                // observed when the user confirmed it. Origin-only checks allow a
+                // same-origin navigation or SPA document transition to race the action.
+                val activeDocument = withContext(Dispatchers.Main.immediate) {
+                    Triple(secureOrigin(browser.url.orEmpty()), browser.url.orEmpty(), pageGeneration)
+                }
+                if (activeDocument.first == null ||
+                    request.confirmedOrigin.isNullOrBlank() ||
+                    !request.confirmedOrigin.equals(activeDocument.first, ignoreCase = true) ||
+                    request.confirmedUrl.isNullOrBlank() ||
+                    request.confirmedUrl != activeDocument.second ||
+                    request.confirmedPageGeneration == null ||
+                    request.confirmedPageGeneration != activeDocument.third
+                ) {
                     BrowserActionResult(false, "Страница изменилась после подтверждения. Запусти шаг заново.")
                 } else executeBrowserRequestWithNavigationWait(request)
             } else {
