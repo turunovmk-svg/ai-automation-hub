@@ -1,5 +1,8 @@
 # AI Automation Hub — завершение проекта до 2027-01-01
 
+> **Historical plan snapshot (2026-12-16).** Its branch name and CI assumptions describe an earlier workflow. Use `PROJECT_DOCS_INDEX.md` and `PROJECT_BACKLOG.md` for current branch/status; do not treat this plan as a live checklist without reconciling it first.
+
+
 **Рабочая ветка:** `work/continuous-ai-automation-hub`  
 **Базовое правило:** `main` не менять, не мержить и не выпускать релиз без отдельного разрешения пользователя. GitHub Actions не запускать до 2027-01-01 из-за лимита. Не собирать APK на POCO M5: устройство перегревается; не переносить сборку на слабый Windows-нетбук.
 
