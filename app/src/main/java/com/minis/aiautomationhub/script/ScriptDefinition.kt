@@ -556,6 +556,11 @@ sealed class ScriptStep {
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            if (hasSecretDerivedSubstitution(url, ctx::isSecretDerived) || containsSensitiveUrlCredential(url)) {
+                throw ScriptExecutionException(
+                    "Credentials and secret-derived values cannot be embedded in URLs. Use a protected HTTP header or explicit form input."
+                )
+            }
             val safeUrl = safeOriginForConfirmation(ctx.resolveMasked(url))
             val prompt = "Открыть внешний адрес $safeUrl? Проверьте домен назначения; параметры и секреты не показываются."
             val handler = ctx.confirmationHandler ?: run {
