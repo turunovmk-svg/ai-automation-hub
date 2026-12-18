@@ -43,6 +43,8 @@ This file is the single current source for feature status. Historical implementa
 
 - Removed unused imports confirmed by static reference counts in `BackendClient.kt`, `TikTokPublisher.kt`, `ModelGson.kt`, `ScriptEngine.kt`, `ScriptTransfer.kt`, and multiple UI files. Compose `getValue` / `setValue` imports were preserved because delegated state uses compiler operator resolution.
 - Removed redundant same-package imports from UI files and normalized the `StepEditDialog.kt` import block; no same-package import candidates were found in the reviewed script files.
+- Normalized import ordering in the updated screens; fixed compressed callback formatting in `AppNavigator.kt`.
+- Improved light-theme warning/error semantic colors in `DesignSystem.kt` to use darker foreground colors for stronger contrast. This is a source-level contrast correction, not a full WCAG audit.
 - Removed the empty `debug {}` block from `app/build.gradle.kts`; debug uses Gradle's default configuration.
 - `QUALITY_GATES.md` now distinguishes the intended checks from historical environment limitations; it no longer presents old tool failures as current status.
 - APK build workflow `.github/workflows/build-apk.yml` is manual-dispatch only; pushes do not automatically trigger it.
