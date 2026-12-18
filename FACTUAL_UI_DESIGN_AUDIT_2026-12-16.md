@@ -1,5 +1,8 @@
 # Factual UI/design audit — 2026-12-16
 
+> **Historical UI source audit (2026-12-16).** It describes another branch and does not establish current UI or device behavior. See `PROJECT_DOCS_INDEX.md` for current evidence boundaries.
+
+
 ## Scope and evidence
 - Repository: `turunovmk-svg/ai-automation-hub`
 - Branch inspected: `work/continuous-ai-automation-hub`
