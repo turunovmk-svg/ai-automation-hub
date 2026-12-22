@@ -208,6 +208,45 @@ class ScriptRepositoryBatchPersistenceTest {
         assertTrue(repository.getScripts().isEmpty())
     }
 
+
+    @Test
+    fun `invalid remote deletion version rejects the batch without mutation`() {
+        assertTrue(repository.saveScript(ScriptDefinition(id = "keep", name = "Keep", version = 2)))
+
+        val applied = repository.applyRemoteDeletionsAtomically(
+            listOf("keep" to 2, "other" to 0)
+        )
+
+        assertFalse(applied)
+        assertEquals("Keep", repository.getScriptById("keep")?.name)
+        assertEquals(setOf("keep"), repository.getScripts().map { it.id }.toSet())
+    }
+
+    @Test
+    fun `failed remote deletion commit preserves scripts and tombstones`() {
+        assertTrue(repository.saveScript(ScriptDefinition(id = "keep", name = "Keep", version = 4)))
+        preferences.edit().putString(
+            "deleted_script_pending",
+            Gson().toJson(mapOf("id" to "pending", "version" to 9, "deletedAt" to 100L))
+        ).commit()
+
+        val context = RuntimeEnvironment.getApplication() as Context
+        val failingRepository = ScriptRepository(
+            context,
+            CommitFailingSharedPreferences(preferences)
+        )
+
+        assertFalse(
+            failingRepository.applyRemoteDeletionsAtomically(
+                listOf("keep" to 4, "pending" to 9)
+            )
+        )
+
+        assertEquals("Keep", repository.getScriptById("keep")?.name)
+        assertTrue(preferences.contains("deleted_script_pending"))
+        assertEquals(setOf("keep"), repository.getScripts().map { it.id }.toSet())
+    }
+
 }
 
 private class CommitFailingSharedPreferences(
