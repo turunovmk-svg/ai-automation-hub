@@ -871,3 +871,22 @@ No merge, deployment, release, APK packaging or device test has been performed.
 12. After automated gates pass, ask for explicit permission for remote APK packaging; ask separately before device validation. No merge, deployment or release without approval.
 
 - Overall product readiness remains **37%**; full completion estimate remains **6–12 weeks / 160–280 engineering hours**. P0 verification and branch reconciliation: **2–5 working days**, dependent on CI and audit findings. Remote APK MVP: **1–2 weeks after explicit approval**.
+
+
+### Expanded regression coverage and latest source checkpoint — 2026-12-22
+
+- Latest source change: `c37ee3ef6265fa0ed50d1e6183669d0750580c53` extends the validator redaction test to create a deliberately unreachable log step with token-like content, then asserts the diagnostic message does not echo that content. This covers the previously unsafe graph-label interpolation case, not only malformed URLs and IDs.
+- The missing JUnit `assertFalse` import reported by Actions was fixed at `524cb7de58cd89db3089966d77cacbcdb18cd3eb`. The latest queued/in-progress run known at the time of this entry is for `abb9129...`, so neither the import fix nor the expanded test is marked verified yet.
+- Source branch remains `fix/p0-main-kotlin-compile-2026-12-22`; PR #23 open/unmerged; `main` unchanged. No APK packaging or device testing.
+
+### Remaining work and time estimate
+1. Obtain CI for the actual current source SHA `c37ee3ef6265fa0ed50d1e6183669d0750580c53`; inspect failing logs, fix the cause, and rerun.
+2. Verify preflight behavior and UI refresh after editor changes; add focused tests for nested actions, empty scripts, safe diagnostics and correct launch gating.
+3. Complete editor end-to-end tests, explain-and-fix validation, SSRF/redirect/browser-proxy audit, and secret/header lifecycle review.
+4. Complete worker cancellation/recovery/locking tests and backend source/deployment/auth/owner-isolation reconciliation.
+5. Complete safe import/export/backup, restore preview, diagnostics notifications and secret-use inventory.
+6. Finish managed AI browser session isolation and plan-act-observe-verify; validate Telegram Saved Messages workflow and X/TikTok auth/API contracts.
+7. Reconcile PRs #15–#21 file-by-file; keep canonical index and requirement ledger evidence-backed.
+8. Only after automated gates pass, request separate approval for remote APK packaging and device validation. No merge, deployment or release without explicit approval.
+
+- Overall product readiness remains **37%**. Full completion estimate **6–12 weeks / 160–280 engineering hours**; immediate P0 and branch reconciliation **2–5 working days**; remote APK MVP **1–2 weeks after explicit approval**.
