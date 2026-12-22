@@ -88,6 +88,7 @@ Only then run the first build, on remote CI if feasible, against the exact revie
 - Latest open draft PR inventory: #14–#21; no PR merged. Main SHA `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
 
 ## Current known blockers
+- Two Worker projects (`backend/` and `backend/worker/`) use the same configured Worker name but expose different route contracts; Android BackendClient matches `backend/worker/`. The former has an empty D1 database ID, the latter a placeholder. Resolve project roles/names/bindings before any deployment.
 - Main-branch Android and backend build workflows both failed on observed SHA `991d9fb1...`; failure logs have not yet been inspected.
 - Successful build/test claims exist only for other branches and cannot be generalized to main.
 - PR #9 explicitly depends on reconciliation with concurrent engine/graph work.
