@@ -1492,3 +1492,27 @@ This entry records a failure found in the remote CI run and the source fix made 
 11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
 13. After automated gates pass, ask separately for remote APK packaging and device-validation approvals. Never merge/deploy/release without explicit approval.
+
+
+### Foreach body/exit graph regression coverage — 2026-12-23
+
+- Source branch `fix/p0-main-kotlin-compile-2026-12-22`, latest test commit `d664ad97398efa00804039c9ce9ddbc0537340db`.
+- Extended the existing graph-loop regression test in `app/src/test/java/com/minis/aiautomationhub/script/ScriptGraphValidatorTest.kt` to verify Foreach exposes `body` and `done`, connects body entry and body completion return, connects `done` to the following sibling, and never uses ambiguous `out` for loop continuation.
+- CI observation: GitHub Actions run `51165431839` for earlier source SHA `e97f916...` had backend success while Android compile/JVM test step remained in progress. Fetching that job's logs returned a 404 BlobNotFound, so the underlying log artifact is unavailable via that endpoint. A workflow lookup for the newest test commit returned no run at observation time. Do not claim current graph tests passed; recheck run association and status for the current PR head before relying on CI.
+- Existing prior green evidence remains only for SHA `4a82d08...` / run `51164305602`, not for the subsequent loop graph changes. No APK packaging, device testing, merge, deployment or release. `main` unchanged; PR #23 open/draft/unmerged. Product readiness remains 37%; full estimate 6–12 weeks / 160–280 engineering hours; near-term P0/editor/import/backend-contract 2–5 working days.
+
+#### Full ordered remaining plan
+
+1. Resolve CI visibility/latency: identify the actual latest PR head, inspect workflow/job status, explain Android step duration and obtain exact-head compile/JVM test evidence. Fix all failures immediately.
+2. Finish graph drag integration: verify one persistence per completed gesture, px/dp conversion, success commit, failed-save rollback/error feedback, cancellation, pan/scale behavior, branch continuations and Loop/Foreach body/exit/return edges.
+3. Finish storage/import tests: mixed `overwrite=false`, tombstones, failed commit/editor-state preservation; migrate SharedPreferences to Room transaction or recoverable journal and test crash/disk-failure recovery.
+4. Finish editor/preflight end-to-end: nested traversal, refresh after edits, warning/error launch gate, save/reopen, script switching/ID collisions, save failures, accessibility/touch targets/font scaling and truthful execution display.
+5. Implement explain-and-fix with exact step/cause, minimal diff preview and explicit confirmation before applying.
+6. Finish URL/SSRF audit: DNS rebinding, redirects, external browser TOCTOU, managed proxy boundary and subresources.
+7. Audit secret/header lifecycle across editor/import-export/sync/runtime/checkpoints/history/provider adapters/logs.
+8. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+9. Resolve backend Worker source/deployment provenance, API contract and migrations; establish owner-scoped authorization and add unauthenticated/wrong-token/cross-owner negative tests (Issue #24). Keep deployment blocked until proven.
+10. Complete safe import/export/backup/restore preview, run notifications and secret-use inventory/rotation.
+11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
+13. After automated gates pass, ask separately for remote APK packaging and device-validation approvals. Never merge/deploy/release without explicit approval.
