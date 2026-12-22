@@ -1000,3 +1000,32 @@ This entry records a failure found in the remote CI run and the source fix made 
 - Latest source candidate: `dfad3045c91f514cd1a93e8fe2961ac42bb27f76`. Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains open/draft/unmerged.
 - Product readiness remains **37%**. This is an engineering estimate, not a test result. Remaining project estimate remains **6–12 weeks / 160–280 engineering hours**; the next P0 branch/CI reconciliation block is estimated at **2–5 working days**, subject to remote CI availability. APK MVP estimate remains **1–2 weeks after separate explicit approval**.
 - Next action: get exact-SHA remote CI evidence for `dfad304...`; if the branch commit did not trigger CI, determine a safe authorized trigger without packaging an APK. Then rerun/review the regression result and continue the ordered plan in this ledger.
+
+
+### Iterative editor removal fix verified — 2026-12-22
+
+- Candidate source branch: `fix/p0-main-kotlin-compile-2026-12-22`; exact source SHA: `dfad3045c91f514cd1a93e8fe2961ac42bb27f76`. PR #23 remains open/draft/unmerged. Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- GitHub Actions run [51141146361](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51141146361), run #727, is now **completed successfully** on the exact source SHA. Both jobs passed:
+  - Android: Kotlin compile and JVM unit tests passed; the step explicitly did not package an APK.
+  - Backend: TypeScript type-check/build/tests, account/sync Worker tests, SQL idempotency atomicity check, and local Wrangler HTTP smoke checks passed.
+- CircleCI combined status for the exact SHA reports both `ci/circleci: backend_tests` and `ci/circleci: android_build` as **success**.
+- The passing Android suite verifies the earlier failure `NestedStepUpdateTest > removes nested steps from every branch while preserving siblings` after the fix in `app/src/main/java/com/minis/aiautomationhub/ui/RoutesScreen.kt`. The 2,500-level iterative traversal regression test in `app/src/test/java/com/minis/aiautomationhub/ui/RoutesScreenTreeHelpersTest.kt` is included in this exact-head run.
+- Header/redirect source review at the same branch confirms test coverage in `app/src/test/java/com/minis/aiautomationhub/script/HttpEngineTest.kt`: `blocksCredentialBearingHttpBeforeDnsLookup`, `blocksSecretDerivedHttpRequestsAtTheTransportBoundary`, `stripsSensitiveHeadersWhenOriginChanges`, `redirectToLocalHostIsBlockedBeforeSecondDnsLookup`, `crossOriginRedirectUsesValidatedDnsForEachHop`, and `crossOriginRedirectPreservesNonCredentialHeadersAndIdempotencyKey`. These assertions are included in the successful Android unit-test run. The cross-origin local HTTP test intentionally uses only safe headers; credential-bearing cleartext HTTP is separately asserted to be rejected before DNS/network access.
+- Status: this candidate's current automated CI gate is **green**. This does not prove production deployment/auth isolation, real-device behavior, APK packaging, browser session isolation, or end-to-end social integrations.
+- No APK packaging, device test, merge, deployment or release was performed. Issue #24 remains open; backend deployment provenance and owner-scoped authorization remain unverified.
+
+### Next ordered work after green P0 CI
+
+1. Complete editor/preflight end-to-end audit: refresh after edits, warning/error launch gate, save/reopen, script switching and ID collisions, failed saves, accessibility/touch targets/font scaling, and truthful execution visualization.
+2. Inspect and fix safe import/export UI behavior: pre-validate the entire import, avoid partial writes when one save fails, preserve/restore editor selection, and report failures without exposing imported content. Add tests at the repository/UI boundary.
+3. Implement explain-and-fix with exact-step navigation, reason, minimal diff preview, and explicit user confirmation before applying.
+4. Finish URL/SSRF review: DNS rebinding, redirects, managed browser proxy, subresources, and external-browser TOCTOU.
+5. Audit secret/header lifecycle across editor, import/export, sync, runtime, checkpoints, execution history, provider adapters, logs, and crash paths.
+6. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot, and background secret access.
+7. Resolve backend Worker source/deployment provenance, authentication and owner isolation; add missing/wrong-token and cross-owner tests; keep Issue #24 open until evidence is complete.
+8. Complete safe import/export/backup/restore preview, run notifications, and secret-use inventory/rotation.
+9. Continue managed AI browser session isolation and plan-act-observe-verify; validate Telegram Saved Messages search/deduplication/auth and X/TikTok API/auth contracts.
+10. Reconcile PRs #15–#21 file-by-file only; maintain the canonical project index and requirements ledger without duplicate reports.
+11. After automated gates and audit are satisfactory, request separate explicit approval for remote APK packaging and separate approval for device validation. No merge, deployment or release without approval.
+
+- Overall product readiness remains **37%** (project-level estimate, not CI coverage). Full completion estimate remains **6–12 weeks / 160–280 engineering hours**; near-term editor/security reconciliation **2–5 working days**, subject to newly discovered defects. Remote APK MVP remains **1–2 weeks after explicit approval**.
