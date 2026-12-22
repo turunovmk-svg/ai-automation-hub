@@ -1441,3 +1441,29 @@ This entry records a failure found in the remote CI run and the source fix made 
 11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
 13. After automated gates pass, ask separately for remote APK packaging and device-validation approvals. Never merge/deploy/release without explicit approval.
+
+
+### Branch continuation edges in visual graph — 2026-12-23
+
+- Source branch `fix/p0-main-kotlin-compile-2026-12-22` now contains the branch-continuation implementation and regression coverage; latest SHA `e6a59e296bfaac98975be68be62156d1a6432021`.
+- `app/src/main/java/com/minis/aiautomationhub/script/ScriptGraph.kt`: when a top-level or nested `Condition` / `UserConfirmation` is followed by a sibling step, connect the completion of each non-empty branch to that next sibling. Empty branches connect directly to the continuation. This reflects the structured runner's behavior and removes visual dead ends after branching.
+- The continuation walker is iterative (explicit `ArrayDeque`), not recursive, preserving resilience against deeply nested imported workflows.
+- `app/src/test/java/com/minis/aiautomationhub/script/ScriptGraphValidatorTest.kt`: added a normal condition/confirmation continuation test and a 1,500-level nested-condition regression test asserting branch leaves reconnect to the next sibling without recursive stack growth.
+- Verification: GitHub Actions run `51164305602` for prior SHA `4a82d08fe54a98c0781699c14cf3573027f1aa90` completed successfully: Android Kotlin compilation + JVM unit tests and backend tests/smoke tests passed. This does **not** validate the new branch-continuation commits. As of this ledger update, no Actions run/status is yet returned for exact SHA `e6a59e...`; recheck and fix any failure before claiming green.
+- CircleCI Android status had remained pending on the prior SHA even after GitHub Actions success; GitHub Actions is the available conclusive result for that prior SHA. No APK packaging, device testing, merge, deployment or release. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 stays open/draft/unmerged. Overall product readiness remains **37%**; full estimate **6–12 weeks / 160–280 engineering hours**, near-term P0/editor/import/backend-contract **2–5 working days**.
+
+#### Full ordered remaining plan
+
+1. Confirm exact-head CI for `e6a59e296bfaac98975be68be62156d1a6432021`; inspect graph continuation test outcome and fix any compile/test failure immediately.
+2. Finish graph drag integration: verify one persistence per completed gesture, px/dp conversion, success commit, failed-save rollback/error feedback, cancellation, pan/scale behavior and branch/loop edge semantics.
+3. Finish storage/import tests: mixed `overwrite=false`, tombstones, failed commit/editor-state preservation; migrate SharedPreferences to Room transaction or recoverable journal and test crash/disk-failure recovery.
+4. Finish editor/preflight end-to-end: nested traversal, refresh after edits, warning/error launch gate, save/reopen, script switching/ID collisions, save failures, accessibility/touch targets/font scaling and truthful execution display.
+5. Implement explain-and-fix with exact step/cause, minimal diff preview and explicit confirmation before applying.
+6. Finish URL/SSRF audit: DNS rebinding, redirects, external browser TOCTOU, managed proxy boundary and subresources.
+7. Audit secret/header lifecycle across editor/import-export/sync/runtime/checkpoints/history/provider adapters/logs.
+8. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+9. Resolve backend Worker source/deployment provenance, API contract and migrations; establish owner-scoped authorization and add unauthenticated/wrong-token/cross-owner negative tests (Issue #24). Keep deployment blocked until proven.
+10. Complete safe import/export/backup/restore preview, run notifications and secret-use inventory/rotation.
+11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
+13. After automated gates pass, ask separately for remote APK packaging and device-validation approvals. Never merge/deploy/release without explicit approval.
