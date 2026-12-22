@@ -774,22 +774,23 @@ No merge, deployment, release, APK packaging or device test has been performed.
 - No source code, deployment, merge, APK packaging or device testing was changed/performed during this follow-up; this update records reviewed evidence only.
 
 
-## Latest verified checkpoint — 2026-12-22 (PR #23 SHA `bf1b7c88f935c9d564e07945a8c5f8502783bff9`)
+## Latest verified checkpoint — 2026-12-22 (PR #23 SHA `ffb5c42ccc4cf376188ccf12c197c6e1cf0fefeb`)
 
-- **New SSRF hardening:** `UrlGuard.kt` now trims trailing dots for local-hostname policy matching. `UrlGuardTest.kt` covers `localhost.`, `localhost.localdomain.`, `router.local.`, `service.internal.`, and `device.home.arpa.`. Exact-head GitHub Actions run [51126431281](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51126431281) passed Android compile/unit tests and backend type-check/build/tests/SQL atomicity/HTTP smoke checks. No APK was packaged and no device was tested.
-- **CircleCI remains unresolved:** current status for SHA `bf1b7c88f935c9d564e07945a8c5f8502783bff9` reports `backend_tests=failure` and `android_build=pending`. CircleCI job URL is visible in GitHub status metadata, but logs are not accessible through the currently connected tools. No root cause has been established.
-- **Live Worker evidence:** read-only Cloudflare API inspection shows production `ai-automation-hub-backend` has `API_TOKEN` secret binding, D1 binding and enabled `workers.dev`; deployed bundle enforces Bearer auth centrally except `GET /health`. Cloudflare Access is not enabled. No secret value was read.
-- **Source/deployment drift remains P0:** deployed bundle auth and routes do not match checked-in `backend/src/index.ts` on PR #23. Shared service-token auth does not establish per-user ownership. Issue #24 remains open and now includes the deployed-state evidence. Do not deploy either checked-in Worker project until source, route contract, trust model and negative tests are reconciled.
-- Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains draft/open/unmerged. No merge, deployment, release, APK packaging or device test.
+- **URL/SSRF:** `UrlGuard.kt` normalizes trailing dots before local-hostname policy checks. `UrlGuardTest.kt` covers `localhost.`, `localhost.localdomain.`, `router.local.`, `service.internal.`, and `device.home.arpa.`. The immediately preceding source SHA `bf1b7c88...` passed exact-head GitHub Actions run [51126431281](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51126431281); current SHA contains only subsequent test/CI changes beyond that Android code.
+- **CircleCI backend root cause fixed:** the health test fixture `healthyEnv` mocked only `prepare().bind().all()`; `databaseSchemaIsReady()` uses direct `prepare().all()` for the vault-column probe, so the mock threw and health returned 503 instead of expected 200. Updated `backend/worker/tests/credential-guard.test.mjs` to mock both D1 call shapes. CircleCI `backend_tests` now reports success on `ffb5c42...`.
+- **CI coverage gap fixed:** `.github/workflows/build-apk.yml` now runs `npm test` in `backend/worker` as well as tests in `backend/`. On exact-head GitHub Actions run [51127432782](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51127432782), backend type-check/build, both test suites, SQL atomicity and HTTP smoke tests passed. Android compile/unit-test job was still in progress at the last poll; no APK/device test.
+- **Live Worker evidence:** read-only Cloudflare API inspection shows deployed `ai-automation-hub-backend` has production environment, `API_TOKEN` secret binding, D1 binding and enabled `workers.dev`. Downloaded deployed bundle has central Bearer auth except `GET /health`; Cloudflare Access is not enabled. No secret value was read.
+- **Source/deployment drift remains P0:** deployed bundle auth/routes do not match checked-in `backend/src/index.ts`. Shared service-token auth does not establish per-user ownership. Issue #24 remains open. Do not deploy either Worker until source, route contract, trust model and negative tests are reconciled.
+- CircleCI `backend_tests=success`, `android_build=pending` at last status poll for `ffb5c42...`. Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains draft/open/unmerged. No merge/deployment/release/APK/device test.
 
 ### План следующих действий
-1. Diagnose CircleCI backend test failure from logs or an authorized exact command; do not mask it with retries.
-2. Reconcile the live Worker bundle and route contract with a reviewed source commit; determine which Worker project owns the live Worker name.
+1. Verify exact-head GitHub Actions Android compile/unit tests and CircleCI Android build for `ffb5c42...`; diagnose any failure from logs before patching.
+2. Reconcile the deployed Worker bundle and route contract with a reviewed source commit; determine which Worker project owns the live Worker name.
 3. Choose and enforce the authorization trust model. If multi-user, enforce owner-scoped workflow/run access and cross-user negative tests; do not rely on a shared token alone for account isolation.
 4. Continue URL/SSRF review, including DNS rebinding, subresources, redirects and external-browser DNS TOCTOU.
 5. Complete secret/header lifecycle review across editor, import/export, sync, runtime, checkpoints, execution history and provider adapters.
 6. Test cancellation, Worker stop, blocking HTTP interruption, process death/recovery, lock expiry, duplicate runs and headless secret access.
 7. Finish editor/runtime parity and UX P0 tests; reconcile PRs #15–#21 by file-level evidence only.
 8. Continue managed browser isolation/plan-act-observe-verify and Telegram/X/TikTok integration audit.
-9. Keep the canonical index, ledger, static audit, branch reconciliation and UX audit synchronized with exact SHAs and evidence; no duplicate reports.
+9. Keep canonical index, ledger, static audit, branch reconciliation and UX audit synchronized with exact SHAs and evidence; no duplicate reports.
 10. After source/automated gates pass, request explicit approval for remote APK packaging and separate approval for device validation. No merge/deploy/release without approval.

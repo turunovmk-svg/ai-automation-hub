@@ -324,19 +324,19 @@ GitHub compare results confirm PR branches must not be blindly combined:
 - No APK packaging, device test, deployment, merge or release occurred. Continue from the full ordered plan in the requirements ledger; keep PRs draft and main unchanged.
 
 
-### Latest follow-up — backend auth drift + URL guard (2026-12-22)
+### Latest follow-up — CircleCI test fixture fixed; backend deployment drift tracked (2026-12-22)
 
-- PR #23 source candidate advanced to `bf1b7c88f935c9d564e07945a8c5f8502783bff9`. New narrow fix in `UrlGuard.kt` normalizes trailing dots before checking local hostnames/suffixes, blocking forms such as `localhost.`, `router.local.`, `service.internal.`, and `device.home.arpa.`; `UrlGuardTest.kt` adds a regression test for five trailing-dot local targets.
-- Exact-head GitHub Actions run [51126431281](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51126431281) passed Android Kotlin compile/unit tests and backend type-check/build/tests/SQL atomicity/HTTP smoke checks. No APK packaging or device test.
-- CircleCI status for the same SHA currently reports `backend_tests=failure` and `android_build=pending`; logs are not accessible via current connected tools. Do not claim CircleCI fixed or CI globally green.
-- Read-only Cloudflare inspection confirms the deployed `ai-automation-hub-backend` has `ENVIRONMENT=production`, a secret binding named `API_TOKEN`, D1, and an enabled `workers.dev` hostname. The deployed bundle has a central Bearer-token check before route dispatch; only `GET /health` is exempt. Cloudflare Access is not enabled.
-- Deployed bundle auth/route contract differs from checked-in `backend/src/index.ts` at the candidate source SHA. This is source/deployment drift, not proof the deployed API is unauthenticated. The shared token does not prove per-user ownership. [Issue #24](https://github.com/turunovmk-svg/ai-automation-hub/issues/24) remains open; evidence comment added. No live settings or deployment changed.
-- Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 and docs PR #14 remain draft/open/unmerged. Overall product estimate remains ~37%; source/test gates are not device or release readiness.
+- Current PR #23 candidate: `ffb5c42ccc4cf376188ccf12c197c6e1cf0fefeb`. The prior URL guard fix is included: local hostname policy now trims trailing dots, with regression coverage for five local targets.
+- Root cause of CircleCI `backend_tests` failure was confirmed through a newly added GitHub Actions account/sync Worker test step. The `healthyEnv` D1 test mock implemented only `prepare().bind().all()`, but production `databaseSchemaIsReady()` correctly calls `prepare(...).all()` directly for the vault-column probe. The mock threw, health treated schema as not ready, and the test expected 200 but received 503. Fixed the fixture to model both direct `.all()` and bound `.all()`; CircleCI `backend_tests` now passes on `ffb5c42...`.
+- CI coverage improved in `.github/workflows/build-apk.yml`: GitHub Actions now also runs `backend/worker/tests/credential-guard.test.mjs`, the suite that CircleCI was already running. Exact-head GitHub Actions run [51127432782](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51127432782) backend job passed type-check/build, both backend test suites, SQL atomicity, and HTTP smoke checks. Android compile/unit-test job was still in progress at last poll; no APK/device test.
+- CircleCI `backend_tests` is now **success** on current SHA; `android_build` remains **pending** at last status poll. Do not call all CI green until it finishes.
+- Read-only Cloudflare audit still shows deployed `ai-automation-hub-backend` has production env, D1, `API_TOKEN`, and an enabled `workers.dev` hostname; deployed bundle centrally checks Bearer auth except `GET /health`. Cloudflare Access is not enabled. Deployed auth/route contract differs from checked-in `backend/src/index.ts`; shared token does not establish per-user ownership. [Issue #24](https://github.com/turunovmk-svg/ai-automation-hub/issues/24) remains open. No live configuration/deployment change.
+- Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 and docs PR #14 remain draft/open/unmerged. Overall product estimate remains ~37%.
 
 ### План следующих действий
-1. Diagnose CircleCI `backend_tests` from logs or an authorized exact command; classify root cause before applying a fix.
-2. Reconcile the deployed Worker bundle and route contract with a versioned source commit; choose the intended Worker project/name and document whether the trust model is single-user service-token or per-user owner-scoped.
-3. Add negative authorization tests (missing/wrong token, health, cross-user data access) and keep Issue #24 open until the exact deployment is reproducible from reviewed source.
+1. Verify the final Android compile/unit-test result for exact PR #23 SHA `ffb5c42...` and the CircleCI `android_build` result; diagnose if either fails.
+2. Reconcile the deployed Worker bundle and route contract with a versioned source commit; choose the intended Worker project/name and document single-user service-token vs per-user owner-scoped trust model.
+3. Add negative authorization tests (missing/wrong token, health, cross-user data access) and keep Issue #24 open until deployment is reproducible from reviewed source.
 4. Continue URL/SSRF audit: DNS rebinding, redirect parity, WebView subresources, external-browser DNS TOCTOU and pinned-proxy behavior.
 5. Complete sensitive-header/secret lifecycle review across editor, import/export, sync, runtime, checkpoints and execution history.
 6. Test HTTP cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs and post-reboot secret access.

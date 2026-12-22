@@ -228,3 +228,15 @@ Read-only Cloudflare API inspection confirms that the deployed `ai-automation-hu
 The deployed bundle's auth and route contract differs from checked-in `backend/src/index.ts` on PR #23 candidate. The deployed service appears application-token protected, but this does not establish per-user isolation or reproducibility from the checked-in source. Issue #24 remains open; a follow-up comment records the evidence. Treat as a source/deployment P0 blocker until the intended Worker, route contract, auth model and negative tests are reconciled.
 
 CircleCI still reports `backend_tests=failure` on the latest PR #23 candidate and `android_build=pending` at the last status poll; logs are not available through the current connected tools. GitHub Actions run `51126431281` passed all jobs. Do not describe CI as globally green.
+
+
+## Confirmed CircleCI backend test fixture root cause — 2026-12-22
+
+CircleCI `backend_tests` failed repeatedly on prior PR #23 heads. GitHub Actions was extended to run the same `backend/worker` test suite, exposing the exact failing test: `health endpoint only reports ready after all migrations and auth configuration are valid`, expected HTTP 200 but got 503 at `backend/worker/tests/credential-guard.test.mjs:239`.
+
+Root cause was the **test double**, not production D1 usage. `databaseSchemaIsReady()` calls `env.DB.prepare("SELECT aad_version FROM user_vaults LIMIT 0").all()` directly; `healthyEnv` only implemented `prepare().bind().all()`, so the direct call threw and the health check correctly failed closed. The fixture now supports both direct `.all()` and bound `.all()` calls.
+
+- Fix commit: `ffb5c42ccc4cf376188ccf12c197c6e1cf0fefeb`.
+- GitHub Actions backend job [51127432782](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51127432782): backend root tests and account/sync Worker tests passed, as did SQL atomicity and HTTP smoke checks.
+- CircleCI `backend_tests` reports success on this SHA. CircleCI `android_build` remains pending at the last status poll.
+- The GitHub Actions Android job for `ffb5c42...` was still compiling/testing at the last poll. No APK package or device test.
