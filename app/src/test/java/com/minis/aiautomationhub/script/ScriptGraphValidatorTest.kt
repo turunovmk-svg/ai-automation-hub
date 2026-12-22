@@ -361,4 +361,31 @@ class ScriptGraphValidatorTest {
         assertTrue(ScriptGraphValidator.validate(placeholder).none { it.stepId == "placeholder" && it.severity == Severity.ERROR })
     }
 
-}
+
+    @Test
+    fun `default example placeholders cannot be executed`() {
+        val script = ScriptDefinition(
+            id = "placeholder-actions",
+            name = "Unconfigured actions",
+            steps = listOf(
+                ScriptStep.HttpRequest("GET", "https://example.com", id = "http-placeholder"),
+                ScriptStep.OpenUrl("https://example.com/", id = "url-placeholder"),
+                ScriptStep.LaunchApp("com.example.app", id = "launch-placeholder"),
+                ScriptStep.AndroidAppAction(
+                    operation = AndroidActionOperation.WAIT_FOR_TEXT,
+                    targetPackage = "com.example.app",
+                    selector = "Continue",
+                    id = "android-placeholder"
+                )
+            )
+        )
+
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        val rejectedIds = errors.mapNotNull { it.stepId }.toSet()
+        assertTrue("HTTP example URL must be rejected: $errors", "http-placeholder" in rejectedIds)
+        assertTrue("External URL example must be rejected: $errors", "url-placeholder" in rejectedIds)
+        assertTrue("Launch app placeholder must be rejected: $errors", "launch-placeholder" in rejectedIds)
+        assertTrue("Android action placeholder must be rejected: $errors", "android-placeholder" in rejectedIds)
+    }
+\n}\n
