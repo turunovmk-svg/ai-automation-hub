@@ -16,6 +16,37 @@ class NestedStepUpdateTest {
     }
 
     @Test
+    fun `finds nested steps in all supported containers`() {
+        val trueChild = ScriptStep.Log("true", id = "true-child")
+        val falseChild = ScriptStep.Log("false", id = "false-child")
+        val confirmChild = ScriptStep.Log("confirm", id = "confirm-child")
+        val loopChild = ScriptStep.Log("loop", id = "loop-child")
+        val foreachChild = ScriptStep.Log("foreach", id = "foreach-child")
+        val steps = listOf(
+            ScriptStep.Condition(
+                left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+                onTrue = listOf(trueChild), onFalse = listOf(falseChild), id = "condition"
+            ),
+            ScriptStep.UserConfirmation(
+                prompt = "Continue?", onConfirm = listOf(confirmChild),
+                onCancel = emptyList(), id = "confirmation"
+            ),
+            ScriptStep.Loop(count = 1, body = listOf(loopChild), id = "loop"),
+            ScriptStep.Foreach(
+                collectionVariable = "items", itemVariable = "item",
+                body = listOf(foreachChild), id = "foreach"
+            )
+        )
+
+        assertEquals(trueChild, findStepRecursively(steps, "true-child"))
+        assertEquals(falseChild, findStepRecursively(steps, "false-child"))
+        assertEquals(confirmChild, findStepRecursively(steps, "confirm-child"))
+        assertEquals(loopChild, findStepRecursively(steps, "loop-child"))
+        assertEquals(foreachChild, findStepRecursively(steps, "foreach-child"))
+        assertEquals(null, findStepRecursively(steps, "missing"))
+    }
+
+    @Test
     fun `updates a step nested in condition branch without dropping sibling branch`() {
         val nested = ScriptStep.Log("before", id = "nested")
         val sibling = ScriptStep.Log("false", id = "false")
