@@ -76,6 +76,41 @@ class ScriptRepository private constructor(context: Context) {
         return editor.commit()
     }
 
+    /**
+     * Save an imported batch as one SharedPreferences editor transaction.
+     * Reject malformed/duplicate IDs before mutating preferences; never report a
+     * partial per-script import. Existing scripts may be replaced, matching the
+     * editor's explicit overwrite import behavior.
+     */
+    @Synchronized
+    fun saveScriptsAtomically(scripts: List<ScriptDefinition>, overwrite: Boolean = true): Boolean {
+        if (scripts.isEmpty()) return false
+        val ids = HashSet<String>()
+        for (script in scripts) {
+            if (script.id.isBlank() ||
+                !script.id.matches(Regex("^[A-Za-z0-9_.:-]{1,128}$")) ||
+                script.name.isBlank() ||
+                !ids.add(script.id)
+            ) return false
+            if (!overwrite && getScriptById(script.id) != null) return false
+        }
+
+        val editor = prefs.edit()
+        for (script in scripts) {
+            editor.putString("script_${script.id}", gson.toJson(script))
+            val tombstoneVersion = prefs.getString("deleted_script_${script.id}", null)?.let { raw ->
+                try {
+                    val data = gson.fromJson(raw, Map::class.java)
+                    (data?.get("version") as? Number)?.toInt()
+                } catch (_: Exception) { null }
+            }
+            if (tombstoneVersion != null && script.version > tombstoneVersion) {
+                editor.remove("deleted_script_${script.id}")
+            }
+        }
+        return editor.commit()
+    }
+
     /** Получить сценарий по id. */
     fun getScriptById(id: String): ScriptDefinition? {
         return prefs.getString("script_$id", null)?.let { parseScriptSafe(it) }
