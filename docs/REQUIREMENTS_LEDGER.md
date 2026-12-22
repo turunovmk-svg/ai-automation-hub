@@ -693,3 +693,29 @@ Full product readiness is not established. CI evidence for the latest three foll
 12. After source and automated gates pass, request explicit approval for controlled remote APK build, then separately request device validation. Never build locally on POCO M5; no merge/deploy/release without explicit approval.
 
 No claim of full product readiness: current source head is not yet verified by CI; no APK or device validation.
+
+
+## Branch reconciliation evidence — 2026-12-22
+
+### Exact compare results
+- `main` SHA `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd` is the common merge base for PR #15, #21 and #23 at the time of comparison.
+- PR #23 `fix/p0-main-kotlin-compile-2026-12-22`: 29 commits ahead of main, 0 behind; 26 changed files in PR metadata.
+- PR #15 `fix/p0-single-app-ci-config-2026-12-22`: 9 commits ahead of main, 0 behind; 5 changed files in PR metadata.
+- #15 vs #23 compare status is `diverged`, with 29 commits on #23 side and 9 on #15 side. Do not merge or stack the branches wholesale; compare the overlapping workflow/manifest changes individually.
+- PR #21 `fix/script-transfer-import-size-guard-2026-12-22`: 16 commits on the side opposite #23; compare status is `diverged`. Avoid cherry-picking its whole branch; selectively inspect import size guard changes and tests.
+
+### Current source verification
+- Latest source head `914c9d99a0fabebedc2f22f38c0ebf98abbe9d84`: CI run [51116305270](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51116305270) backend job success; Android Kotlin compile/unit tests in progress at last poll. Exact-head status remains pending.
+- Previous source commits `8c9eeedc...`, `0d249058...`, `cfab4395...` have passing CI runs `51115270655`, `51115676364`, and `51115906675` respectively.
+
+### Remaining plan (ordered)
+1. Poll exact-head CI `51116305270`; fix any failure and verify latest source head, including bounded import and IPv6 zone-identifier tests.
+2. Verify UI behavior and tests for simple mode, save retries, graph port accessibility/cancellation, and empty workflow guard.
+3. Continue URL/SSRF and sensitive-header/secret lifecycle audits, then cancellation/background worker regression testing.
+4. Review import/export edge cases and graph/runtime parity.
+5. Resolve PR #15/#23 overlap with file-level comparison only; review PR #21 import patch selectively. Keep main unchanged without explicit approval.
+6. Audit backend auth/sync and managed browser; validate Telegram/X/TikTok integration requirements.
+7. Keep canonical index/ledger/UX/branch docs updated with exact paths, SHAs and evidence. Do not add duplicate reports.
+8. After source and automated gates pass, request separate approval for remote APK packaging and device validation.
+
+No merge, deployment, release, APK packaging or device test has been performed.

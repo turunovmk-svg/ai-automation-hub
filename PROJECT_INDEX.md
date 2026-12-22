@@ -273,3 +273,13 @@ Start future work from this checkpoint and the latest “План следующ
 - Current source head adds bounded import parsing (document length and script count) with regression tests, removes untrusted app metadata from errors, and rejects scoped IPv6 URL literals. The source tree was read back and confirms both the import bounds and IPv6 guard. Exact-head CI for `914c9d99...` is not yet confirmed.
 - PR #23 remains open/draft/unmerged; main unchanged. No APK, device test, deployment or release.
 - Overall scope estimate 35%; full product remaining 6–12 weeks / 160–280 engineering hours; controlled remote APK MVP 1–2 weeks after explicit approval.
+
+
+## Branch reconciliation evidence — 2026-12-22
+
+GitHub compare results confirm PR branches must not be blindly combined:
+- PR #23 branch `fix/p0-main-kotlin-compile-2026-12-22`: 29 commits ahead of main, 0 behind; merge base is main SHA `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- PR #15 branch `fix/p0-single-app-ci-config-2026-12-22`: 9 commits ahead of main, 0 behind; same merge base.
+- PR #15 vs #23 are diverged (29 commits ahead / 9 behind from their respective sides), even though both include the single-app CI direction. Keep separate; compare individual overlapping patches before any consolidation.
+- PR #21 branch `fix/script-transfer-import-size-guard-2026-12-22`: 16 commits diverged from #23 with the same base at main; do not merge its whole snapshot. Selectively compare only relevant import-guard changes.
+- Latest source head `914c9d99a0fabebedc2f22f38c0ebf98abbe9d84` exact-head CI run [51116305270](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51116305270) had backend success and Android compile/unit tests in progress at last poll.
