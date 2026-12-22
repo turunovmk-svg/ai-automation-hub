@@ -391,6 +391,6 @@ Use **GitHub Actions only** as the authoritative CI for backend tests and Androi
 
 - Failed commit `f4d10fb2f2809cb9a31148a8a42e3d1b20781e34`; GitHub Actions run `51174483699`: backend passed, Android unit-test compilation failed at `ScriptRepositoryBatchPersistenceTest.kt:310` due to Kotlin smart-cast of nullable public `initial.layout`.
 - Targeted fix committed as `f81668a8709c9ca4847ab1e41bccc47ed7660e37`: capture `requireNotNull(initial.layout)` into `initialLayout` and reuse the local value. File readback and commit diff confirm the change.
-- Exact-head CI for the fix has not appeared yet; status remains **UNVERIFIED**. Do not stack more code changes until verification is obtained.
+- Exact-head GitHub Actions run `51175224832` (run #859) has started for the fix commit; backend and Android jobs are in progress. Status remains **UNVERIFIED** until both jobs finish successfully. Do not stack more code changes while this verification is running.
 - Overall readiness stays **37%**; full completion estimate **6–12 weeks / 160–280 engineering hours**, nearest milestone **2–5 working days**.
 - Full ordered plan and evidence are maintained in [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md). GitHub Actions only; no APK packaging/device testing/merge/deployment/release without separate approval.
