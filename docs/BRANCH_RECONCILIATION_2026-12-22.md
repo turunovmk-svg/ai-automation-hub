@@ -247,3 +247,27 @@ This is a static GitHub metadata comparison, not a merge recommendation. Commit 
 ### Documentation branch commit-count correction
 
 The six per-file documentation writes made during this session created six separate commits on PR #14, increasing its compare count from 89 to 95 despite changing only the same ten documentation files. Subsequent multi-file updates were bundled into two commits, but the branch history remains inflated (96 ahead before this note). This was a process inefficiency and must be disclosed rather than hidden. No force-push, rebase, squash, branch deletion or merge has been performed. Before integration, inspect commit ancestry and decide with the user whether to retain the history or prepare a clean replacement branch with explicit approval.
+
+
+## PR #15 vs PR #23 Android source divergence — 2026-12-22
+
+A direct file comparison was performed on the ten Kotlin files named in run `51106975153`. All ten have different blob SHAs between PR #15 (`fix/p0-single-app-ci-config-2026-12-22`) and PR #23 (`fix/p0-main-kotlin-compile-2026-12-22`). The differences are narrow and directly correspond to compiler errors:
+
+| File | PR #15 snapshot | PR #23 snapshot / compiler fix |
+|---|---|---|
+| `backend/VaultCrypto.kt` | `try {` without returning the result | `return try {` |
+| `integration/IntegrationChecker.kt` | nullable id checked with `!id.isNullOrBlank()` | `id?.isNotBlank() == true` |
+| `integration/TikTokPublisher.kt` | SAM-style `Dns { ... }` | explicit `object : Dns { override fun lookup(...) }` |
+| `script/HttpEngine.kt` | SAM-style `Dns { ... }` and mismatched resolver variable | explicit `Dns.lookup(hostname)`, consistent resolver/checking |
+| `script/ScriptRunnerWorker.kt` | direct runner call and override of final `onStopped` | catch `CancellationException`, call `runner.cancel(scriptId)`, rethrow; no final-method override |
+| `ui/AiScreen.kt` | `when` omitted `BrowserAction` | adds `ScriptStep.BrowserAction` branch |
+| `ui/BrowserScreen.kt` | missing imports for confirmation helpers | imports `confirmationPrompt` and `requiresExplicitConfirmation` |
+| `ui/HomeScreen.kt` | missing `Color` import | adds `androidx.compose.ui.graphics.Color` |
+| `ui/IntegrationsScreen.kt` | missing `Uri` import and repository initialization | adds `Uri`, `ScriptRepository` import and repository instance |
+| `ui/StepEditDialog.kt` | references nonexistent `typography.titleSmall` | uses existing `typography.bodyMedium` |
+
+Evidence: PR #15 run `51106975153` failed at `:app:compileDebugKotlin`; PR #23 run `51106887621` passed `:app:compileDebugKotlin :app:testDebugUnitTest`. Both runs' backend jobs passed.
+
+**Decision:** do not copy these ten source changes into PR #15 automatically. They are already present in PR #23, which is the source-fix branch. Keep PR #15's purpose limited to CI/workflow cleanup and treat its red Android status as an integration-order dependency. Before integration, review exact PR base/head SHAs and the intended merge order; no merge is authorized. After PR #23 is approved and integrated, refresh/re-run PR #15 against the updated base (or rebase it only with explicit authorization and a reviewed diff).
+
+This comparison resolves the immediate reason for the different CI results; it does not resolve remaining runtime/security findings or establish main-branch health.
