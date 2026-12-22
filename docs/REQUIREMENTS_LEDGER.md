@@ -985,3 +985,18 @@ No merge, deployment, release, APK packaging or device test has been performed.
 - Existing preflight/editor tests cover empty workflows, nested invalid actions, warning-vs-error gating, sensitive URL/header/body validation and redaction of save-feedback labels. The editor's `persist()` checks version overflow and repository save success; failed saves retain an error state. Remaining editor audit: refresh-after-edit, save/reopen, script switching and ID collisions, accessibility/touch targets, and truthful execution visualization.
 - The docs branch's separate CI runs `51138441258`, `51138674309`, and `51139422150` failed Android compilation on stale branch code at `StepEditDialog.kt:260` (`Unresolved reference: titleSmall`), while backend passed. Treat this as docs-branch drift, not evidence that current source has the same failure; do not merge stale source from docs branch into app branch.
 - Next gate: verify GitHub Actions and CircleCI for exact source HEAD `c5954ba81a0c9d0a019b0a7eaf5244ed01c33f02`; fix confirmed failures immediately. No APK packaging, device testing, merge, deployment or release.
+
+## Continuation update — iterative editor removal regression (2026-12-22)
+
+This entry records a failure found in the remote CI run and the source fix made immediately afterward. It does not claim the fix is verified by CI.
+
+- Source branch: `fix/p0-main-kotlin-compile-2026-12-22`.
+- Failing test source SHA: `c5954ba81a0c9d0a019b0a7eaf5244ed01c33f02`.
+- GitHub Actions run `51140681451`: backend job succeeded; Android `testDebugUnitTest` failed. The job log reports **291 tests completed, 1 failed**: `NestedStepUpdateTest > removes nested steps from every branch while preserving siblings` at `NestedStepUpdateTest.kt:115`.
+- Root cause confirmed by source inspection: removal flattened `Condition` and `UserConfirmation` branches, then split the shorter child list using the original branch size. Removing one child could move a surviving sibling into the opposite branch. This is a real correctness defect, not an infrastructure-only CI failure.
+- Immediate source fix committed as `dfad3045c91f514cd1a93e8fe2961ac42bb27f76`, changing only `app/src/main/java/com/minis/aiautomationhub/ui/RoutesScreen.kt`. Removal now transforms each branch independently and reconstructs each parent with its original branch identity preserved.
+- The existing regression test covers both Condition true/false siblings and UserConfirmation confirm/cancel siblings. The test is present, but the fix is **not yet verified**: workflow-run discovery for the new SHA currently returns no run, and combined status is empty. Do not label the candidate green until CI is triggered or an exact-SHA run is observed.
+- Previous run `51140681451` was on the pre-fix SHA and must not be treated as evidence for `dfad304...`. No APK was packaged; no device test, merge, deployment or release was performed.
+- Latest source candidate: `dfad3045c91f514cd1a93e8fe2961ac42bb27f76`. Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains open/draft/unmerged.
+- Product readiness remains **37%**. This is an engineering estimate, not a test result. Remaining project estimate remains **6–12 weeks / 160–280 engineering hours**; the next P0 branch/CI reconciliation block is estimated at **2–5 working days**, subject to remote CI availability. APK MVP estimate remains **1–2 weeks after separate explicit approval**.
+- Next action: get exact-SHA remote CI evidence for `dfad304...`; if the branch commit did not trigger CI, determine a safe authorized trigger without packaging an APK. Then rerun/review the regression result and continue the ordered plan in this ledger.
