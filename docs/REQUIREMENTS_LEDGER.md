@@ -975,7 +975,10 @@ No merge, deployment, release, APK packaging or device test has been performed.
 - Classification remains **UNVERIFIED / deployment blocked** until the deployed entrypoint, bindings, infrastructure access rules and owner-scoped authorization are proven together. Do not add a shared hard-coded key, assume CORS is auth, or deploy to test.
 - Issue #24 remains open: https://github.com/turunovmk-svg/ai-automation-hub/issues/24. This is static source evidence only; it does not prove the public deployment is exposed or that Cloudflare Access is absent.
 
-### Verification checkpoint
+### Verification checkpoint — updated 2026-12-22
 
-- Source HEAD remains `ff77980ab3114a0e8d434655452d1186e5e0038c`.
-- GitHub Actions run `51138374877`: backend passed; Android compile/unit-test job was still running at the last poll. CircleCI backend status passed; CircleCI Android remained pending. Do not mark the redirect tests verified until the exact-head Android job completes successfully.
+- Source HEAD: `64b97716a4609996e412c062b3a98b50602172ae` on `fix/p0-main-kotlin-compile-2026-12-22`; PR #23 remains open/draft and `main` remains unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- GitHub Actions run `51138374877` completed successfully on parent source SHA `ff77980ab3114a0e8d434655452d1186e5e0038c`: Android compile and all unit tests passed; backend checks passed. This confirms the redirect test correction and idempotency-key regression test on that parent SHA.
+- Latest SHA `64b97716a4609996e412c062b3a98b50602172ae` adds safe graph-label rendering and its redaction regression test. GitHub Actions run `51139099394` was queued at the last poll; no result is claimed yet. CircleCI backend and Android checks for this latest SHA were pending at the last status poll.
+- Graph labels no longer render raw URL fragments, package names, variable names, log messages, notification text, or X publication text. The property editor remains the place to view/edit full step values. Regression test verifies URLs, embedded credentials, log text and publication text are not echoed by graph labels.
+- Next gate: verify run `51139099394` and CircleCI on the exact SHA above, repair any confirmed failure, then continue editor flow and preflight edge-case audit. No APK packaging, device testing, merge, deployment or release.
