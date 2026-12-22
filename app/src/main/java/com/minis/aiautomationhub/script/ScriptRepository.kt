@@ -12,6 +12,10 @@ import com.minis.aiautomationhub.backend.BackendClient
 internal fun shouldClearDeletionTombstone(scriptVersion: Int, tombstoneVersion: Int?): Boolean =
     tombstoneVersion != null && scriptVersion > tombstoneVersion
 
+/**
+ * Canonical persisted/synced script identity rule. Keep single-item operations and
+ * batch preflight aligned so malformed IDs cannot bypass import validation.
+ */
 internal fun isValidScriptId(id: String): Boolean =
     id.matches(Regex("^[A-Za-z0-9_.:-]{1,128}$"))
 
