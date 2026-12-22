@@ -70,6 +70,19 @@ class InlineCredentialSyncGuardTest {
         assertFalse(containsInlineSensitiveHeader(script))
     }
     @Test
+    fun `rejects authorization secret placeholders without Bearer scheme`() {
+        assertTrue(containsInlineSensitiveHeader(mapOf(
+            "headers" to mapOf("Authorization" to "{{secret:API_TOKEN}}")
+        )))
+        assertTrue(containsInlineSensitiveHeader(mapOf(
+            "headers" to mapOf("Proxy-Authorization" to "{{secret:PROXY_TOKEN}}")
+        )))
+        assertFalse(containsInlineSensitiveHeader(mapOf(
+            "headers" to mapOf("Authorization" to "Bearer {{secret:API_TOKEN}}")
+        )))
+    }
+
+    @Test
     fun `rejects ordinary variable placeholders in sensitive headers`() {
         val script = mapOf("headers" to mapOf("Authorization" to "{{tokenVar}}"))
         assertTrue(containsInlineSensitiveHeader(script))
