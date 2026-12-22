@@ -105,7 +105,12 @@ fun TemplatesScreen(
             },
             saveError = templateSaveError,
             onConfirm = { params ->
-                val script = BuiltinTemplates.createScenarioWithParams(template.id, params)
+                val script = try {
+                    BuiltinTemplates.createScenarioWithParams(template.id, params)
+                } catch (error: IllegalArgumentException) {
+                    templateSaveError = error.message ?: "Проверьте параметры шаблона."
+                    return@TemplateParametersDialog
+                }
                 if (repository.saveScript(script)) {
                     dialogTemplate = null
                     templateSaveError = null
@@ -181,7 +186,7 @@ private fun TemplateParametersDialog(
 ) {
     val colors = hubColors()
     val typography = hubTypography()
-    val values = remember {
+    val values = remember(template.id) {
         mutableStateOf(template.parameters.associate { it.id to it.default })
     }
 

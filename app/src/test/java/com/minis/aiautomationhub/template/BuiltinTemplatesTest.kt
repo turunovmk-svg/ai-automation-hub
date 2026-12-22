@@ -25,4 +25,34 @@ class BuiltinTemplatesTest {
         assertTrue(request.url.contains("{{secret:BOT_TOKEN}}"))
         assertTrue(request.body == null)
     }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun delayTemplateRejectsNonNumericDurationInsteadOfSilentlyUsingDefault() {
+        BuiltinTemplates.createScenarioWithParams("delay", mapOf("delayMs" to "later"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun delayTemplateRejectsNegativeDuration() {
+        BuiltinTemplates.createScenarioWithParams("delay", mapOf("delayMs" to "-5"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun delayTemplateRejectsDurationOverOneDay() {
+        BuiltinTemplates.createScenarioWithParams("delay", mapOf("delayMs" to "86400001"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun conditionTemplateRejectsNonNumericThresholdInsteadOfSilentlyUsingDefault() {
+        BuiltinTemplates.createScenarioWithParams("conditional-check", mapOf("threshold" to "many"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun httpTemplateRejectsNonHttpScheme() {
+        BuiltinTemplates.createScenarioWithParams("http-get", mapOf("url" to "file:///etc/passwd"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun httpTemplateRejectsEmbeddedCredentials() {
+        BuiltinTemplates.createScenarioWithParams("http-get", mapOf("url" to "https://user:pass@example.com"))
+    }
 }
