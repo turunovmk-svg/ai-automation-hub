@@ -31,6 +31,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.minis.aiautomationhub.script.buildGraphNodeLayout
 import com.minis.aiautomationhub.script.GraphEdge
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
@@ -68,21 +69,10 @@ fun GraphEditor(
     var scale by remember { mutableStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
 
-    // Автоматическая раскладка по умолчанию, если layout пуст
-    val layout = remember(script.id, script.steps.size) {
-        val map = mutableMapOf<String, NodePosition>()
-        script.steps.forEachIndexed { index, step ->
-            map[step.id] = NodePosition(x = 24f, y = index * 160f)
-            if (step is ScriptStep.Condition) {
-                step.onTrue.forEachIndexed { i, child ->
-                    map[child.id] = NodePosition(x = 260f, y = index * 160f + 90f + i * 80f)
-                }
-                step.onFalse.forEachIndexed { i, child ->
-                    map[child.id] = NodePosition(x = 24f, y = index * 160f + 90f + i * 80f)
-                }
-            }
-        }
-        map
+    // Restore saved positions and generate defaults for new or nested steps.
+    // Key by the full step tree and saved layout so edits/imports refresh the canvas.
+    val layout = remember(script.id, script.steps, script.layout) {
+        buildGraphNodeLayout(script.steps, script.layout)
     }
 
     Box(
