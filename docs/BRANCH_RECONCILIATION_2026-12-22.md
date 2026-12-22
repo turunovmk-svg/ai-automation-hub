@@ -174,6 +174,12 @@ Additional static observations:
 
 Updated estimate after this pass: static source/config audit ~35%; full source audit ~22%; no test/build/CI execution (0%).
 
+## Further audit — iterative graph validation
+
+A fourth confirmed static risk is recorded in [`docs/STATIC_SOURCE_AUDIT_2026-12-22.md`](STATIC_SOURCE_AUDIT_2026-12-22.md): `ScriptGraphValidator.findCycle()` used recursive DFS although the workflow engine permits up to 10,000 steps and imported JSON up to 1,000,000 characters. A long linear graph risks JVM stack exhaustion during validation.
+
+Draft PR [#20](https://github.com/turunovmk-svg/ai-automation-hub/pull/20), branch `fix/graph-validator-iterative-cycle-detection-2026-12-22`, HEAD `bd395cb00ec22d578231d25a8393faec4327fed2), replaces recursive DFS with iterative three-state traversal and adds a 12,000-step regression test. Compare confirms two commits ahead/zero behind main and only two files changed. PR metadata says mergeable=false; reason unknown. No tests/build/CI.
+
 ## Next reconciliation steps
 
 1. Read PR #3/#4/#5/#8/#9/#12 patches and comments, then build an exact ancestry/dependency DAG.
