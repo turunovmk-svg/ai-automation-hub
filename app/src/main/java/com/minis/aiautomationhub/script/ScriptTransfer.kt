@@ -67,11 +67,17 @@ object ScriptTransfer {
         // Bound aggregate serialized script data before retaining the entire export object graph.
         // Checking only the final document would allocate all large script maps first.
         val scriptMaps = ArrayList<Map<*, *>>(scripts.size)
+        val scriptIds = mutableSetOf<String>()
         var serializedChars = 256 // envelope and JSON punctuation budget
         for (script in scripts) {
             val serialized = gson.toJson(script)
             require(serialized.length <= MAX_IMPORT_CHARS - serializedChars) {
                 "Документ экспорта слишком большой"
+            }
+            val validated = ScriptDefinition.fromJsonSafe(gson, serialized)
+                ?: throw IllegalArgumentException("Экспорт содержит некорректный сценарий")
+            require(scriptIds.add(validated.id)) {
+                "Экспорт содержит повторяющиеся идентификаторы сценариев"
             }
             serializedChars += serialized.length + 1
             val parsed = gson.fromJson<Map<*, *>>(serialized, Map::class.java)
