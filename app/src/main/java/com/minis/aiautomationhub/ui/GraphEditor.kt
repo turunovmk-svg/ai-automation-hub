@@ -167,9 +167,11 @@ private fun GraphNodeView(
     onSelect: () -> Unit,
     onPortTap: (String, String) -> Unit,
     pendingPort: Pair<String, String>?,
-    onMoved: (Float, Float) -> Unit
+    onMoved: (Float, Float) -> Boolean
 ) {
     val colors = hubColors()
+    val density = LocalDensity.current.density
+    var dragOffset by remember(node.stepId) { mutableStateOf(Offset.Zero) }
     val borderColor = if (selected) colors.plot else colors.outlineVariant
     val branchColor = when (node.branchLabel) {
         "TRUE" -> Color(0xFF34D399)
@@ -180,8 +182,8 @@ private fun GraphNodeView(
     Box(
         modifier = Modifier
             .padding(
-                start = (pos.x + pan.x / scale).dp.coerceAtLeast(4.dp),
-                top = (pos.y + pan.y / scale).dp.coerceAtLeast(4.dp)
+                start = (pos.x + (pan.x + dragOffset.x) / (scale * density)).dp.coerceAtLeast(4.dp),
+                top = (pos.y + (pan.y + dragOffset.y) / (scale * density)).dp.coerceAtLeast(4.dp)
             )
             .width((200f * scale).coerceIn(120f, 320f).dp)
             .height(80.dp)
@@ -195,8 +197,21 @@ private fun GraphNodeView(
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { onSelect() })
             }
-            .pointerInput(Unit) {
-                detectDragGestures { _, dragAmount -> onMoved(dragAmount.x, dragAmount.y) }
+            .pointerInput(node.stepId) {
+                detectDragGestures(
+                    onDragEnd = {
+                        val completedDrag = dragOffset
+                        if (completedDrag != Offset.Zero) {
+                            // Save once per completed gesture, not once per pointer delta.
+                            onMoved(completedDrag.x, completedDrag.y)
+                            dragOffset = Offset.Zero
+                        }
+                    },
+                    onDragCancel = { dragOffset = Offset.Zero }
+                ) { change, dragAmount ->
+                    change.consume()
+                    dragOffset += dragAmount
+                }
             }
     ) {
         // Заголовок узла
