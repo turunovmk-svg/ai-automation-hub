@@ -71,6 +71,16 @@ Proposed fix: [PR #19](https://github.com/turunovmk-svg/ai-automation-hub/pull/1
 - Read-back and main comparison confirm one changed file, one commit ahead, zero behind.
 - No tests/build/CI; static review only. Latest PR metadata returned `mergeable=false` while compare returned ahead=1/behind=0; reason is not yet established, so do not assume conflict or mergeability.
 
+## Confirmed finding D — recursive graph cycle detection risks stack overflow
+
+Source: `app/src/main/java/com/minis/aiautomationhub/script/ScriptGraph.kt`, main blob `f9d12bf8f7da8e94b9e41dcdc57ac9b3fe7d9738`, `ScriptGraphValidator.findCycle()` recursively traversed each edge. The execution engine allows up to 10,000 steps per run, and imported workflow JSON is allowed up to 1,000,000 characters. A long sequential graph can therefore recurse deeply enough to risk JVM stack exhaustion during validation. This is a static risk, not a reproduced crash.
+
+Proposed fix: [PR #20](https://github.com/turunovmk-svg/ai-automation-hub/pull/20), branch `fix/graph-validator-iterative-cycle-detection-2026-12-22`, HEAD `bd395cb00ec22d578231d25a8393faec4327fed2`.
+- Replaces recursive cycle detection with iterative three-state DFS using an explicit stack.
+- Adds a 12,000-step sequential-graph regression test.
+- Only `ScriptGraph.kt` and `ScriptGraphValidatorTest.kt` changed (48 additions, 20 deletions).
+- Read-back and compare verify 2 commits ahead/0 behind main. PR is draft/unmerged; latest metadata reports mergeable=false, exact reason unknown. No tests/build/CI.
+
 ## Other configuration findings retained
 
 - Main `settings.gradle.kts` includes only `:app`; PR #3's candidate settings also includes `:llama-diagnostic`. Make a deliberate architecture decision before merging either module graph.
@@ -87,6 +97,7 @@ Proposed fix: [PR #19](https://github.com/turunovmk-svg/ai-automation-hub/pull/1
 - [#17 non-canonical numeric IP URL guard](https://github.com/turunovmk-svg/ai-automation-hub/pull/17) — draft, unmerged.
 - [#18 sensitive HTTP header template policy](https://github.com/turunovmk-svg/ai-automation-hub/pull/18) — draft, unmerged.
 - [#19 background persistent secret-store initialization](https://github.com/turunovmk-svg/ai-automation-hub/pull/19) — draft, unmerged; latest PR metadata reported mergeable=false, compare shows 1 ahead/0 behind, reason unknown.
+- [#20 iterative graph cycle detection](https://github.com/turunovmk-svg/ai-automation-hub/pull/20) — draft, unmerged; compare shows 2 ahead/0 behind, PR metadata reported mergeable=false, reason unknown.
 
 No source PR has been merged. No build/test/CI/deployment was run.
 
@@ -95,7 +106,7 @@ No source PR has been merged. No build/test/CI/deployment was run.
 - Documentation and persistent requirements ledger: 100% for the created docs set and recorded findings.
 - Branch inventory: 100% of the 40 branch names and 10 open PRs captured at first pass; full ancestry/overlap reconciliation remains 35%.
 - Static configuration audit: approximately 30% (selected build, manifest, workflow, HTTP, URL, engine, worker, browser paths reviewed; no build).
-- Security/reliability fixes prepared in isolated drafts: PR #16 browser confirmation, #17 numeric IP syntax, #18 sensitive headers, #19 worker secret-store initialization, plus config PR #15; 0% execution verification.
+- Security/reliability fixes prepared in isolated drafts: PR #16 browser confirmation, #17 numeric IP syntax, #18 sensitive headers, #19 worker secret-store initialization, #20 iterative graph validation, plus config PR #15; 0% execution verification.
 - Full source defect audit: approximately 20% estimate.
 - Test/build/release verification: 0%, intentionally not started.
 
