@@ -17,7 +17,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="AI Automation Hub"
+        android:label="@string/app_name"
         android:theme="@style/AppTheme"
         android:icon="@mipmap/ic_launcher"
         android:supportsRtl="true">
