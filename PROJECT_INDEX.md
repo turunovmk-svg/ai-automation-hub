@@ -148,6 +148,7 @@ Compare PR #15 and PR #23 head/base snapshots for the compiler-error files, reco
 
 - PR #23 branch now captures the active coroutine `Job` in `ScriptRunner.run()` and combines its activity state with the explicit cancellation flag before each engine step.
 - Added `app/src/test/java/com/minis/aiautomationhub/script/ScriptRunnerCancellationTest.kt` with four focused cases.
-- Source commit `3ba60d017039292b2f4d8e528270318f3e528c61`; regression test commit `acd39b21aedc626a9dacc4cfb9251c4ff09b17ed`. The change is branch-only; exact-head CI verification is pending.
-- Canonical detail and remaining limitation are recorded in `docs/REQUIREMENTS_LEDGER.md`. Do not claim cancellation is fully verified until CI passes and blocking-host-operation behavior is separately tested.
+- Source commit `3ba60d017039292b2f4d8e528270318f3e528c61`; regression test commit `acd39b21aedc626a9dacc4cfb9251c4ff09b17ed`. CI run `51108736598` passed Android compile/unit tests and backend checks on that exact source/test head.
+- Follow-up commit `631bf03e773a80dbcc9aae0a597bd5236e5b28a9` changes the launcher label to `AI Automation Hub`, eliminating the incorrect `Llama Diagnostic · AI Hub` product label. Fresh exact-head CI is required for this newest manifest change.
+- Cancellation between engine steps has passing CI evidence on the previous head; blocking synchronous host-operation cancellation remains unverified and needs dedicated testing.
 - Main remains unchanged. No merge, APK packaging, device test, deployment or release.
