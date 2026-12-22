@@ -890,3 +890,27 @@ No merge, deployment, release, APK packaging or device test has been performed.
 8. Only after automated gates pass, request separate approval for remote APK packaging and device validation. No merge, deployment or release without explicit approval.
 
 - Overall product readiness remains **37%**. Full completion estimate **6–12 weeks / 160–280 engineering hours**; immediate P0 and branch reconciliation **2–5 working days**; remote APK MVP **1–2 weeks after explicit approval**.
+
+
+### Redirect credential regression test — 2026-12-22
+
+- Source branch `fix/p0-main-kotlin-compile-2026-12-22`; current known source HEAD `ae50c5b76b621a686935a3e9bfa144561105acad`; PR #23 remains open/unmerged; `main` unchanged.
+- Added `crossOriginRedirectDoesNotForwardCredentialHeaders` to `app/src/test/java/com/minis/aiautomationhub/script/HttpEngineTest.kt`. This is an integration-style local HTTP test: the first server response redirects from `public.example` to `other.example`, then the test checks that `Authorization`, `X-Api-Key`, and `Cookie` headers and their secret-like values are absent from the second request, while the ordinary `Accept` header remains.
+- A test-fixture framing issue was caught during source review: the response initially used literal backslash sequences instead of CRLF bytes. It was corrected in `ae50c5b...`; source was re-fetched and inspected after the correction.
+- Latest known CI for earlier SHA `c37ee3e...` was still in progress (run [51137210209](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51137210209)); it does not include this new redirect test. A CI run for `ae50c5b...` had not appeared at the last query. Do not mark the new test verified until exact-head CI passes.
+- This test does not contact a public host: DNS is injected to a loopback test server, and address checks are overridden only within the test fixture. No APK packaging or device testing.
+
+### Refreshed ordered remaining plan
+1. Confirm GitHub Actions and CircleCI for the exact current source SHA `ae50c5b...`; diagnose failures from logs and rerun after fixes.
+2. Verify the new cross-origin credential stripping test alongside URL/SSRF and preflight redaction tests.
+3. Complete editor end-to-end flow and preflight refresh/gating tests; implement explain-and-fix with preview and explicit user confirmation.
+4. Complete SSRF/redirect/proxy review, including DNS rebinding, browser subresources and external-browser TOCTOU.
+5. Audit secret/header lifecycle across editor, import/export, sync, runtime, checkpoints, history and provider adapters.
+6. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+7. Reconcile backend Worker source/deployment provenance, authentication and owner isolation; continue issue #24.
+8. Complete safe import/export/backup/restore preview, notifications and secret-use inventory/rotation.
+9. Continue managed browser isolation and plan-act-observe-verify; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+10. Reconcile PRs #15–#21 file-by-file; maintain the canonical index and requirements ledger without duplicate report files.
+11. Only after automated gates pass, request explicit approval for remote APK packaging; ask separately before device validation. No merge, deploy or release without approval.
+
+- Overall product readiness remains **37%**. Full completion estimate **6–12 weeks / 160–280 engineering hours**; near-term P0 audit/branch reconciliation **2–5 working days**; remote APK MVP **1–2 weeks after explicit approval**.
