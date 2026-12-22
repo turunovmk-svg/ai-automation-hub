@@ -67,6 +67,12 @@ The patch was read back from GitHub and its changed-file list/diff inspected. No
 
 Detailed evidence is in [`docs/STATIC_SOURCE_AUDIT_2026-12-22.md`](STATIC_SOURCE_AUDIT_2026-12-22.md).
 
+### Additional finding — persistent secret store initialization in WorkManager
+
+- `AppSecrets` defaults to `InMemorySecretStore`; `MainActivity.onCreate()` is the only initialization call found in the inspected main paths. `ScriptRunnerWorker.doWork()` can run after reboot/process death without creating MainActivity and therefore can resolve secrets through the empty in-memory delegate.
+- Proposed fix: [PR #19](https://github.com/turunovmk-svg/ai-automation-hub/pull/19), branch `fix/background-worker-secret-store-init-2026-12-22`, HEAD `83137763b264ebbdddb5e5894f0d2c0829833225`; initializes `AndroidSecretStore(applicationContext)` before workflow execution. One file changed, read-back verified, no tests/build/CI.
+- PR #19 latest metadata reported `mergeable=false`, while compare says one commit ahead/zero behind. Exact reason unverified.
+
 ### Newly confirmed findings and isolated drafts
 
 - Browser manual-action confirmation bypass: main `BrowserScreen.kt` called `executeBrowserRequest()` directly from the manual Fill/Click/Submit dialog, bypassing coordinator proxy/origin/navigation guards. Proposed fix: [PR #16](https://github.com/turunovmk-svg/ai-automation-hub/pull/16), branch `fix/browser-manual-action-confirmation-guard-2026-12-22`, HEAD `31b5a97137b411ea7831e65072d32efc6d114047`. Captures origin, URL, generation and routes through coordinator. Read-back verified; no tests/build/CI.
@@ -84,6 +90,16 @@ HEAD: `5389c3ca701d499afd524387e7fe45b739df89bf`
 Changed files: `HeaderSecretValidator.kt`, `ScriptDefinition.kt`, `HeaderSecretValidatorTest.kt`, `ScriptEngineTest.kt`.
 
 Reason: main's HTTP step had no runtime enforcement for sensitive header templates before substitution. The proposed policy is intentionally strict. Regression tests were added but not run; compatibility with existing workflows must be reviewed. Draft, unmerged, no build/CI.
+
+## Current draft PR inventory — refreshed 2026-12-22
+
+- [#15 config/single-app label](https://github.com/turunovmk-svg/ai-automation-hub/pull/15)
+- [#16 browser confirmation guard](https://github.com/turunovmk-svg/ai-automation-hub/pull/16)
+- [#17 numeric IP URL guard](https://github.com/turunovmk-svg/ai-automation-hub/pull/17)
+- [#18 sensitive HTTP header policy](https://github.com/turunovmk-svg/ai-automation-hub/pull/18)
+- [#19 background secret-store initialization](https://github.com/turunovmk-svg/ai-automation-hub/pull/19)
+
+All are draft and unmerged. Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No tests/build/CI/deploy/merge were performed. PR #19's mergeability flag disagrees with compare metadata; investigate before any integration.
 
 ## Change log rule
 Each ledger update should record:
