@@ -38,6 +38,7 @@ import com.minis.aiautomationhub.script.GraphEdge
 import com.minis.aiautomationhub.script.graphNodePositionAfterDrag
 import com.minis.aiautomationhub.script.graphNodeWidthDp
 import com.minis.aiautomationhub.script.graphPortCenterYDp
+import com.minis.aiautomationhub.script.graphPortTopOffsetDp
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.script.GraphModel
@@ -260,7 +261,7 @@ private fun GraphNodeView(
                     // coordinates; padding rejects negative values at common zoom levels.
                     .offset(
                         x = (graphNodeWidthDp(scale) - 30f).dp,
-                        y = (portY * scale - 24f).dp
+                        y = graphPortTopOffsetDp(index, scale).dp
                     )
                     .size(48.dp)
                     .semantics { contentDescription = "Выход ${port.id} узла ${node.label}" }
