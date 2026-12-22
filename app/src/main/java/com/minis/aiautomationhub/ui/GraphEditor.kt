@@ -125,6 +125,23 @@ fun GraphEditor(
             }
         }
 
+        // Подсказка действий остаётся видимой и объясняет, как создавать/отменять связь.
+        Text(
+            text = if (pendingPort == null) {
+                "Связь: нажмите на порт справа у шага, затем на целевой шаг. Повторный тап по порту отменяет выбор."
+            } else {
+                "Выберите целевой шаг для связи. Чтобы отменить, снова нажмите выбранный порт."
+            },
+            color = colors.onSurface,
+            fontSize = 11.sp,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(8.dp)
+                .background(colors.surfaceElevated.copy(alpha = 0.96f), RoundedCornerShape(2.dp))
+                .border(1.dp, colors.outlineVariant, RoundedCornerShape(2.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp)
+        )
+
         // Узлы
         graph.nodes.forEach { node ->
             val pos = layout[node.stepId] ?: NodePosition(24f, 0f)
