@@ -103,6 +103,26 @@ Runs on main SHA 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd:
 
 Both jobs have empty step arrays in GitHub job metadata. The logs endpoint returned 404/BlobNotFound in this inspection, so root cause could not be extracted. No rerun was triggered.
 
+## Commit ancestry warning discovered during follow-up comparisons
+
+Comparisons against main returned “No common ancestor” for several important branches, including:
+- fix/p0-ssrf-stop-2026-12-14
+- fix/header-rules-final-verification
+- fix/consistent-sensitive-header-rules
+- fix/strict-sensitive-header-validation
+- fix/header-rules-validation-gaps
+- fix/runtime-sensitive-header-validation-2026-12-16
+- fix/full-source-audit-2026-12-16
+- fix/graph-validator-connections-cycle-2026-12-16
+- fix/checkpoint-workflow-fingerprint-2026-12-16
+- fix/routes-screen-compile-recovery-2026-12-16
+- fix/usability-navigation-2026-12-17
+- ah-cloudflare-reconciliation
+- work/consolidation-2026-12-14
+- work/continuous-ai-automation-hub
+
+Other branches do compare cleanly to main (for example fix/backend-dual-worker-production-2026-12-16 and recovery/live-queue-worker-source-2026-12-16), while PR-specific comparisons can work when comparing a stacked head to its declared feature base. This suggests the repository contains multiple history families, not one simple linear branch stack. It is a high-risk integration constraint: do not merge or cherry-pick by branch name or test report alone. For no-common-ancestor branches, inspect commit parents, trees, file-level patches and source provenance, then manually port only reviewed changes onto a clean main-based branch. This finding is based on GitHub compare API responses; it does not identify why those histories diverged.
+
 ## Source/configuration patch prepared after this inventory
 
 A separate draft PR was created from main, without merging or running a build:
@@ -120,6 +140,16 @@ Patch intent:
 3. Correct the stale Compose compiler comment to describe the existing 1.5.10 setting alongside root Kotlin plugin 1.9.22; no version was changed.
 
 Review of PR #15 confirms these four changed paths. No build/test/CI/deploy/merge was performed, so this patch is statically reviewed only. Its removal of the separate workflow should be checked against the final decision about whether/how a local-model library is integrated into the single app. PR #15 remains draft and unmerged.
+
+## Progress estimate after follow-up
+
+These are evidence-based work estimates, not test coverage:
+- Documentation/requirements baseline: 100% for the six initial documents plus reconciliation and ledger updates on the documentation branch.
+- Branch-name and open-PR inventory: 100% of the 40 names and 10 open PRs returned by the GitHub API captured; 35% of full branch reconciliation because ancestry and file-level overlap remain incomplete.
+- Static build/config audit: 25%; Gradle/settings/manifest/workflow/UrlGuard and selected candidate snapshots reviewed, no compiler run.
+- Confirmed narrow config repair: prepared in draft PR #15 and read back from GitHub; 100% of the stated patch scope, 0% compile/test verification.
+- Full source defect audit: 10–15% estimate; critical subsystems still require systematic review.
+- Build/release validation: 0%, intentionally not started.
 
 ## Next reconciliation steps
 
