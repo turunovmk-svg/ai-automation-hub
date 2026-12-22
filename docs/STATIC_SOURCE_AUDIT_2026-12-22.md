@@ -33,6 +33,21 @@ Proposed fix: [PR #17](https://github.com/turunovmk-svg/ai-automation-hub/pull/1
 - Only `UrlGuard.kt` and `UrlGuardTest.kt` changed (40 additions, 0 deletions reported).
 - Read-back and compare verified. No tests/build/CI; behavior unverified. PR #17 is draft and unmerged.
 
+## Confirmed finding C — missing runtime sensitive-header template policy on main
+
+Sources:
+- Main `app/src/main/java/com/minis/aiautomationhub/script/ScriptDefinition.kt`, blob `98e890ea4fa62e525cb7907b47e468ef641d7f6d`: the HTTP step resolves configured header values and passes them to the host without first enforcing a sensitive-header template policy.
+- Main does not contain `HeaderSecretValidator.kt` at the candidate path; the equivalent validator exists in PR #9's broad security stack, but that PR has many overlapping changes and should not be merged wholesale.
+- Main `AndroidScriptHost.kt` dispatches requests to `HttpEngine`; transport safety does not replace a policy on what credential values a workflow may store/send.
+
+Proposed fix: [PR #18](https://github.com/turunovmk-svg/ai-automation-hub/pull/18), branch `fix/p0-sensitive-http-header-policy-2026-12-22`, HEAD `5389c3ca701d499afd524387e7fe45b739df89bf`.
+- Adds `HeaderSecretValidator` and enforces it on the stored header template before substitution/network dispatch.
+- Authorization and Proxy-Authorization require a whole-value `Bearer {{secret:NAME}}` template.
+- Other sensitive headers require a whole-value secret or variable placeholder.
+- Adds validator unit tests and a ScriptEngine regression test asserting an unsafe Authorization header fails before the host receives the request.
+- Four files changed, 116 additions, 0 deletions. Read-back and main comparison verified.
+- Tests authored but not run; no build/CI. PR #18 is draft and unmerged. Compatibility/migration impact on existing workflows must be reviewed before release.
+
 ## Existing foundations reviewed (not proof of completion)
 
 - `HttpEngine.kt` main blob `e4085bd36613cd6399ffc40243a19decd6601430`: manual redirect handling, per-hop URL syntax/address checks, DNS pinning for the validated hostname, cross-origin credential stripping, HTTPS-downgrade blocking, bounded redirects and response-size limit are present in the inspected source. Full adversarial tests and browser-proxy equivalence are not yet verified.
@@ -55,6 +70,7 @@ Proposed fix: [PR #17](https://github.com/turunovmk-svg/ai-automation-hub/pull/1
 - [#15 single-app label / diagnostic workflow configuration](https://github.com/turunovmk-svg/ai-automation-hub/pull/15) — draft, unmerged.
 - [#16 manual browser action confirmation guard](https://github.com/turunovmk-svg/ai-automation-hub/pull/16) — draft, unmerged.
 - [#17 non-canonical numeric IP URL guard](https://github.com/turunovmk-svg/ai-automation-hub/pull/17) — draft, unmerged.
+- [#18 sensitive HTTP header template policy](https://github.com/turunovmk-svg/ai-automation-hub/pull/18) — draft, unmerged.
 
 No source PR has been merged. No build/test/CI/deployment was run.
 
@@ -63,8 +79,8 @@ No source PR has been merged. No build/test/CI/deployment was run.
 - Documentation and persistent requirements ledger: 100% for the created docs set and recorded findings.
 - Branch inventory: 100% of the 40 branch names and 10 open PRs captured at first pass; full ancestry/overlap reconciliation remains 35%.
 - Static configuration audit: approximately 30% (selected build, manifest, workflow, HTTP, URL, engine, worker, browser paths reviewed; no build).
-- Security fixes prepared in isolated drafts: 2 targeted patches (PR #16 and #17), plus config PR #15; 0% execution verification.
-- Full source defect audit: approximately 15% estimate.
+- Security fixes prepared in isolated drafts: 3 targeted patches (PR #16, #17, #18), plus config PR #15; 0% execution verification.
+- Full source defect audit: approximately 20% estimate.
 - Test/build/release verification: 0%, intentionally not started.
 
 ## Next actions
