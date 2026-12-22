@@ -93,8 +93,14 @@ class ScriptRepositoryBatchPersistenceTest {
     }
 
     @Test
-    fun `failed editor commit reports failure and leaves stored batch unchanged`() {
+    fun `failed editor commit preserves existing scripts and tombstones`() {
         val context = RuntimeEnvironment.getApplication() as Context
+        assertTrue(repository.saveScript(ScriptDefinition(id = "stable", name = "Original", version = 7)))
+        preferences.edit().putString(
+            "deleted_script_restore",
+            Gson().toJson(mapOf("id" to "restore", "version" to 9, "deletedAt" to 1L))
+        ).commit()
+
         val failingRepository = ScriptRepository(
             context,
             CommitFailingSharedPreferences(preferences)
@@ -102,12 +108,21 @@ class ScriptRepositoryBatchPersistenceTest {
 
         assertFalse(
             failingRepository.saveScriptsBatch(
-                listOf(ScriptDefinition(id = "not-written", name = "Not written")),
+                listOf(
+                    ScriptDefinition(id = "stable", name = "Overwritten", version = 8),
+                    ScriptDefinition(id = "not-written", name = "Not written", version = 1),
+                    ScriptDefinition(id = "restore", name = "Restored", version = 10)
+                ),
                 overwrite = true
             )
         )
+
+        assertEquals("Original", repository.getScriptById("stable")?.name)
+        assertEquals(7, repository.getScriptById("stable")?.version)
         assertNull(preferences.getString("script_not-written", null))
-        assertTrue(failingRepository.getScripts().isEmpty())
+        assertNull(repository.getScriptById("restore"))
+        assertTrue("Failed commit must not clear the tombstone", preferences.contains("deleted_script_restore"))
+        assertEquals(setOf("stable"), repository.getScripts().map { it.id }.toSet())
     }
 }
 
