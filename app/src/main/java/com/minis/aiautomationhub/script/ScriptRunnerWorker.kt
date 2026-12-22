@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.minis.aiautomationhub.android.AndroidSecretStore
 
 /**
  * Фоновый исполнитель сценария (WorkManager).
@@ -24,6 +25,11 @@ class ScriptRunnerWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        // WorkManager may start the process after reboot without MainActivity ever
+        // being created. Install the persistent Keystore-backed store before any
+        // workflow can resolve secrets; otherwise AppSecrets would still be in-memory.
+        AppSecrets.init(AndroidSecretStore(applicationContext))
+
         val scriptId = inputData.getString(KEY_SCRIPT_ID)
             ?: return Result.failure(workDataOf(KEY_ERROR to "scriptId отсутствует"))
 
