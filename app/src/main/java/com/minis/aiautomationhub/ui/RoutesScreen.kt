@@ -601,6 +601,7 @@ fun RoutesScreen(
                         Text("← ИМПОРТ", style = typography.monoMedium, color = colors.onSurface)
                     }
                 }
+                }
 
                 // PC-03: одна кнопка «Запустить/Остановить» для активного сценария
                 val isThisRunning = runningScriptId == editing?.id
@@ -676,7 +677,6 @@ fun RoutesScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("СОХРАНИТЬ МАРШРУТ", style = typography.monoMedium, color = colors.plotInverse)
                 }
-            }
         }
 
                 }
