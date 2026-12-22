@@ -763,3 +763,12 @@ No merge, deployment, release, APK packaging or device test has been performed.
 7. Continue managed browser isolation/plan-act-observe-verify and Telegram/X/TikTok integration audit.
 8. Keep canonical docs synchronized with exact SHA/path/evidence/status; no duplicate report files.
 9. Request explicit approval before remote APK packaging; request separate approval before device validation. No main merge/deploy/release without approval.
+
+
+## Follow-up security review — account Worker vs workflow Worker (2026-12-22)
+
+- Inspected `backend/worker/src/index.ts` at candidate source ref `fix/p0-main-kotlin-compile-2026-12-22` (blob SHA `27abf4d46e2b4624275b81c98441e00dc9c57788`). The account/sync/vault/TikTok routes call `authorizedUser()`, which validates the bearer JWT with HMAC and expiry and checks the subject still exists in `users`. The `AUTH_SECRET` validator rejects short, placeholder, whitespace-padded, and very low-character-diversity values. Health check returns 503 if auth configuration or required schema is invalid.
+- This narrows, but does not close, the backend auth finding: Issue #24 applies to the distinct `backend/src/index.ts` workflow/run API, where the inspected router does not visibly enforce application-level auth. Verify external access controls and intended API exposure before choosing a fix; do not add a shared hard-coded key or rely on CORS.
+- `backend/worker/wrangler.toml` still has placeholder `database_id = "REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID"`; `backend/wrangler.toml` has an empty D1 ID. Neither Worker is deploy-ready from checked-in config.
+- Exact-head GitHub Actions run `51121595233` contains successful backend and Android jobs. A separately fetched combined status for the same SHA reported CircleCI `backend_tests=failure`, `android_build=success`; CircleCI logs are not exposed by the available connector in this session, so that failure remains unclassified and must not be described as fixed.
+- No source code, deployment, merge, APK packaging or device testing was changed/performed during this follow-up; this update records reviewed evidence only.
