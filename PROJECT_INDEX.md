@@ -215,3 +215,10 @@ PR #23 run 51111105829 passed Android Kotlin compile/unit tests and backend chec
 - Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; no merge, deploy, release or device test.
 - UX remains PARTIAL; graph editor, blank workflow guidance, secret/SSRF parity and cancellation require further review.
 - Current scope estimate: product 34%; not an automated metric or test coverage. See the requirements ledger for full ordered continuation and time estimates.
+
+
+## Continuation checkpoint — graph guidance change pending CI (2026-12-22)
+
+- Latest candidate branch commit: `ef8ac060661425f600595e6285fe4b803c41cedb`. It adds a visible instruction strip to `GraphEditor.kt` explaining the port-to-node connection gesture and how to cancel port selection by tapping the same port again.
+- Exact-head Actions runs for this SHA were not returned by GitHub for `pull_request` or `push` at the time of this checkpoint. Therefore this newest UI change is **not CI-verified**; previous run `51113016559` verifies only parent `81c47df01fd47b77e0667d2ed6b6a938f622a7c3`.
+- PR #23 remains draft/unmerged; main unchanged. No APK packaging/device testing.

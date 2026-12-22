@@ -508,3 +508,27 @@ Current estimates: overall product 33% (scope estimate). P0 candidate reconcilia
 8. Continue managed browser observe/act/verify, session isolation, origin-bound consent and prompt-injection defense; then Telegram Saved Messages search/save/dedupe and X/TikTok constraints.
 9. Keep only the canonical index, requirements ledger, UX audit and branch reconciliation; update exact SHA/evidence/status in one focused documentation commit.
 10. After source/automated gates, request explicit approval for controlled remote APK packaging, then separate approval for device validation. Never build locally on POCO M5; no merge/deploy/release without approval.
+
+
+## Graph editor discoverability fix — 2026-12-22 (verification pending)
+
+- Candidate branch `fix/p0-main-kotlin-compile-2026-12-22`, commit `ef8ac060661425f600595e6285fe4b803c41cedb`, parent `81c47df01fd47b77e0667d2ed6b6a938f622a7c3`.
+- Changed `app/src/main/java/com/minis/aiautomationhub/ui/GraphEditor.kt`: added persistent on-canvas guidance for connecting a port to a target node and cancelling the pending selection by tapping the same port again. This addresses one part of UX-03 without changing graph connection logic.
+- Exact-head CI queries for both `pull_request` and `push` returned no workflow runs for this SHA. Status: source change read-back only; compile/unit tests pending. Do not claim this commit is verified based on its parent’s run.
+- PR #23 remains draft/unmerged; main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK/device build.
+
+### Updated ordered plan and estimates
+
+1. Obtain supported exact-head CI for `ef8ac060661425f600595e6285fe4b803c41cedb`; diagnose absent workflow trigger before more candidate changes. If no safe trigger is available, retain explicit unverified status rather than claiming success.
+2. Add/verify UX tests and finish empty-workflow guard, graph touch targets/accessibility, validation feedback and actionable failures.
+3. Complete URL/SSRF redirect/DNS/IPv6-zone/credentials parity review across ACTION_VIEW, HttpEngine and browser proxy.
+4. Verify sensitive-header enforcement across editor/import/export/sync/runtime; secret store lifecycle and redaction.
+5. Test real HTTP cancellation, WorkManager stop/process death, lock expiry and duplicate execution.
+6. Complete bounded import/export user flow, graph/editor/runtime parity and recovery UX.
+7. Reconcile PR #15/#23 and older overlapping branches with exact ancestry and patch comparison; keep main unchanged.
+8. Reconcile backend Worker roles, D1, auth/sync and migrations; do not deploy.
+9. Audit managed browser session isolation, prompt injection, origin-bound write confirmation and observe/act/verify loop; then Telegram, X and TikTok integrations.
+10. Update canonical index/ledger/branch matrix together after each significant block; no duplicate report files.
+11. After automated/static gates, request explicit approval for remote APK packaging and separately for device validation. No local POCO build, merge, deploy or release without approval.
+
+Current scope estimates: overall product 34%; P0 candidate reconciliation/security 2–5 working days; controlled verified APK MVP 1–2 weeks; full product 6–12 weeks / 160–280 engineering hours. Estimates depend on platform API access and integration gaps.
