@@ -90,4 +90,35 @@ class ScriptRepositoryBatchPersistenceTest {
         assertEquals("Same version", repository.getScriptById("restore")?.name)
         assertTrue(preferences.contains("deleted_script_restore"))
     }
+    @Test
+    fun `failed editor commit reports failure and leaves stored batch unchanged`() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        val failingRepository = ScriptRepository(
+            context,
+            CommitFailingSharedPreferences(preferences)
+        )
+
+        assertFalse(
+            failingRepository.saveScriptsBatch(
+                listOf(ScriptDefinition(id = "not-written", name = "Not written")),
+                overwrite = true
+            )
+        )
+        assertNull(preferences.getString("script_not-written", null))
+        assertTrue(failingRepository.getScripts().isEmpty())
+    }
+
+}
+
+
+private class CommitFailingSharedPreferences(
+    private val delegate: android.content.SharedPreferences
+) : android.content.SharedPreferences by delegate {
+    override fun edit(): android.content.SharedPreferences.Editor {
+        val editor = delegate.edit()
+        return object : android.content.SharedPreferences.Editor by editor {
+            override fun commit(): Boolean = false
+            override fun apply() = Unit
+        }
+    }
 }
