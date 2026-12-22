@@ -1666,3 +1666,28 @@ This entry records a failure found in the remote CI run and the source fix made 
 11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
 13. After automated gates pass, ask separately for remote APK packaging and device-validation approvals. Never merge/deploy/release without explicit approval.
+
+
+### Graph gesture arbitration fix submitted; exact-head CI pending — 2026-12-23
+
+- Source branch `fix/p0-main-kotlin-compile-2026-12-22` advanced to `bbcdeaff58f004cea438e1de3766c12e30f23276`; PR #23 remains draft/open/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Audit found a gesture-arbitration risk in `GraphEditor.kt`: the parent canvas used `detectTransformGestures`, which can handle single-pointer pan at the same time the child node uses `detectDragGestures`. Replaced the parent handler with a two-or-more-pointer transform loop. It computes centroid movement and span ratio for pan/zoom and consumes events only while at least two pointers are pressed, leaving single-pointer events available for node tap/drag. Canvas navigation is now intentionally two-finger pan/zoom; one-finger blank-canvas pan is not supported by this change.
+- This is a targeted fix for a plausible UI interaction conflict, not a claim of proven device behavior. GitHub Actions has not yet returned a run for exact SHA `bbcdeaff58f004cea438e1de3766c12e30f23276`; compile and unit tests are **pending exact-head CI**. Do not package an APK or use the user's phone for testing.
+- The latest prior exact-head gate `5898c77b44246cc3512a17cd5dd838c93501d147`, run `51167169815`, passed both Android Kotlin/JVM tests and backend checks. CircleCI combined status for that prior SHA is now success for both Android and backend.
+- Whole-product readiness remains **37%**. Near-term P0/editor/import/backend-contract **2–5 working days**; full product **6–12 weeks / 160–280 engineering hours**. No merge, deployment, release, APK packaging, or device test.
+
+#### Full ordered remaining plan
+
+1. Obtain exact-head GitHub Actions result for `bbcdeaff58f004cea438e1de3766c12e30f23276`; inspect compile/unit-test result and fix any failure. Previous SHA `5898c77...` is green but does not verify this UI change.
+2. Finish graph drag integration: verify one persistence per completed gesture, px/dp conversion, success commit, failed-save rollback/error feedback, cancellation, two-finger pan/zoom, refreshed drag closures, branch continuations and Loop/Foreach body/exit/return edges.
+3. Finish storage/import tests and durability: preserve mixed `overwrite=false`, tombstone and failed-commit behavior; migrate SharedPreferences to a Room transaction or recoverable journal and test process-death/disk-failure recovery.
+4. Finish editor/preflight end-to-end: nested traversal, refresh after edits, warning/error launch gate, save/reopen, script switching/ID collisions, save failures, accessibility/touch targets/font scaling and truthful execution display.
+5. Implement explain-and-fix with exact step/cause, minimal diff preview and explicit confirmation before applying.
+6. Finish URL/SSRF audit: DNS rebinding, redirects, external browser TOCTOU, managed proxy boundary and subresources.
+7. Audit secret/header lifecycle across editor/import-export/sync/runtime/checkpoints/history/provider adapters/logs.
+8. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+9. Resolve backend Worker source/deployment provenance, API contract and migrations; establish owner-scoped authorization and add unauthenticated/wrong-token/cross-owner negative tests (Issue #24). Keep deployment blocked until proven.
+10. Complete safe import/export/backup/restore preview, run notifications and secret-use inventory/rotation.
+11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
+13. After automated gates pass, ask separately for remote APK packaging and device-validation approvals. Never merge/deploy/release without explicit approval.
