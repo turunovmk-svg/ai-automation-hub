@@ -1566,3 +1566,28 @@ This entry records a failure found in the remote CI run and the source fix made 
 11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
 13. After automated gates pass, ask separately for remote APK packaging and device-validation approvals. Never merge/deploy/release without explicit approval.
+
+
+### Graph drag stale-coordinate closure corrected — 2026-12-23
+
+- Source branch latest SHA: `7f6a065b2e198b7d2a8dc830eba1f1f2e18eaf18`. PR #23 open/draft/unmerged; `main` unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- In `app/src/main/java/com/minis/aiautomationhub/ui/GraphEditor.kt`, the drag detector's `pointerInput(node.stepId)` previously retained its initial closure while the node's committed `pos` or canvas `scale` changed. After a successful first drag or zoom, a later drag could convert deltas against stale coordinates/scale. Changed the detector key to `pointerInput(node.stepId, pos, scale)` and documented why. Transient `dragOffset` updates do not change these keys, so the detector is not restarted on every pointer delta; a committed position/zoom refreshes the closure.
+- Helper-level drag tests already exist in `app/src/test/java/com/minis/aiautomationhub/script/GraphDragPolicyTest.kt` for px→dp conversion, success commit, failed-save preservation, node/port geometry and invalid scale/density. This UI integration change still requires exact-head CI and remains unverified until that run passes.
+- CI run `51166319571` is associated with earlier head `2c0305af480f2a266a154fb5b71f03aff8eee25d`; latest observation showed Android in progress at Java setup and backend queued. It does not validate `7f6a065...`. No APK packaging, device test, merge, deployment or release.
+- Whole-product readiness remains **37%**; near-term P0/editor/import/backend-contract **2–5 working days**; full product **6–12 weeks / 160–280 engineering hours**.
+
+#### Full ordered remaining plan
+
+1. Get exact-head CI for `7f6a065b2e198b7d2a8dc830eba1f1f2e18eaf18`; confirm loop/foreach cycle-filter regression, corrected graph expectations, and Kotlin/JVM test pass. Fix failures immediately.
+2. Finish graph drag integration: verify one persistence per completed gesture, px/dp conversion, success commit, failed-save rollback/error feedback, cancellation, pan/scale behavior, refreshed drag closures, branch continuations and Loop/Foreach body/exit/return edges.
+3. Finish storage/import tests: mixed `overwrite=false`, tombstones, failed commit/editor-state preservation; migrate SharedPreferences to a Room transaction or recoverable journal and test crash/disk-failure recovery.
+4. Finish editor/preflight end-to-end: nested traversal, refresh after edits, warning/error launch gate, save/reopen, script switching/ID collisions, save failures, accessibility/touch targets/font scaling and truthful execution display.
+5. Implement explain-and-fix with exact step/cause, minimal diff preview and explicit confirmation before applying.
+6. Finish URL/SSRF audit: DNS rebinding, redirects, external browser TOCTOU, managed proxy boundary and subresources.
+7. Audit secret/header lifecycle across editor/import-export/sync/runtime/checkpoints/history/provider adapters/logs.
+8. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+9. Resolve backend Worker source/deployment provenance, API contract and migrations; establish owner-scoped authorization and add unauthenticated/wrong-token/cross-owner negative tests (Issue #24). Keep deployment blocked until proven.
+10. Complete safe import/export/backup/restore preview, run notifications and secret-use inventory/rotation.
+11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
+13. After automated gates pass, ask separately for remote APK packaging and device-validation approvals. Never merge/deploy/release without explicit approval.
