@@ -6,6 +6,28 @@ import com.google.gson.Gson
 import com.minis.aiautomationhub.backend.BackendClient
 
 /**
+ * Pure preflight validation for imported script batches.
+ * Kept independent of Android storage so validation rules can be unit-tested.
+ */
+internal fun isValidScriptBatch(
+    scripts: List<ScriptDefinition>,
+    existingScriptIds: Set<String>,
+    overwrite: Boolean
+): Boolean {
+    if (scripts.isEmpty()) return false
+    val ids = HashSet<String>()
+    for (script in scripts) {
+        if (script.id.isBlank() ||
+            !script.id.matches(Regex("^[A-Za-z0-9_.:-]{1,128}$")) ||
+            script.name.isBlank() ||
+            !ids.add(script.id)
+        ) return false
+        if (!overwrite && script.id in existingScriptIds) return false
+    }
+    return true
+}
+
+/**
  * Репозиторий сценариев (P0: пункт 5, 6 OVERHAUL-108).
  *
  * Обеспечивает хранение, загрузку, удаление и поиск сценариев.
@@ -84,16 +106,12 @@ class ScriptRepository private constructor(context: Context) {
      */
     @Synchronized
     fun saveScriptsBatch(scripts: List<ScriptDefinition>, overwrite: Boolean = true): Boolean {
-        if (scripts.isEmpty()) return false
-        val ids = HashSet<String>()
-        for (script in scripts) {
-            if (script.id.isBlank() ||
-                !script.id.matches(Regex("^[A-Za-z0-9_.:-]{1,128}$")) ||
-                script.name.isBlank() ||
-                !ids.add(script.id)
-            ) return false
-            if (!overwrite && getScriptById(script.id) != null) return false
+        val existingIds = if (overwrite) {
+            emptySet()
+        } else {
+            scripts.mapNotNull { getScriptById(it.id)?.id }.toSet()
         }
+        if (!isValidScriptBatch(scripts, existingIds, overwrite)) return false
 
         val editor = prefs.edit()
         for (script in scripts) {
