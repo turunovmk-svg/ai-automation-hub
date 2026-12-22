@@ -61,6 +61,27 @@ class InlineCredentialSyncGuardTest {
     }
 
     @Test
+    fun `detects custom auth key credential and session headers`() {
+        val unsafe = mapOf("headers" to mapOf(
+            "X-Auth-Key" to "pasted-auth-key",
+            "X-Client-Credential" to "pasted-credential",
+            "X-Session-Id" to "pasted-session",
+            "X-Feature-Flag" to "enabled"
+        ))
+        assertTrue(containsInlineSensitiveHeader(unsafe))
+    }
+
+    @Test
+    fun `allows whole placeholders for custom sensitive headers`() {
+        val safe = mapOf("headers" to mapOf(
+            "X-Auth-Key" to "{{secret:AUTH_KEY}}",
+            "X-Client-Credential" to "{{credentialVar}}",
+            "X-Session-Id" to "{{sessionId}}"
+        ))
+        assertFalse(containsInlineSensitiveHeader(safe))
+    }
+
+    @Test
     fun `ignores ordinary non-sensitive headers`() {
         val script = mapOf(
             "steps" to listOf(mapOf(
