@@ -111,6 +111,7 @@ Reason: main's HTTP step had no runtime enforcement for sensitive header templat
 - [#18 sensitive HTTP header policy](https://github.com/turunovmk-svg/ai-automation-hub/pull/18)
 - [#19 background secret-store initialization](https://github.com/turunovmk-svg/ai-automation-hub/pull/19)
 - [#20 iterative graph cycle detection](https://github.com/turunovmk-svg/ai-automation-hub/pull/20)
+- [#20 iterative graph cycle detection](https://github.com/turunovmk-svg/ai-automation-hub/pull/20)
 
 All are draft and unmerged. Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No tests/build/CI/deploy/merge were performed. PR #19's mergeability flag disagrees with compare metadata; investigate before any integration.
 
