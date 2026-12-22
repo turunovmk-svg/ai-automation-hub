@@ -1094,3 +1094,29 @@ This entry records a failure found in the remote CI run and the source fix made 
 - Batch writes still use SharedPreferences. A single `commit()` does not guarantee rollback after disk failure/process death. Strict atomic persistence remains **PARTIAL** until Room transaction or recoverable journal plus failure/recovery tests.
 - Product readiness remains **37%**. Remaining full-product estimate **6–12 weeks / 160–280 engineering hours**; near-term P0 editor/import/backend contract work estimate **2–5 working days**, subject to CI and security findings.
 - Next actions: (1) poll exact-head run #739 and fix confirmed failures; (2) add storage-boundary tests for overwrite=false, tombstone clearing and failed commit/editor state; (3) select/reconcile canonical backend entrypoint, API contract and migrations, then owner-scoped auth plus unauthenticated/cross-owner negative tests; (4) continue the ordered backlog above. Do not merge, package APK, test device or deploy without separate explicit user approval.
+
+
+### Source checkpoint — 2026-12-22 19:09 UTC
+
+- Source branch: `fix/p0-main-kotlin-compile-2026-12-22`; PR #23 remains open/draft/unmerged; current source HEAD `4304b8be29d4e323602564cf6bed38076ce33cfb`. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- GitHub Actions run #739 (`51143997262`) passed on exact predecessor SHA `e2fe50a0b1fc9e1fb44615290676383734b9e2e0`: Android Kotlin compile/JVM tests and backend type-check/build/tests, account/sync Worker tests, SQL idempotency check and HTTP smoke tests all passed. This does not verify the two newest commits. At the latest poll, no GitHub Actions run was listed for `4304b8b...`; CircleCI Android and backend were both pending.
+- New commits: `e337c7762f99b525eb85823384f3ad03054564f3` clarifies in `ScriptRepository.kt` that a SharedPreferences editor operation is not a crash-safe database transaction and cannot promise rollback after disk failure; `4304b8be29d4e323602564cf6bed38076ce33cfb` adds unit tests for the 128-character script-ID boundary and whitespace-only IDs in `ScriptBatchValidationTest.kt`.
+- Verification scope: existing tests exercise pure preflight validation/tombstone policy, not actual SharedPreferences persistence, editor-state restoration, disk failure or process-death recovery. The source comment now states this limitation explicitly. Strict durable atomicity remains open; move to Room transaction or recoverable journal and test failure/recovery.
+- Backend blocker remains Issue #24: reconcile Worker entrypoint/deployment provenance and route contracts, then establish owner-scoped authorization and negative tests. No live configuration or deployment changed.
+- No APK packaging, device test, merge, deployment or release. Product readiness remains **37%**; full completion estimate **6–12 weeks / 160–280 engineering hours**; near-term P0/editor/import/backend-contract block **2–5 working days**; remote APK MVP **1–2 weeks after separate explicit approval**.
+
+#### Ordered remaining plan (current)
+
+1. Obtain exact-head CI evidence for `4304b8be29d4e323602564cf6bed38076ce33cfb`; diagnose why GitHub Actions has not reported a run and inspect CircleCI pending jobs. Fix confirmed failures.
+2. Add storage-boundary tests for batch import, `overwrite=false`, tombstone clearing, failed commit and editor-state preservation; do not treat pure validation tests as persistence evidence.
+3. Complete editor/preflight end-to-end: nested traversal, refresh after edits, warning/error launch gate, save/reopen, script switching/ID collisions, save failures, accessibility/touch targets/font scaling and truthful execution visualization.
+4. Replace SharedPreferences batch persistence with Room transaction or recoverable journal; test process-crash/disk-failure recovery before claiming strict atomicity.
+5. Implement explain-and-fix: exact step, cause, minimal diff preview and explicit user confirmation before apply.
+6. Finish URL/SSRF audit: DNS rebinding, redirects, external browser TOCTOU, managed proxy and subresources.
+7. Audit secret/header lifecycle across editor/import-export/sync/runtime/checkpoints/history/provider adapters/logs.
+8. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+9. Resolve backend Worker source/deployment provenance, auth and owner isolation; add missing/wrong-token and cross-owner tests; continue Issue #24.
+10. Complete safe import/export/backup/restore preview, run notifications and secret-use inventory/rotation.
+11. Continue managed AI browser isolation and plan-act-observe-verify; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+12. Reconcile PRs #15–#21 file-by-file; keep the canonical index and ledger synchronized without duplicate documents.
+13. Only after automated gates pass, request separate explicit approval for remote APK packaging and separate approval for device validation. Never merge, deploy or release without approval.
