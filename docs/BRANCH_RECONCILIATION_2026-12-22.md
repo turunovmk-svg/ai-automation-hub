@@ -151,6 +151,15 @@ These are evidence-based work estimates, not test coverage:
 - Full source defect audit: 10–15% estimate; critical subsystems still require systematic review.
 - Build/release validation: 0%, intentionally not started.
 
+## Additional source audit and draft fixes — 2026-12-22
+
+The follow-up static audit is documented in [`docs/STATIC_SOURCE_AUDIT_2026-12-22.md`](STATIC_SOURCE_AUDIT_2026-12-22.md).
+
+- PR [#16](https://github.com/turunovmk-svg/ai-automation-hub/pull/16), branch `fix/browser-manual-action-confirmation-guard-2026-12-22`, HEAD `31b5a97137b411ea7831e65072d32efc6d114047`: manual Fill/Click/Submit confirmation previously invoked the browser executor directly, bypassing the coordinator guard. The patch captures origin, URL and page generation, rejects stale state, and routes through the coordinator. One file changed. Draft/unmerged; no tests/build.
+- PR [#17](https://github.com/turunovmk-svg/ai-automation-hub/pull/17), branch `fix/p0-urlguard-noncanonical-ipv4-2026-12-22`, HEAD `73ca6762a03b44cafec8fb78f6ca2f6e98fe4d32`: `AndroidScriptHost.openUrl()` uses syntax-only validation before ACTION_VIEW, so browser-special numeric IP host forms were not covered by the DNS checks in HttpEngine. The patch rejects non-canonical numeric hosts and applies existing private/reserved address policy to canonical IPv4 literals, with regression cases. Two files changed. Draft/unmerged; no tests/build.
+- Current metadata recheck: PR #15 open/draft/unmerged/mergeable=true; #16 open/draft/unmerged/mergeable=true; #17 open/draft/unmerged/mergeable=true. PR #14 remains open/draft/unmerged; GitHub metadata reported mergeable=false in the latest fetch, though the branch compare previously reported 0 commits behind main. Exact reason has not been established; do not merge until it is clarified.
+- Current estimated progress: documentation and ledger updates 100%; branch-name inventory 100% but ancestry/overlap reconciliation 35%; static configuration/source review ~30%; full source audit ~15%; execution verification (tests/build/CI) 0%.
+
 ## Next reconciliation steps
 
 1. Read PR #3/#4/#5/#8/#9/#12 patches and comments, then build an exact ancestry/dependency DAG.
