@@ -188,6 +188,28 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `http rejects unsafe sensitive headers before sending request`() = runTest {
+        val script = ScriptDefinition(
+            id = "unsafe-header",
+            name = "Unsafe header",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api",
+                    headers = mapOf("Authorization" to "Bearer hardcoded-token"),
+                    id = "unsafe-header-step"
+                )
+            )
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(host.httpCalls.isEmpty())
+        assertTrue(result.error.orEmpty().contains("Unsafe sensitive HTTP header"))
+    }
+
+    @Test
     fun `http success stores response and status`() = runTest {
         host.nextHttpResult = HttpResult(success = true, statusCode = 200, body = "hello-body")
         val script = ScriptDefinition(
