@@ -1516,3 +1516,28 @@ This entry records a failure found in the remote CI run and the source fix made 
 11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
 13. After automated gates pass, ask separately for remote APK packaging and device-validation approvals. Never merge/deploy/release without explicit approval.
+
+
+### CI failure diagnosed and regression expectations corrected — 2026-12-23
+
+- Source branch: `fix/p0-main-kotlin-compile-2026-12-22`; corrective commit `f1c83788ba7add46a9d5328d496a6eb991f1ee2e`. PR #23 remains open/draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Exact-head GitHub Actions run `51165696684` for preceding SHA `d664ad97398efa00804039c9ce9ddbc0537340db` finished with Android failure and backend success. Android compile succeeded; `testDebugUnitTest` ran 323 tests with 2 assertion failures. Job log: `https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51165696684`.
+- Root causes in `app/src/test/java/com/minis/aiautomationhub/script/ScriptGraphValidatorTest.kt` were stale expectations after intentional graph semantics changes: (1) nested Loop body edge was still expected on `out` instead of `body`; (2) a following sibling after a Condition was expected to be unreachable, although branch-completion edges now correctly reconnect it. Corrected both assertions in `f1c83788ba7add46a9d5328d496a6eb991f1ee2e`. This is a test-expectation correction based on current intended behavior, not a claim that tests now pass.
+- Exact-head CI for `f1c83788...` must be checked before marking the graph changes verified. Backend was green on `d664ad...`; no APK packaging, device test, merge, deployment or release.
+- Whole-product readiness remains **37%**. Estimated remaining work: near-term P0/editor/import/backend-contract block **2–5 working days**; full product **6–12 weeks / 160–280 engineering hours**.
+
+#### Full ordered remaining plan
+
+1. Confirm exact-head CI for `f1c83788ba7add46a9d5328d496a6eb991f1ee2e`; inspect test output and fix any further failures immediately.
+2. Finish graph drag integration: verify one persistence per completed gesture, px/dp conversion, success commit, failed-save rollback/error feedback, cancellation, pan/scale behavior, branch continuations and Loop/Foreach body/exit/return edges.
+3. Finish storage/import tests: mixed `overwrite=false`, tombstones, failed commit/editor-state preservation; migrate SharedPreferences to a Room transaction or recoverable journal and test crash/disk-failure recovery.
+4. Finish editor/preflight end-to-end: nested traversal, refresh after edits, warning/error launch gate, save/reopen, script switching/ID collisions, save failures, accessibility/touch targets/font scaling and truthful execution display.
+5. Implement explain-and-fix with exact step/cause, minimal diff preview and explicit confirmation before applying.
+6. Finish URL/SSRF audit: DNS rebinding, redirects, external browser TOCTOU, managed proxy boundary and subresources.
+7. Audit secret/header lifecycle across editor/import-export/sync/runtime/checkpoints/history/provider adapters/logs.
+8. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+9. Resolve backend Worker source/deployment provenance, API contract and migrations; establish owner-scoped authorization and add unauthenticated/wrong-token/cross-owner negative tests (Issue #24). Keep deployment blocked until proven.
+10. Complete safe import/export/backup/restore preview, run notifications and secret-use inventory/rotation.
+11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
+13. After automated gates pass, ask separately for remote APK packaging and device-validation approvals. Never merge/deploy/release without explicit approval.
