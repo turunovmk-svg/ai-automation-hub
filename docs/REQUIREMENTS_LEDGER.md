@@ -2027,3 +2027,28 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 8. Implement managed AI browser profile/session isolation and plan-act-observe-verify-recover; complete Telegram search/save-to-Saved-Messages/dedupe and X/TikTok auth/API contracts.
 9. Reconcile PRs #15–#21 by individual file-level evidence, never wholesale merge divergent snapshots; keep this ledger and `PROJECT_INDEX.md` canonical.
 10. Only after source and automated gates pass, request separate approval for remote APK packaging and device validation. Never merge, deploy or release without explicit approval.
+
+
+## Graph editor viewport interaction slice — single-finger pan and fit-to-screen (2026-12-22)
+
+- The previous compile issue is resolved: exact-head GitHub Actions run #866 (`51176986198`) passed both `backend` and `android` on source commit `761b16ec9f637a6647ea6a20a2dbde2edb32f7e0`. Android Kotlin compilation and JVM tests completed successfully.
+- After that verification completed, a coherent user-visible editor slice was implemented on source branch `fix/p0-main-kotlin-compile-2026-12-22`:
+  - `c42c405d4d8f39928437aa39ae0303c883ec6d8e`: one-finger drag pans the canvas when the gesture starts on empty space and passes touch slop; node body and output-port hit areas remain reserved for node selection/dragging. Existing two-finger pan/zoom remains available. Latest source blob `752a1d705a62ae6546f912a6ac8653408174c50e`.
+  - `a521729aa50c39ee5fb0c7c2ce7189cfa704bb9f`: adds a dedicated fit-to-screen action. It computes a bounded scale and centers the graph node bounds while reserving room for viewport controls. Latest `GraphEditor.kt` blob `a5b26a45d0dcb43402280712d9aca99c01ff7d54`.
+- The gesture handler uses `rememberUpdatedState` for the current layout/scale/pan so state updates do not restart an in-flight gesture. The fit action is distinct from center (center preserves zoom; fit-to-screen adjusts zoom).
+- Exact-head GitHub Actions run #870 (`51177575872`) has been queued for `a521729...`; the new functionality is **committed but not yet CI-verified**. Do not claim the slice passes until this run finishes. No APK packaging or device testing has occurred.
+- User explicitly requested larger coherent development tasks instead of stopping at every micro-change. Process: implement the whole viewport interaction slice first, then batch verification. Do not stack further source changes while run #870 is active.
+- Overall product readiness remains **38%** until the complete editor slice is verified and persistence/reopen behavior is confirmed. Full-product estimate remains **6–12 weeks / 160–280 engineering hours**; nearest bounded graph/editor milestone **2–5 working days**.
+- Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains open/draft/unmerged. GitHub Actions only; no APK packaging, device test, merge, deployment or release.
+
+### План следующих действий
+
+1. Obtain final status of run #870 (`51177575872`) for the exact current source head; inspect and fix any compile/runtime-test regression immediately.
+2. Complete and verify graph editor behavior as one feature milestone: single-finger pan on empty canvas, two-finger pan/zoom, zoom buttons, center and fit-to-screen, reset, node taps/ports/drag, rollback on failed save/cancel, and nested Branch/Loop/Foreach layout persistence across reopening.
+3. Implement crash-resilient persistence using a Room transaction or recoverable journal. Keep the current SharedPreferences limitations explicit until migration is implemented.
+4. Complete editor/preflight validation, accessibility/font scaling, and explain-and-fix with minimal diff and explicit apply confirmation.
+5. Continue URL/SSRF/WebView subresource defense; secret/header lifecycle; Worker cancellation, process-death recovery and lock expiry.
+6. Resolve backend Worker provenance/auth/owner isolation and Issue #24 before deployment; implement managed AI browser profile isolation and plan-act-observe-verify-recover.
+7. Complete Telegram search/save-to-Saved-Messages/dedupe and X/TikTok auth/API contracts.
+8. Reconcile PRs #15–#21 file-by-file and maintain this ledger plus `PROJECT_INDEX.md` as the only canonical project index/status records.
+9. Only after automated gates pass, request separate approval for remote APK packaging/device validation. Never merge, deploy or release without explicit approval.
