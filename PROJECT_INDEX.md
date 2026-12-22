@@ -18,7 +18,7 @@ This file is the entry point for project work. Start here instead of searching c
 - Repository: `turunovmk-svg/ai-automation-hub`
 - Last confirmed PR base/main SHA: `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd` (refreshed as the base SHA of PRs #14–#21; no newer main SHA confirmed in this pass).
 - Product: one user-facing Android app, AI Automation Hub. Llama Diagnostic is not a separate user-facing app.
-- Exact-head CI: PR #23 source SHA `51814cc67389d1c9e62c8365f41eccf1e792ed7e`, run `51118872660`, passed Android Kotlin compile + unit tests and backend checks. Includes bounded transfer schema, background Keystore-store initialization, external ACTION_VIEW DNS preflight, additional reserved IPv6 blocks, and redirect integration tests. No APK packaging or device validation.
+- Exact-head CI: PR #23 source SHA `79d3f97248da5ce483bcb1b2b02a52f00945108b`, GitHub Actions run `51121595233`, passed Android Kotlin compile + unit tests and backend type-check/build/tests/SQL atomicity/HTTP smoke checks. Separate combined-status query reports CircleCI `backend_tests` failure and `android_build` success; failure logs/step are not yet available. No APK packaging or device validation.
 - No PR has been merged as part of this work. Do not merge, deploy or release without explicit user approval.
 - Do not build locally on the user's POCO M5; it has previously overheated/glitched during local builds. Prefer a controlled remote/free CI run only after user authorization.
 
@@ -311,3 +311,14 @@ GitHub compare results confirm PR branches must not be blindly combined:
 8. Audit Telegram search/save-to-Saved-Messages/deduplication and X/TikTok authentication/API limits.
 9. Keep this index, `docs/REQUIREMENTS_LEDGER.md`, `docs/UX_AUDIT_2026-12-22.md` and `docs/BRANCH_RECONCILIATION_2026-12-22.md` as the canonical map; update existing files, do not create duplicate reports.
 10. After source/automated gates pass, request separate explicit approval for remote APK packaging, then separate approval for target-device validation. Never build locally on POCO M5; no merge/deploy/release without explicit approval.
+
+
+## Latest verified checkpoint — 2026-12-22, source SHA 79d3f972
+
+- PR #23 remains draft/open/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- GitHub exact-head CI passed on `79d3f97248da5ce483bcb1b2b02a52f00945108b`; CircleCI separately reports a backend test failure that still needs log-level diagnosis. Do not call CI globally green.
+- Static review of `backend/src/index.ts` found no application-level auth check visible in `handleRequest()` for workflow/run routes. Infrastructure protections remain unknown. Tracked as P0 [Issue #24](https://github.com/turunovmk-svg/ai-automation-hub/issues/24); no deployment is permitted until the auth boundary and per-owner authorization are verified.
+- The repository has two separate Worker projects, `backend/worker/` and `backend/`, with different route contracts and placeholder D1 IDs. Reconcile roles before any deployment.
+- URL guard review confirmed syntax and DNS-preflight coverage for private/reserved IPs, noncanonical numeric IPv4, mixed DNS answers, DNS failures and redirect protections. External-browser preflight does not pin DNS.
+- Canonical status and requirement mapping were refreshed in [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md), commit `c5e3233d39a139e1ed0c990d3cb362300ea27658`.
+- No APK packaging, device test, deployment, merge or release occurred. Continue from the full ordered plan in the requirements ledger; keep PRs draft and main unchanged.
