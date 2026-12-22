@@ -31,3 +31,16 @@ internal fun commitGraphNodePositionIfSaved(
     saved: Boolean
 ): Map<String, NodePosition> =
     if (saved) current + (stepId to position) else current
+
+/** Width in dp used by both node rendering and connection geometry. */
+internal fun graphNodeWidthDp(scale: Float): Float {
+    require(scale > 0f) { "Graph scale must be positive" }
+    return (200f * scale).coerceIn(120f, 320f)
+}
+
+/** Centerline of the indexed output port in the graph's scaled dp coordinate space. */
+internal fun graphPortCenterYDp(index: Int, scale: Float): Float {
+    require(index >= 0) { "Port index must not be negative" }
+    require(scale > 0f) { "Graph scale must be positive" }
+    return (16f + index * 24f) * scale
+}

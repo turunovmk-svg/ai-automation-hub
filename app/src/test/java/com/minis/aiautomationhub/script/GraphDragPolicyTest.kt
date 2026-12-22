@@ -3,6 +3,7 @@ package com.minis.aiautomationhub.script
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GraphDragPolicyTest {
@@ -41,6 +42,20 @@ class GraphDragPolicyTest {
 
         assertSame(current, result)
         assertEquals(NodePosition(10f, 20f), result["node-a"])
+    }
+
+    @Test
+    fun `node width and output port anchors use the same scaled geometry`() {
+        assertEquals(120f, graphNodeWidthDp(0.4f), 0f)
+        assertEquals(300f, graphNodeWidthDp(1.5f), 0f)
+        assertEquals(24f, graphPortCenterYDp(1, 1f), 0f)
+        assertEquals(36f, graphPortCenterYDp(1, 1.5f), 0f)
+        assertTrue(graphNodeWidthDp(2.5f) <= 320f)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `negative port index is rejected`() {
+        graphPortCenterYDp(-1, 1f)
     }
 
     @Test(expected = IllegalArgumentException::class)

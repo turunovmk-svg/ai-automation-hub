@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.buildGraphNodeLayout
 import com.minis.aiautomationhub.script.GraphEdge
 import com.minis.aiautomationhub.script.graphNodePositionAfterDrag
+import com.minis.aiautomationhub.script.graphNodeWidthDp
+import com.minis.aiautomationhub.script.graphPortCenterYDp
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.script.GraphModel
@@ -97,11 +99,19 @@ fun GraphEditor(
             graph.edges.forEach { edge ->
                 val fromPos = layout[edge.fromStepId]
                 val toPos = layout[edge.toStepId]
+                val fromNode = graph.nodes.firstOrNull { it.stepId == edge.fromStepId }
                 if (fromPos != null && toPos != null) {
-                    val startX = (fromPos.x + 200f) * density * scale + pan.x
-                    val startY = (fromPos.y + 40f) * density * scale + pan.y
-                    val endX = (toPos.x + 100f) * density * scale + pan.x
-                    val endY = (toPos.y + 40f) * density * scale + pan.y
+                    val sourcePortIndex = fromNode?.ports?.indexOfFirst { it.id == edge.fromPortId } ?: -1
+                    val sourcePortY = if (sourcePortIndex >= 0) {
+                        graphPortCenterYDp(sourcePortIndex, scale)
+                    } else {
+                        40f * scale
+                    }
+                    val nodeWidth = graphNodeWidthDp(scale)
+                    val startX = (fromPos.x * scale + nodeWidth - 6f) * density + pan.x
+                    val startY = (fromPos.y * scale + sourcePortY) * density + pan.y
+                    val endX = toPos.x * scale * density + pan.x
+                    val endY = (toPos.y + 40f) * scale * density + pan.y
                     val color = when (edge.fromPortId) {
                         "true" -> Color(0xFF34D399)
                         "false" -> Color(0xFFFF6A55)
@@ -187,7 +197,7 @@ private fun GraphNodeView(
                 start = (pos.x * scale + (pan.x + dragOffset.x) / density).dp.coerceAtLeast(4.dp),
                 top = (pos.y * scale + (pan.y + dragOffset.y) / density).dp.coerceAtLeast(4.dp)
             )
-            .width((200f * scale).coerceIn(120f, 320f).dp)
+            .width(graphNodeWidthDp(scale).dp)
             .height((80f * scale).dp)
             .clip(RoundedCornerShape(2.dp))
             .background(colors.surfaceElevated)
@@ -245,7 +255,7 @@ private fun GraphNodeView(
             val isPending = pendingPort?.first == node.stepId && pendingPort.second == port.id
             Box(
                 modifier = Modifier
-                     .padding(start = (176f * scale).dp, top = ((portY - 18f) * scale).dp)
+                     .padding(start = (graphNodeWidthDp(scale) - 30f).dp, top = (portY * scale - 24f).dp)
                     .size(48.dp)
                     .semantics { contentDescription = "Выход ${port.id} узла ${node.label}" }
                     .clickable { onPortTap(node.stepId, port.id) },
