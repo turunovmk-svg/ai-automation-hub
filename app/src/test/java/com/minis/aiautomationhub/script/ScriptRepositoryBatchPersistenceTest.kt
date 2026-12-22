@@ -293,9 +293,10 @@ class ScriptRepositoryBatchPersistenceTest {
             )
         )
         assertTrue(repository.saveScript(initial))
+        val initialLayout = requireNotNull(initial.layout)
 
         val movedPosition = graphNodePositionAfterDrag(
-            start = initial.layout!!.getValue("node-a"),
+            start = initialLayout.getValue("node-a"),
             deltaPxX = 48f,
             deltaPxY = 24f,
             scale = 1.5f,
@@ -307,7 +308,7 @@ class ScriptRepositoryBatchPersistenceTest {
             repository.saveScript(
                 initial.copy(
                     version = 2,
-                    layout = initial.layout + ("node-a" to movedPosition)
+                    layout = initialLayout + ("node-a" to movedPosition)
                 )
             )
         )
