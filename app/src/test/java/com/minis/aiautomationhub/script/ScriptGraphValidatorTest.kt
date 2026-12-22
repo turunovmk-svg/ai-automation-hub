@@ -328,6 +328,35 @@ class ScriptGraphValidatorTest {
     }
 
     @Test
+    fun `valid loop and foreach bodies are not rejected as graph cycles`() {
+        val loopScript = ScriptDefinition(
+            id = "valid-loop",
+            name = "Valid loop",
+            steps = listOf(
+                ScriptStep.Loop(count = 2, body = listOf(delay("loop-body")), id = "loop")
+            )
+        )
+        val foreachScript = ScriptDefinition(
+            id = "valid-foreach",
+            name = "Valid foreach",
+            steps = listOf(
+                ScriptStep.Foreach(
+                    collectionVariable = "items",
+                    itemVariable = "item",
+                    body = listOf(delay("foreach-body")),
+                    id = "foreach"
+                )
+            )
+        )
+
+        listOf(loopScript, foreachScript).forEach { script ->
+            val errors = ScriptGraphValidator.validate(script)
+                .filter { it.severity == Severity.ERROR }
+            assertTrue("Structured iteration is valid; found: $errors", errors.isEmpty())
+        }
+    }
+
+    @Test
     fun `loop has separate body and done ports with a body return edge`() {
         val body = delay("loop-body")
         val loop = ScriptStep.Loop(count = 2, body = listOf(body), id = "loop")
