@@ -1386,3 +1386,13 @@ This entry records a failure found in the remote CI run and the source fix made 
 - GitHub Actions run `51162046634` for source `b7d085b3cf496a4eab893c3127a6cd93f2785a48` has now completed successfully for both backend and Android. This confirms the corrected port-center expectations pass the suite; it does not validate the subsequent negative-padding hardening commits.
 - Latest source SHA is `71246eccf68d3f8fb2b82c57b880877d80c0ee9e`. Its backend check is successful; its Android workflow run `51162420800` is queued and the CircleCI `android_build` status is pending. Wait for exact-head result before claiming the current source is green.
 - The latest code replaces negative port hit-target padding with `Modifier.offset` and tests the derived negative offsets; rationale and commit sequence are recorded in the preceding entry. Overall product readiness remains **37%**, full estimate **6–12 weeks / 160–280 engineering hours**, near-term P0/editor/import/backend-contract **2–5 working days**. `main` unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 open/unmerged. No APK packaging, device testing, merge, deployment or release.
+
+
+## Source checkpoint — 2026-12-22 (graph geometry and nested graph coverage)
+
+- Source PR #23 branch: `fix/p0-main-kotlin-compile-2026-12-22`; latest source SHA at this note: `94a7e4a02c41d9bd70d443c091141d1dc836335c`. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains draft/open/unmerged.
+- `855ba57605e70e3220c819fd8be8ea520902f667`: `GraphEditor.kt` node placement now uses coordinate-preserving `Modifier.offset` rather than clamped `padding`, preventing node/edge coordinate drift for panned or negative graph positions.
+- `0b86377919e487cb4c9ee0d2c2395fbc946689d7`: `ScriptGraph.kt` graph construction now iteratively traverses nested Condition, UserConfirmation, Loop and Foreach containers, exposes confirm/cancel ports, deduplicates edges and avoids recursive stack growth on deeply nested imported workflows.
+- `94a7e4a02c41d9bd70d443c091141d1dc836335c`: added regression coverage in `app/src/test/java/com/minis/aiautomationhub/script/ScriptGraphValidatorTest.kt` for nested condition/loop/confirmation graph nodes and edges.
+- Exact-head GitHub Actions run `51163330429` was **in progress** when checked; both Android and backend jobs were running. CircleCI backend was success and CircleCI Android was pending. Do not mark these changes verified until exact-head Android and backend gates complete successfully.
+- No APK packaging, device test, merge, deployment or release was performed. Product readiness remains 37%; these are targeted P0/editor improvements, not whole-product completion.
