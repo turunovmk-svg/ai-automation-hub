@@ -119,9 +119,9 @@ No source PR has been merged. No build/test/CI/deployment was run. Latest PR met
 
 - Documentation and persistent requirements ledger: 100% for the created docs set and recorded findings.
 - Branch inventory: 100% of the 40 branch names and 10 open PRs captured at first pass; full ancestry/overlap reconciliation remains 35%.
-- Static configuration/source audit: approximately 40% (selected build, manifest, workflow, HTTP, URL, engine, worker, browser, secret store, graph and import/export paths reviewed; no build).
+- Static configuration/source audit: approximately 42% (selected build, manifest, workflow, HTTP, URL, engine, worker, browser, secret store, graph and import/export paths reviewed; no build).
 - Security/reliability fixes prepared in isolated drafts: PR #16 browser confirmation, #17 numeric IP syntax, #18 sensitive headers, #19 worker secret-store initialization, #20 iterative graph validation, #21 import/export bounds, plus config PR #15; 0% execution verification.
-- Full source defect audit: approximately 27% estimate.
+- Full source defect audit: approximately 29% estimate.
 - Test/build/release verification: 0%, intentionally not started.
 
 ## Next actions
