@@ -343,6 +343,25 @@ class ScriptGraphValidatorTest {
         assertTrue(graph.edges.contains(GraphEdge("loop", "done", "after-loop")))
         assertFalse(graph.edges.contains(GraphEdge("loop", "out", "loop-body")))
         assertFalse(graph.edges.contains(GraphEdge("loop", "out", "after-loop")))
+
+        val branchLoop = ScriptStep.Loop(count = 1, body = listOf(delay("nested-loop-body")), id = "branch-loop")
+        val condition = ScriptStep.Condition(
+            left = ScriptValue.Bool(true),
+            operator = "==",
+            right = ScriptValue.Bool(true),
+            onTrue = listOf(branchLoop),
+            onFalse = listOf(delay("other-branch")),
+            id = "condition-with-loop"
+        )
+        val branchGraph = ScriptGraphBuilder.build(
+            ScriptDefinition(
+                id = "condition-loop-graph",
+                name = "Condition loop graph",
+                steps = listOf(condition, delay("after-condition"))
+            )
+        )
+        assertTrue(branchGraph.edges.contains(GraphEdge("branch-loop", "done", "after-condition")))
+        assertFalse(branchGraph.edges.contains(GraphEdge("branch-loop", "out", "after-condition")))
     }
 
     @Test
