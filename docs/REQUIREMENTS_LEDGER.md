@@ -664,3 +664,32 @@ No claim of full product readiness: backend checks passed, but latest Android co
 12. After automated/source gates pass, request explicit approval for controlled remote APK build, then separately for device validation. Never build locally on POCO M5; no merge/deploy/release without explicit approval.
 
 Full product readiness is not established. CI evidence for the latest three follow-up commits is pending; APK and device validation remain not done.
+
+
+## Newest checkpoint — 2026-12-22 (current head `914c9d99a0fabebedc2f22f38c0ebf98abbe9d84`)
+
+### Verification evidence
+- [Run 51115270655](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51115270655) passed for SHA `8c9eeedc...`; [run 51115676364](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51115676364) passed for `0d249058...`; [run 51115906675](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51115906675) passed for `cfab4395...`. These verify the simple-mode action visibility, step-editor save retry behavior, and editor touch-target/self-connection changes respectively. Backend checks passed in these runs; Android compile/unit tests passed as well.
+- Current source head `914c9d99a0fabebedc2f22f38c0ebf98abbe9d84` includes bounded import document length and script-count enforcement plus tests; app mismatch errors no longer echo untrusted metadata. It also rejects IPv6 zone identifiers and adds a regression test. Read-back confirmed all four source/test files are present in the current tree. Exact-head CI has not yet appeared; these changes remain pending verification.
+- PR #23 is open/draft/unmerged; main unchanged. No APK packaging, device test, deployment or release.
+
+### Updated estimates
+- Overall product completion: 35% (scope estimate, not test coverage).
+- Documentation/navigation 98%; branch inventory 100%; branch reconciliation 45%; static source audit 65%; security/defect audit 48%; compile/unit CI prior verified source commits 100%, current head pending; security regression coverage 27%; editor/runtime 43%; beginner UX 46%; professional UX 46%; cancellation/background tasks 35%; managed AI browser 25%; integrations/auth/sync 20%; APK/device/release readiness 0%.
+- Remaining time: P0 fixes and branch reconciliation 2–5 working days; controlled remote APK MVP 1–2 weeks after explicit approval; full product 6–12 weeks / 160–280 engineering hours.
+
+### Full ordered remaining plan
+1. Obtain exact-head CI for `914c9d99a0fabebedc2f22f38c0ebf98abbe9d84`; if it fails, inspect logs, correct the source/test issue and rerun.
+2. Verify import/export limits and recovery end-to-end: oversized JSON, script-count cap, malformed payloads, duplicate IDs, partial-save behavior and errors that never echo imported secrets.
+3. Add/verify UI tests for simple-mode run/save visibility, blank-workflow guidance, graph connection selection/cancellation, accessible descriptions and touch targets.
+4. Complete URL/SSRF audit: redirects, DNS rebinding, IPv6 zone identifiers, URL credentials, and policy parity among ACTION_VIEW, HttpEngine and browser proxy.
+5. Verify sensitive-header rules across editor/import/export/sync/runtime; audit secret-store initialization, corruption/key-loss recovery and redaction.
+6. Test HTTP cancellation, Worker stop, process death/recovery, lock expiry and duplicate execution.
+7. Finish editor/runtime parity, graph/list validation, template and save-failure recovery.
+8. Reconcile PR #15/#23 and overlapping branches by ancestry and patch comparison; no blind merge/rebase/force-push, keep main unchanged.
+9. Audit backend Worker roles, D1 bindings/migrations, authentication and sync contracts; no deployment.
+10. Audit managed-browser plan-act-observe-verify, session isolation, origin-bound write consent and prompt-injection defense; then Telegram channel search/save-to-Saved-Messages/deduplication and X/TikTok API/auth constraints.
+11. Keep `PROJECT_INDEX.md`, this ledger, UX audit and branch reconciliation canonical. Every material change records requirement → path/SHA → exact verification evidence → status; avoid duplicate report files.
+12. After source and automated gates pass, request explicit approval for controlled remote APK build, then separately request device validation. Never build locally on POCO M5; no merge/deploy/release without explicit approval.
+
+No claim of full product readiness: current source head is not yet verified by CI; no APK or device validation.

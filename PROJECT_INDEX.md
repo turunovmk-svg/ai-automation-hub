@@ -265,3 +265,11 @@ Start future work from this checkpoint and the latest “План следующ
 - Previous exact-head CI run [51115270655](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51115270655) passed backend and Android compile/unit tests for SHA `8c9eeedcbe56303853d9c0d0921419291d7df4d7`.
 - Subsequent commits: `0d249058...` preserves step editor state on save failure; `cfab4395...` improves touch targets, gives graph ports 48dp hit areas with semantics, and clears invalid self-connection state; `3d5c2cf0...` bounds import JSON size and script count and prevents echoing untrusted app metadata in errors. Exact-head CI for the latest source head is not yet confirmed.
 - Current scope estimate 35%; remaining full product 6–12 weeks / 160–280 engineering hours; controlled remote APK MVP 1–2 weeks after explicit approval.
+
+
+## Newest checkpoint — 2026-12-22, source head `914c9d99a0fabebedc2f22f38c0ebf98abbe9d84`
+
+- CI run [51115676364](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51115676364) passed for `0d249058...`; run [51115906675](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51115906675) passed for `cfab4395...`. The earlier run [51115270655](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51115270655) passed for `8c9eeedc...`.
+- Current source head adds bounded import parsing (document length and script count) with regression tests, removes untrusted app metadata from errors, and rejects scoped IPv6 URL literals. The source tree was read back and confirms both the import bounds and IPv6 guard. Exact-head CI for `914c9d99...` is not yet confirmed.
+- PR #23 remains open/draft/unmerged; main unchanged. No APK, device test, deployment or release.
+- Overall scope estimate 35%; full product remaining 6–12 weeks / 160–280 engineering hours; controlled remote APK MVP 1–2 weeks after explicit approval.
