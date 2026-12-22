@@ -48,8 +48,9 @@ class GraphDragPolicyTest {
     fun `node width and output port anchors use the same scaled geometry`() {
         assertEquals(120f, graphNodeWidthDp(0.4f), 0f)
         assertEquals(300f, graphNodeWidthDp(1.5f), 0f)
-        assertEquals(24f, graphPortCenterYDp(1, 1f), 0f)
-        assertEquals(36f, graphPortCenterYDp(1, 1.5f), 0f)
+        assertEquals(16f, graphPortCenterYDp(0, 1f), 0f)
+        assertEquals(40f, graphPortCenterYDp(1, 1f), 0f)
+        assertEquals(60f, graphPortCenterYDp(1, 1.5f), 0f)
         assertTrue(graphNodeWidthDp(2.5f) <= 320f)
     }
 
