@@ -149,7 +149,8 @@ fun SettingsScreen(
                     importPreview = imported
                 }.onFailure {
                     importPreview = null
-                    importError = "Ошибка: файл не удалось проверить. Проверьте формат, размер и структуру JSON."
+                    importError = null
+                    transferMessage = "Ошибка: файл не удалось проверить. Проверьте формат, размер и структуру JSON."
                 }
             }
         }
@@ -459,7 +460,9 @@ fun SettingsScreen(
     }
     
     importPreview?.let { imported ->
+        val invalidIds = imported.filterNot { it.id.matches(Regex("^[A-Za-z0-9_.:-]{1,128}$")) }
         val conflicts = imported.filter { repository.getScriptById(it.id) != null }
+        val canImport = conflicts.isEmpty() && invalidIds.isEmpty()
         AlertDialog(
             onDismissRequest = { importPreview = null },
             containerColor = colors.surface,
@@ -472,15 +475,24 @@ fun SettingsScreen(
                         style = typography.bodyMedium
                     )
                     Text(
-                        text = imported.take(5).joinToString("\\n") { "• ${it.name}" } +
-                            if (imported.size > 5) "\\n… и ещё ${imported.size - 5}" else "",
+                        text = imported.take(5).joinToString("\\n") {
+                            "• " + it.name.take(80) + if (it.name.length > 80) "…" else ""
+                        } + if (imported.size > 5) "\\n… и ещё ${imported.size - 5}" else "",
                         color = colors.onSurface,
                         style = typography.bodyMedium,
                         modifier = Modifier.padding(top = 8.dp)
                     )
                     if (conflicts.isNotEmpty()) {
                         Text(
-                            text = "Конфликт ID: ${conflicts.take(5).joinToString { it.id }}. Импорт целиком заблокирован, чтобы не потерять данные.",
+                            text = "Конфликт ID: ${conflicts.take(5).joinToString { it.id.take(40) }}. Импорт целиком заблокирован, чтобы не потерять данные.",
+                            color = colors.error,
+                            style = typography.bodyMedium,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                    if (invalidIds.isNotEmpty()) {
+                        Text(
+                            text = "Некорректный ID у ${invalidIds.size} сценариев. Импорт целиком заблокирован.",
                             color = colors.error,
                             style = typography.bodyMedium,
                             modifier = Modifier.padding(top = 8.dp)
@@ -491,7 +503,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = conflicts.isEmpty(),
+                    enabled = canImport,
                     onClick = {
                         val saved = runCatching {
                             repository.saveScriptsBatch(imported, overwrite = false)
@@ -505,7 +517,7 @@ fun SettingsScreen(
                             importError = "Ошибка: сценарии не сохранены. Данные не были подтверждены как импортированные."
                         }
                     }
-                ) { Text("Добавить", color = if (conflicts.isEmpty()) colors.plot else colors.onSurfaceVariant) }
+                ) { Text("Добавить", color = if (canImport) colors.plot else colors.onSurfaceVariant) }
             },
             dismissButton = {
                 TextButton(onClick = { importPreview = null }) {
