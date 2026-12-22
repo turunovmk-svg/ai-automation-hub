@@ -34,7 +34,7 @@ This file is the entry point for project work. Start here instead of searching c
 | [#20](https://github.com/turunovmk-svg/ai-automation-hub/pull/20) | Iterative graph cycle detection | Open, draft |
 | [#21](https://github.com/turunovmk-svg/ai-automation-hub/pull/21) | Bound workflow import/export size and duplicate IDs | Open, draft |
 
-At the last metadata refresh, PRs #14–#21 were open, draft, unmerged and reported mergeable=true. This flag can change; refresh before integration.
+At the latest metadata refresh, PRs #14–#21 were open, draft and unmerged. PR #14 reports mergeable=false (69 commits ahead, 0 behind; reason unknown); PRs #15–#21 report mergeable=true. Recheck before integration; do not merge #14 until its flag is understood.
 
 ## Progress snapshot (2026-12-22)
 
