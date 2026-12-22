@@ -43,10 +43,10 @@ fun ScenarioDetailScreen(
     val colors = hubColors()
     val typography = hubTypography()
     val repository = remember(context) { ScriptRepository.getInstance(context) }
-    val script = remember(scenarioId) { repository.getScriptById(scenarioId) }
+    var refreshVersion by remember(scenarioId) { mutableStateOf(0) }
+    val script = remember(scenarioId, refreshVersion) { repository.getScriptById(scenarioId) }
     val scope = rememberCoroutineScope()
     var isRunning by remember(scenarioId) { mutableStateOf(false) }
-    var refreshVersion by remember(scenarioId) { mutableStateOf(0) }
     var runMessage by remember(scenarioId) { mutableStateOf<String?>(null) }
     val records = remember(scenarioId, refreshVersion) {
         repository.getExecutionHistory().filter { it.scriptId == scenarioId }.take(30)
@@ -98,7 +98,20 @@ fun ScenarioDetailScreen(
                         .background(colors.surfaceElevated, RoundedCornerShape(2.dp))
                         .padding(12.dp)
                 ) {
-                    Text("ПРОВЕРКА ПЕРЕД ЗАПУСКОМ", style = typography.monoSmall, color = colors.onSurfaceVariant)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("ПРОВЕРКА ПЕРЕД ЗАПУСКОМ", style = typography.monoSmall, color = colors.onSurfaceVariant)
+                        Button(
+                            onClick = { refreshVersion++ },
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.background),
+                            shape = RoundedCornerShape(2.dp)
+                        ) {
+                            Text("ОБНОВИТЬ", style = typography.monoSmall, color = colors.onSurface)
+                        }
+                    }
                     Text(
                         text = "${preflight.stepCount} шагов · ${preflight.warningCount} предупреждений",
                         style = typography.monoMedium,
