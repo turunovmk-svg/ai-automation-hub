@@ -17,8 +17,9 @@ import com.google.gson.reflect.TypeToken
  * ```
  * Принимается также одиночный сценарий (объект с id/name/version/steps).
  *
- * Импорт валидируется через [ScriptDefinition.fromJsonSafe] — битые
- * записи отбрасываются. Экспорт содержит только валидные сценарии.
+ * Импорт валидируется через [ScriptDefinition.fromJsonSafe]. Если хотя бы одна
+ * запись повреждена, весь документ отклоняется, чтобы не допустить тихой частичной потери данных.
+ * Экспорт содержит только валидные сценарии.
  */
 object ScriptTransfer {
 
@@ -185,14 +186,15 @@ object ScriptTransfer {
             "В одном документе можно импортировать не более $MAX_SCRIPTS_PER_DOCUMENT сценариев"
         }
 
-        // JSON arrays can contain primitives and nested arrays despite the expected schema.
-        val parsed = scriptsRaw.mapNotNull { raw ->
-            val scriptMap = raw as? Map<*, *> ?: return@mapNotNull null
+        // Reject the whole document on any malformed entry. Silently skipping records
+        // makes a successful-looking import lose user data without an explicit warning.
+        val parsed = scriptsRaw.map { raw ->
+            val scriptMap = raw as? Map<*, *>
+                ?: throw IllegalArgumentException("Документ содержит некорректную запись сценария")
             ScriptDefinition.fromJsonSafe(gson, gson.toJson(scriptMap))
+                ?: throw IllegalArgumentException("Документ содержит некорректный сценарий")
         }
-        if (parsed.isEmpty()) {
-            throw IllegalArgumentException("В документе нет валидных сценариев")
-        }
+        require(parsed.isNotEmpty()) { "В документе нет сценариев" }
         if (parsed.map { it.id }.toSet().size != parsed.size) {
             throw IllegalArgumentException("Документ содержит повторяющиеся идентификаторы сценариев")
         }
