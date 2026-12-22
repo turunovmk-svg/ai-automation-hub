@@ -576,3 +576,31 @@ Current scope estimates: overall product 34%; P0 candidate reconciliation/securi
 - File: `app/src/main/java/com/minis/aiautomationhub/ui/RoutesScreen.kt`. The run action now checks `script.steps.isEmpty()` before validation/execution and displays `Добавьте хотя бы один шаг в сценарий перед запуском` rather than invoking the runner.
 - This is source-readback verified only. Exact-head CI query has not returned a run; parent CI `51113807062` must not be used as proof for this change.
 - PR #23 stays draft/unmerged; main unchanged; no APK/device test.
+
+
+## Current continuation checkpoint — 2026-12-22 (supersedes older snapshots)
+
+### Exact-head verification
+- Candidate `aaff04eeebb08c1652286c1387a0e3b3b4b85b21`, workflow run [51114540143](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51114540143): Android compile + unit tests and backend checks both passed. This verifies the empty-workflow guard at that SHA. No APK packaging or device test.
+- Follow-up commit `8c9eeedcbe56303853d9c0d0921419291d7df4d7` changes the condition boundary in `app/src/main/java/com/minis/aiautomationhub/ui/RoutesScreen.kt`: only import/export remains professional-only; run/stop and save actions are now outside that condition and should be available in Simple mode too. GitHub read-back confirms the source structure. No exact-head workflow run was returned yet; status is pending CI, not verified.
+- PR #23 remains draft/unmerged. Main last confirmed at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK, device test, merge, deploy or release.
+
+### Current estimates
+- Overall product completion: 35% (scope estimate, not test coverage).
+- Documentation/navigation 98%; branch inventory 100%; branch reconciliation 45%; static source audit 62%; security/defect audit 43%; candidate compile/unit CI 98% for the prior verified SHA, latest follow-up pending; security regression coverage 20%; editor/runtime 38%; beginner UX 40%; professional UX 42%; cancellation/background tasks 35%; managed AI browser 25%; integrations/auth/sync 20%; APK/device/release readiness 0%.
+- Remaining time: P0 fixes and branch reconciliation 2–5 working days; controlled remote APK MVP 1–2 weeks after explicit approval; full product 6–12 weeks / 160–280 engineering hours, dependent on further findings and platform API access.
+
+### Full ordered remaining plan
+1. Obtain exact-head CI for `8c9eeedcbe56303853d9c0d0921419291d7df4d7`; if it fails, inspect logs, fix the cause and rerun on the corrected SHA.
+2. Add/verify UI tests for Simple-mode run/save availability, blank-workflow guidance, graph port selection/cancellation, accessibility and touch targets.
+3. Complete URL/SSRF audit for redirects, DNS rebinding, IPv6 zone identifiers, URL credentials, and parity among ACTION_VIEW, HttpEngine and browser proxy.
+4. Verify sensitive-header policy across editor/import/export/sync/runtime; audit secret-store initialization, corruption/key-loss recovery and redaction.
+5. Test in-flight HTTP cancellation, Worker stop, process death/recovery, lock expiry and duplicate execution.
+6. Complete bounded import/export user flow, graph/editor/runtime parity, validation and error recovery.
+7. Reconcile PR #15/#23 and overlapping branches by exact ancestry and patch comparison; do not blindly merge/rebase/force-push and keep main unchanged.
+8. Audit backend Worker roles, D1 bindings/migrations, auth and sync contracts; do not deploy.
+9. Audit managed-browser plan-act-observe-verify, session isolation, origin-bound write consent and prompt-injection defense; then Telegram channel search/save-to-Saved-Messages/deduplication and X/TikTok constraints.
+10. Keep `PROJECT_INDEX.md`, this ledger, the UX audit and branch reconciliation as canonical documentation; record every material change with code path, SHA, exact evidence and status. Do not create duplicate status files.
+11. After source and automated gates pass, request explicit approval for one controlled remote APK build, then separately request device validation. Never build locally on POCO M5; no merge/deploy/release without explicit approval.
+
+No claim of complete product readiness: backend and candidate CI success are scoped evidence only. The latest Simple-mode action fix remains unverified until exact-head CI completes.

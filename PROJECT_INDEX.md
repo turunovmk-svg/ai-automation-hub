@@ -237,3 +237,14 @@ PR #23 run 51111105829 passed Android Kotlin compile/unit tests and backend chec
 - Candidate branch `fix/p0-main-kotlin-compile-2026-12-22`, commit `aaff04eeebb08c1652286c1387a0e3b3b4b85b21` adds a guard in `RoutesScreen.kt`: a script with no steps cannot be run and receives the Russian instruction to add at least one step.
 - Parent graph UX commit `ef8ac060661425f600595e6285fe4b803c41cedb` passed run `51113807062`; that evidence does not verify the new empty-workflow guard. Exact-head CI has not yet been returned.
 - PR #23 remains draft/unmerged; no APK/device test, main merge, deployment or release.
+
+
+## Current continuation checkpoint — 2026-12-22, latest verified candidate
+
+- Exact-head workflow run [51114540143](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51114540143) passed for candidate SHA `aaff04eeebb08c1652286c1387a0e3b3b4b85b21`: Android Kotlin compile + unit tests and backend checks (type-check/build/tests/SQL atomicity/HTTP smoke tests). No APK was packaged; no device test occurred.
+- The empty-workflow execution guard in `RoutesScreen.kt` is compile/unit-CI verified on that exact SHA.
+- Follow-up source review found that the run/stop and save buttons were nested inside the professional-mode condition together with import/export. This made those core actions unavailable in Simple mode. Focused follow-up commit `8c9eeedcbe56303853d9c0d0921419291d7df4d7` moves the professional-mode condition to wrap only import/export, exposing run/stop and save to both modes. Source read-back confirms the new condition boundary; exact-head CI is pending, so do not mark this follow-up verified yet.
+- PR #23 remains open/draft/unmerged; main last confirmed at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No merge, APK packaging, device test, deployment or release.
+- Current scope estimate remains 35% pending the next CI result. Current full-product estimate: 6–12 weeks / 160–280 engineering hours; controlled remote APK MVP 1–2 weeks after explicit approval.
+
+Start future work from this checkpoint and the latest “План следующих действий” in `docs/REQUIREMENTS_LEDGER.md`; older snapshots above are historical.
