@@ -277,7 +277,7 @@ fun RoutesScreen(
             return
         }
         val updatedConnections = current.connections
-            .filterNot { (from, targets) -> from in removedIds || targets.any { it in removedIds } }
+            .filterNot { (from, _) -> from in removedIds }
             .mapValues { (_, targets) -> targets.filterNot { it in removedIds } }
             .filterValues { it.isNotEmpty() }
         if (persist(current.copy(
@@ -285,7 +285,7 @@ fun RoutesScreen(
                 connections = updatedConnections,
                 version = current.version + 1
             ))) {
-            if (selectedStepId in removedIds) selectedStepId = null
+            if (selectedStepId?.let { it in removedIds } == true) selectedStepId = null
         }
     }
 
