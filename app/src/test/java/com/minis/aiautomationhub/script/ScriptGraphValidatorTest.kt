@@ -362,6 +362,26 @@ class ScriptGraphValidatorTest {
         )
         assertTrue(branchGraph.edges.contains(GraphEdge("branch-loop", "done", "after-condition")))
         assertFalse(branchGraph.edges.contains(GraphEdge("branch-loop", "out", "after-condition")))
+
+        val foreach = ScriptStep.Foreach(
+            collectionVariable = "items",
+            itemVariable = "item",
+            body = listOf(delay("foreach-body")),
+            id = "foreach"
+        )
+        val foreachGraph = ScriptGraphBuilder.build(
+            ScriptDefinition(
+                id = "foreach-graph",
+                name = "Foreach graph",
+                steps = listOf(foreach, delay("after-foreach"))
+            )
+        )
+        val foreachNode = foreachGraph.nodes.first { it.stepId == "foreach" }
+        assertEquals(listOf("body", "done"), foreachNode.ports.map { it.id })
+        assertTrue(foreachGraph.edges.contains(GraphEdge("foreach", "body", "foreach-body")))
+        assertTrue(foreachGraph.edges.contains(GraphEdge("foreach-body", "out", "foreach")))
+        assertTrue(foreachGraph.edges.contains(GraphEdge("foreach", "done", "after-foreach")))
+        assertFalse(foreachGraph.edges.contains(GraphEdge("foreach", "out", "after-foreach")))
     }
 
     @Test
