@@ -9,6 +9,7 @@ Status labels: `VERIFIED`, `PARTIAL`, `MISSING`, `UNVERIFIED`. A status may only
 - [ ] Build the requirements ledger with exact file paths, SHAs, evidence, and status.
 - [ ] Audit Gradle/plugin/Kotlin/Compose/JDK compatibility, manifests, namespaces, application IDs, module inclusion, wrapper files, and dependency versions.
 - [ ] Audit CI workflows and determine why the latest known main-branch APK/backend workflows failed; inspect logs before proposing a fix.
+- [ ] Reconcile the two Worker projects (`backend/` and `backend/worker/`) that share a configured name but expose different APIs; assign canonical roles/names and verify D1 bindings before deployment.
 - [ ] Inventory tests and map each known defect to a regression test.
 - [ ] Review ScriptTransfer import/export bounds, duplicate IDs and UI error handling (draft PR #21; tests authored, not run).
 - [ ] Inspect current diffs and protect all unrelated/uncommitted user work.
