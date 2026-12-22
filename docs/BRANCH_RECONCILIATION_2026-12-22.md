@@ -283,3 +283,21 @@ Compared exact heads:
 The compare initially reported 17 changed files, including the workflow, compiler-related source files, credential-sync regression test, and new cancellation regression test. Follow-up commit `631bf03e773a80dbcc9aae0a597bd5236e5b28a9` additionally changes `app/src/main/AndroidManifest.xml` to the correct product label, so the current PR #23 diff includes this branding fix. This confirms PR #15 and PR #23 are not safe to stack by simply merging one into the other; their heads are diverged despite sharing main as merge base. PR #23 contains source fixes and now has an exact-head CI run in progress (run [51108736598](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51108736598)). PR #15's Android job failed on its own head in run [51106975153](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51106975153).
 
 **Integration decision:** PR #23 passed Android compile/unit tests and backend checks on SHA `acd39b21aedc626a9dacc4cfb9251c4ff09b17ed` in run [51108736598](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51108736598). Its follow-up commit `631bf03e773a80dbcc9aae0a597bd5236e5b28a9` ports the required product-label correction directly into the candidate manifest (`AI Automation Hub`). Exact-head CI for this follow-up must be confirmed. Keep both PRs draft/unmerged until this succeeds and the diff is reviewed. Do not merge PR #15 first, do not merge the two divergent heads blindly, and do not treat a green PR #23 run as evidence that main is green.
+
+
+## Exact-head CI result refresh — 2026-12-22
+
+- The latest PR #23 head `631bf03e773a80dbcc9aae0a597bd5236e5b28a9` is verified by workflow run [51109365022](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51109365022): Android compile + unit tests passed; backend type-check/build/tests/SQL idempotency and Wrangler HTTP smoke tests passed. No APK was packaged.
+- Current compare `main...fix/p0-main-kotlin-compile-2026-12-22`: **18 ahead / 0 behind**, base `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Current compare from PR #23 head to PR #15 head: **diverged; PR #15 is 9 ahead and 18 behind**, merge base is main. The two branches must not be blindly stacked or merged. PR #23 contains source compiler fixes; PR #15 is intended for workflow cleanup but its historical Android run failed against its own divergent source snapshot.
+- No merge, rebase, force-push, deployment, APK packaging or device test was performed. Any future integration should use a reviewed patch-level plan and explicit authorization.
+
+### Remaining reconciliation work
+
+1. Refresh the actual PR metadata (head/base, draft, mergeability, CI status) before any integration decision.
+2. Build a dependency/overlap matrix for PRs #3–#9 and #12–#23, distinguishing independent fixes from stacked snapshots and no-common-ancestor branches.
+3. Prefer reviewed cherry-pick/patch-port planning only after exact source diffs are inspected; do not rewrite PR #14's inflated history without explicit approval.
+4. Continue static review of PR #16–#21 and record the exact evidence and unverified limitations in the canonical requirements ledger.
+5. Keep main unchanged until the user explicitly authorizes a merge plan.
+
+Current scope estimate: ancestry/overlap reconciliation **45%**; static source/config audit **55%**; full defect/security audit **38%**; overall project **32%**. See the canonical ledger for the full remaining plan and time estimate.
