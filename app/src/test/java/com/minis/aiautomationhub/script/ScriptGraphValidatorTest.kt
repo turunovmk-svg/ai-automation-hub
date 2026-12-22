@@ -403,15 +403,35 @@ class ScriptGraphValidatorTest {
             connections = mapOf("private-token-source-id" to listOf("private-token-target-id"))
         )
 
-        val messages = ScriptGraphValidator.validate(script).joinToString(" ") { it.message }
+        val unreachableScript = ScriptDefinition(
+            id = "unreachable-redaction",
+            name = "Unreachable redaction",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("left"),
+                    operator = "==",
+                    right = ScriptValue.Str("right"),
+                    onTrue = listOf(ScriptStep.Delay(1, id = "true-branch")),
+                    onFalse = listOf(ScriptStep.Delay(1, id = "false-branch")),
+                    id = "condition"
+                ),
+                ScriptStep.Log("private-log-message-xyz", id = "unreachable-log")
+            )
+        )
+        val messages = (
+            ScriptGraphValidator.validate(script) +
+                ScriptGraphValidator.validate(unreachableScript)
+            ).joinToString(" ") { it.message }
 
         assertTrue(messages.contains("корректный http(s) URL"))
         assertTrue(messages.contains("Дубликат идентификатора шага"))
+        assertTrue(messages.contains("недостижим"))
         assertFalse(messages.contains("private-token-value"))
         assertFalse(messages.contains("service.example"))
         assertFalse(messages.contains(privateId))
         assertFalse(messages.contains("private-token-source-id"))
         assertFalse(messages.contains("private-token-target-id"))
+        assertFalse(messages.contains("private-log-message-xyz"))
     }
 
     @Test
