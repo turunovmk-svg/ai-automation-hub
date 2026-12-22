@@ -74,6 +74,7 @@ fun GraphEditor(
     // Масштаб и смещение рабочей области
     var scale by remember { mutableStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
+    var dragMessage by remember(script.id) { mutableStateOf<String?>(null) }
 
     // Restore saved positions and generate defaults for new or nested steps.
     // Key by the full step tree and saved layout so edits/imports refresh the canvas.
@@ -133,7 +134,7 @@ fun GraphEditor(
 
         // Подсказка действий остаётся видимой и объясняет, как создавать/отменять связь.
         Text(
-            text = if (pendingPort == null) {
+            text = dragMessage ?: if (pendingPort == null) {
                 "Связь: нажмите на порт справа у шага, затем на целевой шаг. Повторный тап по порту отменяет выбор."
             } else {
                 "Выберите целевой шаг для связи. Чтобы отменить, снова нажмите выбранный порт."
@@ -161,9 +162,16 @@ fun GraphEditor(
                 onPortTap = onPortTap,
                 pendingPort = pendingPort,
                 onMoved = { dx, dy ->
-                    graphNodePositionAfterDrag(pos, dx, dy, scale, density).let { target ->
+                    val saved = try {
+                        val target = graphNodePositionAfterDrag(pos, dx, dy, scale, density)
                         onNodeMoved(node.stepId, target.x, target.y)
+                    } catch (_: Exception) {
+                        false
                     }
+                    // Do not silently discard a failed persistence result. The node returns
+                    // to its last committed position, and the editor explains why.
+                    dragMessage = if (saved) null else "Не удалось сохранить положение узла. Изменение отменено; попробуйте ещё раз."
+                    saved
                 }
             )
         }
