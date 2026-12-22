@@ -17,6 +17,7 @@ This is the authoritative ledger. Update the status only with exact file paths, 
 | WF-02 | Variables, conditions, loops, delays and notifications | Code and format documentation referenced in project history | PARTIAL | Validate editor→serialization→validator→runtime round-trip |
 | WF-03 | Background schedules, locks and checkpoints | WorkManager/SQLite/lease/checkpoint code on branches | PARTIAL | Test process death, reboot, lock expiry, duplicate runs, cancellation and migrations |
 | WF-04 | Execution history and recovery | SQLite/history/checkpoint work described in branches | PARTIAL | Verify success/failure/cancel/continue paths and no duplicate side effects |
+| WF-05 | Safe workflow import/export with bounded resource use and unambiguous IDs | Main ScriptTransfer lacks outer size/count limits and accepts duplicate IDs; draft PR #21 adds 5,000,000-character/500-script bounds and duplicate-ID rejection | PARTIAL | Review caller/UI errors, test malformed/oversized input and round-trip behavior on authorized CI |
 | UI-01 | Polished Compose navigation and settings | Compose recovery and usability branches; PR #3 is open draft | PARTIAL | Reconcile branch, inspect all screens, later UI/device tests |
 | UI-02 | Visual graph editor with correct edges/cycles | Graph/editor/validator branches | PARTIAL | Static audit then graph round-trip, invalid edge, cycle and render tests |
 | AI-01 | AI provider configuration and workflow draft generation | HttpAiProvider/OpenAI-compatible endpoint work on branches | PARTIAL | Verify secrets, consent, malformed output, cancellation, failure recovery and UX |
@@ -38,7 +39,7 @@ This is the authoritative ledger. Update the status only with exact file paths, 
 | CI-01 | CI quality gates provide trustworthy results | Main Android/backend workflows failed on SHA `991d9fb1...`; jobs had no recorded steps and logs could not be fetched (404); cause unverified. Draft PR #15 removes the separate diagnostic APK workflow because main does not include its module; PR #15 is not merged. Quality gate PR #1/#5 remain open | PARTIAL | Inspect logs/config, ensure failure is not masked, run on exact reviewed SHA when authorized |
 | REL-01 | Signed release APK, install/update/data migration | No confirmed release artifact/device evidence | UNVERIFIED | Build after authorization, verify signature/install/upgrade and data retention |
 | REL-02 | Real-device performance, reliability and UX | User target is POCO M5; no current final-device test evidence | UNVERIFIED | After APK exists, measure memory/heat/battery, background reliability, recovery and screen rendering |
-| DOC-01 | Durable project memory and contributor/agent workflow | This ledger plus AGENTS/GOALS/BACKLOG/no-build plan and `docs/BRANCH_RECONCILIATION_2026-12-22.md` are on the docs branch | PARTIAL | Review and keep synchronized with source facts and later MiniS reports |
+| DOC-01 | Durable project memory and contributor/agent workflow | README.md, PROJECT_INDEX.md, this ledger, AGENTS/GOALS/BACKLOG/no-build plan, static audit and branch reconciliation are on the docs branch | PARTIAL | Keep the index as the entry point and synchronize the canonical ledger with source facts and later MiniS reports |
 
 ## Current baseline and workflow status — refreshed 2026-12-22
 
