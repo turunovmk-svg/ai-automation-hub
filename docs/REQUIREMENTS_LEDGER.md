@@ -1157,3 +1157,8 @@ This entry records a failure found in the remote CI run and the source fix made 
 - These tests are new and **not yet verified by CI**. At the latest check GitHub Actions returned no run for the latest SHA; the previously green run #744 (`51145288322`) only proves predecessor SHA `a51c1560ac5404dae7bbaf5708ea58f459818ca4`. CircleCI had reported Android pending and backend success on the earlier `499f580...` checkpoint; latest SHA status was not yet populated. Poll exact-head status; fix any compile/test errors immediately.
 - No APK packaging, device test, merge, deployment or release. Product readiness remains **37%**; full estimate **6–12 weeks / 160–280 engineering hours**; near-term P0/editor/import/backend-contract block **2–5 working days**.
 - Strict crash-safe atomicity remains open: the test wrapper verifies handling of a failed commit before writes are applied, not real OS process death, torn persistence, or crash recovery. A Room transaction or recoverable journal plus process-death/disk-failure tests is still required. Editor UI state preservation after storage failure remains open.
+
+
+### Exact-head CI discovery — 2026-12-22 19:19 UTC
+
+- Follow-up poll now finds GitHub Actions run #750 (`51146039577`) on exact source HEAD `4bdae2398c4541d037fd93716045769dcc0a5573`; it is in progress. CircleCI backend is success and CircleCI Android is pending on this SHA. This supersedes the prior note that no Actions run had been returned; do not mark the latest changes green until run #750 finishes.
