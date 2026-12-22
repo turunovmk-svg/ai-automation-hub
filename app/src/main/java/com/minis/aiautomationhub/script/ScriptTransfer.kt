@@ -94,15 +94,17 @@ object ScriptTransfer {
             throw IllegalArgumentException("Версия формата $version не поддерживается (максимум $FORMAT_VERSION)")
         }
 
-        @Suppress("UNCHECKED_CAST")
-        val scriptsRaw = map["scripts"] as? List<Map<String, Any>>
+        val scriptsRaw = map["scripts"] as? List<*>
             ?: throw IllegalArgumentException("Документ не содержит массива scripts")
         if (scriptsRaw.size > MAX_SCRIPTS_PER_DOCUMENT) {
             throw IllegalArgumentException("В одном документе допускается не более $MAX_SCRIPTS_PER_DOCUMENT сценариев")
         }
 
+        // A JSON array may contain primitives or nested arrays despite the expected schema.
+        // Ignore malformed entries safely rather than relying on an unchecked generic cast.
         val parsed = scriptsRaw.mapNotNull { raw ->
-            ScriptDefinition.fromJsonSafe(gson, gson.toJson(raw))
+            val scriptMap = raw as? Map<*, *> ?: return@mapNotNull null
+            ScriptDefinition.fromJsonSafe(gson, gson.toJson(scriptMap))
         }
         if (parsed.isEmpty()) {
             throw IllegalArgumentException("В документе нет валидных сценариев")
