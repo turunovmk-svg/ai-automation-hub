@@ -80,7 +80,7 @@ Detailed evidence is in [`docs/STATIC_SOURCE_AUDIT_2026-12-22.md`](STATIC_SOURCE
 - PR #18 adds runtime sensitive-header policy absent from main: Authorization/Proxy-Authorization must use whole-value Bearer secret placeholders; other sensitive headers must use whole-value secret/variable placeholders. The check is before substitution and network dispatch, with unit tests plus a ScriptEngine regression test authored. Branch HEAD `5389c3ca701d499afd524387e7fe45b739df89bf`; four files changed. Tests are not run.
 - PRs #15, #16, #17 and #18 are all draft and unmerged. No source fix has been integrated into main.
 - Inspected supporting foundations: HttpEngine manual redirects/DNS pinning/cross-origin header stripping, UrlGuard resolved-address checks, ScriptEngine step limits/cancellation/checkpoint validation/secret taint, Worker background setting and stop cancellation, BrowserScreen URL checks and user consent. These are static observations, not proof of complete correctness.
-- Main test/build/CI verification remains 0%; no builds, tests, or workflow reruns have been launched. Full source audit estimate moves from 10–15% to approximately 15%; static configuration/source review estimate approximately 30%.
+- Main test/build/CI verification remains 0%; no builds, tests, or workflow reruns have been launched. Full source audit estimate moves from 10–15% to approximately 15%; static configuration/source review estimate approximately 38%.
 
 ## New draft PR — sensitive HTTP headers
 
