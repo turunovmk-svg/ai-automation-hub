@@ -610,6 +610,8 @@ fun RoutesScreen(
                         if (isThisRunning) {
                             runner.cancel(script.id)
                             validationMessage = "Отправлен запрос на остановку сценария"
+                        } else if (script.steps.isEmpty()) {
+                            validationMessage = "Добавьте хотя бы один шаг в сценарий перед запуском"
                         } else if (issues.any { it.severity.name == "ERROR" }) {
                             validationMessage = "Ошибка: исправьте критические проблемы сценария перед запуском"
                         } else {
