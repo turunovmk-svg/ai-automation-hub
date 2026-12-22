@@ -62,7 +62,7 @@ object ScriptGraphBuilder {
                 GraphNode(
                     stepId = step.id,
                     step = step,
-                    label = labelFor(step, index),
+                    label = labelFor(step),
                     ports = ports
                 )
             )
@@ -105,7 +105,7 @@ object ScriptGraphBuilder {
         return GraphNode(
             stepId = this.id,
             step = this,
-            label = labelFor(this, 0),
+            label = labelFor(this),
             ports = portsFor(this),
             isBranchChild = true,
             branchLabel = branchLabel
@@ -122,22 +122,25 @@ object ScriptGraphBuilder {
         }
     }
 
-    private fun labelFor(step: ScriptStep, index: Int): String {
+    private fun labelFor(step: ScriptStep): String {
+        // Graph labels are visible in the editor and must not echo untrusted payloads:
+        // URLs may contain credentials, and log/publish text may contain private data.
+        // Full editable values remain available in the step property editor.
         return when (step) {
-            is ScriptStep.SetVariable -> "Переменная: ${step.name}"
-            is ScriptStep.Notification -> "Уведомление: ${step.title}"
-            is ScriptStep.Delay -> "Задержка ${step.ms} мс"
+            is ScriptStep.SetVariable -> "Переменная"
+            is ScriptStep.Notification -> "Уведомление"
+            is ScriptStep.Delay -> "Задержка"
             is ScriptStep.Condition -> "Условие"
-            is ScriptStep.Foreach -> "Цикл: ${step.collectionVariable}"
-            is ScriptStep.HttpRequest -> "${step.method} ${step.url.take(40)}"
-            is ScriptStep.BrowserAction -> "Браузер: ${step.operation.wireName}"
-            is ScriptStep.Log -> "Лог: ${step.message.take(30)}"
-            is ScriptStep.LaunchApp -> "Запуск: ${step.packageName}"
-            is ScriptStep.XPublishText -> "Публикация X: ${step.text.take(24)}"
-            is ScriptStep.AndroidAppAction -> "Android: ${step.operation.wireName} · ${step.targetPackage}"
-            is ScriptStep.OpenUrl -> "URL: ${step.url.take(30)}"
+            is ScriptStep.Foreach -> "Перебор коллекции"
+            is ScriptStep.HttpRequest -> "HTTP-запрос"
+            is ScriptStep.BrowserAction -> "Действие в браузере (${step.operation.wireName})"
+            is ScriptStep.Log -> "Запись в журнал"
+            is ScriptStep.LaunchApp -> "Запуск приложения"
+            is ScriptStep.XPublishText -> "Публикация в X"
+            is ScriptStep.AndroidAppAction -> "Действие Android (${step.operation.wireName})"
+            is ScriptStep.OpenUrl -> "Открыть URL"
             is ScriptStep.UserConfirmation -> "Подтверждение"
-            is ScriptStep.Loop -> "Цикл ×${step.count}"
+            is ScriptStep.Loop -> "Цикл"
         }
     }
 }

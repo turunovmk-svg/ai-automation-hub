@@ -434,6 +434,35 @@ class ScriptGraphValidatorTest {
         assertFalse(messages.contains("private-log-message-xyz"))
     }
 
+
+    @Test
+    fun `graph labels do not expose URLs credentials or user-provided step text`() {
+        val privateUrl = "https://user:private-token-value@service.example/private-token-value"
+        val privateLog = "private-log-payload-xyz"
+        val privatePost = "private-publish-payload-xyz"
+        val script = ScriptDefinition(
+            id = "safe-graph-labels",
+            name = "Safe graph labels",
+            steps = listOf(
+                ScriptStep.HttpRequest(method = "GET", url = privateUrl, id = "http"),
+                ScriptStep.OpenUrl(privateUrl, id = "open"),
+                ScriptStep.Log(privateLog, id = "log"),
+                ScriptStep.XPublishText(privatePost, id = "publish")
+            )
+        )
+
+        val labels = ScriptGraphBuilder.build(script).nodes.joinToString(" ") { it.label }
+
+        assertTrue(labels.contains("HTTP-запрос"))
+        assertTrue(labels.contains("Открыть URL"))
+        assertTrue(labels.contains("Запись в журнал"))
+        assertTrue(labels.contains("Публикация в X"))
+        assertFalse(labels.contains("private-token-value"))
+        assertFalse(labels.contains("service.example"))
+        assertFalse(labels.contains(privateLog))
+        assertFalse(labels.contains(privatePost))
+    }
+
     @Test
     fun `rejects an empty workflow before execution`() {
         val script = ScriptDefinition(
