@@ -62,12 +62,48 @@ object ScriptGraphBuilder {
         val edges = linkedSetOf<GraphEdge>()
         val seenIds = HashSet<String>()
 
+        // Connect the completion of a structured branch to the next sibling.
+        // Without these continuation edges, a graph such as Condition -> Notify
+        // visually ends at the branch leaves even though the runner continues with
+        // the following step after the selected branch returns.
+        fun connectBranchCompletion(
+            parentId: String,
+            portId: String,
+            children: List<ScriptStep>,
+            continuationId: String
+        ) {
+            if (children.isEmpty()) {
+                // An empty branch is a valid no-op path to the next sibling.
+                edges.add(GraphEdge(parentId, portId, continuationId))
+                return
+            }
+            when (val last = children.last()) {
+                is ScriptStep.Condition -> {
+                    connectBranchCompletion(last.id, "true", last.onTrue, continuationId)
+                    connectBranchCompletion(last.id, "false", last.onFalse, continuationId)
+                }
+                is ScriptStep.UserConfirmation -> {
+                    connectBranchCompletion(last.id, "confirm", last.onConfirm, continuationId)
+                    connectBranchCompletion(last.id, "cancel", last.onCancel, continuationId)
+                }
+                else -> edges.add(GraphEdge(last.id, "out", continuationId))
+            }
+        }
+
         fun addSequenceEdges(steps: List<ScriptStep>) {
             for (index in 0 until steps.lastIndex) {
                 val current = steps[index]
-                // Branching nodes leave through their named ports, not "out".
-                if (current !is ScriptStep.Condition && current !is ScriptStep.UserConfirmation) {
-                    edges.add(GraphEdge(current.id, "out", steps[index + 1].id))
+                val continuationId = steps[index + 1].id
+                when (current) {
+                    is ScriptStep.Condition -> {
+                        connectBranchCompletion(current.id, "true", current.onTrue, continuationId)
+                        connectBranchCompletion(current.id, "false", current.onFalse, continuationId)
+                    }
+                    is ScriptStep.UserConfirmation -> {
+                        connectBranchCompletion(current.id, "confirm", current.onConfirm, continuationId)
+                        connectBranchCompletion(current.id, "cancel", current.onCancel, continuationId)
+                    }
+                    else -> edges.add(GraphEdge(current.id, "out", continuationId))
                 }
             }
         }
