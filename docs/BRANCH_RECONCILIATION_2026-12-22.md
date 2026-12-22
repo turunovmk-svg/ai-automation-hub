@@ -167,6 +167,8 @@ The follow-up static audit is documented in [`docs/STATIC_SOURCE_AUDIT_2026-12-2
 
 ## Further audit — persistent secrets, execution and backend configuration
 
+A second backend architecture ambiguity is now confirmed: `backend/wrangler.toml` and `backend/worker/wrangler.toml` both configure the Worker name `ai-automation-hub-backend`, but their entry points and APIs differ. The Android `BackendClient.kt` calls account/sync/vault/TikTok routes in `backend/worker/src/index.ts`; `backend/src/index.ts` exposes a separate `/workflows` and `/runs` workflow-runtime API. The root config has an empty D1 database ID; the worker config has a placeholder. Assign canonical roles and unique deployment names before deployment. No deployment was attempted.
+
 A new draft fix is available: [PR #19](https://github.com/turunovmk-svg/ai-automation-hub/pull/19). Main initializes the Keystore-backed secret store in `MainActivity.onCreate()`, but `AppSecrets` defaults to an in-memory store and `ScriptRunnerWorker.doWork()` had no initialization. A WorkManager process started without MainActivity could therefore fail to resolve saved secrets. PR #19 initializes the persistent store before worker execution. It is draft/unmerged; compare reports one commit ahead and zero behind, and latest metadata reports mergeable=true.
 
 Additional static observations:
