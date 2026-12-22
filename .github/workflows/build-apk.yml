@@ -7,6 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -144,6 +147,37 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      # ---- Quality gate: APK is published only if ALL checks below pass ----
+      # Each step fails the job on non-zero exit, and later steps are skipped,
+      # so the artifact upload only runs when the gate is green.
+
+      - name: Compile main and test sources
+        env:
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
+        run: |
+          ./gradlew --no-daemon \
+            -Dorg.gradle.filewatching.enabled=false \
+            -Dorg.gradle.daemon=false \
+            :app:compileDebugKotlin :app:compileDebugUnitTestKotlin :app:compileDebugAndroidTestKotlin
+
+      - name: Run JVM unit tests
+        env:
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
+        run: |
+          ./gradlew --no-daemon \
+            -Dorg.gradle.filewatching.enabled=false \
+            -Dorg.gradle.daemon=false \
+            :app:testDebugUnitTest
+
+      - name: Run Android lint (lintDebug)
+        env:
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
+        run: |
+          ./gradlew --no-daemon \
+            -Dorg.gradle.filewatching.enabled=false \
+            -Dorg.gradle.daemon=false \
+            :app:lintDebug
+
       - name: Build Debug APK
         env:
           ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
@@ -152,7 +186,8 @@ jobs:
             -Dorg.gradle.filewatching.enabled=false \
             -Dorg.gradle.daemon=false
 
-      - name: Upload APK artifact
+      - name: Upload APK artifact (only after green gate)
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: debug-apk
