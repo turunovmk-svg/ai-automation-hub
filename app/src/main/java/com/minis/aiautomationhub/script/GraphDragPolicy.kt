@@ -44,3 +44,7 @@ internal fun graphPortCenterYDp(index: Int, scale: Float): Float {
     require(scale > 0f) { "Graph scale must be positive" }
     return (16f + index * 24f) * scale
 }
+
+/** Top offset of a 48dp port hit target whose center sits on the port centerline. */
+internal fun graphPortTopOffsetDp(index: Int, scale: Float): Float =
+    graphPortCenterYDp(index, scale) - 24f
