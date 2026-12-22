@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -197,6 +198,54 @@ fun GraphEditor(
                     saved
                 }
             )
+        }
+
+        // Phone-friendly viewport controls: zooming must not depend on a two-finger gesture.
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(colors.surfaceElevated.copy(alpha = 0.96f))
+                .border(1.dp, colors.outlineVariant, RoundedCornerShape(4.dp)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .semantics { contentDescription = "Уменьшить масштаб графа" }
+                    .clickable { scale = (scale / 1.2f).coerceIn(0.4f, 2.5f) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("−", color = colors.onSurface, fontSize = 22.sp)
+            }
+            Text(
+                text = "${(scale * 100).toInt()}%",
+                color = colors.onSurface,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .semantics { contentDescription = "Увеличить масштаб графа" }
+                    .clickable { scale = (scale * 1.2f).coerceIn(0.4f, 2.5f) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("+", color = colors.onSurface, fontSize = 22.sp)
+            }
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .semantics { contentDescription = "Сбросить масштаб и положение графа" }
+                    .clickable {
+                        scale = 1f
+                        pan = Offset.Zero
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("↺", color = colors.onSurface, fontSize = 20.sp)
+            }
         }
     }
 }
