@@ -344,6 +344,7 @@ internal fun stepLabel(step: ScriptStep): String = when (step) {
     is ScriptStep.LaunchApp -> "Запуск: ${step.packageName}"
     is ScriptStep.XPublishText -> "Публикация в X: ${step.text.take(30)}"
     is ScriptStep.AndroidAppAction -> "Android: ${step.operation.wireName} · ${step.targetPackage}"
+    is ScriptStep.BrowserAction -> "Действие браузера"
     is ScriptStep.OpenUrl -> "URL: ${step.url.take(40)}"
     is ScriptStep.Log -> "Лог: ${step.message.take(30)}"
 }
