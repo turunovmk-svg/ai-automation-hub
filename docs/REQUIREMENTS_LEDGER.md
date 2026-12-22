@@ -281,3 +281,12 @@ This section supersedes earlier statements in this ledger that CI/build/test had
 3. Keep PR #15 focused on single-app/CI workflow cleanup; do not merge it while its current Android job is red. Reconcile it against the intended integration order after PR #23 is reviewed.
 4. Update PROJECT_INDEX.md and the static audit to point to this section and remove stale blanket claims that no CI run occurred.
 5. Continue static security and branch-overlap audit. No merge, deploy, release, or device build without explicit approval.
+
+
+### Cancellation race follow-up — 2026-12-22 (late pass)
+
+- PR #23 branch `fix/p0-main-kotlin-compile-2026-12-22`: `app/src/main/java/com/minis/aiautomationhub/script/ScriptRunner.kt` now captures the coroutine `Job` inside `withContext(Dispatchers.IO)` and supplies `cancelFlag || !executionJob.isActive` to `ScriptEngine`. This closes the identified gap where the worker's later `runner.cancel(scriptId)` could occur after `ScriptRunner.run()` had removed its running-map entry.
+- Regression test file added: `app/src/test/java/com/minis/aiautomationhub/script/ScriptRunnerCancellationTest.kt`; four cases cover explicit flag, inactive job, active job, and absent job.
+- Source commit: `3ba60d017039292b2f4d8e528270318f3e528c61`; test commit: `acd39b21aedc626a9dacc4cfb9251c4ff09b17ed`. This is branch-only; no merge.
+- Status: **implemented, not yet verified by CI**. Need inspect the new Actions run and require compile + unit tests to pass on the exact latest head before calling it verified.
+- Scope limitation: this addresses cancellation observation between engine steps; it does not prove that a blocking synchronous host operation can be interrupted immediately. Test cancellation during/after HTTP and Worker stop lifecycle separately.
