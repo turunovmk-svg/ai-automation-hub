@@ -337,3 +337,39 @@ This entry supersedes earlier statements that the latest PR #23 branding commit 
 11. Only after approval and successful exact-head verification, proceed to controlled APK packaging, device validation, signing and release candidate. No merge, deploy, release or destructive branch action without explicit approval.
 
 Remaining time estimate: candidate branch reconciliation and P0 fixes 2–5 working days; a verified controlled APK MVP 1–2 weeks; full product 6–12 weeks (approximately 160–280 engineering hours), subject to backend/API and integration blockers.
+
+
+## CI guardrail follow-up — 2026-12-22
+
+### Exact failure diagnosis
+
+- PR #21 workflow run `51109936546` Android job `157827309908` failed during Gradle dependency resolution because Maven Central returned HTTP **429 Too Many Requests** for numerous artifacts (including javax.inject, kxml2, bcprov, commons-compress, httpcore, jimfs, and others). Backend job passed. This is an external repository rate-limit failure; it does **not** establish that the source code compiles or fails to compile.
+- PR #21 run `51110023408` backend passed; Android was still on the legacy “Build Debug APK” step at last check. The run is not a valid final verification of the new bounded-serialization fix until it reaches a terminal result.
+
+### Workflow correction committed (verification pending)
+
+- PR #21 branch `fix/script-transfer-import-size-guard-2026-12-22`: commit `7d57dd7f18602f760118ce556b886d60823e4761` replaces the old APK-building workflow with the PR #23 compile + unit-test workflow and removes the separate Llama Diagnostic workflow file.
+- Documentation branch `docs/project-memory-and-no-build-plan-2026-12-22`: commit `4d8cc8e553f32bee3913192eaee9eb5422aa1f08` makes the same workflow correction. Exact-head CI run `51110730223` was queued at the time of recording.
+- Goal: normal PR checks run Android Kotlin compile + unit tests and backend tests without packaging APKs; Llama Diagnostic is not a separate application target. **Do not mark this verified until new exact-head runs complete.**
+- Important limitation: the default branch still contains the old workflow until an authorized merge; open PRs may continue to invoke the default-branch workflow definition. No PR was merged and main was not modified.
+
+### Current checkpoint and remaining time
+
+- PR #23 exact-head CI run `51109365022` remains the last confirmed successful Android compile/unit test + backend checkpoint.
+- PR #21 bounded-export code/test remains pending exact-head successful CI; earlier failure was Maven 429, not a source diagnostic.
+- Overall product completion estimate: **32%** (scope estimate). P0 branch reconciliation and fixes: **2–5 working days**; verified controlled APK MVP: **1–2 weeks**; full product: **6–12 weeks / 160–280 engineering hours**.
+
+## План следующих действий
+
+1. Recheck run `51110730223` and the latest PR #21 workflow runs; record success/failure per exact commit SHA.
+2. If Maven Central 429 repeats, avoid repeated immediate retries; use a single quota-conscious rerun after the rate limit window, or configure a reliable repository mirror only if allowed and compatible with project policy. Do not claim a source failure from a 429-only log.
+3. Confirm PR #21 head has no APK-packaging step and no standalone Llama Diagnostic workflow; confirm the bounded serialization test is included in the exact tested commit.
+4. Continue P0 security audit: URL/SSRF/redirect handling, sensitive headers, secret redaction, browser origin consent.
+5. Test cancellation during a real in-flight HTTP operation and Worker stop lifecycle.
+6. Reconcile PR #15 and #23 without blind stacking; preserve the confirmed source fixes and keep main unchanged.
+7. Continue UI/editor, managed-browser agent, Telegram/X/TikTok, backend auth and sync audits with requirement-to-code-to-evidence entries.
+8. Keep PROJECT_INDEX, REQUIREMENTS_LEDGER and BRANCH_RECONCILIATION synchronized; avoid duplicate status files.
+9. After audit and explicit approval, run one controlled remote compile/test verification, then separately request approval for APK packaging/device verification. Never build locally on POCO M5.
+10. No merge, deployment, release or destructive branch operation without explicit approval.
+
+Remaining time estimate: **2–5 working days** for candidate reconciliation and P0 fixes; **1–2 weeks** for verified controlled APK MVP; **6–12 weeks / 160–280 engineering hours** for full product, subject to external API and integration blockers.

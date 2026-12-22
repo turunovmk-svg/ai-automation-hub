@@ -166,3 +166,11 @@ Canonical status and the complete ordered remaining plan are in [docs/REQUIREMEN
 - Remaining time estimate: **2–5 working days** for candidate reconciliation/P0 fixes; **1–2 weeks** for a verified controlled APK MVP; **6–12 weeks / 160–280 engineering hours** for the full product, dependent on backend/API and integration blockers.
 
 No local POCO M5 build. No merge, deployment, release or destructive branch operation without explicit approval.
+
+
+## CI guardrail refresh — 2026-12-22
+
+- PR #21 candidate head `0d4ceb6305fdb044d6e750f9250841e4413fb1dc`: backend passed; Android APK job was still running at last check. An earlier Android attempt failed during dependency resolution because Maven Central returned HTTP 429 for multiple artifacts, not because a source compilation error was reported. Exact-head verification remains pending.
+- CI-only follow-up commits remove obsolete `.github/workflows/build-llama-diagnostic.yml` and align `.github/workflows/build-apk.yml` with PR #23's compile + unit-test workflow (no APK packaging). PR #21 workflow guard commit: `7d57dd7f18602f760118ce556b886d60823e4761`; docs branch workflow guard commit: `4d8cc8e553f32bee3913192eaee9eb5422aa1f08`.
+- New docs-branch CI run `51110730223` is queued. Recheck exact-head jobs before marking this guardrail fix verified. Existing PRs may still run the base-branch workflow until their candidate changes are merged; do not merge without approval.
+- Current overall product estimate remains 32%; see the canonical requirements ledger for phase breakdown, ordered remaining plan, and time-to-completion.

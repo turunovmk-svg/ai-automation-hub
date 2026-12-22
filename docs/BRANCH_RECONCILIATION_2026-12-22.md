@@ -301,3 +301,14 @@ The compare initially reported 17 changed files, including the workflow, compile
 5. Keep main unchanged until the user explicitly authorizes a merge plan.
 
 Current scope estimate: ancestry/overlap reconciliation **45%**; static source/config audit **55%**; full defect/security audit **38%**; overall project **32%**. See the canonical ledger for the full remaining plan and time estimate.
+
+
+## CI workflow correction and rate-limit diagnosis — 2026-12-22
+
+- PR #21 Android run `51109936546` failed during Gradle dependency resolution due Maven Central HTTP 429 Too Many Requests; backend passed. Treat as infrastructure/rate limiting, not as a source compilation result.
+- CI guard commit on PR #21: `7d57dd7f18602f760118ce556b886d60823e4761`; removes the separate Llama Diagnostic workflow and changes the main workflow to compile + unit tests without APK packaging.
+- Same workflow correction on docs branch: `4d8cc8e553f32bee3913192eaee9eb5422aa1f08`; run `51110730223` was queued when recorded.
+- Neither branch correction is marked verified until exact-head CI completes. Default branch remains unchanged and may continue triggering old workflows for open PRs until a user-authorized merge.
+- PR #23 remains the last verified compile/unit-test candidate at `631bf03e773a80dbcc9aae0a597bd5236e5b28a9`, run `51109365022` success.
+
+Remaining reconciliation actions: (1) inspect exact-head runs for both workflow corrections and the bounded-export fix; (2) diagnose rate limits without repeated immediate retries; (3) inspect PR #15/#23 ancestry and produce a reviewed integration plan; (4) continue security/runtime/UI/browser/integration audit; (5) keep main unchanged pending explicit authorization. Overall product estimate 32%; P0 work 2–5 working days, controlled APK MVP 1–2 weeks, full product 6–12 weeks / 160–280 engineering hours.
