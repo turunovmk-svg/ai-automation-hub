@@ -56,6 +56,21 @@ Proposed fix: [PR #18](https://github.com/turunovmk-svg/ai-automation-hub/pull/1
 - `ScriptRunnerWorker.kt` main blob `d5eacb0eb6bfcf0118f313da65ecf10dfde8e5eb`: checks background-enabled setting, does not blindly retry a failed workflow, and calls cancellation from `onStopped()`. WorkManager lifecycle and lock behavior still require tests.
 - `BrowserScreen.kt`: uses Android WebView, disables file/content access and mixed content, applies URL checks to navigation/subresources, requires explicit confirmation for mutating workflow actions, and asks before sending page text to an AI provider. It is not a complete autonomous browser agent; profiles, full isolation, durable observe/act/verify, file transfer and end-to-end provider behavior remain unverified.
 
+## Confirmed finding C — background worker may use the in-memory secret store
+
+Sources:
+- `app/src/main/java/com/minis/aiautomationhub/script/AppSecrets.kt`, main blob `f308abb1b567b303e178a69c8d923b833d5e6c87`: the singleton initially delegates to `InMemorySecretStore`.
+- `app/src/main/java/com/minis/aiautomationhub/MainActivity.kt`, main blob `94dc19b75d6f58c1a885374f6899e215ce331e96`: persistent `AndroidSecretStore` is installed in `MainActivity.onCreate()`.
+- `app/src/main/java/com/minis/aiautomationhub/script/ScriptRunnerWorker.kt`, main blob `d5eacb0eb6bfcf0118f313da65ecf10dfde8e5eb`: `doWork()` creates and runs the workflow but did not initialize `AppSecrets`.
+
+WorkManager can start a process after reboot/process death without launching MainActivity first. In that case, workflow secret lookups can hit the empty in-memory delegate instead of the persisted Keystore-backed store. This is a concrete background-entry-point initialization gap.
+
+Proposed fix: [PR #19](https://github.com/turunovmk-svg/ai-automation-hub/pull/19), branch `fix/background-worker-secret-store-init-2026-12-22`, HEAD `83137763b264ebbdddb5e5894f0d2c0829833225`.
+- Initialize `AppSecrets` with `AndroidSecretStore(applicationContext)` at the beginning of `ScriptRunnerWorker.doWork()`.
+- Only `ScriptRunnerWorker.kt` changed (6 additions, 0 deletions).
+- Read-back and main comparison confirm one changed file, one commit ahead, zero behind.
+- No tests/build/CI; static review only. Latest PR metadata returned `mergeable=false` while compare returned ahead=1/behind=0; reason is not yet established, so do not assume conflict or mergeability.
+
 ## Other configuration findings retained
 
 - Main `settings.gradle.kts` includes only `:app`; PR #3's candidate settings also includes `:llama-diagnostic`. Make a deliberate architecture decision before merging either module graph.
@@ -71,6 +86,7 @@ Proposed fix: [PR #18](https://github.com/turunovmk-svg/ai-automation-hub/pull/1
 - [#16 manual browser action confirmation guard](https://github.com/turunovmk-svg/ai-automation-hub/pull/16) — draft, unmerged.
 - [#17 non-canonical numeric IP URL guard](https://github.com/turunovmk-svg/ai-automation-hub/pull/17) — draft, unmerged.
 - [#18 sensitive HTTP header template policy](https://github.com/turunovmk-svg/ai-automation-hub/pull/18) — draft, unmerged.
+- [#19 background persistent secret-store initialization](https://github.com/turunovmk-svg/ai-automation-hub/pull/19) — draft, unmerged; latest PR metadata reported mergeable=false, compare shows 1 ahead/0 behind, reason unknown.
 
 No source PR has been merged. No build/test/CI/deployment was run.
 
@@ -79,13 +95,13 @@ No source PR has been merged. No build/test/CI/deployment was run.
 - Documentation and persistent requirements ledger: 100% for the created docs set and recorded findings.
 - Branch inventory: 100% of the 40 branch names and 10 open PRs captured at first pass; full ancestry/overlap reconciliation remains 35%.
 - Static configuration audit: approximately 30% (selected build, manifest, workflow, HTTP, URL, engine, worker, browser paths reviewed; no build).
-- Security fixes prepared in isolated drafts: 3 targeted patches (PR #16, #17, #18), plus config PR #15; 0% execution verification.
+- Security/reliability fixes prepared in isolated drafts: PR #16 browser confirmation, #17 numeric IP syntax, #18 sensitive headers, #19 worker secret-store initialization, plus config PR #15; 0% execution verification.
 - Full source defect audit: approximately 20% estimate.
 - Test/build/release verification: 0%, intentionally not started.
 
 ## Next actions
 
-1. Recheck PR #15/#16/#17 metadata and verify no unexpected main changes.
+1. Recheck PR #15–#19 metadata and investigate why PR #14/#19 report mergeable=false despite compare metadata.
 2. Review the two security patches for regression-test completeness and inspect the remaining `UrlGuard` call sites.
 3. Continue static audit of secret storage/key-loss handling, sensitive-header validation, workflow graph consistency, scheduling/locking/checkpoints and backend contracts.
 4. Inspect PR #3/#4/#5/#8/#9/#12 patch overlap and no-common-ancestor branches; establish a minimal integration sequence.
