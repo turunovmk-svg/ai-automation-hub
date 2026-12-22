@@ -2,7 +2,7 @@
 
 ## Scope
 
-Read-only inspection of source on `main` SHA `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`, followed by two separate main-based draft fixes. No build, test, CI, deployment, merge, or release was run. All defect descriptions below are static-review findings and must be verified by tests.
+Read-only inspection of source on `main` SHA `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`, followed by two separate main-based draft fixes. No build, test, CI, deployment, merge, or release was run. All defect descriptions below are static-review findings and must be verified by tests. PR metadata was refreshed later on 2026-12-22; PRs #14–#21 are open, draft, unmerged and currently report mergeable=true.
 
 ## Confirmed finding A — browser manual-action guard bypass
 
@@ -79,7 +79,7 @@ Proposed fix: [PR #20](https://github.com/turunovmk-svg/ai-automation-hub/pull/2
 - Replaces recursive cycle detection with iterative three-state DFS using an explicit stack.
 - Adds a 12,000-step sequential-graph regression test.
 - Only `ScriptGraph.kt` and `ScriptGraphValidatorTest.kt` changed (48 additions, 20 deletions).
-- Read-back and compare verify 2 commits ahead/0 behind main. PR is draft/unmerged; latest metadata reports mergeable=false, exact reason unknown. No tests/build/CI.
+- Read-back and compare verify 2 commits ahead/0 behind main. PR is draft/unmerged; a later metadata refresh reports PRs #14–#21 mergeable=true; recheck before integration. No tests/build/CI.
 
 ## Confirmed finding D — workflow transfer parser lacks a document-level bound
 
@@ -109,10 +109,10 @@ Proposed fix: [PR #21](https://github.com/turunovmk-svg/ai-automation-hub/pull/2
 - [#16 manual browser action confirmation guard](https://github.com/turunovmk-svg/ai-automation-hub/pull/16) — draft, unmerged.
 - [#17 non-canonical numeric IP URL guard](https://github.com/turunovmk-svg/ai-automation-hub/pull/17) — draft, unmerged.
 - [#18 sensitive HTTP header template policy](https://github.com/turunovmk-svg/ai-automation-hub/pull/18) — draft, unmerged; reviewed so ordinary variables are rejected unless secret-derived.
-- [#19 background persistent secret-store initialization](https://github.com/turunovmk-svg/ai-automation-hub/pull/19) — draft, unmerged; latest PR metadata reported mergeable=false, compare shows 1 ahead/0 behind, reason unknown.
+- [#19 background persistent secret-store initialization](https://github.com/turunovmk-svg/ai-automation-hub/pull/19) — draft, unmerged; latest metadata refresh reports mergeable=true; compare shows 1 ahead/0 behind.
 - [#20 iterative graph cycle detection](https://github.com/turunovmk-svg/ai-automation-hub/pull/20) — draft, unmerged; compare shows 2 ahead/0 behind, PR metadata reported mergeable=false, reason unknown.
 
-No source PR has been merged. No build/test/CI/deployment was run. Latest metadata refresh showed PRs #14–#21 open, draft, unmerged and mergeable=true; this is only a point-in-time flag and must be refreshed before integration.
+No source PR has been merged. No build/test/CI/deployment was run. Latest PR metadata refresh: #14–#21 open/draft/unmerged/mergeable=true. Latest metadata refresh showed PRs #14–#21 open, draft, unmerged and mergeable=true; this is only a point-in-time flag and must be refreshed before integration.
 
 ## Progress estimate
 
