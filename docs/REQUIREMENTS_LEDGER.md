@@ -207,3 +207,52 @@ This entry supersedes earlier head-SHA snapshots for PRs #17 and #18 below. It r
 6. Refresh PR heads and update the central index/audit/reconciliation together after the next review block.
 7. Do not run tests/build/CI until static review is sufficiently complete and the user explicitly authorizes one controlled remote CI pass.
 8. Do not merge, deploy or release without explicit approval.
+
+## Continuation update 2 — browser confirmation and secret-store review (2026-12-22)
+
+### BROWSER-ACTION — PR #16
+
+- Reviewed the manual browser confirmation dialog and the coordinator handoff. The original branch captured origin/URL/page generation but read selector/value from mutable UI state at confirmation time, and the cancel button did not clear all pending confirmation fields.
+- Updated the branch to snapshot selector and fill value when the user opens the confirmation dialog, execute with those exact captured values, clear pending fields on both cancel and dismissal, and display a bounded 300-character fill-value preview before confirmation.
+- Latest branch head: 7d7f40c5a3f5262007a91b14eaeb37d2be8be371; PR remains open/draft/unmerged and is 3 commits ahead of main. Only BrowserScreen.kt is changed.
+- Residual limitation: when a fill value exceeds 300 characters, the confirmation preview is truncated; the UI explicitly marks the preview as limited. No UI test, build or runtime test was run. Coordinator revalidation and browser lifecycle races remain unverified.
+
+### SECRETS — persistent store and key-loss behavior
+
+- Re-read main AndroidSecretStore.kt and AppSecrets.kt. AndroidSecretStore encrypts values with AES/GCM and an Android Keystore key; decryption failures are caught and the secret name is marked corrupted in that store instance, while the failed value remains stored.
+- If the Keystore alias is absent, masterKey() creates a new key. Existing ciphertext encrypted by the lost key then becomes unreadable and is marked corrupted when accessed. This is fail-closed for use of the value, but the current review found no durable recovery/migration UX proving users can identify all affected entries and re-enter them safely.
+- The corrupted-name set is in-memory per AndroidSecretStore instance. AppSecrets.init replaces the global delegate, so initializing another store instance can discard the previous instance's corruption markers. This is a recovery/diagnostic limitation, not proof of ciphertext disclosure.
+- PR #19 fixes the known WorkManager entry path by initializing AndroidSecretStore at the start of ScriptRunnerWorker.doWork(); it does not prove all non-Activity entry points are covered. Latest PR #19 head remains 83137763b264ebbdddb5e5894f0d2c0829833225.
+
+### Updated PR heads and review status
+
+- Main SHA: 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd.
+- PR #14 documentation branch head before this ledger update: dc4886eeca35093fa5d367df03b71e8e3cdb589d; latest metadata reports 100 commits ahead, 0 behind, 10 changed files, mergeable=true. This remains an anomalously long history for a docs-only diff; do not merge or rewrite without explicit approval.
+- PR #16 latest head: 7d7f40c5a3f5262007a91b14eaeb37d2be8be371 (3 commits ahead / 0 behind).
+- PR #17 latest head: fd5a5c6cf9ed2214c1882a6b0570823d0b8a8602 (5 commits ahead / 0 behind).
+- PR #18 latest head: d64df5ea917a083bf4c4c7dccb2c938f72f5da87 (9 commits ahead / 0 behind).
+- PR #19 latest head: 83137763b264ebbdddb5e5894f0d2c0829833225 (1 commit ahead / 0 behind).
+- PR #20 latest head: bd395cb00ec22d578231d25a8393faec4327fed2 (2 commits ahead / 0 behind).
+- PR #21 latest head: 3000daebe09e9e7c7531a3c2d47103119764e790 (13 commits ahead / 0 behind).
+- All PRs #14–#21 were open, draft, unmerged and flagged mergeable=true at the latest metadata refresh. Mergeable is a point-in-time GitHub flag, not a review or test result.
+
+## Updated phase estimates
+
+- Documentation set created: 100%; synchronization remains ongoing.
+- Static source/config audit: 53%.
+- Full source defect audit: 37%.
+- Branch ancestry/patch-overlap reconciliation: 43%.
+- Tests/build/CI: 0% (not run).
+- Integration: 0% (no merges).
+- Device/release verification: 0%.
+
+## Next actions after continuation update 2
+
+1. Continue audit of URLGuard call sites and credential/header stripping parity between HttpEngine, external ACTION_VIEW and the managed browser proxy.
+2. Inspect secret-store initialization and corrupted-secret handling across all entry points; define a safe recovery UX without logging secret values.
+3. Finish static review of PR #20 graph/editor/runtime consistency and PR #21 import/export bounds, UI entry points and error presentation.
+4. Reconcile backend PR #12 with PR #9 ancestry and compare the recovered production Worker snapshot with the intended root/account API roles; do not deploy.
+5. Inspect old PR #1/#3/#4/#5/#6/#7/#8/#9/#12 ancestry and overlapping file semantics to produce a safe integration order.
+6. Refresh all current PR heads and update this ledger plus PROJECT_INDEX/audit/reconciliation in a controlled documentation batch.
+7. Do not run tests/build/CI until static review is sufficiently complete and the user explicitly authorizes one controlled remote CI pass. Never build locally on the POCO M5.
+8. No merge, deployment, destructive branch operation or release without explicit approval.
