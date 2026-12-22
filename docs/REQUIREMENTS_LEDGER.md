@@ -1331,3 +1331,26 @@ This entry records a failure found in the remote CI run and the source fix made 
 - Expanded `ScriptRepositoryBatchPersistenceTest.kt` in source commit `c15b4949c0372a4a6f0c4b6e3ddf863783eaab12`: simulated failed batch commit now verifies an existing script is not overwritten, a new script is not added, and a tombstone is not cleared. This directly strengthens editor-state/persistence failure coverage.
 - The latest source commit is `c15b4949c0372a4a6f0c4b6e3ddf863783eaab12`. The CI run for this exact commit was not yet visible at the latest poll; do not claim the expanded test passes until a matching run finishes.
 - The docs PR #14 CI failures remain separate from source PR #23; no merge is authorized. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. Product readiness remains **37%**, with **6–12 weeks / 160–280 engineering hours** to full completion and **2–5 working days** for the near-term P0/editor/import/backend-contract block. No APK packaging, device test, merge, deployment or release.
+
+### Mixed-import regression test and graph coordinate rendering fix — 2026-12-22
+
+- Source commit `d1e171ca6e060dfbe374cc8f63ffa150686a73dc` adds `overwrite false rejects mixed batch before writing any new script` in `app/src/test/java/com/minis/aiautomationhub/script/ScriptRepositoryBatchPersistenceTest.kt`. Exact-head CI run `51159618615` passed both backend and Android jobs, including Kotlin compilation and unit tests. No APK was packaged.
+- New implementation change on source branch: `20daecf65def8579da81dae8979b452d6787e893`, `app/src/main/java/com/minis/aiautomationhub/ui/GraphEditor.kt`. Corrects graph geometry to use dp-to-pixel density consistently for connection endpoints and node positions, applies pan in screen pixels rather than scaling it with zoom, and scales node height/port offsets with the graph. This addresses visible edge/node drift when density or zoom changes; exact-head CI for this new commit is not yet visible and must be confirmed before calling it verified.
+- `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains open/unmerged. No APK packaging, device testing, merge, deployment or release.
+- Product readiness remains **37%**; full completion estimate **6–12 weeks / 160–280 engineering hours**; near-term P0/editor/import/backend-contract block remains **2–5 working days**.
+
+#### Full ordered remaining plan
+
+1. Confirm exact-head CI for `20daecf65def8579da81dae8979b452d6787e893`; fix any failures immediately.
+2. Finish graph drag integration behavior: one persistence per completed gesture, px-to-dp conversion, success commit, failed-save rollback/error feedback, cancellation, and pan/scale changes.
+3. Finish storage-boundary tests for batch import, overwrite=false, tombstones, failed commit and editor-state preservation; migrate SharedPreferences to Room transaction or recoverable journal and test crash/disk-failure recovery.
+4. Finish editor/preflight end-to-end: nested traversal, refresh after edits, warning/error launch gate, save/reopen, switching scripts/ID collisions, save failures, accessibility/touch targets/font scaling and truthful execution display.
+5. Implement explain-and-fix with exact step/cause, minimal diff preview and explicit confirmation before applying.
+6. Finish URL/SSRF audit: DNS rebinding, redirects, external browser TOCTOU, managed proxy boundary and subresources.
+7. Audit secret/header lifecycle across editor/import-export/sync/runtime/checkpoints/history/provider adapters/logs.
+8. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+9. Resolve backend Worker source/deployment provenance, API contract and migrations; establish owner-scoped authorization and add unauthenticated/wrong-token/cross-owner negative tests (Issue #24). Keep deployment blocked until proven.
+10. Complete safe import/export/backup/restore preview, run notifications and secret-use inventory/rotation.
+11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
+13. After automated gates pass, ask separately for remote APK packaging and device validation approvals. Never merge/deploy/release without explicit approval.
