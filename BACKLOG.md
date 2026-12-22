@@ -48,3 +48,24 @@ Status labels: `VERIFIED`, `PARTIAL`, `MISSING`, `UNVERIFIED`. A status may only
 - [ ] Confirm local-model integration and device performance.
 - [ ] Complete account sync/restore and supported social/Telegram flows.
 - [ ] Finish UX polish with beginner/expert review and screenshot/UI validation.
+
+## P1 — value-first user capabilities (proposals; not implemented/verified)
+
+Only start these after the P0 safety and reliability gates. These are prioritized by user value and failure reduction, not by feature count.
+
+1. **Preflight / dry-run preview** — before execution, show a plain-language plan, missing inputs/secrets, permissions, external destinations and which steps can write data. Dry-run must not make network or device changes; mark simulated results clearly and never present them as a real successful run.
+2. **Explain-and-fix validation** — each blocking issue links to the exact step, explains why it is unsafe or incomplete, and offers a narrowly scoped suggested fix with a diff/preview. Never auto-apply a fix to a workflow without user confirmation.
+3. **Failure recovery and safe replay** — show the exact failed step, redacted cause and next action. Resume from a checkpoint only when state is available; rerun earlier steps only with explicit user choice and a warning for non-idempotent effects (posting, sending, purchasing, deleting).
+4. **Workflow backup and portability** — one-tap export/import with schema version, size/depth limits, duplicate-ID handling and validation; never include provider keys, cookies, session tokens or secret values in exports. Provide a clear restore preview before replacing an existing workflow.
+5. **Run notifications with actionable diagnostics** — optional notifications for failed/completed scheduled workflows, with no secrets or sensitive response bodies; tap opens the exact run/step and a retry/cancel decision.
+6. **Secret-use inventory and rotation helper** — list which workflows reference each named secret, flag missing/unused references, and guide rotation without ever revealing the stored value.
+7. **Reusable subflows only if needed** — allow one tested workflow to be called from another with explicit inputs/outputs and bounded nesting. Defer until core editor, persistence, cancellation and debugging are reliable; otherwise this adds complexity without immediate user value.
+
+### Acceptance bar for these proposals
+
+- Every capability has an explicit status in `docs/REQUIREMENTS_LEDGER.md` and tests before being called implemented.
+- No fake success: simulated/dry-run output is visibly distinct from actual execution.
+- Secrets and authenticated browser sessions never appear in exports, logs or notifications.
+- Retry/replay explains duplicate side-effect risk and respects confirmation gates.
+- Do not add subscriptions or paid APIs without asking first; AI remains optional for deterministic workflows.
+
