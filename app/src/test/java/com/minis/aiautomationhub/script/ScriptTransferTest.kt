@@ -90,11 +90,11 @@ class ScriptTransferTest {
     }
 
     @Test
-    fun `parse skips broken scripts`() {
+    fun `parse rejects whole document when a script is broken`() {
         val json = """{"app":"ai-automation-hub","version":1,"scripts":[{"name":"без id"},{"id":"ok","name":"Валидный","version":1}]}"""
-        val parsed = ScriptTransfer.parse(json)
-        assertEquals(1, parsed.size)
-        assertEquals("ok", parsed.first().id)
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
     }
 
     @Test
@@ -141,11 +141,11 @@ class ScriptTransferTest {
     }
 
     @Test
-    fun `parse skips malformed non-object array entries safely`() {
-        val json = """{"app":"ai-automation-hub","version":1,"scripts":[7,null,"bad",[],{"name":"без id"},{"id":"ok","name":"Валидный","version":1}]}"""
-        val parsed = ScriptTransfer.parse(json)
-        assertEquals(1, parsed.size)
-        assertEquals("ok", parsed.first().id)
+    fun `parse rejects non-object array entries without partial import`() {
+        val json = """{"app":"ai-automation-hub","version":1,"scripts":[7,null,"bad",[],{"id":"ok","name":"Валидный","version":1}]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
     }
 
     @Test
