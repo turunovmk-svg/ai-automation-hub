@@ -38,8 +38,7 @@ android {
         buildConfig = true
     }
 
-    // ПУТЬ К СБОРКЕ: Compose Compiler 1.5.14 совместим с Kotlin 1.9.22
-    // (дефолт AGP 8.1.1 = 1.3.2 требует Kotlin 1.7.20 -> compile error)
+    // Keep the Compose compiler extension aligned with the root Kotlin plugin version (1.9.22).
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.10"
     }
