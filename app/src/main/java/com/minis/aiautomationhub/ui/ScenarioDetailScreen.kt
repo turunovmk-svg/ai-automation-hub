@@ -78,7 +78,7 @@ fun ScenarioDetailScreen(
                 )
             } else {
                 Text(
-                    text = "ИДЕНТИФИКАТОР  ${script.id}",
+                    text = "ЗАПИСЬ СЦЕНАРИЯ · ВЕРСИЯ ${script.version}",
                     style = typography.monoSmall,
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
@@ -91,7 +91,7 @@ fun ScenarioDetailScreen(
                         modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp)
                     )
                 }
-                val preflight = remember(script.id, script.version, script.steps) { ScriptPreflight.inspect(script) }
+                val preflight = remember(scenarioId, refreshVersion, script.id, script.version, script.steps) { ScriptPreflight.inspect(script) }
                 Column(
                     modifier = Modifier.fillMaxWidth()
                         .padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
