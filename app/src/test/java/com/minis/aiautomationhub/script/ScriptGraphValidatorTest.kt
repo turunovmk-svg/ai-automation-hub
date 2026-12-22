@@ -388,4 +388,4 @@ class ScriptGraphValidatorTest {
         assertTrue("Launch app placeholder must be rejected: $errors", "launch-placeholder" in rejectedIds)
         assertTrue("Android action placeholder must be rejected: $errors", "android-placeholder" in rejectedIds)
     }
-\n}\n
+}
