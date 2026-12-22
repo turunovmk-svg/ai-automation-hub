@@ -112,6 +112,24 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun `export rejects invalid script definitions`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.export(listOf(ScriptDefinition(id = "", name = "Missing ID")))
+        }
+    }
+
+    @Test
+    fun `export rejects duplicate script IDs`() {
+        val scripts = listOf(
+            ScriptDefinition(id = "same", name = "First"),
+            ScriptDefinition(id = "same", name = "Second")
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.export(scripts)
+        }
+    }
+
+    @Test
     fun `export rejects oversized script collection`() {
         val scripts = (1..(ScriptTransfer.MAX_SCRIPTS_PER_DOCUMENT + 1)).map { index ->
             ScriptDefinition(id = "s$index", name = "Script $index")
@@ -123,11 +141,10 @@ class ScriptTransferTest {
 
     @Test
     fun `export rejects aggregate serialized size before retaining all scripts`() {
-        val payload = "x".repeat(ScriptTransfer.MAX_IMPORT_CHARS / 2 + 100)
-        val scripts = listOf(
-            ScriptDefinition(id = "large-1", name = "Large 1", steps = listOf(ScriptStep.Log(payload))),
-            ScriptDefinition(id = "large-2", name = "Large 2", steps = listOf(ScriptStep.Log(payload)))
-        )
+        val payload = "x".repeat(900_000)
+        val scripts = (1..6).map { index ->
+            ScriptDefinition(id = "large-$index", name = "Large $index", steps = listOf(ScriptStep.Log(payload)))
+        }
         assertThrows(IllegalArgumentException::class.java) {
             ScriptTransfer.export(scripts)
         }
