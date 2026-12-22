@@ -109,6 +109,8 @@ object ScriptGraphBuilder {
                             PendingContinuation(last.id, "cancel", last.onCancel, pending.continuationId)
                         )
                     }
+                    is ScriptStep.Loop -> edges.add(GraphEdge(last.id, "done", pending.continuationId))
+                    is ScriptStep.Foreach -> edges.add(GraphEdge(last.id, "done", pending.continuationId))
                     else -> edges.add(GraphEdge(last.id, "out", pending.continuationId))
                 }
             }
