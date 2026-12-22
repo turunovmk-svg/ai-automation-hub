@@ -462,8 +462,9 @@ fun SettingsScreen(
     
     importPreview?.let { imported ->
         val invalidIds = imported.filterNot { it.id.matches(Regex("^[A-Za-z0-9_.:-]{1,128}$")) }
+        val invalidNames = imported.filter { it.name.isBlank() }
         val conflicts = imported.filter { repository.getScriptById(it.id) != null }
-        val canImport = conflicts.isEmpty() && invalidIds.isEmpty()
+        val canImport = conflicts.isEmpty() && invalidIds.isEmpty() && invalidNames.isEmpty()
         AlertDialog(
             onDismissRequest = { importPreview = null },
             containerColor = colors.surface,
@@ -494,6 +495,14 @@ fun SettingsScreen(
                     if (invalidIds.isNotEmpty()) {
                         Text(
                             text = "Некорректный ID у ${invalidIds.size} сценариев. Импорт целиком заблокирован.",
+                            color = colors.error,
+                            style = typography.bodyMedium,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                    if (invalidNames.isNotEmpty()) {
+                        Text(
+                            text = "Пустое название у ${invalidNames.size} сценариев. Заполните названия и повторите экспорт; импорт целиком заблокирован.",
                             color = colors.error,
                             style = typography.bodyMedium,
                             modifier = Modifier.padding(top = 8.dp)
