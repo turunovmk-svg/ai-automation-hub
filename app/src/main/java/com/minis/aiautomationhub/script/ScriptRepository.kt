@@ -77,13 +77,13 @@ class ScriptRepository private constructor(context: Context) {
     }
 
     /**
-     * Save an imported batch as one SharedPreferences editor transaction.
+     * Save an imported batch with one SharedPreferences editor commit.
      * Reject malformed/duplicate IDs before mutating preferences; never report a
      * partial per-script import. Existing scripts may be replaced, matching the
      * editor's explicit overwrite import behavior.
      */
     @Synchronized
-    fun saveScriptsAtomically(scripts: List<ScriptDefinition>, overwrite: Boolean = true): Boolean {
+    fun saveScriptsBatch(scripts: List<ScriptDefinition>, overwrite: Boolean = true): Boolean {
         if (scripts.isEmpty()) return false
         val ids = HashSet<String>()
         for (script in scripts) {
