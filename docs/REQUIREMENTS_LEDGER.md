@@ -774,23 +774,22 @@ No merge, deployment, release, APK packaging or device test has been performed.
 - No source code, deployment, merge, APK packaging or device testing was changed/performed during this follow-up; this update records reviewed evidence only.
 
 
-## Live deployment/source drift follow-up — 2026-12-22
+## Latest verified checkpoint — 2026-12-22 (PR #23 SHA `bf1b7c88f935c9d564e07945a8c5f8502783bff9`)
 
-- **Deployed-state evidence (read-only Cloudflare API):** Worker `ai-automation-hub-backend` has production environment binding, `API_TOKEN` secret binding, D1 binding, and an enabled `workers.dev` hostname. Deployed bundle source has a central auth gate before route dispatch: only `GET /health` is exempt; all other routes require a valid Bearer token and missing/invalid token returns 401. The token value was not retrieved.
-- Cloudflare Access is not enabled. Do not state that Access protects this Worker. The app-level shared Bearer token is the observed control.
-- **Unresolved reproducibility/security gap:** the deployed bundle's auth gate and route contract do not match checked-in `backend/src/index.ts` at PR #23 candidate `79d3f97248da5ce483bcb1b2b02a52f00945108b`. Source in that branch has no visible central auth gate in the workflow/run router. Deployment may currently be guarded, but that guard is not reproducible from the reviewed source candidate. Shared-token auth also does not prove owner-scoped data isolation.
-- Issue #24 remains open and has a new evidence comment. Do not deploy either Worker until the source artifact/route contract and authorization model are reconciled. Do not patch by hard-coding a shared key or relying on CORS.
-- Config findings: checked-in `backend/wrangler.toml` has empty `database_id`; `backend/worker/wrangler.toml` has placeholder D1 ID. The live Worker has a real D1 binding; this is another indication that checked-in config does not fully reproduce the live deployment.
-- Verification scope: Cloudflare metadata and deployed bundle were read only; no live request with missing token was sent, no production settings changed, and no deploy was performed. Treat auth behavior as **source/config inspected**, not end-to-end penetration-tested.
+- **New SSRF hardening:** `UrlGuard.kt` now trims trailing dots for local-hostname policy matching. `UrlGuardTest.kt` covers `localhost.`, `localhost.localdomain.`, `router.local.`, `service.internal.`, and `device.home.arpa.`. Exact-head GitHub Actions run [51126431281](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51126431281) passed Android compile/unit tests and backend type-check/build/tests/SQL atomicity/HTTP smoke checks. No APK was packaged and no device was tested.
+- **CircleCI remains unresolved:** current status for SHA `bf1b7c88f935c9d564e07945a8c5f8502783bff9` reports `backend_tests=failure` and `android_build=pending`. CircleCI job URL is visible in GitHub status metadata, but logs are not accessible through the currently connected tools. No root cause has been established.
+- **Live Worker evidence:** read-only Cloudflare API inspection shows production `ai-automation-hub-backend` has `API_TOKEN` secret binding, D1 binding and enabled `workers.dev`; deployed bundle enforces Bearer auth centrally except `GET /health`. Cloudflare Access is not enabled. No secret value was read.
+- **Source/deployment drift remains P0:** deployed bundle auth and routes do not match checked-in `backend/src/index.ts` on PR #23. Shared service-token auth does not establish per-user ownership. Issue #24 remains open and now includes the deployed-state evidence. Do not deploy either checked-in Worker project until source, route contract, trust model and negative tests are reconciled.
+- Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains draft/open/unmerged. No merge, deployment, release, APK packaging or device test.
 
-### Revised next actions (ordered)
-1. Reconcile the deployed Worker bundle and route contract with a versioned source commit; identify which checked-in Worker project is intended to own the live name.
-2. Define the trust model: single-user/service-token API or authenticated per-user ownership. If multiple users are supported, enforce owner-scoped workflow/run access and add cross-user negative tests.
-3. Diagnose CircleCI `backend_tests` from logs or an authorized exact command; do not call it fixed until evidence is available.
-4. Continue URL/SSRF review, especially external-browser DNS TOCTOU, subresource coverage and proxy-boundary tests.
-5. Complete sensitive-header/secret lifecycle review across editor, import/export, sync, runtime, checkpoints and execution history.
-6. Test cancellation propagation, blocking HTTP stop behavior, process death/recovery, lock expiry, duplicate runs and post-reboot secret access.
-7. Finish editor/runtime parity and UX P0 regression matrix; reconcile PRs #15–#21 file by file.
-8. Continue managed browser isolation, session lifecycle, plan-act-observe-verify and prompt-injection protections; audit Telegram Saved Messages and X/TikTok integration contracts.
-9. Keep this ledger, index, static audit, branch reconciliation and UX audit synchronized; no duplicate reports.
-10. Only after source and automated gates pass, request separate approval for remote APK packaging and then separate approval for device validation. No merge/deploy/release without explicit approval.
+### План следующих действий
+1. Diagnose CircleCI backend test failure from logs or an authorized exact command; do not mask it with retries.
+2. Reconcile the live Worker bundle and route contract with a reviewed source commit; determine which Worker project owns the live Worker name.
+3. Choose and enforce the authorization trust model. If multi-user, enforce owner-scoped workflow/run access and cross-user negative tests; do not rely on a shared token alone for account isolation.
+4. Continue URL/SSRF review, including DNS rebinding, subresources, redirects and external-browser DNS TOCTOU.
+5. Complete secret/header lifecycle review across editor, import/export, sync, runtime, checkpoints, execution history and provider adapters.
+6. Test cancellation, Worker stop, blocking HTTP interruption, process death/recovery, lock expiry, duplicate runs and headless secret access.
+7. Finish editor/runtime parity and UX P0 tests; reconcile PRs #15–#21 by file-level evidence only.
+8. Continue managed browser isolation/plan-act-observe-verify and Telegram/X/TikTok integration audit.
+9. Keep the canonical index, ledger, static audit, branch reconciliation and UX audit synchronized with exact SHAs and evidence; no duplicate reports.
+10. After source/automated gates pass, request explicit approval for remote APK packaging and separate approval for device validation. No merge/deploy/release without approval.

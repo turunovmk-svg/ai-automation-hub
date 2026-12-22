@@ -209,3 +209,22 @@ Read-only Cloudflare API inspection was performed after the earlier static audit
 - The deployed Bearer token is a shared service token. It proves an unauthenticated caller is intended to be blocked, but it does not prove per-user ownership or cross-account isolation. Do not describe account-level isolation as implemented.
 - Issue [#24](https://github.com/turunovmk-svg/ai-automation-hub/issues/24) remains open. A follow-up comment records these findings. Required gates: reconcile deployed bundle with a versioned source snapshot; decide whether this API is strictly single-user/service-token scoped or needs authenticated owner-scoped access; add negative tests for missing/wrong token and data access; verify the exact deployment artifact corresponds to reviewed source. No deploy/config change was made.
 - Live Worker architecture was inspected read-only at 2026-12-22 17:39 UTC. This is configuration/source inspection, not an unauthenticated HTTP penetration test or proof that every external path is protected.
+
+
+## URL/SSRF follow-up — trailing-dot local hostname bypass (2026-12-22)
+
+Static review found that local-name checks compared the URI host directly to `localhost` and suffixes such as `.local` / `.internal`. DNS treats a trailing dot as the absolute form of the same hostname, so syntax-only validation could miss forms such as `router.local.` or `localhost.`. The external-browser path performs DNS preflight and the managed browser's pinned proxy validates actual CONNECT destinations, but tightening syntax-stage policy removes a needless inconsistency.
+
+Fix on PR #23 branch `fix/p0-main-kotlin-compile-2026-12-22`, commit `bf1b7c88f935c9d564e07945a8c5f8502783bff9`:
+- `app/src/main/java/com/minis/aiautomationhub/script/UrlGuard.kt`: normalize trailing dots for local-host and blocked-suffix matching.
+- `app/src/test/java/com/minis/aiautomationhub/script/UrlGuardTest.kt`: add regression coverage for five local names with trailing dots.
+- Exact-head GitHub Actions run [51126431281](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51126431281) passed Android compile/unit tests and backend checks. No APK/device test.
+- Residual boundary: external `ACTION_VIEW` hands off to another browser, whose later DNS lookup cannot be pinned by the app. Keep this documented as TOCTOU risk; managed WebView proxy independently resolves, rejects private/reserved answers, and connects to the validated address.
+
+## Live Worker deployment/source drift — 2026-12-22
+
+Read-only Cloudflare API inspection confirms that the deployed `ai-automation-hub-backend` Worker has production environment, a secret binding named `API_TOKEN`, D1 binding and enabled `workers.dev`. Its downloaded bundle has a central `checkApiAuth()` before route dispatch; only `GET /health` is public, and missing/invalid Bearer token returns 401. Cloudflare Access is not enabled. The secret value was not read and no live settings changed.
+
+The deployed bundle's auth and route contract differs from checked-in `backend/src/index.ts` on PR #23 candidate. The deployed service appears application-token protected, but this does not establish per-user isolation or reproducibility from the checked-in source. Issue #24 remains open; a follow-up comment records the evidence. Treat as a source/deployment P0 blocker until the intended Worker, route contract, auth model and negative tests are reconciled.
+
+CircleCI still reports `backend_tests=failure` on the latest PR #23 candidate and `android_build=pending` at the last status poll; logs are not available through the current connected tools. GitHub Actions run `51126431281` passed all jobs. Do not describe CI as globally green.
