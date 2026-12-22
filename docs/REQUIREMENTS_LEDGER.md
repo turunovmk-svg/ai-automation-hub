@@ -1881,3 +1881,32 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - The repository still contains `.circleci/config.yml`. This file alone does not prove CircleCI is currently running or that its project integration is disabled. Do not claim it has been disabled from this repository-only change. If its duplicate checks keep appearing, disable the project/pipeline in CircleCI settings or remove the integration separately; do not make CircleCI a second source of truth.
 - Current source HEAD at policy update: `1d467e6da6c3300ec7593a84ca857c7a835f0c23`. GitHub Actions run `51173704113`: backend job succeeded; Android job was still in progress when recorded. The subsequent source commit for script-ID validation still needs its own run result before the code is called verified.
 - No APK packaging, device tests, merge, deployment or release authorized.
+
+
+## Continuation checkpoint — exact-head GitHub Actions green + progress-calibration (2026-12-22)
+
+- Source branch: `fix/p0-main-kotlin-compile-2026-12-22`.
+- Exact source HEAD: `1d467e6da6c3300ec7593a84ca857c7a835f0c23`.
+- GitHub Actions run [51173704113](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51173704113) is now **green on the exact HEAD**: backend type-check/build/tests, Worker tests, SQL atomicity and HTTP smoke checks passed; Android Kotlin compile and JVM unit tests passed. Workflow intentionally does not package an APK.
+- This verifies the recent script-ID validation/tombstone compatibility change plus the accumulated changes on this branch as covered by this workflow. It does not prove UI end-to-end behavior, device runtime behavior, crash-safe persistence, APK packaging, or production deployment.
+- Overall product readiness remains **37%**. This is intentionally unchanged: the latest verified work is a correctness/test milestone, not a complete user-visible feature. Previous reports were too focused on incremental code changes and not explicit enough about the gap between verified code and complete product capabilities.
+- Progress-report rule going forward: track completed user-visible capability milestones separately from engineering/verification activity. Do not increase overall readiness merely because tests were added or CI passed. For each milestone, record scope, acceptance criteria, exact commit/run, remaining blockers, and a clear pass/partial/fail status. Recalibrate the percentage only after reviewing the full requirements ledger against this rule; do not invent precision.
+- Process correction: prioritize end-to-end vertical slices with visible outcomes over serial isolated test additions. First finish graph gesture behavior as one bounded milestone, then durable storage design/implementation, then editor/preflight integration. Do not start parallel speculative features while a current gate is unresolved.
+- No APK packaging, device test, merge, deployment or release. Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains open/draft/unmerged. GitHub Actions only is authoritative CI; do not use CircleCI.
+- Remaining full-product estimate remains **6–12 weeks / 160–280 engineering hours**; nearest editor/import/backend-contract milestone estimate **2–5 working days**, conditional on no major blocker. Estimates are planning ranges, not guarantees.
+
+### План следующих действий
+
+1. Begin graph gesture milestone by inspecting the current graph composable, drag policy, persistence callbacks, and existing tests on exact HEAD. Add only tests matching actual behavior and avoid guessed APIs.
+2. Complete and verify drag lifecycle: one persistence per completed drag, cancel rollback, px/dp conversion, multi-pointer pan/zoom, refreshed callbacks, save/reopen, nested branch/Loop/Foreach edges.
+3. Design storage durability before coding: compare Room transaction vs recoverable journal against current SharedPreferences schema and sync/tombstone semantics; choose one bounded migration and test failed writes/restart recovery.
+4. Complete editor/preflight vertical slice: edit→refresh→validate→launch gate→truthful execution state, including import collisions and save failures.
+5. Implement explain-and-fix with exact failing step/cause, minimal diff preview and explicit confirmation.
+6. Continue URL/SSRF audit: DNS rebinding, redirects, WebView subresources, proxy boundary and external-browser TOCTOU.
+7. Audit sensitive-header/secret lifecycle across editor, import/export, sync, runtime, checkpoints, history, providers and logs.
+8. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+9. Resolve backend Worker provenance/API contract; verify owner-scoped auth with missing/wrong credential and cross-owner negative tests. Keep deployment blocked.
+10. Finish safe backup/restore preview, run notifications and secret-use inventory/rotation.
+11. Continue managed AI browser profile isolation and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+12. Reconcile PRs #15–#21 file by file; keep this ledger and `PROJECT_INDEX.md` as the only canonical status/navigation sources.
+13. After automated gates pass, ask separately for approval for remote APK packaging and separate device validation. Never merge/deploy/release without explicit approval.
