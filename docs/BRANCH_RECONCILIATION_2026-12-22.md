@@ -271,3 +271,15 @@ Evidence: PR #15 run `51106975153` failed at `:app:compileDebugKotlin`; PR #23 r
 **Decision:** do not copy these ten source changes into PR #15 automatically. They are already present in PR #23, which is the source-fix branch. Keep PR #15's purpose limited to CI/workflow cleanup and treat its red Android status as an integration-order dependency. Before integration, review exact PR base/head SHAs and the intended merge order; no merge is authorized. After PR #23 is approved and integrated, refresh/re-run PR #15 against the updated base (or rebase it only with explicit authorization and a reviewed diff).
 
 This comparison resolves the immediate reason for the different CI results; it does not resolve remaining runtime/security findings or establish main-branch health.
+
+
+## Follow-up compare: PR #15 vs PR #23 — 2026-12-22 late pass
+
+Compared exact heads:
+- PR #15 head: `b692345e6d2cfe9a45b212fc6fde8f161f9849e0`
+- PR #23 head at comparison: `acd39b21aedc626a9dacc4cfb9251c4ff09b17ed`
+- GitHub compare result: `diverged`, 17 commits ahead / 9 behind, merge base `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+
+The compare reports 17 changed files, including the workflow, ten compiler-related source files, credential-sync regression test, and new cancellation regression test. This confirms PR #15 and PR #23 are not safe to stack by simply merging one into the other; their heads are diverged despite sharing main as merge base. PR #23 contains source fixes and now has an exact-head CI run in progress (run [51108736598](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51108736598)). PR #15's Android job failed on its own head in run [51106975153](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51106975153).
+
+**Integration decision:** keep both draft/unmerged until PR #23 exact-head CI completes. If green, use PR #23 as the reviewed source+workflow candidate and port only any still-needed app-label change from PR #15 as a narrow patch after comparing current manifests. Do not merge PR #15 first, do not merge the two divergent heads blindly, and do not treat a green PR #23 run as evidence that main is green.
