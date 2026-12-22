@@ -30,7 +30,7 @@ object VaultCrypto {
             plaintextBytes.fill(0)
             throw IllegalArgumentException("Vault plaintext is too large.")
         }
-        try {
+        return try {
             val salt = ByteArray(SALT_BYTES).also(SecureRandom()::nextBytes)
             val iv = ByteArray(IV_BYTES).also(SecureRandom()::nextBytes)
             val keyBytes = deriveKey(passphrase, salt)
