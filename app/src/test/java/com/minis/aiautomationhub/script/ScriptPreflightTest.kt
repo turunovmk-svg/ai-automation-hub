@@ -75,6 +75,22 @@ class ScriptPreflightTest {
     }
 
     @Test
+    fun `preflight flattens deeply nested workflows without recursive stack growth`() {
+        var nested: ScriptStep = ScriptStep.HttpRequest(method = "GET", url = "", id = "deep-http")
+        repeat(2_500) { index ->
+            nested = ScriptStep.Loop(count = 1, body = listOf(nested), id = "preflight-loop-$index")
+        }
+        val script = ScriptDefinition(id = "deep-preflight", name = "Deep preflight", steps = listOf(nested))
+
+        val preview = ScriptPreflight.inspect(script)
+
+        assertEquals(2_501, preview.stepCount)
+        assertFalse(preview.canRun)
+        assertTrue(preview.actions.any { it.stepId == "deep-http" })
+        assertTrue(preview.validationIssues.any { it.stepId == "deep-http" && it.severity == Severity.ERROR })
+    }
+
+    @Test
     fun `preflight rejects empty workflow and never executes a step`() {
         val preview = ScriptPreflight.inspect(ScriptDefinition(id = "empty", name = "Empty"))
 
