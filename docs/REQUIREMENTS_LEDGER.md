@@ -1718,3 +1718,19 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - CI evidence refreshed for the exact source SHA: GitHub Actions run [51167960316](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51167960316) passed Android Kotlin compile/JVM tests and backend checks. Combined status now reports CircleCI `android_build=success` and `backend_tests=success`. No APK packaging or device UI test.
 - Current design status: **foundation implemented; polish and accessibility unverified; product UI not complete**. Next design pass should be incremental: (1) add bundled fonts only after license/assets are verified, (2) audit touch targets/contrast/scaling and component consistency, (3) add navigation and graph interaction UI tests, (4) review novice/pro mode and execution-state presentation, (5) only then seek authorized APK/device visual validation. Do not start a full UI rewrite.
 
+
+
+## Source checkpoint — 2026-12-22 (safe import/export UI wiring)
+
+- Source branch: `fix/p0-main-kotlin-compile-2026-12-22`.
+- Latest source commit authored in this work block: `a1f467a9636624372ad7fec5343dd430c04ecd10` ([commit](https://github.com/turunovmk-svg/ai-automation-hub/commit/a1f467a9636624372ad7fec5343dd430c04ecd10)). This is a source-only commit. **Exact-head CI is not yet visible/confirmed** for this SHA; do not assume compile/test success. Previous confirmed SHA `d1e171ca6e060dfbe374cc8f63ffa150686a73dc` passed GitHub Actions run [51159618615](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51159618615) (Android Kotlin compile/JVM tests and backend checks); CircleCI Android/backend statuses were both success for that earlier SHA.
+- `app/src/main/java/com/minis/aiautomationhub/ui/SettingsScreen.kt` now connects the existing bounded `ScriptTransfer` implementation to Android document pickers:
+  - Export writes the selected JSON document through `CreateDocument`; export serialization is already bounded by `ScriptTransfer.MAX_IMPORT_CHARS` and `MAX_SCRIPTS_PER_DOCUMENT`.
+  - Import reads at most `MAX_IMPORT_CHARS` before parsing, and parsing runs off the UI thread.
+  - A preview lists a bounded number of truncated script names and requires user confirmation before persistence.
+  - Existing IDs cause the entire import to be blocked; import calls `saveScriptsBatch(..., overwrite=false)` and does not intentionally overwrite existing scripts.
+  - Script persistence runs on `Dispatchers.IO`; UI reports generic failures without echoing untrusted JSON or exception payloads.
+- Commits composing this change on the source branch: `ec0a2015b06d5f7d9453db709bc2e33888022f37` (initial UI wiring), `e13e939472961ac850dc56fda63312951908960e` (error visibility and bounded preview), `cedf45c9cca4ad6f216a4d3073ee98eadd6c24e7` (preview line breaks), `a1f467a9636624372ad7fec5343dd430c04ecd10` (off-main-thread persistence).
+- Verification gaps: exact-head GitHub Actions and CircleCI for the new code have not appeared in the status lookup yet. No UI-level test validates document picker lifecycle, file read/write, preview/conflict handling, cancellation, or settings navigation. No APK packaging/device validation.
+- Known follow-up: confirm CI on exact source SHA and fix any compile/test failure immediately; add focused tests for import/export UI orchestration where test infrastructure permits. The underlying `ScriptRepository` still uses `SharedPreferences`; a single editor `commit()` is not a crash-safe database transaction. Do not claim durable atomicity until Room/recoverable journal and process/disk-failure tests are implemented.
+- `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains unmerged. No APK packaging, device test, deployment or release.
