@@ -772,3 +772,25 @@ No merge, deployment, release, APK packaging or device test has been performed.
 - `backend/worker/wrangler.toml` still has placeholder `database_id = "REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID"`; `backend/wrangler.toml` has an empty D1 ID. Neither Worker is deploy-ready from checked-in config.
 - Exact-head GitHub Actions run `51121595233` contains successful backend and Android jobs. A separately fetched combined status for the same SHA reported CircleCI `backend_tests=failure`, `android_build=success`; CircleCI logs are not exposed by the available connector in this session, so that failure remains unclassified and must not be described as fixed.
 - No source code, deployment, merge, APK packaging or device testing was changed/performed during this follow-up; this update records reviewed evidence only.
+
+
+## Live deployment/source drift follow-up — 2026-12-22
+
+- **Deployed-state evidence (read-only Cloudflare API):** Worker `ai-automation-hub-backend` has production environment binding, `API_TOKEN` secret binding, D1 binding, and an enabled `workers.dev` hostname. Deployed bundle source has a central auth gate before route dispatch: only `GET /health` is exempt; all other routes require a valid Bearer token and missing/invalid token returns 401. The token value was not retrieved.
+- Cloudflare Access is not enabled. Do not state that Access protects this Worker. The app-level shared Bearer token is the observed control.
+- **Unresolved reproducibility/security gap:** the deployed bundle's auth gate and route contract do not match checked-in `backend/src/index.ts` at PR #23 candidate `79d3f97248da5ce483bcb1b2b02a52f00945108b`. Source in that branch has no visible central auth gate in the workflow/run router. Deployment may currently be guarded, but that guard is not reproducible from the reviewed source candidate. Shared-token auth also does not prove owner-scoped data isolation.
+- Issue #24 remains open and has a new evidence comment. Do not deploy either Worker until the source artifact/route contract and authorization model are reconciled. Do not patch by hard-coding a shared key or relying on CORS.
+- Config findings: checked-in `backend/wrangler.toml` has empty `database_id`; `backend/worker/wrangler.toml` has placeholder D1 ID. The live Worker has a real D1 binding; this is another indication that checked-in config does not fully reproduce the live deployment.
+- Verification scope: Cloudflare metadata and deployed bundle were read only; no live request with missing token was sent, no production settings changed, and no deploy was performed. Treat auth behavior as **source/config inspected**, not end-to-end penetration-tested.
+
+### Revised next actions (ordered)
+1. Reconcile the deployed Worker bundle and route contract with a versioned source commit; identify which checked-in Worker project is intended to own the live name.
+2. Define the trust model: single-user/service-token API or authenticated per-user ownership. If multiple users are supported, enforce owner-scoped workflow/run access and add cross-user negative tests.
+3. Diagnose CircleCI `backend_tests` from logs or an authorized exact command; do not call it fixed until evidence is available.
+4. Continue URL/SSRF review, especially external-browser DNS TOCTOU, subresource coverage and proxy-boundary tests.
+5. Complete sensitive-header/secret lifecycle review across editor, import/export, sync, runtime, checkpoints and execution history.
+6. Test cancellation propagation, blocking HTTP stop behavior, process death/recovery, lock expiry, duplicate runs and post-reboot secret access.
+7. Finish editor/runtime parity and UX P0 regression matrix; reconcile PRs #15–#21 file by file.
+8. Continue managed browser isolation, session lifecycle, plan-act-observe-verify and prompt-injection protections; audit Telegram Saved Messages and X/TikTok integration contracts.
+9. Keep this ledger, index, static audit, branch reconciliation and UX audit synchronized; no duplicate reports.
+10. Only after source and automated gates pass, request separate approval for remote APK packaging and then separate approval for device validation. No merge/deploy/release without explicit approval.

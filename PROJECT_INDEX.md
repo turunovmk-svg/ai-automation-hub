@@ -332,3 +332,12 @@ GitHub compare results confirm PR branches must not be blindly combined:
 - Both Worker configs contain placeholder/empty D1 database IDs; neither is deploy-ready.
 - GitHub exact-head run `51121595233` has successful backend and Android jobs; the separately reported CircleCI backend failure remains unclassified due unavailable logs.
 - Continue the complete ordered plan in the requirements ledger. Do not build, deploy, merge, or release without explicit approval.
+
+
+### Live backend drift follow-up — 2026-12-22
+
+- Read-only Cloudflare API inspection confirms the deployed `ai-automation-hub-backend` Worker has `ENVIRONMENT=production`, a secret binding named `API_TOKEN`, and a central Bearer-token check before route dispatch. Only `GET /health` is public; Cloudflare Access is not enabled. The Worker has an enabled `workers.dev` hostname, so application authentication is the observed boundary.
+- The deployed bundle and checked-in `backend/src/index.ts` at PR #23 SHA `79d3f97248da5ce483bcb1b2b02a52f00945108b` differ in auth enforcement and route contract. This is a source/deployment reproducibility blocker, not evidence that the deployed API is currently open. The shared token does not establish per-user data isolation.
+- Follow-up added to [Issue #24](https://github.com/turunovmk-svg/ai-automation-hub/issues/24); keep it open until drift, authorization model and negative tests are resolved. No live configuration/deployment change.
+- GitHub exact-head Actions run `51121595233` passed; CircleCI `backend_tests` remains an unclassified reported failure because logs are not available through the current connected tools.
+- Continue the full ordered plan in `docs/REQUIREMENTS_LEDGER.md`; current overall product estimate remains ~37%, not test coverage. No merge, APK packaging, device test or release.
