@@ -257,3 +257,11 @@ Start future work from this checkpoint and the latest “План следующ
 - Follow-up commit `0d2490582903028798f9ae0003db12de176fa373` fixes two save-failure UX paths in `RoutesScreen.kt`: don't open a step editor if the newly added step could not be persisted, and keep the property dialog open when saving fails so entered values can be retried. Exact-head CI has not yet appeared in workflow results; status pending.
 - PR #23 remains open/draft/unmerged; main unchanged. No APK packaging, device test, deployment or release.
 - Overall product scope estimate remains 35%; full product remaining 6–12 weeks / 160–280 engineering hours; controlled remote APK MVP 1–2 weeks after explicit approval.
+
+
+## Latest continuation checkpoint — 2026-12-22, current source head
+
+- Latest PR #23 source head: `3d5c2cf0147278e8d040843806d043a2e0dce983` (draft/unmerged). No main merge, APK, device test, deployment or release.
+- Previous exact-head CI run [51115270655](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51115270655) passed backend and Android compile/unit tests for SHA `8c9eeedcbe56303853d9c0d0921419291d7df4d7`.
+- Subsequent commits: `0d249058...` preserves step editor state on save failure; `cfab4395...` improves touch targets, gives graph ports 48dp hit areas with semantics, and clears invalid self-connection state; `3d5c2cf0...` bounds import JSON size and script count and prevents echoing untrusted app metadata in errors. Exact-head CI for the latest source head is not yet confirmed.
+- Current scope estimate 35%; remaining full product 6–12 weeks / 160–280 engineering hours; controlled remote APK MVP 1–2 weeks after explicit approval.
