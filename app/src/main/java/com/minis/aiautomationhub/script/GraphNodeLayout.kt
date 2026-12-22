@@ -37,30 +37,36 @@ internal fun buildGraphNodeLayout(
         val item = pending.removeLast()
         val step = item.step
         if (!visited.add(step.id)) continue
-        result[step.id] = persisted[step.id] ?: NodePosition(item.defaultX, item.defaultY)
+        val position = persisted[step.id] ?: NodePosition(item.defaultX, item.defaultY)
+        result[step.id] = position
+        // Child defaults must follow the parent's committed position. Otherwise
+        // dragging a parent while its children have no persisted coordinates leaves
+        // those children behind at their original generated coordinates.
+        val baseX = position.x
+        val baseY = position.y
 
         val children = when (step) {
             is ScriptStep.Condition -> buildList {
                 step.onTrue.forEachIndexed { index, child ->
-                    add(PendingPlacement(child, item.defaultX + 236f, item.defaultY + 90f + index * 80f))
+                    add(PendingPlacement(child, baseX + 236f, baseY + 90f + index * 80f))
                 }
                 step.onFalse.forEachIndexed { index, child ->
-                    add(PendingPlacement(child, item.defaultX, item.defaultY + 90f + index * 80f))
+                    add(PendingPlacement(child, baseX, baseY + 90f + index * 80f))
                 }
             }
             is ScriptStep.UserConfirmation -> buildList {
                 step.onConfirm.forEachIndexed { index, child ->
-                    add(PendingPlacement(child, item.defaultX + 236f, item.defaultY + 90f + index * 80f))
+                    add(PendingPlacement(child, baseX + 236f, baseY + 90f + index * 80f))
                 }
                 step.onCancel.forEachIndexed { index, child ->
-                    add(PendingPlacement(child, item.defaultX, item.defaultY + 90f + index * 80f))
+                    add(PendingPlacement(child, baseX, baseY + 90f + index * 80f))
                 }
             }
             is ScriptStep.Loop -> step.body.mapIndexed { index, child ->
-                PendingPlacement(child, item.defaultX + 236f, item.defaultY + 90f + index * 80f)
+                PendingPlacement(child, baseX + 236f, baseY + 90f + index * 80f)
             }
             is ScriptStep.Foreach -> step.body.mapIndexed { index, child ->
-                PendingPlacement(child, item.defaultX + 236f, item.defaultY + 90f + index * 80f)
+                PendingPlacement(child, baseX + 236f, baseY + 90f + index * 80f)
             }
             else -> emptyList()
         }
