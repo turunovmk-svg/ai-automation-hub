@@ -51,6 +51,8 @@ class GraphDragPolicyTest {
         assertEquals(16f, graphPortCenterYDp(0, 1f), 0f)
         assertEquals(40f, graphPortCenterYDp(1, 1f), 0f)
         assertEquals(60f, graphPortCenterYDp(1, 1.5f), 0f)
+        assertEquals(-8f, graphPortTopOffsetDp(0, 1f), 0f)
+        assertEquals(-17.6f, graphPortTopOffsetDp(0, 0.4f), 0.001f)
         assertTrue(graphNodeWidthDp(2.5f) <= 320f)
     }
 
