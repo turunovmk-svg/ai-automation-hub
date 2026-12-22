@@ -713,9 +713,17 @@ fun RoutesScreen(
                                     // the complete batch through one repository editor commit.
                                     val saved = repository.saveScriptsBatch(imported, overwrite = true)
                                     if (saved) {
+                                        val selectedScriptId = editing?.id
                                         scripts = repository.getScripts()
-                                        editing = scripts.firstOrNull { current -> current.id == editing?.id }
-                                            ?: editing ?: scripts.firstOrNull()
+                                        editing = scripts.firstOrNull { current -> current.id == selectedScriptId }
+                                            ?: scripts.firstOrNull()
+                                        // Import may replace the selected workflow's graph layout and step IDs.
+                                        // Refresh derived editor state so a later save cannot overwrite the
+                                        // imported layout or leave stale selections/actions attached to old steps.
+                                        layout = editing?.layout ?: emptyMap()
+                                        selectedStepId = null
+                                        stepToEdit = null
+                                        pendingPort = null
                                         validationMessage = "Импортировано сценариев: ${imported.size}"
                                     } else {
                                         validationMessage =
