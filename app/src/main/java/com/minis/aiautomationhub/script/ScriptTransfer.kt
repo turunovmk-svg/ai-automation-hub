@@ -128,9 +128,16 @@ object ScriptTransfer {
         if (app != null && app != APP_ID) {
             throw IllegalArgumentException("Документ от другого приложения: $app")
         }
-        val version = (map["version"] as? Number)?.toInt() ?: FORMAT_VERSION
-        if (version > FORMAT_VERSION) {
-            throw IllegalArgumentException("Версия формата $version не поддерживается (максимум $FORMAT_VERSION)")
+        val version = when (val rawVersion = map["version"]) {
+            null -> FORMAT_VERSION
+            is Number -> {
+                val numeric = rawVersion.toDouble()
+                if (numeric != numeric.toLong().toDouble() || numeric < 1 || numeric > FORMAT_VERSION) {
+                    throw IllegalArgumentException("Версия формата не поддерживается")
+                }
+                numeric.toInt()
+            }
+            else -> throw IllegalArgumentException("Некорректная версия формата")
         }
 
         val scriptsRaw = map["scripts"] as? List<*>
