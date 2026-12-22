@@ -91,7 +91,7 @@ Proposed fix: [PR #21](https://github.com/turunovmk-svg/ai-automation-hub/pull/2
 - Limit transfer import/export to 5,000,000 characters and 500 scripts; bound aggregate export size incrementally.
 - Reject duplicate IDs in import and export; validate exported scripts before including them.
 - Reject deeply nested/unbalanced JSON before Gson parses the wrapper and safely skip non-object entries.
-- Add nine regression tests for size/count/nesting, malformed entries, duplicate IDs and invalid/oversized export cases.
+- Add ten regression tests for size/count/nesting, malformed entries, duplicate IDs and invalid/oversized export cases.
 - Two files changed; read-back and compare verified, ten commits ahead/zero behind main.
 - No tests/build/CI. UI handling of the new `IllegalArgumentException` messages remains unverified.
 
