@@ -1933,3 +1933,23 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 6. Continue URL/SSRF, secret/header lifecycle, worker cancellation/recovery, backend ownership/auth, backups/notifications, managed AI browser, Telegram and X/TikTok contracts.
 7. Reconcile PRs #15–#21 and keep this ledger plus `PROJECT_INDEX.md` as the sole canonical project map/status.
 8. After automated gates pass, request separate approval for remote APK packaging and device validation. Never merge/deploy/release without explicit approval.
+
+
+### Android test compile failure and targeted correction — 2026-12-22
+
+- Source branch: `fix/p0-main-kotlin-compile-2026-12-22`.
+- Failed source commit: `f4d10fb2f2809cb9a31148a8a42e3d1b20781e34`; GitHub Actions run `51174483699`.
+- Evidence: backend job passed; Android job failed at `ScriptRepositoryBatchPersistenceTest.kt:310` with Kotlin error “Smart cast to 'Map<String, NodePosition>' is impossible” for `initial.layout`. Android main-source Kotlin compilation completed; unit-test Kotlin compilation did not.
+- Fix commit: `f81668a8709c9ca4847ab1e41bccc47ed7660e37`. The test now captures `requireNotNull(initial.layout)` once as `initialLayout` and uses it for the start position and updated map. Change verified by fetching the committed file and reviewing the commit diff.
+- CI status for fix commit: **PENDING / NOT YET OBSERVED**. Immediate lookups for `pull_request` and `push` events returned no run. Do not claim the fix passes until a GitHub Actions run for the exact commit is available.
+- No other source changes are being stacked before this verification. Main remains unchanged; PR #23 remains open/draft/unmerged. GitHub Actions only; no CircleCI, APK packaging, device tests, merge, deployment or release.
+- Product readiness remains **37%**. Full-product estimate remains **6–12 weeks / 160–280 engineering hours**; nearest bounded milestone **2–5 working days**, contingent on CI and scope.
+
+### План следующих действий
+
+1. Obtain and inspect GitHub Actions results for `f81668a8709c9ca4847ab1e41bccc47ed7660e37`. If no run appears, document the connector/trigger limitation and do not mark the test verified.
+2. If CI passes, continue the graph gesture milestone with actual Compose interaction coverage: save once per completed drag, rollback on cancellation, px/dp and scale correctness, two-pointer pan/zoom, refreshed callbacks, and nested Branch/Loop/Foreach layouts.
+3. If CI fails, inspect the exact failing log and fix the smallest root cause before adding any more source changes.
+4. Continue storage durability, editor/preflight and accessibility, explain-and-fix, URL/SSRF, secret/header lifecycle, worker cancellation/recovery, backend ownership/auth, backup/notifications, managed AI browser, Telegram and X/TikTok.
+5. Reconcile PRs #15–#21; keep `PROJECT_INDEX.md` and this ledger as the canonical navigation/status source.
+6. After automated gates pass, request separate approval for remote APK packaging and device validation. No merge/deployment/release without explicit approval.
