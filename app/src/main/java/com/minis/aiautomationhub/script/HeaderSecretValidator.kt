@@ -12,13 +12,16 @@ internal object HeaderSecretValidator {
 
     fun isSensitiveHeaderName(name: String): Boolean {
         val normalized = name.trim().lowercase().replace('-', '_')
+        val compact = normalized.replace("_", "")
         return normalized in setOf(
             "authorization", "proxy_authorization", "cookie", "set_cookie",
             "x_api_key", "api_key", "apikey", "access_key", "x_access_key", "x_auth_token"
         ) || listOf(
             "auth", "token", "secret", "password", "credential", "session", "cookie",
             "jwt", "signature", "api_key", "access_key", "client_key", "private_key", "bearer"
-        ).any { normalized.contains(it) }
+        ).any { normalized.contains(it) } || listOf(
+            "apikey", "accesskey", "clientkey", "privatekey"
+        ).any { compact.contains(it) }
     }
 
     private fun isAuthorizationHeader(name: String): Boolean {
