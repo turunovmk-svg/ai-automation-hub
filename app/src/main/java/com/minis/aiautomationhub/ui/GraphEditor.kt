@@ -334,6 +334,44 @@ fun GraphEditor(
             Box(
                 modifier = Modifier
                     .size(48.dp)
+                    .semantics { contentDescription = "Вписать весь граф в экран" }
+                    .clickable {
+                        val positions = layout.values
+                        if (positions.isNotEmpty()) {
+                            val minX = positions.minOf { it.x }
+                            val minY = positions.minOf { it.y }
+                            val maxX = positions.maxOf { it.x + 200f }
+                            val maxY = positions.maxOf { it.y + 80f }
+                            val contentWidth = (maxX - minX).coerceAtLeast(1f)
+                            val contentHeight = (maxY - minY).coerceAtLeast(1f)
+                            val availableWidth = (viewportWidth - 32f).coerceAtLeast(1f)
+                            val availableHeight = (viewportHeight - 88f).coerceAtLeast(1f)
+                            val fittedScale = minOf(
+                                availableWidth / contentWidth,
+                                availableHeight / contentHeight
+                            ).coerceIn(0.4f, 2.5f)
+                            val fittedNodeWidth = graphNodeWidthDp(fittedScale)
+                            val scaledMinX = minX * fittedScale
+                            val scaledMinY = minY * fittedScale
+                            val scaledMaxX = positions.maxOf { it.x * fittedScale + fittedNodeWidth }
+                            val scaledMaxY = positions.maxOf { it.y * fittedScale + 80f * fittedScale }
+                            scale = fittedScale
+                            pan = Offset(
+                                x = ((viewportWidth - (scaledMaxX - scaledMinX)) / 2f - scaledMinX) * density,
+                                y = ((viewportHeight - (scaledMaxY - scaledMinY)) / 2f - scaledMinY) * density
+                            )
+                        } else {
+                            scale = 1f
+                            pan = Offset.Zero
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("↗", color = colors.onSurface, fontSize = 20.sp)
+            }
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
                     .semantics { contentDescription = "Сбросить масштаб и положение графа" }
                     .clickable {
                         scale = 1f
