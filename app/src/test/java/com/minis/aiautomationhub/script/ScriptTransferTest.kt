@@ -105,6 +105,18 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun `export rejects aggregate serialized size before retaining all scripts`() {
+        val payload = "x".repeat(ScriptTransfer.MAX_IMPORT_CHARS / 2 + 100)
+        val scripts = listOf(
+            ScriptDefinition(id = "large-1", name = "Large 1", steps = listOf(ScriptStep.Log(payload))),
+            ScriptDefinition(id = "large-2", name = "Large 2", steps = listOf(ScriptStep.Log(payload)))
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.export(scripts)
+        }
+    }
+
+    @Test
     fun invalidJsonErrorDoesNotEchoPayload() {
         val sensitive = "not-json-private-api-token"
         val error = assertThrows(JsonPath.PathException::class.java) {
