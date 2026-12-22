@@ -26,8 +26,38 @@ object ScriptTransfer {
     const val FORMAT_VERSION = 1
     const val MAX_IMPORT_CHARS = 5_000_000
     const val MAX_SCRIPTS_PER_DOCUMENT = 500
+    private const val MAX_JSON_NESTING_DEPTH = 66 // script limit 64 plus the wrapper object/array
 
     private val gson = ModelGson.gson
+
+    /** Reject deeply nested or structurally unbalanced JSON before Gson parses the wrapper. */
+    private fun hasSafeJsonNesting(json: String): Boolean {
+        var depth = 0
+        var inString = false
+        var escaped = false
+        for (char in json) {
+            if (inString) {
+                when {
+                    escaped -> escaped = false
+                    char == '\\' -> escaped = true
+                    char == '"' -> inString = false
+                }
+                continue
+            }
+            when (char) {
+                '"' -> inString = true
+                '{', '[' -> {
+                    depth++
+                    if (depth > MAX_JSON_NESTING_DEPTH) return false
+                }
+                '}', ']' -> {
+                    depth--
+                    if (depth < 0) return false
+                }
+            }
+        }
+        return depth == 0 && !inString
+    }
 
     /** Сформировать документ экспорта. */
     fun export(scripts: List<ScriptDefinition>, exportedAt: Long = System.currentTimeMillis()): String {
@@ -70,6 +100,9 @@ object ScriptTransfer {
         // Enforce the wrapper limit before Gson parses/allocates its object graph.
         if (json.length > MAX_IMPORT_CHARS) {
             throw IllegalArgumentException("Документ импорта превышает допустимый размер")
+        }
+        if (!hasSafeJsonNesting(json)) {
+            throw IllegalArgumentException("Некорректная или слишком глубоко вложенная структура JSON")
         }
 
         val root = ScriptDefinition.fromJsonSafe(gson, json)
