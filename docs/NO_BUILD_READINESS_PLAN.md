@@ -77,6 +77,16 @@ Only then run the first build, on remote CI if feasible, against the exact revie
 - Produce a release candidate only after all agreed release gates pass.
 - No merge to main, production deployment or public release without explicit user approval.
 
+## Current progress snapshot (2026-12-22)
+
+- Documentation/requirements ledger: 100% of the current docs set exists; consistency maintenance continues.
+- First-pass branch/PR inventory: 100%; full ancestry/patch-overlap reconciliation: 35%.
+- Static source/config audit: approximately 40%.
+- Full source defect audit: approximately 27%.
+- Test/build/CI verification: 0%; intentionally not started.
+- Integrated app/device/release verification: 0%.
+- Latest open draft PR inventory: #14–#21; no PR merged. Main SHA `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+
 ## Current known blockers
 - Main-branch Android and backend build workflows both failed on observed SHA `991d9fb1...`; failure logs have not yet been inspected.
 - Successful build/test claims exist only for other branches and cannot be generalized to main.
