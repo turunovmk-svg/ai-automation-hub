@@ -1910,3 +1910,26 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 11. Continue managed AI browser profile isolation and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 12. Reconcile PRs #15–#21 file by file; keep this ledger and `PROJECT_INDEX.md` as the only canonical status/navigation sources.
 13. After automated gates pass, ask separately for approval for remote APK packaging and separate device validation. Never merge/deploy/release without explicit approval.
+
+
+## Graph milestone continuation — repository reload regression test (2026-12-22)
+
+- Source branch: `fix/p0-main-kotlin-compile-2026-12-22`.
+- Source HEAD advanced to `f4d10fb2f2809cb9a31148a8a42e3d1b20781e34`.
+- Changed only `app/src/test/java/com/minis/aiautomationhub/script/ScriptRepositoryBatchPersistenceTest.kt` (blob `e5e23b87ad250a0cd077f1e00c12c4cc1e9563ee`).
+- Added regression test `dragged graph positions survive repository reload`: verifies px→dp/scale conversion using the production policy, persists the moved node layout via ScriptRepository, reconstructs the repository against the same SharedPreferences, and asserts the moved position survives while an unrelated node remains unchanged.
+- Read-back confirmed the test is present. GitHub Actions has **not** created a run for this exact commit through the connected integration (both push and pull_request run lookups returned empty). Therefore this test is **UNVERIFIED** until an authorized GitHub Actions run includes this exact SHA. Do not stack more source changes before resolving this gate.
+- This is meaningful persistence regression coverage but not proof of a Compose gesture end-to-end test. Actual pointer-level gesture integration, cancel rollback, two-pointer transform behavior and UI save/reopen remain open.
+- Overall product readiness stays **37%**: this is an added test, not a completed user-visible milestone. Full estimate remains **6–12 weeks / 160–280 engineering hours**; nearest bounded editor/import/backend-contract milestone remains **2–5 working days**, subject to blockers.
+- Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains open/draft/unmerged. No APK packaging, device testing, merge, deployment or release. GitHub Actions only; no CircleCI.
+
+### План следующих действий
+
+1. Obtain an exact-head GitHub Actions run for `f4d10fb2f2809cb9a31148a8a42e3d1b20781e34`; if the connected API cannot dispatch a run, state the limitation and use only an authorized, cost-aware route.
+2. If the test fails, fix the implementation/test mismatch before further work; if it passes, record the run ID and exact covered SHA.
+3. Finish the graph milestone: test actual drag completion saves once, cancel rolls back, scale/density conversion is consistent, two-pointer pan/zoom does not corrupt node drag, callbacks refresh after edits, and nested branch/Loop/Foreach layouts remain correct.
+4. Design durable storage (Room transaction vs recoverable journal) before implementing a migration; cover failed writes and restart recovery.
+5. Finish editor/preflight end-to-end and accessibility checks, then explain-and-fix with a minimal diff and explicit confirmation.
+6. Continue URL/SSRF, secret/header lifecycle, worker cancellation/recovery, backend ownership/auth, backups/notifications, managed AI browser, Telegram and X/TikTok contracts.
+7. Reconcile PRs #15–#21 and keep this ledger plus `PROJECT_INDEX.md` as the sole canonical project map/status.
+8. After automated gates pass, request separate approval for remote APK packaging and device validation. Never merge/deploy/release without explicit approval.
