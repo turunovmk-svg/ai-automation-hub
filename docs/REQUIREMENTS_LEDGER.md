@@ -1396,3 +1396,12 @@ This entry records a failure found in the remote CI run and the source fix made 
 - `94a7e4a02c41d9bd70d443c091141d1dc836335c`: added regression coverage in `app/src/test/java/com/minis/aiautomationhub/script/ScriptGraphValidatorTest.kt` for nested condition/loop/confirmation graph nodes and edges.
 - Exact-head GitHub Actions run `51163330429` was **in progress** when checked; both Android and backend jobs were running. CircleCI backend was success and CircleCI Android was pending. Do not mark these changes verified until exact-head Android and backend gates complete successfully.
 - No APK packaging, device test, merge, deployment or release was performed. Product readiness remains 37%; these are targeted P0/editor improvements, not whole-product completion.
+
+
+## Source checkpoint — 2026-12-22 (deep graph layout safety)
+
+- Latest source branch `fix/p0-main-kotlin-compile-2026-12-22` head: `2a02e5203f18202b8e4f8d49ec0e2719b52aa99a`; PR #23 remains open/draft/unmerged. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- `bbcf77d2e3e9a961c21aa116d7c9d99f0bf4ee11`: `GraphNodeLayout.kt` changed from recursive placement to an explicit pending-placement stack. Defaults and saved-layout precedence are retained, stale IDs omitted, and traversal order stays deterministic.
+- `2a02e5203f18202b8e4f8d49ec0e2719b52aa99a`: `GraphNodeLayoutTest.kt` adds a 2,500-level nested-loop regression test (2,501 expected layout entries), ensuring opening the graph layout does not rely on recursive JVM stack growth.
+- Exact-head CI for `2a02e520...` has not appeared in the queried workflow-run/status endpoints yet. The older run `51163330429` is still reported as running Android while backend passed, but it was launched for the earlier graph checkpoint and is not evidence for these later commits. Treat the latest graph changes as **unverified pending exact-head CI**.
+- The iterative graph builder and nested-branch test remain in the same source branch. No APK packaging, device testing, merge, deployment or release.
