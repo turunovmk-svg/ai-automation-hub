@@ -1,6 +1,6 @@
 # AI Automation Hub — requirements ledger
 
-Last reviewed: 2026-12-22  
+Last reviewed: 2026-12-22 (latest source checkpoint `79d3f97248da5ce483bcb1b2b02a52f00945108b`)  
 Legend:
 - **VERIFIED** — implementation and relevant verification evidence are available.
 - **PARTIAL** — some implementation exists, but scope or integration is incomplete.
@@ -26,7 +26,7 @@ This is the authoritative ledger. Update the status only with exact file paths, 
 | BR-01 | Browser uses user's manually authenticated session | Android System WebView and Browser Manager foundations | PARTIAL | Verify cookie/session behavior, profile boundaries and user-visible authorization |
 | BR-02 | Browser safe actions, prompt-injection defense and origin-bound consent | PR #9 security changes described; branch-specific | PARTIAL | Reconcile with engine/graph branches and run regression tests |
 | BR-03 | Browser profile isolation and file upload/download | Not proven in reviewed evidence | UNVERIFIED | Inspect current implementation; explicitly mark missing if absent |
-| SEC-01 | SSRF/DNS/redirect/URL credential protections | e54491b and candidate PR #8/#9/related security branches; PR #8's IPv4-literal change is not in main | PARTIAL | Review final merged-equivalent code and run full URL/DNS regression suite later |
+| SEC-01 | SSRF/DNS/redirect/URL credential protections | PR #23 source `79d3f97248da5ce483bcb1b2b02a52f00945108b`: `app/src/main/java/com/minis/aiautomationhub/script/UrlGuard.kt` and `UrlGuardTest.kt` cover non-canonical numeric IPv4, private/reserved IPv6, mixed DNS answers, DNS failure, and redirect protections; exact-head GitHub CI passed source compile/tests. External `ACTION_VIEW` DNS preflight is not DNS pinning. | PARTIAL | Continue DNS rebinding/redirect/subresource and external-browser TOCTOU review; device/network behavior remains unverified |
 | SEC-02 | Sensitive HTTP header policy is consistent across editor/graph/backend/runtime | commit 7f1fd70 reports shared HeaderSecretValidator and 89 tests | PARTIAL | Confirm exact source ancestry and test coverage in candidate branch |
 | SEC-03 | Secrets protected and never logged/exported | AES-GCM/Keystore foundation; sanitization work on branches | PARTIAL | Audit full lifecycle, backups, exports, exceptions, provider requests and crash/log paths |
 | SEC-04 | Accessibility automation cannot type passwords or leak sensitive text | Security PR describes runtime/service enforcement | PARTIAL | Reconcile code, imported workflow validation, direct service calls and regression cases |
@@ -35,8 +35,8 @@ This is the authoritative ledger. Update the status only with exact file paths, 
 | INT-02 | X/Twitter integration | Publisher/integration code exists on branches | PARTIAL | Verify current API/platform access, credentials, publishing confirmation and failure handling |
 | INT-03 | TikTok integration | TikTok publisher/OAuth code mentioned in branches | PARTIAL | Verify supported API scope, auth flow, permissions and real end-to-end behavior |
 | BE-01 | Cloudflare Worker/D1 queue/storage/idempotency/outbox | Backend commits/branches; PR #12 open | PARTIAL | Audit schema migration order, transaction/lease semantics, deploy config, type checks and HTTP tests |
-| BE-02 | Account API and production backend deployment | PR #12 says not deployed/end-to-end verified | UNVERIFIED | Confirm target environment and credentials; no production mutation without explicit approval |
-| CI-01 | CI quality gates provide trustworthy results | Main Android/backend workflows failed on SHA `991d9fb1...`; jobs had no recorded steps and logs could not be fetched (404); cause unverified. Draft PR #15 removes the separate diagnostic APK workflow because main does not include its module; PR #15 is not merged. Quality gate PR #1/#5 remain open | PARTIAL | Inspect logs/config, ensure failure is not masked, run on exact reviewed SHA when authorized |
+| BE-02 | Account API and production backend deployment | Not deployed/end-to-end verified. Static review of `backend/src/index.ts` at PR #23 SHA `79d3f97248da5ce483bcb1b2b02a52f00945108b` found no application-level auth check visible in `handleRequest()` for workflow/run routes; infrastructure controls have not been verified. Tracking: [Issue #24](https://github.com/turunovmk-svg/ai-automation-hub/issues/24). Two separate Worker projects (`backend/worker/` and `backend/`) also have different route contracts and placeholder D1 IDs. | UNVERIFIED | P0: verify infrastructure/auth boundary and owner-scoped authorization; reconcile Worker roles before any deployment. No deployment without explicit approval |
+| CI-01 | CI quality gates provide trustworthy results | PR #23 exact-head GitHub Actions run [51121595233](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51121595233) passed Kotlin compile/unit tests and backend type-check/build/tests/SQL atomicity/HTTP smoke checks on `79d3f97248da5ce483bcb1b2b02a52f00945108b`. A separate combined-status fetch also reports CircleCI `backend_tests` failure and `android_build` success; CircleCI failure step/log not yet available, so CI is not globally green. Source PR remains draft; no APK packaging/device test. | PARTIAL | Retrieve failing CircleCI job logs or reproduce its exact `backend/worker` test command in an authorized remote run; classify the failure before rerun; keep source-only and APK/device gates distinct |
 | REL-01 | Signed release APK, install/update/data migration | No confirmed release artifact/device evidence | UNVERIFIED | Build after authorization, verify signature/install/upgrade and data retention |
 | REL-02 | Real-device performance, reliability and UX | User target is POCO M5; no current final-device test evidence | UNVERIFIED | After APK exists, measure memory/heat/battery, background reliability, recovery and screen rendering |
 | DOC-01 | Durable project memory and contributor/agent workflow | README.md, PROJECT_INDEX.md, this ledger, AGENTS/GOALS/BACKLOG/no-build plan, static audit and branch reconciliation are on the docs branch | PARTIAL | Keep the index as the entry point and synchronize the canonical ledger with source facts and later MiniS reports |
@@ -48,7 +48,7 @@ This is the authoritative ledger. Update the status only with exact file paths, 
 - Repository: turunovmk-svg/ai-automation-hub
 - Main SHA last confirmed: 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd
 - Product: one user-facing Android app, AI Automation Hub. Llama Diagnostic is a technical component, not a second app.
-- No build, test, CI rerun, deployment, merge or release was performed during this work.
+- Latest candidate PR #23 SHA `79d3f97248da5ce483bcb1b2b02a52f00945108b`: GitHub exact-head CI passed source compile/unit tests and backend checks; separate CircleCI status still reports `backend_tests` failure, which remains unresolved. No APK packaging, device test, deployment, merge or release was performed.
 - Do not merge to main, deploy or release without explicit user approval. Avoid local builds on the POCO M5; prefer controlled remote/free CI only after authorization.
 
 ### Canonical navigation
