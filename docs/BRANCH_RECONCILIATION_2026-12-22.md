@@ -340,3 +340,12 @@ Remaining reconciliation actions: (1) inspect exact-head runs for both workflow 
 - UX audit created at `docs/UX_AUDIT_2026-12-22.md`, covering beginner/pro scorecard, source findings and acceptance gates. Provisional scores: beginner 2/5, professional 3/5, visual identity 4/5; source-only, not user testing.
 - Top UX source issues: Home stale script/mode state, silent template-save failure, blank workflow creation, graph port discoverability/touch targets, and safety around placeholder steps. Fix before claiming comfort for both audiences.
 - Overall product estimate 33%; P0 2–5 working days, controlled APK MVP 1–2 weeks, full product 6–12 weeks / 160–280 engineering hours. Main remains unchanged; no merge/deployment/release.
+
+
+## UI correctness follow-up — 2026-12-22
+
+- New candidate commit 81c47df01fd47b77e0667d2ed6b6a938f622a7c3 (parent d11d6ea2a6724359310d6250435dea88497cfa9c) changes HomeScreen.kt and TemplatesScreen.kt only.
+- Home refreshes persisted scripts, experience mode and execution history when the lifecycle owner resumes.
+- Template save failure is now surfaced in the parameter dialog without dismissing it, preserving the user's entered parameters.
+- Exact-head Actions run is not yet associated with 81c47df01fd47b77e0667d2ed6b6a938f622a7c3. Parent SHA passed run 51111870989; do not generalize it to the UI commit.
+- PR #23 remains draft/unmerged; main unchanged. Overall product estimate 33%; P0 2–5 working days, controlled APK MVP 1–2 weeks, full product 6–12 weeks / 160–280 engineering hours.

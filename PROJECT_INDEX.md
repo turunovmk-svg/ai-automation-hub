@@ -198,3 +198,11 @@ PR #23 run 51111105829 passed Android Kotlin compile/unit tests and backend chec
 - URL Guard hardening for non-canonical numeric IPv4 and syntax-stage private IPv6 literals is now CI-verified on that exact SHA.
 - Added canonical UX audit: docs/UX_AUDIT_2026-12-22.md. Initial static assessment: beginner 2/5 overall, professional 3/5 overall; visual identity 4/5 but end-to-end comfort is unverified. High-priority source issues include stale Home data after navigation, silent template-save failure, unclear empty workflow/placeholder safety, and graph connection discoverability. These are source-review ratings, not user testing.
 - Main unchanged; PR #23 remains draft/unmerged; no APK/device test/deployment/release. Product completion estimate 33%; P0 candidate security fixes 2–5 working days, controlled APK MVP 1–2 weeks, full product 6–12 weeks / 160–280 engineering hours.
+
+
+## Latest code follow-up — 2026-12-22
+
+- Exact-head CI run 51111870989 passed on candidate SHA d11d6ea2a6724359310d6250435dea88497cfa9c.
+- Two P0 usability fixes are now authored on PR #23 candidate at 81c47df01fd47b77e0667d2ed6b6a938f622a7c3: Home refreshes persisted scripts, experience mode and execution history on lifecycle resume; template-save failures are displayed without closing the dialog or losing entered parameters.
+- Latest SHA 81c47df01fd47b77e0667d2ed6b6a938f622a7c3 has no Actions run recorded yet. Do not treat parent CI as validation of these UI changes.
+- Next: obtain exact-head CI; fix any compile/test issues; then continue UX P0 empty-workflow validation and graph-editor discoverability.

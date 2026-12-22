@@ -460,3 +460,13 @@ Remaining time estimate: P0 candidate reconciliation/fixes 2–5 working days; v
 14. After static and automated gates, seek explicit approval for one controlled remote APK build, then separately for device validation. Never build locally on POCO M5; no merge/deploy/release without approval.
 
 Current estimates: overall product 33% (scope estimate). P0 candidate reconciliation/security: 2–5 working days; controlled APK MVP: 1–2 weeks; full product: 6–12 weeks / 160–280 engineering hours. UX correctness first slice 1–2 days; broader UX refinement 1–2 weeks, included as work in the overall product estimate.
+
+
+## Latest code follow-up — 2026-12-22
+
+- Candidate PR #23 head: 81c47df01fd47b77e0667d2ed6b6a938f622a7c3, parent d11d6ea2a6724359310d6250435dea88497cfa9c.
+- Changed only HomeScreen.kt and TemplatesScreen.kt.
+- HomeScreen now refreshes scripts, experience mode and execution history on Lifecycle ON_RESUME. TemplatesScreen now reports save failures inside the parameter dialog and keeps it open so entered parameters are not lost.
+- These are source-level changes read back from GitHub; no exact-head CI run exists yet. Previous successful run 51111870989 applies only to parent SHA d11d6ea2a6724359310d6250435dea88497cfa9c.
+- UX-03 remains PARTIAL. These two defects have candidate fixes pending verification; still open: empty workflow guidance/guard, graph port discoverability and touch targets, accessibility/font scaling, AI failure recovery and end-to-end device testing.
+- Overall product estimate remains 33%; P0 security/branch reconciliation 2–5 working days; controlled APK MVP 1–2 weeks; full product 6–12 weeks / 160–280 engineering hours.
