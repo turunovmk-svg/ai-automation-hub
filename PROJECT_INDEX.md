@@ -415,3 +415,13 @@ Use **GitHub Actions only** as the authoritative CI for backend tests and Androi
 - Run #862 (`51176179754`) for the first viewport commit had backend success and Android still in progress at last observation; no exact-head run found yet for the centering commit. Treat feature as **unverified**, not passed.
 - Readiness remains **38%**; full product estimate **6–12 weeks / 160–280 engineering hours**. Full ordered remaining plan: [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md).
 - GitHub Actions only; no APK packaging/device tests/merge/deployment/release without separate approval.
+
+
+## Latest source checkpoint — graph centering compile fix (2026-12-22)
+
+- Source branch: `fix/p0-main-kotlin-compile-2026-12-22`; latest commit `761b16ec9f637a6647ea6a20a2dbde2edb32f7e0`.
+- Run #864 ([51176416287](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51176416287)) failed Android compilation because `GraphEditor.kt` accessed `BoxWithConstraints.maxWidth/maxHeight` inside a click callback with a different implicit receiver. Backend checks passed.
+- Root cause fixed by capturing viewport width/height in the `BoxWithConstraints` scope before entering the click callback. Exact-head CI for the fix has not appeared yet; do not claim it passes.
+- Product readiness remains **38%**; full product estimate **6–12 weeks / 160–280 engineering hours**, next bounded editor milestone **2–5 working days**.
+- `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains draft/open/unmerged. GitHub Actions only. No APK packaging, device test, merge, deployment or release.
+- Full evidence and the ordered remaining plan: [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md). Keep development focused on complete user-visible functionality slices, then batch verification; avoid scattered micro-commits and duplicate documentation.
