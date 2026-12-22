@@ -1,6 +1,6 @@
 # AI Automation Hub — requirements ledger
 
-Last reviewed: 2026-12-22 (latest source checkpoint `e2fe50a0b1fc9e1fb44615290676383734b9e2e0`; CI run #739 pending)
+Last reviewed: 2026-12-22 (source branch checkpoint `d1e171ca6e060dfbe374cc8f63ffa150686a73dc`; exact-head CI for preceding source SHA `c15b4949c0372a4a6f0c4b6e3ddf863783eaab12` passed in run #51159103252; CI for `d1e171ca...` not yet confirmed)
 Legend:
 - **VERIFIED** — implementation and relevant verification evidence are available.
 - **PARTIAL** — some implementation exists, but scope or integration is incomplete.
@@ -40,6 +40,14 @@ This is the authoritative ledger. Update the status only with exact file paths, 
 | REL-01 | Signed release APK, install/update/data migration | No confirmed release artifact/device evidence | UNVERIFIED | Build after authorization, verify signature/install/upgrade and data retention |
 | REL-02 | Real-device performance, reliability and UX | User target is POCO M5; no current final-device test evidence | UNVERIFIED | After APK exists, measure memory/heat/battery, background reliability, recovery and screen rendering |
 | DOC-01 | Durable project memory and contributor/agent workflow | README.md, PROJECT_INDEX.md, this ledger, AGENTS/GOALS/BACKLOG/no-build plan, static audit and branch reconciliation are on the docs branch | PARTIAL | Keep the index as the entry point and synchronize the canonical ledger with source facts and later MiniS reports |
+
+## Latest source checkpoint — 2026-12-22 (continued)
+
+- Source branch: `fix/p0-main-kotlin-compile-2026-12-22`.
+- Latest source commit: `d1e171ca6e060dfbe374cc8f63ffa150686a73dc`.
+- The immediately preceding source commit `c15b4949c0372a4a6f0c4b6e3ddf863783eaab12` passed exact-head GitHub Actions run [51159103252](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51159103252): backend success and Android compile/unit tests success; Android log reported `BUILD SUCCESSFUL in 1m 38s`. No APK packaging.
+- Latest test-only change adds `overwrite false rejects mixed batch before writing any new script` in `app/src/test/java/com/minis/aiautomationhub/script/ScriptRepositoryBatchPersistenceTest.kt`. It asserts a batch with one new ID and one existing ID is rejected before partial writes and preserves existing name/version. **This new commit's CI result remains unverified**; do not treat the preceding green run as validation of the new test.
+- Current source PR #23 remains open/draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, deployment, merge or release.
 
 ## Current baseline and workflow status — refreshed 2026-12-22
 
