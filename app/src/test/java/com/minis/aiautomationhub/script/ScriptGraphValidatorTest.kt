@@ -259,7 +259,7 @@ class ScriptGraphValidatorTest {
             .forEach { id -> assertTrue("Missing graph node $id", nodesById.containsKey(id)) }
         assertEquals(listOf("confirm", "cancel"), nodesById.getValue("confirmation").ports.map { it.id })
         assertTrue(graph.edges.contains(GraphEdge("root", "true", "loop")))
-        assertTrue(graph.edges.contains(GraphEdge("loop", "out", "nested-condition")))
+        assertTrue(graph.edges.contains(GraphEdge("loop", "body", "nested-condition")))
         assertTrue(graph.edges.contains(GraphEdge("nested-condition", "true", "deepest")))
         assertTrue(graph.edges.contains(GraphEdge("confirmation", "confirm", "confirm-child")))
         assertTrue(graph.edges.contains(GraphEdge("confirmation", "cancel", "cancel-child")))
@@ -617,7 +617,7 @@ class ScriptGraphValidatorTest {
 
         assertTrue(messages.contains("корректный http(s) URL"))
         assertTrue(messages.contains("Дубликат идентификатора шага"))
-        assertTrue(messages.contains("недостижим"))
+        assertFalse("A following sibling is reachable after branch completion", messages.contains("недостижим"))
         assertFalse(messages.contains("private-token-value"))
         assertFalse(messages.contains("service.example"))
         assertFalse(messages.contains(privateId))
