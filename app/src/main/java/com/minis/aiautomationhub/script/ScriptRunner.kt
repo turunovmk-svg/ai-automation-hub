@@ -3,10 +3,16 @@ package com.minis.aiautomationhub.script
 import android.content.Context
 import com.minis.aiautomationhub.backend.SecurePreferences
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+
+/** Combines explicit stop requests with structured coroutine cancellation. */
+internal fun isExecutionCancellationRequested(cancelFlag: AtomicBoolean, executionJob: Job?): Boolean =
+    cancelFlag.get() || executionJob?.isActive == false
 
 /**
  * Запуск сценария с записью результата в историю, защитой от дублей,
@@ -61,6 +67,11 @@ class ScriptRunner(private val context: Context) {
         resume: Boolean = false,
         confirmationHandler: UserConfirmationHandler? = null
     ): ExecutionResult = withContext(Dispatchers.IO) {
+        // Keep the actual execution Job visible to the engine. WorkManager may cancel
+        // this coroutine while ScriptRunner's running-map entry is removed in finally;
+        // relying on a later runner.cancel() alone can therefore lose the stop signal.
+        val executionJob = currentCoroutineContext()[Job]
+
         // Validate at the execution boundary too: imports, schedules and background workers
         // must not bypass the editor's validation gate.
         val validationIssues = runCatching { ScriptGraphValidator.validate(script) }.getOrNull()
@@ -100,7 +111,7 @@ class ScriptRunner(private val context: Context) {
             val engine = ScriptEngine(
                 host = host,
                 confirmationHandler = confirmationHandler,
-                isCancelled = { cancelFlag.get() },
+                isCancelled = { isExecutionCancellationRequested(cancelFlag, executionJob) },
                 checkpointStateListener = { index, vars, completed, secretDerived ->
                     saveCheckpoint(script.id, index, vars, completed, secretDerived)
                 },
