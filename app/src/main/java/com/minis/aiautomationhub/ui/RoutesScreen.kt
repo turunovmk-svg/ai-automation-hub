@@ -709,13 +709,17 @@ fun RoutesScreen(
                             } else {
                                 try {
                                     val imported = ScriptTransfer.parse(json)
-                                    val failed = imported.count { !repository.saveScript(it, overwrite = true) }
-                                    scripts = repository.getScripts()
-                                    editing = scripts.firstOrNull { current -> current.id == editing?.id } ?: editing ?: scripts.firstOrNull()
-                                    validationMessage = if (failed == 0) {
-                                        "Импортировано сценариев: ${imported.size}"
+                                    // Validate duplicate/malformed IDs before any write. Persist
+                                    // the complete batch through one repository editor commit.
+                                    val saved = repository.saveScriptsBatch(imported, overwrite = true)
+                                    if (saved) {
+                                        scripts = repository.getScripts()
+                                        editing = scripts.firstOrNull { current -> current.id == editing?.id }
+                                            ?: editing ?: scripts.firstOrNull()
+                                        validationMessage = "Импортировано сценариев: ${imported.size}"
                                     } else {
-                                        "Импортировано: ${imported.size - failed}; не сохранено: $failed"
+                                        validationMessage =
+                                            "Импорт не подтверждён: проверьте уникальность ID и повторите попытку"
                                     }
                                 } catch (e: Exception) {
                                     validationMessage = "Ошибка импорта: формат или содержимое сценария недопустимо"
