@@ -1041,3 +1041,29 @@ This entry records a failure found in the remote CI run and the source fix made 
 - GitHub Actions run `51142499420` (run #732) on exact source SHA `8e899dfc8d5730fd5dc899a30ae49ca47e4b1a55` was queued, then Android and backend jobs were in progress at the latest poll. CircleCI Android/backend statuses were pending. Do not mark this change green until all relevant jobs finish successfully.
 - Next: poll exact-head CI; fix any compile/test failures; add repository-level tests for duplicate IDs, invalid IDs, overwrite=false conflicts, tombstone clearing, and batch save behavior using the project's existing test infrastructure. Then audit editor state preservation after import and add regression tests. Strict disk/crash atomicity remains a known limitation requiring transactional persistence.
 - Product readiness remains 37%; full completion estimate 6–12 weeks / 160–280 engineering hours; near-term P0/editor/import reconciliation 2–5 working days, subject to defects. APK packaging 1–2 weeks only after separate explicit approval. No merge, APK, device test, deployment or release performed.
+
+### Batch import validation tests — 2026-12-22 (verification pending)
+
+- Source branch: `fix/p0-main-kotlin-compile-2026-12-22`; current source HEAD: `652f27b83d63d78bb38aea08e4e9c93482f1a061`; PR #23 remains open/draft/unmerged. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Exact-head predecessor `8e899dfc8d5730fd5dc899a30ae49ca47e4b1a55` passed GitHub Actions run [51142499420](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51142499420): Android Kotlin compilation/JVM unit tests and backend checks passed; this verifies the predecessor only, not the new test commits.
+- Added pure validation helper `isValidScriptBatch` in `app/src/main/java/com/minis/aiautomationhub/script/ScriptRepository.kt` and wired `saveScriptsBatch` through it (commit `7f3c92eea00cd4b1eedb597456964e2390bca2f6`). Added `app/src/test/java/com/minis/aiautomationhub/script/ScriptBatchValidationTest.kt` (commit `652f27b83d63d78bb38aea08e4e9c93482f1a061`) to cover empty batches, duplicate IDs, invalid IDs, blank names, overwrite conflicts and valid batches.
+- Current-head status at this checkpoint: CircleCI `backend_tests` = success; CircleCI `android_build` = pending. GitHub Actions has not yet reported a run for `652f27b...`; run `51142499420` is green only on its prior SHA `8e899df...`. Do not claim the new tests passed until an exact-head run completes.
+- Persistence limitation remains: one `SharedPreferences.Editor.commit()` avoids sequential per-script commits but is not a transaction with guaranteed rollback after process crash or disk persistence failure. Strict all-or-nothing persistence remains open; migrate script records to Room transaction or implement and test a recovery journal.
+- No APK packaging, device test, merge, deployment or release. Issue #24 remains open; backend deployed-entrypoint/authentication/owner isolation is still unverified.
+- Product readiness remains **37%**. Full completion estimate remains **6–12 weeks / 160–280 engineering hours**; near-term P0/editor/import reconciliation **2–5 working days**; remote APK MVP **1–2 weeks after separate explicit approval**.
+
+#### Ordered remaining plan
+
+1. Poll exact-head CI for `652f27b...`; investigate why GitHub Actions did not create a run and use a safe source-only remote test path. Fix confirmed failures immediately.
+2. Add storage-boundary tests for `saveScriptsBatch`, including `overwrite=false`, tombstone clearing, save failure and UI/editor state preservation. Current tests exercise pure preflight rules only.
+3. Finish editor/preflight end-to-end: nested traversal, refresh after edits, warning/error launch gate, save/reopen, script switching/ID collisions, save failures, accessibility/touch targets/font scaling and truthful execution visualization.
+4. Replace the current SharedPreferences batch persistence with a Room transaction or recoverable journal; test process-crash/disk-failure recovery before claiming strict import atomicity.
+5. Implement explain-and-fix: exact step, cause, minimal diff preview and explicit confirmation before applying.
+6. Finish URL/SSRF audit: DNS rebinding, redirects, external browser TOCTOU, managed proxy and subresources.
+7. Audit secret/header lifecycle across editor/import-export/sync/runtime/checkpoints/history/provider adapters/logs.
+8. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+9. Resolve backend Worker source/deployment provenance, auth and owner isolation; add missing/wrong-token and cross-owner tests; continue Issue #24.
+10. Complete safe import/export/backup/restore preview, run notifications and secret-use inventory/rotation.
+11. Continue managed AI browser isolation and plan-act-observe-verify; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+12. Reconcile PRs #15–#21 file-by-file; maintain the canonical index and ledger without duplicate documents.
+13. After automated gates pass, request separate explicit approval for remote APK packaging and separate approval for device validation. Never merge, deploy or release without explicit approval.
