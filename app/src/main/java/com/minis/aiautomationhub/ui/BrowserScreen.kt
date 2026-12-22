@@ -95,6 +95,12 @@ fun BrowserScreen() {
     var showClearConfirmation by remember { mutableStateOf(false) }
     var clearingSession by remember { mutableStateOf(false) }
     var pendingAction by remember { mutableStateOf<String?>(null) }
+    // Bind a manual write confirmation to the exact page/document and input snapshot.
+    var pendingActionOrigin by remember { mutableStateOf<String?>(null) }
+    var pendingActionUrl by remember { mutableStateOf<String?>(null) }
+    var pendingActionGeneration by remember { mutableStateOf<Int?>(null) }
+    var pendingActionSelector by remember { mutableStateOf<String?>(null) }
+    var pendingActionValue by remember { mutableStateOf<String?>(null) }
     var selector by remember { mutableStateOf("") }
     var fillValue by remember { mutableStateOf("") }
     var actionResult by remember { mutableStateOf<String?>(null) }
@@ -568,16 +574,37 @@ fun BrowserScreen() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
-                    onClick = { pendingAction = "fill" },
+                    onClick = {
+                        pendingAction = "fill"
+                        pendingActionOrigin = secureOrigin(browser.url.orEmpty())
+                        pendingActionUrl = browser.url.orEmpty()
+                        pendingActionGeneration = pageGeneration
+                        pendingActionSelector = selector
+                        pendingActionValue = fillValue
+                    },
                     enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse)
                 ) { Text("Заполнить…") }
                 Button(
-                    onClick = { pendingAction = "click" },
+                    onClick = {
+                        pendingAction = "click"
+                        pendingActionOrigin = secureOrigin(browser.url.orEmpty())
+                        pendingActionUrl = browser.url.orEmpty()
+                        pendingActionGeneration = pageGeneration
+                        pendingActionSelector = selector
+                        pendingActionValue = fillValue
+                    },
                     enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank()
                 ) { Text("Нажать…") }
                 Button(
-                    onClick = { pendingAction = "submit" },
+                    onClick = {
+                        pendingAction = "submit"
+                        pendingActionOrigin = secureOrigin(browser.url.orEmpty())
+                        pendingActionUrl = browser.url.orEmpty()
+                        pendingActionGeneration = pageGeneration
+                        pendingActionSelector = selector
+                        pendingActionValue = fillValue
+                    },
                     enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank()
                 ) { Text("Отправить…") }
             }
@@ -661,8 +688,16 @@ fun BrowserScreen() {
     }
 
     pendingAction?.let { action ->
+        fun clearPendingAction() {
+            pendingAction = null
+            pendingActionOrigin = null
+            pendingActionUrl = null
+            pendingActionGeneration = null
+            pendingActionSelector = null
+            pendingActionValue = null
+        }
         AlertDialog(
-            onDismissRequest = { pendingAction = null },
+            onDismissRequest = { clearPendingAction() },
             title = {
                 Text(
                     when (action) {
@@ -673,27 +708,47 @@ fun BrowserScreen() {
                 )
             },
             text = {
-                Text("Селектор: $selector\n\n${if (action == "fill") "Будет изменено значение поля (само значение здесь не отображается)." else "Это действие выполняется в открытой авторизованной сессии сайта. Проверь последствия перед продолжением."}")
+                Text("Селектор: ${pendingActionSelector.orEmpty()}\n\n${if (action == "fill") "Будет изменено значение поля (само значение здесь не отображается)." else "Это действие выполняется в открытой авторизованной сессии сайта. Проверь последствия перед продолжением."}")
             },
             confirmButton = {
                 TextButton(onClick = {
-                    pendingAction = null
+                    val confirmedOrigin = pendingActionOrigin
+                    val confirmedUrl = pendingActionUrl
+                    val confirmedGeneration = pendingActionGeneration
+                    val confirmedSelector = pendingActionSelector.orEmpty()
+                    val confirmedValue = pendingActionValue.orEmpty()
+                    clearPendingAction()
                     scope.launch {
-                        val operation = when (action) {
-                            "fill" -> BrowserOperation.FILL
-                            "submit" -> BrowserOperation.SUBMIT
-                            else -> BrowserOperation.CLICK
+                        val currentUrlNow = browser.url.orEmpty()
+                        val samePage = !confirmedOrigin.isNullOrBlank() &&
+                            secureOrigin(currentUrlNow) == confirmedOrigin &&
+                            currentUrlNow == confirmedUrl &&
+                            pageGeneration == confirmedGeneration &&
+                            proxyReady && proxyVerified
+                        if (!samePage) {
+                            actionResult = "Действие отменено: страница или защищённое соединение изменились после подтверждения."
+                        } else {
+                            val operation = when (action) {
+                                "fill" -> BrowserOperation.FILL
+                                "submit" -> BrowserOperation.SUBMIT
+                                else -> BrowserOperation.CLICK
+                            }
+                            val result = BrowserAutomationCoordinator.execute(
+                                BrowserActionRequest(
+                                    operation,
+                                    selector = confirmedSelector,
+                                    value = confirmedValue,
+                                    confirmationAlreadyGranted = true,
+                                    confirmedOrigin = confirmedOrigin
+                                )
+                            )
+                            actionResult = result.output
                         }
-                        val result = executeBrowserRequest(
-                            browser,
-                            BrowserActionRequest(operation, selector = selector, value = fillValue)
-                        )
-                        actionResult = result.output
                     }
                 }) { Text("Подтвердить действие") }
             },
             dismissButton = {
-                TextButton(onClick = { pendingAction = null }) { Text("Отмена") }
+                TextButton(onClick = { clearPendingAction() }) { Text("Отмена") }
             }
         )
     }
