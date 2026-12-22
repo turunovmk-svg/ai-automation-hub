@@ -1193,3 +1193,29 @@ This entry records a failure found in the remote CI run and the source fix made 
 - Additional inspection of `RoutesScreen.kt` found a state consistency issue in graph drag handling: local `layout` is updated before `persist()` confirms success, while the current GraphEditor renders from `editing.layout`. A failed write can leave the local layout state containing an unpersisted move even though the displayed graph may revert. Next editor patch should only commit local layout state on successful persist (or explicitly model an unsaved draft), and add a focused test around the state/persistence boundary. Also investigate high-frequency synchronous writes from each drag event; do not introduce broad UI refactoring.
 - Recursive layout helper/tests have been committed and are awaiting exact-head CI; no tests claimed green yet.
 - Product readiness remains **37%**; full completion estimate **6–12 weeks / 160–280 engineering hours**; near-term P0/editor/import/backend-contract work **2–5 working days**. No APK packaging, device testing, merge, deployment or release.
+
+
+### Android CI failure triage — 2026-12-22 21:35 local
+
+- Source branch `fix/p0-main-kotlin-compile-2026-12-22`; PR #23 remains open/draft/unmerged; main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- GitHub Actions run #757 (`51149141048`) on source SHA `e842c2f8eafbd02a8fe30d4c7aae40cf4b1df963` completed backend checks successfully but Android unit tests failed: 309 tests ran, 2 failed. Exact failures: `ScriptRepositoryBatchPersistenceTest > duplicate batch IDs are rejected without partial writes` at line 55 and `newer imported script clears its deletion tombstone` at line 73. Kotlin compilation itself completed.
+- Root cause confirmed by source/test inspection: the test setup cleared a test-context SharedPreferences instance but then obtained `ScriptRepository.getInstance(context)`, whose process-wide singleton can retain a repository bound to a different preference instance across Robolectric tests. This invalidates the isolation assumption and explains residual scripts/tombstones in the failing assertions. Fix committed as `aa0ea50cc9a5e98bf085e5824725bc1131d7503d`: instantiate `ScriptRepository(context, preferences)` directly in the test setup so the repository and cleared store are identical. This is a test isolation correction; it does not change production singleton behavior.
+- The corrected head has no workflow/status returned yet at the time of this checkpoint. Poll exact-head CI and confirm all tests pass before continuing. Do not claim it is green yet.
+- Known RoutesScreen graph drag issue remains: it updates local layout before persistence success and saves synchronously on every drag delta. After corrected CI, fix via draft coordinates and one save at drag end; only update committed local state on successful persistence and retain retry/error feedback.
+- Product readiness remains 37%; full estimate 6–12 weeks / 160–280 engineering hours; near-term P0/editor/import/backend contract work 2–5 working days. Issue #24 backend owner-isolation/config provenance remains a P0 deployment blocker. No APK packaging, device testing, merge, deployment or release.
+
+#### Full ordered remaining plan
+
+1. Verify exact-head CI for `aa0ea50cc9a5e98bf085e5824725bc1131d7503d`; fix any further real failures.
+2. Fix graph drag persistence: avoid per-delta synchronous writes, persist once at drag end, commit local state only on successful save, and add focused tests for success/failure state preservation.
+3. Finish storage-boundary tests for batch import, overwrite=false, tombstone clearing, failed commit and editor-state preservation; migrate from SharedPreferences to Room transaction or recoverable journal and test crash/disk-failure recovery.
+4. Finish editor/preflight end-to-end: nested traversal, refresh after edits, warning/error launch gate, save/reopen, switching scripts/ID collisions, save failures, accessibility/touch targets/font scaling and truthful execution display.
+5. Implement explain-and-fix with exact step/cause, minimal diff preview and explicit confirmation before applying.
+6. Finish URL/SSRF audit: DNS rebinding, redirects, external browser TOCTOU, managed proxy boundary and subresources.
+7. Audit secret/header lifecycle across editor/import-export/sync/runtime/checkpoints/history/provider adapters/logs.
+8. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+9. Resolve backend Worker source/deployment provenance, API contract and migrations; establish owner-scoped authorization and add unauthenticated/wrong-token/cross-owner negative tests (Issue #24). Keep deployment blocked until proven.
+10. Complete safe import/export/backup/restore preview, run notifications and secret-use inventory/rotation.
+11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
+13. After automated gates pass, ask separately for remote APK packaging and device validation approvals. Never merge/deploy/release without explicit approval.
