@@ -147,7 +147,8 @@ object UrlGuard {
     ): UrlCheck {
         val syntax = checkSyntax(url)
         if (!syntax.valid) return syntax
-        val host = syntax.host ?: return UrlCheck(false, "URL must contain a host")
+        val host = syntax.host?.removePrefix("[")?.removeSuffix("]")
+            ?.takeIf { it.isNotBlank() } ?: return UrlCheck(false, "URL must contain a host")
         val addresses = try {
             dnsResolver(host)
         } catch (_: Exception) {
