@@ -1,8 +1,8 @@
 name: Build Llama Diagnostic Debug APK
 
 on:
-  # Manual-only: diagnostic APK packaging is not part of routine CI.
-  # Dispatch explicitly only when a diagnostic APK is genuinely needed.
+  # Deliberately manual-only: APK packaging is not part of routine CI.
+  # Run only when a diagnostic APK is explicitly needed.
   workflow_dispatch:
 
 jobs:
