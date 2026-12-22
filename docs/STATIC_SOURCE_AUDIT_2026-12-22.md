@@ -85,7 +85,7 @@ Proposed fix: [PR #20](https://github.com/turunovmk-svg/ai-automation-hub/pull/2
 
 Source: `app/src/main/java/com/minis/aiautomationhub/script/ScriptTransfer.kt`, main blob `966f459cd86930a8868a0ad8f3a253c87caed065`.
 
-`ScriptDefinition.fromJsonSafe()` bounds each serialized script to 1,000,000 characters and nesting depth 64, but the wrapped import path first parses the entire transfer document into a Gson map without an outer size limit or script-count limit. A document can therefore cause substantial allocation before each entry reaches the per-script bound. The wrapper also accepted duplicate valid script IDs, making downstream persistence order-dependent. Export did not enforce matching collection/document limits.
+`ScriptDefinition.fromJsonSafe()` bounds each serialized script to 1,000,000 characters and nesting depth 64, but the wrapped import path first parses the entire transfer document into a Gson map without an outer size limit or script-count limit. A document can therefore cause substantial allocation before each entry reaches the per-script bound. The wrapper also accepted duplicate valid script IDs, making downstream persistence order-dependent. Export did not enforce matching collection/document limits. Static inspection of SettingsScreen, HomeScreen, ScenarioDetailScreen, TemplatesScreen and AppNavigator found no ScriptTransfer references; this sampled evidence does not prove there is no other entry point, so user-facing import/export integration remains unverified.
 
 Proposed fix: [PR #21](https://github.com/turunovmk-svg/ai-automation-hub/pull/21), branch `fix/script-transfer-import-size-guard-2026-12-22`, HEAD `8919c048569fd8ecf8026f9294fcdbe06f1f896a`.
 - Limit transfer import/export to 5,000,000 characters and 500 scripts.
