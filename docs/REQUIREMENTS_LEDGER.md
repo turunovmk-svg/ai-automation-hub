@@ -1806,3 +1806,40 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 11. Continue managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 12. Reconcile PRs #15–#21 file by file; maintain `PROJECT_INDEX.md` and this ledger as canonical navigation/status, with exact SHA and test evidence.
 13. After automated gates pass, request separate approval for remote APK packaging and separate device validation. Never merge/deploy/release without explicit approval.
+
+## Continuation checkpoint — graph coordinate hardening + deletion regression coverage (2026-12-22)
+
+- Source branch: `fix/p0-main-kotlin-compile-2026-12-22`.
+- Current source HEAD: `14a9e7ff01eb2650081834d7aac49e1b03f00919`.
+- Recent source commits, in order:
+  - `fdbaa1d4f50e0a2be6b37a05f7624077824939e4`: four remote-deletion batch regression tests.
+  - `d0110cbd1510be9cafeee0b93896c4deae1b4661`: two more cases for invalid remote-deletion versions and failed SharedPreferences commit.
+  - `19db464db138d0824c84126c8a04b11ef316b615`: reject non-finite drag inputs and invalid coordinate scales; add regression tests.
+  - `80cf8dc5f7071b91be32f2cae35806938fa2653e`: ignore non-finite saved graph positions and fall back to generated coordinates; add nested-layout regression test.
+  - `14a9e7ff01eb2650081834d7aac49e1b03f00919`: test NaN scale and infinite drag delta rejection.
+- This work hardens graph layout against persisted NaN/Infinity corrupting Compose offsets or propagating to nested nodes. It also expands all-or-nothing remote deletion coverage for invalid IDs/versions, local version conflicts, newer tombstones, successful batches, and failed commits.
+- CI evidence:
+  - GitHub Actions run [51171863692](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51171863692) passed both Android compile/JVM tests and backend tests on `fdbaa1d4...`; it does not cover the later graph-coordinate code/tests.
+  - CircleCI backend tests passed on current source head `14a9e7ff...`.
+  - CircleCI Android status on current head is still pending. Earlier CircleCI Android failed on `fdbaa1d4...` while backend passed; failure details were not accessible through the current GitHub integration. Do not label current Android changes green until exact-head test results are available.
+  - The latest graph changes were made with Git tree/commit APIs and then advanced to `14a9e7ff...` through the Contents API; no GitHub Actions run is currently listed for the latest SHA. Exact-head CI remains unverified.
+- No APK packaging, device test, merge, deployment or release. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains open/draft/unmerged.
+- SharedPreferences remains the script store; no Room/recoverable-journal migration yet. Backend per-owner authorization issue #24 remains unresolved.
+- Overall product readiness remains 37% until these changes pass exact-head CI and broader end-to-end gates; do not count test additions alone as a product milestone.
+
+### План следующих действий
+
+1. Resolve the CircleCI Android status for `14a9e7ff...` and diagnose the prior Android failure on `fdbaa1d4...`; obtain exact-head GitHub Actions evidence where possible.
+2. If any new graph or deletion regression test fails, correct the implementation/test mismatch and rerun the gate before moving forward.
+3. Complete graph drag integration tests: one persistence per completed gesture, cancellation, two-finger pan/zoom, refreshed closures, save/reopen, nested branch/Loop/Foreach connections.
+4. Complete storage durability design/tests: overwrite=false, tombstones, failed commits, process-death recovery and disk failures; decide Room transaction vs recoverable journal before implementation.
+5. Finish editor/preflight end-to-end and accessibility: nested traversal, refresh after edits, warning/error launch gate, script switching, collisions, save failures, touch targets, font scaling and truthful execution display.
+6. Implement explain-and-fix with exact step/cause, minimal diff preview and explicit confirmation before applying.
+7. Continue URL/SSRF audit: DNS rebinding, redirects, WebView subresources, managed proxy boundary and external-browser TOCTOU.
+8. Audit secret/header lifecycle across editor, import/export, sync, runtime, checkpoints, history, providers and logs.
+9. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+10. Resolve backend Worker provenance/API contract and implement owner-scoped authorization with missing/wrong-token and cross-owner negative tests. Keep deployment blocked.
+11. Complete safe backup/restore preview, run notifications and secret-use inventory/rotation.
+12. Continue managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+13. Reconcile PRs #15–#21 file by file; keep `PROJECT_INDEX.md` and this ledger as canonical navigation/status with exact SHA/test evidence.
+14. After automated gates pass, request separate approval for remote APK packaging and device validation. Never merge/deploy/release without explicit approval.
