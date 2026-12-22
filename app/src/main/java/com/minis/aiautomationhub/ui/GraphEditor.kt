@@ -38,7 +38,6 @@ import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.script.GraphModel
 import com.minis.aiautomationhub.script.NodePosition
 import com.minis.aiautomationhub.script.ScriptDefinition
-import com.minis.aiautomationhub.script.ScriptStep
 
 /**
  * Визуальный редактор графа сценария.
