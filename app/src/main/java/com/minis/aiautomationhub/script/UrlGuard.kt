@@ -89,7 +89,7 @@ object UrlGuard {
         // before ACTION_VIEW can hand it to a browser.
         val numericHost = unbracketedHost.trimEnd('.')
         val numericIpLike = numericHost.matches(
-            Regex("""(?i)(?:[0-9]+|0x[0-9a-f]+)(?:\\.(?:[0-9]+|0x[0-9a-f]+)){0,3}""")
+            Regex("""(?i)(?:[0-9]+|0x[0-9a-f]+)(?:[.](?:[0-9]+|0x[0-9a-f]+)){0,3}""")
         )
         if (numericIpLike) {
             if (numericHost != unbracketedHost) {
