@@ -1756,3 +1756,14 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Preceding SHA `a1f467a9636624372ad7fec5343dd430c04ecd10` has confirmed green GitHub Actions and CircleCI checks, but does not include these later import-safety/UI changes.
 - No APK packaging, physical-device testing, merge, deployment or release. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 stays draft/open.
 - Whole-product readiness remains 37%; SharedPreferences crash-safe transaction work, UI integration tests, graph gesture end-to-end coverage, and remaining plan are not complete.
+
+
+## Checkpoint 2026-12-22 — graph continuation regression coverage
+
+- Source branch latest commit: `fea0f6ca8bf24dff59c085c174d17c100f6600fe`.
+- Import safety commits in this sequence: `f5ed607367572d06cd7c4e14ebef55c7049e7f2b` rejects the whole document if any script entry is malformed; `aad72ce6c789bc50f8fe3d66447b31c0f5296e71` updates tests for all-or-nothing behavior; `9f0ba4278a7f9e970240fa14725160203a5c43f8` blocks blank script names in the import preview.
+- Graph regression tests added in `app/src/test/java/com/minis/aiautomationhub/script/ScriptGraphEngineConsistencyTest.kt` at `fea0f6ca...`: both Condition branch leaves must connect to the next sibling; Loop and Foreach body leaves must return to their parent, and the parent `done` port must connect to the next sibling.
+- These changes target known data-loss/UX ambiguity and missing graph-continuation coverage without rewriting the existing editor architecture.
+- Exact-head GitHub Actions for `9f0ba427...` was still in progress at last poll (backend and Android jobs running); CircleCI backend was success, Android pending. CI for newer `fea0f6ca...` had not appeared in the Actions run list at checkpoint time. The only fully confirmed green source SHA remains `a1f467a9636624372ad7fec5343dd430c04ecd10`; all newer changes are pending exact-head validation.
+- No APK packaging, physical device test, merge, deployment or release. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 stays open/draft.
+- Whole-product readiness remains 37%. SharedPreferences is still not crash-safe transactional storage; full gesture-level UI tests and the remaining plan are open.
