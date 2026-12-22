@@ -76,6 +76,15 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun `parse rejects deeply nested wrapper before Gson parsing`() {
+        val nested = "[".repeat(70) + "0" + "]".repeat(70)
+        val json = """{"app":"ai-automation-hub","version":1,"scripts":[$nested]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
+    }
+
+    @Test
     fun `parse rejects too many scripts`() {
         val scripts = (1..(ScriptTransfer.MAX_SCRIPTS_PER_DOCUMENT + 1)).joinToString(",") { index ->
             """{"id":"s$index","name":"Script $index","version":1}"""
