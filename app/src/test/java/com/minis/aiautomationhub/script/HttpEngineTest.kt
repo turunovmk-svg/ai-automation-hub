@@ -260,6 +260,66 @@ class HttpEngineTest {
         }
     }
 
+    @Test fun crossOriginRedirectDoesNotForwardCredentialHeaders() {
+        ServerSocket(0).use { server ->
+            server.soTimeout = 3000
+            val redirectedHeaders = AtomicReference("")
+            val serverThread = Thread {
+                try {
+                    repeat(2) { index ->
+                        server.accept().use { socket ->
+                            socket.soTimeout = 3000
+                            val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                            val lines = mutableListOf<String>()
+                            while (true) {
+                                val line = reader.readLine() ?: break
+                                if (line.isEmpty()) break
+                                lines += line
+                            }
+                            val response = if (index == 0) {
+                                "HTTP/1.1 302 Found\\r\\n" +
+                                    "Location: http://other.example:${server.localPort}/target\\r\\n" +
+                                    "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n"
+                            } else {
+                                redirectedHeaders.set(lines.joinToString("\\n"))
+                                "HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\n" +
+                                    "Connection: close\\r\\n\\r\\nok"
+                            }
+                            socket.getOutputStream().write(response.toByteArray(Charsets.US_ASCII))
+                            socket.getOutputStream().flush()
+                        }
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+
+            val engine = HttpEngine(
+                addressChecker = { _, _ -> null },
+                dnsResolver = { listOf(InetAddress.getByName("127.0.0.1")) }
+            )
+            val result = engine.execute(
+                request("http://public.example:${server.localPort}/start").copy(
+                    headers = mapOf(
+                        "Authorization" to "Bearer private-auth-value",
+                        "X-Api-Key" to "private-api-key-value",
+                        "Cookie" to "session=private-cookie-value",
+                        "Accept" to "application/json"
+                    )
+                )
+            )
+            serverThread.join(1000)
+            val headers = redirectedHeaders.get()
+
+            assertTrue(result.success)
+            assertTrue(headers.contains("Accept: application/json"))
+            assertFalse(headers.contains("Authorization:"))
+            assertFalse(headers.contains("X-Api-Key:"))
+            assertFalse(headers.contains("Cookie:"))
+            assertFalse(headers.contains("private-auth-value"))
+            assertFalse(headers.contains("private-api-key-value"))
+            assertFalse(headers.contains("private-cookie-value"))
+        }
+    }
+
     @Test fun cancellationInterruptsAnInFlightHttpCall() {
         ServerSocket(0).use { server ->
             server.soTimeout = 3000
