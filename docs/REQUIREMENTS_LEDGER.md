@@ -1641,3 +1641,28 @@ This entry records a failure found in the remote CI run and the source fix made 
 11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
 13. After automated gates pass, ask separately for remote APK packaging and device-validation approvals. Never merge/deploy/release without explicit approval.
+
+
+### Exact-head CI green and next implementation block — 2026-12-23
+
+- Rechecked source HEAD `5898c77b44246cc3512a17cd5dd838c93501d147` via GitHub Actions run `51167169815`: Android job `158027363365` completed successfully, including Kotlin compilation and JVM unit tests with no APK packaging; backend job `158027362873` also succeeded, including TypeScript type-check/build/tests, account/sync Worker tests, SQL idempotency atomicity, and Wrangler HTTP smoke tests.
+- Rechecked combined status for the same SHA: both CircleCI `android_build` and `backend_tests` now report success. The earlier Android pending status is resolved.
+- Reviewed current `GraphEditor.kt`, `RoutesScreen.kt`, `GraphDragPolicyTest.kt`, `ScriptRepository.kt`, and `ScriptRepositoryBatchPersistenceTest.kt`. The graph editor persists at drag end and exposes failed-save feedback; pure JVM tests cover coordinate conversion and commit/rollback policy, but UI-level gesture integration (drag versus parent transform gestures, pan/zoom, and save/reopen) remains unverified. Repository storage still uses SharedPreferences; existing batch tests do not provide process-death/crash-safe transaction guarantees.
+- No source code change was made during this audit. No APK packaging, device test, merge, deployment, or release. PR #23 remains open/draft/unmerged; `main` unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Whole-product readiness remains **37%**. Estimate: near-term P0/editor/import/backend-contract **2–5 working days**; full product **6–12 weeks / 160–280 engineering hours**.
+
+#### Full ordered remaining plan
+
+1. Exact-head CI for `5898c77b44246cc3512a17cd5dd838c93501d147` is green on GitHub Actions; CircleCI Android and backend statuses are now both success. Preserve these results and fix any newly surfaced failures immediately.
+2. Finish graph drag integration: verify one persistence per completed gesture, px/dp conversion, success commit, failed-save rollback/error feedback, cancellation, pan/scale behavior, refreshed drag closures, branch continuations and Loop/Foreach body/exit/return edges.
+3. Finish storage/import tests and durability: preserve mixed `overwrite=false`, tombstone and failed-commit behavior; migrate SharedPreferences to a Room transaction or recoverable journal and test process-death/disk-failure recovery.
+4. Finish editor/preflight end-to-end: nested traversal, refresh after edits, warning/error launch gate, save/reopen, script switching/ID collisions, save failures, accessibility/touch targets/font scaling and truthful execution display.
+5. Implement explain-and-fix with exact step/cause, minimal diff preview and explicit confirmation before applying.
+6. Finish URL/SSRF audit: DNS rebinding, redirects, external browser TOCTOU, managed proxy boundary and subresources.
+7. Audit secret/header lifecycle across editor/import-export/sync/runtime/checkpoints/history/provider adapters/logs.
+8. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+9. Resolve backend Worker source/deployment provenance, API contract and migrations; establish owner-scoped authorization and add unauthenticated/wrong-token/cross-owner negative tests (Issue #24). Keep deployment blocked until proven.
+10. Complete safe import/export/backup/restore preview, run notifications and secret-use inventory/rotation.
+11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
+13. After automated gates pass, ask separately for remote APK packaging and device-validation approvals. Never merge/deploy/release without explicit approval.
