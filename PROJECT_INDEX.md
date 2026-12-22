@@ -403,3 +403,15 @@ Use **GitHub Actions only** as the authoritative CI for backend tests and Androi
 - Exact-head CI for this feature commit has not yet appeared; it is committed but **not CI-verified**.
 - Overall readiness now **38%** (small user-visible improvement, not a completed graph milestone). Full-product estimate **6–12 weeks / 160–280 engineering hours**.
 - Full remaining plan and evidence: [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md). GitHub Actions only; no APK packaging/device testing/merge/deployment/release without separate approval.
+
+
+## Latest graph editor functionality slice
+
+- User requested a shift from test-centric work to user-visible functionality first; verification is now batched at meaningful feature milestones.
+- Confirmed passing baseline run #859 (`51175224832`) passed both backend and Android jobs on `f81668a...`.
+- `GraphEditor.kt` commits:
+  - `f728193ea7cea061f8d24b90fad9d851a533ac41`: zoom controls, percentage, reset pan/zoom, accessible 48dp targets.
+  - `dc3570ae1a4961570ee6192ab1c19c6343007ff7`: center graph content in the available viewport based on node bounds.
+- Run #862 (`51176179754`) for the first viewport commit had backend success and Android still in progress at last observation; no exact-head run found yet for the centering commit. Treat feature as **unverified**, not passed.
+- Readiness remains **38%**; full product estimate **6–12 weeks / 160–280 engineering hours**. Full ordered remaining plan: [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md).
+- GitHub Actions only; no APK packaging/device tests/merge/deployment/release without separate approval.
