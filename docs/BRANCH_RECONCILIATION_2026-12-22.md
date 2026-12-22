@@ -103,6 +103,24 @@ Runs on main SHA 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd:
 
 Both jobs have empty step arrays in GitHub job metadata. The logs endpoint returned 404/BlobNotFound in this inspection, so root cause could not be extracted. No rerun was triggered.
 
+## Source/configuration patch prepared after this inventory
+
+A separate draft PR was created from main, without merging or running a build:
+
+- PR [#15](https://github.com/turunovmk-svg/ai-automation-hub/pull/15)
+- Branch: fix/p0-single-app-ci-config-2026-12-22
+- HEAD: fe1b989ec8a473652ba1554878c79387086175f0
+- Base: main at 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd
+- Current fetched PR metadata: open, draft=true, merged=false, mergeable=true.
+- Files changed: .github/workflows/build-llama-diagnostic.yml (removed), app/build.gradle.kts, app/src/main/AndroidManifest.xml, app/src/main/res/values/strings.xml.
+
+Patch intent:
+1. Remove a standalone workflow that invokes :llama-diagnostic:assembleDebug and expects llama-diagnostic-debug.apk, even though the inspected main settings includes only :app. The candidate module in PR #3 is configured as an Android library, not a separate app module; the current workflow's APK expectation is inconsistent with that configuration.
+2. Change the launcher label from “Llama Diagnostic · AI Hub” to the single product name “AI Automation Hub”.
+3. Correct the stale Compose compiler comment to describe the existing 1.5.10 setting alongside root Kotlin plugin 1.9.22; no version was changed.
+
+Review of PR #15 confirms these four changed paths. No build/test/CI/deploy/merge was performed, so this patch is statically reviewed only. Its removal of the separate workflow should be checked against the final decision about whether/how a local-model library is integrated into the single app. PR #15 remains draft and unmerged.
+
 ## Next reconciliation steps
 
 1. Read PR #3/#4/#5/#8/#9/#12 patches and comments, then build an exact ancestry/dependency DAG.
