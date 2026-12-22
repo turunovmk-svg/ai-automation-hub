@@ -361,3 +361,8 @@ GitHub compare results confirm PR branches must not be blindly combined:
 - Latest source change centralizes script-ID validation across local and remote mutation paths; three regression tests were added. Exact-head CI is still unverified; previous green GitHub Actions run [51172634385](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51172634385) is for the prior SHA `14a9e7ff...`.
 - Overall product readiness remains 37% pending exact-head validation and end-to-end gates. The authoritative status and full remaining plan are in [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md).
 - Do not merge, package APK, test on device, deploy or release without the existing separate approvals.
+
+
+## CI policy (2026-12-22)
+
+Use **GitHub Actions only** as the authoritative CI for backend tests and Android compile/JVM tests. CircleCI is legacy duplicate configuration and must not be used as a required gate or queried routinely. Its config remains in the repository; actual project/integration disablement must be done in CircleCI settings or by removing the integration, and must not be falsely claimed based on repository state alone. See the CI policy and exact run evidence in [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md).

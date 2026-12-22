@@ -1872,3 +1872,12 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 11. Continue managed AI browser profile isolation and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 12. Reconcile PRs #15–#21 file by file; preserve the single canonical index and ledger with exact source SHA/test evidence.
 13. After automated gates pass, request separate approval for remote APK packaging and device validation. Never merge/deploy/release without explicit approval.
+
+
+## CI policy clarification — 2026-12-22
+
+- **Authoritative CI for this project: GitHub Actions only.** Use the existing workflow `.github/workflows/build-apk.yml` to run backend checks and Android compile/JVM tests. This workflow intentionally does not package an APK.
+- **CircleCI is legacy/duplicated configuration**, not a required verification source. Do not query CircleCI status, use CircleCI as a gate, or spend time/credits diagnosing its duplicate job unless a concrete GitHub Actions limitation makes it necessary.
+- The repository still contains `.circleci/config.yml`. This file alone does not prove CircleCI is currently running or that its project integration is disabled. Do not claim it has been disabled from this repository-only change. If its duplicate checks keep appearing, disable the project/pipeline in CircleCI settings or remove the integration separately; do not make CircleCI a second source of truth.
+- Current source HEAD at policy update: `1d467e6da6c3300ec7593a84ca857c7a835f0c23`. GitHub Actions run `51173704113`: backend job succeeded; Android job was still in progress when recorded. The subsequent source commit for script-ID validation still needs its own run result before the code is called verified.
+- No APK packaging, device tests, merge, deployment or release authorized.
