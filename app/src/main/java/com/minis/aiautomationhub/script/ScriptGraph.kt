@@ -286,11 +286,11 @@ object ScriptGraphValidator {
 
         script.connections.forEach { (fromId, toIds) ->
             if (fromId !in nodeIds) {
-                issues.add(ValidationIssue(Severity.WARNING, fromId, "Соединение из неизвестного шага $fromId"))
+                issues.add(ValidationIssue(Severity.WARNING, null, "Соединение начинается с неизвестного шага"))
             }
             toIds.forEach { toId ->
                 if (toId !in nodeIds) {
-                    issues.add(ValidationIssue(Severity.WARNING, toId, "Соединение в неизвестный шаг $toId"))
+                    issues.add(ValidationIssue(Severity.WARNING, null, "Соединение указывает на неизвестный шаг"))
                 }
             }
         }
@@ -303,13 +303,13 @@ object ScriptGraphValidator {
         val reachable = reachableFromFirst(graph)
         graph.nodes.forEach { node ->
             if (node.stepId !in reachable && !node.isBranchChild) {
-                issues.add(ValidationIssue(Severity.WARNING, node.stepId, "Шаг «${node.label}» недостижим из начала сценария"))
+                issues.add(ValidationIssue(Severity.WARNING, node.stepId, "Шаг недостижим из начала сценария"))
             }
         }
 
         val duplicates = allSteps.groupBy { it.id }.filter { it.value.size > 1 }.keys
         duplicates.forEach { dup ->
-            issues.add(ValidationIssue(Severity.ERROR, dup, "Дубликат идентификатора шага: $dup"))
+            issues.add(ValidationIssue(Severity.ERROR, dup, "Дубликат идентификатора шага"))
         }
         return issues
     }
