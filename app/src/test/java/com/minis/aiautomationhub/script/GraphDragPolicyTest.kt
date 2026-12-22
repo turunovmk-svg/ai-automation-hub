@@ -70,4 +70,29 @@ class GraphDragPolicyTest {
     fun `zero density is rejected instead of producing invalid coordinates`() {
         graphNodePositionAfterDrag(NodePosition(0f, 0f), 1f, 1f, scale = 1f, density = 0f)
     }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `infinite display density is rejected before coordinates can be persisted`() {
+        graphNodePositionAfterDrag(NodePosition(0f, 0f), 1f, 1f, scale = 1f, density = Float.POSITIVE_INFINITY)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `NaN drag delta is rejected before coordinates can be persisted`() {
+        graphNodePositionAfterDrag(NodePosition(0f, 0f), Float.NaN, 1f, scale = 1f, density = 1f)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `overflowing coordinate scale is rejected`() {
+        graphNodePositionAfterDrag(NodePosition(0f, 0f), 1f, 1f, scale = Float.MAX_VALUE, density = 2f)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `non finite node position is rejected`() {
+        graphNodePositionAfterDrag(NodePosition(Float.NaN, 0f), 1f, 1f, scale = 1f, density = 1f)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `non finite scale is rejected for port geometry`() {
+        graphPortCenterYDp(0, Float.POSITIVE_INFINITY)
+    }
 }
