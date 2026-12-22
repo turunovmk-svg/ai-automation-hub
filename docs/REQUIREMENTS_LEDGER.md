@@ -1219,3 +1219,29 @@ This entry records a failure found in the remote CI run and the source fix made 
 11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
 13. After automated gates pass, ask separately for remote APK packaging and device validation approvals. Never merge/deploy/release without explicit approval.
+
+
+### Graph drag persistence correction — 2026-12-22 latest checkpoint
+
+- Source branch: `fix/p0-main-kotlin-compile-2026-12-22`; latest source commit `763b0e52ee026e303b92dbc13e67373a64cdf2de`. PR #23 remains open/draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Verified GitHub Actions run #760 (`51150171783`) on parent source commit `aa0ea50cc9a5e98bf085e5824725bc1131d7503d`: Android Kotlin compile/unit tests and backend checks both passed. This run confirms the fix for the two repository batch-persistence test isolation failures.
+- Implemented graph drag handling in `GraphEditor.kt` and `RoutesScreen.kt`: node position is now drafted locally during pointer movement and persisted once at drag end, rather than performing synchronous repository writes for every drag delta. The route screen commits its local layout state only when `persist()` succeeds; persistence errors continue through the existing validation message. Pointer deltas are converted from physical pixels to dp using density and scale.
+- Latest commits for this focused change: `72a86ce1722210268954553092ef9e1f4cfee2ad` (route persistence gating), `c2d9aa55d40e91d96a63427899382a640593c495` (initial graph editor update), `46ecbe816b5777cb9369a312989d41eea0536d1f` (pixel-to-dp conversion), and `763b0e52ee026e303b92dbc13e67373a64cdf2de` (finalized drag-end persistence). Source files were re-fetched after updates and checked for the expected drag-end handler, draft offset, and Boolean persistence callback.
+- **CI status of latest graph-drag commits is not yet verified.** The available GitHub workflow/status lookup returned no runs/statuses for the latest commit, so do not infer that these changes compile. Trigger/obtain an exact-head Android + backend CI run and fix any real failure before starting another source task. Latest known passing exact-head run remains #760 on `aa0ea50...`, before graph-drag changes.
+- Product readiness remains **37%** (overall product readiness, not commit completion). Estimate to full completion remains **6–12 weeks / 160–280 engineering hours**; near-term P0/editor/import/backend-contract block remains **2–5 working days**. No APK packaging, device testing, merge, deployment or release.
+
+#### Full ordered remaining plan
+
+1. Obtain and pass exact-head CI for `763b0e52ee026e303b92dbc13e67373a64cdf2de`; investigate why the workflow lookup currently returns no run/status and resolve any compile/test failures.
+2. Add focused verification for graph drag behavior: one persistence per completed gesture, correct px-to-dp conversion, successful-save state commit, and failed-save state preservation/error feedback.
+3. Finish storage-boundary tests for batch import, overwrite=false, tombstone clearing, failed commit and editor-state preservation; migrate from SharedPreferences to Room transaction or recoverable journal and test crash/disk-failure recovery.
+4. Finish editor/preflight end-to-end: nested traversal, refresh after edits, warning/error launch gate, save/reopen, switching scripts/ID collisions, save failures, accessibility/touch targets/font scaling and truthful execution display.
+5. Implement explain-and-fix with exact step/cause, minimal diff preview and explicit confirmation before applying.
+6. Finish URL/SSRF audit: DNS rebinding, redirects, external browser TOCTOU, managed proxy boundary and subresources.
+7. Audit secret/header lifecycle across editor/import-export/sync/runtime/checkpoints/history/provider adapters/logs.
+8. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+9. Resolve backend Worker source/deployment provenance, API contract and migrations; establish owner-scoped authorization and add unauthenticated/wrong-token/cross-owner negative tests (Issue #24). Keep deployment blocked until proven.
+10. Complete safe import/export/backup/restore preview, run notifications and secret-use inventory/rotation.
+11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
+13. After automated gates pass, ask separately for remote APK packaging and device validation approvals. Never merge/deploy/release without explicit approval.
