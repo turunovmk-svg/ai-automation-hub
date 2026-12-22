@@ -141,8 +141,12 @@ fun GraphEditor(
                             val previousSpan = pressed.map { (it.previousPosition - previousCentroid).getDistance() }
                                 .average().toFloat()
                             val gestureZoom = if (previousSpan > 0.001f) currentSpan / previousSpan else 1f
-                            scale = (currentScale * gestureZoom).coerceIn(0.4f, 2.5f)
-                            pan = pan + (currentCentroid - previousCentroid)
+                            val previousScale = scale
+                            val nextScale = (previousScale * gestureZoom).coerceIn(0.4f, 2.5f)
+                            // Keep the graph point under the fingers anchored to the moving
+                            // pinch centroid instead of scaling around the canvas origin.
+                            pan = currentCentroid - (previousCentroid - pan) * (nextScale / previousScale)
+                            scale = nextScale
                             canvasPanStarted = true
                             event.changes.forEach { it.consume() }
                         } else if (pressed.size == 1 && !startedOnNode) {
