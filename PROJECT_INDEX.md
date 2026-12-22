@@ -15,7 +15,7 @@ This file is the entry point for project work. Start here instead of searching c
 ## Repository baseline
 
 - Repository: `turunovmk-svg/ai-automation-hub`
-- Last confirmed main SHA: `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`
+- Last confirmed PR base/main SHA: `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd` (refreshed as the base SHA of PRs #14–#21; no newer main SHA confirmed in this pass).
 - Product: one user-facing Android app, AI Automation Hub. Llama Diagnostic is not a separate user-facing app.
 - Build/test/CI: not run during the current static-review work.
 - No PR has been merged as part of this work. Do not merge, deploy or release without explicit user approval.
@@ -43,14 +43,14 @@ Do not deploy either project until the intended roles and names are explicitly r
 | [#20](https://github.com/turunovmk-svg/ai-automation-hub/pull/20) | Iterative graph cycle detection | Open, draft |
 | [#21](https://github.com/turunovmk-svg/ai-automation-hub/pull/21) | Bound workflow import/export size and duplicate IDs | Open, draft |
 
-At the last status check, PRs #14–#21 were open, draft and unmerged. PR #14's mergeability flag has fluctuated between true and false while compare has shown zero commits behind; the cause is unknown. PRs #15–#21 most recently reported mergeable=true. Recheck before integration and do not merge #14 until its metadata/branch state is understood.
+Refreshed GitHub metadata: PRs #14–#21 are open/draft/unmerged; older PRs #1, #3–#9 and #12 also remain open (PRs #3 and #1 are non-draft). PR #14 head is `2158f9ef2816c3a14176609820096fe499ca52b1`; compare reports 89 commits ahead, 0 behind and only 10 documentation files changed; current mergeable flag is true, but the unusually long history remains unexplained. PRs #15–#21 currently report mergeable=true. Do not merge any PR without explicit approval, and investigate #14's history before integration.
 
 ## Progress snapshot (2026-12-22)
 
 - Documentation/requirements ledger: 100% of the current documentation set exists; keep it synchronized with code changes.
 - Branch inventory: 100% of the first-pass branch/PR list; full ancestry and patch-overlap reconciliation: 35%.
-- Static source/config audit: approximately 42%.
-- Full source defect audit: approximately 29%.
+- Static source/config audit: approximately 46% (additional review of header policy, secret storage, graph rendering/validation, import/export and PR metadata).
+- Full source defect audit: approximately 32%.
 - Build/test/CI verification: 0%.
 - Integrated app/device/release verification: 0%.
 
@@ -66,3 +66,13 @@ These are phase estimates, not proof of app readiness.
 6. Update the ledger, audit and reconciliation documents; remove duplicate/stale entries and keep this index accurate.
 7. Do not claim tests/builds ran unless tool evidence confirms them.
 8. End every user report with **План следующих действий**, full remaining plan and explicit phase percentages.
+
+
+## Latest continuation note — 2026-12-22
+
+- The canonical requirements ledger was refreshed with current PR heads and additional source-level findings.
+- Secret-store review confirms `AppSecrets` starts with an in-memory delegate until an entry point initializes it; PR #19 fixes the WorkManager path only. Key-loss/corrupted-secret recovery UX remains unverified.
+- Graph review confirms the visual builder explicitly materializes top-level and Condition branch nodes, while semantic validation traverses additional nested UserConfirmation/Loop steps. Keep graph/editor/runtime parity open.
+- PR #21 transfer parser hardening remains draft-only; no actual user-facing import/export entry point was confirmed in the sampled screens. Treat this as partial, not complete.
+- PR #14 is currently flagged mergeable but has 89 commits ahead/0 behind for a 10-file documentation diff. Investigate history/commit provenance before any integration.
+- No tests/build/CI/deployment/merge/release were run.
