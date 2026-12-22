@@ -168,3 +168,18 @@ PR #21's candidate `ScriptTransfer.kt` adds document-size/count limits, nesting 
 ### Verification boundary
 
 All observations above are static source inspections and GitHub metadata. No unit tests, Android builds, CI runs, deployments, merges or releases were performed. Updated qualitative estimates: source/config audit ~46%; full source defect audit ~32%; test/build/CI verification 0%; integration/device/release verification 0%.
+
+
+## High-priority residual finding — WorkManager cancellation propagation
+
+Static inspection of PR #23 head `89ec29e0a01831b01874d9b248f0ce94ef013cfa`:
+
+- `ScriptRunnerWorker.doWork()` catches `CancellationException` and calls `runner.cancel(scriptId)` at lines 46–50.
+- `ScriptRunner.run()` registers the per-script `AtomicBoolean`, passes only `{ cancelFlag.get() }` to `ScriptEngine.isCancelled`, and removes the running-map entry in its `finally` block.
+- The cancellation catch in the worker is outside `ScriptRunner.run()`. If coroutine cancellation is only observed after the non-suspending engine execution returns, the runner's `finally` removes the map entry before the worker's catch calls `runner.cancel(scriptId)`; that late call then has no flag to set. The engine may therefore continue executing synchronous steps after WorkManager cancellation was requested.
+
+This is a **static risk**, not a reproduced runtime failure. Do not mark cancellation as fixed merely because the illegal `onStopped` override was removed.
+
+Recommended fix direction: make engine cancellation observe the coroutine Job's active state while retaining the explicit cancel flag, or use a supported worker-stop signal that reaches the active engine before it unwinds. Ensure cleanup ordering preserves access to the cancellation signal until execution stops. Add a deterministic regression test using a long-running/repeated step and assert no subsequent step runs after cancellation. Then run focused unit tests and the full compile/test CI on the exact commit. Do not override WorkManager's final `onStopped` method.
+
+Status: **OPEN / P0-P1 candidate**, pending focused implementation and regression evidence.
