@@ -1245,3 +1245,9 @@ This entry records a failure found in the remote CI run and the source fix made 
 11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
 13. After automated gates pass, ask separately for remote APK packaging and device validation approvals. Never merge/deploy/release without explicit approval.
+
+
+### CI follow-up — 2026-12-22
+
+- GitHub Actions exact-head run #765 (`51155163036`) is now visible for source commit `763b0e52ee026e303b92dbc13e67373a64cdf2de`: [run #765](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51155163036). Backend job completed successfully, including type-check, build, tests, Worker tests, SQL atomicity and HTTP smoke tests. Android job is still running; last observed step was Android Platform 34 / Build Tools 35.0.0 installation. Do not claim Android compile/unit tests pass until the job finishes.
+- The previously empty run/status lookup was a timing/visibility delay, not evidence that workflows were disabled. Continue polling run #765 before proceeding to another implementation task.
