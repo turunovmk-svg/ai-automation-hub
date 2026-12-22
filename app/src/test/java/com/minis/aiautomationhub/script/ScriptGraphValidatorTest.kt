@@ -357,6 +357,26 @@ class ScriptGraphValidatorTest {
     }
 
     @Test
+    fun `user-created cycle around a structured loop is still rejected`() {
+        val script = ScriptDefinition(
+            id = "loop-user-cycle",
+            name = "Loop with manual cycle",
+            steps = listOf(
+                ScriptStep.Loop(count = 1, body = listOf(delay("loop-body")), id = "loop"),
+                delay("after-loop")
+            ),
+            connections = mapOf("after-loop" to listOf("loop"))
+        )
+
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue(
+            "Expected user-created cycle to remain invalid; found: $errors",
+            errors.any { it.message.contains("цикл", ignoreCase = true) }
+        )
+    }
+
+    @Test
     fun `loop has separate body and done ports with a body return edge`() {
         val body = delay("loop-body")
         val loop = ScriptStep.Loop(count = 2, body = listOf(body), id = "loop")
