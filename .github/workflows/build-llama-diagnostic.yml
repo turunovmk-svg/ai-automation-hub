@@ -1,10 +1,8 @@
 name: Build Llama Diagnostic Debug APK
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  # Deliberately manual-only: APK packaging is not part of routine CI.
+  # Run only when a diagnostic APK is explicitly needed.
   workflow_dispatch:
 
 jobs:
