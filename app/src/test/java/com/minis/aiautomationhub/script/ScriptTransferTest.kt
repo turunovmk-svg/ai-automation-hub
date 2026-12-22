@@ -52,6 +52,16 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun `parse rejects non-positive fractional and non-numeric format versions`() {
+        listOf("0", "-1", "1.5", "\"1\"").forEach { version ->
+            val json = """{"app":"ai-automation-hub","version":$version,"scripts":[]}"""
+            assertThrows(IllegalArgumentException::class.java) {
+                ScriptTransfer.parse(json)
+            }
+        }
+    }
+
+    @Test
     fun `parse empty document throws`() {
         assertThrows(IllegalArgumentException::class.java) {
             ScriptTransfer.parse("")
@@ -60,10 +70,109 @@ class ScriptTransferTest {
 
     @Test
     fun `parse skips broken scripts`() {
-        val json = """{"app":"ai-automation-hub","version":1,"scripts":[{"name":"без id"},{"id":"ok","name":"Валидный","version":1}]}"""
+        val json = """{"app":"ai-automation-hub","version":1,"scripts":[7,null,"bad",[],{"name":"без id"},{"id":"ok","name":"Валидный","version":1}]}"""
         val parsed = ScriptTransfer.parse(json)
         assertEquals(1, parsed.size)
         assertEquals("ok", parsed.first().id)
+    }
+
+    @Test
+    fun `parse rejects oversized import before parsing`() {
+        val oversized = " ".repeat(ScriptTransfer.MAX_IMPORT_CHARS + 1)
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(oversized)
+        }
+        assertTrue(!error.message.orEmpty().contains(oversized.take(100)))
+    }
+
+    @Test
+    fun `parse rejects deeply nested wrapper before Gson parsing`() {
+        val nested = "[".repeat(70) + "0" + "]".repeat(70)
+        val json = """{"app":"ai-automation-hub","version":1,"scripts":[$nested]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
+    }
+
+    @Test
+    fun `parse rejects too many scripts`() {
+        val scripts = (1..(ScriptTransfer.MAX_SCRIPTS_PER_DOCUMENT + 1)).joinToString(",") { index ->
+            """{"id":"s$index","name":"Script $index","version":1}"""
+        }
+        val json = """{"app":"ai-automation-hub","version":1,"scripts":[$scripts]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
+    }
+
+    @Test
+    fun `parse reports no valid scripts when array contains only non-object entries`() {
+        val json = """{"app":"ai-automation-hub","version":1,"scripts":[7,null,"bad",[]]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
+    }
+
+    @Test
+    fun `parse rejects duplicate script IDs`() {
+        val json = """{"app":"ai-automation-hub","version":1,"scripts":[{"id":"same","name":"First","version":1},{"id":"same","name":"Second","version":1}]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
+    }
+
+    @Test
+    fun `export rejects invalid script definitions`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.export(listOf(ScriptDefinition(id = "", name = "Missing ID")))
+        }
+    }
+
+    @Test
+    fun `export rejects duplicate script IDs`() {
+        val scripts = listOf(
+            ScriptDefinition(id = "same", name = "First"),
+            ScriptDefinition(id = "same", name = "Second")
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.export(scripts)
+        }
+    }
+
+    @Test
+    fun `export rejects oversized script collection`() {
+        val scripts = (1..(ScriptTransfer.MAX_SCRIPTS_PER_DOCUMENT + 1)).map { index ->
+            ScriptDefinition(id = "s$index", name = "Script $index")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.export(scripts)
+        }
+    }
+
+    @Test
+    fun `export rejects one oversized script while serializer is bounded`() {
+        // The payload itself is large, but the serializer must stop at the document
+        // budget instead of first materializing an even larger JSON String.
+        val payload = "x".repeat(ScriptTransfer.MAX_IMPORT_CHARS + 128)
+        val script = ScriptDefinition(
+            id = "oversized",
+            name = "Oversized",
+            steps = listOf(ScriptStep.Log(payload))
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.export(listOf(script))
+        }
+    }
+
+    @Test
+    fun `export rejects aggregate serialized size before retaining all scripts`() {
+        val payload = "x".repeat(900_000)
+        val scripts = (1..6).map { index ->
+            ScriptDefinition(id = "large-$index", name = "Large $index", steps = listOf(ScriptStep.Log(payload)))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.export(scripts)
+        }
     }
 
     @Test
