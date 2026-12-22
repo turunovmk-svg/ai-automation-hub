@@ -7,7 +7,7 @@ package com.minis.aiautomationhub.script
  */
 internal object HeaderSecretValidator {
     private val secretPlaceholder = Regex("""\{\{secret:[A-Za-z0-9_.-]+}}""")
-    private val variablePlaceholder = Regex("""\{\{[A-Za-z_][A-Za-z0-9_]*}}""")
+    private val variablePlaceholder = Regex("""\{\{([A-Za-z_][A-Za-z0-9_]*)}}""")
     private val authorizationValue = Regex("""(?i)Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}}""")
 
     fun isSensitiveHeaderName(name: String): Boolean {
@@ -26,15 +26,27 @@ internal object HeaderSecretValidator {
         return normalized == "authorization" || normalized == "proxy_authorization"
     }
 
-    fun isSafeSensitiveHeaderValue(name: String, value: String): Boolean {
+    fun isSafeSensitiveHeaderValue(
+        name: String,
+        value: String,
+        isSecretDerivedVariable: (String) -> Boolean = { false }
+    ): Boolean {
         val normalized = value.trim()
         if (normalized.isEmpty()) return false
-        return if (isAuthorizationHeader(name)) authorizationValue.matches(normalized)
-        else secretPlaceholder.matches(normalized) || variablePlaceholder.matches(normalized)
+        if (isAuthorizationHeader(name)) return authorizationValue.matches(normalized)
+        if (secretPlaceholder.matches(normalized)) return true
+        val variable = variablePlaceholder.matchEntire(normalized) ?: return false
+        // A variable is allowed only when the execution engine has marked its value
+        // as secret-derived. Otherwise an imported workflow could smuggle a literal
+        // credential through SetVariable and bypass the template-level policy.
+        return isSecretDerivedVariable(variable.groupValues[1])
     }
 
-    fun hasUnsafeSensitiveHeaders(headers: Map<String, String>): Boolean =
+    fun hasUnsafeSensitiveHeaders(
+        headers: Map<String, String>,
+        isSecretDerivedVariable: (String) -> Boolean = { false }
+    ): Boolean =
         headers.any { (name, value) ->
-            isSensitiveHeaderName(name) && !isSafeSensitiveHeaderValue(name, value)
+            isSensitiveHeaderName(name) && !isSafeSensitiveHeaderValue(name, value, isSecretDerivedVariable)
         }
 }
