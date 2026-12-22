@@ -1067,3 +1067,11 @@ This entry records a failure found in the remote CI run and the source fix made 
 11. Continue managed AI browser isolation and plan-act-observe-verify; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 12. Reconcile PRs #15–#21 file-by-file; maintain the canonical index and ledger without duplicate documents.
 13. After automated gates pass, request separate explicit approval for remote APK packaging and separate approval for device validation. Never merge, deploy or release without explicit approval.
+
+### Import editor-state correction — current source checkpoint 2026-12-22
+
+- Source HEAD is now `ea1f0138e2e1d3a46f8b3686cd3a7f93807c16ad` on `fix/p0-main-kotlin-compile-2026-12-22`. Commit `ea1f0138...` updates `RoutesScreen.kt`: after a successful import, the editor now reloads the selected script (or falls back to the first available script), refreshes local graph layout from persisted data, and clears stale step selection, property dialog and pending port state. This prevents a later save from overwriting an imported layout with old in-memory layout or acting on stale step selections.
+- Automated evidence for the previous source `652f27b83d63d78bb38aea08e4e9c93482f1a061`: GitHub Actions run [51142957128](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51142957128) (run #734) backend job succeeded; Android Kotlin compile/JVM tests were still running at the last poll. CircleCI backend succeeded; Android remained pending.
+- For latest source `ea1f0138...`, CircleCI currently reports both Android and backend as pending, and no exact-head GitHub Actions run was visible at the last poll. Do not claim the editor-state fix or batch-validation tests are green until exact-head CI completes.
+- No APK packaging, device test, merge, deployment or release. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains open/draft/unmerged.
+- Product readiness remains **37%**; full completion estimate **6–12 weeks / 160–280 engineering hours**; near-term P0/editor/import reconciliation **2–5 working days**; remote APK MVP **1–2 weeks after separate explicit approval**.
