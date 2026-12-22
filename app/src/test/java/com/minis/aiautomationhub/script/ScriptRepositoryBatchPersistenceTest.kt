@@ -45,6 +45,25 @@ class ScriptRepositoryBatchPersistenceTest {
     }
 
     @Test
+    fun `overwrite false rejects mixed batch before writing any new script`() {
+        assertTrue(repository.saveScript(ScriptDefinition(id = "existing", name = "Original", version = 5)))
+
+        val saved = repository.saveScriptsBatch(
+            listOf(
+                ScriptDefinition(id = "new-script", name = "Should not be written", version = 1),
+                ScriptDefinition(id = "existing", name = "Should not overwrite", version = 6)
+            ),
+            overwrite = false
+        )
+
+        assertFalse(saved)
+        assertNull(repository.getScriptById("new-script"))
+        assertEquals("Original", repository.getScriptById("existing")?.name)
+        assertEquals(5, repository.getScriptById("existing")?.version)
+        assertEquals(setOf("existing"), repository.getScripts().map { it.id }.toSet())
+    }
+
+    @Test
     fun `duplicate batch IDs are rejected without partial writes`() {
         val batch = listOf(
             ScriptDefinition(id = "first", name = "First"),
