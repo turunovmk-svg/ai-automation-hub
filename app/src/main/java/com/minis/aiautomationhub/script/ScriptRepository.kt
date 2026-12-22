@@ -168,9 +168,10 @@ class ScriptRepository private constructor(context: Context) {
     }
 
     /**
-     * Apply a server batch of deletion tombstones with one SharedPreferences commit.
-     * Validate every entry before building the editor so a conflict or failed commit
-     * cannot leave only the first part of the batch deleted.
+     * Apply a validated server batch of deletion tombstones in one editor operation.
+     * This avoids per-item writes, but SharedPreferences does not guarantee durable
+     * transaction/rollback semantics after disk failure or process death. Use Room
+     * or a recoverable journal before claiming crash-safe atomicity.
      */
     @Synchronized
     fun applyRemoteDeletionsAtomically(deletions: List<Pair<String, Int>>): Boolean {
