@@ -1617,3 +1617,27 @@ This entry records a failure found in the remote CI run and the source fix made 
 11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
 13. After automated gates pass, ask separately for remote APK packaging and device-validation approvals. Never merge/deploy/release without explicit approval.
+
+
+### Loop-cycle negative regression added after green CI — 2026-12-23
+
+- Last fully green GitHub Actions exact-head source SHA was `7f6a065b2e198b7d2a8dc830eba1f1f2e18eaf18`, run `51166469196`: Android Kotlin compile/JVM tests and backend checks passed. CircleCI Android remained pending, CircleCI backend green.
+- Added an additional negative regression test in `app/src/test/java/com/minis/aiautomationhub/script/ScriptGraphValidatorTest.kt`: `user-created cycle around a structured loop is still rejected`. It verifies that filtering the expected body-return edge does not disable rejection of a user-created cycle from the post-loop continuation back to the loop. Commit `5898c77b44246cc3512a17cd5dd838c93501d147`.
+- PR #23 now points at `5898c77b44246cc3512a17cd5dd838c93501d147`, still draft/open/unmerged. No GitHub Actions run was returned for this new SHA at the time of this checkpoint, so the new regression test is **pending CI verification**.
+- Whole-product readiness remains **37%**. Near-term P0/editor/import/backend-contract **2–5 working days**; full product **6–12 weeks / 160–280 engineering hours**. No APK packaging, device testing, merge, deployment or release.
+
+#### Full ordered remaining plan
+
+1. Obtain exact-head CI for `5898c77b44246cc3512a17cd5dd838c93501d147`; verify both positive structured-loop tests and the negative user-created-cycle test. Resolve CircleCI Android pending/stale status; fix failures immediately.
+2. Finish graph drag integration: verify one persistence per completed gesture, px/dp conversion, success commit, failed-save rollback/error feedback, cancellation, pan/scale behavior, refreshed drag closures, branch continuations and Loop/Foreach body/exit/return edges.
+3. Finish storage/import tests and durability: preserve mixed `overwrite=false`, tombstone and failed-commit behavior; migrate SharedPreferences to a Room transaction or recoverable journal and test process-death/disk-failure recovery.
+4. Finish editor/preflight end-to-end: nested traversal, refresh after edits, warning/error launch gate, save/reopen, script switching/ID collisions, save failures, accessibility/touch targets/font scaling and truthful execution display.
+5. Implement explain-and-fix with exact step/cause, minimal diff preview and explicit confirmation before applying.
+6. Finish URL/SSRF audit: DNS rebinding, redirects, external browser TOCTOU, managed proxy boundary and subresources.
+7. Audit secret/header lifecycle across editor/import-export/sync/runtime/checkpoints/history/provider adapters/logs.
+8. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+9. Resolve backend Worker source/deployment provenance, API contract and migrations; establish owner-scoped authorization and add unauthenticated/wrong-token/cross-owner negative tests (Issue #24). Keep deployment blocked until proven.
+10. Complete safe import/export/backup/restore preview, run notifications and secret-use inventory/rotation.
+11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
+13. After automated gates pass, ask separately for remote APK packaging and device-validation approvals. Never merge/deploy/release without explicit approval.
