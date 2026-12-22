@@ -312,3 +312,12 @@ Current scope estimate: ancestry/overlap reconciliation **45%**; static source/c
 - PR #23 remains the last verified compile/unit-test candidate at `631bf03e773a80dbcc9aae0a597bd5236e5b28a9`, run `51109365022` success.
 
 Remaining reconciliation actions: (1) inspect exact-head runs for both workflow corrections and the bounded-export fix; (2) diagnose rate limits without repeated immediate retries; (3) inspect PR #15/#23 ancestry and produce a reviewed integration plan; (4) continue security/runtime/UI/browser/integration audit; (5) keep main unchanged pending explicit authorization. Overall product estimate 32%; P0 work 2–5 working days, controlled APK MVP 1–2 weeks, full product 6–12 weeks / 160–280 engineering hours.
+
+
+## Source-base correction — 2026-12-22
+
+- PR #21 head `0d4ceb6305fdb044d6e750f9250841e4413fb1dc` fails Kotlin compilation in unrelated files (run `51110023408`, Android job `157827621770`). Do not use that full branch as the integration source.
+- The Maven Central HTTP 429 failure belonged to documentation branch run `51109936546`, not the PR #21 export branch.
+- Bounded export was ported selectively to PR #23 compile-fix candidate as `c9fbcee7355f558a4ba1ecbca203366bef50f5ab`, only changing `ScriptTransfer.kt` and `ScriptTransferTest.kt`. Exact-head CI is pending/unconfirmed; the prior passing SHA is `631bf03e773a80dbcc9aae0a597bd5236e5b28a9`.
+- Docs branch workflow adds paths-ignore filters for docs/index/workflow-only changes; the docs branch is not a source-of-truth Android build candidate.
+- Continue to avoid blind merge/rebase/force-push. Main remains unchanged.

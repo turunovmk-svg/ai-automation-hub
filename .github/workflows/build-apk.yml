@@ -3,8 +3,16 @@ name: Android Compile and Backend Tests
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'PROJECT_INDEX.md'
+      - '.github/workflows/**'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'PROJECT_INDEX.md'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 jobs:

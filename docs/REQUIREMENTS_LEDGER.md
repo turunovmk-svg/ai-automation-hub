@@ -373,3 +373,29 @@ Remaining time estimate: candidate branch reconciliation and P0 fixes 2–5 work
 10. No merge, deployment, release or destructive branch operation without explicit approval.
 
 Remaining time estimate: **2–5 working days** for candidate reconciliation and P0 fixes; **1–2 weeks** for verified controlled APK MVP; **6–12 weeks / 160–280 engineering hours** for full product, subject to external API and integration blockers.
+
+
+## Correction: CI failures and exact candidate SHA — 2026-12-22
+
+This correction supersedes any ambiguous attribution in the earlier “CI guardrail follow-up” section.
+
+- PR #21 export-fix branch head `0d4ceb6305fdb044d6e750f9250841e4413fb1dc`, workflow run `51110023408`, Android job `157827621770`: **source compilation failed** in the old/divergent source snapshot. The log reports errors in `IntegrationChecker.kt`, `TikTokPublisher.kt`, `HttpEngine.kt`, `ScriptRunnerWorker.kt`, `AiScreen.kt`, `BrowserScreen.kt`, `HomeScreen.kt`, `IntegrationsScreen.kt`, and `StepEditDialog.kt`. This branch is not a clean merge candidate and must not be treated as a test of the isolated export fix.
+- Run `51109936546` was on the documentation branch at SHA `7909ba8fed0030317a1116269a7f6d567622a9e4`; its Android failure included Maven Central HTTP 429 rate limiting. It was **not** the PR #21 export branch run.
+- The bounded-export fix was therefore ported selectively onto the known compile/test candidate branch `fix/p0-main-kotlin-compile-2026-12-22` as commit `c9fbcee7355f558a4ba1ecbca203366bef50f5ab`, changing only `ScriptTransfer.kt` and `ScriptTransferTest.kt`. This preserves the compile-fix source base instead of copying the divergent PR #21 snapshot.
+- Exact-head CI for `c9fbcee7355f558a4ba1ecbca203366bef50f5ab` is **not yet confirmed**. The last confirmed passing SHA remains `631bf03e773a80dbcc9aae0a597bd5236e5b28a9` / run `51109365022`.
+- Workflow-only changes on the docs branch add path-ignore filters so documentation-only changes and workflow maintenance do not repeatedly run stale Android source builds. This branch's source snapshot itself is not a valid product build candidate; its role is documentation only.
+
+Current overall product estimate remains **32%** (scope estimate). Exact-head verification of the latest candidate is pending; do not raise the verified compile/test percentage until its exact commit passes.
+
+## План следующих действий
+
+1. Verify whether GitHub Actions has produced a run for candidate commit `c9fbcee7355f558a4ba1ecbca203366bef50f5ab`; if absent, use a supported safe workflow trigger or a single controlled PR update, not repeated blind retries.
+2. Inspect any compile/test failure on that exact commit and fix root cause before claiming the bounded-export fix verified.
+3. Keep PR #21 as an unmerged, divergent investigation branch; do not copy its whole source snapshot into the candidate branch.
+4. Confirm the new CI workflow configuration suppresses APK packaging and the standalone Llama Diagnostic job on the candidate branch.
+5. Continue HTTP/URL/SSRF/header/secret audits and runtime cancellation testing after the source candidate is stable.
+6. Reconcile PR #15/#23 ancestry and prepare a reviewed integration plan; main remains unchanged.
+7. Continue UI/editor, managed browser, integrations, backend auth/sync, and requirement-ledger evidence work.
+8. Keep the project index, requirements ledger, and branch reconciliation synchronized; no duplicate reports.
+9. Estimated remaining time: P0 reconciliation/fixes **2–5 working days**; controlled verified APK MVP **1–2 weeks**; full product **6–12 weeks / 160–280 engineering hours**.
+10. No merge, deployment, release, local POCO build, or destructive branch action without explicit authorization.
