@@ -52,6 +52,20 @@ class GraphNodeLayoutTest {
     }
 
     @Test
+    fun `deeply nested graph layout does not use recursive stack growth`() {
+        var nested: ScriptStep = ScriptStep.Notification("deep", "leaf", id = "deep-leaf")
+        repeat(2_500) { index ->
+            nested = ScriptStep.Loop(count = 1, body = listOf(nested), id = "layout-loop-$index")
+        }
+
+        val layout = buildGraphNodeLayout(listOf(nested), savedLayout = null)
+
+        assertEquals(2_501, layout.size)
+        assertTrue(layout.containsKey("deep-leaf"))
+        assertTrue(layout.containsKey("layout-loop-2499"))
+    }
+
+    @Test
     fun `saved layout overrides generated position for nested steps`() {
         val child = ScriptStep.Notification("child", "body", id = "child")
         val root = ScriptStep.Condition(
