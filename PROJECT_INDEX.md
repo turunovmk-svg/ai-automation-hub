@@ -149,6 +149,20 @@ Compare PR #15 and PR #23 head/base snapshots for the compiler-error files, reco
 - PR #23 branch now captures the active coroutine `Job` in `ScriptRunner.run()` and combines its activity state with the explicit cancellation flag before each engine step.
 - Added `app/src/test/java/com/minis/aiautomationhub/script/ScriptRunnerCancellationTest.kt` with four focused cases.
 - Source commit `3ba60d017039292b2f4d8e528270318f3e528c61`; regression test commit `acd39b21aedc626a9dacc4cfb9251c4ff09b17ed`. CI run `51108736598` passed Android compile/unit tests and backend checks on that exact source/test head.
-- Follow-up commit `631bf03e773a80dbcc9aae0a597bd5236e5b28a9` changes the launcher label to `AI Automation Hub`, eliminating the incorrect `Llama Diagnostic · AI Hub` product label. Fresh exact-head CI is required for this newest manifest change.
+- Follow-up commit `631bf03e773a80dbcc9aae0a597bd5236e5b28a9` changes the launcher label to `AI Automation Hub`, eliminating the incorrect `Llama Diagnostic · AI Hub` product label. Exact-head CI run `51109365022` passed for this manifest change.
 - Cancellation between engine steps has passing CI evidence on the previous head; blocking synchronous host-operation cancellation remains unverified and needs dedicated testing.
 - Main remains unchanged. No merge, APK packaging, device test, deployment or release.
+
+
+## Current verified checkpoint — 2026-12-22
+
+Canonical status and the complete ordered remaining plan are in [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md), especially “Exact-head CI confirmation — run 51109365022” and “План следующих действий”.
+
+- PR #23 head `631bf03e773a80dbcc9aae0a597bd5236e5b28a9`: exact-head CI passed Android Kotlin compile + unit tests and backend checks. No APK packaging occurred.
+- CI run: [51109365022](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51109365022).
+- Main SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd` as last confirmed; no merge, device test, deployment or release.
+- PR #23 is 18 commits ahead/0 behind main. PR #15 remains divergent (9 commits ahead/18 behind PR #23, main is merge base); do not merge or stack blindly.
+- Overall project completion estimate: **32%**. Candidate compile/unit CI: **80%**; static source/config audit: **55%**; full defect/security audit: **38%**; branch reconciliation: **45%**; source integration: **18%**; device/release readiness: **0%**. These are scope estimates, not test-coverage numbers.
+- Remaining time estimate: **2–5 working days** for candidate reconciliation/P0 fixes; **1–2 weeks** for a verified controlled APK MVP; **6–12 weeks / 160–280 engineering hours** for the full product, dependent on backend/API and integration blockers.
+
+No local POCO M5 build. No merge, deployment, release or destructive branch operation without explicit approval.
