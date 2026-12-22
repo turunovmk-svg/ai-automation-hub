@@ -108,3 +108,24 @@ Read docs/REQUIREMENTS_LEDGER.md for the latest source review and the complete n
 - Device/release verification: 0%.
 
 These are estimates of review progress, not app readiness or test coverage. Main remains 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd. All changes remain in draft/unmerged PRs; no build, test, CI, deployment, merge or release was performed.
+## Latest continuation update — browser confirmation and secret-store audit
+
+Canonical current findings and the complete remaining plan are in docs/REQUIREMENTS_LEDGER.md. This index is a navigation summary; do not use older snapshots above as newer than that ledger.
+
+- PR #16 browser confirmation latest reviewed head: 7d7f40c5a3f5262007a91b14eaeb37d2be8be371. Confirmation now binds the action to the captured selector/value, and dismissal clears pending fields; fill preview is limited to 300 characters. Not tested.
+- PR #17 URL guard latest reviewed head: fd5a5c6cf9ed2214c1882a6b0570823d0b8a8602. Dotted numeric-host regex and trailing-dot numeric-host handling were corrected; regression cases authored, not run.
+- PR #18 sensitive header policy latest reviewed head: d64df5ea917a083bf4c4c7dccb2c938f72f5da87. Compact sensitive aliases are recognized; regression cases authored, not run.
+- PR #19 latest head: 83137763b264ebbdddb5e5894f0d2c0829833225. WorkManager initializes persistent secret storage, but key-loss recovery UX and other entry points remain open.
+- PR #20 latest head: bd395cb00ec22d578231d25a8393faec4327fed2. Iterative graph cycle detection is statically reviewed only.
+- PR #21 latest head: 3000daebe09e9e7c7531a3c2d47103119764e790. Import/export resource bounds are present in draft code, but UI wiring is not confirmed and export can serialize an oversized individual script before rejecting it.
+- PR #14 docs branch head before this index update was 1490b605f73d0099565e02927fb27b172a3d1e93. GitHub now reports 102 commits ahead, 0 behind and 10 changed files. This history is unsuitable for blind integration; no rebase/force-push/merge has been performed.
+
+### Progress refresh
+
+- Documentation set created: 100%; keeping it synchronized remains ongoing.
+- Static source/config audit: 53%.
+- Full source defect audit: 37%.
+- Branch ancestry/patch-overlap reconciliation: 43%.
+- Tests/build/CI: 0%; integration: 0%; device/release verification: 0%.
+
+No tests, build, CI, deployment, merge or release were performed. Main remains 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd. Never build locally on the POCO M5; wait for explicit authorization before one controlled remote CI pass.
