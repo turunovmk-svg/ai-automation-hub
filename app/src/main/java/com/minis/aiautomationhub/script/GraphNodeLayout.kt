@@ -37,7 +37,11 @@ internal fun buildGraphNodeLayout(
         val item = pending.removeLast()
         val step = item.step
         if (!visited.add(step.id)) continue
-        val position = persisted[step.id] ?: NodePosition(item.defaultX, item.defaultY)
+        // Imported or corrupted saved layouts must never feed NaN/Infinity into Compose
+        // offsets or propagate invalid coordinates into generated nested positions.
+        val position = persisted[step.id]
+            ?.takeIf { it.x.isFinite() && it.y.isFinite() }
+            ?: NodePosition(item.defaultX, item.defaultY)
         result[step.id] = position
         // Child defaults must follow the parent's committed position. Otherwise
         // dragging a parent while its children have no persisted coordinates leaves

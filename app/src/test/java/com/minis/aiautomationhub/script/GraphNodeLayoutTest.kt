@@ -85,6 +85,24 @@ class GraphNodeLayoutTest {
     }
 
     @Test
+    fun `non finite saved positions fall back to generated positions without poisoning children`() {
+        val child = ScriptStep.Notification("child", "body", id = "child")
+        val root = ScriptStep.Loop(count = 1, body = listOf(child), id = "root")
+
+        val layout = buildGraphNodeLayout(
+            listOf(root),
+            mapOf(
+                "root" to NodePosition(Float.NaN, Float.POSITIVE_INFINITY),
+                "child" to NodePosition(777f, Float.NaN)
+            )
+        )
+
+        assertEquals(NodePosition(24f, 0f), layout["root"])
+        assertEquals(NodePosition(260f, 90f), layout["child"])
+        assertTrue(layout.values.all { it.x.isFinite() && it.y.isFinite() })
+    }
+
+    @Test
     fun `saved layout overrides generated position for nested steps`() {
         val child = ScriptStep.Notification("child", "body", id = "child")
         val root = ScriptStep.Condition(
