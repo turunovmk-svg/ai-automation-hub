@@ -91,6 +91,10 @@ Changed files: `HeaderSecretValidator.kt`, `ScriptDefinition.kt`, `HeaderSecretV
 
 Reason: main's HTTP step had no runtime enforcement for sensitive header templates before substitution. The proposed policy is intentionally strict. Regression tests were added but not run; compatibility with existing workflows must be reviewed. Draft, unmerged, no build/CI.
 
+### Additional graph-validation risk
+
+- `ScriptGraphValidator.findCycle()` used recursive DFS despite support for workflows up to 10,000 steps and imported JSON up to 1,000,000 characters. A long linear graph risks JVM stack exhaustion. Draft [PR #20](https://github.com/turunovmk-svg/ai-automation-hub/pull/20) replaces recursion with iterative three-state DFS and adds a 12,000-step regression test. Two files changed; read-back/compare verified; no tests/build/CI. Latest PR metadata reported mergeable=false, reason unknown.
+
 ### Further findings — execution, graph and deployment configuration
 
 - `ScriptRunner` has a per-script concurrent running map/atomic cancellation flag, validates checkpoint script identity and known step IDs, and fails closed if durable checkpoint persistence fails. Present in main but not runtime-tested.
@@ -106,6 +110,7 @@ Reason: main's HTTP step had no runtime enforcement for sensitive header templat
 - [#17 numeric IP URL guard](https://github.com/turunovmk-svg/ai-automation-hub/pull/17)
 - [#18 sensitive HTTP header policy](https://github.com/turunovmk-svg/ai-automation-hub/pull/18)
 - [#19 background secret-store initialization](https://github.com/turunovmk-svg/ai-automation-hub/pull/19)
+- [#20 iterative graph cycle detection](https://github.com/turunovmk-svg/ai-automation-hub/pull/20)
 
 All are draft and unmerged. Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No tests/build/CI/deploy/merge were performed. PR #19's mergeability flag disagrees with compare metadata; investigate before any integration.
 
