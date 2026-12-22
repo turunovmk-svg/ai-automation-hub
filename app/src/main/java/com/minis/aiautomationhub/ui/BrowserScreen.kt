@@ -93,6 +93,9 @@ fun BrowserScreen() {
     var showClearConfirmation by remember { mutableStateOf(false) }
     var clearingSession by remember { mutableStateOf(false) }
     var pendingAction by remember { mutableStateOf<String?>(null) }
+    var pendingActionOrigin by remember { mutableStateOf<String?>(null) }
+    var pendingActionUrl by remember { mutableStateOf<String?>(null) }
+    var pendingActionGeneration by remember { mutableStateOf<Int?>(null) }
     var selector by remember { mutableStateOf("") }
     var fillValue by remember { mutableStateOf("") }
     var actionResult by remember { mutableStateOf<String?>(null) }
@@ -566,16 +569,31 @@ fun BrowserScreen() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
-                    onClick = { pendingAction = "fill" },
+                    onClick = {
+                        pendingAction = "fill"
+                        pendingActionOrigin = secureOrigin(browser.url.orEmpty())
+                        pendingActionUrl = browser.url.orEmpty()
+                        pendingActionGeneration = pageGeneration
+                    },
                     enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse)
                 ) { Text("Заполнить…") }
                 Button(
-                    onClick = { pendingAction = "click" },
+                    onClick = {
+                        pendingAction = "click"
+                        pendingActionOrigin = secureOrigin(browser.url.orEmpty())
+                        pendingActionUrl = browser.url.orEmpty()
+                        pendingActionGeneration = pageGeneration
+                    },
                     enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank()
                 ) { Text("Нажать…") }
                 Button(
-                    onClick = { pendingAction = "submit" },
+                    onClick = {
+                        pendingAction = "submit"
+                        pendingActionOrigin = secureOrigin(browser.url.orEmpty())
+                        pendingActionUrl = browser.url.orEmpty()
+                        pendingActionGeneration = pageGeneration
+                    },
                     enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank()
                 ) { Text("Отправить…") }
             }
@@ -660,7 +678,12 @@ fun BrowserScreen() {
 
     pendingAction?.let { action ->
         AlertDialog(
-            onDismissRequest = { pendingAction = null },
+            onDismissRequest = {
+                pendingAction = null
+                pendingActionOrigin = null
+                pendingActionUrl = null
+                pendingActionGeneration = null
+            },
             title = {
                 Text(
                     when (action) {
@@ -675,18 +698,39 @@ fun BrowserScreen() {
             },
             confirmButton = {
                 TextButton(onClick = {
+                    val confirmedOrigin = pendingActionOrigin
+                    val confirmedUrl = pendingActionUrl
+                    val confirmedGeneration = pendingActionGeneration
                     pendingAction = null
+                    pendingActionOrigin = null
+                    pendingActionUrl = null
+                    pendingActionGeneration = null
                     scope.launch {
                         val operation = when (action) {
                             "fill" -> BrowserOperation.FILL
                             "submit" -> BrowserOperation.SUBMIT
                             else -> BrowserOperation.CLICK
                         }
-                        val result = executeBrowserRequest(
-                            browser,
-                            BrowserActionRequest(operation, selector = selector, value = fillValue)
-                        )
-                        actionResult = result.output
+                        val currentUrlNow = browser.url.orEmpty()
+                        val samePage = !confirmedOrigin.isNullOrBlank() &&
+                            secureOrigin(currentUrlNow) == confirmedOrigin &&
+                            currentUrlNow == confirmedUrl &&
+                            pageGeneration == confirmedGeneration &&
+                            proxyReady && proxyVerified
+                        if (!samePage) {
+                            actionResult = "Действие отменено: страница или защищённое соединение изменились после подтверждения."
+                        } else {
+                            val result = BrowserAutomationCoordinator.execute(
+                                BrowserActionRequest(
+                                    operation = operation,
+                                    selector = selector,
+                                    value = fillValue,
+                                    confirmationAlreadyGranted = true,
+                                    confirmedOrigin = confirmedOrigin
+                                )
+                            )
+                            actionResult = result.output
+                        }
                     }
                 }) { Text("Подтвердить действие") }
             },
