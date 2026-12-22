@@ -366,3 +366,13 @@ GitHub compare results confirm PR branches must not be blindly combined:
 ## CI policy (2026-12-22)
 
 Use **GitHub Actions only** as the authoritative CI for backend tests and Android compile/JVM tests. CircleCI is legacy duplicate configuration and must not be used as a required gate or queried routinely. Its config remains in the repository; actual project/integration disablement must be done in CircleCI settings or by removing the integration, and must not be falsely claimed based on repository state alone. See the CI policy and exact run evidence in [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md).
+
+
+## Latest verified checkpoint — 2026-12-22
+
+- Source branch `fix/p0-main-kotlin-compile-2026-12-22`, HEAD `1d467e6da6c3300ec7593a84ca857c7a835f0c23`.
+- Exact-head GitHub Actions run [51173704113](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51173704113) passed backend checks and Android Kotlin compile/JVM tests. No APK was packaged.
+- Overall product readiness remains **37%**: CI verifies the covered compile/tests, not complete editor workflows, crash-safe storage, device runtime, or production backend authorization.
+- Reporting correction: do not count test additions/commits as product readiness. Track user-visible milestone acceptance criteria and exact evidence. Prioritize complete end-to-end slices over scattered micro-fixes.
+- Full plan and remaining estimate are maintained in [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md). Current planning estimate: **6–12 weeks / 160–280 engineering hours** for the full product; nearest bounded editor/import/backend-contract milestone **2–5 working days**, subject to blockers.
+- GitHub Actions is the sole authoritative CI. No APK packaging, device tests, merge, deployment or release without separate approval.
