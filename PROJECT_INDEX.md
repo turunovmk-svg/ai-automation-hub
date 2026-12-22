@@ -18,7 +18,7 @@ This file is the entry point for project work. Start here instead of searching c
 - Repository: `turunovmk-svg/ai-automation-hub`
 - Last confirmed PR base/main SHA: `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd` (refreshed as the base SHA of PRs #14–#21; no newer main SHA confirmed in this pass).
 - Product: one user-facing Android app, AI Automation Hub. Llama Diagnostic is not a separate user-facing app.
-- Exact-head CI: PR #23 candidate `81c47df01fd47b77e0667d2ed6b6a938f622a7c3`, run `51113016559`, passed Android Kotlin compile + unit tests and backend checks. No APK packaging or device validation.
+- Exact-head CI: source SHA `914c9d99a0fabebedc2f22f38c0ebf98abbe9d84`, run `51116305270`, passed Android Kotlin compile + unit tests and backend checks. Newer PR #23 head `ff15a72be60c2228297009b00053600d76cdce81` adds transfer-schema hardening and app-label resource cleanup; no exact-head run is present yet. No APK packaging or device validation.
 - No PR has been merged as part of this work. Do not merge, deploy or release without explicit user approval.
 - Do not build locally on the user's POCO M5; it has previously overheated/glitched during local builds. Prefer a controlled remote/free CI run only after user authorization.
 
@@ -43,6 +43,7 @@ Do not deploy either project until the intended roles and names are explicitly r
 | [#19](https://github.com/turunovmk-svg/ai-automation-hub/pull/19) | Initialize persistent secret store in background worker | Open, draft |
 | [#20](https://github.com/turunovmk-svg/ai-automation-hub/pull/20) | Iterative graph cycle detection | Open, draft |
 | [#21](https://github.com/turunovmk-svg/ai-automation-hub/pull/21) | Bound workflow import/export size and duplicate IDs | Open, draft |
+| [#23](https://github.com/turunovmk-svg/ai-automation-hub/pull/23) | Consolidated single-app source fixes, security guards and CI | Open, draft |
 
 Refreshed GitHub metadata: PRs #14–#21 are open/draft/unmerged; older PRs #1, #3–#9 and #12 also remain open (PRs #3 and #1 are non-draft). PR #14 head is `2158f9ef2816c3a14176609820096fe499ca52b1`; compare reports 89 commits ahead, 0 behind and only 10 documentation files changed; current mergeable flag is true, but the unusually long history remains unexplained. PRs #15–#21 currently report mergeable=true. Do not merge any PR without explicit approval, and investigate #14's history before integration.
 
@@ -52,7 +53,7 @@ Refreshed GitHub metadata: PRs #14–#21 are open/draft/unmerged; older PRs #1, 
 - Branch inventory: 100% of the first-pass branch/PR list; full ancestry and patch-overlap reconciliation: approximately 43% (PRs #1, #3–#9, #12 and #14–#21 mapped; remaining branches and file-level semantic comparison still open).
 - Static source/config audit: approximately 48% (additional review of header policy, secret storage, graph rendering/validation, import/export and PR metadata).
 - Full source defect audit: approximately 34%.
-- Main-branch build/test verification: 0%. Branch-specific CI: PR #23 run `51106887621` passed compile + unit-test task and backend checks on an earlier SHA; the exact latest head is under CI run `51108736598` (Android compile/unit tests in progress; backend checks passed). Do not generalize either result to `main`.
+- Main-branch build/test verification: 0%. Branch-specific exact-head CI passed on `914c9d99…` in run `51116305270`; later candidate `ff15a72…` is pending exact-head CI. Do not generalize branch results to `main`.
 - Integrated app/device/release verification: 0%.
 
 These are phase estimates, not proof of app readiness.
@@ -283,3 +284,14 @@ GitHub compare results confirm PR branches must not be blindly combined:
 - PR #15 vs #23 are diverged (29 commits ahead / 9 behind from their respective sides), even though both include the single-app CI direction. Keep separate; compare individual overlapping patches before any consolidation.
 - PR #21 branch `fix/script-transfer-import-size-guard-2026-12-22`: 16 commits diverged from #23 with the same base at main; do not merge its whole snapshot. Selectively compare only relevant import-guard changes.
 - Latest source head `914c9d99a0fabebedc2f22f38c0ebf98abbe9d84` exact-head CI run [51116305270](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51116305270) had backend success and Android compile/unit tests in progress at last poll.
+
+
+## Latest continuation checkpoint — 2026-12-22
+
+- PR #23 source head: `ff15a72be60c2228297009b00053600d76cdce81` on `fix/p0-main-kotlin-compile-2026-12-22`; open/draft/unmerged.
+- Exact-head CI run [51116305270](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51116305270) passed Android Kotlin compile + JVM unit tests and backend checks for `914c9d99…`. It does not verify later commits.
+- Follow-up commits: `cdde1cc9ed5f7c6919ba454d962b36a8db2fbd70` centralizes the launcher label in `strings.xml`; `a48ae373ff3fcf37c4bd5614f00a1fa869d4bef2` adds bounded JSON nesting, strict format-version checks, safe handling of non-object array entries and duplicate-ID rejection for imports; export invalid/duplicate/count/aggregate-size protections are retained. `ff15a72be60c2228297009b00053600d76cdce81` corrects test declarations after read-back. No exact-head run is present yet.
+- Branch reconciliation: PR #15's workflow change is identical to PR #23's workflow; the app-label resource change is now selectively present in PR #23. PR #21's import/export hardening was selectively adapted into PR #23 instead of merging its divergent snapshot. Both PRs remain open/draft.
+- `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, merge, deployment or release.
+
+Next: obtain exact-head CI for `ff15a72be60c2228297009b00053600d76cdce81`, fix any failures; then continue URL/SSRF redirect and DNS checks, secret/header lifecycle, cancellation/worker recovery, and the remaining PR reconciliation. Do not merge or package an APK without explicit approval.

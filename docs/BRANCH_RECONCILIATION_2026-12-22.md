@@ -349,3 +349,27 @@ Remaining reconciliation actions: (1) inspect exact-head runs for both workflow 
 - Template save failure is now surfaced in the parameter dialog without dismissing it, preserving the user's entered parameters.
 - Exact-head Actions run is not yet associated with 81c47df01fd47b77e0667d2ed6b6a938f622a7c3. Parent SHA passed run 51111870989; do not generalize it to the UI commit.
 - PR #23 remains draft/unmerged; main unchanged. Overall product estimate 33%; P0 2–5 working days, controlled APK MVP 1–2 weeks, full product 6–12 weeks / 160–280 engineering hours.
+
+
+## File-level reconciliation follow-up — 2026-12-22
+
+### PR #15 vs PR #23
+- GitHub patch comparison confirms `.github/workflows/build-apk.yml` is byte-identical on both branches: compile Kotlin + unit tests, no APK packaging, failure-only test XML upload.
+- Both branches remove `.github/workflows/build-llama-diagnostic.yml`, which referenced the non-existent `:llama-diagnostic` Gradle module.
+- PR #15 changes the launcher label to `@string/app_name` and defines the resource. That two-file improvement is now selectively ported to PR #23 in commit `cdde1cc9ed5f7c6919ba454d962b36a8db2fbd70`. The Compose compiler comment is already present in PR #23. Thus the substantive overlap is represented in the #23 candidate; do not merge/stack the whole #15 branch.
+
+### PR #21 import/export patch
+- Comparing files showed PR #21 contains additional safeguards beyond the earlier #23 import size/count guard: nesting-depth precheck, strict format-version validation, safe handling of primitive/non-object array entries, duplicate imported IDs, and tests for invalid/duplicate export definitions and script-count bounds.
+- Selectively adapted those safeguards into `app/src/main/java/com/minis/aiautomationhub/script/ScriptTransfer.kt` and `app/src/test/java/com/minis/aiautomationhub/script/ScriptTransferTest.kt`. The adapted version preserves #23's bounded serializer and redacted app-mismatch error instead of copying #21's metadata echo.
+- Source commit `a48ae373ff3fcf37c4bd5614f00a1fa869d4bef2` contains the transfer hardening; `ff15a72be60c2228297009b00053600d76cdce81` fixes test function declarations found during immediate read-back. These changes are not yet verified by exact-head CI.
+
+### CI state and guardrails
+- Run [51116305270](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51116305270) passed Android compile + unit tests and backend checks for `914c9d99a0fabebedc2f22f38c0ebf98abbe9d84`.
+- Current PR #23 head is `ff15a72be60c2228297009b00053600d76cdce81`; no exact-head run is currently listed. Pending is not success.
+- Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #15, #21 and #23 remain open/draft. No merge, APK packaging, device test, deployment or release.
+
+### Next reconciliation / verification steps
+1. Obtain exact-head CI for `ff15a72be60c2228297009b00053600d76cdce81`; fix and rerun if needed.
+2. Continue security audit of URL redirects/DNS and browser URL-policy parity.
+3. Finish secret/header and cancellation/background worker tests.
+4. Reconcile remaining branches by individual file/patch evidence only; no blind cherry-pick or merge.

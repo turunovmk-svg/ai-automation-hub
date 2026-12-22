@@ -719,3 +719,25 @@ No claim of full product readiness: current source head is not yet verified by C
 8. After source and automated gates pass, request separate approval for remote APK packaging and device validation.
 
 No merge, deployment, release, APK packaging or device test has been performed.
+
+
+## Latest continuation checkpoint — 2026-12-22 (source head `ff15a72be60c2228297009b00053600d76cdce81`)
+
+### Exact evidence
+- Source candidate `914c9d99a0fabebedc2f22f38c0ebf98abbe9d84`: workflow run [51116305270](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51116305270) completed successfully. Both Android compile + unit tests and backend type-check/build/tests/SQL atomicity/HTTP smoke checks passed. This is not evidence for later commits.
+- `cdde1cc9ed5f7c6919ba454d962b36a8db2fbd70`: app label now uses `@string/app_name`, with the resource defined in `app/src/main/res/values/strings.xml`. This selectively resolves the app-label/resource part of PR #15 without merging branches.
+- `a48ae373ff3fcf37c4bd5614f00a1fa869d4bef2` plus correction commit `ff15a72be60c2228297009b00053600d76cdce81`: `ScriptTransfer.kt` adds JSON nesting precheck before Gson wrapper parsing, strict positive integer format-version validation, safe handling of malformed non-object array entries, duplicate imported-ID rejection, and retains bounded import size, script count, bounded serialization, export validation/duplicate IDs and aggregate export-size limits. `ScriptTransferTest.kt` adds regression coverage for nesting, invalid versions, malformed array members, duplicate import/export IDs, invalid export definitions and export collection count. App mismatch errors remain redacted.
+- GitHub read-back confirms the current PR #23 head is `ff15a72be60c2228297009b00053600d76cdce81`. No exact-head workflow run has been returned for this newest head yet; status is **pending**, not verified.
+- PR #23 remains open/draft/unmerged. Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK, device test, deployment, release or merge.
+
+### Branch reconciliation update
+- PR #15 and #23 have identical `.github/workflows/build-apk.yml` content; both remove the obsolete standalone Llama Diagnostic APK workflow. The label resource change from #15 is now ported to #23, and the Compose compiler comment is already present in #23. Treat the overlap as semantically reconciled in the #23 candidate, not as permission to merge or close either PR.
+- PR #21's changes are not identical to the earlier #23 import guard: the #21 version also covered JSON nesting, strict version validation, malformed array entries, duplicate IDs and export constraints. Those protections have now been selectively adapted into #23, preserving the safer metadata-redaction behavior and bounded serializer. Do not merge the divergent #21 snapshot wholesale.
+
+### Next actions (ordered)
+1. Obtain exact-head CI for `ff15a72be60c2228297009b00053600d76cdce81`; diagnose why no run is visible if it remains absent, and fix any failure on a new commit.
+2. Continue URL/SSRF redirect and DNS validation audit, including HTTP downgrade, cross-origin body/credential handling and policy parity for browser/ACTION_VIEW.
+3. Verify sensitive headers and secret-store initialization/redaction across editor, import/export, sync and runtime.
+4. Test cancellation, Worker stop, process death/recovery, lock expiry and duplicate execution.
+5. Continue file-level reconciliation of remaining PRs, then update canonical UX/branch/requirements records with exact evidence.
+6. Keep main unchanged; request separate explicit approval before remote APK packaging and device validation.
