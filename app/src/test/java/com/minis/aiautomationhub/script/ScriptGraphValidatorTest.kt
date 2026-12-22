@@ -301,6 +301,33 @@ class ScriptGraphValidatorTest {
     }
 
     @Test
+    fun `deep nested branch continuations avoid recursive stack growth`() {
+        var nested: ScriptStep = delay("deep-true")
+        repeat(1_500) { index ->
+            nested = ScriptStep.Condition(
+                left = ScriptValue.Bool(true),
+                operator = "==",
+                right = ScriptValue.Bool(true),
+                onTrue = listOf(nested),
+                onFalse = listOf(delay("false-$index")),
+                id = "nested-condition-$index"
+            )
+        }
+
+        val graph = ScriptGraphBuilder.build(
+            ScriptDefinition(
+                id = "deep-branch-continuation",
+                name = "Deep branch continuation",
+                steps = listOf(nested, delay("tail"))
+            )
+        )
+
+        assertEquals(3_002, graph.nodes.size)
+        assertTrue(graph.edges.contains(GraphEdge("deep-true", "out", "tail")))
+        assertTrue(graph.edges.contains(GraphEdge("false-1499", "out", "tail")))
+    }
+
+    @Test
     fun `sequential steps are connected in order`() {
         val script = ScriptDefinition(
             id = "s1",
