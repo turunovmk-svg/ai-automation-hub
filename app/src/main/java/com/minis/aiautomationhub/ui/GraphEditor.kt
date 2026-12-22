@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,6 +85,10 @@ fun GraphEditor(
     val layout = remember(script.id, script.steps, script.layout) {
         buildGraphNodeLayout(script.steps, script.layout)
     }
+    // Read the latest graph transform/layout without restarting an in-flight gesture.
+    val currentLayout by rememberUpdatedState(layout)
+    val currentScale by rememberUpdatedState(scale)
+    val currentPan by rememberUpdatedState(pan)
 
     BoxWithConstraints(
         modifier = modifier
@@ -96,8 +101,70 @@ fun GraphEditor(
             // available to the node underneath it.
             .pointerInput(Unit) {
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val gestureScale = currentScale
+                    val nodeWidthPx = graphNodeWidthDp(gestureScale) * density
+                    // A one-finger drag pans only when it starts on empty canvas.
+                    // Node bodies and output ports retain their own tap/drag targets.
+                    val startedOnNode = graph.nodes.any { node ->
+                        val pos = currentLayout[node.stepId] ?: NodePosition(24f, 0f)
+                        val left = pos.x * gestureScale * density + currentPan.x
+                        val top = pos.y * gestureScale * density + currentPan.y
+                        val insideBody = down.position.x >= left &&
+                            down.position.x <= left + nodeWidthPx &&
+                            down.position.y >= top &&
+                            down.position.y <= top + 80f * gestureScale * density
+                        val insidePort = node.ports.indices.any { index ->
+                            val portLeft = left + (graphNodeWidthDp(gestureScale) - 30f) * density
+                            val portTop = top + graphPortTopOffsetDp(index, gestureScale) * density
+                            down.position.x >= portLeft &&
+                                down.position.x <= portLeft + 48f * density &&
+                                down.position.y >= portTop &&
+                                down.position.y <= portTop + 48f * density
+                        }
+                        insideBody || insidePort
+                    }
+                    var accumulatedPan = Offset.Zero
+                    var canvasPanStarted = false
                     do {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.filter { it.pressed }
+                        if (pressed.size >= 2) {
+                            val currentCentroid = pressed.fold(Offset.Zero) { sum, change ->
+                                sum + change.position
+                            } / pressed.size.toFloat()
+                            val previousCentroid = pressed.fold(Offset.Zero) { sum, change ->
+                                sum + change.previousPosition
+                            } / pressed.size.toFloat()
+                            val currentSpan = pressed.map { (it.position - currentCentroid).getDistance() }
+                                .average().toFloat()
+                            val previousSpan = pressed.map { (it.previousPosition - previousCentroid).getDistance() }
+                                .average().toFloat()
+                            val gestureZoom = if (previousSpan > 0.001f) currentSpan / previousSpan else 1f
+                            scale = (currentScale * gestureZoom).coerceIn(0.4f, 2.5f)
+                            pan = pan + (currentCentroid - previousCentroid)
+                            canvasPanStarted = true
+                            event.changes.forEach { it.consume() }
+                        } else if (pressed.size == 1 && !startedOnNode) {
+                            val change = pressed.first()
+                            val delta = change.position - change.previousPosition
+                            if (!canvasPanStarted) {
+                                accumulatedPan += delta
+                                if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) {
+                                    canvasPanStarted = true
+                                    pan = pan + accumulatedPan
+                                    accumulatedPan = Offset.Zero
+                                    change.consume()
+                                }
+                            } else {
+                                pan = pan + delta
+                                change.consume()
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            }
+    ) {
                         val event = awaitPointerEvent()
                         val pressed = event.changes.filter { it.pressed }
                         if (pressed.size >= 2) {
