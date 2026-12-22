@@ -1276,3 +1276,11 @@ This entry records a failure found in the remote CI run and the source fix made 
 11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
 13. After automated gates pass, ask separately for remote APK packaging and device validation approvals. Never merge/deploy/release without explicit approval.
+
+
+### Follow-up CI started after graph-drag compile fix — 2026-12-22 22:10 local
+
+- New exact-head GitHub Actions run #768 (`51157132033`) is now running for source commit `79cae2381cc404e82fcc1d5299013ec7e8e91d89`: https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51157132033
+- Backend type-check, build, tests, account/sync Worker tests, SQL atomicity, and all three HTTP smoke tests have passed in this run. Backend cleanup was still finishing in the latest poll.
+- Android has not reached Kotlin compilation yet in the latest poll; SDK license acceptance is in progress. No conclusion is available yet. Continue polling run #768; do not proceed to graph-drag tests or another source task until Android compile/unit tests finish.
+- Product readiness remains 37%; full estimate remains 6–12 weeks / 160–280 engineering hours; near-term P0/editor/import/backend-contract work remains 2–5 working days. No APK packaging, device testing, merge, deployment or release.
