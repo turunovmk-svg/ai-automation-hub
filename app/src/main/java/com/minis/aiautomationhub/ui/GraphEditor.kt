@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.buildGraphNodeLayout
 import com.minis.aiautomationhub.script.GraphEdge
+import com.minis.aiautomationhub.script.graphNodePositionAfterDrag
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.script.GraphModel
@@ -148,7 +149,9 @@ fun GraphEditor(
                 onPortTap = onPortTap,
                 pendingPort = pendingPort,
                 onMoved = { dx, dy ->
-                    onNodeMoved(node.stepId, pos.x + dx / (scale * density), pos.y + dy / (scale * density))
+                    graphNodePositionAfterDrag(pos, dx, dy, scale, density).let { target ->
+                        onNodeMoved(node.stepId, target.x, target.y)
+                    }
                 }
             )
         }

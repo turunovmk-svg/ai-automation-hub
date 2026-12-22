@@ -1,0 +1,55 @@
+package com.minis.aiautomationhub.script
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
+import org.junit.Test
+
+class GraphDragPolicyTest {
+    @Test
+    fun `drag delta converts physical pixels to dp using scale and density`() {
+        assertEquals(
+            NodePosition(110f, 70f),
+            graphNodePositionAfterDrag(
+                start = NodePosition(100f, 50f),
+                deltaPxX = 60f,
+                deltaPxY = 40f,
+                scale = 1.5f,
+                density = 2f
+            )
+        )
+    }
+
+    @Test
+    fun `successful save commits exactly the target node position`() {
+        val current = mapOf(
+            "node-a" to NodePosition(10f, 20f),
+            "node-b" to NodePosition(30f, 40f)
+        )
+        val moved = commitGraphNodePositionIfSaved(current, "node-a", NodePosition(50f, 60f), saved = true)
+
+        assertEquals(NodePosition(50f, 60f), moved["node-a"])
+        assertEquals(NodePosition(30f, 40f), moved["node-b"])
+        assertNotSame(current, moved)
+    }
+
+    @Test
+    fun `failed save preserves exact committed layout instance`() {
+        val current = mapOf("node-a" to NodePosition(10f, 20f))
+
+        val result = commitGraphNodePositionIfSaved(current, "node-a", NodePosition(90f, 90f), saved = false)
+
+        assertSame(current, result)
+        assertEquals(NodePosition(10f, 20f), result["node-a"])
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `zero scale is rejected instead of producing invalid coordinates`() {
+        graphNodePositionAfterDrag(NodePosition(0f, 0f), 1f, 1f, scale = 0f, density = 1f)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `zero density is rejected instead of producing invalid coordinates`() {
+        graphNodePositionAfterDrag(NodePosition(0f, 0f), 1f, 1f, scale = 1f, density = 0f)
+    }
+}

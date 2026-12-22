@@ -48,6 +48,7 @@ import com.minis.aiautomationhub.script.GraphModel
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.script.NodePosition
+import com.minis.aiautomationhub.script.commitGraphNodePositionIfSaved
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptGraphBuilder
 import com.minis.aiautomationhub.script.ScriptGraphValidator
@@ -519,7 +520,7 @@ fun RoutesScreen(
                                 onNodeMoved = { stepId, x, y ->
                                     val updatedLayout = layout + (stepId to NodePosition(x, y))
                                     val saved = editing?.let { persist(it.copy(layout = updatedLayout)) } == true
-                                    if (saved) layout = updatedLayout
+                                    layout = commitGraphNodePositionIfSaved(layout, stepId, NodePosition(x, y), saved)
                                     saved
                                 },
                                 modifier = Modifier
