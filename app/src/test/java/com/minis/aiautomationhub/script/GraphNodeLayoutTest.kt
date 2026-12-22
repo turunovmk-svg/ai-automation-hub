@@ -52,6 +52,25 @@ class GraphNodeLayoutTest {
     }
 
     @Test
+    fun `generated nested positions follow a saved parent position`() {
+        val leaf = ScriptStep.Notification("leaf", "body", id = "leaf")
+        val child = ScriptStep.Loop(count = 1, body = listOf(leaf), id = "child")
+        val root = ScriptStep.Condition(
+            ScriptValue.Bool(true), "==", ScriptValue.Bool(true),
+            onTrue = listOf(child), onFalse = emptyList(), id = "root"
+        )
+
+        val layout = buildGraphNodeLayout(
+            listOf(root),
+            savedLayout = mapOf("root" to NodePosition(500f, 400f))
+        )
+
+        assertEquals(NodePosition(500f, 400f), layout["root"])
+        assertEquals(NodePosition(736f, 490f), layout["child"])
+        assertEquals(NodePosition(972f, 580f), layout["leaf"])
+    }
+
+    @Test
     fun `deeply nested graph layout does not use recursive stack growth`() {
         var nested: ScriptStep = ScriptStep.Notification("deep", "leaf", id = "deep-leaf")
         repeat(2_500) { index ->
