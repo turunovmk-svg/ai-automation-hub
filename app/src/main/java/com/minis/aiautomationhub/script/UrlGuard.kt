@@ -81,6 +81,43 @@ object UrlGuard {
         if (unbracketedHost.startsWith("::")) {
             return UrlCheck(false, "IPv4-compatible or mapped IPv6 destinations are blocked")
         }
+        // ACTION_VIEW and other syntax-only callers cannot rely on HttpEngine's
+        // later DNS validation. Browsers may interpret integer, octal, hexadecimal,
+        // or abbreviated numeric hosts as IPv4, so reject non-canonical forms here.
+        // WHATWG URL parsers can treat a trailing-dot numeric host as an IPv4
+        // literal too (for example, 127.0.0.1.). Reject that non-canonical spelling
+        // before ACTION_VIEW can hand it to a browser.
+        val numericHost = unbracketedHost.trimEnd('.')
+        val numericIpLike = numericHost.matches(
+            Regex("""(?i)(?:[0-9]+|0x[0-9a-f]+)(?:[.](?:[0-9]+|0x[0-9a-f]+)){0,3}""")
+        )
+        if (numericIpLike) {
+            if (numericHost != unbracketedHost) {
+                return UrlCheck(false, "Non-canonical numeric IP address is blocked")
+            }
+            val octets = numericHost.split('.')
+            val canonicalIpv4 = octets.size == 4 && octets.all { part ->
+                part.matches(Regex("[0-9]{1,3}")) &&
+                    (part == "0" || !part.startsWith('0')) &&
+                    part.toIntOrNull()?.let { it in 0..255 } == true
+            }
+            if (!canonicalIpv4) return UrlCheck(false, "Non-canonical numeric IP address is blocked")
+            val literalAddress = runCatching { InetAddress.getByName(numericHost) }.getOrNull()
+                ?: return UrlCheck(false, "Invalid numeric IP address")
+            if (literalAddress !is Inet4Address || isBlockedAddress(literalAddress)) {
+                return UrlCheck(false, "Access to private or reserved IP address is blocked")
+            }
+        }
+
+        // Syntax-only callers (notably ACTION_VIEW) must also reject private
+        // IPv6 literals because they bypass HttpEngine's resolved-address check.
+        if (unbracketedHost.contains(':')) {
+            val literalAddress = runCatching { InetAddress.getByName(unbracketedHost) }.getOrNull()
+                ?: return UrlCheck(false, "Invalid IPv6 address")
+            if (literalAddress !is Inet6Address || isBlockedAddress(literalAddress)) {
+                return UrlCheck(false, "Access to private or reserved IPv6 address is blocked")
+            }
+        }
         if (lowerHost in BLOCKED_HOSTNAMES) {
             return UrlCheck(false, "Access to local host '$host' is blocked")
         }

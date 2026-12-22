@@ -36,6 +36,37 @@ class UrlGuardTest {
         assertFalse(UrlGuard.checkSyntax("https://[::1]/").valid)
     }
 
+    @Test fun blocksNonCanonicalNumericIpv4AtSyntaxStage() {
+        listOf(
+            "http://127.0.0.1/",
+            "http://10.0.0.1/",
+            "http://172.16.0.1/",
+            "http://192.168.1.1/",
+            "http://169.254.169.254/",
+            "http://2130706433/",
+            "http://127.0.0.1./",
+            "http://8.8.8.8./",
+            "http://0x7f000001./",
+            "http://0x7f000001/",
+            "http://0177.0.0.1/",
+            "http://127.1/",
+            "http://1.2.65535/",
+            "http://1.2.3.999/"
+        ).forEach { url ->
+            assertFalse("Should block $url", UrlGuard.checkSyntax(url).valid)
+        }
+        assertTrue(UrlGuard.checkSyntax("https://8.8.8.8/").valid)
+        assertTrue(UrlGuard.checkSyntax("https://1.2.3.4/").valid)
+    }
+
+
+    @Test fun rejectsPrivateIpv6LiteralsAtSyntaxStage() {
+        listOf("https://[fe80::1]/", "https://[fc00::1]/", "https://[::1]/", "https://[2001:db8::1]/").forEach { url ->
+            assertFalse("Should block $url", UrlGuard.checkSyntax(url).valid)
+        }
+        assertTrue(UrlGuard.checkSyntax("https://[2606:4700:4700::1111]/").valid)
+    }
+
     @Test fun rejectsInvalidPorts() {
         assertFalse(UrlGuard.checkSyntax("https://example.com:0/").valid)
         assertFalse(UrlGuard.checkSyntax("https://example.com:65536/").valid)
