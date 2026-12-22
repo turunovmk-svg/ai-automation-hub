@@ -344,28 +344,41 @@ object ScriptGraphValidator {
     private val VARIABLE_NAME = Regex("""[A-Za-z_][A-Za-z0-9_]*""")
 
     private fun findCycle(graph: GraphModel): String? {
+        // Iterative three-state DFS avoids JVM stack overflow on large imported graphs.
+        // 0/unseen, 1/active on the current DFS path, 2/fully processed.
+        data class Frame(
+            val node: String,
+            val neighbors: List<String>,
+            var nextIndex: Int = 0
+        )
+
         val adjacency = graph.edges.groupBy({ it.fromStepId }, { it.toStepId })
-        val visited = mutableSetOf<String>()
-        val inStack = mutableSetOf<String>()
-        var cycleFound: String? = null
+        val state = mutableMapOf<String, Int>()
+        val stack = mutableListOf<Frame>()
 
-        fun dfs(node: String): Boolean {
-            if (node in inStack) {
-                cycleFound = node
-                return true
-            }
-            if (node in visited) return false
-            visited.add(node)
-            inStack.add(node)
-            adjacency[node]?.forEach { next ->
-                if (dfs(next)) return true
-            }
-            inStack.remove(node)
-            return false
-        }
+        for (root in graph.nodes) {
+            if ((state[root.stepId] ?: 0) != 0) continue
+            state[root.stepId] = 1
+            stack.add(Frame(root.stepId, adjacency[root.stepId].orEmpty()))
 
-        graph.nodes.forEach { node ->
-            if (dfs(node.stepId)) return cycleFound
+            while (stack.isNotEmpty()) {
+                val frame = stack.last()
+                if (frame.nextIndex >= frame.neighbors.size) {
+                    state[frame.node] = 2
+                    stack.removeAt(stack.lastIndex)
+                    continue
+                }
+
+                val next = frame.neighbors[frame.nextIndex++]
+                when (state[next] ?: 0) {
+                    1 -> return next
+                    2 -> Unit
+                    else -> {
+                        state[next] = 1
+                        stack.add(Frame(next, adjacency[next].orEmpty()))
+                    }
+                }
+            }
         }
         return null
     }
