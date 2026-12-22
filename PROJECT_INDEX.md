@@ -425,3 +425,15 @@ Use **GitHub Actions only** as the authoritative CI for backend tests and Androi
 - Product readiness remains **38%**; full product estimate **6–12 weeks / 160–280 engineering hours**, next bounded editor milestone **2–5 working days**.
 - `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains draft/open/unmerged. GitHub Actions only. No APK packaging, device test, merge, deployment or release.
 - Full evidence and the ordered remaining plan: [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md). Keep development focused on complete user-visible functionality slices, then batch verification; avoid scattered micro-commits and duplicate documentation.
+
+
+## Graph editor viewport interaction slice — 2026-12-22
+
+- Previous compile fix verified: GitHub Actions run #866 (`51176986198`) passed Android and backend on `761b16ec9f637a6647ea6a20a2dbde2edb32f7e0`.
+- New source changes on `fix/p0-main-kotlin-compile-2026-12-22`:
+  - `c42c405d4d8f39928437aa39ae0303c883ec6d8e`: one-finger canvas pan starts only on empty space after touch slop; node bodies/ports remain interactive; two-finger pan/zoom remains.
+  - `a521729aa50c39ee5fb0c7c2ce7189cfa704bb9f`: fit-to-screen action added alongside center and reset.
+- Exact-head GitHub Actions run #870 (`51177575872`) is queued for the current head; feature slice remains unverified until it completes.
+- Readiness remains **38%**; full-product estimate **6–12 weeks / 160–280 engineering hours**, next editor milestone **2–5 working days**.
+- `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 is open/draft/unmerged. No APK packaging, device test, merge, deployment or release.
+- Detailed evidence and full remaining plan: [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md). Work in coherent feature slices; batch verification after implementation and avoid duplicate scattered project records.
