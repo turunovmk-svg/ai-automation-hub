@@ -267,6 +267,40 @@ class ScriptGraphValidatorTest {
     }
 
     @Test
+    fun `condition and confirmation branches reconnect to following siblings`() {
+        val condition = ScriptStep.Condition(
+            left = ScriptValue.Bool(true),
+            operator = "==",
+            right = ScriptValue.Bool(true),
+            onTrue = listOf(delay("true-first"), delay("true-last")),
+            onFalse = listOf(delay("false-last")),
+            id = "condition"
+        )
+        val confirmation = ScriptStep.UserConfirmation(
+            prompt = "Continue?",
+            onConfirm = listOf(delay("confirmed")),
+            onCancel = listOf(delay("cancelled")),
+            id = "confirmation"
+        )
+        val tail = delay("tail")
+        val graph = ScriptGraphBuilder.build(
+            ScriptDefinition(
+                id = "branch-continuation",
+                name = "Branch continuation",
+                steps = listOf(condition, confirmation, tail)
+            )
+        )
+
+        assertTrue(graph.edges.contains(GraphEdge("true-first", "out", "true-last")))
+        assertTrue(graph.edges.contains(GraphEdge("true-last", "out", "confirmation")))
+        assertTrue(graph.edges.contains(GraphEdge("false-last", "out", "confirmation")))
+        assertTrue(graph.edges.contains(GraphEdge("confirmed", "out", "tail")))
+        assertTrue(graph.edges.contains(GraphEdge("cancelled", "out", "tail")))
+        assertFalse(graph.edges.contains(GraphEdge("condition", "out", "confirmation")))
+        assertFalse(graph.edges.contains(GraphEdge("confirmation", "out", "tail")))
+    }
+
+    @Test
     fun `sequential steps are connected in order`() {
         val script = ScriptDefinition(
             id = "s1",
