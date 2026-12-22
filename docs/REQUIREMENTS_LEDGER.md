@@ -105,8 +105,8 @@ These are expert phase estimates, not test results or overall app readiness:
 - Documentation and navigation index: **100%** of current docs set created; consistency maintenance remains ongoing.
 - First-pass branch/PR inventory: **100%** of initial captured list.
 - Full ancestry and patch-overlap reconciliation: **35%**.
-- Static configuration/source audit: **40%**.
-- Full source defect audit: **27%**.
+- Static configuration/source audit: **42%**.
+- Full source defect audit: **29%**.
 - Security patch preparation: **100% prepared**, **0% execution verification**.
 - Test/build/CI verification: **0%**.
 - Integrated Android app/device verification: **0%**.
@@ -127,4 +127,4 @@ After each meaningful work block, update this ledger, the static audit and branc
 7. Once the no-build audit and patch review are sufficiently complete, request explicit approval for one quota-safe remote CI build/test pass.
 8. Only after successful build/tests and further explicit approval, proceed to device checks, signing, release candidate and release.
 
-Phase completion: static audit **40%**; full source audit **27%**; branch ancestry reconciliation **35%**; tests/build/CI **0%**; integration **0%**; device/release **0%**.
+Phase completion: static audit **42%**; full source audit **29%**; branch ancestry reconciliation **35%**; tests/build/CI **0%**; integration **0%**; device/release **0%**.
