@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -59,7 +58,7 @@ fun GraphEditor(
     graph: GraphModel,
     selectedStepId: String?,
     onStepSelected: (String) -> Unit,
-    onNodeMoved: (String, Float, Float) -> Unit,
+    onNodeMoved: (String, Float, Float) -> Boolean,
     onPortTap: (stepId: String, portId: String) -> Unit = { _, _ -> },
     pendingPort: Pair<String, String>? = null,
     modifier: Modifier = Modifier
@@ -208,8 +207,7 @@ private fun GraphNodeView(
                         }
                     },
                     onDragCancel = { dragOffset = Offset.Zero }
-                ) { change, dragAmount ->
-                    change.consume()
+                ) { _, dragAmount ->
                     dragOffset += dragAmount
                 }
             }
