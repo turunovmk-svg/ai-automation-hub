@@ -328,6 +328,24 @@ class ScriptGraphValidatorTest {
     }
 
     @Test
+    fun `loop has separate body and done ports with a body return edge`() {
+        val body = delay("loop-body")
+        val loop = ScriptStep.Loop(count = 2, body = listOf(body), id = "loop")
+        val tail = delay("after-loop")
+        val graph = ScriptGraphBuilder.build(
+            ScriptDefinition(id = "loop-graph", name = "Loop graph", steps = listOf(loop, tail))
+        )
+        val loopNode = graph.nodes.first { it.stepId == "loop" }
+
+        assertEquals(listOf("body", "done"), loopNode.ports.map { it.id })
+        assertTrue(graph.edges.contains(GraphEdge("loop", "body", "loop-body")))
+        assertTrue(graph.edges.contains(GraphEdge("loop-body", "out", "loop")))
+        assertTrue(graph.edges.contains(GraphEdge("loop", "done", "after-loop")))
+        assertFalse(graph.edges.contains(GraphEdge("loop", "out", "loop-body")))
+        assertFalse(graph.edges.contains(GraphEdge("loop", "out", "after-loop")))
+    }
+
+    @Test
     fun `sequential steps are connected in order`() {
         val script = ScriptDefinition(
             id = "s1",
