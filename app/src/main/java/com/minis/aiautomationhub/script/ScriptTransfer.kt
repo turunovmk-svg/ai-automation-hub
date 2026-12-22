@@ -30,7 +30,7 @@ object ScriptTransfer {
 
     private val gson = ModelGson.gson
 
-    /** Reject deeply nested or structurally unbalanced JSON before Gson parses the wrapper. */
+    /** Bound nesting and reject unbalanced JSON before Gson allocates the wrapper object graph. */
     private fun hasSafeJsonNesting(json: String): Boolean {
         var depth = 0
         var inString = false
