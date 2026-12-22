@@ -141,3 +141,30 @@ No source PR has been merged. No build/test/CI/deployment was run. Latest PR met
 4. Inspect PR #3/#4/#5/#8/#9/#12 patch overlap and no-common-ancestor branches; establish a minimal integration sequence.
 5. Update requirements ledger with evidence and status for each feature.
 6. After static review, request approval for one quota-safe CI validation pass. Do not merge, deploy or release without explicit approval.
+
+
+## Follow-up static review — 2026-12-22
+
+### PR metadata and documentation-branch history
+
+A refresh of PR metadata reports PR #14 head `2158f9ef2816c3a14176609820096fe499ca52b1`, base `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`, current `mergeable=true`. The commit comparison reports 89 commits ahead and 0 behind, but only ten documentation files in the diff. This is not a source defect by itself, but it is an integration/provenance risk. Inspect commit ancestry and exact changed-file history before considering the documentation PR for merge. Do not merge based solely on `mergeable=true`.
+
+### Secret-store initialization and key-loss behavior
+
+`AppSecrets.kt` on main initializes its delegate as `InMemorySecretStore()` and replaces it only when an entry point calls `init()`. `MainActivity` initializes the persistent Android store, while PR #19 adds initialization at the start of `ScriptRunnerWorker.doWork()`. This addresses the known worker entry path but does not prove all services/receivers/other process entry points initialize it. `AndroidSecretStore.get()` catches any exception while decoding/decrypting, records the secret name in an in-memory corrupted-name set and returns null. If the Keystore key is lost or replaced, multiple values may become unreadable; persistence, user-facing recovery, key invalidation and corrupted-secret UX are not yet verified. PR #19 is draft and tests are not run.
+
+### Sensitive header policy — static review of PR #18
+
+`HeaderSecretValidator` checks stored header templates before substitutions. `Authorization` and `Proxy-Authorization` are restricted to a full `Bearer {{secret:NAME}}` value. Other sensitive header names require either a full secret placeholder or a variable placeholder whose variable is marked secret-derived by the execution context. A regression test asserts a hard-coded Authorization token fails before the host receives an HTTP request. These tests are authored, not run. Remaining work: audit all paths that can mark values secret-derived, existing-workflow compatibility and diagnostics; do not call the policy verified until execution tests run.
+
+### Graph model vs semantic validator
+
+`ScriptGraphBuilder.build()` creates nodes for top-level steps and directly materializes Condition branch children. `ScriptGraphValidator.validate()` recursively collects children of Condition, UserConfirmation and Loop structures for semantic validation. Therefore the iterative cycle-detection fix in PR #20 addresses recursive stack growth, but does not establish visual/editor parity for all nested structures. Verify unique IDs, branch ordering, edge semantics, serialization round-trip and validator/executor parity in a separate static pass and later tests.
+
+### Import/export integration remains unverified
+
+PR #21's candidate `ScriptTransfer.kt` adds document-size/count limits, nesting checks, strict format version validation, duplicate-ID rejection and bounded export. The code and ten test additions were read back from GitHub, but tests have not run. The sampled UI files (SettingsScreen, HomeScreen, ScenarioDetailScreen, TemplatesScreen, AppNavigator) had no `ScriptTransfer` references, and default-branch code search returned no indexed references. This does not prove no other entry point exists; locate and trace a concrete import/export UI route, file picker/content URI handling, errors and persistence before claiming the feature is user-accessible.
+
+### Verification boundary
+
+All observations above are static source inspections and GitHub metadata. No unit tests, Android builds, CI runs, deployments, merges or releases were performed. Updated qualitative estimates: source/config audit ~46%; full source defect audit ~32%; test/build/CI verification 0%; integration/device/release verification 0%.
