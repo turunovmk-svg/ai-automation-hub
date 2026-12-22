@@ -914,3 +914,26 @@ No merge, deployment, release, APK packaging or device test has been performed.
 11. Only after automated gates pass, request explicit approval for remote APK packaging; ask separately before device validation. No merge, deploy or release without approval.
 
 - Overall product readiness remains **37%**. Full completion estimate **6–12 weeks / 160–280 engineering hours**; near-term P0 audit/branch reconciliation **2–5 working days**; remote APK MVP **1–2 weeks after explicit approval**.
+
+
+### Preflight launch-gating regression test — 2026-12-22
+
+- Latest source HEAD is now `81b304188029f49c8dad2d2520ca268f0ba066d7` on `fix/p0-main-kotlin-compile-2026-12-22`; PR #23 open/unmerged, `main` unchanged.
+- Added a test in `app/src/test/java/com/minis/aiautomationhub/script/ScriptPreflightTest.kt` proving that a valid workflow with a non-blocking validation warning reports `warningCount == 1` and still has `canRun == true`. This explicitly protects the intended distinction between warnings and blocking errors.
+- The cross-origin HTTP credential test is in `HttpEngineTest.kt` and the fixture CRLF correction is in `ae50c5b...`. Exact-head CI for the current source HEAD `81b3041...` has not yet been confirmed.
+- Earlier run [51137210209](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51137210209) passed for `c37ee3e...` (before the redirect integration test and warning-gating test); current-head verification must be tracked separately.
+
+### Remaining plan (current)
+1. Verify GitHub Actions and CircleCI for exact HEAD `81b3041...`; inspect Android logs and immediately fix compile/test failures.
+2. Confirm the redirect credential test passes and the preflight warning-vs-error test passes on the same current SHA.
+3. Finish preflight coverage and editor end-to-end validation; implement explain-and-fix with exact-step navigation, diff preview and explicit confirmation.
+4. Complete URL/SSRF, redirects, proxy, DNS rebinding, subresources and external-browser TOCTOU review.
+5. Audit secret/header handling across editor, import/export, sync, runtime, checkpoints, history and provider adapters.
+6. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+7. Resolve backend Worker source/deployment provenance, authentication and owner isolation; continue issue #24.
+8. Complete safe import/export/backup/restore preview, safe notifications and secret-use inventory/rotation.
+9. Continue managed AI browser isolation and plan-act-observe-verify; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+10. Reconcile PRs #15–#21 file-by-file; maintain canonical index and requirements ledger, avoid duplicate reports.
+11. After automated gates pass, ask for explicit approval for remote APK packaging and separate approval for device validation. No merge, deployment or release without approval.
+
+- Overall product readiness remains **37%**. Full completion estimate **6–12 weeks / 160–280 engineering hours**; P0 and branch reconciliation **2–5 working days**; remote APK MVP **1–2 weeks after explicit approval**.
