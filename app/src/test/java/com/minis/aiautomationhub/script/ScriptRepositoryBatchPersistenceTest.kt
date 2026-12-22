@@ -276,6 +276,55 @@ class ScriptRepositoryBatchPersistenceTest {
         assertEquals(setOf("keep"), repository.getScripts().map { it.id }.toSet())
     }
 
+
+    @Test
+    fun `dragged graph positions survive repository reload`() {
+        val initial = ScriptDefinition(
+            id = "graph-layout",
+            name = "Graph layout",
+            version = 1,
+            steps = listOf(
+                ScriptStep.Log("Move me", id = "node-a"),
+                ScriptStep.Log("Keep me", id = "node-b")
+            ),
+            layout = mapOf(
+                "node-a" to NodePosition(24f, 40f),
+                "node-b" to NodePosition(260f, 180f)
+            )
+        )
+        assertTrue(repository.saveScript(initial))
+
+        val movedPosition = graphNodePositionAfterDrag(
+            start = initial.layout!!.getValue("node-a"),
+            deltaPxX = 48f,
+            deltaPxY = 24f,
+            scale = 1.5f,
+            density = 2f
+        )
+        assertEquals(NodePosition(40f, 48f), movedPosition)
+
+        assertTrue(
+            repository.saveScript(
+                initial.copy(
+                    version = 2,
+                    layout = initial.layout + ("node-a" to movedPosition)
+                )
+            )
+        )
+
+        // Recreate the repository against the same persistent preferences, as after
+        // leaving and reopening the editor. The saved layout—not a transient drag
+        // offset—must be the source of truth.
+        val reopenedRepository = ScriptRepository(
+            RuntimeEnvironment.getApplication() as Context,
+            preferences
+        )
+        val reopened = reopenedRepository.getScriptById("graph-layout")
+
+        assertEquals(movedPosition, reopened?.layout?.get("node-a"))
+        assertEquals(NodePosition(260f, 180f), reopened?.layout?.get("node-b"))
+    }
+
 }
 
 private class CommitFailingSharedPreferences(
