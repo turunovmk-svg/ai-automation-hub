@@ -165,6 +165,10 @@ object ScriptGraphValidator {
         }
         collect(script.steps)
 
+        if (script.steps.isEmpty()) {
+            issues.add(ValidationIssue(Severity.ERROR, null, "Сценарий пуст: добавьте хотя бы один шаг перед запуском"))
+        }
+
         // Validate every nested step, not only top-level steps.
         allSteps.forEach { step ->
             when (step) {
