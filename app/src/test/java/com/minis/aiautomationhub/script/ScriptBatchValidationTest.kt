@@ -58,4 +58,20 @@ class ScriptBatchValidationTest {
         )
         assertTrue(isValidScriptBatch(batch, emptySet(), overwrite = false))
     }
+    @Test
+    fun `does not clear tombstone when no tombstone exists`() {
+        assertFalse(shouldClearDeletionTombstone(scriptVersion = 5, tombstoneVersion = null))
+    }
+
+    @Test
+    fun `does not clear tombstone when restored script is not newer`() {
+        assertFalse(shouldClearDeletionTombstone(scriptVersion = 3, tombstoneVersion = 3))
+        assertFalse(shouldClearDeletionTombstone(scriptVersion = 2, tombstoneVersion = 3))
+    }
+
+    @Test
+    fun `clears tombstone only when restored script is newer`() {
+        assertTrue(shouldClearDeletionTombstone(scriptVersion = 4, tombstoneVersion = 3))
+    }
+
 }
