@@ -188,6 +188,76 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `http rejects unsafe sensitive headers before sending request`() = runTest {
+        val script = ScriptDefinition(
+            id = "unsafe-header",
+            name = "Unsafe header",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api",
+                    headers = mapOf("Authorization" to "Bearer hardcoded-token"),
+                    id = "unsafe-header-step"
+                )
+            )
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(host.httpCalls.isEmpty())
+        assertTrue(result.error.orEmpty().contains("Unsafe sensitive HTTP header"))
+    }
+
+    @Test
+    fun `sensitive headers require secret or secret-derived variable placeholders`() = runTest {
+        val literalCustomKey = ScriptDefinition(
+            id = "literal-custom-key",
+            name = "Literal custom key",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET",
+                url = "https://example.com/api",
+                headers = mapOf("X-Account-Key" to "hardcoded-token"),
+                id = "literal-custom-key-step"
+            ))
+        )
+        val blocked = ScriptEngine(host).execute(literalCustomKey)
+        assertEquals(ScriptStatus.FAILED, blocked.status)
+        assertTrue(host.httpCalls.isEmpty())
+
+        val variableButUntrusted = literalCustomKey.copy(
+            id = "variable-custom-key",
+            steps = listOf(
+                ScriptStep.SetVariable("credential", ScriptValue.Str("hardcoded-token"), id = "set-credential"),
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api",
+                    headers = mapOf("X-Account-Key" to "{{credential}}"),
+                    id = "variable-custom-key-step"
+                )
+            )
+        )
+        val variableBlocked = ScriptEngine(host).execute(variableButUntrusted)
+        assertEquals(ScriptStatus.FAILED, variableBlocked.status)
+        assertTrue(host.httpCalls.isEmpty())
+
+        AppSecrets.put("TEST_API_KEY", "encrypted-secret-value")
+        val protected = ScriptDefinition(
+            id = "secret-custom-key",
+            name = "Secret custom key",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET",
+                url = "https://example.com/api",
+                headers = mapOf("X-Account-Key" to "{{secret:TEST_API_KEY}}"),
+                id = "secret-custom-key-step"
+            ))
+        )
+        val allowed = ScriptEngine(host).execute(protected)
+        assertEquals(ScriptStatus.COMPLETED, allowed.status)
+        assertEquals("encrypted-secret-value", host.httpCalls.single().headers["X-Account-Key"])
+    }
+
+    @Test
     fun `http success stores response and status`() = runTest {
         host.nextHttpResult = HttpResult(success = true, statusCode = 200, body = "hello-body")
         val script = ScriptDefinition(
