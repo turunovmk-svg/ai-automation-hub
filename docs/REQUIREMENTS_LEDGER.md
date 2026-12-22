@@ -40,94 +40,90 @@ This is the authoritative ledger. Update the status only with exact file paths, 
 | REL-02 | Real-device performance, reliability and UX | User target is POCO M5; no current final-device test evidence | UNVERIFIED | After APK exists, measure memory/heat/battery, background reliability, recovery and screen rendering |
 | DOC-01 | Durable project memory and contributor/agent workflow | This ledger plus AGENTS/GOALS/BACKLOG/no-build plan and `docs/BRANCH_RECONCILIATION_2026-12-22.md` are on the docs branch | PARTIAL | Review and keep synchronized with source facts and later MiniS reports |
 
-## Reconciliation update — 2026-12-22
+## Current baseline and workflow status — refreshed 2026-12-22
 
-- Repository branch API returned 40 branches. All names and selected HEAD SHAs are recorded in `docs/BRANCH_RECONCILIATION_2026-12-22.md`; full per-commit ancestry for every branch is not yet complete.
-- Open PRs: #15, #14, #12, #9, #8, #7, #6, #5, #4, #3, #1. Multiple PRs are stacked. PR #3 is 250 commits ahead and 1 behind main; PR #4 is 60 ahead; PR #9 is 86 ahead of its feature base; PR #12 is 22 ahead and 1 behind its base. Do not merge these as independent PRs.
-- Current PR #14 metadata says mergeable=true and its branch is 6 commits ahead/0 behind main. An earlier mergeable=false observation was stale/transient. Draft PR #15 is open/unmerged and proposes a narrow app-label/CI-workflow configuration correction.
-- Main source inspection found a mismatch between the Compose compiler comment (1.5.14) and configured extension (1.5.10), a hardcoded sdk.dir=/opt/android-sdk entry in gradle.properties that needs investigation, and application label “Llama Diagnostic · AI Hub” which conflicts with the one-user-facing-app requirement. These are review findings; no source fix has been applied yet.
-- PR #8 contains a candidate URLGuard IPv4-literal rejection plus tests; not present in main's inspected URLGuard snapshot. PR #3 and main disagree on whether :llama-diagnostic is an included Gradle module.
-- The two main workflow runs failed on the same main SHA. Job metadata shows no recorded steps, and log retrieval returned 404/BlobNotFound. Exact root cause remains UNVERIFIED; no workflow was rerun.
-- GitHub compare returned “No common ancestor” between main and 14 reviewed candidate branches, including several header-security, URLGuard, UI, graph, checkpoint and work branches. Other branches do compare to main, so repository history has multiple families. Never merge by branch name; inspect commit parents/tree and manually port only reviewed patches where ancestry is absent.
-- Actions in this update: GitHub branch/PR inventory, compare metadata for 10 original open PRs plus selected branch ancestry checks, static read of main Gradle/settings/manifest/workflow/UrlGuard and candidate PR #3/#5/#8 files; prepared draft PR #15 with a narrow configuration patch; recorded no-common-ancestor findings. No build/test/CI/deploy/merge performed.
+### Repository baseline
 
-## Source/configuration patch status — 2026-12-22
+- Repository: turunovmk-svg/ai-automation-hub
+- Main SHA last confirmed: 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd
+- Product: one user-facing Android app, AI Automation Hub. Llama Diagnostic is a technical component, not a second app.
+- No build, test, CI rerun, deployment, merge or release was performed during this work.
+- Do not merge to main, deploy or release without explicit user approval. Avoid local builds on the POCO M5; prefer controlled remote/free CI only after authorization.
 
-Draft PR #15: https://github.com/turunovmk-svg/ai-automation-hub/pull/15  
-Branch HEAD: `fe1b989ec8a473652ba1554878c79387086175f0`; base main SHA `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. Current PR metadata: open, draft, unmerged, mergeable=true.
+### Canonical navigation
 
-Proposed changes are limited to four paths:
-- Remove `.github/workflows/build-llama-diagnostic.yml`, whose task and expected APK do not match the observed main module graph.
-- Change launcher label to `@string/app_name` and define `AI Automation Hub`.
-- Correct the misleading Compose compiler comment; the actual version remains unchanged.
+- Repository landing page: [README.md](../README.md)
+- Start-of-session index: [PROJECT_INDEX.md](../PROJECT_INDEX.md)
+- Static findings: [docs/STATIC_SOURCE_AUDIT_2026-12-22.md](STATIC_SOURCE_AUDIT_2026-12-22.md)
+- Branch topology: [docs/BRANCH_RECONCILIATION_2026-12-22.md](BRANCH_RECONCILIATION_2026-12-22.md)
+- No-build gates: [docs/NO_BUILD_READINESS_PLAN.md](NO_BUILD_READINESS_PLAN.md)
+- Priorities: [BACKLOG.md](../BACKLOG.md)
+- Working rules: [AGENTS.md](../AGENTS.md)
 
-The patch was read back from GitHub and its changed-file list/diff inspected. No build, tests, or CI were run. Compilation and the final local-model/module decision remain unverified. This does not establish that the app is buildable.
+### Current draft PR inventory
 
-## Static source audit update — 2026-12-22
+At the latest metadata refresh on 2026-12-22, PRs #14–#21 were open, draft, unmerged and reported mergeable=true. This is point-in-time metadata, not approval to merge. Recheck exact head/base SHAs before integration.
 
-Detailed evidence is in [`docs/STATIC_SOURCE_AUDIT_2026-12-22.md`](STATIC_SOURCE_AUDIT_2026-12-22.md).
+| PR | Branch / HEAD | Scope | Verification |
+|---|---|---|---|
+| [#14](https://github.com/turunovmk-svg/ai-automation-hub/pull/14) | docs/project-memory-and-no-build-plan-2026-12-22 / latest docs branch HEAD | Project index, ledger, audit, reconciliation, no-build plan | Docs read back; no source build |
+| [#15](https://github.com/turunovmk-svg/ai-automation-hub/pull/15) | fix/p0-single-app-ci-config-2026-12-22 / fe1b989ec8a473652ba1554878c79387086175f0 | App label and diagnostic workflow/config comment | Diff/read-back only |
+| [#16](https://github.com/turunovmk-svg/ai-automation-hub/pull/16) | fix/browser-manual-action-confirmation-guard-2026-12-22 / 31b5a97137b411ea7831e65072d32efc6d114047 | Bind browser manual action to confirmed page/origin | Diff/read-back only |
+| [#17](https://github.com/turunovmk-svg/ai-automation-hub/pull/17) | fix/p0-urlguard-noncanonical-ipv4-2026-12-22 / 73ca6762a03b44cafec8fb78f6ca2f6e98fe4d32 | Reject browser-special numeric IPv4 spellings | Diff/read-back only |
+| [#18](https://github.com/turunovmk-svg/ai-automation-hub/pull/18) | fix/p0-sensitive-http-header-policy-2026-12-22 / 471b55a65ebf3c4f58c25d5f2e1a4644abbbc5d3 | Runtime sensitive-header policy before substitution | Diff/read-back only |
+| [#19](https://github.com/turunovmk-svg/ai-automation-hub/pull/19) | fix/background-worker-secret-store-init-2026-12-22 / 83137763b264ebbdddb5e5894f0d2c0829833225 | Initialize persistent secret store in background worker | Diff/read-back only |
+| [#20](https://github.com/turunovmk-svg/ai-automation-hub/pull/20) | fix/graph-validator-iterative-cycle-detection-2026-12-22 / bd395cb00ec22d578231d25a8393faec4327fed2 | Iterative DFS cycle detection; 12,000-step test authored | Diff/read-back only |
+| [#21](https://github.com/turunovmk-svg/ai-automation-hub/pull/21) | fix/script-transfer-import-size-guard-2026-12-22 / 8919c048569fd8ecf8026f9294fcdbe06f1f896a | Import/export size/count bounds; duplicate ID rejection | Diff/read-back only |
 
-### Additional finding — persistent secret store initialization in WorkManager
+No tests were executed. The PRs are proposals, not verified fixes. PR #18 uses a strict credential policy; migration messaging and compatibility with existing workflows need review.
 
-- `AppSecrets` defaults to `InMemorySecretStore`; `MainActivity.onCreate()` is the only initialization call found in the inspected main paths. `ScriptRunnerWorker.doWork()` can run after reboot/process death without creating MainActivity and therefore can resolve secrets through the empty in-memory delegate.
-- Proposed fix: [PR #19](https://github.com/turunovmk-svg/ai-automation-hub/pull/19), branch `fix/background-worker-secret-store-init-2026-12-22`, HEAD `83137763b264ebbdddb5e5894f0d2c0829833225`; initializes `AndroidSecretStore(applicationContext)` before workflow execution. One file changed, read-back verified, no tests/build/CI.
-- PR #19 latest metadata reported `mergeable=false`, while compare says one commit ahead/zero behind. Exact reason unverified.
+### Confirmed static findings and evidence
 
-### Newly confirmed findings and isolated drafts
+1. **Browser manual-action confirmation:** main BrowserScreen.kt called the browser request directly from Fill/Click/Submit confirmation, bypassing coordinator proxy/origin/navigation guards. PR #16 proposes binding confirmation to origin, URL and page generation, then using the coordinator.
+2. **Numeric IP URL syntax:** AndroidScriptHost.openUrl() checks syntax before launching ACTION_VIEW, while DNS validation in HttpEngine is not on that path. PR #17 rejects non-canonical numeric host forms and adds tests.
+3. **Sensitive HTTP headers:** main lacked runtime enforcement of secret placeholders before substitution/dispatch. PR #18 validates stored templates; Authorization/Proxy-Authorization require Bearer {{secret:NAME}}, and other sensitive values require a secret or secret-derived variable.
+4. **Background secret store:** AppSecrets defaults to in-memory storage and MainActivity initializes AndroidSecretStore. WorkManager can run without MainActivity; PR #19 initializes the persistent store before execution.
+5. **Graph cycle detection:** main uses recursive DFS; PR #20 replaces it with iterative three-state DFS and adds a 12,000-step test. Test is authored, not run.
+6. **Workflow transfer:** main's wrapped import has no overall size/script-count bound and accepts duplicate valid IDs. PR #21 limits documents to 5,000,000 characters and 500 scripts, rejects duplicate IDs, and adds four tests. Import UI handling is unverified.
+7. **Backend deploy config:** backend/worker/wrangler.toml contains REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID. Deployment is not ready until a real binding and backend contracts are configured and verified.
+8. **Graph/editor consistency:** visual graph builder explicitly materializes top-level and Condition branch nodes, while validator recursively checks nested Condition/UserConfirmation/Loop/Foreach. Needs deeper parity review; not yet a confirmed defect.
+9. **Runtime reliability:** ScriptRunner has concurrent running/cancellation state and checkpoint validation; ScheduleManager bounds intervals to 15 minutes–7 days and uses unique jobs. Restart/cancellation/lock races remain untested.
+10. **Secret recovery:** AndroidSecretStore uses Android Keystore AES-GCM and records failed decryptions, but key-loss recovery UX, damaged data and import/export edge cases remain unverified.
 
-- Browser manual-action confirmation bypass: main `BrowserScreen.kt` called `executeBrowserRequest()` directly from the manual Fill/Click/Submit dialog, bypassing coordinator proxy/origin/navigation guards. Proposed fix: [PR #16](https://github.com/turunovmk-svg/ai-automation-hub/pull/16), branch `fix/browser-manual-action-confirmation-guard-2026-12-22`, HEAD `31b5a97137b411ea7831e65072d32efc6d114047`. Captures origin, URL, generation and routes through coordinator. Read-back verified; no tests/build/CI.
-- Syntax-only URL validation gap: `AndroidScriptHost.openUrl()` checks `UrlGuard.checkSyntax()` then launches ACTION_VIEW, but main's syntax checker did not reject browser-special numeric IPv4 host spellings. Proposed fix: [PR #17](https://github.com/turunovmk-svg/ai-automation-hub/pull/17), branch `fix/p0-urlguard-noncanonical-ipv4-2026-12-22`, HEAD `73ca6762a03b44cafec8fb78f6ca2f6e98fe4d32`. Adds syntax-stage numeric-host rejection and regression tests. Read-back verified; no tests/build/CI.
-- PR #18 adds runtime sensitive-header policy absent from main: Authorization/Proxy-Authorization must use whole-value Bearer secret placeholders; other sensitive headers must use whole-value secret/variable placeholders. The check is before substitution and network dispatch, with unit tests plus a ScriptEngine regression test authored. Branch HEAD `5389c3ca701d499afd524387e7fe45b739df89bf`; four files changed. Tests are not run.
-- PRs #15, #16, #17 and #18 are all draft and unmerged. No source fix has been integrated into main.
-- Inspected supporting foundations: HttpEngine manual redirects/DNS pinning/cross-origin header stripping, UrlGuard resolved-address checks, ScriptEngine step limits/cancellation/checkpoint validation/secret taint, Worker background setting and stop cancellation, BrowserScreen URL checks and user consent. These are static observations, not proof of complete correctness.
-- Main test/build/CI verification remains 0%; no builds, tests, or workflow reruns have been launched. Full source audit estimate moves from 10–15% to approximately 15%; static configuration/source review estimate approximately 38%.
+### Branch ancestry and integration constraints
 
-## New draft PR — sensitive HTTP headers
+- First-pass branch inventory captured 40 branch names and 10 open PRs; this does not mean every branch's ancestry is reconciled.
+- Fourteen candidate branches previously returned “No common ancestor” against main. Inspect commit parents/tree and manually port only reviewed patches where ancestry is absent.
+- PRs #3/#4/#5/#8/#9/#12 have large or stacked diffs and must not be treated as independent merge candidates. Build an exact dependency DAG and inspect overlaps first.
+- Current PR metadata refresh showed #14–#21 mergeable=true. Earlier false flags were stale/transient at the later refresh; recheck before integration.
 
-[PR #18](https://github.com/turunovmk-svg/ai-automation-hub/pull/18)  
-Branch: `fix/p0-sensitive-http-header-policy-2026-12-22`  
-HEAD: `5389c3ca701d499afd524387e7fe45b739df89bf`  
-Changed files: `HeaderSecretValidator.kt`, `ScriptDefinition.kt`, `HeaderSecretValidatorTest.kt`, `ScriptEngineTest.kt`.
+### Progress snapshot
 
-Reason: main's HTTP step had no runtime enforcement for sensitive header templates before substitution. The proposed policy is intentionally strict. Regression tests were added but not run; compatibility with existing workflows must be reviewed. Draft, unmerged, no build/CI.
+These are expert phase estimates, not test results or overall app readiness:
 
-### Additional graph-validation risk
+- Documentation and navigation index: **100%** of current docs set created; consistency maintenance remains ongoing.
+- First-pass branch/PR inventory: **100%** of initial captured list.
+- Full ancestry and patch-overlap reconciliation: **35%**.
+- Static configuration/source audit: **40%**.
+- Full source defect audit: **27%**.
+- Security patch preparation: **100% prepared**, **0% execution verification**.
+- Test/build/CI verification: **0%**.
+- Integrated Android app/device verification: **0%**.
+- Signed release APK/release readiness: **0%**.
 
-- `ScriptGraphValidator.findCycle()` used recursive DFS despite support for workflows up to 10,000 steps and imported JSON up to 1,000,000 characters. A long linear graph risks JVM stack exhaustion. Draft [PR #20](https://github.com/turunovmk-svg/ai-automation-hub/pull/20) replaces recursion with iterative three-state DFS and adds a 12,000-step regression test. Two files changed; read-back/compare verified; no tests/build/CI. Latest PR metadata reported mergeable=false, reason unknown.
+### Change log requirements
 
-### Workflow import/export size and ambiguity guard — PR #21
+After each meaningful work block, update this ledger, the static audit and branch reconciliation with the date, exact source SHA, changed files/PRs, checks actually performed, tests/build/CI performed or explicitly not run, remaining unknowns, completion percentages and next action.
 
-- Main source `app/src/main/java/com/minis/aiautomationhub/script/ScriptTransfer.kt` (blob `966f459cd86930a8868a0ad8f3a253c87caed065`) parsed the outer transfer wrapper without a document-level limit or maximum script count. Per-script validation is capped at 1,000,000 characters, but the wrapper could allocate a larger Gson object graph before validating each entry.
-- Duplicate valid script IDs were accepted in the returned list, leaving persistence behavior order-dependent.
-- Draft [PR #21](https://github.com/turunovmk-svg/ai-automation-hub/pull/21), branch `fix/script-transfer-import-size-guard-2026-12-22`, HEAD `8919c048569fd8ecf8026f9294fcdbe06f1f896a`: caps import/export documents at 5,000,000 characters and 500 scripts, rejects duplicate valid IDs in wrapped imports, and adds four regression tests.
-- Read-back verified; compare shows two commits ahead, zero behind, only `ScriptTransfer.kt` and `ScriptTransferTest.kt` changed. Tests/build/CI not run; import UI error handling remains unverified.
+## План следующих действий
 
-### Further findings — execution, graph and deployment configuration
+1. Refresh main SHA and PR #14–#21 heads/bases/statuses before integration.
+2. Finish source-level review of PR #16–#21 and test coverage; resolve UI error handling for PR #21 and migration compatibility for PR #18.
+3. Continue security audit: URLGuard call sites, redirects/DNS pinning, secret key loss/import/export, redaction, browser proxy/session lifecycle.
+4. Continue engine audit: graph/editor/runtime parity, nested steps, checkpoint consistency, cancellation and duplicate execution.
+5. Audit schedule/locks and backend contracts/migrations; resolve the real Cloudflare D1 binding only when authorized.
+6. Reconcile large/stacked PRs and no-common-ancestor branches; document a safe integration DAG without merging.
+7. Once the no-build audit and patch review are sufficiently complete, request explicit approval for one quota-safe remote CI build/test pass.
+8. Only after successful build/tests and further explicit approval, proceed to device checks, signing, release candidate and release.
 
-- `ScriptRunner` has a per-script concurrent running map/atomic cancellation flag, validates checkpoint script identity and known step IDs, and fails closed if durable checkpoint persistence fails. Present in main but not runtime-tested.
-- `ScheduleManager` bounds periodic intervals (15 minutes–7 days), uses unique WorkManager jobs and respects background-enabled setting. Reboot/cancellation/race behavior still needs tests.
-- Visual graph construction explicitly materializes top-level steps and Condition branch children; semantic validation recursively inspects nested Condition, UserConfirmation, Loop and Foreach steps. This difference warrants a dedicated graph/editor/execution consistency pass; it is not yet a proven bug.
-- `backend/worker/wrangler.toml` still contains `REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID`; backend deployment is not ready until the actual binding is configured and verified. Never guess or deploy with the placeholder.
-- AndroidSecretStore uses Android Keystore AES-GCM and tracks failed decryptions, but key-loss recovery UX and corrupted-data edge cases remain unverified.
-
-## Current draft PR inventory — refreshed 2026-12-22
-
-- [#15 config/single-app label](https://github.com/turunovmk-svg/ai-automation-hub/pull/15)
-- [#16 browser confirmation guard](https://github.com/turunovmk-svg/ai-automation-hub/pull/16)
-- [#17 numeric IP URL guard](https://github.com/turunovmk-svg/ai-automation-hub/pull/17)
-- [#18 sensitive HTTP header policy](https://github.com/turunovmk-svg/ai-automation-hub/pull/18)
-- [#19 background secret-store initialization](https://github.com/turunovmk-svg/ai-automation-hub/pull/19)
-- [#20 iterative graph cycle detection](https://github.com/turunovmk-svg/ai-automation-hub/pull/20)
-- [#20 iterative graph cycle detection](https://github.com/turunovmk-svg/ai-automation-hub/pull/20)
-
-All are draft and unmerged. Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No tests/build/CI/deploy/merge were performed. At latest metadata refresh PRs #14–#21 reported mergeable=true; refresh flags and exact heads again before integration.
-
-## Change log rule
-Each ledger update should record:
-- date;
-- source branch and full SHA;
-- exact files changed;
-- commands actually run and exit codes;
-- tests passed/failed/skipped;
-- what remains unverified;
-- next action and phase completion percentages.
+Phase completion: static audit **40%**; full source audit **27%**; branch ancestry reconciliation **35%**; tests/build/CI **0%**; integration **0%**; device/release **0%**.
