@@ -43,12 +43,13 @@ This is the authoritative ledger. Update the status only with exact file paths, 
 ## Reconciliation update — 2026-12-22
 
 - Repository branch API returned 40 branches. All names and selected HEAD SHAs are recorded in `docs/BRANCH_RECONCILIATION_2026-12-22.md`; full per-commit ancestry for every branch is not yet complete.
-- Open PRs: #14, #12, #9, #8, #7, #6, #5, #4, #3, #1. Multiple PRs are stacked. PR #3 is 250 commits ahead and 1 behind main; PR #4 is 60 ahead; PR #9 is 86 ahead of its feature base; PR #12 is 22 ahead and 1 behind its base. Do not merge these as independent PRs.
-- Current PR #14 metadata says mergeable=true and its branch is 6 commits ahead/0 behind main. An earlier mergeable=false observation was stale/transient.
+- Open PRs: #15, #14, #12, #9, #8, #7, #6, #5, #4, #3, #1. Multiple PRs are stacked. PR #3 is 250 commits ahead and 1 behind main; PR #4 is 60 ahead; PR #9 is 86 ahead of its feature base; PR #12 is 22 ahead and 1 behind its base. Do not merge these as independent PRs.
+- Current PR #14 metadata says mergeable=true and its branch is 6 commits ahead/0 behind main. An earlier mergeable=false observation was stale/transient. Draft PR #15 is open/unmerged and proposes a narrow app-label/CI-workflow configuration correction.
 - Main source inspection found a mismatch between the Compose compiler comment (1.5.14) and configured extension (1.5.10), a hardcoded sdk.dir=/opt/android-sdk entry in gradle.properties that needs investigation, and application label “Llama Diagnostic · AI Hub” which conflicts with the one-user-facing-app requirement. These are review findings; no source fix has been applied yet.
 - PR #8 contains a candidate URLGuard IPv4-literal rejection plus tests; not present in main's inspected URLGuard snapshot. PR #3 and main disagree on whether :llama-diagnostic is an included Gradle module.
 - The two main workflow runs failed on the same main SHA. Job metadata shows no recorded steps, and log retrieval returned 404/BlobNotFound. Exact root cause remains UNVERIFIED; no workflow was rerun.
-- Actions in this update: GitHub branch/PR inventory, compare metadata for 10 open PRs, static read of main Gradle/settings/manifest/workflow/UrlGuard and candidate PR #3/#5/#8 files; prepared draft PR #15 with a narrow configuration patch. No build/test/CI/deploy/merge performed.
+- GitHub compare returned “No common ancestor” between main and 14 reviewed candidate branches, including several header-security, URLGuard, UI, graph, checkpoint and work branches. Other branches do compare to main, so repository history has multiple families. Never merge by branch name; inspect commit parents/tree and manually port only reviewed patches where ancestry is absent.
+- Actions in this update: GitHub branch/PR inventory, compare metadata for 10 original open PRs plus selected branch ancestry checks, static read of main Gradle/settings/manifest/workflow/UrlGuard and candidate PR #3/#5/#8 files; prepared draft PR #15 with a narrow configuration patch; recorded no-common-ancestor findings. No build/test/CI/deploy/merge performed.
 
 ## Source/configuration patch status — 2026-12-22
 
