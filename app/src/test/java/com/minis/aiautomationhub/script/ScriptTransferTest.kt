@@ -67,6 +67,44 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun `parse rejects oversized import before parsing`() {
+        val oversized = " ".repeat(ScriptTransfer.MAX_IMPORT_CHARS + 1)
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(oversized)
+        }
+        assertTrue(!error.message.orEmpty().contains(oversized.take(100)))
+    }
+
+    @Test
+    fun `parse rejects too many scripts`() {
+        val scripts = (1..(ScriptTransfer.MAX_SCRIPTS_PER_DOCUMENT + 1)).joinToString(",") { index ->
+            """{"id":"s$index","name":"Script $index","version":1}"""
+        }
+        val json = """{"app":"ai-automation-hub","version":1,"scripts":[$scripts]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
+    }
+
+    @Test
+    fun `parse rejects duplicate script IDs`() {
+        val json = """{"app":"ai-automation-hub","version":1,"scripts":[{"id":"same","name":"First","version":1},{"id":"same","name":"Second","version":1}]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
+    }
+
+    @Test
+    fun `export rejects oversized script collection`() {
+        val scripts = (1..(ScriptTransfer.MAX_SCRIPTS_PER_DOCUMENT + 1)).map { index ->
+            ScriptDefinition(id = "s$index", name = "Script $index")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.export(scripts)
+        }
+    }
+
+    @Test
     fun invalidJsonErrorDoesNotEchoPayload() {
         val sensitive = "not-json-private-api-token"
         val error = assertThrows(JsonPath.PathException::class.java) {
