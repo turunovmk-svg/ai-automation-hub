@@ -30,6 +30,9 @@ class HeaderSecretValidatorTest {
         ))
         assertFalse(HeaderSecretValidator.hasUnsafeSensitiveHeaders(
             mapOf("Cookie" to "{{sessionCookie}}")
+        ) { name -> name == "sessionCookie" })
+        assertTrue(HeaderSecretValidator.hasUnsafeSensitiveHeaders(
+            mapOf("Cookie" to "{{sessionCookie}}")
         ))
         listOf(
             "key",
