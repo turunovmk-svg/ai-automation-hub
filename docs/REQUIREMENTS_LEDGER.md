@@ -63,11 +63,11 @@ This is the authoritative ledger. Update the status only with exact file paths, 
 
 ### Current draft PR inventory
 
-At the last status check on 2026-12-22, PRs #14–#21 were open, draft and unmerged. PR #14's mergeability flag has fluctuated between true and false while compare has shown zero commits behind; reason unknown. PRs #15–#21 most recently reported mergeable=true. This is not approval to merge; investigate PR #14 before integration.
+At the refreshed status check on 2026-12-22, PRs #14–#21 are open, draft and unmerged; older open PRs #1, #3–#9 and #12 also remain. PR #14 currently reports mergeable=true, but compare reports 89 commits ahead, 0 behind and a documentation-only 10-file diff. Investigate its unusually long history before integration; mergeability is not approval to merge.
 
 | PR | Branch / HEAD | Scope | Verification |
 |---|---|---|---|
-| [#14](https://github.com/turunovmk-svg/ai-automation-hub/pull/14) | docs/project-memory-and-no-build-plan-2026-12-22 / latest docs branch HEAD | Project index, ledger, audit, reconciliation, no-build plan | Docs read back; no source build |
+| [#14](https://github.com/turunovmk-svg/ai-automation-hub/pull/14) | docs/project-memory-and-no-build-plan-2026-12-22 / `2158f9ef2816c3a14176609820096fe499ca52b1` | Project index, ledger, audit, reconciliation, no-build plan | Docs read back; 89 commits ahead/0 behind, 10-file diff; history requires investigation |
 | [#15](https://github.com/turunovmk-svg/ai-automation-hub/pull/15) | fix/p0-single-app-ci-config-2026-12-22 / fe1b989ec8a473652ba1554878c79387086175f0 | App label and diagnostic workflow/config comment | Diff/read-back only |
 | [#16](https://github.com/turunovmk-svg/ai-automation-hub/pull/16) | fix/browser-manual-action-confirmation-guard-2026-12-22 / 31b5a97137b411ea7831e65072d32efc6d114047 | Bind browser manual action to confirmed page/origin | Diff/read-back only |
 | [#17](https://github.com/turunovmk-svg/ai-automation-hub/pull/17) | fix/p0-urlguard-noncanonical-ipv4-2026-12-22 / 73ca6762a03b44cafec8fb78f6ca2f6e98fe4d32 | Reject browser-special numeric IPv4 spellings | Diff/read-back only |
@@ -128,3 +128,17 @@ After each meaningful work block, update this ledger, the static audit and branc
 8. Only after successful build/tests and further explicit approval, proceed to device checks, signing, release candidate and release.
 
 Phase completion: static audit **42%**; full source audit **29%**; branch ancestry reconciliation **35%**; tests/build/CI **0%**; integration **0%**; device/release **0%**.
+
+
+## Static review continuation — refreshed 2026-12-22
+
+This section records source-level inspection performed after the initial ledger draft. It is not test/build evidence.
+
+- PR inventory refreshed from GitHub: PRs #14–#21, #12, #9, #7, #8, #6, #5, #4, #3 and #1 are open; #14–#21 and #12/#9/#7/#8/#6/#5/#4 are draft, while #3 and #1 are open non-draft. None of these PRs is merged in the refreshed metadata.
+- PR #14 current head is `2158f9ef2816c3a14176609820096fe499ca52b1`, base is `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`, and current metadata says mergeable=true. Compare still reports 89 commits ahead, 0 behind and a 10-file documentation-only diff. This unusual commit count must be understood before integration; do not merge based only on the current mergeable flag.
+- PR #18 current head is `471b55a65ebf3c4f58c25d5f2e1a4644abbbc5d3`; runtime validation occurs against stored header templates before substitution. The validator permits Authorization/Proxy-Authorization only as a whole-value Bearer secret placeholder; other sensitive headers require a whole-value secret placeholder or a variable explicitly marked secret-derived. Tests are authored, not run. Review found no direct evidence yet of a bypass, but compatibility with old workflows and all variable-taint paths remain unverified.
+- PR #19 current head is `83137763b264ebbdddb5e5894f0d2c0829833225`; its Worker entry point initializes `AndroidSecretStore(applicationContext)` before workflow loading. Main `AppSecrets` still defaults to an in-memory delegate until initialized, and `AndroidSecretStore.get()` catches decryption/key errors, returns null, and records only the secret name as corrupted in the current store instance. Recovery/UX and all non-Activity entry points remain unverified.
+- PR #20 current head is `bd395cb00ec22d578231d25a8393faec4327fed2`; the iterative graph validator avoids recursive DFS stack growth. However, the visual graph builder still explicitly creates top-level nodes and Condition branch children, while validator traversal also descends into UserConfirmation and Loop children. Visual node/edge/ID consistency for nested structures remains an independent open audit item. Regression test authored, not run.
+- PR #21 current head is `3000daebe09e9e7c7531a3c2d47103119764e790`; import/export limits and duplicate-ID rejection are present in the candidate code, but code search on the default branch returned no indexed ScriptTransfer references, and the sampled UI screens previously inspected had no references. Do not claim user-facing import/export integration; locate a real entry point and define user-safe error handling before release. Ten tests authored, not run.
+- Static review of `AndroidSecretStore.kt` confirms AES/GCM encryption and a Keystore-backed master key, but not key-loss recovery, migration, backup behavior, or device-level correctness.
+- All source PRs remain proposals. No tests, builds, CI, deployments, merges, or releases were performed.
