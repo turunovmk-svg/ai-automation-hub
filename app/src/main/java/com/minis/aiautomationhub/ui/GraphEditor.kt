@@ -223,7 +223,10 @@ private fun GraphNodeView(
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { onSelect() })
             }
-            .pointerInput(node.stepId) {
+            // Restart the detector after a committed position or zoom change. The
+            // drag-end closure uses both values to convert px into persisted graph dp;
+            // keeping an old closure would make the second drag start from stale coords.
+            .pointerInput(node.stepId, pos, scale) {
                 detectDragGestures(
                     onDragEnd = {
                         val completedDrag = dragOffset
