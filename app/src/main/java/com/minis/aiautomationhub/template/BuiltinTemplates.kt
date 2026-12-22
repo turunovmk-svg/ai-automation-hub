@@ -152,7 +152,8 @@ object BuiltinTemplates {
     private fun httpGetScenario(params: Map<String, String>): ScriptDefinition {
         val url = params["url"] ?: "https://example.com"
         val parsed = try { URI(url) } catch (_: Exception) { null }
-        require(parsed != null && parsed.scheme?.lowercase() in setOf("http", "https") &&
+        require(parsed != null &&
+            (parsed.scheme?.lowercase() == "http" || parsed.scheme?.lowercase() == "https") &&
             !parsed.host.isNullOrBlank() && parsed.rawUserInfo == null) {
             "Укажите корректный HTTP/HTTPS URL без логина и пароля."
         }
