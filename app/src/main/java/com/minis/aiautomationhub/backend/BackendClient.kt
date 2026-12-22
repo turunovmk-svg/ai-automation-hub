@@ -515,7 +515,9 @@ private fun hasLiteralSensitiveQueryCredential(rawUrl: String): Boolean {
  */
 internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
     val placeholder = Regex("""\{\{secret:[A-Za-z0-9_.-]+}}""")
+    val variablePlaceholder = Regex("""\{\{[A-Za-z_][A-Za-z0-9_]*}}""")
     val bearerPlaceholder = Regex("""(?i)Bearer\s+\{\{secret:[A-Za-z0-9_.-]+}}""")
+    val authorizationNames = setOf("authorization", "proxy-authorization")
     val sensitiveNames = setOf(
         "authorization", "proxy-authorization", "cookie", "set-cookie",
         "x-api-key", "api-key", "apikey", "api_key", "x_api_key", "access-key", "x-access-key", "x-auth-token"
@@ -532,9 +534,12 @@ internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
                 val text = rawValue as? String
                 val sensitive = name in sensitiveNames ||
                     name.contains("token") || name.contains("secret") || name.contains("password")
-                sensitive && !text.isNullOrBlank() &&
-                    !(placeholder.matches(text.trim()) ||
-                        (name in setOf("authorization", "proxy-authorization") && bearerPlaceholder.matches(text.trim())))
+                val trimmed = text?.trim().orEmpty()
+                val allowedPlaceholder = when {
+                    name in authorizationNames -> bearerPlaceholder.matches(trimmed)
+                    else -> placeholder.matches(trimmed) || variablePlaceholder.matches(trimmed)
+                }
+                sensitive && trimmed.isNotBlank() && !allowedPlaceholder
             } == true
             val unsafeUrl = value.entries.any { (rawName, rawValue) ->
                 (rawName as? String)?.equals("url", ignoreCase = true) == true &&
