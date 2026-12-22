@@ -176,7 +176,7 @@ Additional static observations:
 - `backend/worker/wrangler.toml` contains the literal placeholder `REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID`. Deployment cannot be considered configured until the real account/database binding is supplied and health/auth/sync contracts are tested. Do not deploy or replace the placeholder with a guessed ID.
 - `AndroidSecretStore` uses Android Keystore AES-GCM and records failed decryptions as corrupted names; existing tests cover replaceAll basics but do not establish key-loss recovery UX, import/export boundaries or all corrupted-data cases.
 
-Updated estimate after this pass: static source/config audit ~42%; full source audit ~29%; no test/build/CI execution (0%). Latest metadata refresh: PR #14 reports mergeable=false despite 69 ahead/0 behind; PRs #15–#21 report mergeable=true. Refresh exact heads/bases and investigate #14 before integration.
+Updated estimate after this pass: static source/config audit ~42%; full source audit ~29%; no test/build/CI execution (0%). Latest metadata refresh: PR #14 mergeability flag has fluctuated despite zero commits behind; PRs #15–#21 most recently reported mergeable=true. Refresh exact heads/bases and investigate #14 before integration.
 
 ## Further audit — iterative graph validation
 
