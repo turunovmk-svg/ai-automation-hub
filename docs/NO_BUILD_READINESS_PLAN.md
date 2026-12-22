@@ -81,8 +81,8 @@ Only then run the first build, on remote CI if feasible, against the exact revie
 
 - Documentation/requirements ledger: 100% of the current docs set exists; consistency maintenance continues.
 - First-pass branch/PR inventory: 100%; full ancestry/patch-overlap reconciliation: 35%.
-- Static source/config audit: approximately 40%.
-- Full source defect audit: approximately 27%.
+- Static source/config audit: approximately 42%.
+- Full source defect audit: approximately 29%.
 - Test/build/CI verification: 0%; intentionally not started.
 - Integrated app/device/release verification: 0%.
 - Latest open draft PR inventory: #14–#21; no PR merged. Main SHA `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
