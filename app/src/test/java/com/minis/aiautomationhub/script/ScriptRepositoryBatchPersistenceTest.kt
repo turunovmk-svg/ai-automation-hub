@@ -27,7 +27,8 @@ class ScriptRepositoryBatchPersistenceTest {
             Context.MODE_PRIVATE
         )
         assertTrue("Test preferences must be cleared", preferences.edit().clear().commit())
-        repository = ScriptRepository.getInstance(context)
+        // Avoid the process-wide singleton retaining preferences from another Robolectric test.
+        repository = ScriptRepository(context, preferences)
     }
 
     @Test
@@ -90,6 +91,7 @@ class ScriptRepositoryBatchPersistenceTest {
         assertEquals("Same version", repository.getScriptById("restore")?.name)
         assertTrue(preferences.contains("deleted_script_restore"))
     }
+
     @Test
     fun `failed editor commit reports failure and leaves stored batch unchanged`() {
         val context = RuntimeEnvironment.getApplication() as Context
@@ -107,9 +109,7 @@ class ScriptRepositoryBatchPersistenceTest {
         assertNull(preferences.getString("script_not-written", null))
         assertTrue(failingRepository.getScripts().isEmpty())
     }
-
 }
-
 
 private class CommitFailingSharedPreferences(
     private val delegate: android.content.SharedPreferences
