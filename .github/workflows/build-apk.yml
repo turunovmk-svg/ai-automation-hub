@@ -38,6 +38,10 @@ jobs:
         working-directory: ./backend
         run: npm test
 
+      - name: Run account/sync Worker tests
+        working-directory: ./backend/worker
+        run: npm test
+
       - name: Run SQL atomicity check for idempotency keys
         working-directory: ./backend
         run: npm run test:sql
