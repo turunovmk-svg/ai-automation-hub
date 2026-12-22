@@ -51,75 +51,91 @@ data class ValidationIssue(
 /** Построитель графа из модели сценария. */
 object ScriptGraphBuilder {
 
+    private data class PendingNode(
+        val step: ScriptStep,
+        val isBranchChild: Boolean = false,
+        val branchLabel: String? = null
+    )
+
     fun build(script: ScriptDefinition): GraphModel {
         val nodes = mutableListOf<GraphNode>()
-        val edges = mutableListOf<GraphEdge>()
+        val edges = linkedSetOf<GraphEdge>()
+        val seenIds = HashSet<String>()
 
-        // Узлы верхнего уровня
-        script.steps.forEachIndexed { index, step ->
-            val ports = portsFor(step)
+        fun addSequenceEdges(steps: List<ScriptStep>) {
+            for (index in 0 until steps.lastIndex) {
+                val current = steps[index]
+                // Branching nodes leave through their named ports, not "out".
+                if (current !is ScriptStep.Condition && current !is ScriptStep.UserConfirmation) {
+                    edges.add(GraphEdge(current.id, "out", steps[index + 1].id))
+                }
+            }
+        }
+
+        addSequenceEdges(script.steps)
+        val pending = ArrayDeque<PendingNode>()
+        script.steps.asReversed().forEach { pending.addLast(PendingNode(it)) }
+
+        while (pending.isNotEmpty()) {
+            val item = pending.removeLast()
+            val step = item.step
+            // IDs are the persisted identity used by layout and editor selection.
+            // Do not create overlapping visual nodes for duplicate imported IDs.
+            if (!seenIds.add(step.id)) continue
+
             nodes.add(
                 GraphNode(
                     stepId = step.id,
                     step = step,
                     label = labelFor(step),
-                    ports = ports
+                    ports = portsFor(step),
+                    isBranchChild = item.isBranchChild,
+                    branchLabel = item.branchLabel
                 )
             )
 
-            // Последовательный переход к следующему шагу (если это не Condition)
-            if (step !is ScriptStep.Condition && index < script.steps.size - 1) {
-                edges.add(GraphEdge(step.id, "out", script.steps[index + 1].id))
+            fun enqueueBranch(children: List<ScriptStep>, portId: String, label: String) {
+                if (children.isEmpty()) return
+                edges.add(GraphEdge(step.id, portId, children.first().id))
+                addSequenceEdges(children)
+                children.asReversed().forEach { child ->
+                    pending.addLast(PendingNode(child, isBranchChild = true, branchLabel = label))
+                }
             }
 
-            // Ветви Condition
-            if (step is ScriptStep.Condition) {
-                step.onTrue.forEachIndexed { i, child ->
-                    nodes.add(child.toNode(branchLabel = "TRUE"))
-                    edges.add(GraphEdge(step.id, "true", child.id))
-                    if (i < step.onTrue.size - 1) {
-                        edges.add(GraphEdge(child.id, "out", step.onTrue[i + 1].id))
-                    }
+            when (step) {
+                is ScriptStep.Condition -> {
+                    enqueueBranch(step.onTrue, "true", "TRUE")
+                    enqueueBranch(step.onFalse, "false", "FALSE")
                 }
-                step.onFalse.forEachIndexed { i, child ->
-                    nodes.add(child.toNode(branchLabel = "FALSE"))
-                    edges.add(GraphEdge(step.id, "false", child.id))
-                    if (i < step.onFalse.size - 1) {
-                        edges.add(GraphEdge(child.id, "out", step.onFalse[i + 1].id))
-                    }
+                is ScriptStep.UserConfirmation -> {
+                    enqueueBranch(step.onConfirm, "confirm", "CONFIRM")
+                    enqueueBranch(step.onCancel, "cancel", "CANCEL")
                 }
+                is ScriptStep.Loop -> enqueueBranch(step.body, "out", "LOOP")
+                is ScriptStep.Foreach -> enqueueBranch(step.body, "out", "EACH")
+                else -> Unit
             }
         }
 
-        // Ручные соединения из ScriptDefinition.connections
+        // Manual connections are preserved, including connections to nested nodes.
         script.connections.forEach { (fromId, toIds) ->
-            toIds.forEach { toId ->
-                edges.add(GraphEdge(fromId, "out", toId))
-            }
+            toIds.forEach { toId -> edges.add(GraphEdge(fromId, "out", toId)) }
         }
 
-        return GraphModel(nodes = nodes, edges = edges)
+        return GraphModel(nodes = nodes, edges = edges.toList())
     }
 
-    private fun ScriptStep.toNode(branchLabel: String): GraphNode {
-        return GraphNode(
-            stepId = this.id,
-            step = this,
-            label = labelFor(this),
-            ports = portsFor(this),
-            isBranchChild = true,
-            branchLabel = branchLabel
+    private fun portsFor(step: ScriptStep): List<GraphPort> = when (step) {
+        is ScriptStep.Condition -> listOf(
+            GraphPort("true", "TRUE"),
+            GraphPort("false", "FALSE")
         )
-    }
-
-    private fun portsFor(step: ScriptStep): List<GraphPort> {
-        return when (step) {
-            is ScriptStep.Condition -> listOf(
-                GraphPort("true", "TRUE"),
-                GraphPort("false", "FALSE")
-            )
-            else -> listOf(GraphPort("out", ""))
-        }
+        is ScriptStep.UserConfirmation -> listOf(
+            GraphPort("confirm", "CONFIRM"),
+            GraphPort("cancel", "CANCEL")
+        )
+        else -> listOf(GraphPort("out", ""))
     }
 
     private fun labelFor(step: ScriptStep): String {
@@ -144,7 +160,6 @@ object ScriptGraphBuilder {
         }
     }
 }
-
 /** Валидатор графа сценария. */
 object ScriptGraphValidator {
 
