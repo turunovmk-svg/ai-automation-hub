@@ -1767,3 +1767,14 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Exact-head GitHub Actions for `9f0ba427...` was still in progress at last poll (backend and Android jobs running); CircleCI backend was success, Android pending. CI for newer `fea0f6ca...` had not appeared in the Actions run list at checkpoint time. The only fully confirmed green source SHA remains `a1f467a9636624372ad7fec5343dd430c04ecd10`; all newer changes are pending exact-head validation.
 - No APK packaging, physical device test, merge, deployment or release. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 stays open/draft.
 - Whole-product readiness remains 37%. SharedPreferences is still not crash-safe transactional storage; full gesture-level UI tests and the remaining plan are open.
+
+
+## Checkpoint 2026-12-22 — graph regression tests queued for exact-head CI
+
+- Current source branch head: `fea0f6ca8bf24dff59c085c174d17c100f6600fe`.
+- Added two tests in `ScriptGraphEngineConsistencyTest.kt`: Condition TRUE/FALSE branch leaves both connect to the next sibling; Loop/Foreach body leaves return to their parent and the parent `done` edge reaches the next sibling.
+- Exact-head GitHub Actions run [51170963336](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51170963336) is in progress. Backend type-check/build/tests and Worker/SQL checks have passed; HTTP smoke checks are running. Android job is installing the SDK; Kotlin compile/unit tests have not started yet. CircleCI backend is green and Android remains pending.
+- Earlier source SHA `a1f467a9636624372ad7fec5343dd430c04ecd10` is the last fully confirmed green source SHA. No claim of green status is made for `fea0f6ca...` until exact-head Android CI and CircleCI finish.
+- Latest implementation also includes all-or-nothing malformed-import rejection and import-preview blocking for blank script names.
+- No APK packaging, physical device testing, merge, deployment or release. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains draft/open.
+- Readiness remains 37%; next engineering block after CI is durable storage/import recovery, then UI-level graph gesture tests. The full 13-step plan remains unchanged.
