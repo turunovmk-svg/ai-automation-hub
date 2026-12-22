@@ -5,12 +5,13 @@ This file is the entry point for project work. Start here instead of searching c
 ## Canonical documents
 
 1. **Requirements and implementation status:** [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md) — authoritative requirement → source/branch/SHA → evidence → status mapping.
-2. **Current source findings:** [docs/STATIC_SOURCE_AUDIT_2026-12-22.md](docs/STATIC_SOURCE_AUDIT_2026-12-22.md).
-3. **Branches, PRs and integration order:** [docs/BRANCH_RECONCILIATION_2026-12-22.md](docs/BRANCH_RECONCILIATION_2026-12-22.md).
-4. **No-build readiness gate:** [docs/NO_BUILD_READINESS_PLAN.md](docs/NO_BUILD_READINESS_PLAN.md).
-5. **Prioritized tasks:** [BACKLOG.md](BACKLOG.md).
-6. **Product goals and constraints:** [GOALS.md](GOALS.md).
-7. **Repository working rules:** [AGENTS.md](AGENTS.md).
+2. **UX audit (beginner + professional):** [docs/UX_AUDIT_2026-12-22.md](docs/UX_AUDIT_2026-12-22.md) — source findings, audience scorecard, target journeys and acceptance gates.
+3. **Current source findings:** [docs/STATIC_SOURCE_AUDIT_2026-12-22.md](docs/STATIC_SOURCE_AUDIT_2026-12-22.md).
+4. **Branches, PRs and integration order:** [docs/BRANCH_RECONCILIATION_2026-12-22.md](docs/BRANCH_RECONCILIATION_2026-12-22.md).
+5. **No-build readiness gate:** [docs/NO_BUILD_READINESS_PLAN.md](docs/NO_BUILD_READINESS_PLAN.md).
+6. **Prioritized tasks:** [BACKLOG.md](BACKLOG.md).
+7. **Product goals and constraints:** [GOALS.md](GOALS.md).
+8. **Repository working rules:** [AGENTS.md](AGENTS.md).
 
 ## Repository baseline
 
@@ -188,3 +189,12 @@ No local POCO M5 build. No merge, deployment, release or destructive branch oper
 ### Latest continuation checkpoint — 2026-12-22
 
 PR #23 run 51111105829 passed Android Kotlin compile/unit tests and backend checks on c9fbcee7355f558a4ba1ecbca203366bef50f5ab. A focused URL-guard follow-up was committed to the same candidate branch as d11d6ea2a6724359310d6250435dea88497cfa9c: non-canonical numeric IPv4 blocking plus syntax-stage private IPv6 literal blocking and regression tests. GitHub read-back confirms the changed source and test files. No Actions run is associated with this new SHA yet, so verification is pending. Overall product estimate 32%; P0 fixes 2–5 working days, controlled APK MVP 1–2 weeks, full product 6–12 weeks / 160–280 engineering hours. Main unchanged; no merge, APK, device test, deployment or release.
+
+
+## Latest verified candidate and UX checkpoint — 2026-12-22
+
+- PR #23 candidate HEAD: d11d6ea2a6724359310d6250435dea88497cfa9c.
+- Exact-head workflow run 51111870989 succeeded: Android Kotlin compile + unit tests and backend type-check/build/tests/SQL atomicity/HTTP smoke tests. This is not an APK build or device validation. [Run](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51111870989).
+- URL Guard hardening for non-canonical numeric IPv4 and syntax-stage private IPv6 literals is now CI-verified on that exact SHA.
+- Added canonical UX audit: docs/UX_AUDIT_2026-12-22.md. Initial static assessment: beginner 2/5 overall, professional 3/5 overall; visual identity 4/5 but end-to-end comfort is unverified. High-priority source issues include stale Home data after navigation, silent template-save failure, unclear empty workflow/placeholder safety, and graph connection discoverability. These are source-review ratings, not user testing.
+- Main unchanged; PR #23 remains draft/unmerged; no APK/device test/deployment/release. Product completion estimate 33%; P0 candidate security fixes 2–5 working days, controlled APK MVP 1–2 weeks, full product 6–12 weeks / 160–280 engineering hours.

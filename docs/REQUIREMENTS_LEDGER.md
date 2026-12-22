@@ -427,3 +427,36 @@ Current overall product estimate remains **32%** (scope estimate). Exact-head ve
 13. Only after static review and explicit approval, run one controlled remote compile/test verification. APK packaging, device validation, signing and release candidate are separate approval gates. Never build locally on POCO M5. No merge, deployment, release or destructive branch operation without explicit approval.
 
 Remaining time estimate: P0 candidate reconciliation/fixes 2–5 working days; verified controlled APK MVP 1–2 weeks; full product 6–12 weeks / 160–280 engineering hours, subject to external API and integration blockers.
+
+
+## Latest continuation — exact-head CI and two-audience UX audit (2026-12-22)
+
+### Verification
+- Candidate branch `fix/p0-main-kotlin-compile-2026-12-22`, exact HEAD `d11d6ea2a6724359310d6250435dea88497cfa9c`.
+- Workflow run `51111870989` passed Android Kotlin compile + unit tests and backend checks. No APK packaging or device validation. URL guard patch is verified only to this scope.
+- Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains open/draft/unmerged.
+
+### New requirement UX-03 — comfortable and compelling for both beginners and professionals
+- Canonical assessment: `docs/UX_AUDIT_2026-12-22.md`.
+- Source review of `HomeScreen.kt`, `OnboardingScreen.kt`, `DesignSystem.kt`, `RoutesScreen.kt`, `GraphEditor.kt`, `TemplatesScreen.kt`, and `HistoryScreen.kt` shows a distinctive graphite/paper/lime design system, Simple/Pro modes, local demo, templates, list/graph editing and real execution history foundations.
+- Provisional source-only score: beginner overall 2/5; professional overall 3/5; visual identity 4/5. Not a device/user study and not a statement of tested usability.
+- Confirmed source risks: Home script/mode snapshots are read once and can become stale after navigation; template save failure has no visible feedback; Home creates a blank “Новый сценарий”; graph ports/gestures have discoverability/touch precision risks; technical uppercase labels may confuse beginners; sample placeholders must not look runnable. See UX audit for exact paths and acceptance criteria.
+- Status: PARTIAL. Do not mark UI/UX complete because the screens exist or CI passes. Require Compose/UI tests, authorized remote APK and real-device walkthroughs of both paths.
+
+### Updated full continuation order
+1. Preserve the successful exact-head CI evidence; no APK/device claim.
+2. Fix P0 UX correctness: Home refresh on resume/observable repository, mode refresh, visible template-save errors and preserved inputs.
+3. Guard empty/unconfigured workflows; ensure validation routes to the exact step and run status is real.
+4. Finish URL/SSRF redirect/DNS/IPv6/zone identifier and browser-proxy parity audit.
+5. Enforce sensitive-header template policy consistently; verify secret-store lifecycle and redaction.
+6. Test real HTTP cancellation and WorkManager lifecycle, process death, lock expiry and duplicate runs.
+7. Finish graph/editor/runtime parity, bounded import/export UI wiring and validation recovery.
+8. Reconcile PR #15/#23 ancestry and overlapping PRs without blind merge/rebase/force-push.
+9. Reconcile backend Worker roles, names, D1 bindings, auth/sync contract and migrations; no deployment.
+10. Continue managed-browser observe/act/verify, session isolation, origin-bound consent and prompt-injection defenses.
+11. Audit Telegram Saved Messages search/save/dedupe and X/TikTok platform/auth paths.
+12. Implement beginner guided demo/template/AI draft path and professional run trace, graph/list parity, retries and cancellation visibility.
+13. Maintain only canonical docs and ledger entries with source/SHA/evidence/status; update index and branch matrix.
+14. After static and automated gates, seek explicit approval for one controlled remote APK build, then separately for device validation. Never build locally on POCO M5; no merge/deploy/release without approval.
+
+Current estimates: overall product 33% (scope estimate). P0 candidate reconciliation/security: 2–5 working days; controlled APK MVP: 1–2 weeks; full product: 6–12 weeks / 160–280 engineering hours. UX correctness first slice 1–2 days; broader UX refinement 1–2 weeks, included as work in the overall product estimate.

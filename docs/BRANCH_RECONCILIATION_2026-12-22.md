@@ -331,3 +331,12 @@ Remaining reconciliation actions: (1) inspect exact-head runs for both workflow 
 - Prior exact-head run 51111105829 passed on parent SHA c9fbcee. No run currently exists for d11d6ea. New patch is not verified. Diagnose workflow trigger or obtain one authorized remote run before treating the candidate as green.
 - PR #23 remains draft/unmerged; main last confirmed SHA 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd. Do not integrate PR #17 wholesale or copy divergent PR #21 source.
 - Overall product estimate 32%; P0 candidate reconciliation/fixes 2–5 working days, controlled APK MVP 1–2 weeks, full product 6–12 weeks / 160–280 engineering hours.
+
+
+## Exact-head CI and UX audit update — 2026-12-22
+
+- Candidate PR #23 head `d11d6ea2a6724359310d6250435dea88497cfa9c` passed workflow run `51111870989`: Android compile/unit tests and backend type-check/build/tests/SQL atomicity/HTTP smoke checks. No APK package/device test.
+- Numeric IPv4 and syntax-stage private IPv6 URL guard changes are verified on this exact SHA within the above CI scope.
+- UX audit created at `docs/UX_AUDIT_2026-12-22.md`, covering beginner/pro scorecard, source findings and acceptance gates. Provisional scores: beginner 2/5, professional 3/5, visual identity 4/5; source-only, not user testing.
+- Top UX source issues: Home stale script/mode state, silent template-save failure, blank workflow creation, graph port discoverability/touch targets, and safety around placeholder steps. Fix before claiming comfort for both audiences.
+- Overall product estimate 33%; P0 2–5 working days, controlled APK MVP 1–2 weeks, full product 6–12 weeks / 160–280 engineering hours. Main remains unchanged; no merge/deployment/release.
