@@ -127,6 +127,8 @@ object ScriptGraphBuilder {
                         connectBranchCompletion(current.id, "confirm", current.onConfirm, continuationId)
                         connectBranchCompletion(current.id, "cancel", current.onCancel, continuationId)
                     }
+                    is ScriptStep.Loop -> edges.add(GraphEdge(current.id, "done", continuationId))
+                    is ScriptStep.Foreach -> edges.add(GraphEdge(current.id, "done", continuationId))
                     else -> edges.add(GraphEdge(current.id, "out", continuationId))
                 }
             }
@@ -172,8 +174,18 @@ object ScriptGraphBuilder {
                     enqueueBranch(step.onConfirm, "confirm", "CONFIRM")
                     enqueueBranch(step.onCancel, "cancel", "CANCEL")
                 }
-                is ScriptStep.Loop -> enqueueBranch(step.body, "out", "LOOP")
-                is ScriptStep.Foreach -> enqueueBranch(step.body, "out", "EACH")
+                is ScriptStep.Loop -> {
+                    enqueueBranch(step.body, "body", "LOOP")
+                    if (step.body.isNotEmpty()) {
+                        connectBranchCompletion(step.id, "body", step.body, step.id)
+                    }
+                }
+                is ScriptStep.Foreach -> {
+                    enqueueBranch(step.body, "body", "EACH")
+                    if (step.body.isNotEmpty()) {
+                        connectBranchCompletion(step.id, "body", step.body, step.id)
+                    }
+                }
                 else -> Unit
             }
         }
@@ -194,6 +206,10 @@ object ScriptGraphBuilder {
         is ScriptStep.UserConfirmation -> listOf(
             GraphPort("confirm", "CONFIRM"),
             GraphPort("cancel", "CANCEL")
+        )
+        is ScriptStep.Loop, is ScriptStep.Foreach -> listOf(
+            GraphPort("body", "BODY"),
+            GraphPort("done", "DONE")
         )
         else -> listOf(GraphPort("out", ""))
     }
