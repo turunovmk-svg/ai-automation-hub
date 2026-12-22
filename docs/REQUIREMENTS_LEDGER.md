@@ -794,3 +794,21 @@ No merge, deployment, release, APK packaging or device test has been performed.
 8. Continue managed browser isolation/plan-act-observe-verify and Telegram/X/TikTok integration audit.
 9. Keep canonical index, ledger, static audit, branch reconciliation and UX audit synchronized with exact SHAs and evidence; no duplicate reports.
 10. After source/automated gates pass, request explicit approval for remote APK packaging and separate approval for device validation. No merge/deploy/release without approval.
+
+
+## CI ownership and APK boundary — 2026-12-22
+
+- Primary CI: GitHub Actions. Confirmed full gate [51127432782](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51127432782) passed on `ffb5c42ccc4cf376188ccf12c197c6e1cf0fefeb`.
+- Draft PR #23 head `d788eeba56c307dd50be5371fbd859d7fb4369bc` changes only `.circleci/config.yml` to run `:app:compileDebugKotlin :app:testDebugUnitTest` without `assembleDebug` and removes APK artifact upload. This prevents future runs using this branch's config from intentionally packaging an APK; it does not disable CircleCI at account/project level.
+- Latest observed run [51128732693](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51128732693): backend success, Android still running at last poll. CircleCI backend tests pass; CircleCI Android compile-only status pending recheck. Do not claim exact-head CI fully green until both finish.
+- Docs PR #14 run [51127873554](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51127873554) failed Android compilation on stale main-based source; backend passed. Treat as branch ancestry drift, not a new failure in PR #23. Do not patch source on a docs-only branch.
+- CircleCI existed as a preconfigured duplicate backend/Android gate. GitHub Actions is authoritative going forward; CircleCI remains legacy/secondary pending deliberate retirement. No project settings, main, production deployment, or release were changed.
+
+### Next actions
+1. Poll exact-head GitHub Actions and CircleCI Android compile-only results for `d788eeba...`; fix only a confirmed issue.
+2. Keep one authoritative CI definition in GitHub Actions; plan retirement of redundant CircleCI only after confirming checks coverage and obtaining any necessary user approval for integration settings.
+3. Reconcile docs branch source ancestry without importing code into PR #14.
+4. Resolve deployed Worker/source drift and authorization model in Issue #24, including negative and owner-scope tests.
+5. Continue URL/SSRF, secret lifecycle, cancellation/recovery, editor/runtime parity and UX P0 work.
+6. Reconcile PRs #15–#21 by file-level evidence and keep canonical docs synchronized.
+7. Ask separately before APK packaging/device validation; no merge, deploy or release without approval.

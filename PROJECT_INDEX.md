@@ -344,3 +344,12 @@ GitHub compare results confirm PR branches must not be blindly combined:
 8. Continue managed browser profile isolation, session lifecycle, plan-act-observe-verify and prompt-injection resistance; audit Telegram Saved Messages and X/TikTok integration contracts.
 9. Keep canonical docs synchronized with exact SHA/path/evidence/status; do not create duplicate reports.
 10. After source and automated gates pass, request separate approval for remote APK packaging, then separate approval for device validation. No merge, deployment or release without explicit approval.
+
+
+### CI cleanup checkpoint — 2026-12-22
+
+- GitHub Actions is the intended primary CI because it runs Android Kotlin compile/unit tests, backend type-check/build, both backend test suites, SQL atomicity and HTTP smoke checks. The last fully confirmed comprehensive pass is run [51127432782](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51127432782) on source SHA `ffb5c42ccc4cf376188ccf12c197c6e1cf0fefeb`.
+- A minimal follow-up commit `d788eeba56c307dd50be5371fbd859d7fb4369bc` changes only `.circleci/config.yml`: the Android job now runs Kotlin compile/unit tests without `assembleDebug` and no longer uploads an APK artifact. This is only a draft-branch config change; it does not disable CircleCI project integration or alter main.
+- GitHub Actions run [51128732693](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51128732693) on that follow-up: backend succeeded; Android remained in progress at last check. CircleCI backend tests succeeded; its Android compile-only job status needs a fresh check. Do not report the new exact head as fully green until both Android jobs finish.
+- The docs PR #14 run [51127873554](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51127873554) failed Android compile because that branch is based on old main; backend passed. Do not chase these old Kotlin errors on a documentation-only branch. Reconcile source ancestry with PR #23 instead.
+- Policy: GitHub Actions is authoritative; CircleCI is redundant legacy CI until its integration is deliberately retired. Do not package/publish APK artifacts without separate explicit approval.
