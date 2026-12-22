@@ -82,9 +82,9 @@ class ScriptRepository private constructor(context: Context) {
     fun saveScript(script: ScriptDefinition, overwrite: Boolean = true): Boolean {
         if (!overwrite && getScriptById(script.id) != null) return false
         val json = gson.toJson(script)
-        // A restored workflow and its tombstone are one logical state transition.
-        // Commit both changes together: separate commits could leave a newer live
-        // script beside an obsolete tombstone if the second write failed.
+        // Keep the live script and tombstone update in one editor operation.
+        // SharedPreferences.commit() reports disk-write failure, but it is not a
+        // crash-safe database transaction and cannot guarantee rollback on failure.
         val tombstoneJson = prefs.getString("deleted_script_${script.id}", null)
         val tombstoneVersion = tombstoneJson?.let { raw ->
             try {
@@ -96,16 +96,17 @@ class ScriptRepository private constructor(context: Context) {
         if (shouldClearDeletionTombstone(script.version, tombstoneVersion)) {
             editor.remove("deleted_script_${script.id}")
         }
-        // commit() is synchronous, so callers know whether the whole state change
-        // was persisted before returning. Network writes remain explicit/offline-first.
+        // commit() is synchronous and reports whether disk persistence succeeded.
+        // It does not provide Room-style crash recovery or rollback guarantees.
         return editor.commit()
     }
 
     /**
-     * Save an imported batch with one SharedPreferences editor commit.
-     * Reject malformed/duplicate IDs before mutating preferences; never report a
-     * partial per-script import. Existing scripts may be replaced, matching the
-     * editor's explicit overwrite import behavior.
+     * Save an imported batch through one SharedPreferences editor operation.
+     * Reject malformed/duplicate IDs before mutating preferences. This groups the
+     * in-memory update, but is not a crash-safe disk transaction; migrate this path
+     * to Room/journal persistence before claiming durable atomicity. Existing
+     * scripts may be replaced when the caller explicitly enables overwrite.
      */
     @Synchronized
     fun saveScriptsBatch(scripts: List<ScriptDefinition>, overwrite: Boolean = true): Boolean {
