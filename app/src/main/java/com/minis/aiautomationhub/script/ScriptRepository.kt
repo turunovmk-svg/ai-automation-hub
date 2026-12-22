@@ -215,7 +215,7 @@ class ScriptRepository internal constructor(
     /** Raise a pending deletion above a newer server copy; used after a confirmed local delete. */
     @Synchronized
     fun advanceDeletionTombstone(id: String, minimumVersion: Int): Boolean {
-        if (!isValidScriptId(id) || minimumVersion < 1) return false
+        if (!isValidScriptId(id)) return false
         val raw = prefs.getString("deleted_script_$id", null) ?: return false
         val current = try {
             gson.fromJson(raw, Map::class.java)
