@@ -67,7 +67,7 @@ At the refreshed status check on 2026-12-22, PRs #14–#21 are open, draft and u
 
 | PR | Branch / HEAD | Scope | Verification |
 |---|---|---|---|
-| [#14](https://github.com/turunovmk-svg/ai-automation-hub/pull/14) | docs/project-memory-and-no-build-plan-2026-12-22 / `2158f9ef2816c3a14176609820096fe499ca52b1` | Project index, ledger, audit, reconciliation, no-build plan | Docs read back; 89 commits ahead/0 behind, 10-file diff; history requires investigation |
+| [#14](https://github.com/turunovmk-svg/ai-automation-hub/pull/14) | docs/project-memory-and-no-build-plan-2026-12-22 / live head in PR metadata | Project index, ledger, audit, reconciliation, no-build plan | Docs read back; 89 commits ahead/0 behind, 10-file diff; history requires investigation |
 | [#15](https://github.com/turunovmk-svg/ai-automation-hub/pull/15) | fix/p0-single-app-ci-config-2026-12-22 / fe1b989ec8a473652ba1554878c79387086175f0 | App label and diagnostic workflow/config comment | Diff/read-back only |
 | [#16](https://github.com/turunovmk-svg/ai-automation-hub/pull/16) | fix/browser-manual-action-confirmation-guard-2026-12-22 / 31b5a97137b411ea7831e65072d32efc6d114047 | Bind browser manual action to confirmed page/origin | Diff/read-back only |
 | [#17](https://github.com/turunovmk-svg/ai-automation-hub/pull/17) | fix/p0-urlguard-noncanonical-ipv4-2026-12-22 / 73ca6762a03b44cafec8fb78f6ca2f6e98fe4d32 | Reject browser-special numeric IPv4 spellings | Diff/read-back only |
