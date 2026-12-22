@@ -11,7 +11,7 @@ This is the authoritative ledger. Update the status only with exact file paths, 
 
 | ID | Requirement | Current evidence / location | Status | Evidence needed / next action |
 |---|---|---|---|---|
-| CORE-01 | One user-facing Android app; Llama Diagnostic is technical module only | Main `settings.gradle.kts` includes only `:app`; main manifest still has old label. PR #23 candidate manifest commit `631bf03e773a80dbcc9aae0a597bd5236e5b28a9` sets label to `AI Automation Hub`; obsolete standalone diagnostic workflow removed in PR #23. PR #23 Android compile/unit tests passed on prior SHA `acd39b21...`; latest label SHA CI run `51109365022` is in progress. | PARTIAL | Confirm CI on latest SHA; reconcile candidate branch and verify final app packaging has only the intended app |
+| CORE-01 | One user-facing Android app; Llama Diagnostic is technical module only | Main `settings.gradle.kts` includes only `:app`; main manifest still has old label. PR #23 candidate manifest commit `631bf03e773a80dbcc9aae0a597bd5236e5b28a9` sets label to `AI Automation Hub`; obsolete standalone diagnostic workflow removed in PR #23. PR #23 Android compile/unit tests passed on prior SHA `acd39b21...`; latest label SHA CI run `51109365022` passed both Android compile/unit tests and backend checks. | PARTIAL | Confirm CI on latest SHA; reconcile candidate branch and verify final app packaging has only the intended app |
 | CORE-02 | Reproducible consolidated Android build | Main runs 48332147111 and 48332147316 failed on SHA `991d9fb1...`; job metadata has empty steps and log endpoint returned 404/BlobNotFound; root cause unknown. Branch e54491b reports assembleDebug success | UNVERIFIED | Inspect failure logs, reconcile branches, later run authorized CI on exact SHA |
 | WF-01 | Deterministic workflow engine | ScriptEngine/ScriptRunner and workflow-step code on branches | PARTIAL | Inventory step types; unit/regression matrix and end-to-end workflow |
 | WF-02 | Variables, conditions, loops, delays and notifications | Code and format documentation referenced in project history | PARTIAL | Validate editor→serialization→validator→runtime round-trip |
@@ -288,6 +288,52 @@ This section supersedes earlier statements in this ledger that CI/build/test had
 - PR #23 branch `fix/p0-main-kotlin-compile-2026-12-22`: `app/src/main/java/com/minis/aiautomationhub/script/ScriptRunner.kt` now captures the coroutine `Job` inside `withContext(Dispatchers.IO)` and supplies `cancelFlag || !executionJob.isActive` to `ScriptEngine`. This closes the identified gap where the worker's later `runner.cancel(scriptId)` could occur after `ScriptRunner.run()` had removed its running-map entry.
 - Regression test file added: `app/src/test/java/com/minis/aiautomationhub/script/ScriptRunnerCancellationTest.kt`; four cases cover explicit flag, inactive job, active job, and absent job.
 - Source commit: `3ba60d017039292b2f4d8e528270318f3e528c61`; test commit: `acd39b21aedc626a9dacc4cfb9251c4ff09b17ed`. This is branch-only; no merge.
-- Verification: CI run `51108736598` passed `:app:compileDebugKotlin :app:testDebugUnitTest` and the backend job on source/test SHA `acd39b21aedc626a9dacc4cfb9251c4ff09b17ed`. A later launcher-branding commit `631bf03e773a80dbcc9aae0a597bd5236e5b28a9` changed the manifest label to `AI Automation Hub`; its exact-head CI must also pass before that newest head is verified.
+- Verification: CI run `51108736598` passed `:app:compileDebugKotlin :app:testDebugUnitTest` and the backend job on source/test SHA `acd39b21aedc626a9dacc4cfb9251c4ff09b17ed`. A later launcher-branding commit `631bf03e773a80dbcc9aae0a597bd5236e5b28a9` changed the manifest label to `AI Automation Hub`; exact-head CI run `51109365022` passed both Android compile/unit tests and backend checks.
 - Scope limitation: this addresses cancellation observation between engine steps; it does not prove that a blocking synchronous host operation can be interrupted immediately. Test cancellation during/after HTTP and Worker stop lifecycle separately.
 - Scope limitation: this addresses cancellation observation between engine steps; it does not prove that a blocking synchronous host operation can be interrupted immediately. Test cancellation during/after HTTP and Worker stop lifecycle separately.
+
+
+## Exact-head CI confirmation — 2026-12-22 (run 51109365022)
+
+This entry supersedes earlier statements that the latest PR #23 branding commit was still awaiting CI.
+
+- PR #23 candidate SHA: `631bf03e773a80dbcc9aae0a597bd5236e5b28a9`.
+- Workflow run: [51109365022](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51109365022).
+- Android job `157825269794`: **success**; step “Compile Android Kotlin and run unit tests (no APK packaging)” completed successfully.
+- Backend job `157825270665`: **success**; TypeScript type-check, backend build/tests, SQL idempotency atomicity check, Wrangler readiness and three HTTP smoke tests passed.
+- No APK was packaged. No merge, device test, deployment or release occurred. Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd` as last confirmed.
+- PR #23 is 18 commits ahead of main and 0 behind, based on the current compare. PR #15 is divergent from PR #23 (9 commits ahead of PR #23 and 18 behind, with main as merge base); do not stack or merge blindly.
+- Cancellation coverage remains limited to the four predicate tests in `ScriptRunnerCancellationTest.kt`; real cancellation during blocking HTTP and Worker stop lifecycle are still unverified.
+
+### Updated phase estimates (scope estimates, not test coverage)
+
+- Canonical docs/navigation: 95% (created; synchronization continues).
+- Initial branch/PR inventory: 100%.
+- Full branch ancestry and overlap reconciliation: 45%.
+- Static source/config audit: 55%.
+- Full defect/security audit: 38%.
+- Candidate compile/unit-test CI: 80% (latest PR #23 head passed; main and APK packaging not verified).
+- Integrated source reconciliation: 18%.
+- Security regression verification: 10% (some tests authored; not all executed).
+- Runtime/background cancellation and recovery: 35%.
+- UI/editor integration: 25%.
+- AI/browser agent: 25%.
+- Integrations/backend account/sync end-to-end: 20%.
+- Device/release readiness: 0%.
+- Overall product completion estimate: 32% (scope-based, not an automated metric).
+
+## План следующих действий
+
+1. Review the full diff and CI evidence for PR #23 at exact head `631bf03e773a80dbcc9aae0a597bd5236e5b28a9`; keep it draft and unmerged pending authorization.
+2. Continue source review of PRs #16–#21, prioritizing URL/SSRF and sensitive-header enforcement; test authored changes only after a quota-safe CI pass is authorized.
+3. Fix the known export-size issue: PR #21 serializes each individual script to a complete string before enforcing the aggregate limit, so one extremely large script can allocate heavily before rejection. Prefer a bounded streaming/counting strategy or a per-script preflight limit, with regression tests.
+4. Test cancellation during a real in-flight HTTP call and worker stop lifecycle; ensure the cancellation watcher exits and side effects are not misreported.
+5. Reconcile PR #15 and #23 using their exact current heads; preserve source compiler fixes from #23 and avoid blind stacking because branches diverge.
+6. Audit UI import/export wiring and graceful error reporting; current SettingsScreen snapshot shows professional-mode copy describing import/export, but the inspected file excerpt does not prove a user-facing transfer flow.
+7. Continue full security review: redirect/DNS/URL edge cases, sensitive headers across import/sync/runtime, secret-store initialization/key-loss, redaction, browser session/origin consent.
+8. Reconcile backend Worker projects, D1 bindings, auth/sync contracts and migrations; do not deploy.
+9. Refresh PROJECT_INDEX and branch reconciliation after each meaningful source-review block; keep this ledger canonical and avoid duplicate status files.
+10. After the no-build audit and patch review, request explicit approval for a quota-safe remote CI verification pass. Never build locally on the POCO M5.
+11. Only after approval and successful exact-head verification, proceed to controlled APK packaging, device validation, signing and release candidate. No merge, deploy, release or destructive branch action without explicit approval.
+
+Remaining time estimate: candidate branch reconciliation and P0 fixes 2–5 working days; a verified controlled APK MVP 1–2 weeks; full product 6–12 weeks (approximately 160–280 engineering hours), subject to backend/API and integration blockers.
