@@ -156,3 +156,54 @@ This section records source-level inspection performed after the initial ledger 
 ### Documentation branch history caveat
 
 During documentation maintenance, six sequential per-file Contents API updates created six separate commits; this unnecessarily increased PR #14's history from 89 to 95 commits, and the later bundled Git-data commit increased it to 96 before the present status note. The final diff still contains only the ten intended documentation files. This was a workflow inefficiency, not application work. PR #14's mergeability metadata most recently returned false after previously returning true. Keep the PR draft and do not merge/rebase/force-push; investigate history and ask before any rewrite. No source code was changed by this documentation-only maintenance.
+
+## Continuation update — static review of PR #17 and #18 (2026-12-22)
+
+This entry supersedes earlier head-SHA snapshots for PRs #17 and #18 below. It records source changes only; no tests/build/CI were run.
+
+### SEC-URL — PR #17: numeric URL-host syntax guard
+
+- Reviewed the proposed UrlGuard.kt implementation and regression tests.
+- Found a concrete defect during review: the dotted-host regular expression used a double backslash inside a Kotlin raw string, so dotted numeric hosts would not match as intended. Corrected the pattern to use a literal-dot character class [.] .
+- Found a second bypass: trailing-dot numeric hostnames such as 127.0.0.1. could pass the syntax-stage numeric-host check even though browser URL parsers may interpret them as IPv4 literals. The branch now rejects trailing-dot numeric forms before an external browser handoff.
+- Added regression cases for private loopback with a trailing dot, public IPv4 with a trailing dot, and hexadecimal numeric host with a trailing dot. These tests are authored but NOT executed.
+- Latest reviewed branch head: fd5a5c6cf9ed2214c1882a6b0570823d0b8a8602; current compare against main reports 5 commits ahead, 0 behind, and two changed files.
+- Status: PATCHED / STATIC REVIEW ONLY / UNVERIFIED BY TESTS. Do not merge until the approved CI pass confirms the tests and other URLGuard call paths are reviewed.
+
+### SEC-HEADER — PR #18: sensitive HTTP header templates
+
+- Reviewed runtime enforcement before substitution/network dispatch. The validator correctly checks stored templates and uses the engine's secret-derived-variable taint state for whole-value variable placeholders.
+- Found a classification gap for compact header aliases such as X-ApiKey, XAccessKey, XClientKey, and XPrivateKey: the original classifier normalized hyphens but did not recognize these forms consistently. Added compact-name matching and regression assertions for these aliases.
+- Latest reviewed branch head: d64df5ea917a083bf4c4c7dccb2c938f72f5da87; current compare against main reports 9 commits ahead, 0 behind, and four changed files.
+- Status: PATCHED / STATIC REVIEW ONLY / UNVERIFIED BY TESTS. Compatibility with existing saved/imported workflows and consistency with the broader URL/header credential policy remain open.
+
+### Current refreshed state
+
+- Main remains 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd.
+- PRs #14–#21 remain open/draft/unmerged at the latest metadata check; do not merge, deploy or release without explicit approval.
+- PR #14 head at the last refresh was 1214c8aeda8f4d2e9b168dd4befdba1d363eec44. Its mergeability flag has fluctuated, and its history is disproportionately long for a 10-file documentation diff. Investigate parent ancestry before any integration.
+- PR #19 worker initialization, PR #20 iterative graph traversal and PR #21 bounded transfer parsing were statically inspected. No new test/build evidence was produced. PR #21 still has 13 commits for two changed files and needs history hygiene before any merge decision.
+- Further static review identified residual risks: PR #21 export serializes each individual script to a full string before checking that script's size, so a very large in-memory script can allocate a large string before rejection; and user-facing import/export wiring and error handling remain unconfirmed.
+- PR #20's long-graph regression test uses a 12,000-step script, but test execution and visual editor/runtime graph parity remain unverified.
+- PR #19 only initializes the secret store in the WorkManager entry point; other non-Activity entry points and key-loss recovery UX still need review.
+
+## Updated phase estimates after this continuation
+
+- Documentation set: 100% created, ongoing synchronization still required.
+- Static source/config audit: 51%.
+- Full source defect audit: 36%.
+- Branch ancestry/patch-overlap reconciliation: 43%.
+- Tests/build/CI: 0% (not run).
+- Integration: 0% (no merges).
+- Device/release verification: 0%.
+
+## Next work block
+
+1. Continue static audit of key-loss recovery, secret-store initialization entry points, sensitive-header compatibility and redirect/header stripping parity.
+2. Review BrowserScreen confirmation state against navigation, selector/value changes, and coordinator revalidation.
+3. Continue graph/editor/runtime parity, nested steps, checkpoint recovery, cancellation, scheduler locks and duplicate execution review.
+4. Locate every actual import/export call site and define UI-safe error handling before treating PR #21 as a user feature.
+5. Continue backend API/migration reconciliation and inspect PR #12 versus #9 ancestry.
+6. Refresh PR heads and update the central index/audit/reconciliation together after the next review block.
+7. Do not run tests/build/CI until static review is sufficiently complete and the user explicitly authorizes one controlled remote CI pass.
+8. Do not merge, deploy or release without explicit approval.
