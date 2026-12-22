@@ -721,29 +721,45 @@ No claim of full product readiness: current source head is not yet verified by C
 No merge, deployment, release, APK packaging or device test has been performed.
 
 
-## Latest continuation checkpoint — 2026-12-22 (source head `51814cc67389d1c9e62c8365f41eccf1e792ed7e`)
+## Latest continuation checkpoint — 2026-12-22 (source head `79d3f97248da5ce483bcb1b2b02a52f00945108b`)
 
 ### Exact verification
-- Exact-head workflow run [51118872660](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51118872660) passed Android Kotlin compile + unit tests and backend checks for `51814cc67389d1c9e62c8365f41eccf1e792ed7e`. This is the latest verified PR #23 source candidate; it does not verify `main`.
-- `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. PR #23 remains open/draft/unmerged. No APK, device test, deployment, release or merge.
+- Exact-head workflow run [51121595233](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51121595233) passed Android Kotlin compilation + unit tests and backend type-check/build/tests/SQL atomicity/HTTP smoke checks for `79d3f97248da5ce483bcb1b2b02a52f00945108b`.
+- PR #23 remains open/draft/unmerged. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; no merge, APK, device test, deployment or release.
+- Docs PR #14 head `b80753e6e0009c5db14fdcef35e34e3b40619d32` had failing Android compile in run [51119426443](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51119426443), because its source tree is based on old `main`; backend passed. This is separate from the exact-head passing PR #23 run. `main` has not been verified by PR #23 CI.
 
 ### Requirement evidence updated
-- **Transfer input/output bounds** — `app/src/main/java/com/minis/aiautomationhub/script/ScriptTransfer.kt`, tests in `app/src/test/java/com/minis/aiautomationhub/script/ScriptTransferTest.kt`: bounded import size/count, nesting precheck, strict format version, safe non-object entry handling, duplicate-ID rejection, bounded export serialization/count, invalid/duplicate export validation, redacted app mismatch. Status: implemented; exact-head compile/unit tests pass.
-- **Persistent secrets in background runs** — `app/src/main/java/com/minis/aiautomationhub/script/ScriptRunnerWorker.kt`: initialize `AndroidSecretStore(applicationContext)` before script lookup/execution, covering WorkManager process start without `MainActivity`. Status: implemented; exact-head compile/unit tests pass; reboot/headless runtime not yet device-verified.
-- **External ACTION_VIEW URL guard** — `AndroidScriptHost.kt` calls `UrlGuard.checkExternalUrlTarget`; `UrlGuard.kt` performs syntax + DNS preflight and rejects private/reserved answers. Status: implemented as defense-in-depth; external browser performs a separate DNS lookup, so final IP pinning remains unverified/not guaranteed.
-- **Reserved IPv6 policy** — `UrlGuard.kt` additionally blocks IPv6 discard-only `100::/64`, IETF protocol assignment `2001::/23` and documentation prefix `3fff::/20`; regression cases are in `UrlGuardTest.kt`. Status: implemented; exact-head unit tests pass.
-- **HTTP redirect handling** — `HttpEngineTest.kt` integration coverage now verifies a redirect to localhost is blocked before a second DNS lookup and that each cross-origin hop uses validated DNS. Existing unit tests cover downgrade redirects, sensitive-header stripping and body-preserving cross-origin redirect policy. Status: implemented; exact-head unit tests pass.
+- **Runtime sensitive HTTP headers** — `app/src/main/java/com/minis/aiautomationhub/script/HeaderSecretValidator.kt` and `ScriptDefinition.kt`; regression tests in `HeaderSecretValidatorTest.kt` and `ScriptEngineTest.kt`. Policy is enforced against stored templates before substitution; Authorization/proxy-authorization require exact `Bearer {{secret:NAME}}`; other sensitive headers require a whole-value secret or a secret-derived variable. Status: implemented; exact-head CI passes.
+- **Sensitive-header sync guard** — `app/src/main/java/com/minis/aiautomationhub/backend/BackendClient.kt`, tests in `app/src/test/java/com/minis/aiautomationhub/backend/InlineCredentialSyncGuardTest.kt`. Detects custom auth/key/session/credential headers while preserving ordinary `Idempotency-Key`. Status: implemented; exact-head CI passes.
+- **Cross-origin redirect header stripping** — `HttpEngine.kt`, `HttpEngineTest.kt`: strip custom key/auth/session/credential/password/cookie/token/secret headers across origin changes. Status: implemented; exact-head CI passes.
+- **Browser write consent binding** — `app/src/main/java/com/minis/aiautomationhub/ui/BrowserScreen.kt`: snapshot secure origin, exact URL, page generation, selector and fill value at confirmation prompt; re-check URL/generation/proxy verification before action; keep fill value hidden. Status: implemented in source; compile/unit tests pass, UI/device race validation remains outstanding.
+- **Large graph validation** — `ScriptGraph.kt` replaces recursive cycle DFS with iterative three-state DFS; `ScriptGraphValidatorTest.kt` includes a 12,000-step sequence. Status: implemented; exact-head CI passes.
+- **Transfer bounds** — `ScriptTransfer.kt` and `ScriptTransferTest.kt`: size/count/nesting/version/schema/duplicate-ID limits and safe error redaction. Status: implemented; exact-head CI passes.
+- **Background secret initialization** — `ScriptRunnerWorker.kt` initializes `AndroidSecretStore(applicationContext)` before script lookup/execution. Status: implemented; device validation after reboot/headless start still pending.
+- **URL/SSRF** — `UrlGuard.kt`, `AndroidScriptHost.kt`, `HttpEngine.kt` and tests cover non-canonical numeric IPs, scoped IPv6, special-use IPv6, external ACTION_VIEW DNS preflight, redirect-to-local blocking and per-hop DNS validation. Status: implemented; external browser DNS cannot be pinned by the app-side preflight, so TOCTOU limitation remains.
 
 ### Branch reconciliation update
-- PR #15: workflow changes are identical to PR #23; app-label resource improvement is selectively ported.
-- PR #21: import/export safeguards selectively adapted into PR #23 while preserving bounded serialization and redacted app mismatch.
-- PR #19: persistent-secret-store initialization selectively ported into PR #23.
-- Do not merge/close PRs or cherry-pick divergent snapshots wholesale. Main remains unchanged.
+- PR #15: obsolete standalone Llama Diagnostic workflow removed; single-app CI retained.
+- PR #16: manual browser confirmation is now bound to the exact page state in PR #23; the secret fill value remains hidden (the upstream branch's value preview was not copied).
+- PR #17: numeric URL canonicalization already represented in PR #23.
+- PR #18: runtime sensitive-header policy and tests selectively ported.
+- PR #19: persistent secret-store initialization in background Worker selectively ported.
+- PR #20: iterative graph cycle detection selectively ported.
+- PR #21: bounded import/export safeguards selectively adapted.
+- No divergent branch merged wholesale; `main` unchanged.
 
-### Next actions (ordered)
-1. Continue URL/SSRF redirect and DNS review; keep the external-browser DNS TOCTOU limitation explicit.
-2. Audit sensitive headers and secret lifecycle/redaction across editor, import/export, sync and runtime.
-3. Test cancellation, Worker stop, process death/recovery, lock expiry and duplicate execution.
+### Progress and remaining work
+- Overall product scope ~37%; documentation/navigation 99%; branch inventory 100%; branch reconciliation 75%; static audit 75%; security/defect audit 65%; current PR #23 exact-head CI 100%.
+- Import/export 75%; URL/SSRF 68%; secret lifecycle 58%; cancellation/background recovery 40%; editor/runtime parity 48%; beginner UX 50%; professional UX 50%; managed browser 35%; integrations/auth/sync 20%; APK/device/release 0%.
+- Remaining time: P0 audit/reconciliation 2–4 working days; controlled remote APK MVP 1–2 weeks after explicit approval; full product 6–12 weeks / 160–280 engineering hours.
+
+### План следующих действий
+1. Continue URL/SSRF review, including DNS rebinding, redirects, subresources and external-browser TOCTOU.
+2. Complete secret/header audit across runtime, sync, checkpoints, import/export and execution history.
+3. Verify cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs and headless secret access.
 4. Complete editor/runtime parity and UX P0 tests.
-5. Reconcile remaining PRs by file-level evidence, then update canonical index/ledger.
-6. Request separate explicit approval before remote APK packaging or device validation.
+5. Reconcile remaining PRs file-by-file without blind merges.
+6. Audit backend authorization, D1/migrations, vault/sync and integration contracts.
+7. Continue managed browser isolation/plan-act-observe-verify and Telegram/X/TikTok integration audit.
+8. Keep canonical docs synchronized with exact SHA/path/evidence/status; no duplicate report files.
+9. Request explicit approval before remote APK packaging; request separate approval before device validation. No main merge/deploy/release without approval.

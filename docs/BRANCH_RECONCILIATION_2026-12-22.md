@@ -351,31 +351,25 @@ Remaining reconciliation actions: (1) inspect exact-head runs for both workflow 
 - PR #23 remains draft/unmerged; main unchanged. Overall product estimate 33%; P0 2–5 working days, controlled APK MVP 1–2 weeks, full product 6–12 weeks / 160–280 engineering hours.
 
 
-## File-level reconciliation follow-up — 2026-12-22
+## File-level reconciliation follow-up — 2026-12-22 (verified PR #23 head `79d3f97248da5ce483bcb1b2b02a52f00945108b`)
 
-### PR #15 vs PR #23
-- `.github/workflows/build-apk.yml` is byte-identical on both branches: compile Kotlin + unit tests, no APK packaging, failure-only test XML upload.
-- Both branches remove `.github/workflows/build-llama-diagnostic.yml`, which referenced the non-existent `:llama-diagnostic` Gradle module.
-- PR #15's launcher-label resource change is selectively ported to PR #23 in `cdde1cc9ed5f7c6919ba454d962b36a8db2fbd70`. The Compose compiler comment is already present in PR #23. Do not merge/stack the whole #15 branch.
+### Selective port status
+- **PR #15:** removed obsolete standalone Llama Diagnostic APK workflow; CI compiles/tests the one app without packaging APK.
+- **PR #16:** manual browser writes now snapshot secure origin, URL, page generation, selector/value and re-check the same page/proxy before acting. Upstream fill-value preview was intentionally not copied, so values stay hidden in the confirmation dialog.
+- **PR #17:** non-canonical numeric IPv4 guard is already present in PR #23, with syntax-stage rejection for alternate integer/octal/hex/abbreviated/trailing-dot spellings.
+- **PR #18:** runtime sensitive-header policy is selectively ported in `HeaderSecretValidator.kt`, `ScriptDefinition.kt` and tests. Authorization/proxy authorization require the exact Bearer secret placeholder; other sensitive headers require a whole-value secret or secret-derived variable.
+- **PR #19:** background Worker initializes the persistent Android Keystore-backed secret store before script lookup/execution.
+- **PR #20:** recursive cycle detection replaced with iterative three-state DFS; regression test validates a 12,000-step sequence without recursive stack growth.
+- **PR #21:** import/export limits and malformed-document guards selectively adapted; no full divergent snapshot imported.
+- Cross-origin redirect handling strips custom credential-bearing headers. Sync guard detects custom auth/key/session/credential headers but explicitly does not classify `Idempotency-Key` as a credential.
 
-### PR #21 import/export patch
-- PR #21 included nesting-depth precheck, strict format-version validation, safe handling of primitive/non-object array entries, duplicate imported IDs and export constraints.
-- These protections are adapted into PR #23, retaining bounded serialization and redacted app-mismatch errors. Regression tests are in `ScriptTransferTest.kt`. Do not merge #21's divergent snapshot wholesale.
-
-### PR #19 background secret initialization
-- PR #19 identified that WorkManager may start without `MainActivity`, leaving `AppSecrets` on its default in-memory store.
-- The fix is selectively ported to `ScriptRunnerWorker.doWork()` in PR #23: `AppSecrets.init(AndroidSecretStore(applicationContext))` executes before workflow lookup. Runtime validation after reboot/process death remains outstanding.
-
-### URL/SSRF follow-up
-- PR #23 now preflights DNS before external `ACTION_VIEW`, blocks IPv6 discard-only `100::/64`, IETF assignment `2001::/23` and documentation `3fff::/20`, and has integration tests for local redirect rejection before another DNS lookup plus validated DNS on each cross-origin HTTP hop.
-- External browser DNS cannot be pinned by this app-side preflight; the code documents that limitation rather than claiming the same guarantee as `HttpEngine` or the managed browser proxy.
-
-### Current CI and guardrails
-- Exact-head run [51118872660](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51118872660) passed Android compile + unit tests and backend checks for `51814cc67389d1c9e62c8365f41eccf1e792ed7e`.
-- PR #23 remains open/draft/unmerged. Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No merge, APK packaging, device test, deployment or release.
+### Exact verification and branch guardrails
+- Current PR #23 head `79d3f97248da5ce483bcb1b2b02a52f00945108b`, exact-head run [51121595233](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51121595233): Android compile/unit tests and backend checks passed.
+- Docs PR #14 head `b80753e6e0009c5db14fdcef35e34e3b40619d32` run [51119426443](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51119426443) failed Android compile against its old `main`-based source tree; backend passed. It does not represent the current PR #23 source candidate. Main remains unverified by the candidate CI and unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- PR #23 remains draft/unmerged. No APK packaging, device testing, deployment or release.
 
 ### Next reconciliation / verification steps
-1. Continue URL/SSRF and external-browser policy review.
-2. Finish sensitive-header/secret lifecycle and cancellation/background worker tests.
-3. Reconcile remaining branches by individual file/patch evidence only; no blind cherry-pick or merge.
-4. Keep canonical requirements and status in `PROJECT_INDEX.md` and `docs/REQUIREMENTS_LEDGER.md`.
+1. Continue URL/SSRF and external-browser boundary review.
+2. Finish sensitive-header/secret lifecycle and cancellation/background-worker tests.
+3. Reconcile remaining branches by individual file/patch evidence only; no blind cherry-pick, merge, force-push or destructive branch action.
+4. Keep `PROJECT_INDEX.md`, `docs/REQUIREMENTS_LEDGER.md`, this reconciliation file and the UX audit as the canonical project map.

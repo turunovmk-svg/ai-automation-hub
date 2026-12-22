@@ -286,26 +286,28 @@ GitHub compare results confirm PR branches must not be blindly combined:
 - Latest source head `914c9d99a0fabebedc2f22f38c0ebf98abbe9d84` exact-head CI run [51116305270](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51116305270) had backend success and Android compile/unit tests in progress at last poll.
 
 
-## Latest continuation checkpoint — 2026-12-22
+## Latest continuation checkpoint — 2026-12-22 (PR #23 source head `79d3f97248da5ce483bcb1b2b02a52f00945108b`)
 
-- PR #23 source head: `51814cc67389d1c9e62c8365f41eccf1e792ed7e` on `fix/p0-main-kotlin-compile-2026-12-22`; open/draft/unmerged.
-- Exact-head CI run [51118872660](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51118872660) passed Android Kotlin compile + unit tests and backend type-check/build/tests/SQL atomicity/HTTP smoke checks for `51814cc67389d1c9e62c8365f41eccf1e792ed7e`.
-- Transfer hardening: import byte/character limit, script-count cap, JSON nesting precheck before Gson wrapper parsing, strict positive integer format version, safe handling of malformed non-object entries, duplicate imported-ID rejection, bounded export serialization/count and redacted app-mismatch errors.
-- Background secrets: `ScriptRunnerWorker` initializes `AndroidSecretStore(applicationContext)` before loading/running a script, so WorkManager no longer relies on `MainActivity` having initialized `AppSecrets`. CI compile/unit tests pass; actual reboot/headless-device runtime is still unverified.
-- URL/SSRF: external `ACTION_VIEW` now does DNS preflight and rejects private/reserved answers; additional IPv6 special-purpose ranges are blocked; integration tests cover redirect-to-localhost rejection before a second DNS lookup and per-hop DNS validation for cross-origin redirects. `ACTION_VIEW` remains defense-in-depth only because the external browser performs its own DNS lookup; it does not pin the final address.
-- Branch reconciliation: PR #15 workflow/label changes, PR #21 import/export safeguards and PR #19 worker secret-store initialization were selectively represented in PR #23. No divergent branch was merged wholesale.
-- `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, merge, deployment or release.
+- PR #23 branch `fix/p0-main-kotlin-compile-2026-12-22` is open/draft/unmerged. Exact-head CI run [51121595233](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51121595233) passed Android Kotlin compile + unit tests and backend type-check/build/tests/SQL atomicity/HTTP smoke checks for `79d3f97248da5ce483bcb1b2b02a52f00945108b`.
+- Source changes after the prior verified candidate `51814cc67389d1c9e62c8365f41eccf1e792ed7e`: runtime sensitive-header template enforcement; custom credential header detection in sync guard; custom sensitive-header stripping on cross-origin redirects; browser manual write confirmation bound to exact URL/origin/page generation/input snapshot/proxy state; iterative graph cycle detection with a 12,000-step regression test. `Idempotency-Key` remains usable and is not misclassified as a credential.
+- Also selectively represented PR #16 (browser confirmation), #17 (non-canonical numeric IP), #18 (sensitive-header policy), and #20 (iterative graph validation), alongside prior selective PR #15/#19/#21 changes. No divergent branch was merged wholesale.
+- PR #14 documentation branch CI run [51119426443](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51119426443) failed Android compilation against its old `main`-based source tree; backend passed. The failures are in stale source files on that docs branch, not the PR #23 candidate. Do not treat this as evidence against PR #23; do treat `main` as unverified/broken until its own source is reconciled.
+- `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No merge, APK packaging, device test, deployment or release.
 
 ### Progress snapshot
-- Overall product scope: approximately 36%.
-- Documentation/navigation 99%; branch inventory 100%; branch reconciliation 65%; static source audit 70%; security/defect audit 55%; exact-head CI for current PR #23 candidate 100%.
-- Import/export hardening 75%; URL/SSRF 62%; secret lifecycle 50%; cancellation/background recovery 40%; editor/runtime parity 43%; beginner UX 48%; professional UX 48%; managed AI browser 28%; integrations/auth/sync 20%; APK/device/release readiness 0%.
-- Remaining time estimate: P0 audit/fixes 2–5 working days; controlled remote APK MVP 1–2 weeks after explicit approval; full product 6–12 weeks / roughly 160–280 engineering hours.
+- Overall product scope: approximately 37%.
+- Documentation/navigation 99%; branch inventory 100%; branch reconciliation 75%; static source audit 75%; security/defect audit 65%; exact-head CI for current PR #23 candidate 100%.
+- Import/export hardening 75%; URL/SSRF 68%; secret lifecycle 58%; cancellation/background recovery 40%; editor/runtime parity 48%; beginner UX 50%; professional UX 50%; managed AI browser 35%; integrations/auth/sync 20%; APK/device/release readiness 0%.
+- Remaining time estimate: P0 audit/fixes and branch reconciliation 2–4 working days; controlled remote APK MVP 1–2 weeks after explicit approval; full product 6–12 weeks / roughly 160–280 engineering hours.
 
-### Next actions
-1. Continue URL/SSRF redirect and DNS audit, including remaining browser/ACTION_VIEW differences and the documented external-browser DNS TOCTOU limit.
-2. Verify sensitive headers and secret lifecycle/redaction across editor, import/export, sync and runtime.
-3. Test cancellation, Worker stop, process death/recovery, lock expiry and duplicate execution.
-4. Finish editor/runtime parity and UX P0 tests for simple mode, empty workflows, graph accessibility and template recovery.
-5. Reconcile remaining PRs by file-level evidence only; update this index and the requirements ledger rather than creating duplicate reports.
-6. Keep `main` unchanged; request separate explicit approval before remote APK packaging and device validation.
+### План следующих действий
+1. Continue URL/SSRF review: canonicalization, DNS rebinding, redirect parity, subresources and external-browser TOCTOU boundary.
+2. Complete sensitive-header and secret lifecycle audit across editor, import/export, sync, runtime, checkpoints and execution history.
+3. Test HTTP cancellation, Worker stop, process death/recovery, lock expiry, duplicate execution and post-reboot secret access.
+4. Finish editor/runtime parity and UX P0 regression tests for simple mode, empty workflows, graph accessibility and template/save recovery.
+5. Reconcile PR #15–#21 by file-level evidence only; keep PR #23 as the current integration candidate, do not merge divergent snapshots wholesale.
+6. Audit backend authorization, D1 bindings/migrations, encrypted vault/sync contracts and error redaction; no deployment.
+7. Continue managed AI browser safety: profile isolation, session lifecycle, plan-act-observe-verify, prompt-injection resistance and origin-bound consent.
+8. Audit Telegram search/save-to-Saved-Messages/deduplication and X/TikTok authentication/API limits.
+9. Keep this index, `docs/REQUIREMENTS_LEDGER.md`, `docs/UX_AUDIT_2026-12-22.md` and `docs/BRANCH_RECONCILIATION_2026-12-22.md` as the canonical map; update existing files, do not create duplicate reports.
+10. After source/automated gates pass, request separate explicit approval for remote APK packaging, then separate approval for target-device validation. Never build locally on POCO M5; no merge/deploy/release without explicit approval.
