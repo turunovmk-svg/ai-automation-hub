@@ -568,3 +568,11 @@ Current scope estimates: overall product 34%; P0 candidate reconciliation/securi
 9. Audit managed browser session isolation, origin-bound consent, prompt injection and plan-act-observe-verify; then Telegram Saved Messages search/dedupe and X/TikTok constraints.
 10. Keep canonical index/ledger/UX/branch reconciliation documents synchronized in focused commits; do not scatter reports.
 11. After all gates, ask separately for remote APK packaging approval and device validation. No local POCO M5 build, merge, deploy or release without explicit approval.
+
+
+## Empty workflow execution guard — 2026-12-22 (verification pending)
+
+- Commit `aaff04eeebb08c1652286c1387a0e3b3b4b85b21`, parent `ef8ac060661425f600595e6285fe4b803c41cedb`.
+- File: `app/src/main/java/com/minis/aiautomationhub/ui/RoutesScreen.kt`. The run action now checks `script.steps.isEmpty()` before validation/execution and displays `Добавьте хотя бы один шаг в сценарий перед запуском` rather than invoking the runner.
+- This is source-readback verified only. Exact-head CI query has not returned a run; parent CI `51113807062` must not be used as proof for this change.
+- PR #23 stays draft/unmerged; main unchanged; no APK/device test.

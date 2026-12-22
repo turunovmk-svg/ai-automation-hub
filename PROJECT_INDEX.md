@@ -230,3 +230,10 @@ PR #23 run 51111105829 passed Android Kotlin compile/unit tests and backend chec
 - The graph connection hint in `GraphEditor.kt` is therefore compile/unit-CI verified on this exact SHA. It explains port-to-target selection and tapping the same port to cancel. UX still needs interaction tests and device testing.
 - PR #23 is open, draft and unmerged. Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, merge, deployment or release.
 - Current scope estimate: overall product 35%. CI success is not product-completion percentage.
+
+
+## Empty-workflow guard — 2026-12-22 (CI pending)
+
+- Candidate branch `fix/p0-main-kotlin-compile-2026-12-22`, commit `aaff04eeebb08c1652286c1387a0e3b3b4b85b21` adds a guard in `RoutesScreen.kt`: a script with no steps cannot be run and receives the Russian instruction to add at least one step.
+- Parent graph UX commit `ef8ac060661425f600595e6285fe4b803c41cedb` passed run `51113807062`; that evidence does not verify the new empty-workflow guard. Exact-head CI has not yet been returned.
+- PR #23 remains draft/unmerged; no APK/device test, main merge, deployment or release.
