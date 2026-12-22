@@ -21,6 +21,15 @@ This file is the entry point for project work. Start here instead of searching c
 - No PR has been merged as part of this work. Do not merge, deploy or release without explicit user approval.
 - Do not build locally on the user's POCO M5; it has previously overheated/glitched during local builds. Prefer a controlled remote/free CI run only after user authorization.
 
+## Backend layout warning
+
+There are two separate Cloudflare Worker projects with the same configured Worker name, `ai-automation-hub-backend`, but different route contracts and D1 configuration:
+
+- `backend/worker/` implements the account/sync/vault/TikTok API used by Android `BackendClient` (`/auth/login`, `/auth/sync`, `/api/v1/scripts`, `/auth/vault`, `/oauth/tiktok/...`). Its `database_id` is still a placeholder.
+- `backend/` implements a separate workflow/runtime API (`/workflows`, `/runs`) and its `backend/wrangler.toml` has an empty `database_id`.
+
+Do not deploy either project until the intended roles and names are explicitly reconciled. For the current Android account/sync client, `backend/worker/` is the matching contract, but that does not prove the separate backend is obsolete.
+
 ## Current draft PRs
 
 | PR | Purpose | State |
