@@ -62,7 +62,7 @@ The open-PR API returned 10 PRs:
 
 | PR | Head → base | Current status / key finding |
 |---|---|---|
-| [#14](https://github.com/turunovmk-svg/ai-automation-hub/pull/14) | docs branch → main | Draft, open, not merged. Current fetched metadata says mergeable=true; compare says 6 commits ahead, 0 behind. Earlier mergeable=false observation was stale/transient; do not treat it as a conflict. |
+| [#14](https://github.com/turunovmk-svg/ai-automation-hub/pull/14) | docs branch → main | Draft, open, not merged. Current compare says 38 commits ahead, 0 behind; 10 documentation/project-governance files changed. Current fetched metadata says mergeable=true. |
 | [#12](https://github.com/turunovmk-svg/ai-automation-hub/pull/12) | backend deployment → IPv6 URLGuard | Draft, stacked, diverged (22 ahead / 1 behind its base). Must not be evaluated as an isolated mainline patch. |
 | [#9](https://github.com/turunovmk-svg/ai-automation-hub/pull/9) | IPv6 URLGuard → IPv4 URLGuard | Draft, 86 commits ahead of its base. Large security stack; reconcile before integration. |
 | [#8](https://github.com/turunovmk-svg/ai-automation-hub/pull/8) | IPv4 URLGuard → main | Draft, 5 commits ahead; focused file scope in UrlGuard and tests. |
@@ -156,9 +156,9 @@ These are evidence-based work estimates, not test coverage:
 The follow-up static audit is documented in [`docs/STATIC_SOURCE_AUDIT_2026-12-22.md`](STATIC_SOURCE_AUDIT_2026-12-22.md).
 
 - PR [#16](https://github.com/turunovmk-svg/ai-automation-hub/pull/16), branch `fix/browser-manual-action-confirmation-guard-2026-12-22`, HEAD `31b5a97137b411ea7831e65072d32efc6d114047`: manual Fill/Click/Submit confirmation previously invoked the browser executor directly, bypassing the coordinator guard. The patch captures origin, URL and page generation, rejects stale state, and routes through the coordinator. One file changed. Draft/unmerged; no tests/build.
-- PR [#18](https://github.com/turunovmk-svg/ai-automation-hub/pull/18), branch `fix/p0-sensitive-http-header-policy-2026-12-22`, HEAD `5389c3ca701d499afd524387e7fe45b739df89bf`: main's HTTP step had no runtime sensitive-header template enforcement before substitution. Adds validator and tests enforcing Bearer secret placeholders for Authorization/Proxy-Authorization and whole-value placeholders for other sensitive headers. Four files changed; tests authored but not run; draft/unmerged.
+- PR [#18](https://github.com/turunovmk-svg/ai-automation-hub/pull/18), branch `fix/p0-sensitive-http-header-policy-2026-12-22`, HEAD `471b55a65ebf3c4f58c25d5f2e1a4644abbbc5d3`: main's HTTP step had no runtime sensitive-header template enforcement before substitution. Adds validator and tests enforcing Bearer secret placeholders for Authorization/Proxy-Authorization and whole-value placeholders for other sensitive headers. Four files changed; tests authored but not run; draft/unmerged.
 - PR [#17](https://github.com/turunovmk-svg/ai-automation-hub/pull/17), branch `fix/p0-urlguard-noncanonical-ipv4-2026-12-22`, HEAD `73ca6762a03b44cafec8fb78f6ca2f6e98fe4d32`: `AndroidScriptHost.openUrl()` uses syntax-only validation before ACTION_VIEW, so browser-special numeric IP host forms were not covered by the DNS checks in HttpEngine. The patch rejects non-canonical numeric hosts and applies existing private/reserved address policy to canonical IPv4 literals, with regression cases. Two files changed. Draft/unmerged; no tests/build.
-- Current metadata recheck: PR #15 open/draft/unmerged/mergeable=true; #16 open/draft/unmerged/mergeable=true; #17 open/draft/unmerged/mergeable=true; #18 is open/draft/unmerged (mergeability needs a fresh recheck). PR #14 remains open/draft/unmerged; GitHub metadata reported mergeable=false in the latest fetch, though the branch compare previously reported 0 commits behind main. Exact reason has not been established; do not merge until it is clarified.
+- Latest metadata recheck: PRs #14–#21 are open/draft/unmerged/mergeable=true. PR #14 has 38 commits ahead, 0 behind and changes 10 documentation/project-governance files. Recheck exact heads/bases before integration.
 - Current estimated progress: documentation and ledger updates 100%; branch-name inventory 100% but ancestry/overlap reconciliation 35%; static configuration/source review ~30%; full source audit ~20%; execution verification (tests/build/CI) 0%.
 
 ## Latest source branch — bounded import/export document
@@ -167,7 +167,7 @@ The follow-up static audit is documented in [`docs/STATIC_SOURCE_AUDIT_2026-12-2
 
 ## Further audit — persistent secrets, execution and backend configuration
 
-A new draft fix is available: [PR #19](https://github.com/turunovmk-svg/ai-automation-hub/pull/19). Main initializes the Keystore-backed secret store in `MainActivity.onCreate()`, but `AppSecrets` defaults to an in-memory store and `ScriptRunnerWorker.doWork()` had no initialization. A WorkManager process started without MainActivity could therefore fail to resolve saved secrets. PR #19 initializes the persistent store before worker execution. It is draft/unmerged; compare reports one commit ahead and zero behind, but PR metadata returned mergeable=false. Reason unknown.
+A new draft fix is available: [PR #19](https://github.com/turunovmk-svg/ai-automation-hub/pull/19). Main initializes the Keystore-backed secret store in `MainActivity.onCreate()`, but `AppSecrets` defaults to an in-memory store and `ScriptRunnerWorker.doWork()` had no initialization. A WorkManager process started without MainActivity could therefore fail to resolve saved secrets. PR #19 initializes the persistent store before worker execution. It is draft/unmerged; compare reports one commit ahead and zero behind, and latest metadata reports mergeable=true.
 
 Additional static observations:
 - `ScriptRunner` already uses a concurrent map/atomic cancellation flag, checkpoint validation bound to script ID and known step IDs, and fails closed when checkpoint persistence fails. These are present foundations; crash/race behavior remains untested.
@@ -182,7 +182,7 @@ Updated estimate after this pass: static source/config audit ~40%; full source a
 
 A fourth confirmed static risk is recorded in [`docs/STATIC_SOURCE_AUDIT_2026-12-22.md`](STATIC_SOURCE_AUDIT_2026-12-22.md): `ScriptGraphValidator.findCycle()` used recursive DFS although the workflow engine permits up to 10,000 steps and imported JSON up to 1,000,000 characters. A long linear graph risks JVM stack exhaustion during validation.
 
-Draft PR [#20](https://github.com/turunovmk-svg/ai-automation-hub/pull/20), branch `fix/graph-validator-iterative-cycle-detection-2026-12-22`, HEAD `bd395cb00ec22d578231d25a8393faec4327fed2), replaces recursive DFS with iterative three-state traversal and adds a 12,000-step regression test. Compare confirms two commits ahead/zero behind main and only two files changed. PR metadata says mergeable=false; reason unknown. No tests/build/CI.
+Draft PR [#20](https://github.com/turunovmk-svg/ai-automation-hub/pull/20), branch `fix/graph-validator-iterative-cycle-detection-2026-12-22`, HEAD `bd395cb00ec22d578231d25a8393faec4327fed2), replaces recursive DFS with iterative three-state traversal and adds a 12,000-step regression test. Compare confirms two commits ahead/zero behind main and only two files changed. Latest metadata reports mergeable=true. No tests/build/CI.
 
 ## Next reconciliation steps
 
