@@ -1354,3 +1354,12 @@ This entry records a failure found in the remote CI run and the source fix made 
 11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
 13. After automated gates pass, ask separately for remote APK packaging and device validation approvals. Never merge/deploy/release without explicit approval.
+
+
+### Graph port and connection anchor alignment — 2026-12-22
+
+- Source commit `00aa001bf154061e1e67126b5f7479eb06fcbf0c` on `fix/p0-main-kotlin-compile-2026-12-22` keeps node width and output-port anchor geometry shared between the graph renderer and its connection canvas. Connection starts now use the actual output-port index and scaled centerline; destination ends target the left edge and vertical center of the destination node. Added pure unit coverage for clamped node width, scaled port centerlines, invalid port indices, and existing drag conversion/save behavior.
+- This is a code change, not yet a verified pass: CircleCI Android and backend status contexts for this exact SHA were pending at the latest check. Verify both before claiming the fix passes.
+- Prior exact-head run `51160610067` for `20daecf65def8579da81dae8979b452d6787e893` finished successfully for both backend and Android. The new commit is a follow-up addressing port-to-edge alignment that the previous change did not fully cover.
+- `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains open/draft/unmerged. No APK packaging, device testing, merge, deployment or release.
+- Product readiness remains **37%**; full completion estimate **6–12 weeks / 160–280 engineering hours**; near-term P0/editor/import/backend-contract block **2–5 working days**.
