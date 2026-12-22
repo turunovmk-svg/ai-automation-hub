@@ -257,7 +257,7 @@ fun StepEditDialog(
                             "Действия выполняются только в выбранном приложении, когда оно на переднем плане. Подтверждение включено по умолчанию.",
                             style = typography.bodySmall, color = colors.onSurfaceVariant
                         )
-                        Text("Операция", style = typography.titleSmall, color = colors.onSurface)
+                        Text("Операция", style = typography.bodyMedium, color = colors.onSurface)
                         Button(
                             onClick = { operationMenuExpanded = true },
                             colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface)

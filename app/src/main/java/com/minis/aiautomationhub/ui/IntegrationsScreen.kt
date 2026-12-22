@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +56,7 @@ import com.minis.aiautomationhub.integration.XOAuthManager
 import com.minis.aiautomationhub.integration.TikTokOAuthManager
 import com.minis.aiautomationhub.integration.TikTokPublisher
 import com.minis.aiautomationhub.script.AppSecrets
+import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ModelGson
 import com.minis.aiautomationhub.ui.IndexStatus
 import com.minis.aiautomationhub.ui.RouteStep
@@ -81,6 +83,7 @@ fun IntegrationsScreen(
     val typography = hubTypography()
     // Реальные проверки состояния
     val secure = SecurePreferences.getInstance(context)
+    val repository = remember { ScriptRepository.getInstance(context) }
 
     var backendUrl by remember { mutableStateOf(secure.getString("backend_base_url", "") ?: "") }
     var savedBackendUrl by remember { mutableStateOf(backendUrl.trim().trimEnd('/')) }
