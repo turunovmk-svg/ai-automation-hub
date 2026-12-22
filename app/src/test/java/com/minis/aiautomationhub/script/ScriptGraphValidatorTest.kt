@@ -222,6 +222,51 @@ class ScriptGraphValidatorTest {
     }
 
     @Test
+    fun `graph builder includes recursively nested branch and loop nodes`() {
+        val deepest = delay("deepest")
+        val nestedCondition = ScriptStep.Condition(
+            left = ScriptValue.Bool(true),
+            operator = "==",
+            right = ScriptValue.Bool(true),
+            onTrue = listOf(deepest),
+            onFalse = emptyList(),
+            id = "nested-condition"
+        )
+        val loop = ScriptStep.Loop(count = 2, body = listOf(nestedCondition), id = "loop")
+        val confirmChild = delay("confirm-child")
+        val cancelChild = delay("cancel-child")
+        val confirmation = ScriptStep.UserConfirmation(
+            "Continue?",
+            onConfirm = listOf(confirmChild),
+            onCancel = listOf(cancelChild),
+            id = "confirmation"
+        )
+        val root = ScriptStep.Condition(
+            left = ScriptValue.Bool(true),
+            operator = "==",
+            right = ScriptValue.Bool(true),
+            onTrue = listOf(loop),
+            onFalse = listOf(confirmation),
+            id = "root"
+        )
+
+        val graph = ScriptGraphBuilder.build(
+            ScriptDefinition(id = "nested-graph", name = "Nested graph", steps = listOf(root))
+        )
+        val nodesById = graph.nodes.associateBy { it.stepId }
+
+        listOf("root", "loop", "nested-condition", "deepest", "confirmation", "confirm-child", "cancel-child")
+            .forEach { id -> assertTrue("Missing graph node $id", nodesById.containsKey(id)) }
+        assertEquals(listOf("confirm", "cancel"), nodesById.getValue("confirmation").ports.map { it.id })
+        assertTrue(graph.edges.contains(GraphEdge("root", "true", "loop")))
+        assertTrue(graph.edges.contains(GraphEdge("loop", "out", "nested-condition")))
+        assertTrue(graph.edges.contains(GraphEdge("nested-condition", "true", "deepest")))
+        assertTrue(graph.edges.contains(GraphEdge("confirmation", "confirm", "confirm-child")))
+        assertTrue(graph.edges.contains(GraphEdge("confirmation", "cancel", "cancel-child")))
+        assertEquals(graph.edges.size, graph.edges.toSet().size)
+    }
+
+    @Test
     fun `sequential steps are connected in order`() {
         val script = ScriptDefinition(
             id = "s1",
