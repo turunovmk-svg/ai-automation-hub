@@ -52,6 +52,29 @@ class ScriptPreflightTest {
     }
 
     @Test
+    fun `warnings are visible but do not block a valid workflow`() {
+        val script = ScriptDefinition(
+            id = "warning-preview",
+            name = "Warning preview",
+            steps = listOf(
+                ScriptStep.AndroidAppAction(
+                    operation = AndroidActionOperation.READ_TEXT_BY_VIEW_ID,
+                    targetPackage = "com.android.settings",
+                    selector = "title",
+                    allowPasswordField = true,
+                    id = "read-step"
+                )
+            )
+        )
+
+        val preview = ScriptPreflight.inspect(script)
+
+        assertEquals(1, preview.warningCount)
+        assertTrue(preview.validationIssues.any { it.severity == Severity.WARNING })
+        assertTrue(preview.canRun)
+    }
+
+    @Test
     fun `preflight rejects empty workflow and never executes a step`() {
         val preview = ScriptPreflight.inspect(ScriptDefinition(id = "empty", name = "Empty"))
 
