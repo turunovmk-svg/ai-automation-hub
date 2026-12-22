@@ -63,7 +63,7 @@ This is the authoritative ledger. Update the status only with exact file paths, 
 
 ### Current draft PR inventory
 
-At the latest metadata refresh on 2026-12-22, PRs #14–#21 were open, draft and unmerged. PR #14 reports mergeable=false despite compare showing 69 commits ahead/0 behind and 10 changed documentation/governance files; reason is unknown. PRs #15–#21 report mergeable=true. This is point-in-time metadata, not approval to merge; investigate PR #14 before integration.
+At the last status check on 2026-12-22, PRs #14–#21 were open, draft and unmerged. PR #14's mergeability flag has fluctuated between true and false while compare has shown zero commits behind; reason unknown. PRs #15–#21 most recently reported mergeable=true. This is not approval to merge; investigate PR #14 before integration.
 
 | PR | Branch / HEAD | Scope | Verification |
 |---|---|---|---|
@@ -96,7 +96,7 @@ No tests were executed. The PRs are proposals, not verified fixes. PR #18 uses a
 - First-pass branch inventory captured 40 branch names and 10 open PRs; this does not mean every branch's ancestry is reconciled.
 - Fourteen candidate branches previously returned “No common ancestor” against main. Inspect commit parents/tree and manually port only reviewed patches where ancestry is absent.
 - PRs #3/#4/#5/#8/#9/#12 have large or stacked diffs and must not be treated as independent merge candidates. Build an exact dependency DAG and inspect overlaps first.
-- Current PR metadata refresh: #14 reports mergeable=false with 69 commits ahead/0 behind; reason unknown. #15–#21 report mergeable=true. Recheck before integration; do not assume the #14 flag is harmless.
+- PR #14's mergeability flag has fluctuated across refreshes while compare reports zero commits behind; reason unknown. PRs #15–#21 most recently reported mergeable=true. Recheck before integration; do not assume the #14 flag is harmless.
 
 ### Progress snapshot
 
