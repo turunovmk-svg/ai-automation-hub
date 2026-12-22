@@ -165,28 +165,7 @@ fun GraphEditor(
                 }
             }
     ) {
-                        val event = awaitPointerEvent()
-                        val pressed = event.changes.filter { it.pressed }
-                        if (pressed.size >= 2) {
-                            val currentCentroid = pressed.fold(Offset.Zero) { sum, change ->
-                                sum + change.position
-                            } / pressed.size.toFloat()
-                            val previousCentroid = pressed.fold(Offset.Zero) { sum, change ->
-                                sum + change.previousPosition
-                            } / pressed.size.toFloat()
-                            val currentSpan = pressed.map { (it.position - currentCentroid).getDistance() }
-                                .average().toFloat()
-                            val previousSpan = pressed.map { (it.previousPosition - previousCentroid).getDistance() }
-                                .average().toFloat()
-                            val gestureZoom = if (previousSpan > 0.001f) currentSpan / previousSpan else 1f
-                            scale = (scale * gestureZoom).coerceIn(0.4f, 2.5f)
-                            pan = pan + (currentCentroid - previousCentroid)
-                            event.changes.forEach { it.consume() }
-                        }
-                    } while (event.changes.any { it.pressed })
-                }
-            }
-    ) {
+
         // Capture BoxWithConstraints dimensions before entering clickable's receiver scope.
         // This keeps centering tied to the actual viewport and avoids implicit-receiver ambiguity.
         val viewportWidth = maxWidth.value
