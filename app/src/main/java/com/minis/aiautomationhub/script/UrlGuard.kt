@@ -135,6 +135,28 @@ object UrlGuard {
         return UrlCheck(true, null, scheme, lowerHost, port)
     }
 
+
+    /**
+     * Defense-in-depth preflight for URLs handed to an external browser.
+     * Unlike HttpEngine, ACTION_VIEW cannot pin the browser's eventual DNS result,
+     * so this rejects known private/reserved answers but is not a substitute for pinning.
+     */
+    fun checkExternalUrlTarget(
+        url: String,
+        dnsResolver: (String) -> List<InetAddress> = { host -> InetAddress.getAllByName(host).toList() }
+    ): UrlCheck {
+        val syntax = checkSyntax(url)
+        if (!syntax.valid) return syntax
+        val host = syntax.host ?: return UrlCheck(false, "URL must contain a host")
+        val addresses = try {
+            dnsResolver(host)
+        } catch (_: Exception) {
+            return UrlCheck(false, "Host could not be resolved")
+        }
+        val addressError = checkResolvedAddresses(host, addresses)
+        return if (addressError != null) UrlCheck(false, addressError) else syntax
+    }
+
     /**
      * Проверяет реальные адреса хоста после DNS-резолвинга.
      * Возвращает текст ошибки или null, если все адреса допустимы.
@@ -168,6 +190,19 @@ object UrlGuard {
         if (address is Inet6Address) {
             // IPv4-mapped (::ffff:a.b.c.d) разворачиваем в IPv4
             if (bytes.size == 16) {
+                // IPv6 discard-only (100::/64), IETF protocol assignments (2001::/23),
+                // and the documentation prefix (3fff::/20) are not automation targets.
+                val isDiscardOnly = bytes[0] == 0x01.toByte() && bytes[1] == 0x00.toByte() &&
+                    (2..7).all { bytes[it] == 0.toByte() }
+                if (isDiscardOnly) return true
+                val isIetfProtocolAssignments = bytes[0] == 0x20.toByte() &&
+                    bytes[1] == 0x01.toByte() && bytes[2] == 0.toByte() &&
+                    (bytes[3].toInt() and 0xFE) == 0
+                if (isIetfProtocolAssignments) return true
+                val isDocumentationPrefix = bytes[0] == 0x3F.toByte() &&
+                    bytes[1] == 0xFF.toByte() && (bytes[2].toInt() and 0xF0) == 0
+                if (isDocumentationPrefix) return true
+
                 val isMapped = bytes[10] == 0xFF.toByte() && bytes[11] == 0xFF.toByte()
                 if (isMapped) {
                     val v4 = ByteArray(4) { bytes[12 + it] }

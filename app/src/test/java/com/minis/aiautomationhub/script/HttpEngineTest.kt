@@ -161,6 +161,105 @@ class HttpEngineTest {
         assertTrue(headers.containsKey("Content-Type"))
     }
 
+
+    @Test fun redirectToLocalHostIsBlockedBeforeSecondDnsLookup() {
+        ServerSocket(0).use { server ->
+            server.soTimeout = 3000
+            val lookups = java.util.concurrent.atomic.AtomicInteger()
+            val serverThread = Thread {
+                try {
+                    server.accept().use { socket ->
+                        socket.soTimeout = 3000
+                        val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                        while (reader.readLine()?.isNotEmpty() == true) { }
+                        val response = "HTTP/1.1 302 Found\\r\\n" +
+                            "Location: http://localhost:${server.localPort}/private\\r\\n" +
+                            "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n"
+                        socket.getOutputStream().write(response.toByteArray(Charsets.US_ASCII))
+                        socket.getOutputStream().flush()
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+
+            val engine = HttpEngine(
+                addressChecker = { _, _ -> null },
+                dnsResolver = {
+                    lookups.incrementAndGet()
+                    listOf(InetAddress.getByName("127.0.0.1"))
+                }
+            )
+            val result = engine.execute(request("http://public.example:${server.localPort}/start"))
+            serverThread.join(1000)
+
+            assertFalse(result.success)
+            assertTrue(result.errorMessage.orEmpty().contains("blocked"))
+            assertEquals(1, lookups.get())
+        }
+    }
+
+    @Test fun crossOriginRedirectDoesNotForwardCredentials() {
+        ServerSocket(0).use { server ->
+            server.soTimeout = 3000
+            val secondRequestHeaders = AtomicReference("")
+            val serverThread = Thread {
+                try {
+                    repeat(2) { index ->
+                        server.accept().use { socket ->
+                            socket.soTimeout = 3000
+                            val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                            val lines = mutableListOf<String>()
+                            while (true) {
+                                val line = reader.readLine() ?: break
+                                if (line.isEmpty()) break
+                                lines += line
+                            }
+                            val response = if (index == 0) {
+                                "HTTP/1.1 302 Found\\r\\n" +
+                                    "Location: http://other.example:${server.localPort}/target\\r\\n" +
+                                    "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n"
+                            } else {
+                                secondRequestHeaders.set(lines.joinToString("\\n"))
+                                "HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\n" +
+                                    "Connection: close\\r\\n\\r\\nok"
+                            }
+                            socket.getOutputStream().write(response.toByteArray(Charsets.US_ASCII))
+                            socket.getOutputStream().flush()
+                        }
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+
+            val lookups = mutableListOf<String>()
+            val engine = HttpEngine(
+                addressChecker = { _, _ -> null },
+                dnsResolver = { host ->
+                    lookups += host
+                    listOf(InetAddress.getByName("127.0.0.1"))
+                }
+            )
+            val result = engine.execute(
+                request("http://public.example:${server.localPort}/start").copy(
+                    headers = linkedMapOf(
+                        "Authorization" to "Bearer very-secret",
+                        "Cookie" to "session=very-secret",
+                        "X-Api-Token" to "very-secret",
+                        "Accept" to "application/json"
+                    )
+                )
+            )
+            serverThread.join(1000)
+            val redirectedHeaders = secondRequestHeaders.get()
+
+            assertTrue(result.success)
+            assertEquals("ok", result.body)
+            assertFalse(redirectedHeaders.contains("very-secret"))
+            assertFalse(redirectedHeaders.contains("Authorization:"))
+            assertFalse(redirectedHeaders.contains("Cookie:"))
+            assertTrue(redirectedHeaders.contains("Accept: application/json"))
+            assertEquals(listOf("public.example", "other.example"), lookups)
+        }
+    }
+
     @Test fun cancellationInterruptsAnInFlightHttpCall() {
         ServerSocket(0).use { server ->
             server.soTimeout = 3000

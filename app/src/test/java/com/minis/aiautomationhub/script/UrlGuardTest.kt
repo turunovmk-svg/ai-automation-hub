@@ -89,6 +89,36 @@ class UrlGuardTest {
         ).forEach { assertFalse("Should block $it", UrlGuard.checkSyntax(it).valid) }
     }
 
+
+    @Test fun externalBrowserPreflightRejectsPrivateAndMixedDnsAnswers() {
+        val privateResult = UrlGuard.checkExternalUrlTarget(
+            "https://public.example/",
+            dnsResolver = { listOf(InetAddress.getByName("192.168.1.10")) }
+        )
+        assertFalse(privateResult.valid)
+
+        val mixedResult = UrlGuard.checkExternalUrlTarget(
+            "https://public.example/",
+            dnsResolver = { listOf(InetAddress.getByName("8.8.8.8"), InetAddress.getByName("10.0.0.1")) }
+        )
+        assertFalse(mixedResult.valid)
+
+        val publicResult = UrlGuard.checkExternalUrlTarget(
+            "https://public.example/",
+            dnsResolver = { listOf(InetAddress.getByName("8.8.8.8")) }
+        )
+        assertTrue(publicResult.valid)
+    }
+
+    @Test fun externalBrowserPreflightFailsClosedWhenDnsFails() {
+        val result = UrlGuard.checkExternalUrlTarget(
+            "https://public.example/",
+            dnsResolver = { throw java.net.UnknownHostException("untrusted diagnostic") }
+        )
+        assertFalse(result.valid)
+        assertEquals("Host could not be resolved", result.error)
+    }
+
     @Test fun blocksPrivateAndReservedIpv4Addresses() {
         listOf(
             "127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.254",
@@ -129,6 +159,9 @@ class UrlGuardTest {
             "2001:0::1",
             "2002:7f00:1::",
             "2001:20::1",
+            "100::1",
+            "2001:1::1",
+            "3fff::1",
             "64:ff9b::a00:1",
             "64:ff9b:1::a00:1"
         ).forEach { ip ->

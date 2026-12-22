@@ -77,8 +77,9 @@ class AndroidScriptHost(private val context: Context) : ScriptHost {
     }
 
     override fun openUrl(url: String): HostResult {
-        // SSRF-guard: только http/https, без credentials (чистая проверка без сети)
-        val syntax = UrlGuard.checkSyntax(url)
+        // External browsers resolve the host independently, so preflight DNS and reject
+        // private/reserved answers before ACTION_VIEW. This is defense-in-depth, not IP pinning.
+        val syntax = UrlGuard.checkExternalUrlTarget(url)
         if (!syntax.valid) {
             return HostResult(false, syntax.error ?: "Недопустимый URL")
         }
