@@ -263,7 +263,7 @@ class HttpEngineTest {
         }
     }
 
-    @Test fun crossOriginRedirectDoesNotForwardCredentialHeaders() {
+    @Test fun crossOriginRedirectPreservesNonCredentialHeadersAndIdempotencyKey() {
         ServerSocket(0).use { server ->
             server.soTimeout = 3000
             val redirectedHeaders = AtomicReference("")
@@ -295,6 +295,9 @@ class HttpEngineTest {
                 } catch (_: Exception) { }
             }.apply { isDaemon = true; start() }
 
+            // Credential-bearing HTTP requests are rejected before network I/O.
+            // The helper test above verifies credential stripping; this integration
+            // test verifies that safe headers survive a real cross-origin redirect.
             val engine = HttpEngine(
                 addressChecker = { _, _ -> null },
                 dnsResolver = { listOf(InetAddress.getByName("127.0.0.1")) }
@@ -302,9 +305,6 @@ class HttpEngineTest {
             val result = engine.execute(
                 request("http://public.example:${server.localPort}/start").copy(
                     headers = mapOf(
-                        "Authorization" to "Bearer private-auth-value",
-                        "X-Api-Key" to "private-api-key-value",
-                        "Cookie" to "session=private-cookie-value",
                         "Idempotency-Key" to "request-123",
                         "Accept" to "application/json"
                     )
@@ -316,12 +316,6 @@ class HttpEngineTest {
             assertTrue(result.success)
             assertTrue(headers.contains("Accept: application/json"))
             assertTrue(headers.contains("Idempotency-Key: request-123"))
-            assertFalse(headers.contains("Authorization:"))
-            assertFalse(headers.contains("X-Api-Key:"))
-            assertFalse(headers.contains("Cookie:"))
-            assertFalse(headers.contains("private-auth-value"))
-            assertFalse(headers.contains("private-api-key-value"))
-            assertFalse(headers.contains("private-cookie-value"))
         }
     }
 
