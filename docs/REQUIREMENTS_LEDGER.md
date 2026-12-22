@@ -847,3 +847,27 @@ No merge, deployment, release, APK packaging or device test has been performed.
 - Source commit `544eeddad0990bbb5e60b1d4eca87cd6990cbe98` updates `ScenarioDetailScreen.kt`: script state is now re-read from `ScriptRepository` when the refresh version changes, and the preflight panel has an explicit **ОБНОВИТЬ** control. This avoids keeping the preflight permanently tied to the first in-memory script object after an edit.
 - The refresh control also refreshes execution history, and a successful run refreshes the selected script and history together.
 - Exact-head Actions run for this commit: [51136775673](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51136775673), queued at the time of recording. CircleCI Android compile is still pending; backend status is success. Do not mark this commit verified until its Android compile/unit-test job passes.
+
+
+### CI failure diagnosed and corrected — 2026-12-22
+
+- Actions run [51136605977](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51136605977) failed at `app:compileDebugUnitTestKotlin`: `ScriptGraphValidatorTest.kt` used `assertFalse` without importing it. This was a test-source compile error, not an app-main-source Kotlin error. The log was inspected and the exact missing import was added in commit `524cb7de58cd89db3089966d77cacbcdb18cd3eb`.
+- Follow-up UI commit `abb9129d59d05b61671dc4243bd0bbed6e24ea77` includes two additional hardening changes: the preflight memoization key now includes `refreshVersion`, and the detail screen no longer prints the raw imported scenario ID.
+- Latest known Actions run for `abb9129...`: [51137064896](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51137064896), queued when checked. CircleCI checks for this SHA were pending. The fix is **not yet CI-verified**.
+- Do not rely on the successful intermediate run for `a3039c...` to validate later commits; only the exact current SHA can establish the latest test status.
+
+### Remaining plan (ordered, refreshed)
+1. Verify exact-head GitHub Actions and CircleCI for `abb9129...`; fix all failures immediately and repeat CI on the corrected SHA.
+2. Add/verify preflight edge cases (nested traversal, empty workflows, secret-safe labels/diagnostics, refresh after edits); verify run gating only blocks on ERROR.
+3. Verify the full editor path: nested node selection → property editor → save → reopen; switching scenarios, ID collisions, failed saves, simple mode, touch targets and accessibility.
+4. Implement explain-and-fix validation with exact step navigation, reason, previewed minimal diff and explicit apply confirmation.
+5. Finish URL/SSRF review: DNS rebinding, redirects, browser proxy, subresources, external-browser TOCTOU.
+6. Audit secret/header lifecycle across editor, import/export, sync, runtime, checkpoints, history and AI-provider adapters.
+7. Verify cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+8. Resolve backend Worker source/deployment provenance and authorization; add missing/wrong-token and cross-owner tests; track issue #24.
+9. Complete safe import/export/backup/restore preview; then safe run notifications and secret-use inventory/rotation.
+10. Continue managed AI browser session isolation and plan-act-observe-verify; verify Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+11. Reconcile PRs #15–#21 file-by-file, without wholesale merges; keep the requirements ledger/index/audits canonical and evidence-backed.
+12. After automated gates pass, ask for explicit permission for remote APK packaging; ask separately before device validation. No merge, deployment or release without approval.
+
+- Overall product readiness remains **37%**; full completion estimate remains **6–12 weeks / 160–280 engineering hours**. P0 verification and branch reconciliation: **2–5 working days**, dependent on CI and audit findings. Remote APK MVP: **1–2 weeks after explicit approval**.
