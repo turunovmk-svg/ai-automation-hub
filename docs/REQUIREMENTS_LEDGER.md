@@ -840,3 +840,10 @@ No merge, deployment, release, APK packaging or device test has been performed.
 ### Estimate at this checkpoint
 - Overall product readiness remains **37%**; the diagnostics-redaction change is a security correction, not a large increase in overall product scope.
 - Remaining full-product effort remains **6–12 weeks / 160–280 engineering hours**; near-term P0 audit and branch reconciliation **2–5 working days**, subject to CI findings. Remote APK MVP estimated **1–2 weeks after explicit approval**.
+
+
+### Follow-up: refreshable preflight after editor changes
+
+- Source commit `544eeddad0990bbb5e60b1d4eca87cd6990cbe98` updates `ScenarioDetailScreen.kt`: script state is now re-read from `ScriptRepository` when the refresh version changes, and the preflight panel has an explicit **ОБНОВИТЬ** control. This avoids keeping the preflight permanently tied to the first in-memory script object after an edit.
+- The refresh control also refreshes execution history, and a successful run refreshes the selected script and history together.
+- Exact-head Actions run for this commit: [51136775673](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51136775673), queued at the time of recording. CircleCI Android compile is still pending; backend status is success. Do not mark this commit verified until its Android compile/unit-test job passes.
