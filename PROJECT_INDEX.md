@@ -357,7 +357,7 @@ GitHub compare results confirm PR branches must not be blindly combined:
 
 ## Latest continuation — 2026-12-22
 
-- Source branch HEAD: `baa5a6da2a56ac222bf02409bfa1e5a43f1ff77d`.
+- Source branch HEAD: `1d467e6da6c3300ec7593a84ca857c7a835f0c23`.
 - Latest source change centralizes script-ID validation across local and remote mutation paths; three regression tests were added. Exact-head CI is still unverified; previous green GitHub Actions run [51172634385](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51172634385) is for the prior SHA `14a9e7ff...`.
 - Overall product readiness remains 37% pending exact-head validation and end-to-end gates. The authoritative status and full remaining plan are in [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md).
 - Do not merge, package APK, test on device, deploy or release without the existing separate approvals.

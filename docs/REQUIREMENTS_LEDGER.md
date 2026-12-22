@@ -1,6 +1,6 @@
 # AI Automation Hub — requirements ledger
 
-Last reviewed: 2026-12-22 (source branch checkpoint `baa5a6da2a56ac222bf02409bfa1e5a43f1ff77d`; GitHub Actions run `51172634385` passed on preceding source SHA `14a9e7ff01eb2650081834d7aac49e1b03f00919`; the newest script-ID validation change is not yet CI-verified)
+Last reviewed: 2026-12-22 (source branch checkpoint `1d467e6da6c3300ec7593a84ca857c7a835f0c23`; GitHub Actions run `51172634385` passed on preceding source SHA `14a9e7ff01eb2650081834d7aac49e1b03f00919`; the newest script-ID validation change is not yet CI-verified)
 Legend:
 - **VERIFIED** — implementation and relevant verification evidence are available.
 - **PARTIAL** — some implementation exists, but scope or integration is incomplete.
@@ -1848,8 +1848,9 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 ## Continuation checkpoint — script identity validation and exact-head CI gap (2026-12-22)
 
 - Source branch: `fix/p0-main-kotlin-compile-2026-12-22`.
-- Current source HEAD: `baa5a6da2a56ac222bf02409bfa1e5a43f1ff77d`.
+- Current source HEAD: `1d467e6da6c3300ec7593a84ca857c7a835f0c23`.
 - Implementation commit: `5ce56599b791f53f983eb8c9b58c082c8aa3d7b5` — centralizes the existing ID rule in `isValidScriptId` and applies it consistently to single-script save/lookup, local deletion, single remote deletion, batch remote deletion, and tombstone advance/clear. The rule is aligned with the pre-existing batch validation regex; no ID format was invented.
+- Compatibility follow-up commit `1d467e6da6c3300ec7593a84ca857c7a835f0c23` retains the repository's pre-existing tombstone minimum-version normalization semantics while keeping the ID validation fix. This follow-up is also not yet CI-verified.
 - Tests added to `app/src/test/java/com/minis/aiautomationhub/script/ScriptRepositoryBatchPersistenceTest.kt`: invalid IDs rejected by save/lookup; single remote deletion rejects invalid identity and version without mutation; local deletion rejects malformed IDs without changing valid scripts.
 - Read-back verified both changed source files and their blob SHAs: `ScriptRepository.kt` blob `a5720de0b0dba31f415f089e858d9d1d039dfa30`; test blob `c44117f7f798046358c1bcd60cf81bbccec2df82`.
 - Exact-head CI is **UNVERIFIED**. GitHub Actions run [51172634385](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51172634385) completed successfully on previous SHA `14a9e7ff01eb2650081834d7aac49e1b03f00919`, not on `baa5a6da...`. The connected GitHub API exposes read operations and rerun-existing-jobs, but no workflow-dispatch write action; API-created commits have not generated a new Actions run. Do not label the new tests green. Workflow `.github/workflows/build-apk.yml` does declare `workflow_dispatch`; use an authorized UI/manual dispatch only if needed and available without incurring an unapproved paid cost.
