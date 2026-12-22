@@ -195,9 +195,13 @@ private fun GraphNodeView(
 
     Box(
         modifier = Modifier
-            .padding(
-                start = (pos.x * scale + (pan.x + dragOffset.x) / density).dp.coerceAtLeast(4.dp),
-                top = (pos.y * scale + (pan.y + dragOffset.y) / density).dp.coerceAtLeast(4.dp)
+            // Use offset rather than padding: padding changes layout geometry and clamps
+            // negative coordinates, while edges are drawn in the graph's true coordinate
+            // space. Keeping both layers on the same transform prevents node/edge drift
+            // when the canvas is panned or a saved node is outside the top-left corner.
+            .offset(
+                x = (pos.x * scale + (pan.x + dragOffset.x) / density).dp,
+                y = (pos.y * scale + (pan.y + dragOffset.y) / density).dp
             )
             .width(graphNodeWidthDp(scale).dp)
             .height((80f * scale).dp)
