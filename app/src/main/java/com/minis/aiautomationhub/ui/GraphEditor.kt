@@ -5,7 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -86,13 +87,35 @@ fun GraphEditor(
         modifier = modifier
             .fillMaxSize()
             .background(colors.background)
+            // Reserve one-finger gestures for node selection/dragging. The previous
+            // transform detector also consumed single-finger pans on this parent Box,
+            // competing with each node's drag detector and making drag behavior fragile.
+            // Two or more pointers are used for canvas pan/zoom; a single pointer remains
+            // available to the node underneath it.
             .pointerInput(Unit) {
-                detectTransformGestures(
-                    onGesture = { _, gesturePan, gestureZoom, _ ->
-                        scale = (scale * gestureZoom).coerceIn(0.4f, 2.5f)
-                        pan = pan + gesturePan
-                    }
-                )
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.filter { it.pressed }
+                        if (pressed.size >= 2) {
+                            val currentCentroid = pressed.fold(Offset.Zero) { sum, change ->
+                                sum + change.position
+                            } / pressed.size.toFloat()
+                            val previousCentroid = pressed.fold(Offset.Zero) { sum, change ->
+                                sum + change.previousPosition
+                            } / pressed.size.toFloat()
+                            val currentSpan = pressed.map { (it.position - currentCentroid).getDistance() }
+                                .average().toFloat()
+                            val previousSpan = pressed.map { (it.previousPosition - previousCentroid).getDistance() }
+                                .average().toFloat()
+                            val gestureZoom = if (previousSpan > 0.001f) currentSpan / previousSpan else 1f
+                            scale = (scale * gestureZoom).coerceIn(0.4f, 2.5f)
+                            pan = pan + (currentCentroid - previousCentroid)
+                            event.changes.forEach { it.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
             }
     ) {
         // Слой соединений
