@@ -1162,3 +1162,13 @@ This entry records a failure found in the remote CI run and the source fix made 
 ### Exact-head CI discovery — 2026-12-22 19:19 UTC
 
 - Follow-up poll now finds GitHub Actions run #750 (`51146039577`) on exact source HEAD `4bdae2398c4541d037fd93716045769dcc0a5573`; it is in progress. CircleCI backend is success and CircleCI Android is pending on this SHA. This supersedes the prior note that no Actions run had been returned; do not mark the latest changes green until run #750 finishes.
+
+
+### CI dependency correction — 2026-12-22 19:25 UTC
+
+- Source branch `fix/p0-main-kotlin-compile-2026-12-22`, PR #23 remains open/draft/unmerged. Source HEAD is now `eb774967347fb24f2b12d991d93a10ac550c9a29`; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Investigated GitHub Actions run #750 (`51146039577`) on predecessor `4bdae2398c4541d037fd93716045769dcc0a5573`: Android source Kotlin compilation passed, but unit-test compilation failed because Gradle could not resolve `org.robolectric:robolectric:4.13.2`. Maven Central's published version list shows 4.13.0 and then 4.14/4.14.1; 4.13.2 is not a published release. Updated only `app/build.gradle.kts` to the published `4.14.1` dependency in commit `eb774967347fb24f2b12d991d93a10ac550c9a29`.
+- Verification after correction: CircleCI backend is success; CircleCI Android is pending for the corrected commit. No exact-head green result yet; poll again and fix any further errors. The GitHub Actions #750 failure is now diagnosed and addressed, not counted as passing.
+- The storage tests remain useful but still require CI execution. They cover batch overwrite rejection, duplicate IDs, tombstone version behavior, and simulated failed `commit()`; they do not establish process-crash recovery or strict disk atomicity. Editor UI state preservation after save failure remains open.
+- No APK packaging, device testing, merge, deployment or release. Product readiness remains **37%**; full estimate remains **6–12 weeks / 160–280 engineering hours**; near-term P0/editor/import/backend-contract work remains **2–5 working days**.
+- Next actions: verify corrected commit CI; then add an editor-state preservation test through a narrow testable state/persistence boundary; continue the ordered plan from the prior checkpoint, especially Room/journal migration and backend owner-isolation Issue #24.
