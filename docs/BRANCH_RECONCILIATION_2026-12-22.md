@@ -242,3 +242,8 @@ This is a static GitHub metadata comparison, not a merge recommendation. Commit 
 7. Review #15 and #19–#21 as separate main-based patches; add UI entry/error handling for #21 and graph/editor parity tests for #20.
 8. Only after static review is complete and the user authorizes it, run one quota-safe remote CI pass against the exact reviewed SHA. No merge, deployment, release, branch rewrite or destructive cleanup without explicit approval.
 
+
+
+### Documentation branch commit-count correction
+
+The six per-file documentation writes made during this session created six separate commits on PR #14, increasing its compare count from 89 to 95 despite changing only the same ten documentation files. Subsequent multi-file updates were bundled into one commit, but the branch history remains inflated (96 ahead before this note). This was a process inefficiency and must be disclosed rather than hidden. No force-push, rebase, squash, branch deletion or merge has been performed. Before integration, inspect commit ancestry and decide with the user whether to retain the history or prepare a clean replacement branch with explicit approval.

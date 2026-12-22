@@ -151,3 +151,8 @@ This section records source-level inspection performed after the initial ledger 
 - **ACC-01 / BE-01 / BE-02:** PR #6 is based on PR #5 and changes backend credential checks; PR #7 is main-based and includes overlapping backend checks plus an Android sync guard. Compare exact final semantics and avoid duplicating or weakening checks. PR #12 is declared based on PR #9, but explicit compare against the reported #9 head shows 22 commits ahead/1 behind and a different merge base; investigate ancestry before integration.
 - **WF-03 / UI-02:** PR #5 changes scheduling/worker code; PR #19 changes the worker's secret-store initialization. PR #20 addresses recursive cycle detection but does not establish visual graph/editor/runtime parity. PR #21 addresses parser resource bounds but no user-facing import/export entry point has been confirmed in the sampled screens.
 - No tests/build/CI/deployment/merge/release were run in this reconciliation pass. Statuses remain PARTIAL or UNVERIFIED until exact tests and end-to-end evidence exist.
+
+
+### Documentation branch history caveat
+
+During documentation maintenance, six sequential per-file Contents API updates created six separate commits; this unnecessarily increased PR #14's history from 89 to 95 commits, and the later bundled Git-data commit increased it to 96 before the present status note. The final diff still contains only the ten intended documentation files. This was a workflow inefficiency, not application work. PR #14's mergeability metadata most recently returned false after previously returning true. Keep the PR draft and do not merge/rebase/force-push; investigate history and ask before any rewrite. No source code was changed by this documentation-only maintenance.

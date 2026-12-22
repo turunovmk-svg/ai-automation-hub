@@ -80,3 +80,8 @@ These are phase estimates, not proof of app readiness.
 
 - Branch topology refresh: PR #3 and #1 use the old base SHA `8672e0f7fcc07821d4c77077523cb0dc6b59061c`; #3 has 250 commits and a broad final diff. PR #9 is stacked on #8; #12's declared #9 base is divergent by one commit in explicit compare. PR #6 and #7 overlap in backend credential guards. Details are in the canonical reconciliation matrix.
 - Latest progress after this static branch pass: ancestry/overlap reconciliation ~43%; source/config audit ~48%; full source audit ~34%; tests/build/CI and integrated/device/release verification remain 0%.
+
+
+### Documentation PR history warning — 2026-12-22
+
+PR #14's mergeability flag has alternated between true and false; the latest metadata fetch returned `mergeable=false`. The latest compare before this documentation commit reported 96 commits ahead, 0 behind and only ten changed documentation files. The count grew from 89 during this work because six separate per-file GitHub Contents API updates each created a commit; later documentation edits were bundled into one Git-data commit. This inflated history is an assistant workflow mistake, not a product feature. Do not force-push/rebase or merge automatically. Before integration, inspect the full parent chain and decide whether to keep the history or ask for approval to prepare a clean replacement branch. No history rewrite has been performed.
