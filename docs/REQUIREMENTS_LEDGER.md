@@ -1130,3 +1130,10 @@ This entry records a failure found in the remote CI run and the source fix made 
 - GitHub Actions run #743 (`51145125710`) targets predecessor SHA `15158210...`: backend job passed all checks; Android Kotlin compile/JVM tests were still running at last poll. The current HEAD `a51c156...` does not yet have exact-head CI evidence. CircleCI Android is pending and backend is green on the preceding source checkpoint.
 - No APK packaging, device test, merge, deployment or release. Product readiness remains **37%**; full completion estimate **6–12 weeks / 160–280 engineering hours**; near-term P0/editor/import/backend contract work **2–5 working days**.
 - Remaining priority: exact-head CI; storage-boundary tests for batch persistence, overwrite=false, tombstones, failed commit and editor state; Room transaction or recoverable journal plus crash/disk-failure tests; editor/preflight end-to-end; explain-and-fix; URL/SSRF and secrets audits; Worker cancellation/recovery; backend source provenance/owner isolation (Issue #24); safe backup/restore and integrations; reconcile PRs #15–#21; only after gates, request separate approval for remote APK packaging and device validation. Never merge/deploy/release without approval.
+
+
+### Exact-head CI refresh — 2026-12-22
+
+- Current source HEAD `a51c1560ac5404dae7bbaf5708ea58f459818ca4`; GitHub Actions run [51145288322](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51145288322) (#744) is now associated with this exact head. Backend job passed type-check/build/tests, account/sync Worker tests, SQL idempotency and HTTP smoke checks; Android job was still installing Android SDK tools at the latest poll, so the overall run is not yet green.
+- CircleCI backend status is success on the current head; CircleCI Android remains pending. Continue polling exact-head Android before claiming verification.
+- No further source changes after `a51c156...` at this checkpoint. No APK packaging, device test, merge, deployment or release.
