@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -255,7 +256,12 @@ private fun GraphNodeView(
             val isPending = pendingPort?.first == node.stepId && pendingPort.second == port.id
             Box(
                 modifier = Modifier
-                     .padding(start = (graphNodeWidthDp(scale) - 30f).dp, top = (portY * scale - 24f).dp)
+                    // The hit target is centered on the port. offset supports negative
+                    // coordinates; padding rejects negative values at common zoom levels.
+                    .offset(
+                        x = (graphNodeWidthDp(scale) - 30f).dp,
+                        y = (portY * scale - 24f).dp
+                    )
                     .size(48.dp)
                     .semantics { contentDescription = "Выход ${port.id} узла ${node.label}" }
                     .clickable { onPortTap(node.stepId, port.id) },
