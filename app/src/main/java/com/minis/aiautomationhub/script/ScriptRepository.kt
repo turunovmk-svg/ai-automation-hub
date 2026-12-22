@@ -9,6 +9,9 @@ import com.minis.aiautomationhub.backend.BackendClient
  * Pure preflight validation for imported script batches.
  * Kept independent of Android storage so validation rules can be unit-tested.
  */
+internal fun shouldClearDeletionTombstone(scriptVersion: Int, tombstoneVersion: Int?): Boolean =
+    tombstoneVersion != null && scriptVersion > tombstoneVersion
+
 internal fun isValidScriptBatch(
     scripts: List<ScriptDefinition>,
     existingScriptIds: Set<String>,
@@ -90,7 +93,7 @@ class ScriptRepository private constructor(context: Context) {
             } catch (_: Exception) { null }
         }
         val editor = prefs.edit().putString("script_${script.id}", json)
-        if (tombstoneVersion != null && script.version > tombstoneVersion) {
+        if (shouldClearDeletionTombstone(script.version, tombstoneVersion)) {
             editor.remove("deleted_script_${script.id}")
         }
         // commit() is synchronous, so callers know whether the whole state change
@@ -122,7 +125,7 @@ class ScriptRepository private constructor(context: Context) {
                     (data?.get("version") as? Number)?.toInt()
                 } catch (_: Exception) { null }
             }
-            if (tombstoneVersion != null && script.version > tombstoneVersion) {
+            if (shouldClearDeletionTombstone(script.version, tombstoneVersion)) {
                 editor.remove("deleted_script_${script.id}")
             }
         }
