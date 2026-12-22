@@ -183,3 +183,8 @@ No local POCO M5 build. No merge, deployment, release or destructive branch oper
 - Latest exact-head CI for `c9fbcee7355f558a4ba1ecbca203366bef50f5ab` is pending/unconfirmed. Last verified passing SHA is `631bf03e773a80dbcc9aae0a597bd5236e5b28a9`, run `51109365022`.
 - Documentation-only PR changes now have path-ignore filters for docs/index/workflow-only changes to reduce wasteful builds. The default branch remains unchanged.
 - Overall product estimate **32%**; full plan and time estimates are in `docs/REQUIREMENTS_LEDGER.md`.
+
+
+### Latest continuation checkpoint — 2026-12-22
+
+PR #23 run 51111105829 passed Android Kotlin compile/unit tests and backend checks on c9fbcee7355f558a4ba1ecbca203366bef50f5ab. A focused URL-guard follow-up was committed to the same candidate branch as d11d6ea2a6724359310d6250435dea88497cfa9c: non-canonical numeric IPv4 blocking plus syntax-stage private IPv6 literal blocking and regression tests. GitHub read-back confirms the changed source and test files. No Actions run is associated with this new SHA yet, so verification is pending. Overall product estimate 32%; P0 fixes 2–5 working days, controlled APK MVP 1–2 weeks, full product 6–12 weeks / 160–280 engineering hours. Main unchanged; no merge, APK, device test, deployment or release.

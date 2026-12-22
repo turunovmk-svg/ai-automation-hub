@@ -321,3 +321,13 @@ Remaining reconciliation actions: (1) inspect exact-head runs for both workflow 
 - Bounded export was ported selectively to PR #23 compile-fix candidate as `c9fbcee7355f558a4ba1ecbca203366bef50f5ab`, only changing `ScriptTransfer.kt` and `ScriptTransferTest.kt`. Exact-head CI is pending/unconfirmed; the prior passing SHA is `631bf03e773a80dbcc9aae0a597bd5236e5b28a9`.
 - Docs branch workflow adds paths-ignore filters for docs/index/workflow-only changes; the docs branch is not a source-of-truth Android build candidate.
 - Continue to avoid blind merge/rebase/force-push. Main remains unchanged.
+
+
+## Latest candidate update — 2026-12-22
+
+- PR #23 source candidate: d11d6ea2a6724359310d6250435dea88497cfa9c, parent c9fbcee7355f558a4ba1ecbca203366bef50f5ab.
+- Selectively added PR #17's non-canonical numeric IPv4 guard and tests to PR #23's known compile/test source base; also added syntax-stage IPv6 literal validation for private/reserved IPv6 destinations in callers that do not reach HttpEngine DNS validation.
+- Changed only app/src/main/java/com/minis/aiautomationhub/script/UrlGuard.kt and app/src/test/java/com/minis/aiautomationhub/script/UrlGuardTest.kt.
+- Prior exact-head run 51111105829 passed on parent SHA c9fbcee. No run currently exists for d11d6ea. New patch is not verified. Diagnose workflow trigger or obtain one authorized remote run before treating the candidate as green.
+- PR #23 remains draft/unmerged; main last confirmed SHA 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd. Do not integrate PR #17 wholesale or copy divergent PR #21 source.
+- Overall product estimate 32%; P0 candidate reconciliation/fixes 2–5 working days, controlled APK MVP 1–2 weeks, full product 6–12 weeks / 160–280 engineering hours.

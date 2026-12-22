@@ -399,3 +399,31 @@ Current overall product estimate remains **32%** (scope estimate). Exact-head ve
 8. Keep the project index, requirements ledger, and branch reconciliation synchronized; no duplicate reports.
 9. Estimated remaining time: P0 reconciliation/fixes **2–5 working days**; controlled verified APK MVP **1–2 weeks**; full product **6–12 weeks / 160–280 engineering hours**.
 10. No merge, deployment, release, local POCO build, or destructive branch action without explicit authorization.
+
+## Continuation checkpoint — 2026-12-22 (latest exact-head verification)
+
+- PR #23 head c9fbcee7355f558a4ba1ecbca203366bef50f5ab completed workflow run 51111105829: Android :app:compileDebugKotlin and :app:testDebugUnitTest passed; backend type-check/build/tests/SQL atomicity/HTTP smoke tests passed. No APK was packaged.
+- Continued P0 URL validation on PR #23 branch. New commit d11d6ea2a6724359310d6250435dea88497cfa9c, parent c9fbcee7355f558a4ba1ecbca203366bef50f5ab.
+- The new commit selectively ports numeric IPv4 URL hardening from PR #17 and adds syntax-stage IPv6 literal validation for syntax-only callers such as ACTION_VIEW. Regression tests cover integer/hex/octal/abbreviated/trailing-dot IPv4 forms, private/reserved IPv4 literals, private IPv6 literals (link-local, unique-local, loopback, documentation range), and a public IPv6 literal.
+- Changed candidate files: app/src/main/java/com/minis/aiautomationhub/script/UrlGuard.kt and app/src/test/java/com/minis/aiautomationhub/script/UrlGuardTest.kt. GitHub read-back confirms both changes in the exact commit.
+- No Actions run is associated with d11d6ea2a6724359310d6250435dea88497cfa9c for push or pull_request events. The new URL guard patch is not CI-verified. Do not treat the previous passing run as verification of this commit. Investigate the trigger path or request one controlled remote verification; do not repeatedly retry or claim success without exact-head evidence.
+- Main remains 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd as last confirmed. PR #23 remains open, draft and unmerged. No APK packaging, device test, deployment, release or merge occurred.
+- Overall product completion remains an estimated 32%. Candidate compile/unit-test CI is verified through the prior exact head only; current candidate verification is pending. Estimates are scope estimates, not test coverage.
+
+### Updated ordered continuation plan
+
+1. Get exact-head CI for d11d6ea2a6724359310d6250435dea88497cfa9c; diagnose why no workflow run is associated with the update. If a manual/remote run requires user authorization, ask before consuming more CI quota.
+2. Inspect results for numeric IPv4 and IPv6 regression tests; fix compilation/test failures before further candidate edits.
+3. Audit URL/SSRF paths: redirect hop revalidation, DNS rebinding, IPv6 and zone identifiers, URL credentials/query secrets, ACTION_VIEW vs HttpEngine vs browser proxy parity.
+4. Audit sensitive-header rules across editor, import/export, sync, graph serialization and runtime; preserve exact Bearer-secret policy for Authorization and Proxy-Authorization.
+5. Verify secret-store initialization/recovery and redaction across Activity, WorkManager, import/export and provider calls.
+6. Verify real in-flight HTTP cancellation and WorkManager stop lifecycle; predicate tests do not prove immediate interruption of blocking I/O.
+7. Finish graph/editor/runtime parity and bounded import/export UI wiring/error handling.
+8. Reconcile PR #15/#23 ancestry and older overlapping branches without blind merge, rebase or force-push.
+9. Reconcile the two backend Worker projects, D1 bindings, account/auth/sync contract and migrations; do not deploy.
+10. Continue managed browser plan-act-observe-verify, session isolation, origin-bound write consent and prompt-injection defense audit.
+11. Audit Telegram Saved Messages search/save/dedupe, X/Twitter and TikTok API/auth constraints; update each ledger row with code paths and exact verification evidence.
+12. Keep PROJECT_INDEX.md, docs/REQUIREMENTS_LEDGER.md, and docs/BRANCH_RECONCILIATION_2026-12-22.md canonical and synchronized; no duplicate status documents.
+13. Only after static review and explicit approval, run one controlled remote compile/test verification. APK packaging, device validation, signing and release candidate are separate approval gates. Never build locally on POCO M5. No merge, deployment, release or destructive branch operation without explicit approval.
+
+Remaining time estimate: P0 candidate reconciliation/fixes 2–5 working days; verified controlled APK MVP 1–2 weeks; full product 6–12 weeks / 160–280 engineering hours, subject to external API and integration blockers.
