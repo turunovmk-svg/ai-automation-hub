@@ -214,19 +214,20 @@ const healthyEnv = (tableNames, authSecret = "Q8!mZ4#rV2@pL9$xT6^wN3&bK7*eH5?s")
   AUTH_SECRET: authSecret,
   DB: {
     prepare(sql) {
+      const runAll = async (args = []) => {
+        if (/SELECT aad_version FROM user_vaults LIMIT 0/.test(sql)) {
+          if (tableNames.includes("user_vaults_aad_version_missing")) throw new Error("missing aad_version column");
+          return { success: true, results: [] };
+        }
+        assert.match(sql, /sqlite_master/);
+        assert.equal(args.length, 8);
+        return { results: tableNames.filter((name) => !name.startsWith("user_vaults_")).map((name) => ({ name })) };
+      };
       return {
+        // D1 supports direct .all() for the zero-row vault-column probe.
+        all: () => runAll(),
         bind(...args) {
-          return {
-            async all() {
-              if (/SELECT aad_version FROM user_vaults LIMIT 0/.test(sql)) {
-                if (tableNames.includes("user_vaults_aad_version_missing")) throw new Error("missing aad_version column");
-                return { success: true, results: [] };
-              }
-              assert.match(sql, /sqlite_master/);
-              assert.equal(args.length, 8);
-              return { results: tableNames.filter((name) => !name.startsWith("user_vaults_")).map((name) => ({ name })) };
-            },
-          };
+          return { all: () => runAll(args) };
         },
       };
     },
