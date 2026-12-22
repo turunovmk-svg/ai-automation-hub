@@ -43,6 +43,37 @@ class ScriptTransferTest {
         }
     }
 
+
+    @Test
+    fun `parse rejects oversized document before JSON decoding`() {
+        val oversized = "x".repeat(ScriptTransfer.MAX_IMPORT_CHARS + 1)
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(oversized)
+        }
+        assertTrue(error.message.orEmpty().contains("слишком большой"))
+        assertTrue(!error.message.orEmpty().contains(oversized.take(100)))
+    }
+
+    @Test
+    fun `parse rejects documents with too many scripts`() {
+        val scripts = List(ScriptTransfer.MAX_SCRIPTS_PER_DOCUMENT + 1) { "{}" }
+        val json = """{"app":"ai-automation-hub","version":1,"scripts":[${scripts.joinToString(",")}]}"""
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
+        assertTrue(error.message.orEmpty().contains("не более"))
+    }
+
+    @Test
+    fun `app mismatch error does not echo untrusted metadata`() {
+        val secretLike = "private-api-token-do-not-echo"
+        val json = """{"app":"${secretLike}","version":1,"scripts":[]}"""
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
+        assertTrue(!error.message.orEmpty().contains(secretLike))
+    }
+
     @Test
     fun `parse unsupported format version throws`() {
         val json = """{"app":"ai-automation-hub","version":99,"scripts":[]}"""
