@@ -475,9 +475,9 @@ fun SettingsScreen(
                         style = typography.bodyMedium
                     )
                     Text(
-                        text = imported.take(5).joinToString("\\n") {
+                        text = imported.take(5).joinToString("\n") {
                             "• " + it.name.take(80) + if (it.name.length > 80) "…" else ""
-                        } + if (imported.size > 5) "\\n… и ещё ${imported.size - 5}" else "",
+                        } + if (imported.size > 5) "\n… и ещё ${imported.size - 5}" else "",
                         color = colors.onSurface,
                         style = typography.bodyMedium,
                         modifier = Modifier.padding(top = 8.dp)
