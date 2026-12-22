@@ -320,5 +320,15 @@ GitHub compare results confirm PR branches must not be blindly combined:
 - Static review of `backend/src/index.ts` found no application-level auth check visible in `handleRequest()` for workflow/run routes. Infrastructure protections remain unknown. Tracked as P0 [Issue #24](https://github.com/turunovmk-svg/ai-automation-hub/issues/24); no deployment is permitted until the auth boundary and per-owner authorization are verified.
 - The repository has two separate Worker projects, `backend/worker/` and `backend/`, with different route contracts and placeholder D1 IDs. Reconcile roles before any deployment.
 - URL guard review confirmed syntax and DNS-preflight coverage for private/reserved IPs, noncanonical numeric IPv4, mixed DNS answers, DNS failures and redirect protections. External-browser preflight does not pin DNS.
-- Canonical status and requirement mapping were refreshed in [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md), commit `c5e3233d39a139e1ed0c990d3cb362300ea27658`.
+- Canonical status and requirement mapping were refreshed in [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md), latest commit `e20f1344a7eaaec28a57b8d331529b7d78ee7598`. The ledger distinguishes the account/sync Worker (bearer JWT checks visible) from the separate workflow/run Worker (application-level auth not visible in the inspected router); see Issue #24.
 - No APK packaging, device test, deployment, merge or release occurred. Continue from the full ordered plan in the requirements ledger; keep PRs draft and main unchanged.
+
+
+### Latest follow-up — backend route boundary (2026-12-22)
+
+- Latest requirements ledger commit: `e20f1344a7eaaec28a57b8d331529b7d78ee7598`.
+- Account Worker `backend/worker/src/index.ts` uses bearer JWT validation and checks that the user still exists. This is source inspection, not end-to-end auth verification.
+- Separate workflow Worker `backend/src/index.ts` remains the P0 question in [Issue #24](https://github.com/turunovmk-svg/ai-automation-hub/issues/24). Its routes must be checked against actual infrastructure access rules before deployment.
+- Both Worker configs contain placeholder/empty D1 database IDs; neither is deploy-ready.
+- GitHub exact-head run `51121595233` has successful backend and Android jobs; the separately reported CircleCI backend failure remains unclassified due unavailable logs.
+- Continue the complete ordered plan in the requirements ledger. Do not build, deploy, merge, or release without explicit approval.
