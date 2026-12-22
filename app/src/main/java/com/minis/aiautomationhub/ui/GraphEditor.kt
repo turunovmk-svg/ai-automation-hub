@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.consume
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,6 +65,7 @@ fun GraphEditor(
     modifier: Modifier = Modifier
 ) {
     val colors = hubColors()
+    val density = LocalDensity.current.density
 
     // Масштаб и смещение рабочей области
     var scale by remember { mutableStateOf(1f) }
@@ -147,7 +149,7 @@ fun GraphEditor(
                 onPortTap = onPortTap,
                 pendingPort = pendingPort,
                 onMoved = { dx, dy ->
-                    onNodeMoved(node.stepId, pos.x + dx / scale, pos.y + dy / scale)
+                    onNodeMoved(node.stepId, pos.x + dx / (scale * density), pos.y + dy / (scale * density))
                 }
             )
         }
