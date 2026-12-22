@@ -353,3 +353,11 @@ GitHub compare results confirm PR branches must not be blindly combined:
 - GitHub Actions run [51128732693](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51128732693) on that follow-up: backend succeeded; Android remained in progress at last check. CircleCI backend tests succeeded; its Android compile-only job status needs a fresh check. Do not report the new exact head as fully green until both Android jobs finish.
 - The docs PR #14 run [51127873554](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51127873554) failed Android compile because that branch is based on old main; backend passed. Do not chase these old Kotlin errors on a documentation-only branch. Reconcile source ancestry with PR #23 instead.
 - Policy: GitHub Actions is authoritative; CircleCI is redundant legacy CI until its integration is deliberately retired. Do not package/publish APK artifacts without separate explicit approval.
+
+
+## Latest continuation — 2026-12-22
+
+- Source branch HEAD: `baa5a6da2a56ac222bf02409bfa1e5a43f1ff77d`.
+- Latest source change centralizes script-ID validation across local and remote mutation paths; three regression tests were added. Exact-head CI is still unverified; previous green GitHub Actions run [51172634385](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51172634385) is for the prior SHA `14a9e7ff...`.
+- Overall product readiness remains 37% pending exact-head validation and end-to-end gates. The authoritative status and full remaining plan are in [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md).
+- Do not merge, package APK, test on device, deploy or release without the existing separate approvals.

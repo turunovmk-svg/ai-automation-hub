@@ -1,6 +1,6 @@
 # AI Automation Hub — requirements ledger
 
-Last reviewed: 2026-12-22 (source branch checkpoint `d1e171ca6e060dfbe374cc8f63ffa150686a73dc`; exact-head CI for preceding source SHA `c15b4949c0372a4a6f0c4b6e3ddf863783eaab12` passed in run #51159103252; CI for `d1e171ca...` not yet confirmed)
+Last reviewed: 2026-12-22 (source branch checkpoint `baa5a6da2a56ac222bf02409bfa1e5a43f1ff77d`; GitHub Actions run `51172634385` passed on preceding source SHA `14a9e7ff01eb2650081834d7aac49e1b03f00919`; the newest script-ID validation change is not yet CI-verified)
 Legend:
 - **VERIFIED** — implementation and relevant verification evidence are available.
 - **PARTIAL** — some implementation exists, but scope or integration is incomplete.
@@ -1843,3 +1843,31 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 12. Continue managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 13. Reconcile PRs #15–#21 file by file; keep `PROJECT_INDEX.md` and this ledger as canonical navigation/status with exact SHA/test evidence.
 14. After automated gates pass, request separate approval for remote APK packaging and device validation. Never merge/deploy/release without explicit approval.
+
+
+## Continuation checkpoint — script identity validation and exact-head CI gap (2026-12-22)
+
+- Source branch: `fix/p0-main-kotlin-compile-2026-12-22`.
+- Current source HEAD: `baa5a6da2a56ac222bf02409bfa1e5a43f1ff77d`.
+- Implementation commit: `5ce56599b791f53f983eb8c9b58c082c8aa3d7b5` — centralizes the existing ID rule in `isValidScriptId` and applies it consistently to single-script save/lookup, local deletion, single remote deletion, batch remote deletion, and tombstone advance/clear. The rule is aligned with the pre-existing batch validation regex; no ID format was invented.
+- Tests added to `app/src/test/java/com/minis/aiautomationhub/script/ScriptRepositoryBatchPersistenceTest.kt`: invalid IDs rejected by save/lookup; single remote deletion rejects invalid identity and version without mutation; local deletion rejects malformed IDs without changing valid scripts.
+- Read-back verified both changed source files and their blob SHAs: `ScriptRepository.kt` blob `a5720de0b0dba31f415f089e858d9d1d039dfa30`; test blob `c44117f7f798046358c1bcd60cf81bbccec2df82`.
+- Exact-head CI is **UNVERIFIED**. GitHub Actions run [51172634385](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51172634385) completed successfully on previous SHA `14a9e7ff01eb2650081834d7aac49e1b03f00919`, not on `baa5a6da...`. The connected GitHub API exposes read operations and rerun-existing-jobs, but no workflow-dispatch write action; API-created commits have not generated a new Actions run. Do not label the new tests green. Workflow `.github/workflows/build-apk.yml` does declare `workflow_dispatch`; use an authorized UI/manual dispatch only if needed and available without incurring an unapproved paid cost.
+- The change is a validation consistency fix, not a storage durability milestone. `ScriptRepository` still uses SharedPreferences; process-death/disk-failure durability remains open. Do not increase overall product readiness based on authored tests before exact-head validation.
+- `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains open/draft/unmerged. No APK packaging, device testing, deployment, merge or release.
+
+### План следующих действий
+
+1. Obtain exact-head CI for `baa5a6da...` using the declared `workflow_dispatch` path if authorized/available; otherwise keep the CI gap explicit and avoid further unverified code stacking.
+2. Inspect and test graph gesture integration: one persistence per completed drag, cancel rollback, scale/density conversion, two-pointer pan/zoom, refreshed closures, saved/reopened positions, and nested branch/Loop/Foreach edges.
+3. Choose and implement a bounded storage durability approach (Room transaction or recoverable journal) with tests for overwrite=false, tombstones, failed commits, process death and disk failures; do not call SharedPreferences writes crash-safe without evidence.
+4. Complete editor/preflight integration and accessibility checks: nested traversal, edit refresh, warning/error launch gate, script switching, import collisions, save failures, touch targets, font scaling and truthful execution-state display.
+5. Implement explain-and-fix with exact failing step/cause, minimal diff preview and explicit apply confirmation.
+6. Continue URL/SSRF review: DNS rebinding, redirect parity, WebView subresources, managed-proxy boundary and external-browser TOCTOU.
+7. Audit sensitive-header/secret lifecycle across editor, import/export, sync, runtime, checkpoints, history, providers and logs.
+8. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+9. Resolve backend Worker provenance/API contracts; verify owner-scoped authorization and negative tests for missing/wrong credentials and cross-owner access. Keep deployment blocked.
+10. Complete safe backup/restore preview, run notifications, secret-use inventory and rotation.
+11. Continue managed AI browser profile isolation and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+12. Reconcile PRs #15–#21 file by file; preserve the single canonical index and ledger with exact source SHA/test evidence.
+13. After automated gates pass, request separate approval for remote APK packaging and device validation. Never merge/deploy/release without explicit approval.
