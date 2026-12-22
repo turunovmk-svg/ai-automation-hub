@@ -40,8 +40,8 @@ At the last metadata refresh, PRs #14–#21 were open, draft, unmerged and repor
 
 - Documentation/requirements ledger: 100% of the current documentation set exists; keep it synchronized with code changes.
 - Branch inventory: 100% of the first-pass branch/PR list; full ancestry and patch-overlap reconciliation: 35%.
-- Static source/config audit: approximately 40%.
-- Full source defect audit: approximately 27%.
+- Static source/config audit: approximately 42%.
+- Full source defect audit: approximately 29%.
 - Build/test/CI verification: 0%.
 - Integrated app/device/release verification: 0%.
 
