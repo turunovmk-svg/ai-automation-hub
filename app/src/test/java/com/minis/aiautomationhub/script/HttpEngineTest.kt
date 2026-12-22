@@ -150,6 +150,10 @@ class HttpEngineTest {
             "Authorization" to "Bearer top-secret",
             "X-Api-Key" to "private",
             "Cookie" to "session=secret",
+            "X-Client-Key" to "custom-key-secret",
+            "X-Auth-Mode" to "custom-auth-secret",
+            "X-Session-Id" to "custom-session-secret",
+            "X-Client-Credential" to "custom-credential-secret",
             "Accept" to "application/json",
             "Content-Type" to "application/json"
         )
@@ -157,6 +161,10 @@ class HttpEngineTest {
         assertFalse(headers.containsKey("Authorization"))
         assertFalse(headers.containsKey("X-Api-Key"))
         assertFalse(headers.containsKey("Cookie"))
+        assertFalse(headers.containsKey("X-Client-Key"))
+        assertFalse(headers.containsKey("X-Auth-Mode"))
+        assertFalse(headers.containsKey("X-Session-Id"))
+        assertFalse(headers.containsKey("X-Client-Credential"))
         assertTrue(headers.containsKey("Accept"))
         assertTrue(headers.containsKey("Content-Type"))
     }
