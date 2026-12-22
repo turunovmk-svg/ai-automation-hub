@@ -470,3 +470,41 @@ Current estimates: overall product 33% (scope estimate). P0 candidate reconcilia
 - These are source-level changes read back from GitHub; no exact-head CI run exists yet. Previous successful run 51111870989 applies only to parent SHA d11d6ea2a6724359310d6250435dea88497cfa9c.
 - UX-03 remains PARTIAL. These two defects have candidate fixes pending verification; still open: empty workflow guidance/guard, graph port discoverability and touch targets, accessibility/font scaling, AI failure recovery and end-to-end device testing.
 - Overall product estimate remains 33%; P0 security/branch reconciliation 2–5 working days; controlled APK MVP 1–2 weeks; full product 6–12 weeks / 160–280 engineering hours.
+
+
+## Exact-head CI checkpoint — 2026-12-22, latest candidate
+
+- Candidate PR #23 head `81c47df01fd47b77e0667d2ed6b6a938f622a7c3`; parent `d11d6ea2a6724359310d6250435dea88497cfa9c`.
+- Workflow run `51113016559`: Android job `157838113732` completed successfully, including SDK setup and `Compile Android Kotlin and run unit tests (no APK packaging)`; backend job `157838113281` passed type-check, build, tests, SQL atomicity and HTTP smoke tests.
+- Therefore the two UX fixes in `HomeScreen.kt` (refresh scripts/mode/history on ON_RESUME) and `TemplatesScreen.kt` (show save errors and preserve entered parameters) are verified to compile and pass the branch's unit tests on this exact SHA. This does not prove usability or device behavior.
+- PR #23 remains open/draft/unmerged; main SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK, device test, deployment, merge or release.
+
+### Current scope estimates (updated after exact-head CI)
+
+- Canonical documentation/index: 96% (canonical files exist; continuous sync remains).
+- Branch inventory: 100%; ancestry/overlap reconciliation: 45%.
+- Static source audit: 60%; security/defect audit: 42%.
+- Candidate compile/unit CI: 90% for the current candidate branch only; main and APK packaging are unverified.
+- UX correctness: beginner 35%, professional 38%; source-only audit, not device/user testing.
+- Security regression coverage: 20%; runtime cancellation/lifecycle: 35%.
+- Editor/runtime parity and import/export: 35%; managed AI browser: 25%; integrations/auth/sync: 20%.
+- APK/device/release readiness: 0%; overall product scope estimate: 34%.
+
+### Remaining time estimate
+
+- P0 security fixes and branch reconciliation: 2–5 working days.
+- Controlled, verified APK MVP after explicit approval: 1–2 weeks.
+- Full product: 6–12 weeks (approximately 160–280 engineering hours), depending on external API/access constraints and integration gaps. These are estimates, not guarantees.
+
+## План следующих действий
+
+1. Continue source-level UX P0: explain/guard empty workflows, improve graph connection discoverability, selected-port feedback, cancel/undo pending connection and accessibility/touch targets.
+2. Continue URL/SSRF parity audit across redirects, DNS rebinding, IPv6 zone identifiers, URL credentials and ACTION_VIEW/HttpEngine/browser proxy.
+3. Verify sensitive-header enforcement across editor, import/export, sync and runtime; audit secret-store initialization/key-loss and redaction.
+4. Test actual in-flight HTTP cancellation, Worker stop, process death, lock expiry and duplicate runs.
+5. Complete bounded import/export UI/error handling and graph/editor/runtime parity.
+6. Reconcile PR #15/#23 and overlapping branches by exact ancestry/diff; keep main unchanged and do not blind-merge.
+7. Audit backend Worker roles, D1 bindings, auth/sync contracts and migrations; do not deploy.
+8. Continue managed browser observe/act/verify, session isolation, origin-bound consent and prompt-injection defense; then Telegram Saved Messages search/save/dedupe and X/TikTok constraints.
+9. Keep only the canonical index, requirements ledger, UX audit and branch reconciliation; update exact SHA/evidence/status in one focused documentation commit.
+10. After source/automated gates, request explicit approval for controlled remote APK packaging, then separate approval for device validation. Never build locally on POCO M5; no merge/deploy/release without approval.

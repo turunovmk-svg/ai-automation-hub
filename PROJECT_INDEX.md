@@ -18,7 +18,7 @@ This file is the entry point for project work. Start here instead of searching c
 - Repository: `turunovmk-svg/ai-automation-hub`
 - Last confirmed PR base/main SHA: `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd` (refreshed as the base SHA of PRs #14–#21; no newer main SHA confirmed in this pass).
 - Product: one user-facing Android app, AI Automation Hub. Llama Diagnostic is not a separate user-facing app.
-- Build/test/CI: not run during the current static-review work.
+- Exact-head CI: PR #23 candidate `81c47df01fd47b77e0667d2ed6b6a938f622a7c3`, run `51113016559`, passed Android Kotlin compile + unit tests and backend checks. No APK packaging or device validation.
 - No PR has been merged as part of this work. Do not merge, deploy or release without explicit user approval.
 - Do not build locally on the user's POCO M5; it has previously overheated/glitched during local builds. Prefer a controlled remote/free CI run only after user authorization.
 
@@ -206,3 +206,12 @@ PR #23 run 51111105829 passed Android Kotlin compile/unit tests and backend chec
 - Two P0 usability fixes are now authored on PR #23 candidate at 81c47df01fd47b77e0667d2ed6b6a938f622a7c3: Home refreshes persisted scripts, experience mode and execution history on lifecycle resume; template-save failures are displayed without closing the dialog or losing entered parameters.
 - Latest SHA 81c47df01fd47b77e0667d2ed6b6a938f622a7c3 has no Actions run recorded yet. Do not treat parent CI as validation of these UI changes.
 - Next: obtain exact-head CI; fix any compile/test issues; then continue UX P0 empty-workflow validation and graph-editor discoverability.
+
+
+## Continuation checkpoint — 2026-12-22, exact head verified
+
+- PR #23 remains open/draft/unmerged; exact head `81c47df01fd47b77e0667d2ed6b6a938f622a7c3` passed run `51113016559`: Android `:app:compileDebugKotlin` + `:app:testDebugUnitTest`; backend type-check/build/tests, SQL idempotency atomicity and HTTP smoke tests. No APK packaged.
+- The Home resume refresh and template-save error-preservation fixes are now CI-verified on that exact head.
+- Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; no merge, deploy, release or device test.
+- UX remains PARTIAL; graph editor, blank workflow guidance, secret/SSRF parity and cancellation require further review.
+- Current scope estimate: product 34%; not an automated metric or test coverage. See the requirements ledger for full ordered continuation and time estimates.
