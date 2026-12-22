@@ -1778,3 +1778,31 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Latest implementation also includes all-or-nothing malformed-import rejection and import-preview blocking for blank script names.
 - No APK packaging, physical device testing, merge, deployment or release. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains draft/open.
 - Readiness remains 37%; next engineering block after CI is durable storage/import recovery, then UI-level graph gesture tests. The full 13-step plan remains unchanged.
+
+## Continuation checkpoint — remote deletion batch regression coverage (2026-12-23)
+
+- Source branch: `fix/p0-main-kotlin-compile-2026-12-22`.
+- Source HEAD: `fdbaa1d4f50e0a2be6b37a05f7624077824939e4` (commit: [test: cover atomic remote deletion batch semantics](https://github.com/turunovmk-svg/ai-automation-hub/commit/fdbaa1d4f50e0a2be6b37a05f7624077824939e4)).
+- Changed only the existing test file `app/src/test/java/com/minis/aiautomationhub/script/ScriptRepositoryBatchPersistenceTest.kt`; no duplicate test/report files were created.
+- Added four regression cases for `ScriptRepository.applyRemoteDeletionsAtomically`: invalid ID rejects the batch before mutation; a conflict with a newer local version rejects the whole batch without deleting earlier entries; a stale remote deletion preserves a newer local tombstone; and a successful remote batch removes scripts and matching tombstones together.
+- Prior source SHA `fea0f6ca8bf24dff59c085c174d17c100f6600fe` passed GitHub Actions run [51170963336](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51170963336): Android Kotlin compile/JVM unit tests and backend type-check/build/tests/Worker/SQL/HTTP checks all succeeded. This prior green run does **not** validate the new tests.
+- After commit `fdbaa1d4...`, GitHub Actions run lookup returned no exact-head run and the combined-status endpoint returned no statuses. Treat the new test commit as **CI unverified**, not green. This may mean the API-created commit did not trigger a workflow; do not claim tests ran.
+- Static review of the four assertions against the current implementation indicates the expected behavior matches the batch preflight and single-editor write path. This is not a substitute for execution.
+- PR #23 remains open/draft/unmerged. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No merge, APK packaging, device test, deployment or release.
+- Storage still uses SharedPreferences; the tests strengthen behavior coverage but do not provide process-death/disk-failure proof or complete a Room/recoverable-journal migration. Backend authorization/owner-scoping blocker [Issue #24](https://github.com/turunovmk-svg/ai-automation-hub/issues/24) remains open.
+
+### План следующих действий
+
+1. Restore exact-head CI evidence for `fdbaa1d4...`; if workflow dispatch cannot be triggered through the connected GitHub integration, report that limitation rather than claim success.
+2. Finish graph gesture integration tests: one persistence per completed gesture, cancellation, two-finger pan/zoom, save/reopen, and nested branch/Loop/Foreach edges.
+3. Complete storage durability design and tests: mixed overwrite=false, tombstones, failed commits, process-death recovery and disk failures; decide Room transaction vs recoverable journal before implementation.
+4. Finish editor/preflight end-to-end and accessibility checks: nested traversal, refresh after edits, warning/error launch gate, script switching, collisions, save failures, touch targets, font scaling and truthful execution display.
+5. Implement explain-and-fix with exact step/cause, minimal diff preview and explicit confirmation.
+6. Continue URL/SSRF audit for DNS rebinding, redirect parity, WebView subresources, managed proxy boundaries and external-browser TOCTOU.
+7. Audit sensitive-header/secret lifecycle across editor, import/export, sync, runtime, checkpoints, history, providers and logs.
+8. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+9. Resolve backend Worker provenance and route contract; implement owner-scoped authorization and negative tests for missing/wrong credentials and cross-owner access. Keep deployment blocked.
+10. Complete safe backup/restore preview, run notifications and secret-use inventory/rotation.
+11. Continue managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+12. Reconcile PRs #15–#21 file by file; maintain `PROJECT_INDEX.md` and this ledger as canonical navigation/status, with exact SHA and test evidence.
+13. After automated gates pass, request separate approval for remote APK packaging and separate device validation. Never merge/deploy/release without explicit approval.
