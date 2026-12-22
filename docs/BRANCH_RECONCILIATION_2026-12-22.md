@@ -161,6 +161,10 @@ The follow-up static audit is documented in [`docs/STATIC_SOURCE_AUDIT_2026-12-2
 - Current metadata recheck: PR #15 open/draft/unmerged/mergeable=true; #16 open/draft/unmerged/mergeable=true; #17 open/draft/unmerged/mergeable=true; #18 is open/draft/unmerged (mergeability needs a fresh recheck). PR #14 remains open/draft/unmerged; GitHub metadata reported mergeable=false in the latest fetch, though the branch compare previously reported 0 commits behind main. Exact reason has not been established; do not merge until it is clarified.
 - Current estimated progress: documentation and ledger updates 100%; branch-name inventory 100% but ancestry/overlap reconciliation 35%; static configuration/source review ~30%; full source audit ~20%; execution verification (tests/build/CI) 0%.
 
+## Latest source branch — bounded import/export document
+
+[PR #21](https://github.com/turunovmk-svg/ai-automation-hub/pull/21), branch `fix/script-transfer-import-size-guard-2026-12-22`, HEAD `8919c048569fd8ecf8026f9294fcdbe06f1f896a`, proposes limits in `ScriptTransfer.kt` and tests in `ScriptTransferTest.kt`. The wrapper import previously had no overall document size/count limit, and duplicate valid IDs were accepted. The draft caps transfer documents at 5,000,000 characters and 500 scripts and rejects duplicate IDs. Compare: 2 commits ahead/0 behind, only two files changed. Read-back verified; tests/build/CI not run. The UI/caller's safe handling of the new errors is still unknown.
+
 ## Further audit — persistent secrets, execution and backend configuration
 
 A new draft fix is available: [PR #19](https://github.com/turunovmk-svg/ai-automation-hub/pull/19). Main initializes the Keystore-backed secret store in `MainActivity.onCreate()`, but `AppSecrets` defaults to an in-memory store and `ScriptRunnerWorker.doWork()` had no initialization. A WorkManager process started without MainActivity could therefore fail to resolve saved secrets. PR #19 initializes the persistent store before worker execution. It is draft/unmerged; compare reports one commit ahead and zero behind, but PR metadata returned mergeable=false. Reason unknown.
@@ -172,7 +176,7 @@ Additional static observations:
 - `backend/worker/wrangler.toml` contains the literal placeholder `REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID`. Deployment cannot be considered configured until the real account/database binding is supplied and health/auth/sync contracts are tested. Do not deploy or replace the placeholder with a guessed ID.
 - `AndroidSecretStore` uses Android Keystore AES-GCM and records failed decryptions as corrupted names; existing tests cover replaceAll basics but do not establish key-loss recovery UX, import/export boundaries or all corrupted-data cases.
 
-Updated estimate after this pass: static source/config audit ~35%; full source audit ~22%; no test/build/CI execution (0%).
+Updated estimate after this pass: static source/config audit ~40%; full source audit ~27%; no test/build/CI execution (0%). Latest metadata refresh: PRs #14–#21 are open, draft, unmerged and report mergeable=true; refresh exact heads/bases and compare results immediately before integration.
 
 ## Further audit — iterative graph validation
 
@@ -182,9 +186,9 @@ Draft PR [#20](https://github.com/turunovmk-svg/ai-automation-hub/pull/20), bran
 
 ## Next reconciliation steps
 
-1. Read PR #3/#4/#5/#8/#9/#12 patches and comments, then build an exact ancestry/dependency DAG.
+1. Refresh PR #14–#21 exact head/base SHAs and statuses, then read PR #3/#4/#5/#8/#9/#12 patches/comments and build an exact ancestry/dependency DAG.
 2. Compare candidate file contents for Gradle/module graph, manifests, workflow runner, graph validator, HTTP/SSRF, browser safety and backend migrations.
 3. Pick the smallest safe integration sequence; identify duplicate/superseded fixes without deleting any branch.
-4. Update requirements ledger with exact selected branch/file/test evidence.
+4. Review import UI handling for PR #21 errors and update requirements ledger with exact selected branch/file/test evidence.
 5. Fix only confirmed issues on a separate source branch, one bounded patch at a time; add regression tests and perform static review.
 6. Only after source review is complete and the user authorizes it, run the first CI build/test pass. No merge, deployment, or release without explicit approval.
