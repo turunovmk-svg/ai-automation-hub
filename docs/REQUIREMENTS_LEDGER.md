@@ -812,3 +812,31 @@ No merge, deployment, release, APK packaging or device test has been performed.
 5. Continue URL/SSRF, secret lifecycle, cancellation/recovery, editor/runtime parity and UX P0 work.
 6. Reconcile PRs #15–#21 by file-level evidence and keep canonical docs synchronized.
 7. Ask separately before APK packaging/device validation; no merge, deploy or release without approval.
+
+
+## Preflight diagnostics redaction checkpoint — 2026-12-22
+
+- Code branch: `fix/p0-main-kotlin-compile-2026-12-22`; latest source commit at this checkpoint: `1bef7a6cbd4d717a5c1cf0a607da8a1e05ec8ba0`. PR #23 remains open/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- **Finding fixed in source:** `ScriptGraphValidator` previously interpolated user-controlled values into diagnostics: unreachable-step labels could include a URL, log text, notification title or package; broken connection warnings included imported step IDs; duplicate-ID errors echoed the ID. The preflight UI showed these messages, creating a possible secret/credential disclosure path for malicious or accidental imported content.
+- **Changes:** `app/src/main/java/com/minis/aiautomationhub/script/ScriptGraph.kt` now uses generic diagnostic text for unreachable steps, broken connections and duplicate IDs. `app/src/test/java/com/minis/aiautomationhub/script/ScriptGraphValidatorTest.kt` adds a regression test using a URL with user-info and token-like path/IDs, asserting diagnostics do not echo these values. `app/src/main/java/com/minis/aiautomationhub/ui/ScenarioDetailScreen.kt` displays a safe step number rather than the raw imported step ID.
+- **Commits:** `a3039c0bbbc44c11c96c0cac77f81b81d4f6b0db` (redaction), `719cf219fb95e00d225655796698991a59145377` (regression test), `1bef7a6cbd4d717a5c1cf0a607da8a1e05ec8ba0` (safe UI step reference).
+- **Verification:** latest Actions runs for intermediate commits are in progress/queued; exact-head CI for `1bef7a6...` has not appeared yet. Do not mark the fix CI-verified until a run for that exact SHA completes. No APK packaging, device test, merge, deployment or release.
+- **Preflight scope remains limited:** currently validates graph structure and classifies actions/effects. It does not yet resolve missing runtime inputs/secrets or permissions, and it does not simulate execution. Those must remain explicitly out of scope until implemented and tested.
+
+### Ordered remaining plan
+1. Verify exact-head Actions for `1bef7a6...`; diagnose and fix any compile/test failure, then re-run on the new head.
+2. Add tests for preflight refresh after editing, action classification, nested traversal, empty workflow and secret-safe diagnostics; verify the run button is disabled only on blocking errors.
+3. Continue editor-flow verification: select nested graph node → property editor → edit/save → reopen; script switching/ID collisions; save failures; simple mode, touch targets, font scale/accessibility and truthful execution visualization.
+4. Implement explain-and-fix validation with exact step navigation, cause, proposed diff and explicit confirmation before applying.
+5. Complete URL/SSRF review: DNS rebinding, redirects, browser proxy, subresources and external-browser TOCTOU.
+6. Complete secret/header lifecycle audit across editor, import/export, sync, runtime, checkpoints, history and provider adapters.
+7. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and headless secret access.
+8. Reconcile workflow Worker source/deployment provenance and authorization model; add negative and owner-scope tests; keep issue #24 open until resolved.
+9. Complete safe import/export/backup and restore preview, notifications, and secret-use inventory/rotation.
+10. Continue managed browser isolation and plan-act-observe-verify; audit Telegram Saved Messages search/deduplication and X/TikTok API/auth contracts.
+11. Reconcile PRs #15–#21 file-by-file only; update canonical index/ledger/audits with exact evidence and avoid duplicate docs.
+12. After automated gates pass, request explicit approval for remote APK packaging; request separate approval for device validation. No merge, deployment or release without approval.
+
+### Estimate at this checkpoint
+- Overall product readiness remains **37%**; the diagnostics-redaction change is a security correction, not a large increase in overall product scope.
+- Remaining full-product effort remains **6–12 weeks / 160–280 engineering hours**; near-term P0 audit and branch reconciliation **2–5 working days**, subject to CI findings. Remote APK MVP estimated **1–2 weeks after explicit approval**.
