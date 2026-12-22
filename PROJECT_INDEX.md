@@ -142,3 +142,12 @@ This section supersedes older blanket statements above that no CI was run, but o
 ### Immediate next action
 
 Compare PR #15 and PR #23 head/base snapshots for the compiler-error files, reconcile their intended order, then refresh the static audit and branch reconciliation. Keep the project index and requirements ledger as the canonical entry points; do not create duplicate status documents.
+
+
+### Latest continuation — cancellation race patch (2026-12-22)
+
+- PR #23 branch now captures the active coroutine `Job` in `ScriptRunner.run()` and combines its activity state with the explicit cancellation flag before each engine step.
+- Added `app/src/test/java/com/minis/aiautomationhub/script/ScriptRunnerCancellationTest.kt` with four focused cases.
+- Source commit `3ba60d017039292b2f4d8e528270318f3e528c61`; regression test commit `acd39b21aedc626a9dacc4cfb9251c4ff09b17ed`. The change is branch-only; exact-head CI verification is pending.
+- Canonical detail and remaining limitation are recorded in `docs/REQUIREMENTS_LEDGER.md`. Do not claim cancellation is fully verified until CI passes and blocking-host-operation behavior is separately tested.
+- Main remains unchanged. No merge, APK packaging, device test, deployment or release.
