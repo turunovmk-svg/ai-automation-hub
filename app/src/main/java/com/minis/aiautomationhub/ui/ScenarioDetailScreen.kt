@@ -113,8 +113,11 @@ fun ScenarioDetailScreen(
                         modifier = Modifier.padding(top = 6.dp)
                     )
                     preflight.validationIssues.take(5).forEach { issue ->
+                        val stepNumber = issue.stepId?.let { stepId ->
+                            preflight.actions.firstOrNull { it.stepId == stepId }?.index
+                        }
                         Text(
-                            text = "${if (issue.severity.name == "ERROR") "ОШИБКА" else "ПРЕДУПРЕЖДЕНИЕ"}${issue.stepId?.let { " · ${it.take(8)}" } ?: ""}: ${issue.message}",
+                            text = "${if (issue.severity.name == "ERROR") "ОШИБКА" else "ПРЕДУПРЕЖДЕНИЕ"}${stepNumber?.let { " · ШАГ $it" } ?: ""}: ${issue.message}",
                             style = typography.monoSmall,
                             color = if (issue.severity.name == "ERROR") Color(0xFFFF6A55) else colors.onSurfaceVariant,
                             modifier = Modifier.padding(top = 5.dp)
