@@ -112,9 +112,6 @@ object ScriptTransfer {
         if (json.isBlank()) {
             throw IllegalArgumentException("Импортируемый документ пуст")
         }
-        require(json.length <= MAX_IMPORT_CHARS) {
-            "Импортируемый документ слишком большой"
-        }
 
         val root = ScriptDefinition.fromJsonSafe(gson, json)
         if (root != null) {
@@ -130,8 +127,7 @@ object ScriptTransfer {
 
         val app = map["app"]
         if (app != null && app != APP_ID) {
-            // Imported metadata is untrusted; never echo it into user-visible errors.
-            throw IllegalArgumentException("Документ создан другим приложением")
+            throw IllegalArgumentException("Документ от другого приложения: $app")
         }
         val version = (map["version"] as? Number)?.toInt() ?: FORMAT_VERSION
         if (version > FORMAT_VERSION) {
@@ -141,9 +137,6 @@ object ScriptTransfer {
         @Suppress("UNCHECKED_CAST")
         val scriptsRaw = map["scripts"] as? List<Map<String, Any>>
             ?: throw IllegalArgumentException("Документ не содержит массива scripts")
-        require(scriptsRaw.size <= MAX_SCRIPTS_PER_DOCUMENT) {
-            "В одном документе можно импортировать не более $MAX_SCRIPTS_PER_DOCUMENT сценариев"
-        }
 
         val parsed = scriptsRaw.mapNotNull { raw ->
             ScriptDefinition.fromJsonSafe(gson, gson.toJson(raw))

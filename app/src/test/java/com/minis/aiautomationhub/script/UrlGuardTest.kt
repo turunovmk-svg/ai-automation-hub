@@ -61,7 +61,13 @@ class UrlGuardTest {
 
 
     @Test fun rejectsPrivateIpv6LiteralsAtSyntaxStage() {
-        listOf("https://[fe80::1]/", "https://[fc00::1]/", "https://[::1]/", "https://[2001:db8::1]/").forEach { url ->
+        listOf(
+            "https://[fe80::1]/",
+            "https://[fe80::1%25eth0]/",
+            "https://[fc00::1]/",
+            "https://[::1]/",
+            "https://[2001:db8::1]/"
+        ).forEach { url ->
             assertFalse("Should block $url", UrlGuard.checkSyntax(url).valid)
         }
         assertTrue(UrlGuard.checkSyntax("https://[2606:4700:4700::1111]/").valid)

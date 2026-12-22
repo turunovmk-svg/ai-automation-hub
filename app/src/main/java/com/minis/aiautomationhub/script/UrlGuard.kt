@@ -76,6 +76,11 @@ object UrlGuard {
         }
         val lowerHost = host.lowercase()
         val unbracketedHost = lowerHost.removePrefix("[").removeSuffix("]")
+        // Scoped IPv6 literals depend on a local interface identifier and are not
+        // valid remote destinations for this engine. Reject them before DNS/socket use.
+        if (unbracketedHost.contains('%')) {
+            return UrlCheck(false, "IPv6 zone identifiers are blocked")
+        }
         // IPv6 literals beginning with :: are unspecified, loopback, mapped, or
         // deprecated IPv4-compatible forms; do not accept them as network targets.
         if (unbracketedHost.startsWith("::")) {
