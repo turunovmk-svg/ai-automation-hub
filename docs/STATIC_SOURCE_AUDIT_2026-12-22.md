@@ -81,6 +81,19 @@ Proposed fix: [PR #20](https://github.com/turunovmk-svg/ai-automation-hub/pull/2
 - Only `ScriptGraph.kt` and `ScriptGraphValidatorTest.kt` changed (48 additions, 20 deletions).
 - Read-back and compare verify 2 commits ahead/0 behind main. PR is draft/unmerged; latest metadata reports mergeable=false, exact reason unknown. No tests/build/CI.
 
+## Confirmed finding D — workflow transfer parser lacks a document-level bound
+
+Source: `app/src/main/java/com/minis/aiautomationhub/script/ScriptTransfer.kt`, main blob `966f459cd86930a8868a0ad8f3a253c87caed065`.
+
+`ScriptDefinition.fromJsonSafe()` bounds each serialized script to 1,000,000 characters and nesting depth 64, but the wrapped import path first parses the entire transfer document into a Gson map without an outer size limit or script-count limit. A document can therefore cause substantial allocation before each entry reaches the per-script bound. The wrapper also accepted duplicate valid script IDs, making downstream persistence order-dependent. Export did not enforce matching collection/document limits.
+
+Proposed fix: [PR #21](https://github.com/turunovmk-svg/ai-automation-hub/pull/21), branch `fix/script-transfer-import-size-guard-2026-12-22`, HEAD `8919c048569fd8ecf8026f9294fcdbe06f1f896a`.
+- Limit transfer import/export to 5,000,000 characters and 500 scripts.
+- Reject duplicate valid IDs in wrapped imports.
+- Add four regression tests for oversized input, too many scripts, duplicate IDs and oversized export collections.
+- Two files changed; read-back and compare verified, two commits ahead/zero behind main.
+- No tests/build/CI. UI handling of the new `IllegalArgumentException` messages remains unverified.
+
 ## Other configuration findings retained
 
 - Main `settings.gradle.kts` includes only `:app`; PR #3's candidate settings also includes `:llama-diagnostic`. Make a deliberate architecture decision before merging either module graph.
@@ -99,22 +112,22 @@ Proposed fix: [PR #20](https://github.com/turunovmk-svg/ai-automation-hub/pull/2
 - [#19 background persistent secret-store initialization](https://github.com/turunovmk-svg/ai-automation-hub/pull/19) — draft, unmerged; latest PR metadata reported mergeable=false, compare shows 1 ahead/0 behind, reason unknown.
 - [#20 iterative graph cycle detection](https://github.com/turunovmk-svg/ai-automation-hub/pull/20) — draft, unmerged; compare shows 2 ahead/0 behind, PR metadata reported mergeable=false, reason unknown.
 
-No source PR has been merged. No build/test/CI/deployment was run.
+No source PR has been merged. No build/test/CI/deployment was run. Latest metadata refresh showed PRs #14–#21 open, draft, unmerged and mergeable=true; this is only a point-in-time flag and must be refreshed before integration.
 
 ## Progress estimate
 
 - Documentation and persistent requirements ledger: 100% for the created docs set and recorded findings.
 - Branch inventory: 100% of the 40 branch names and 10 open PRs captured at first pass; full ancestry/overlap reconciliation remains 35%.
-- Static configuration/source audit: approximately 38% (selected build, manifest, workflow, HTTP, URL, engine, worker, browser paths reviewed; no build).
-- Security/reliability fixes prepared in isolated drafts: PR #16 browser confirmation, #17 numeric IP syntax, #18 sensitive headers, #19 worker secret-store initialization, #20 iterative graph validation, plus config PR #15; 0% execution verification.
-- Full source defect audit: approximately 25% estimate.
+- Static configuration/source audit: approximately 40% (selected build, manifest, workflow, HTTP, URL, engine, worker, browser, secret store, graph and import/export paths reviewed; no build).
+- Security/reliability fixes prepared in isolated drafts: PR #16 browser confirmation, #17 numeric IP syntax, #18 sensitive headers, #19 worker secret-store initialization, #20 iterative graph validation, #21 import/export bounds, plus config PR #15; 0% execution verification.
+- Full source defect audit: approximately 27% estimate.
 - Test/build/release verification: 0%, intentionally not started.
 
 ## Next actions
 
-1. Recheck PR #15–#19 metadata and investigate why PR #14/#19 report mergeable=false despite compare metadata.
+1. Refresh PR #14–#21 metadata and exact head/base SHAs before any integration.
 2. Review the two security patches for regression-test completeness and inspect the remaining `UrlGuard` call sites.
-3. Continue static audit of secret storage/key-loss handling, sensitive-header validation, workflow graph consistency, scheduling/locking/checkpoints and backend contracts.
+3. Continue static audit of secret storage/key-loss handling, sensitive-header validation, workflow graph consistency, scheduling/locking/checkpoints, import/export caller UX and backend contracts.
 4. Inspect PR #3/#4/#5/#8/#9/#12 patch overlap and no-common-ancestor branches; establish a minimal integration sequence.
 5. Update requirements ledger with evidence and status for each feature.
 6. After static review, request approval for one quota-safe CI validation pass. Do not merge, deploy or release without explicit approval.
