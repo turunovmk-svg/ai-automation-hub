@@ -66,27 +66,51 @@ object ScriptGraphBuilder {
         // Without these continuation edges, a graph such as Condition -> Notify
         // visually ends at the branch leaves even though the runner continues with
         // the following step after the selected branch returns.
+        data class PendingContinuation(
+            val parentId: String,
+            val portId: String,
+            val children: List<ScriptStep>,
+            val continuationId: String
+        )
+
         fun connectBranchCompletion(
             parentId: String,
             portId: String,
             children: List<ScriptStep>,
             continuationId: String
         ) {
-            if (children.isEmpty()) {
-                // An empty branch is a valid no-op path to the next sibling.
-                edges.add(GraphEdge(parentId, portId, continuationId))
-                return
-            }
-            when (val last = children.last()) {
-                is ScriptStep.Condition -> {
-                    connectBranchCompletion(last.id, "true", last.onTrue, continuationId)
-                    connectBranchCompletion(last.id, "false", last.onFalse, continuationId)
+            // Use an explicit stack: imported workflows may contain thousands of nested
+            // conditions. Graph construction must not reintroduce recursive stack growth.
+            val pendingContinuations = ArrayDeque<PendingContinuation>()
+            pendingContinuations.addLast(
+                PendingContinuation(parentId, portId, children, continuationId)
+            )
+            while (pendingContinuations.isNotEmpty()) {
+                val pending = pendingContinuations.removeLast()
+                if (pending.children.isEmpty()) {
+                    // An empty branch is a valid no-op path to the next sibling.
+                    edges.add(GraphEdge(pending.parentId, pending.portId, pending.continuationId))
+                    continue
                 }
-                is ScriptStep.UserConfirmation -> {
-                    connectBranchCompletion(last.id, "confirm", last.onConfirm, continuationId)
-                    connectBranchCompletion(last.id, "cancel", last.onCancel, continuationId)
+                when (val last = pending.children.last()) {
+                    is ScriptStep.Condition -> {
+                        pendingContinuations.addLast(
+                            PendingContinuation(last.id, "true", last.onTrue, pending.continuationId)
+                        )
+                        pendingContinuations.addLast(
+                            PendingContinuation(last.id, "false", last.onFalse, pending.continuationId)
+                        )
+                    }
+                    is ScriptStep.UserConfirmation -> {
+                        pendingContinuations.addLast(
+                            PendingContinuation(last.id, "confirm", last.onConfirm, pending.continuationId)
+                        )
+                        pendingContinuations.addLast(
+                            PendingContinuation(last.id, "cancel", last.onCancel, pending.continuationId)
+                        )
+                    }
+                    else -> edges.add(GraphEdge(last.id, "out", pending.continuationId))
                 }
-                else -> edges.add(GraphEdge(last.id, "out", continuationId))
             }
         }
 
