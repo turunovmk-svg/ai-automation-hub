@@ -216,7 +216,9 @@ fun HomeScreen(
                                 is ScriptStep.OpenUrl -> commonIcons.routeApi
                                 else -> commonIcons.routeCheck
                             },
-                            done = true,
+                            // Per-step execution state is not persisted yet. Only show
+                            // completion when the whole script has a confirmed completed status.
+                            done = activeScript.status == ScriptStatus.COMPLETED,
                             active = false
                         )
                     },
