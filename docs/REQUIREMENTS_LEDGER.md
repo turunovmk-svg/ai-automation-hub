@@ -1591,3 +1591,29 @@ This entry records a failure found in the remote CI run and the source fix made 
 11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
 13. After automated gates pass, ask separately for remote APK packaging and device-validation approvals. Never merge/deploy/release without explicit approval.
+
+
+### Exact-head CI green; graph/storage audit continued — 2026-12-23
+
+- PR #23 source head confirmed by GitHub: `7f6a065b2e198b7d2a8dc830eba1f1f2e18eaf18`. PR remains open/draft/unmerged; base `main` is unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Exact-head GitHub Actions run `51166469196` completed successfully. Android job `158024941699`: Java 17/Android SDK setup and **Kotlin compile + JVM unit tests passed**; no APK packaging step was run. Backend job `158024942201`: TypeScript type-check, backend build/tests, account/sync Worker tests, SQL idempotency atomicity check, Wrangler health/workflow HTTP smoke tests all passed.
+- GitHub combined status still shows CircleCI Android pending while CircleCI backend is green. CircleCI remains a secondary/legacy gate; do not claim all checks green until its Android status is resolved. GitHub Actions is the primary exact-head verification.
+- Reviewed current drag implementation: pointer detector now refreshes on committed `pos` and `scale`; one save is attempted at drag end, cancellation resets transient offset, failed persistence shows a Russian error and keeps last committed layout. Existing pure JVM tests cover px/dp conversion, commit-on-success, rollback-on-failure and port/node geometry. Remaining integration risk: verify UI-level drag after save and pan/zoom in a device/emulator test; this is not yet proven by pure JVM tests.
+- Reviewed batch import tests: existing coverage includes mixed `overwrite=false` rejection without partial writes, duplicate IDs, tombstone version handling and failed editor commit. `ScriptRepository` still uses SharedPreferences; comments correctly state that a single editor commit is not a Room-grade crash-safe transaction. Room/recoverable-journal migration and crash/disk-failure recovery remain open.
+- Whole-product readiness remains **37%**. Near-term P0/editor/import/backend-contract estimate **2–5 working days**; full product estimate **6–12 weeks / 160–280 engineering hours**. No APK packaging, device test, merge, deployment or release.
+
+#### Full ordered remaining plan
+
+1. Resolve the remaining CircleCI Android pending status or establish whether it is stale; keep GitHub Actions exact-head run `51166469196` as the confirmed green source gate. Fix any newly surfaced failures immediately.
+2. Finish graph drag integration: verify one persistence per completed gesture, px/dp conversion, success commit, failed-save rollback/error feedback, cancellation, pan/scale behavior, refreshed drag closures, branch continuations and Loop/Foreach body/exit/return edges.
+3. Finish storage/import tests and durability: preserve mixed `overwrite=false`, tombstone and failed-commit behavior; migrate SharedPreferences to a Room transaction or recoverable journal and test process-death/disk-failure recovery.
+4. Finish editor/preflight end-to-end: nested traversal, refresh after edits, warning/error launch gate, save/reopen, script switching/ID collisions, save failures, accessibility/touch targets/font scaling and truthful execution display.
+5. Implement explain-and-fix with exact step/cause, minimal diff preview and explicit confirmation before applying.
+6. Finish URL/SSRF audit: DNS rebinding, redirects, external browser TOCTOU, managed proxy boundary and subresources.
+7. Audit secret/header lifecycle across editor/import-export/sync/runtime/checkpoints/history/provider adapters/logs.
+8. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+9. Resolve backend Worker source/deployment provenance, API contract and migrations; establish owner-scoped authorization and add unauthenticated/wrong-token/cross-owner negative tests (Issue #24). Keep deployment blocked until proven.
+10. Complete safe import/export/backup/restore preview, run notifications and secret-use inventory/rotation.
+11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
+13. After automated gates pass, ask separately for remote APK packaging and device-validation approvals. Never merge/deploy/release without explicit approval.
