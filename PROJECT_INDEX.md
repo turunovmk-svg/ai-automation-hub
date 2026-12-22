@@ -394,3 +394,12 @@ Use **GitHub Actions only** as the authoritative CI for backend tests and Androi
 - Exact-head GitHub Actions run `51175224832` (run #859) has started for the fix commit; backend and Android jobs are in progress. Status remains **UNVERIFIED** until both jobs finish successfully. Do not stack more code changes while this verification is running.
 - Overall readiness stays **37%**; full completion estimate **6–12 weeks / 160–280 engineering hours**, nearest milestone **2–5 working days**.
 - Full ordered plan and evidence are maintained in [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md). GitHub Actions only; no APK packaging/device testing/merge/deployment/release without separate approval.
+
+
+## Latest user-visible feature — graph viewport controls
+
+- Passing baseline CI: run `51175224832` (#859) passed both backend and Android jobs on commit `f81668a8709c9ca4847ab1e41bccc47ed7660e37`.
+- New feature commit: `f728193ea7cea061f8d24b90fad9d851a533ac41` adds zoom-out, zoom-in, visible zoom percentage, and reset zoom/pan controls to `GraphEditor.kt`, with 48dp hit targets and Russian accessibility descriptions.
+- Exact-head CI for this feature commit has not yet appeared; it is committed but **not CI-verified**.
+- Overall readiness now **38%** (small user-visible improvement, not a completed graph milestone). Full-product estimate **6–12 weeks / 160–280 engineering hours**.
+- Full remaining plan and evidence: [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md). GitHub Actions only; no APK packaging/device testing/merge/deployment/release without separate approval.
