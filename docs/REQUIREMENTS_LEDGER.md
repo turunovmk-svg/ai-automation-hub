@@ -1745,3 +1745,14 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - No APK packaging, device testing, merge, deployment or release. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains draft/open.
 - Rationale: all-or-nothing import prevents silent data loss and matches the UI promise that import is validated before user-confirmed persistence. SharedPreferences remains non-transactional across process death/disk failures; migration to Room/recoverable journal remains open.
 - Whole-product readiness remains 37% until broader end-to-end criteria are met. Continue with exact-head CI, then graph gesture integration and durable storage work.
+
+
+## Checkpoint 2026-12-22 — import fail-closed UX follow-up
+
+- Source branch head: `9f0ba4278a7f9e970240fa14725160203a5c43f8`.
+- Source commit `f5ed607367572d06cd7c4e14ebef55c7049e7f2b` and test commit `aad72ce6c789bc50f8fe3d66447b31c0f5296e71` make `ScriptTransfer.parse` reject the entire document when any entry is malformed, replacing silent partial import. Tests in `ScriptTransferTest.kt` now assert all-or-nothing handling.
+- Follow-up commit `9f0ba4278a7f9e970240fa14725160203a5c43f8` updates `SettingsScreen.kt`: import preview now also blocks blank script names before the user can confirm, instead of allowing the repository to reject the batch later with a generic save error.
+- Exact-head GitHub Actions run for `aad72ce6...` was still compiling Android at last poll; backend passed. CircleCI backend passed and Android remained pending. The newer `9f0ba427...` commit had not yet appeared in the Actions run list at checkpoint time. CI for `9f0ba427...` is therefore UNVERIFIED and must be polled before further claims.
+- Preceding SHA `a1f467a9636624372ad7fec5343dd430c04ecd10` has confirmed green GitHub Actions and CircleCI checks, but does not include these later import-safety/UI changes.
+- No APK packaging, physical-device testing, merge, deployment or release. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 stays draft/open.
+- Whole-product readiness remains 37%; SharedPreferences crash-safe transaction work, UI integration tests, graph gesture end-to-end coverage, and remaining plan are not complete.
