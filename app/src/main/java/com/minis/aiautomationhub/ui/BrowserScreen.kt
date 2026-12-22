@@ -96,6 +96,8 @@ fun BrowserScreen() {
     var pendingActionOrigin by remember { mutableStateOf<String?>(null) }
     var pendingActionUrl by remember { mutableStateOf<String?>(null) }
     var pendingActionGeneration by remember { mutableStateOf<Int?>(null) }
+    var pendingActionSelector by remember { mutableStateOf<String?>(null) }
+    var pendingActionValue by remember { mutableStateOf<String?>(null) }
     var selector by remember { mutableStateOf("") }
     var fillValue by remember { mutableStateOf("") }
     var actionResult by remember { mutableStateOf<String?>(null) }
@@ -574,6 +576,8 @@ fun BrowserScreen() {
                         pendingActionOrigin = secureOrigin(browser.url.orEmpty())
                         pendingActionUrl = browser.url.orEmpty()
                         pendingActionGeneration = pageGeneration
+                        pendingActionSelector = selector
+                        pendingActionValue = fillValue
                     },
                     enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse)
@@ -683,6 +687,8 @@ fun BrowserScreen() {
                 pendingActionOrigin = null
                 pendingActionUrl = null
                 pendingActionGeneration = null
+                pendingActionSelector = null
+                pendingActionValue = null
             },
             title = {
                 Text(
@@ -694,7 +700,11 @@ fun BrowserScreen() {
                 )
             },
             text = {
-                Text("Селектор: $selector\n\n${if (action == "fill") "Будет изменено значение поля (само значение здесь не отображается)." else "Это действие выполняется в открытой авторизованной сессии сайта. Проверь последствия перед продолжением."}")
+                val selectorSnapshot = pendingActionSelector.orEmpty()
+                val valueSnapshot = pendingActionValue.orEmpty()
+                val valuePreview = valueSnapshot.take(300)
+                val valueSuffix = if (valueSnapshot.length > valuePreview.length) "… (предпросмотр ограничен 300 символами)" else ""
+                Text("Селектор: $selectorSnapshot\n\n${if (action == "fill") "Будет введено:\n$valuePreview$valueSuffix" else "Это действие выполняется в открытой авторизованной сессии сайта. Проверь последствия перед продолжением."}")
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -705,6 +715,10 @@ fun BrowserScreen() {
                     pendingActionOrigin = null
                     pendingActionUrl = null
                     pendingActionGeneration = null
+                    val confirmedSelector = pendingActionSelector.orEmpty()
+                    val confirmedValue = pendingActionValue.orEmpty()
+                    pendingActionSelector = null
+                    pendingActionValue = null
                     scope.launch {
                         val operation = when (action) {
                             "fill" -> BrowserOperation.FILL
@@ -723,8 +737,8 @@ fun BrowserScreen() {
                             val result = BrowserAutomationCoordinator.execute(
                                 BrowserActionRequest(
                                     operation = operation,
-                                    selector = selector,
-                                    value = fillValue,
+                                    selector = confirmedSelector,
+                                    value = confirmedValue,
                                     confirmationAlreadyGranted = true,
                                     confirmedOrigin = confirmedOrigin
                                 )
@@ -735,7 +749,14 @@ fun BrowserScreen() {
                 }) { Text("Подтвердить действие") }
             },
             dismissButton = {
-                TextButton(onClick = { pendingAction = null }) { Text("Отмена") }
+                TextButton(onClick = {
+                    pendingAction = null
+                    pendingActionOrigin = null
+                    pendingActionUrl = null
+                    pendingActionGeneration = null
+                    pendingActionSelector = null
+                    pendingActionValue = null
+                }) { Text("Отмена") }
             }
         )
     }
