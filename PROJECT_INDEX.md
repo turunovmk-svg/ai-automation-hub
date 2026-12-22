@@ -51,7 +51,7 @@ Refreshed GitHub metadata: PRs #14–#21 are open/draft/unmerged; older PRs #1, 
 - Branch inventory: 100% of the first-pass branch/PR list; full ancestry and patch-overlap reconciliation: approximately 43% (PRs #1, #3–#9, #12 and #14–#21 mapped; remaining branches and file-level semantic comparison still open).
 - Static source/config audit: approximately 48% (additional review of header policy, secret storage, graph rendering/validation, import/export and PR metadata).
 - Full source defect audit: approximately 34%.
-- Build/test/CI verification: 0%.
+- Main-branch build/test verification: 0%. Branch-specific CI: PR #23 run `51106887621` passed compile + unit-test task and backend checks on an earlier SHA; the exact latest head is under CI run `51108736598` (Android compile/unit tests in progress; backend checks passed). Do not generalize either result to `main`.
 - Integrated app/device/release verification: 0%.
 
 These are phase estimates, not proof of app readiness.
