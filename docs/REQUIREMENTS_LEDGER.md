@@ -91,6 +91,14 @@ Changed files: `HeaderSecretValidator.kt`, `ScriptDefinition.kt`, `HeaderSecretV
 
 Reason: main's HTTP step had no runtime enforcement for sensitive header templates before substitution. The proposed policy is intentionally strict. Regression tests were added but not run; compatibility with existing workflows must be reviewed. Draft, unmerged, no build/CI.
 
+### Further findings — execution, graph and deployment configuration
+
+- `ScriptRunner` has a per-script concurrent running map/atomic cancellation flag, validates checkpoint script identity and known step IDs, and fails closed if durable checkpoint persistence fails. Present in main but not runtime-tested.
+- `ScheduleManager` bounds periodic intervals (15 minutes–7 days), uses unique WorkManager jobs and respects background-enabled setting. Reboot/cancellation/race behavior still needs tests.
+- Visual graph construction explicitly materializes top-level steps and Condition branch children; semantic validation recursively inspects nested Condition, UserConfirmation, Loop and Foreach steps. This difference warrants a dedicated graph/editor/execution consistency pass; it is not yet a proven bug.
+- `backend/worker/wrangler.toml` still contains `REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID`; backend deployment is not ready until the actual binding is configured and verified. Never guess or deploy with the placeholder.
+- AndroidSecretStore uses Android Keystore AES-GCM and tracks failed decryptions, but key-loss recovery UX and corrupted-data edge cases remain unverified.
+
 ## Current draft PR inventory — refreshed 2026-12-22
 
 - [#15 config/single-app label](https://github.com/turunovmk-svg/ai-automation-hub/pull/15)
