@@ -2001,3 +2001,29 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 6. Implement managed AI browser profile isolation and plan-act-observe-verify-recover; Telegram Saved Messages search/dedupe; X/TikTok auth/API contracts.
 7. Reconcile PRs #15–#21; keep this ledger and `PROJECT_INDEX.md` canonical.
 8. After automated gates pass, ask separately for approval for remote APK packaging/device validation. Never merge/deploy/release without explicit approval.
+
+
+## Latest graph editor checkpoint — Kotlin scope failure diagnosed and fixed (2026-12-22)
+
+- Source branch: `fix/p0-main-kotlin-compile-2026-12-22`.
+- Previous source commit: `dc3570ae1a4961570ee6192ab1c19c6343007ff7`. GitHub Actions run [51176416287](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51176416287) (#864) completed: backend passed; Android compile failed in `GraphEditor.kt` at lines 251–252 because `maxWidth` and `maxHeight` from `BoxWithConstraintsScope` were referenced inside the clickable lambda's implicit receiver scope.
+- Root cause confirmed from the exact Android job log (job `158059266923`): `'val maxWidth: Dp' can't be called in this context by implicit receiver`; same for `maxHeight`. This was a Kotlin scope/receiver issue in the new center-graph action, not an SDK or test fixture failure.
+- Fix committed to the source branch as `761b16ec9f637a6647ea6a20a2dbde2edb32f7e0`: capture `maxWidth.value` and `maxHeight.value` inside the `BoxWithConstraints` content scope before entering the click callback, then use the captured viewport dimensions in the centering calculation.
+- PR #23 head is confirmed updated to `761b16ec9f637a6647ea6a20a2dbde2edb32f7e0`; the new exact-head GitHub Actions run had not appeared at the time of this update. Fix is **committed, not yet CI-verified**. Do not claim success until the new run completes.
+- The prior exact run also confirmed backend checks pass, but the Android compile failed before JVM tests could execute. No APK packaging or device testing occurred.
+- User reiterated that product development must prioritize usable features; verification should be batched after coherent functionality slices rather than repeated after every micro-change. Keep this process, but do not stack changes while a relevant exact-head verification is actively running.
+- Product readiness remains **38%**; the viewport usability slice is not yet complete. Remaining estimate: **6–12 weeks / 160–280 engineering hours** for the full product; next bounded graph/editor milestone **2–5 working days**, subject to the compile fix and interaction/persistence work.
+- Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains draft/open/unmerged. No APK packaging, device test, merge, deployment or release.
+
+### План следующих действий
+
+1. Check for the exact-head GitHub Actions run for `761b16ec9f637a6647ea6a20a2dbde2edb32f7e0`; inspect logs if Android still fails and fix the root cause immediately.
+2. Complete the graph editor functionality slice: verify two-pointer pan/zoom, zoom/reset/center controls, node selection/drag interaction, save-once-at-drag-end, cancellation rollback, px/dp/scale conversion, and save/reopen behavior for nested Branch/Loop/Foreach nodes.
+3. Keep the next implementation focused on actual editor/runtime usability and durable persistence (Room transaction or recoverable journal); don't add test-only commits as a substitute for user-visible functionality.
+4. Complete editor/preflight validation, accessible touch targets/font scaling, and safe explain-and-fix with minimal diff plus explicit apply confirmation.
+5. Continue URL/SSRF and WebView subresource review; complete secret/header lifecycle across editor/import-export/sync/runtime/history/logging.
+6. Verify Worker cancellation, process death/recovery, lock expiry, duplicate runs and post-reboot secret access.
+7. Resolve backend Worker provenance and owner-scoped authorization before any deployment; reconcile the two Worker project paths and track Issue #24.
+8. Implement managed AI browser profile/session isolation and plan-act-observe-verify-recover; complete Telegram search/save-to-Saved-Messages/dedupe and X/TikTok auth/API contracts.
+9. Reconcile PRs #15–#21 by individual file-level evidence, never wholesale merge divergent snapshots; keep this ledger and `PROJECT_INDEX.md` canonical.
+10. Only after source and automated gates pass, request separate approval for remote APK packaging and device validation. Never merge, deploy or release without explicit approval.
