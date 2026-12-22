@@ -51,4 +51,66 @@ class NestedStepUpdateTest {
         assertTrue(confirmation.onConfirm.isNotEmpty())
         assertEquals("cancel-copy", (confirmation.onCancel.single() as ScriptStep.Log).message)
     }
+
+    @Test
+    fun `removes nested steps from every branch while preserving siblings`() {
+        val target = ScriptStep.Log("remove me", id = "target")
+        val trueSibling = ScriptStep.Log("keep true", id = "true-sibling")
+        val falseSibling = ScriptStep.Log("keep false", id = "false-sibling")
+        val loopSibling = ScriptStep.Log("keep loop", id = "loop-sibling")
+        val confirmSibling = ScriptStep.Log("keep confirm", id = "confirm-sibling")
+        val cancelSibling = ScriptStep.Log("keep cancel", id = "cancel-sibling")
+        val steps = listOf(
+            ScriptStep.Condition(
+                left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+                onTrue = listOf(target, trueSibling),
+                onFalse = listOf(falseSibling),
+                id = "condition"
+            ),
+            ScriptStep.Loop(count = 2, body = listOf(
+                ScriptStep.Log("nested target", id = "loop-target"),
+                loopSibling
+            ), id = "loop"),
+            ScriptStep.UserConfirmation(
+                prompt = "Continue?",
+                onConfirm = listOf(ScriptStep.Log("confirm target", id = "confirm-target"), confirmSibling),
+                onCancel = listOf(ScriptStep.Log("cancel target", id = "cancel-target"), cancelSibling),
+                id = "confirmation"
+            )
+        )
+
+        val removedConditionTarget = removeStepRecursively(steps, "target")
+        val condition = removedConditionTarget[0] as ScriptStep.Condition
+        assertEquals(listOf("true-sibling"), condition.onTrue.map { it.id })
+        assertEquals(listOf("false-sibling"), condition.onFalse.map { it.id })
+
+        val removedLoopTarget = removeStepRecursively(removedConditionTarget, "loop-target")
+        val loop = removedLoopTarget[1] as ScriptStep.Loop
+        assertEquals(listOf("loop-sibling"), loop.body.map { it.id })
+
+        val removedBranchTargets = removeStepRecursively(
+            removeStepRecursively(removedLoopTarget, "confirm-target"),
+            "cancel-target"
+        )
+        val confirmation = removedBranchTargets[2] as ScriptStep.UserConfirmation
+        assertEquals(listOf("confirm-sibling"), confirmation.onConfirm.map { it.id })
+        assertEquals(listOf("cancel-sibling"), confirmation.onCancel.map { it.id })
+        assertTrue("target" !in collectStepIdsRecursively(removedBranchTargets))
+        assertTrue("loop-target" !in collectStepIdsRecursively(removedBranchTargets))
+        assertTrue("confirm-target" !in collectStepIdsRecursively(removedBranchTargets))
+        assertTrue("cancel-target" !in collectStepIdsRecursively(removedBranchTargets))
+    }
+
+    @Test
+    fun `recursive removal leaves the tree unchanged for an unknown id`() {
+        val steps = listOf(
+            ScriptStep.Condition(
+                left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+                onTrue = listOf(ScriptStep.Log("keep", id = "keep")),
+                onFalse = emptyList(),
+                id = "condition"
+            )
+        )
+        assertEquals(steps, removeStepRecursively(steps, "missing"))
+    }
 }
