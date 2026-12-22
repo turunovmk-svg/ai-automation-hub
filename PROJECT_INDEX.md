@@ -48,9 +48,9 @@ Refreshed GitHub metadata: PRs #14–#21 are open/draft/unmerged; older PRs #1, 
 ## Progress snapshot (2026-12-22)
 
 - Documentation/requirements ledger: 100% of the current documentation set exists; keep it synchronized with code changes.
-- Branch inventory: 100% of the first-pass branch/PR list; full ancestry and patch-overlap reconciliation: 35%.
-- Static source/config audit: approximately 46% (additional review of header policy, secret storage, graph rendering/validation, import/export and PR metadata).
-- Full source defect audit: approximately 32%.
+- Branch inventory: 100% of the first-pass branch/PR list; full ancestry and patch-overlap reconciliation: approximately 43% (PRs #1, #3–#9, #12 and #14–#21 mapped; remaining branches and file-level semantic comparison still open).
+- Static source/config audit: approximately 48% (additional review of header policy, secret storage, graph rendering/validation, import/export and PR metadata).
+- Full source defect audit: approximately 34%.
 - Build/test/CI verification: 0%.
 - Integrated app/device/release verification: 0%.
 
@@ -76,3 +76,7 @@ These are phase estimates, not proof of app readiness.
 - PR #21 transfer parser hardening remains draft-only; no actual user-facing import/export entry point was confirmed in the sampled screens. Treat this as partial, not complete.
 - PR #14 is currently flagged mergeable but has 89 commits ahead/0 behind for a 10-file documentation diff. Investigate history/commit provenance before any integration.
 - No tests/build/CI/deployment/merge/release were run.
+
+
+- Branch topology refresh: PR #3 and #1 use the old base SHA `8672e0f7fcc07821d4c77077523cb0dc6b59061c`; #3 has 250 commits and a broad final diff. PR #9 is stacked on #8; #12's declared #9 base is divergent by one commit in explicit compare. PR #6 and #7 overlap in backend credential guards. Details are in the canonical reconciliation matrix.
+- Latest progress after this static branch pass: ancestry/overlap reconciliation ~43%; source/config audit ~48%; full source audit ~34%; tests/build/CI and integrated/device/release verification remain 0%.

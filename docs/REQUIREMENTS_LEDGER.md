@@ -142,3 +142,12 @@ This section records source-level inspection performed after the initial ledger 
 - PR #21 current head is `3000daebe09e9e7c7531a3c2d47103119764e790`; import/export limits and duplicate-ID rejection are present in the candidate code, but code search on the default branch returned no indexed ScriptTransfer references, and the sampled UI screens previously inspected had no references. Do not claim user-facing import/export integration; locate a real entry point and define user-safe error handling before release. Ten tests authored, not run.
 - Static review of `AndroidSecretStore.kt` confirms AES/GCM encryption and a Keystore-backed master key, but not key-loss recovery, migration, backup behavior, or device-level correctness.
 - All source PRs remain proposals. No tests, builds, CI, deployments, merges, or releases were performed.
+
+
+## Branch reconciliation findings — 2026-12-22
+
+- **CORE-02 / CI-01:** PR #1 is based on old SHA `8672e0f7fcc07821d4c77077523cb0dc6b59061c` and reports `mergeable=false`; it changes only `.github/workflows/build-apk.yml`. PR #3 uses the same old base and is 250 commits ahead/1 behind current main by compare, with a very broad 143-file final diff. Neither is a safe direct integration candidate.
+- **SEC-01 / SEC-02:** PR #4, #5 and #8 are based on current main but overlap in CI/UrlGuard and runtime files. PR #9 is based on #8 and overlaps focused PRs #16/#17/#18. Do not merge these branches in parallel without a file-level integration plan.
+- **ACC-01 / BE-01 / BE-02:** PR #6 is based on PR #5 and changes backend credential checks; PR #7 is main-based and includes overlapping backend checks plus an Android sync guard. Compare exact final semantics and avoid duplicating or weakening checks. PR #12 is declared based on PR #9, but explicit compare against the reported #9 head shows 22 commits ahead/1 behind and a different merge base; investigate ancestry before integration.
+- **WF-03 / UI-02:** PR #5 changes scheduling/worker code; PR #19 changes the worker's secret-store initialization. PR #20 addresses recursive cycle detection but does not establish visual graph/editor/runtime parity. PR #21 addresses parser resource bounds but no user-facing import/export entry point has been confirmed in the sampled screens.
+- No tests/build/CI/deployment/merge/release were run in this reconciliation pass. Statuses remain PARTIAL or UNVERIFIED until exact tests and end-to-end evidence exist.

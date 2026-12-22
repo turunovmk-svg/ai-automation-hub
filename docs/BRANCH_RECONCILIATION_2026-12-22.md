@@ -211,3 +211,34 @@ GitHub metadata refresh:
 - Older open PRs include #1, #3–#9 and #12. Their overlapping security/backend/Gradle changes still require a dependency DAG and exact patch review. No PR was merged in this work.
 
 Static review additions: PR #18 enforces sensitive header templates before substitution, but taint paths and compatibility remain unverified; PR #19 covers the Worker entry point but not all non-Activity entry points or key-loss recovery; PR #20's iterative cycle detection does not establish graph-rendering parity for nested UserConfirmation/Loop children; PR #21 has no confirmed user-facing import/export route in the sampled UI. All tests remain authored/not run.
+
+
+## Branch ancestry and overlap matrix — refreshed 2026-12-22
+
+This is a static GitHub metadata comparison, not a merge recommendation. Commit counts are history counts, not proof that all commits contribute unique final code.
+
+| PR | Observed base / head relationship | Changed scope / overlap | Integration decision |
+|---|---|---|---|
+| #1 | Base is old SHA `8672e0f7fcc07821d4c77077523cb0dc6b59061c`; 2 commits; mergeable=false | Only `.github/workflows/build-apk.yml`; overlaps #3/#4/#5/#7/#15 CI configuration | Treat as an old CI-only candidate; compare final workflow contents, do not merge as-is. |
+| #3 | Base SHA `8672e0f7fcc07821d4c77077523cb0dc6b59061c`; 250 commits; compare main→head is diverged, 250 ahead/1 behind, merge base is that old SHA | 143-file-scale consolidated snapshot: Android module graph, app sources, tests, backend, browser runner, Gradle, workflows and docs. It overlaps most later focused PRs. | **Do not merge wholesale.** Use only as a source reference; port individually reviewed changes onto clean branches from current main. |
+| #4 | Main-based; 60 commits, 13 files | HTTP engine, URL guard, ScriptEngine/Runner, logging, workflow CI; overlaps #5/#8/#9/#17/#18 | Audit final file diff and tests; do not assume commit count equals independent changes. |
+| #5 | Main-based; 12 commits, 10 files | CI workflows, manifest/label, ScheduleManager, ScriptRunnerWorker, UrlGuard, SettingsScreen; overlaps #4/#15/#17/#19 | Review its unique schedule/UI changes separately from overlapping CI/URL/worker changes. |
+| #6 | Based on #5 head `d65f7b970191d5b0b009fab16974cdef88a2a77b`; 2 commits | Backend `backend/worker/src/index.ts` and credential-guard tests; rejects inline credentials in HTTPS as well as HTTP `open-url` routes. | Its backend guard overlaps #7; compare semantics before choosing one. |
+| #7 | Main-based; 7 commits, 5 files | Adds Android `BackendClient.kt` sync guard/test plus the backend worker guard/test and CI workflow; overlaps #6 on backend files and #1/#4/#5 on CI | Broader main-based candidate than #6, but still static/unverified. Preserve only after reviewing backend/app policy parity. |
+| #8 | Main-based; 5 commits, 2 files | URL literal/private IPv4 policy in `UrlGuard.kt` and tests; overlaps #4/#5/#9/#17 | #17 is a narrow follow-up for non-canonical numeric IPv4 forms, not a replacement for every #8/#9 safeguard. |
+| #9 | Based on #8 head `60ec322350508f2d140f8b116cd375af5a25b530`; 86 commits, 22 files | Broad browser, AI, accessibility, HTTP/URL and header-secret protections. Its changed files overlap #16/#17/#18 and earlier #4/#8. | Do not merge as one large patch until decomposed; preserve security behavior when porting focused fixes. |
+| #12 | PR base metadata points to #9 head `776b19b6e263732ca7defccc86adcc599ea5a403`; 22 commits, 16 files. Explicit compare #9-head→#12-head is **diverged: 22 ahead/1 behind**, merge base `e21241c19f33e168d0c367885bc64aee6465949d`. | Backend live-worker recovery snapshot, D1/config files; depends on #9 branch history but does not currently descend cleanly from its reported head. | Resolve exact parent/branch drift and validate recovered backend source/config before considering integration or deployment. |
+| #14 | Documentation branch; at the latest compare before this consolidated update, 95 ahead/0 behind and 10 files changed; current mergeability flag true | Root index, ledger, audit, reconciliation and other project docs only in final diff | Keep as draft. The high history count is not a code-content issue by itself, but history provenance needs review; no merge approval. |
+| #15–#21 | Main-based focused draft PRs; each is separate and currently reports mergeable=true | #16 overlaps #9 BrowserScreen; #17 overlaps #4/#5/#8/#9 UrlGuard; #18 overlaps #9 HeaderSecretValidator/ScriptDefinition; #19 overlaps #3/#5 ScriptRunnerWorker; #20 overlaps graph code in #3; #21 overlaps ScriptTransfer in #3 | Prefer focused review/porting after ancestry and source compatibility are established. Tests are authored, not run. |
+
+### Practical integration sequence (not yet authorized for merge)
+
+1. Establish a clean source baseline from current main and record exact main SHA.
+2. Treat #1/#3 as old-base references only; no wholesale merge.
+3. Reconcile the #4/#5/#8 main-based diffs by final-file semantics, not commit count; identify unique schedule/CI changes.
+4. Compare #6 and #7's backend credential guard; avoid applying both copies blindly.
+5. Decompose #9's broad security patch and retain protections while reviewing focused #16/#17/#18.
+6. Resolve #12's one-commit divergence from its declared #9 base; no deployment until backend roles, D1 bindings, migrations and API contracts are validated.
+7. Review #15 and #19–#21 as separate main-based patches; add UI entry/error handling for #21 and graph/editor parity tests for #20.
+8. Only after static review is complete and the user authorizes it, run one quota-safe remote CI pass against the exact reviewed SHA. No merge, deployment, release, branch rewrite or destructive cleanup without explicit approval.
+
