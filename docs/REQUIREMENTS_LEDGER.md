@@ -532,3 +532,39 @@ Current estimates: overall product 33% (scope estimate). P0 candidate reconcilia
 11. After automated/static gates, request explicit approval for remote APK packaging and separately for device validation. No local POCO build, merge, deploy or release without approval.
 
 Current scope estimates: overall product 34%; P0 candidate reconciliation/security 2–5 working days; controlled verified APK MVP 1–2 weeks; full product 6–12 weeks / 160–280 engineering hours. Estimates depend on platform API access and integration gaps.
+
+
+## Exact-head verification update — 2026-12-22
+
+- Commit `ef8ac060661425f600595e6285fe4b803c41cedb`, workflow run `51113807062`: Android job `157840878342` and backend job `157840878816` both completed successfully. Android step `Compile Android Kotlin and run unit tests (no APK packaging)` passed; backend type-check, build, tests, SQL idempotency atomicity and HTTP smoke tests passed.
+- GraphEditor connection/cancel instruction is now CI-verified at this exact SHA. It is not device/usability verified.
+- Static follow-up inspection confirms RoutesScreen toggles pending port selection off when the same port is tapped. It also reveals a remaining beginner UX issue: no clear first-step/empty-workflow guidance was found in the inspected screen. Track as open, not fixed.
+- PR #23 remains open/draft/unmerged; main unchanged; no APK/device testing.
+
+### Updated estimates
+
+- Documentation/navigation: 98%; branch inventory: 100%; branch ancestry/overlap reconciliation: 45%.
+- Static source audit: 62%; security/defect audit: 43%.
+- Candidate branch compile/unit CI: 95% for the currently verified head only; main CI and APK packaging remain unverified.
+- Beginner UX: 36%; professional UX: 40%; security regression coverage: 20%; cancellation/worker lifecycle: 35%; editor/runtime parity and import/export: 35%; managed browser: 25%; integrations/auth/sync: 20%; APK/device/release readiness: 0%.
+- Overall product scope estimate: 35%.
+
+### Remaining time
+
+- P0 candidate/security and branch reconciliation: 2–5 working days.
+- Controlled remote APK MVP after explicit user approval: 1–2 weeks.
+- Full product: 6–12 weeks (160–280 engineering hours). Estimates remain conditional on integration/API access and further test findings.
+
+## План следующих действий
+
+1. Add/verify first-run and empty-workflow guidance, prevent unsafe run of blank/invalid workflows, preserve user input on errors.
+2. Add graph editor interaction tests for selecting/cancelling ports, connecting nodes, touch targets and accessibility; device UX remains unverified.
+3. Complete URL/SSRF parity review: redirects, DNS rebinding, IPv6 zone identifiers, URL credentials and ACTION_VIEW/HttpEngine/browser proxy.
+4. Verify sensitive-header policy across editor/import/export/sync/runtime; audit secret-store initialization, corruption/key-loss and redaction.
+5. Test actual HTTP cancellation, Worker stop, process death/recovery, lock expiry and duplicate runs.
+6. Complete import/export UX and editor/graph/runtime parity.
+7. Reconcile PR #15/#23 and overlapping branches by ancestry and patch diff; keep main unchanged.
+8. Audit backend Worker roles, D1 configuration/migrations, auth and sync contracts without deploying.
+9. Audit managed browser session isolation, origin-bound consent, prompt injection and plan-act-observe-verify; then Telegram Saved Messages search/dedupe and X/TikTok constraints.
+10. Keep canonical index/ledger/UX/branch reconciliation documents synchronized in focused commits; do not scatter reports.
+11. After all gates, ask separately for remote APK packaging approval and device validation. No local POCO M5 build, merge, deploy or release without explicit approval.
