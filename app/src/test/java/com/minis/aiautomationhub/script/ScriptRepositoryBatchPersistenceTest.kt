@@ -143,6 +143,71 @@ class ScriptRepositoryBatchPersistenceTest {
         assertTrue("Failed commit must not clear the tombstone", preferences.contains("deleted_script_restore"))
         assertEquals(setOf("stable"), repository.getScripts().map { it.id }.toSet())
     }
+
+    @Test
+    fun `remote deletion batch rejects invalid identity before mutating anything`() {
+        assertTrue(repository.saveScript(ScriptDefinition(id = "keep-a", name = "Keep A", version = 2)))
+        assertTrue(repository.saveScript(ScriptDefinition(id = "keep-b", name = "Keep B", version = 3)))
+
+        val applied = repository.applyRemoteDeletionsAtomically(
+            listOf("keep-a" to 2, "invalid id" to 3)
+        )
+
+        assertFalse(applied)
+        assertEquals("Keep A", repository.getScriptById("keep-a")?.name)
+        assertEquals("Keep B", repository.getScriptById("keep-b")?.name)
+        assertEquals(setOf("keep-a", "keep-b"), repository.getScripts().map { it.id }.toSet())
+    }
+
+    @Test
+    fun `remote deletion conflict rejects the whole batch before deleting earlier entries`() {
+        assertTrue(repository.saveScript(ScriptDefinition(id = "remove-me", name = "Keep until batch commits", version = 2)))
+        assertTrue(repository.saveScript(ScriptDefinition(id = "newer-local", name = "Newer", version = 8)))
+
+        val applied = repository.applyRemoteDeletionsAtomically(
+            listOf("remove-me" to 2, "newer-local" to 7)
+        )
+
+        assertFalse(applied)
+        assertEquals("Keep until batch commits", repository.getScriptById("remove-me")?.name)
+        assertEquals(8, repository.getScriptById("newer-local")?.version)
+        assertEquals(setOf("remove-me", "newer-local"), repository.getScripts().map { it.id }.toSet())
+    }
+
+    @Test
+    fun `stale remote deletion preserves a newer local tombstone`() {
+        preferences.edit().putString(
+            "deleted_script_pending",
+            Gson().toJson(mapOf("id" to "pending", "version" to 8, "deletedAt" to 100L))
+        ).commit()
+
+        assertTrue(repository.applyRemoteDeletionsAtomically(listOf("pending" to 7)))
+
+        val tombstone = Gson().fromJson(
+            preferences.getString("deleted_script_pending", null),
+            Map::class.java
+        )
+        assertEquals(8, (tombstone["version"] as Number).toInt())
+        assertNull(repository.getScriptById("pending"))
+    }
+
+    @Test
+    fun `successful remote deletion batch removes scripts and corresponding tombstones together`() {
+        assertTrue(repository.saveScript(ScriptDefinition(id = "delete-a", name = "A", version = 2)))
+        assertTrue(repository.saveScript(ScriptDefinition(id = "delete-b", name = "B", version = 3)))
+        preferences.edit().putString(
+            "deleted_script_delete-a",
+            Gson().toJson(mapOf("id" to "delete-a", "version" to 1, "deletedAt" to 100L))
+        ).commit()
+
+        assertTrue(repository.applyRemoteDeletionsAtomically(listOf("delete-a" to 2, "delete-b" to 3)))
+
+        assertNull(repository.getScriptById("delete-a"))
+        assertNull(repository.getScriptById("delete-b"))
+        assertNull(preferences.getString("deleted_script_delete-a", null))
+        assertTrue(repository.getScripts().isEmpty())
+    }
+
 }
 
 private class CommitFailingSharedPreferences(
