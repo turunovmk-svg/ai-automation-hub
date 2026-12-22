@@ -172,9 +172,9 @@ class HttpEngineTest {
                         socket.soTimeout = 3000
                         val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
                         while (reader.readLine()?.isNotEmpty() == true) { }
-                        val response = "HTTP/1.1 302 Found\\r\\n" +
-                            "Location: http://localhost:${server.localPort}/private\\r\\n" +
-                            "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n"
+                        val response = "HTTP/1.1 302 Found\r\n" +
+                            "Location: http://localhost:${server.localPort}/private\r\n" +
+                            "Content-Length: 0\r\nConnection: close\r\n\r\n"
                         socket.getOutputStream().write(response.toByteArray(Charsets.US_ASCII))
                         socket.getOutputStream().flush()
                     }
@@ -214,13 +214,13 @@ class HttpEngineTest {
                                 lines += line
                             }
                             val response = if (index == 0) {
-                                "HTTP/1.1 302 Found\\r\\n" +
-                                    "Location: http://other.example:${server.localPort}/target\\r\\n" +
-                                    "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n"
+                                "HTTP/1.1 302 Found\r\n" +
+                                    "Location: http://other.example:${server.localPort}/target\r\n" +
+                                    "Content-Length: 0\r\nConnection: close\r\n\r\n"
                             } else {
-                                secondRequestHeaders.set(lines.joinToString("\\n"))
-                                "HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\n" +
-                                    "Connection: close\\r\\n\\r\\nok"
+                                secondRequestHeaders.set(lines.joinToString("\n"))
+                                "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n" +
+                                    "Connection: close\r\n\r\nok"
                             }
                             socket.getOutputStream().write(response.toByteArray(Charsets.US_ASCII))
                             socket.getOutputStream().flush()
