@@ -95,6 +95,15 @@ Proposed fix: [PR #21](https://github.com/turunovmk-svg/ai-automation-hub/pull/2
 - Two files changed; read-back and compare verified, ten commits ahead/zero behind main.
 - No tests/build/CI. UI handling of the new `IllegalArgumentException` messages remains unverified.
 
+## Confirmed architecture risk E — two different Worker projects share one deployment name
+
+Static source/config inspection found two separate Worker projects configured with the same Cloudflare Worker name, `ai-automation-hub-backend`, but different entry points, route contracts and D1 settings:
+
+- `backend/worker/src/index.ts` serves account registration/login, script sync, encrypted vault and TikTok OAuth routes. The Android `BackendClient.kt` calls these endpoints (`/auth/login`, `/auth/sync`, `/api/v1/scripts`, `/auth/vault`, `/oauth/tiktok/...`). Its `backend/worker/wrangler.toml` still has `REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID`.
+- `backend/src/index.ts` serves a separate workflow runtime API (`/workflows`, `/runs`) and its `backend/wrangler.toml` has an empty `database_id`.
+
+This is a deployment/architecture ambiguity: deploying the wrong directory would publish a Worker that does not satisfy the Android account/sync contract, and the duplicate configured names can confuse deployment ownership. For the currently inspected Android client, `backend/worker/` is the matching API contract, but that does not prove the root backend is obsolete. Explicitly assign roles, unique names and real D1 bindings before deployment. No deployment was attempted.
+
 ## Other configuration findings retained
 
 - Main `settings.gradle.kts` includes only `:app`; PR #3's candidate settings also includes `:llama-diagnostic`. Make a deliberate architecture decision before merging either module graph.
