@@ -1,0 +1,62 @@
+package com.minis.aiautomationhub.script
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ScriptPreflightTest {
+    @Test
+    fun `preflight is descriptive and flags external side effects without executing them`() {
+        val secretLikeUrl = "https://service.example/private-token-value"
+        val script = ScriptDefinition(
+            id = "preflight",
+            name = "Preview",
+            steps = listOf(
+                ScriptStep.Log("private-token-value", id = "log"),
+                ScriptStep.HttpRequest(method = "POST", url = secretLikeUrl, id = "http")
+            )
+        )
+
+        val preview = ScriptPreflight.inspect(script)
+
+        assertEquals(2, preview.stepCount)
+        assertTrue(preview.canRun)
+        assertEquals(listOf("log", "http"), preview.actions.map { it.stepId })
+        assertFalse(preview.actions[0].requiresConfirmation)
+        assertTrue(preview.actions[1].requiresConfirmation)
+        assertTrue(preview.actions[1].effect.contains("Сетевой"))
+        assertFalse(preview.actions.joinToString(" ") { it.label + " " + it.effect }.contains(secretLikeUrl))
+        assertFalse(preview.actions.joinToString(" ") { it.label + " " + it.effect }.contains("private-token-value"))
+    }
+
+    @Test
+    fun `preflight blocks invalid workflows and includes nested actions`() {
+        val script = ScriptDefinition(
+            id = "invalid-preview",
+            name = "Invalid",
+            steps = listOf(
+                ScriptStep.Loop(
+                    count = 1,
+                    body = listOf(ScriptStep.HttpRequest(method = "GET", url = "", id = "nested-http")),
+                    id = "loop"
+                )
+            )
+        )
+
+        val preview = ScriptPreflight.inspect(script)
+
+        assertFalse(preview.canRun)
+        assertTrue(preview.validationIssues.any { it.stepId == "nested-http" && it.severity == Severity.ERROR })
+        assertEquals(listOf("loop", "nested-http"), preview.actions.map { it.stepId })
+    }
+
+    @Test
+    fun `preflight rejects empty workflow and never executes a step`() {
+        val preview = ScriptPreflight.inspect(ScriptDefinition(id = "empty", name = "Empty"))
+
+        assertEquals(0, preview.stepCount)
+        assertFalse(preview.canRun)
+        assertTrue(preview.validationIssues.any { it.message.contains("Сценарий пуст") })
+    }
+}
