@@ -1953,3 +1953,27 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 4. Continue storage durability, editor/preflight and accessibility, explain-and-fix, URL/SSRF, secret/header lifecycle, worker cancellation/recovery, backend ownership/auth, backup/notifications, managed AI browser, Telegram and X/TikTok.
 5. Reconcile PRs #15–#21; keep `PROJECT_INDEX.md` and this ledger as the canonical navigation/status source.
 6. After automated gates pass, request separate approval for remote APK packaging and device validation. No merge/deployment/release without explicit approval.
+
+
+### User-visible graph viewport controls + prior CI resolution — 2026-12-22
+
+- The previous fix commit `f81668a8709c9ca4847ab1e41bccc47ed7660e37` passed GitHub Actions run `51175224832` (run #859): both `backend` and `android` jobs completed successfully. This verifies the nullable-layout test fix at that exact SHA only.
+- To move beyond test-only work, added user-visible graph viewport controls in `app/src/main/java/com/minis/aiautomationhub/ui/GraphEditor.kt`, commit `f728193ea7cea061f8d24b90fad9d851a533ac41`:
+  - zoom out / zoom in controls, bounded to the existing 0.4x–2.5x range;
+  - visible zoom percentage;
+  - one-tap reset of zoom and pan;
+  - 48dp touch targets and accessibility descriptions in Russian.
+- The commit diff and file readback were inspected. Exact-head GitHub Actions for `f728193ea7cea061f8d24b90fad9d851a533ac41` has **not yet appeared** in the connected run lookup; the UI feature is therefore committed but **not CI-verified**. Do not represent it as passing.
+- Overall product readiness is updated conservatively to **38%** to reflect a small, user-visible editor improvement; this is not completion of the full graph milestone. Full product estimate remains **6–12 weeks / 160–280 engineering hours**; next bounded milestone remains **2–5 working days**, subject to the current CI run and further graph behavior work.
+- Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains open/draft/unmerged. GitHub Actions is the only authoritative CI. No APK packaging, device testing, merge, deployment or release.
+
+### План следующих действий
+
+1. Obtain GitHub Actions results for `f728193ea7cea061f8d24b90fad9d851a533ac41`. If no run appears, identify the available authorized trigger route; do not use CircleCI or claim success.
+2. Continue the graph viewport/editor vertical slice: test on-canvas zoom/reset interaction, drag completion persistence and cancellation, scale/density conversion, two-pointer pan/zoom, and ensure controls don't block node interactions.
+3. Finish nested Branch/Loop/Foreach layout behavior and editor save/reopen user flow.
+4. Choose and implement durable storage (Room transaction or recoverable journal), then cover failed writes and process restart.
+5. Finish editor/preflight E2E and accessibility; add explain-and-fix with minimal diff and explicit confirmation.
+6. Continue URL/SSRF, secret/header lifecycle, Worker cancellation/recovery, backend ownership/auth, backup/restore and notifications, managed AI browser, Telegram and X/TikTok.
+7. Reconcile PRs #15–#21 and keep `PROJECT_INDEX.md` plus this ledger canonical.
+8. After automated gates pass, request separate approval for remote APK packaging/device validation. No merge/deployment/release without explicit approval.
