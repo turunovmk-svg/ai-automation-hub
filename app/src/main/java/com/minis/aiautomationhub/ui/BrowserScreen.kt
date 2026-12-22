@@ -588,6 +588,8 @@ fun BrowserScreen() {
                         pendingActionOrigin = secureOrigin(browser.url.orEmpty())
                         pendingActionUrl = browser.url.orEmpty()
                         pendingActionGeneration = pageGeneration
+                        pendingActionSelector = selector
+                        pendingActionValue = fillValue
                     },
                     enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank()
                 ) { Text("Нажать…") }
@@ -597,6 +599,8 @@ fun BrowserScreen() {
                         pendingActionOrigin = secureOrigin(browser.url.orEmpty())
                         pendingActionUrl = browser.url.orEmpty()
                         pendingActionGeneration = pageGeneration
+                        pendingActionSelector = selector
+                        pendingActionValue = fillValue
                     },
                     enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank()
                 ) { Text("Отправить…") }
