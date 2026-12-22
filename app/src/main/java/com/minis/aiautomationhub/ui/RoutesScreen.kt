@@ -518,10 +518,9 @@ fun RoutesScreen(
                                 pendingPort = pendingPort,
                                 onNodeMoved = { stepId, x, y ->
                                     val updatedLayout = layout + (stepId to NodePosition(x, y))
-                                    layout = updatedLayout
-                                    editing?.let {
-                                        persist(it.copy(layout = updatedLayout))
-                                    }
+                                    val saved = editing?.let { persist(it.copy(layout = updatedLayout)) } == true
+                                    if (saved) layout = updatedLayout
+                                    saved
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
