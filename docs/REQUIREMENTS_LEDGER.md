@@ -256,3 +256,28 @@ This entry supersedes earlier head-SHA snapshots for PRs #17 and #18 below. It r
 6. Refresh all current PR heads and update this ledger plus PROJECT_INDEX/audit/reconciliation in a controlled documentation batch.
 7. Do not run tests/build/CI until static review is sufficiently complete and the user explicitly authorizes one controlled remote CI pass. Never build locally on the POCO M5.
 8. No merge, deployment, destructive branch operation or release without explicit approval.
+
+## CI evidence refresh — 2026-12-22 (late pass)
+
+This section supersedes earlier statements in this ledger that CI/build/test had not been run, but only for the exact PR branch SHAs and workflow runs below. It does not establish that `main` is green.
+
+- PR #23 / branch `fix/p0-main-kotlin-compile-2026-12-22`: workflow run `51106887621` completed successfully. Android job `157816551095` ran `:app:compileDebugKotlin :app:testDebugUnitTest` and ended with `BUILD SUCCESSFUL in 2m 34s`; backend job also succeeded. No APK was packaged by this workflow. The job log does not expose a test count in the captured summary.
+- PR #15 / branch `fix/p0-single-app-ci-config-2026-12-22`: workflow run `51106975153` — backend succeeded, Android failed at `:app:compileDebugKotlin` before unit tests ran. Compiler reported errors in VaultCrypto.kt, IntegrationChecker.kt, TikTokPublisher.kt, HttpEngine.kt, ScriptRunnerWorker.kt, AiScreen.kt, BrowserScreen.kt, HomeScreen.kt, IntegrationsScreen.kt and StepEditDialog.kt. This is a branch/source snapshot discrepancy relative to PR #23's successful compile; do not blindly port edits or infer identical source. PR #15 remains unmerged.
+- PR #15 older run `51106872958` completed with Android failure using the legacy `Build Debug APK` step; it is not evidence of a successful or desired APK build.
+- PR #15 deleted the obsolete `.github/workflows/build-llama-diagnostic.yml` and changed the main Android workflow to compile/test without APK packaging. PR #23 also deletes the obsolete workflow. These changes exist only on draft branches until explicitly integrated.
+- No merge, deployment, release, or device test was performed. Main SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd` as last confirmed; do not generalize branch CI results to main.
+
+### Updated verification status
+
+- Exact PR #23 compile + unit-test task: passed for that run/SHA.
+- PR #15 compile + unit-test task: failed before tests; compiler findings need source/branch reconciliation.
+- Backend workflow checks: passed in runs `51106887621` and `51106975153`.
+- Main-branch verification, app integration, device validation and release verification: not established.
+
+### Next steps from this evidence
+
+1. Inspect exact PR #15 and #23 head/base SHAs and compare the ten compiler-error files before editing. Determine why their source snapshots differ.
+2. Preserve PR #23's passing compile/test evidence; re-run after any changes to its source.
+3. Keep PR #15 focused on single-app/CI workflow cleanup; do not merge it while its current Android job is red. Reconcile it against the intended integration order after PR #23 is reviewed.
+4. Update PROJECT_INDEX.md and the static audit to point to this section and remove stale blanket claims that no CI run occurred.
+5. Continue static security and branch-overlap audit. No merge, deploy, release, or device build without explicit approval.
