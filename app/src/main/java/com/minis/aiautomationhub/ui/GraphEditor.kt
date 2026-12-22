@@ -319,18 +319,28 @@ fun GraphEditor(
                         if (positions.isNotEmpty()) {
                             val minX = positions.minOf { it.x }
                             val minY = positions.minOf { it.y }
-                            val maxX = positions.maxOf { it.x + 200f }
-                            val maxY = positions.maxOf { it.y + 80f }
-                            val contentWidth = (maxX - minX).coerceAtLeast(1f)
-                            val contentHeight = (maxY - minY).coerceAtLeast(1f)
                             val availableWidth = (viewportWidth - 32f).coerceAtLeast(1f)
                             val availableHeight = (viewportHeight - 88f).coerceAtLeast(1f)
-                            val fittedScale = minOf(
-                                availableWidth / contentWidth,
-                                availableHeight / contentHeight
-                            ).coerceIn(0.4f, 2.5f)
+
+                            // Solve against the dimensions actually rendered by GraphNodeView.
+                            // Node width is clamped at extreme zoom levels, so a simple
+                            // viewport/content ratio can otherwise leave nodes clipped.
+                            var low = 0.4f
+                            var high = 2.5f
+                            repeat(24) {
+                                val candidate = (low + high) / 2f
+                                val nodeWidth = graphNodeWidthDp(candidate)
+                                val minLeft = positions.minOf { it.x * candidate }
+                                val maxRight = positions.maxOf { it.x * candidate + nodeWidth }
+                                val minTop = minY * candidate
+                                val maxBottom = positions.maxOf { it.y * candidate + 80f * candidate }
+                                val fits = maxRight - minLeft <= availableWidth &&
+                                    maxBottom - minTop <= availableHeight
+                                if (fits) low = candidate else high = candidate
+                            }
+                            val fittedScale = low
                             val fittedNodeWidth = graphNodeWidthDp(fittedScale)
-                            val scaledMinX = minX * fittedScale
+                            val scaledMinX = positions.minOf { it.x * fittedScale }
                             val scaledMinY = minY * fittedScale
                             val scaledMaxX = positions.maxOf { it.x * fittedScale + fittedNodeWidth }
                             val scaledMaxY = positions.maxOf { it.y * fittedScale + 80f * fittedScale }
