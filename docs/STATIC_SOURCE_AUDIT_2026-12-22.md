@@ -69,7 +69,7 @@ Proposed fix: [PR #19](https://github.com/turunovmk-svg/ai-automation-hub/pull/1
 - Initialize `AppSecrets` with `AndroidSecretStore(applicationContext)` at the beginning of `ScriptRunnerWorker.doWork()`.
 - Only `ScriptRunnerWorker.kt` changed (6 additions, 0 deletions).
 - Read-back and main comparison confirm one changed file, one commit ahead, zero behind.
-- No tests/build/CI; static review only. Latest PR metadata returned `mergeable=false` while compare returned ahead=1/behind=0; reason is not yet established, so do not assume conflict or mergeability.
+- No tests/build/CI; static review only. A later metadata refresh reports PRs #14–#21 mergeable=true; recheck before integration.
 
 ## Confirmed finding D — recursive graph cycle detection risks stack overflow
 
