@@ -52,7 +52,11 @@ class HeaderSecretValidatorTest {
 
     @Test fun ordinaryHeadersRemainUnrestricted() {
         assertFalse(HeaderSecretValidator.hasUnsafeSensitiveHeaders(
-            mapOf("Content-Type" to "application/json", "X-Request-Id" to "abc-123")
+            mapOf(
+                "Content-Type" to "application/json",
+                "X-Request-Id" to "abc-123",
+                "Idempotency-Key" to "retry-123"
+            )
         ))
     }
 }

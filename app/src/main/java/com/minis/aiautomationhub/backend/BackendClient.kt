@@ -536,8 +536,8 @@ internal fun containsInlineSensitiveHeader(value: Any?): Boolean {
                 // names are not in the short list (for example X-Auth-Key or X-Client-Credential).
                 val sensitive = name in sensitiveNames ||
                     name.contains("token") || name.contains("secret") || name.contains("password") ||
-                    name.contains("auth") || name.contains("key") || name.contains("credential") ||
-                    name.contains("session") || name.contains("cookie")
+                    name.contains("auth") || (name.contains("key") && !name.contains("idempotency")) ||
+                    name.contains("credential") || name.contains("session") || name.contains("cookie")
                 val trimmed = text?.trim().orEmpty()
                 val allowedPlaceholder = when {
                     name in authorizationNames -> bearerPlaceholder.matches(trimmed)

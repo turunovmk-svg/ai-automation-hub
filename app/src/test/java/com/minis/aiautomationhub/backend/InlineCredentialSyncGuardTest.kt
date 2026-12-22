@@ -85,7 +85,7 @@ class InlineCredentialSyncGuardTest {
     fun `ignores ordinary non-sensitive headers`() {
         val script = mapOf(
             "steps" to listOf(mapOf(
-                "headers" to mapOf("Content-Type" to "application/json", "Accept" to "*/*")
+                "headers" to mapOf("Content-Type" to "application/json", "Accept" to "*/*", "Idempotency-Key" to "retry-123")
             ))
         )
         assertFalse(containsInlineSensitiveHeader(script))
