@@ -685,12 +685,17 @@ fun RoutesScreen(
                             if (scripts.isEmpty()) {
                                 validationMessage = "Ошибка: нет сценариев для экспорта"
                             } else {
-                                val json = ScriptTransfer.export(scripts)
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                clipboard.setPrimaryClip(
-                                    android.content.ClipData.newPlainText("AI Automation Hub сценарии", json)
-                                )
-                                validationMessage = "Экспортировано сценариев: ${scripts.size}"
+                                try {
+                                    val json = ScriptTransfer.export(scripts)
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    clipboard.setPrimaryClip(
+                                        android.content.ClipData.newPlainText("AI Automation Hub сценарии", json)
+                                    )
+                                    validationMessage = "Экспортировано сценариев: ${scripts.size}"
+                                } catch (_: Exception) {
+                                    // Export limits/invalid records are expected input failures, not UI crashes.
+                                    validationMessage = "Ошибка: не удалось подготовить экспорт. Проверьте сценарии и размер документа"
+                                }
                             }
                         },
                         modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
@@ -709,8 +714,9 @@ fun RoutesScreen(
                             } else {
                                 try {
                                     val imported = ScriptTransfer.parse(json)
-                                    // Validate duplicate/malformed IDs before any write. Persist
-                                    // the complete batch through one repository editor commit.
+                                    // Validate duplicate/malformed IDs before any write. The repository
+                                    // groups writes in one editor operation, but SharedPreferences does
+                                    // not provide crash-safe transaction/rollback guarantees.
                                     val saved = repository.saveScriptsBatch(imported, overwrite = true)
                                     if (saved) {
                                         val selectedScriptId = editing?.id
