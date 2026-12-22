@@ -11,8 +11,8 @@ This is the authoritative ledger. Update the status only with exact file paths, 
 
 | ID | Requirement | Current evidence / location | Status | Evidence needed / next action |
 |---|---|---|---|---|
-| CORE-01 | One user-facing Android app; Llama Diagnostic is technical module only | `fix/usability-navigation-2026-12-17` app Gradle config; main `settings.gradle.kts` includes `:app` | PARTIAL | Reconcile module graph across candidate branches; confirm only intended launcher/app packaging |
-| CORE-02 | Reproducible consolidated Android build | Main runs 48332147111 and 48332147316 failed; branch e54491b reports assembleDebug success | UNVERIFIED | Inspect failure logs, reconcile branches, later run authorized CI on exact SHA |
+| CORE-01 | One user-facing Android app; Llama Diagnostic is technical module only | `fix/usability-navigation-2026-12-17` app Gradle config; main `settings.gradle.kts` includes only `:app`; main manifest label is `Llama Diagnostic · AI Hub`; PR #3 candidate includes `:llama-diagnostic` | PARTIAL | Reconcile module graph across candidate branches; confirm only intended launcher/app packaging |
+| CORE-02 | Reproducible consolidated Android build | Main runs 48332147111 and 48332147316 failed on SHA `991d9fb1...`; job metadata has empty steps and log endpoint returned 404/BlobNotFound; root cause unknown. Branch e54491b reports assembleDebug success | UNVERIFIED | Inspect failure logs, reconcile branches, later run authorized CI on exact SHA |
 | WF-01 | Deterministic workflow engine | ScriptEngine/ScriptRunner and workflow-step code on branches | PARTIAL | Inventory step types; unit/regression matrix and end-to-end workflow |
 | WF-02 | Variables, conditions, loops, delays and notifications | Code and format documentation referenced in project history | PARTIAL | Validate editor→serialization→validator→runtime round-trip |
 | WF-03 | Background schedules, locks and checkpoints | WorkManager/SQLite/lease/checkpoint code on branches | PARTIAL | Test process death, reboot, lock expiry, duplicate runs, cancellation and migrations |
@@ -25,7 +25,7 @@ This is the authoritative ledger. Update the status only with exact file paths, 
 | BR-01 | Browser uses user's manually authenticated session | Android System WebView and Browser Manager foundations | PARTIAL | Verify cookie/session behavior, profile boundaries and user-visible authorization |
 | BR-02 | Browser safe actions, prompt-injection defense and origin-bound consent | PR #9 security changes described; branch-specific | PARTIAL | Reconcile with engine/graph branches and run regression tests |
 | BR-03 | Browser profile isolation and file upload/download | Not proven in reviewed evidence | UNVERIFIED | Inspect current implementation; explicitly mark missing if absent |
-| SEC-01 | SSRF/DNS/redirect/URL credential protections | e54491b and PR #9/related security branches | PARTIAL | Review final merged-equivalent code and run full URL/DNS regression suite later |
+| SEC-01 | SSRF/DNS/redirect/URL credential protections | e54491b and candidate PR #8/#9/related security branches; PR #8's IPv4-literal change is not in main | PARTIAL | Review final merged-equivalent code and run full URL/DNS regression suite later |
 | SEC-02 | Sensitive HTTP header policy is consistent across editor/graph/backend/runtime | commit 7f1fd70 reports shared HeaderSecretValidator and 89 tests | PARTIAL | Confirm exact source ancestry and test coverage in candidate branch |
 | SEC-03 | Secrets protected and never logged/exported | AES-GCM/Keystore foundation; sanitization work on branches | PARTIAL | Audit full lifecycle, backups, exports, exceptions, provider requests and crash/log paths |
 | SEC-04 | Accessibility automation cannot type passwords or leak sensitive text | Security PR describes runtime/service enforcement | PARTIAL | Reconcile code, imported workflow validation, direct service calls and regression cases |
@@ -35,10 +35,20 @@ This is the authoritative ledger. Update the status only with exact file paths, 
 | INT-03 | TikTok integration | TikTok publisher/OAuth code mentioned in branches | PARTIAL | Verify supported API scope, auth flow, permissions and real end-to-end behavior |
 | BE-01 | Cloudflare Worker/D1 queue/storage/idempotency/outbox | Backend commits/branches; PR #12 open | PARTIAL | Audit schema migration order, transaction/lease semantics, deploy config, type checks and HTTP tests |
 | BE-02 | Account API and production backend deployment | PR #12 says not deployed/end-to-end verified | UNVERIFIED | Confirm target environment and credentials; no production mutation without explicit approval |
-| CI-01 | CI quality gates provide trustworthy results | Main Android/backend workflows failed; quality gate branch exists | PARTIAL | Inspect logs/config, ensure failure is not masked, run on exact reviewed SHA when authorized |
+| CI-01 | CI quality gates provide trustworthy results | Main Android/backend workflows failed on SHA `991d9fb1...`; jobs had no recorded steps and logs could not be fetched (404); cause unverified; quality gate PR #1/#5 remain open | PARTIAL | Inspect logs/config, ensure failure is not masked, run on exact reviewed SHA when authorized |
 | REL-01 | Signed release APK, install/update/data migration | No confirmed release artifact/device evidence | UNVERIFIED | Build after authorization, verify signature/install/upgrade and data retention |
 | REL-02 | Real-device performance, reliability and UX | User target is POCO M5; no current final-device test evidence | UNVERIFIED | After APK exists, measure memory/heat/battery, background reliability, recovery and screen rendering |
-| DOC-01 | Durable project memory and contributor/agent workflow | This ledger plus AGENTS/GOALS/BACKLOG and no-build plan are being added on docs branch | PARTIAL | Review and keep synchronized with source facts and later MiniS reports |
+| DOC-01 | Durable project memory and contributor/agent workflow | This ledger plus AGENTS/GOALS/BACKLOG/no-build plan and `docs/BRANCH_RECONCILIATION_2026-12-22.md` are on the docs branch | PARTIAL | Review and keep synchronized with source facts and later MiniS reports |
+
+## Reconciliation update — 2026-12-22
+
+- Repository branch API returned 40 branches. All names and selected HEAD SHAs are recorded in `docs/BRANCH_RECONCILIATION_2026-12-22.md`; full per-commit ancestry for every branch is not yet complete.
+- Open PRs: #14, #12, #9, #8, #7, #6, #5, #4, #3, #1. Multiple PRs are stacked. PR #3 is 250 commits ahead and 1 behind main; PR #4 is 60 ahead; PR #9 is 86 ahead of its feature base; PR #12 is 22 ahead and 1 behind its base. Do not merge these as independent PRs.
+- Current PR #14 metadata says mergeable=true and its branch is 6 commits ahead/0 behind main. An earlier mergeable=false observation was stale/transient.
+- Main source inspection found a mismatch between the Compose compiler comment (1.5.14) and configured extension (1.5.10), a hardcoded sdk.dir=/opt/android-sdk entry in gradle.properties that needs investigation, and application label “Llama Diagnostic · AI Hub” which conflicts with the one-user-facing-app requirement. These are review findings; no source fix has been applied yet.
+- PR #8 contains a candidate URLGuard IPv4-literal rejection plus tests; not present in main's inspected URLGuard snapshot. PR #3 and main disagree on whether :llama-diagnostic is an included Gradle module.
+- The two main workflow runs failed on the same main SHA. Job metadata shows no recorded steps, and log retrieval returned 404/BlobNotFound. Exact root cause remains UNVERIFIED; no workflow was rerun.
+- Actions in this update: GitHub branch/PR inventory, compare metadata for 10 open PRs, static read of main Gradle/settings/manifest/workflow/UrlGuard and candidate PR #3/#5/#8 files. No build/test/deploy/merge/source-code mutation performed.
 
 ## Change log rule
 Each ledger update should record:
