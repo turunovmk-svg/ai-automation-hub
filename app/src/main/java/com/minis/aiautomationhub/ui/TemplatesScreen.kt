@@ -54,6 +54,7 @@ fun TemplatesScreen(
     val repository = ScriptRepository.getInstance(context)
 
     var dialogTemplate by remember { mutableStateOf<ScenarioTemplate?>(null) }
+    var templateSaveError by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         commonStatusBar()
@@ -74,7 +75,10 @@ fun TemplatesScreen(
                     TemplateCard(
                         template = template,
                         onSelect = { onTemplateSelected(template) },
-                        onCreate = { dialogTemplate = template }
+                        onCreate = {
+                            templateSaveError = null
+                            dialogTemplate = template
+                        }
                     )
                 }
             }
@@ -95,12 +99,19 @@ fun TemplatesScreen(
     dialogTemplate?.let { template ->
         TemplateParametersDialog(
             template = template,
-            onDismiss = { dialogTemplate = null },
-            onConfirm = { params ->
+            onDismiss = {
                 dialogTemplate = null
+                templateSaveError = null
+            },
+            saveError = templateSaveError,
+            onConfirm = { params ->
                 val script = BuiltinTemplates.createScenarioWithParams(template.id, params)
                 if (repository.saveScript(script)) {
+                    dialogTemplate = null
+                    templateSaveError = null
                     onCreateFromTemplate(script)
+                } else {
+                    templateSaveError = "Не удалось сохранить сценарий. Проверьте свободное место и повторите попытку. Ваши параметры сохранены в форме."
                 }
             }
         )
@@ -165,6 +176,7 @@ private fun TemplateCard(
 private fun TemplateParametersDialog(
     template: ScenarioTemplate,
     onDismiss: () -> Unit,
+    saveError: String?,
     onConfirm: (Map<String, String>) -> Unit
 ) {
     val colors = hubColors()
@@ -200,6 +212,14 @@ private fun TemplateParametersDialog(
                             unfocusedIndicatorColor = colors.outlineVariant
                         ),
                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                    )
+                }
+                if (saveError != null) {
+                    Text(
+                        text = saveError,
+                        style = typography.bodySmall,
+                        color = colors.error,
+                        modifier = Modifier.padding(top = 8.dp)
                     )
                 }
             }

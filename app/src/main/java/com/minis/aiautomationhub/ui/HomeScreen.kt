@@ -23,6 +23,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
@@ -63,16 +67,32 @@ fun HomeScreen(
     val colors = hubColors()
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
-    val experienceMode = remember {
+    val settings = remember {
         context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
-            .getString("experience_mode", "simple") ?: "simple"
     }
-
-    val scripts by remember { mutableStateOf(repository.getScripts()) }
+    var experienceMode by remember {
+        mutableStateOf(settings.getString("experience_mode", "simple") ?: "simple")
+    }
+    var scripts by remember { mutableStateOf(repository.getScripts()) }
     val runner = remember { com.minis.aiautomationhub.script.ScriptRunner(context) }
     var runningScriptId by remember { mutableStateOf<String?>(null) }
     var executionsVersion by remember { mutableStateOf(0) }
     val executions by remember(executionsVersion) { mutableStateOf(repository.getExecutionHistory()) }
+
+    // Refresh persisted data when returning from editor/settings or resuming the app.
+    // The repository is not observable, so refresh explicitly at the lifecycle boundary.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, repository) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                scripts = repository.getScripts()
+                experienceMode = settings.getString("experience_mode", "simple") ?: "simple"
+                executionsVersion++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // TASK D: опрос реального состояния выполнения (без фиктивных статусов)
     LaunchedEffect(runningScriptId) {
