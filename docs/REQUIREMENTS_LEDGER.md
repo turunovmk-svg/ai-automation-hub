@@ -964,3 +964,18 @@ No merge, deployment, release, APK packaging or device test has been performed.
 12. Only after automated gates pass, request explicit approval for remote APK packaging and separate approval for device validation. No merge, deployment or release without explicit approval.
 
 - Overall product readiness remains **37%**. Estimated full completion remains **6–12 weeks / 160–280 engineering hours**; immediate P0/branch reconciliation **2–5 working days**, dependent on CI and audit findings. Remote APK MVP estimate remains **1–2 weeks after explicit approval**.
+
+
+### Backend authorization/provenance recheck — 2026-12-22
+
+- Read-only source audit reconfirmed Issue #24 on the current source branch:
+  - `backend/src/index.ts` at blob `e2d7b7554945e36a389413dc1e005ea691a92c27`: `handleRequest()` dispatches `/workflows`, `/workflows/:id`, `/workflows/:id/runs`, `/runs/:id`, and `/runs/:id/steps` directly to handlers without an application-level auth/owner check in the visible route path (approximately lines 590–700).
+  - `backend/worker/src/index.ts` at blob `27abf4d46e2b4624275b81c98441e00dc9c57788` contains JWT verification and `authorizedUser()`; visible routing applies it to account/vault/sync/script endpoints. This is a different route contract from the workflow/run router, not evidence that the latter is protected.
+  - `backend/wrangler.toml` has an empty D1 `database_id`; `backend/worker/wrangler.toml` uses a placeholder D1 ID. Both declare the same Worker name but differ in compatibility date, migration setup and route contract.
+- Classification remains **UNVERIFIED / deployment blocked** until the deployed entrypoint, bindings, infrastructure access rules and owner-scoped authorization are proven together. Do not add a shared hard-coded key, assume CORS is auth, or deploy to test.
+- Issue #24 remains open: https://github.com/turunovmk-svg/ai-automation-hub/issues/24. This is static source evidence only; it does not prove the public deployment is exposed or that Cloudflare Access is absent.
+
+### Verification checkpoint
+
+- Source HEAD remains `ff77980ab3114a0e8d434655452d1186e5e0038c`.
+- GitHub Actions run `51138374877`: backend passed; Android compile/unit-test job was still running at the last poll. CircleCI backend status passed; CircleCI Android remained pending. Do not mark the redirect tests verified until the exact-head Android job completes successfully.
