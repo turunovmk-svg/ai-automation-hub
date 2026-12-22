@@ -1,0 +1,69 @@
+package com.minis.aiautomationhub.script
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GraphNodeLayoutTest {
+    @Test
+    fun `saved positions are retained and stale positions are omitted`() {
+        val step = ScriptStep.Notification("title", "body", id = "root")
+        val saved = mapOf(
+            "root" to NodePosition(410f, 275f),
+            "deleted" to NodePosition(900f, 900f)
+        )
+
+        val layout = buildGraphNodeLayout(listOf(step), saved)
+
+        assertEquals(NodePosition(410f, 275f), layout["root"])
+        assertFalse(layout.containsKey("deleted"))
+    }
+
+    @Test
+    fun `missing nested positions are generated for every supported container`() {
+        val conditionChild = ScriptStep.Notification("true", "child", id = "condition-child")
+        val confirmChild = ScriptStep.Notification("confirm", "child", id = "confirm-child")
+        val cancelChild = ScriptStep.Notification("cancel", "child", id = "cancel-child")
+        val loopChild = ScriptStep.Notification("loop", "child", id = "loop-child")
+        val foreachChild = ScriptStep.Notification("foreach", "child", id = "foreach-child")
+        val steps = listOf(
+            ScriptStep.Condition(
+                ScriptValue.Bool(true), "==", ScriptValue.Bool(true),
+                onTrue = listOf(conditionChild), onFalse = emptyList(), id = "condition"
+            ),
+            ScriptStep.UserConfirmation(
+                "confirm?", listOf(confirmChild), listOf(cancelChild), id = "confirmation"
+            ),
+            ScriptStep.Loop(1, listOf(loopChild), id = "loop"),
+            ScriptStep.Foreach("items", "item", listOf(foreachChild), id = "foreach")
+        )
+
+        val layout = buildGraphNodeLayout(steps, savedLayout = null)
+
+        listOf(
+            "condition", "condition-child", "confirmation", "confirm-child", "cancel-child",
+            "loop", "loop-child", "foreach", "foreach-child"
+        ).forEach { assertTrue("Missing layout for $it", layout.containsKey(it)) }
+        assertEquals(NodePosition(260f, 90f), layout["condition-child"])
+        assertEquals(NodePosition(24f, 250f), layout["cancel-child"])
+        assertEquals(NodePosition(260f, 410f), layout["loop-child"])
+        assertEquals(NodePosition(260f, 570f), layout["foreach-child"])
+    }
+
+    @Test
+    fun `saved layout overrides generated position for nested steps`() {
+        val child = ScriptStep.Notification("child", "body", id = "child")
+        val root = ScriptStep.Condition(
+            ScriptValue.Bool(true), "==", ScriptValue.Bool(true),
+            onTrue = listOf(child), onFalse = emptyList(), id = "root"
+        )
+
+        val layout = buildGraphNodeLayout(
+            listOf(root),
+            mapOf("child" to NodePosition(777f, 333f))
+        )
+
+        assertEquals(NodePosition(777f, 333f), layout["child"])
+    }
+}
