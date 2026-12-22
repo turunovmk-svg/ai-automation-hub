@@ -1284,3 +1284,28 @@ This entry records a failure found in the remote CI run and the source fix made 
 - Backend type-check, build, tests, account/sync Worker tests, SQL atomicity, and all three HTTP smoke tests have passed in this run. Backend cleanup was still finishing in the latest poll.
 - Android has not reached Kotlin compilation yet in the latest poll; SDK license acceptance is in progress. No conclusion is available yet. Continue polling run #768; do not proceed to graph-drag tests or another source task until Android compile/unit tests finish.
 - Product readiness remains 37%; full estimate remains 6–12 weeks / 160–280 engineering hours; near-term P0/editor/import/backend-contract work remains 2–5 working days. No APK packaging, device testing, merge, deployment or release.
+
+
+### Graph drag policy test checkpoint — 2026-12-22
+
+- Exact-head GitHub Actions run #768 (`51157132033`) completed successfully for source commit `79cae2381cc404e82fcc1d5299013ec7e8e91d89`: Android Kotlin compilation/unit tests and backend type-check/build/tests/Worker tests/SQL atomicity/HTTP smoke tests all passed.
+- Follow-up source commit `5c3fad05dc4a7be1b7d9f8b15180f6ad2b6169fe` adds `GraphDragPolicy.kt` and `GraphDragPolicyTest.kt`, centralizes px-to-dp position calculation and successful-save-only layout commit behavior, and wires helpers into `GraphEditor.kt` / `RoutesScreen.kt`. Tests cover scaled coordinate conversion, successful state commit, failed-save state preservation, and invalid zero scale/density. Actual UI gesture integration still requires CI verification; there is no UI gesture-level test yet.
+- Exact-head run `51157821622` is queued/in progress for `5c3fad05dc4a7be1b7d9f8b15180f6ad2b6169fe`: Android has started, backend is queued. Do not claim the new helper tests pass until this exact-head run completes.
+- `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains open/draft/unmerged. No APK packaging, device testing, merge, deployment or release.
+- Product readiness remains **37%**; full completion estimate **6–12 weeks / 160–280 engineering hours**; near-term P0/editor/import/backend-contract work remains **2–5 working days**.
+
+#### Full ordered remaining plan
+
+1. Finish exact-head CI for `5c3fad05dc4a7be1b7d9f8b15180f6ad2b6169fe`; fix any compile/test failures before further source work.
+2. Add/verify graph drag integration behavior: one persistence per completed gesture, px-to-dp conversion, success commit, failed-save visual rollback/error feedback, cancellation, and pan/scale changes.
+3. Finish storage-boundary tests for batch import, overwrite=false, tombstones, failed commit and editor-state preservation; migrate SharedPreferences to Room transaction or recoverable journal and test crash/disk-failure recovery.
+4. Finish editor/preflight end-to-end: nested traversal, refresh after edits, warning/error launch gate, save/reopen, switching scripts/ID collisions, save failures, accessibility/touch targets/font scaling and truthful execution display.
+5. Implement explain-and-fix with exact step/cause, minimal diff preview and explicit confirmation before applying.
+6. Finish URL/SSRF audit: DNS rebinding, redirects, external browser TOCTOU, managed proxy boundary and subresources.
+7. Audit secret/header lifecycle across editor/import-export/sync/runtime/checkpoints/history/provider adapters/logs.
+8. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+9. Resolve backend Worker source/deployment provenance, API contract and migrations; establish owner-scoped authorization and add unauthenticated/wrong-token/cross-owner negative tests (Issue #24). Keep deployment blocked until proven.
+10. Complete safe import/export/backup/restore preview, run notifications and secret-use inventory/rotation.
+11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
+12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
+13. After automated gates pass, ask separately for remote APK packaging and device validation approvals. Never merge/deploy/release without explicit approval.
