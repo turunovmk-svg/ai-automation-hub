@@ -1,6 +1,6 @@
 # AI Automation Hub — requirements ledger
 
-Last reviewed: 2026-12-22 (latest source checkpoint `79d3f97248da5ce483bcb1b2b02a52f00945108b`)  
+Last reviewed: 2026-12-22 (latest source checkpoint `ff77980ab3114a0e8d434655452d1186e5e0038c`)  
 Legend:
 - **VERIFIED** — implementation and relevant verification evidence are available.
 - **PARTIAL** — some implementation exists, but scope or integration is incomplete.
@@ -937,3 +937,30 @@ No merge, deployment, release, APK packaging or device test has been performed.
 11. After automated gates pass, ask for explicit approval for remote APK packaging and separate approval for device validation. No merge, deployment or release without approval.
 
 - Overall product readiness remains **37%**. Full completion estimate **6–12 weeks / 160–280 engineering hours**; P0 and branch reconciliation **2–5 working days**; remote APK MVP **1–2 weeks after explicit approval**.
+
+
+### Redirect header compatibility and CI failure correction — 2026-12-22
+
+- Source branch: `fix/p0-main-kotlin-compile-2026-12-22`; current source HEAD at this checkpoint: `ff77980ab3114a0e8d434655452d1186e5e0038c`. PR #23 remains open/draft; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Exact-head Actions run `51137822394` on parent SHA `81b304188029f49c8dad2d2520ca268f0ba066d7` completed: backend job passed; Android unit tests failed at `HttpEngineTest.kt:312` in `crossOriginRedirectDoesNotForwardCredentialHeaders`.
+- Root cause from job logs: the integration test sent credential-bearing headers over cleartext HTTP, while `HttpEngine.execute` correctly rejects credential-bearing cleartext requests before network I/O. The test was corrected in commit `ff77980ab3114a0e8d434655452d1186e5e0038c`: it now tests a local cross-origin redirect with safe `Accept` and `Idempotency-Key` headers; the existing helper test remains responsible for asserting that credential-bearing headers are stripped. This correction is not yet CI-verified.
+- A real compatibility defect was also found: `stripSensitiveHeadersOnCrossOriginRedirect` treated any header containing `key` as sensitive and removed `Idempotency-Key`. Commit `2c2291ac0b48deaa41e22e58d61a89da09fecef6` exempts the exact case-insensitive header name `idempotency-key`; helper and local integration regression assertions were added. Verification is pending exact-head CI.
+- Latest verified source evidence before these changes remains the successful GitHub Actions run `51137210209` on SHA `c37ee3ef6265fa0ed50d1e6183669d0750580c53`; it predates the redirect integration test and cannot validate these changes. CircleCI statuses for the newest SHA had not appeared at the time of this checkpoint.
+- No APK packaging, device testing, merge, deployment or release. Issue #24 remains open; backend authorization/owner isolation is not proven.
+
+### Ordered remaining plan (refreshed)
+
+1. Verify GitHub Actions and CircleCI on exact source HEAD `ff77980ab3114a0e8d434655452d1186e5e0038c`; if no run appears, investigate the trigger/check integration without merging or deploying. Fix any confirmed failures immediately.
+2. Confirm the redirect header tests pass: credential-like headers stripped, `Idempotency-Key` preserved, safe headers preserved, and cleartext credential requests rejected before network I/O.
+3. Finish preflight edge cases and editor-flow verification, including nested traversal, refresh after edits, warning-vs-error launch gating, save/reopen and safe diagnostics.
+4. Implement explain-and-fix validation with exact-step navigation, reason, minimal diff preview and explicit confirmation before applying.
+5. Complete URL/SSRF audit: DNS rebinding, redirects, managed browser proxy, subresources and external-browser DNS TOCTOU.
+6. Audit secret/header lifecycle across editor, import/export, sync, runtime, checkpoints, execution history and provider adapters.
+7. Test cancellation, Worker stop, process death/recovery, lock expiry, duplicate runs, reboot and background secret access.
+8. Resolve backend Worker source/deployment provenance, authentication and owner isolation; add missing/wrong-token and cross-owner tests; keep Issue #24 open until evidence is complete.
+9. Complete safe import/export/backup/restore preview, safe run notifications and secret-use inventory/rotation.
+10. Continue managed browser session isolation and plan-act-observe-verify; verify Telegram Saved Messages search/deduplication/auth and X/TikTok API/auth contracts.
+11. Reconcile PRs #15–#21 file-by-file only; keep this ledger and the project index canonical, evidence-backed and free of duplicate reports.
+12. Only after automated gates pass, request explicit approval for remote APK packaging and separate approval for device validation. No merge, deployment or release without explicit approval.
+
+- Overall product readiness remains **37%**. Estimated full completion remains **6–12 weeks / 160–280 engineering hours**; immediate P0/branch reconciliation **2–5 working days**, dependent on CI and audit findings. Remote APK MVP estimate remains **1–2 weeks after explicit approval**.
