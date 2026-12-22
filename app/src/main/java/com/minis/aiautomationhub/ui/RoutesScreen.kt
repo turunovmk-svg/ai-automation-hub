@@ -150,10 +150,25 @@ internal fun removeStepRecursively(steps: List<ScriptStep>, stepId: String): Lis
                 if (!transformed.containsKey(child)) pending.addLast(StepVisit(child, expanded = false))
             }
         } else {
-            val keptChildren = children.mapNotNull { child ->
+            // Transform each branch independently. Flattening Condition/UserConfirmation
+            // children and splitting by the old branch size would move siblings across
+            // branch boundaries whenever a child is removed.
+            fun keep(branch: List<ScriptStep>): List<ScriptStep> = branch.mapNotNull { child ->
                 if (transformed.containsKey(child)) transformed[child] else child
             }
-            transformed[step] = step.withNestedChildren(keptChildren)
+            transformed[step] = when (step) {
+                is ScriptStep.Condition -> step.copy(
+                    onTrue = keep(step.onTrue),
+                    onFalse = keep(step.onFalse)
+                )
+                is ScriptStep.UserConfirmation -> step.copy(
+                    onConfirm = keep(step.onConfirm),
+                    onCancel = keep(step.onCancel)
+                )
+                is ScriptStep.Loop -> step.copy(body = keep(step.body))
+                is ScriptStep.Foreach -> step.copy(body = keep(step.body))
+                else -> step
+            }
         }
     }
     return steps.mapNotNull { transformed[it] }
