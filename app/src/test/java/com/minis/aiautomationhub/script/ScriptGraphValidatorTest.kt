@@ -388,4 +388,19 @@ class ScriptGraphValidatorTest {
         assertTrue("Launch app placeholder must be rejected: $errors", "launch-placeholder" in rejectedIds)
         assertTrue("Android action placeholder must be rejected: $errors", "android-placeholder" in rejectedIds)
     }
+    @Test
+    fun `rejects an empty workflow before execution`() {
+        val script = ScriptDefinition(
+            id = "empty-workflow",
+            name = "Empty workflow",
+            steps = emptyList()
+        )
+
+        val issues = ScriptGraphValidator.validate(script)
+        assertTrue(
+            "An empty workflow must have a blocking validation error: $issues",
+            issues.any { it.severity == Severity.ERROR && it.stepId == null && it.message.contains("Сценарий пуст") }
+        )
+    }
+
 }
