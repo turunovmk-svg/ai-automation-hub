@@ -95,4 +95,15 @@ class GraphDragPolicyTest {
     fun `non finite scale is rejected for port geometry`() {
         graphPortCenterYDp(0, Float.POSITIVE_INFINITY)
     }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `NaN scale is rejected instead of poisoning graph coordinates`() {
+        graphNodePositionAfterDrag(NodePosition(1f, 2f), 1f, 1f, scale = Float.NaN, density = 1f)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `infinite drag delta is rejected instead of persisting an invalid node position`() {
+        graphNodePositionAfterDrag(NodePosition(1f, 2f), Float.POSITIVE_INFINITY, 1f, scale = 1f, density = 1f)
+    }
+
 }
