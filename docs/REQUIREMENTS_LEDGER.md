@@ -1734,3 +1734,14 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Verification gaps: exact-head GitHub Actions and CircleCI for the new code have not appeared in the status lookup yet. No UI-level test validates document picker lifecycle, file read/write, preview/conflict handling, cancellation, or settings navigation. No APK packaging/device validation.
 - Known follow-up: confirm CI on exact source SHA and fix any compile/test failure immediately; add focused tests for import/export UI orchestration where test infrastructure permits. The underlying `ScriptRepository` still uses `SharedPreferences`; a single editor `commit()` is not a crash-safe database transaction. Do not claim durable atomicity until Room/recoverable journal and process/disk-failure tests are implemented.
 - `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains unmerged. No APK packaging, device test, deployment or release.
+
+
+## Checkpoint 2026-12-22 — exact-head CI and strict import semantics
+
+- Source branch: `fix/p0-main-kotlin-compile-2026-12-22`.
+- Source checkpoint before this change: `a1f467a9636624372ad7fec5343dd430c04ecd10`. GitHub Actions run [51169568624](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51169568624) passed Android Kotlin compilation + JVM unit tests and backend type-check/build/tests, Worker tests, SQL idempotency check and HTTP smoke tests. CircleCI Android and backend were both success for that SHA.
+- Follow-up safety change: `f5ed607367572d06cd7c4e14ebef55c7049e7f2b` changes `app/src/main/java/com/minis/aiautomationhub/script/ScriptTransfer.kt` to reject the whole import if any entry is malformed, rather than silently dropping broken records and reporting a successful partial import. Tests updated in `app/src/test/java/com/minis/aiautomationhub/script/ScriptTransferTest.kt`; malformed object and non-object entries must now fail the entire document.
+- Current source branch head: `aad72ce6c789bc50f8fe3d66447b31c0f5296e71`. Exact-head GitHub Actions run [51170549709](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51170549709) was queued when this checkpoint was written; CircleCI backend passed and Android was pending. Do not claim the follow-up change is green until exact-head GitHub Actions and CircleCI Android finish.
+- No APK packaging, device testing, merge, deployment or release. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains draft/open.
+- Rationale: all-or-nothing import prevents silent data loss and matches the UI promise that import is validated before user-confirmed persistence. SharedPreferences remains non-transactional across process death/disk failures; migration to Room/recoverable journal remains open.
+- Whole-product readiness remains 37% until broader end-to-end criteria are met. Continue with exact-head CI, then graph gesture integration and durable storage work.
