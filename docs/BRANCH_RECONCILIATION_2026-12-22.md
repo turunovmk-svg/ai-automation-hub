@@ -161,6 +161,19 @@ The follow-up static audit is documented in [`docs/STATIC_SOURCE_AUDIT_2026-12-2
 - Current metadata recheck: PR #15 open/draft/unmerged/mergeable=true; #16 open/draft/unmerged/mergeable=true; #17 open/draft/unmerged/mergeable=true; #18 is open/draft/unmerged (mergeability needs a fresh recheck). PR #14 remains open/draft/unmerged; GitHub metadata reported mergeable=false in the latest fetch, though the branch compare previously reported 0 commits behind main. Exact reason has not been established; do not merge until it is clarified.
 - Current estimated progress: documentation and ledger updates 100%; branch-name inventory 100% but ancestry/overlap reconciliation 35%; static configuration/source review ~30%; full source audit ~20%; execution verification (tests/build/CI) 0%.
 
+## Further audit — persistent secrets, execution and backend configuration
+
+A new draft fix is available: [PR #19](https://github.com/turunovmk-svg/ai-automation-hub/pull/19). Main initializes the Keystore-backed secret store in `MainActivity.onCreate()`, but `AppSecrets` defaults to an in-memory store and `ScriptRunnerWorker.doWork()` had no initialization. A WorkManager process started without MainActivity could therefore fail to resolve saved secrets. PR #19 initializes the persistent store before worker execution. It is draft/unmerged; compare reports one commit ahead and zero behind, but PR metadata returned mergeable=false. Reason unknown.
+
+Additional static observations:
+- `ScriptRunner` already uses a concurrent map/atomic cancellation flag, checkpoint validation bound to script ID and known step IDs, and fails closed when checkpoint persistence fails. These are present foundations; crash/race behavior remains untested.
+- `ScheduleManager` bounds intervals to 15 minutes–7 days, uses unique WorkManager jobs, and pauses jobs when background execution is disabled. Device reboot, cancellation, and concurrent edit behavior remain untested.
+- `ScriptGraphValidator` traverses nested condition/confirmation/loop steps for semantic validation, while the visual graph builder explicitly materializes top-level steps and Condition branch children. Need a dedicated consistency pass for nested node rendering, IDs and execution order before claiming graph/editor parity.
+- `backend/worker/wrangler.toml` contains the literal placeholder `REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID`. Deployment cannot be considered configured until the real account/database binding is supplied and health/auth/sync contracts are tested. Do not deploy or replace the placeholder with a guessed ID.
+- `AndroidSecretStore` uses Android Keystore AES-GCM and records failed decryptions as corrupted names; existing tests cover replaceAll basics but do not establish key-loss recovery UX, import/export boundaries or all corrupted-data cases.
+
+Updated estimate after this pass: static source/config audit ~35%; full source audit ~22%; no test/build/CI execution (0%).
+
 ## Next reconciliation steps
 
 1. Read PR #3/#4/#5/#8/#9/#12 patches and comments, then build an exact ancestry/dependency DAG.
