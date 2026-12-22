@@ -59,21 +59,63 @@ object ScriptTransfer {
         return depth == 0 && !inString
     }
 
+    /**
+     * An Appendable that refuses output as soon as the configured character budget
+     * is exceeded. This prevents Gson from first allocating an arbitrarily large
+     * serialized String for a single hostile/accidentally huge script.
+     */
+    private class BoundedAppendable(private val maxChars: Int) : Appendable {
+        private val output = StringBuilder(minOf(maxChars.coerceAtLeast(0), 8192))
+
+        private fun checkBudget(additional: Int) {
+            require(additional <= maxChars - output.length) {
+                "Документ экспорта слишком большой"
+            }
+        }
+
+        override fun append(csq: CharSequence?): Appendable {
+            val value = csq ?: "null"
+            checkBudget(value.length)
+            output.append(value)
+            return this
+        }
+
+        override fun append(csq: CharSequence?, start: Int, end: Int): Appendable {
+            val value = csq ?: "null"
+            require(start >= 0 && end >= start && end <= value.length) { "Invalid append range" }
+            checkBudget(end - start)
+            output.append(value, start, end)
+            return this
+        }
+
+        override fun append(c: Char): Appendable {
+            checkBudget(1)
+            output.append(c)
+            return this
+        }
+
+        override fun toString(): String = output.toString()
+    }
+
+    private fun serializeWithinLimit(script: ScriptDefinition, maxChars: Int): String {
+        require(maxChars > 0) { "Документ экспорта слишком большой" }
+        val output = BoundedAppendable(maxChars)
+        gson.toJson(script, ScriptDefinition::class.java, output)
+        return output.toString()
+    }
+
     /** Сформировать документ экспорта. */
     fun export(scripts: List<ScriptDefinition>, exportedAt: Long = System.currentTimeMillis()): String {
         require(scripts.size <= MAX_SCRIPTS_PER_DOCUMENT) {
             "В одном документе можно экспортировать не более $MAX_SCRIPTS_PER_DOCUMENT сценариев"
         }
-        // Bound aggregate serialized script data before retaining the entire export object graph.
-        // Checking only the final document would allocate all large script maps first.
         val scriptMaps = ArrayList<Map<*, *>>(scripts.size)
         val scriptIds = mutableSetOf<String>()
         var serializedChars = 256 // envelope and JSON punctuation budget
         for (script in scripts) {
-            val serialized = gson.toJson(script)
-            require(serialized.length + 1 <= MAX_IMPORT_CHARS - serializedChars) {
-                "Документ экспорта слишком большой"
-            }
+            // Reserve one character for the separator/envelope budget and cap the
+            // serializer itself, not merely the String after serialization.
+            val serialized = serializeWithinLimit(script, MAX_IMPORT_CHARS - serializedChars - 1)
             val validated = ScriptDefinition.fromJsonSafe(gson, serialized)
                 ?: throw IllegalArgumentException("Экспорт содержит некорректный сценарий")
             require(scriptIds.add(validated.id)) {
