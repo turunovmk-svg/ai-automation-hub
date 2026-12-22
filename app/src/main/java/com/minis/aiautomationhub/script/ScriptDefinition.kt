@@ -598,8 +598,8 @@ sealed class ScriptStep {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
             // Enforce the credential policy on stored templates before substitution.
             // Otherwise a literal token or a placeholder resolving to a literal could bypass it.
-            if (HeaderSecretValidator.hasUnsafeSensitiveHeaders(headers)) {
-                throw ScriptExecutionException("Unsafe sensitive HTTP header value; use a whole-value secret placeholder")
+            if (HeaderSecretValidator.hasUnsafeSensitiveHeaders(headers, ctx::isSecretDerived)) {
+                throw ScriptExecutionException("Unsafe sensitive HTTP header value; use a secret or secret-derived variable")
             }
             val resolvedUrl = ctx.resolve(url)
             val resolvedBody = body?.let { ctx.resolve(it) }
