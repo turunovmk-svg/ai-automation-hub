@@ -98,10 +98,10 @@ fun GraphEditor(
                 val fromPos = layout[edge.fromStepId]
                 val toPos = layout[edge.toStepId]
                 if (fromPos != null && toPos != null) {
-                    val startX = (fromPos.x + 200f + pan.x) * scale
-                    val startY = (fromPos.y + 40f + pan.y) * scale
-                    val endX = (toPos.x + pan.x + 100f) * scale
-                    val endY = (toPos.y + 40f + pan.y) * scale
+                    val startX = (fromPos.x + 200f) * density * scale + pan.x
+                    val startY = (fromPos.y + 40f) * density * scale + pan.y
+                    val endX = (toPos.x + 100f) * density * scale + pan.x
+                    val endY = (toPos.y + 40f) * density * scale + pan.y
                     val color = when (edge.fromPortId) {
                         "true" -> Color(0xFF34D399)
                         "false" -> Color(0xFFFF6A55)
@@ -184,11 +184,11 @@ private fun GraphNodeView(
     Box(
         modifier = Modifier
             .padding(
-                start = (pos.x + (pan.x + dragOffset.x) / (scale * density)).dp.coerceAtLeast(4.dp),
-                top = (pos.y + (pan.y + dragOffset.y) / (scale * density)).dp.coerceAtLeast(4.dp)
+                start = (pos.x * scale + (pan.x + dragOffset.x) / density).dp.coerceAtLeast(4.dp),
+                top = (pos.y * scale + (pan.y + dragOffset.y) / density).dp.coerceAtLeast(4.dp)
             )
             .width((200f * scale).coerceIn(120f, 320f).dp)
-            .height(80.dp)
+            .height((80f * scale).dp)
             .clip(RoundedCornerShape(2.dp))
             .background(colors.surfaceElevated)
             .border(
@@ -241,11 +241,11 @@ private fun GraphNodeView(
 
         // Порты выхода (справа)
         node.ports.forEachIndexed { index, port ->
-            val portY = 16 + index * 24
+            val portY = 16f + index * 24f
             val isPending = pendingPort?.first == node.stepId && pendingPort.second == port.id
             Box(
                 modifier = Modifier
-                    .padding(start = 176.dp, top = (portY - 18).dp)
+                     .padding(start = (176f * scale).dp, top = ((portY - 18f) * scale).dp)
                     .size(48.dp)
                     .semantics { contentDescription = "Выход ${port.id} узла ${node.label}" }
                     .clickable { onPortTap(node.stepId, port.id) },
