@@ -120,6 +120,11 @@ fun GraphEditor(
                 }
             }
     ) {
+        // Capture BoxWithConstraints dimensions before entering clickable's receiver scope.
+        // This keeps centering tied to the actual viewport and avoids implicit-receiver ambiguity.
+        val viewportWidth = maxWidth.value
+        val viewportHeight = maxHeight.value
+
         // Слой соединений
         androidx.compose.foundation.Canvas(
             modifier = Modifier.fillMaxSize()
@@ -248,8 +253,8 @@ fun GraphEditor(
                             val minY = positions.minOf { it.y * scale }
                             val maxX = positions.maxOf { it.x * scale + nodeWidth }
                             val maxY = positions.maxOf { it.y * scale + nodeHeight }
-                            val offsetX = (maxWidth.value - (maxX - minX)) / 2f - minX
-                            val offsetY = (maxHeight.value - (maxY - minY)) / 2f - minY
+                            val offsetX = (viewportWidth - (maxX - minX)) / 2f - minX
+                            val offsetY = (viewportHeight - (maxY - minY)) / 2f - minY
                             pan = Offset(offsetX * density, offsetY * density)
                         } else {
                             pan = Offset.Zero
