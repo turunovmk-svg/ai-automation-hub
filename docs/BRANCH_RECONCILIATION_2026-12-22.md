@@ -1,0 +1,113 @@
+# Branch and PR reconciliation — 2026-12-22
+
+## Scope and limitations
+
+Read-only inspection through the connected GitHub repository API. No build, test, deployment, merge, branch deletion, or source mutation was performed during this inventory. This is a first-pass reconciliation of all branch names and open PR topology, not a complete per-commit audit of all 40 branch histories.
+
+Repository: turunovmk-svg/ai-automation-hub  
+Observed main: 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd  
+Documentation branch: docs/project-memory-and-no-build-plan-2026-12-22  
+Documentation branch HEAD at start of this review: f3215d70faf6917d136097643c7adc5f0a0718b5
+
+## Branch inventory
+
+GitHub returned **40 branches** on the first page (per_page=100), covering all currently listed branches in that response. This is a first-pass classification:
+
+| Branch | HEAD SHA (short) | First-pass classification |
+|---|---|---|
+| main | 991d9fb1de1b | Current baseline; main build workflows failed on this SHA |
+| docs/project-memory-and-no-build-plan-2026-12-22 | f3215d70faf6 | Documentation-only; 6 commits ahead of main at initial compare, no commits behind |
+| fix/overhaul-116-compose-compile | 53ff259c1ee9 | Large integration candidate; PR #3 is 250 commits ahead and 1 behind main; do not merge wholesale without ancestry/file audit |
+| fix/integrate-security-on-mainline-2026-12-16 | 15e227ead5db | Security/HTTP/logging/checkpoint stack; 60 commits ahead of main; needs dependency and overlap audit |
+| fix/urlguard-ipv6-literal-ssrf-2026-12-16 | 776b19b6e263 | Security stack head; PR #9 is stacked on the IPv4 URL-guard branch, 86 commits ahead of that base |
+| fix/urlguard-literal-ip-ssrf-2026-12-16 | 60ec32235050 | Narrow URLGuard IPv4-literal change; PR #8 is 5 commits ahead of main |
+| fix/https-open-url-credential-guard-mainline-2026-12-16 | e5251c0995a9 | Mainline credential-guard branch; PR #7 is 7 commits ahead of main |
+| fix/https-open-url-credential-guard-2026-12-16 | 1966d780d465 | Credential-guard branch stacked on PR #5 branch; PR #6 is 2 commits ahead of its base |
+| fix/ci-gates-consolidated-app-2026-12-16 | d65f7b970191 | CI gate/app consolidation candidate; PR #5 is 12 commits ahead of main |
+| fix/backend-deployment-config-2026-12-16 | b708775f5a8c | Backend deployment/config branch; PR #12 is stacked on the IPv6 URLGuard branch, with 22 commits ahead and 1 behind its base |
+| ci/android-quality-gate | a3f49df8e317 | PR #1; 2 commits ahead and 1 behind main |
+| fix/p0-ssrf-stop-2026-12-14 | 97296f055225 | Prior P0 SSRF fix branch; compare with later URLGuard branches |
+| fix/header-rules-final-verification | 7f1fd70f6055 | Sensitive-header verification candidate; reported test evidence is branch-specific |
+| fix/consistent-sensitive-header-rules | 5177de28eec8 | Header-policy candidate; compare against final verification branch before choosing |
+| fix/strict-sensitive-header-validation | f2c7c310d4f4 | Header-policy candidate; overlaps with other header branches likely; exact ancestry not mapped |
+| fix/runtime-sensitive-header-validation-2026-12-16 | ebba85d64736 | Runtime header-policy candidate |
+| fix/runtime-sensitive-header-validation-security-stack-2026-12-16 | fbb8a924a2cf | Header-policy candidate stacked on security work; audit dependencies before integration |
+| fix/header-rules-validation-gaps | 923c557bdf20 | Header-policy candidate; overlap/ancestry not mapped |
+| fix/routes-screen-compile-recovery-2026-12-16 | 611688c5bf06 | UI compile-recovery candidate |
+| fix/usability-navigation-2026-12-17 | d3221e44ae53 | Navigation/UI candidate; inspect against PR #3 before selecting |
+| fix/graph-validator-connections-cycle-2026-12-16 | df2123ea448e | Graph validation candidate |
+| fix/checkpoint-workflow-fingerprint-2026-12-16 | f67a9378e949 | Workflow checkpoint identity/recovery candidate |
+| fix/full-source-audit-2026-12-16 | a09532ed2823 | Source-audit branch; audit its contents and ancestry before relying on its conclusions |
+| fix/live-experience-mode-refresh-2026-12-16 | 4c8f1bb68d73 | UX/experience candidate |
+| fix/backend-dual-worker-production-2026-12-16 | 52502eb219a4 | Backend production/worker candidate |
+| ah-cloudflare-reconciliation | 9dd139154891 | Backend reconciliation candidate |
+| recovery/live-queue-worker-source-2026-12-16 | b1f52afb5ae4 | Backend recovery candidate |
+| recovery/restore-live-queue-worker-source-2026-12-16 | e11214ebb60b | Backend recovery candidate; compare with preceding recovery branch |
+| work/consolidation-2026-12-14 | 9b3da13e771c | Consolidation candidate; source snapshot/ancestry not yet verified |
+| work/continuous-ai-automation-hub | 3655f288dbe5 | Work branch; inspect for user work and current relevance before mutation |
+| work/recover-local-progress | 2541985da034 | Recovery branch; not equivalent to any local/MiniS working tree |
+| feature/product-completion-100 | ce6085c5537e | Historical completion claim; claim is not evidence of current integrated readiness |
+| archive/reconstruction-feature-product-completion-100-2026-12-14 | fb877f3b5224 | Archived reconstruction snapshot; preserve |
+| archive/gitlab-circleci-cloud-build-config-2026-12-14 | 8262a7c94d06 | Archived CI configuration; preserve |
+| archive/gitlab-main-2026-12-14 | 8672e0f7fcc0 | Archived main snapshot; preserve |
+| archive/hug-master-2026-12-14 | 61a22c89e948 | Archived historical snapshot; preserve |
+| ci/gitlab-free-apk-build | a1d5c6e8f792 | Alternative CI candidate; verify service availability/quota before use |
+| circleci/cloud-build-config | 9bfaf7b50737 | CI config branch; not proof CircleCI/Cloud Build access or quota |
+| design/operativnyj-list | 69cdb2b8e479 | Design branch; keep separate until source integration is reconciled |
+| quality/quality-gates-2026-12-15 | ac010b7e54e0 | Quality-gate candidate; inspect against PR #5 before selecting |
+
+## Open PRs and topology
+
+The open-PR API returned 10 PRs:
+
+| PR | Head → base | Current status / key finding |
+|---|---|---|
+| [#14](https://github.com/turunovmk-svg/ai-automation-hub/pull/14) | docs branch → main | Draft, open, not merged. Current fetched metadata says mergeable=true; compare says 6 commits ahead, 0 behind. Earlier mergeable=false observation was stale/transient; do not treat it as a conflict. |
+| [#12](https://github.com/turunovmk-svg/ai-automation-hub/pull/12) | backend deployment → IPv6 URLGuard | Draft, stacked, diverged (22 ahead / 1 behind its base). Must not be evaluated as an isolated mainline patch. |
+| [#9](https://github.com/turunovmk-svg/ai-automation-hub/pull/9) | IPv6 URLGuard → IPv4 URLGuard | Draft, 86 commits ahead of its base. Large security stack; reconcile before integration. |
+| [#8](https://github.com/turunovmk-svg/ai-automation-hub/pull/8) | IPv4 URLGuard → main | Draft, 5 commits ahead; focused file scope in UrlGuard and tests. |
+| [#7](https://github.com/turunovmk-svg/ai-automation-hub/pull/7) | HTTPS credential guard mainline → main | Draft, 7 commits ahead; changes app backend client, Worker, workflow config and tests. |
+| [#6](https://github.com/turunovmk-svg/ai-automation-hub/pull/6) | HTTPS credential guard → CI gate branch | Draft, 2 commits ahead of stacked base. |
+| [#5](https://github.com/turunovmk-svg/ai-automation-hub/pull/5) | CI gates/consolidated app → main | Draft, 12 commits ahead; changes workflow, manifest, runner/schedule, URLGuard and tests; removes the separate diagnostic workflow. |
+| [#4](https://github.com/turunovmk-svg/ai-automation-hub/pull/4) | security integration → main | Draft, 60 commits ahead; overlaps core HTTP/engine/runner/security files. |
+| [#3](https://github.com/turunovmk-svg/ai-automation-hub/pull/3) | Compose compile overhaul → main | Open, not draft; 250 commits ahead and 1 behind main. Very broad integration candidate; highest reconciliation risk. |
+| [#1](https://github.com/turunovmk-svg/ai-automation-hub/pull/1) | Android quality gate → main | Open, not draft; 2 ahead / 1 behind. Workflow-only patch but needs comparison with PR #5 workflow edits. |
+
+**Do not merge all PRs.** Several PRs are intentionally stacked on feature branches, and PRs #3/#4/#9 contain broad overlapping changes. First identify a coherent base, then select commits or rebuild a minimal stack with tests prepared. Keep all branches and archives intact.
+
+## Static observations from exact source snapshots
+
+### Main branch (991d9fb1de1b…)
+
+- settings.gradle.kts contains only include(":app"); it does not include a :llama-diagnostic module in the observed main snapshot.
+- app/build.gradle.kts uses namespace/applicationId com.minis.aiautomationhub, minSdk 26, targetSdk 34, Compose UI 1.6.4, Material3 1.2.1, and Compose compiler extension 1.5.10. A nearby comment mentions 1.5.14, so comment and configured value are inconsistent; verify plugin/compiler compatibility and correct the stale comment or configuration during source-fix phase.
+- Root build.gradle.kts declares AGP 8.9.0 and Kotlin Gradle plugin 1.9.22; wrapper uses Gradle 8.11.1. Static version compatibility still needs authoritative validation; no Gradle command was run.
+- gradle.properties contains sdk.dir=/opt/android-sdk. This is unusual in a shared Gradle properties file and should be checked for whether it is actually consumed; avoid changing it until intended use and CI behavior are understood.
+- app/src/main/AndroidManifest.xml sets application label to “Llama Diagnostic · AI Hub”, conflicting with the requirement that AI Automation Hub be the single user-facing product. This is a confirmed branding/configuration mismatch, not proof of a compilation failure.
+- Main .github/workflows/build-apk.yml runs backend and Android jobs. Observed failed jobs finished within seconds and report no step records. Log download endpoint currently returns 404/BlobNotFound. The precise failure cause is therefore **unverified**; do not claim quota, SDK, Gradle, or code failure.
+
+### Candidate branches
+
+- PR #8 adds syntax-stage rejection of private/reserved canonical IPv4 literals in UrlGuard.kt plus tests. This closes cases not visibly rejected in main's validateUrl path before DNS resolution. Do not copy only this patch without checking the later IPv6/SSRF stack and runtime call sites.
+- PR #5 changes CI gate behavior and removes .github/workflows/build-llama-diagnostic.yml, aligning with the one-app direction, but must be reconciled with PR #3's :llama-diagnostic module inclusion and the actual need for that module.
+- PR #3 settings includes both :app and :llama-diagnostic, while main includes only :app. This is a direct module-graph divergence requiring a deliberate product/build decision; do not resolve by blindly adding/removing the module.
+- PR #9 changes a wide security surface: AI provider, accessibility service, browser automation, HTTP engine/policy, proxy, workflow definition, URL guard, browser UI and multiple tests. It is not a narrow patch and should be treated as a dependency stack.
+- PR #12 adds a substantial backend/live-worker-recovery tree and modifies Worker config. Deployment and end-to-end status remain unverified; do not deploy as part of repository cleanup.
+
+## CI failure evidence
+
+Runs on main SHA 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd:
+
+- [Run 48332147316 — Build Llama Diagnostic Debug APK](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/48332147316): failed; job build-llama-diagnostic ID 148403252177.
+- [Run 48332147111 — Build Debug APK and Test Backend](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/48332147111): failed; backend job ID 148403253714; Android job ID 148403254275.
+
+Both jobs have empty step arrays in GitHub job metadata. The logs endpoint returned 404/BlobNotFound in this inspection, so root cause could not be extracted. No rerun was triggered.
+
+## Next reconciliation steps
+
+1. Read PR #3/#4/#5/#8/#9/#12 patches and comments, then build an exact ancestry/dependency DAG.
+2. Compare candidate file contents for Gradle/module graph, manifests, workflow runner, graph validator, HTTP/SSRF, browser safety and backend migrations.
+3. Pick the smallest safe integration sequence; identify duplicate/superseded fixes without deleting any branch.
+4. Update requirements ledger with exact selected branch/file/test evidence.
+5. Fix only confirmed issues on a separate source branch, one bounded patch at a time; add regression tests and perform static review.
+6. Only after source review is complete and the user authorizes it, run the first CI build/test pass. No merge, deployment, or release without explicit approval.
