@@ -183,3 +183,16 @@ This is a **static risk**, not a reproduced runtime failure. Do not mark cancell
 Recommended fix direction: make engine cancellation observe the coroutine Job's active state while retaining the explicit cancel flag, or use a supported worker-stop signal that reaches the active engine before it unwinds. Ensure cleanup ordering preserves access to the cancellation signal until execution stops. Add a deterministic regression test using a long-running/repeated step and assert no subsequent step runs after cancellation. Then run focused unit tests and the full compile/test CI on the exact commit. Do not override WorkManager's final `onStopped` method.
 
 Status: **OPEN / P0-P1 candidate**, pending focused implementation and regression evidence.
+
+
+## Follow-up finding D — cancellation signal can arrive after the runner registry entry is removed
+
+Source inspected: PR #23 branch `fix/p0-main-kotlin-compile-2026-12-22`, `app/src/main/java/com/minis/aiautomationhub/script/ScriptRunner.kt` (pre-fix blob `80c241eaddbdad2dc37e1a3dd82efea20ac060f8`) and `ScriptRunnerWorker.kt`.
+
+The worker catches coroutine cancellation and calls `runner.cancel(scriptId)`, but `ScriptRunner.run()` removes the running-map entry in `finally`. If the cancellation is only communicated through that later call, it can miss the active engine. The engine already checks its supplied cancellation predicate between steps, so the predicate must also observe the active coroutine Job.
+
+Patch on PR #23:
+- Source commit `3ba60d017039292b2f4d8e528270318f3e528c61`: capture `currentCoroutineContext()[Job]` and use `cancelFlag || !executionJob.isActive` in the engine cancellation predicate.
+- Test commit `acd39b21aedc626a9dacc4cfb9251c4ff09b17ed`: add four tests for explicit flag, inactive job, active job and null job.
+- Exact-head CI run: [51108736598](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51108736598). Backend checks passed; Android compile/unit-test step was still in progress at the last poll. Treat as **pending**, not verified.
+- Residual risk: a blocking synchronous host call may not be interruptible immediately. Add a focused test or explicit bounded cancellation behavior for long HTTP/host operations; verify Worker stop and checkpoint/history outcomes.
