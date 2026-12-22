@@ -98,6 +98,7 @@ fun SettingsScreen(
     var pendingExportJson by remember { mutableStateOf<String?>(null) }
     var importPreview by remember { mutableStateOf<List<ScriptDefinition>?>(null) }
     var importError by remember { mutableStateOf<String?>(null) }
+    var importingScripts by remember { mutableStateOf(false) }
     var accessibilityEnabled by remember { mutableStateOf(isAccessibilityServiceEnabled(context)) }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -503,21 +504,29 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = canImport,
+                    enabled = canImport && !importingScripts,
                     onClick = {
-                        val saved = runCatching {
-                            repository.saveScriptsBatch(imported, overwrite = false)
-                        }.getOrDefault(false)
-                        if (saved) {
-                            scripts = repository.getScripts()
-                            transferMessage = "Импорт завершён: добавлено сценариев — ${imported.size}."
-                            importPreview = null
-                            importError = null
-                        } else {
-                            importError = "Ошибка: сценарии не сохранены. Данные не были подтверждены как импортированные."
+                        if (!importingScripts) {
+                            importingScripts = true
+                            scope.launch {
+                                val saved = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        repository.saveScriptsBatch(imported, overwrite = false)
+                                    }.getOrDefault(false)
+                                }
+                                if (saved) {
+                                    scripts = repository.getScripts()
+                                    transferMessage = "Импорт завершён: добавлено сценариев — ${imported.size}."
+                                    importPreview = null
+                                    importError = null
+                                } else {
+                                    importError = "Ошибка: сценарии не сохранены. Данные не были подтверждены как импортированные."
+                                }
+                                importingScripts = false
+                            }
                         }
                     }
-                ) { Text("Добавить", color = if (canImport) colors.plot else colors.onSurfaceVariant) }
+                ) { Text(if (importingScripts) "Сохранение…" else "Добавить", color = if (canImport) colors.plot else colors.onSurfaceVariant) }
             },
             dismissButton = {
                 TextButton(onClick = { importPreview = null }) {
