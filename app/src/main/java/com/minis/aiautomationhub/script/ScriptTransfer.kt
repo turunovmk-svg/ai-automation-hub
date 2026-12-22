@@ -34,11 +34,25 @@ object ScriptTransfer {
         require(scripts.size <= MAX_SCRIPTS_PER_DOCUMENT) {
             "В одном документе можно экспортировать не более $MAX_SCRIPTS_PER_DOCUMENT сценариев"
         }
+        // Bound aggregate serialized script data before retaining the entire export object graph.
+        // Checking only the final document would allocate all large script maps first.
+        val scriptMaps = ArrayList<Map<*, *>>(scripts.size)
+        var serializedChars = 256 // envelope and JSON punctuation budget
+        for (script in scripts) {
+            val serialized = gson.toJson(script)
+            require(serialized.length <= MAX_IMPORT_CHARS - serializedChars) {
+                "Документ экспорта слишком большой"
+            }
+            serializedChars += serialized.length + 1
+            val parsed = gson.fromJson<Map<*, *>>(serialized, Map::class.java)
+                ?: throw IllegalArgumentException("Не удалось сериализовать сценарий")
+            scriptMaps.add(parsed)
+        }
         val doc = mapOf(
             "app" to APP_ID,
             "version" to FORMAT_VERSION,
             "exportedAt" to exportedAt,
-            "scripts" to scripts.map { gson.fromJson(gson.toJson(it), Map::class.java) }
+            "scripts" to scriptMaps
         )
         val json = gson.toJson(doc)
         require(json.length <= MAX_IMPORT_CHARS) { "Документ экспорта слишком большой" }
