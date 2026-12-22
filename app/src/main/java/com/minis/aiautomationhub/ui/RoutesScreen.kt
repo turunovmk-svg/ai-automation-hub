@@ -88,6 +88,35 @@ internal fun replaceStepRecursively(steps: List<ScriptStep>, updated: ScriptStep
         }
     }
 
+/** Remove a step at any nesting depth without disturbing sibling branches. */
+internal fun removeStepRecursively(steps: List<ScriptStep>, stepId: String): List<ScriptStep> =
+    steps.filterNot { it.id == stepId }.map { current ->
+        when (current) {
+            is ScriptStep.Condition -> current.copy(
+                onTrue = removeStepRecursively(current.onTrue, stepId),
+                onFalse = removeStepRecursively(current.onFalse, stepId)
+            )
+            is ScriptStep.UserConfirmation -> current.copy(
+                onConfirm = removeStepRecursively(current.onConfirm, stepId),
+                onCancel = removeStepRecursively(current.onCancel, stepId)
+            )
+            is ScriptStep.Loop -> current.copy(body = removeStepRecursively(current.body, stepId))
+            is ScriptStep.Foreach -> current.copy(body = removeStepRecursively(current.body, stepId))
+            else -> current
+        }
+    }
+
+/** Collect every ID, including IDs in nested branches and loop bodies. */
+internal fun collectStepIdsRecursively(steps: List<ScriptStep>): Set<String> =
+    steps.flatMap { step ->
+        listOf(step.id) + when (step) {
+            is ScriptStep.Condition -> collectStepIdsRecursively(step.onTrue) + collectStepIdsRecursively(step.onFalse)
+            is ScriptStep.UserConfirmation -> collectStepIdsRecursively(step.onConfirm) + collectStepIdsRecursively(step.onCancel)
+            is ScriptStep.Loop -> collectStepIdsRecursively(step.body)
+            is ScriptStep.Foreach -> collectStepIdsRecursively(step.body)
+            else -> emptyList()
+        }
+    }.toSet()
 
 @Composable
 fun RoutesScreen(
@@ -241,14 +270,23 @@ fun RoutesScreen(
 
     fun deleteStep(stepId: String) {
         val current = editing ?: return
-        persist(
-            current.copy(
-                steps = current.steps.filterNot { it.id == stepId },
-                connections = current.connections.filterNot { it.key == stepId || it.value.contains(stepId) },
+        val updatedSteps = removeStepRecursively(current.steps, stepId)
+        val removedIds = collectStepIdsRecursively(current.steps) - collectStepIdsRecursively(updatedSteps)
+        if (removedIds.isEmpty()) {
+            validationMessage = "Шаг уже отсутствует в сценарии"
+            return
+        }
+        val updatedConnections = current.connections
+            .filterNot { (from, targets) -> from in removedIds || targets.any { it in removedIds } }
+            .mapValues { (_, targets) -> targets.filterNot { it in removedIds } }
+            .filterValues { it.isNotEmpty() }
+        if (persist(current.copy(
+                steps = updatedSteps,
+                connections = updatedConnections,
                 version = current.version + 1
-            )
-        )
-        if (selectedStepId == stepId) selectedStepId = null
+            ))) {
+            if (selectedStepId in removedIds) selectedStepId = null
+        }
     }
 
     fun moveStep(index: Int, direction: Int) {
