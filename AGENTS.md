@@ -1,5 +1,10 @@
 # AI Automation Hub — repository working rules
 
+## Project entry point
+- Start each new work session with `README.md` → `PROJECT_INDEX.md` → `docs/REQUIREMENTS_LEDGER.md` → latest audit/reconciliation. Do not rely on chat history as the only record.
+- `PROJECT_INDEX.md` is the canonical navigation page; keep links, PR inventory, baseline SHA, and progress snapshot current.
+- Avoid duplicate or scattered status lists: requirements belong in `docs/REQUIREMENTS_LEDGER.md`, branch topology in `docs/BRANCH_RECONCILIATION_2026-12-22.md`, source findings in `docs/STATIC_SOURCE_AUDIT_2026-12-22.md`, priorities in `BACKLOG.md`.
+
 ## Product identity
 - Product: **AI Automation Hub**.
 - `llama-diagnostic` is a technical module, not a separate user-facing product. Do not split the product into two apps.
