@@ -194,3 +194,20 @@ Draft PR [#20](https://github.com/turunovmk-svg/ai-automation-hub/pull/20), bran
 4. Review import UI handling for PR #21 errors and update requirements ledger with exact selected branch/file/test evidence.
 5. Fix only confirmed issues on a separate source branch, one bounded patch at a time; add regression tests and perform static review.
 6. Only after source review is complete and the user authorizes it, run the first CI build/test pass. No merge, deployment, or release without explicit approval.
+
+
+## Refreshed metadata and integration warning — 2026-12-22
+
+GitHub metadata refresh:
+
+- PR #14: head `2158f9ef2816c3a14176609820096fe499ca52b1`, base `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`, open/draft/unmerged, `mergeable=true`. Compare reports 89 commits ahead, 0 behind, and the final diff is ten documentation files. The history length is unexpectedly high for the diff scope. Before any merge, inspect commit parent chain, commit/file provenance and whether any source changes were carried then reverted. Do not rebase, force-push or merge without approval.
+- PR #15 head `fe1b989ec8a473652ba1554878c79387086175f0`: 5 commits, 4 files changed, 3 additions/104 deletions; draft/unmerged.
+- PR #16 head `31b5a97137b411ea7831e65072d32efc6d114047`: 1 commit, 1 file changed; draft/unmerged.
+- PR #17 head `73ca6762a03b44cafec8fb78f6ca2f6e98fe4d32`: 2 commits, 2 files changed; draft/unmerged.
+- PR #18 head `471b55a65ebf3c4f58c25d5f2e1a4644abbbc5d3`: 7 commits, 4 files changed; draft/unmerged.
+- PR #19 head `83137763b264ebbdddb5e5894f0d2c0829833225`: 1 commit, 1 file changed; draft/unmerged.
+- PR #20 head `bd395cb00ec22d578231d25a8393faec4327fed2`: 2 commits, 2 files changed; draft/unmerged.
+- PR #21 head `3000daebe09e9e7c7531a3c2d47103119764e790`: 13 commits, 2 files changed; draft/unmerged. Consider commit-history cleanup only after tests and explicit authorization; no history rewrite has been performed.
+- Older open PRs include #1, #3–#9 and #12. Their overlapping security/backend/Gradle changes still require a dependency DAG and exact patch review. No PR was merged in this work.
+
+Static review additions: PR #18 enforces sensitive header templates before substitution, but taint paths and compatibility remain unverified; PR #19 covers the Worker entry point but not all non-Activity entry points or key-loss recovery; PR #20's iterative cycle detection does not establish graph-rendering parity for nested UserConfirmation/Loop children; PR #21 has no confirmed user-facing import/export route in the sampled UI. All tests remain authored/not run.
