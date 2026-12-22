@@ -179,6 +179,8 @@ object ScriptGraphValidator {
                 is ScriptStep.AndroidAppAction -> {
                     if (!step.targetPackage.matches(Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"))) {
                         issues.add(ValidationIssue(Severity.ERROR, step.id, "Android action: target package is invalid"))
+                    } else if (step.targetPackage.equals("com.example.app", ignoreCase = true)) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Android action: replace the example package with the installed target app"))
                     }
                     if (step.timeoutMs !in 250L..30_000L) {
                         issues.add(ValidationIssue(Severity.ERROR, step.id, "Android action: timeout must be 250–30000 ms"))
@@ -206,6 +208,9 @@ object ScriptGraphValidator {
                     }
                 }
                 is ScriptStep.HttpRequest -> {
+                    if (step.url.trim().trimEnd('/').equals("https://example.com", ignoreCase = true)) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "HTTP-запрос: замените демонстрационный URL на адрес нужного сервиса"))
+                    }
                     val normalizedUrl = step.url.replace(Regex("""\{\{[^}]+}}"""), "placeholder")
                     val parsed = runCatching { java.net.URI(normalizedUrl) }.getOrNull()
                     val syntaxCheck = UrlGuard.checkSyntax(normalizedUrl)
@@ -227,6 +232,9 @@ object ScriptGraphValidator {
                     }
                 }
                 is ScriptStep.OpenUrl -> {
+                    if (step.url.trim().trimEnd('/').equals("https://example.com", ignoreCase = true)) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Открытие URL: замените демонстрационный адрес на нужный сайт"))
+                    }
                     val normalizedUrl = step.url.replace(Regex("""\{\{[^}]+}}"""), "placeholder")
                     val parsed = runCatching { java.net.URI(normalizedUrl) }.getOrNull()
                     val syntaxCheck = UrlGuard.checkSyntax(normalizedUrl)
@@ -235,6 +243,13 @@ object ScriptGraphValidator {
                         parsed.host.isNullOrBlank() || parsed.userInfo != null
                     ) {
                         issues.add(ValidationIssue(Severity.ERROR, step.id, "Открытие URL: укажите корректный HTTP(S) URL без учётных данных"))
+                    }
+                }
+                is ScriptStep.LaunchApp -> {
+                    if (!step.packageName.matches(Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"))) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Launch app: target package is invalid"))
+                    } else if (step.packageName.equals("com.example.app", ignoreCase = true)) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Launch app: replace the example package with the installed target app"))
                     }
                 }
                 is ScriptStep.SetVariable -> {
