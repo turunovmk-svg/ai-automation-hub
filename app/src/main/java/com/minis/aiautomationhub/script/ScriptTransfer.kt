@@ -71,7 +71,7 @@ object ScriptTransfer {
         var serializedChars = 256 // envelope and JSON punctuation budget
         for (script in scripts) {
             val serialized = gson.toJson(script)
-            require(serialized.length <= MAX_IMPORT_CHARS - serializedChars) {
+            require(serialized.length + 1 <= MAX_IMPORT_CHARS - serializedChars) {
                 "Документ экспорта слишком большой"
             }
             val validated = ScriptDefinition.fromJsonSafe(gson, serialized)
