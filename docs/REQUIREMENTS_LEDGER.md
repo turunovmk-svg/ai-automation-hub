@@ -1363,3 +1363,11 @@ This entry records a failure found in the remote CI run and the source fix made 
 - Prior exact-head run `51160610067` for `20daecf65def8579da81dae8979b452d6787e893` finished successfully for both backend and Android. The new commit is a follow-up addressing port-to-edge alignment that the previous change did not fully cover.
 - `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains open/draft/unmerged. No APK packaging, device testing, merge, deployment or release.
 - Product readiness remains **37%**; full completion estimate **6–12 weeks / 160–280 engineering hours**; near-term P0/editor/import/backend-contract block **2–5 working days**.
+
+
+### Graph port centerline test correction — 2026-12-22
+
+- Exact-head GitHub Actions PR run `51161577783` for source `00aa001bf154061e1e67126b5f7479eb06fcbf0c` failed in Android unit tests only; backend job passed all checks including Worker tests and HTTP smoke tests.
+- Failure: `GraphDragPolicyTest > node width and output port anchors use the same scaled geometry`, assertion at line 51. The test expected port index 1 at 24 dp and 36 dp, but the implementation and UI geometry define port centerline as `(16 + index * 24) * scale`, so index 1 must be 40 dp at scale 1 and 60 dp at scale 1.5. This was a test expectation bug, not evidence of a production-code failure.
+- Corrected test to assert port index 0 = 16 dp, index 1 = 40 dp at scale 1, and index 1 = 60 dp at scale 1.5. Source branch commit: `b7d085b3cf496a4eab893c3127a6cd93f2785a48` (`test: correct scaled graph port center expectations`). Exact-head CI for this correction is pending; do not claim green until confirmed.
+- Product readiness remains **37%**. Near-term P0/editor/import/backend-contract estimate remains **2–5 working days**; full product estimate **6–12 weeks / 160–280 engineering hours**. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains unmerged. No APK packaging, device testing, merge, deployment or release.
