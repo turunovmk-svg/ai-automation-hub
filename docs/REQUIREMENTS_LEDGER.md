@@ -721,23 +721,29 @@ No claim of full product readiness: current source head is not yet verified by C
 No merge, deployment, release, APK packaging or device test has been performed.
 
 
-## Latest continuation checkpoint — 2026-12-22 (source head `ff15a72be60c2228297009b00053600d76cdce81`)
+## Latest continuation checkpoint — 2026-12-22 (source head `51814cc67389d1c9e62c8365f41eccf1e792ed7e`)
 
-### Exact evidence
-- Source candidate `914c9d99a0fabebedc2f22f38c0ebf98abbe9d84`: workflow run [51116305270](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51116305270) completed successfully. Both Android compile + unit tests and backend type-check/build/tests/SQL atomicity/HTTP smoke checks passed. This is not evidence for later commits.
-- `cdde1cc9ed5f7c6919ba454d962b36a8db2fbd70`: app label now uses `@string/app_name`, with the resource defined in `app/src/main/res/values/strings.xml`. This selectively resolves the app-label/resource part of PR #15 without merging branches.
-- `a48ae373ff3fcf37c4bd5614f00a1fa869d4bef2` plus correction commit `ff15a72be60c2228297009b00053600d76cdce81`: `ScriptTransfer.kt` adds JSON nesting precheck before Gson wrapper parsing, strict positive integer format-version validation, safe handling of malformed non-object array entries, duplicate imported-ID rejection, and retains bounded import size, script count, bounded serialization, export validation/duplicate IDs and aggregate export-size limits. `ScriptTransferTest.kt` adds regression coverage for nesting, invalid versions, malformed array members, duplicate import/export IDs, invalid export definitions and export collection count. App mismatch errors remain redacted.
-- GitHub read-back confirms the current PR #23 head is `ff15a72be60c2228297009b00053600d76cdce81`. No exact-head workflow run has been returned for this newest head yet; status is **pending**, not verified.
-- PR #23 remains open/draft/unmerged. Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK, device test, deployment, release or merge.
+### Exact verification
+- Exact-head workflow run [51118872660](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51118872660) passed Android Kotlin compile + unit tests and backend checks for `51814cc67389d1c9e62c8365f41eccf1e792ed7e`. This is the latest verified PR #23 source candidate; it does not verify `main`.
+- `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. PR #23 remains open/draft/unmerged. No APK, device test, deployment, release or merge.
+
+### Requirement evidence updated
+- **Transfer input/output bounds** — `app/src/main/java/com/minis/aiautomationhub/script/ScriptTransfer.kt`, tests in `app/src/test/java/com/minis/aiautomationhub/script/ScriptTransferTest.kt`: bounded import size/count, nesting precheck, strict format version, safe non-object entry handling, duplicate-ID rejection, bounded export serialization/count, invalid/duplicate export validation, redacted app mismatch. Status: implemented; exact-head compile/unit tests pass.
+- **Persistent secrets in background runs** — `app/src/main/java/com/minis/aiautomationhub/script/ScriptRunnerWorker.kt`: initialize `AndroidSecretStore(applicationContext)` before script lookup/execution, covering WorkManager process start without `MainActivity`. Status: implemented; exact-head compile/unit tests pass; reboot/headless runtime not yet device-verified.
+- **External ACTION_VIEW URL guard** — `AndroidScriptHost.kt` calls `UrlGuard.checkExternalUrlTarget`; `UrlGuard.kt` performs syntax + DNS preflight and rejects private/reserved answers. Status: implemented as defense-in-depth; external browser performs a separate DNS lookup, so final IP pinning remains unverified/not guaranteed.
+- **Reserved IPv6 policy** — `UrlGuard.kt` additionally blocks IPv6 discard-only `100::/64`, IETF protocol assignment `2001::/23` and documentation prefix `3fff::/20`; regression cases are in `UrlGuardTest.kt`. Status: implemented; exact-head unit tests pass.
+- **HTTP redirect handling** — `HttpEngineTest.kt` integration coverage now verifies a redirect to localhost is blocked before a second DNS lookup and that each cross-origin hop uses validated DNS. Existing unit tests cover downgrade redirects, sensitive-header stripping and body-preserving cross-origin redirect policy. Status: implemented; exact-head unit tests pass.
 
 ### Branch reconciliation update
-- PR #15 and #23 have identical `.github/workflows/build-apk.yml` content; both remove the obsolete standalone Llama Diagnostic APK workflow. The label resource change from #15 is now ported to #23, and the Compose compiler comment is already present in #23. Treat the overlap as semantically reconciled in the #23 candidate, not as permission to merge or close either PR.
-- PR #21's changes are not identical to the earlier #23 import guard: the #21 version also covered JSON nesting, strict version validation, malformed array entries, duplicate IDs and export constraints. Those protections have now been selectively adapted into #23, preserving the safer metadata-redaction behavior and bounded serializer. Do not merge the divergent #21 snapshot wholesale.
+- PR #15: workflow changes are identical to PR #23; app-label resource improvement is selectively ported.
+- PR #21: import/export safeguards selectively adapted into PR #23 while preserving bounded serialization and redacted app mismatch.
+- PR #19: persistent-secret-store initialization selectively ported into PR #23.
+- Do not merge/close PRs or cherry-pick divergent snapshots wholesale. Main remains unchanged.
 
 ### Next actions (ordered)
-1. Obtain exact-head CI for `ff15a72be60c2228297009b00053600d76cdce81`; diagnose why no run is visible if it remains absent, and fix any failure on a new commit.
-2. Continue URL/SSRF redirect and DNS validation audit, including HTTP downgrade, cross-origin body/credential handling and policy parity for browser/ACTION_VIEW.
-3. Verify sensitive headers and secret-store initialization/redaction across editor, import/export, sync and runtime.
-4. Test cancellation, Worker stop, process death/recovery, lock expiry and duplicate execution.
-5. Continue file-level reconciliation of remaining PRs, then update canonical UX/branch/requirements records with exact evidence.
-6. Keep main unchanged; request separate explicit approval before remote APK packaging and device validation.
+1. Continue URL/SSRF redirect and DNS review; keep the external-browser DNS TOCTOU limitation explicit.
+2. Audit sensitive headers and secret lifecycle/redaction across editor, import/export, sync and runtime.
+3. Test cancellation, Worker stop, process death/recovery, lock expiry and duplicate execution.
+4. Complete editor/runtime parity and UX P0 tests.
+5. Reconcile remaining PRs by file-level evidence, then update canonical index/ledger.
+6. Request separate explicit approval before remote APK packaging or device validation.

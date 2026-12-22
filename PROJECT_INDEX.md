@@ -18,7 +18,7 @@ This file is the entry point for project work. Start here instead of searching c
 - Repository: `turunovmk-svg/ai-automation-hub`
 - Last confirmed PR base/main SHA: `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd` (refreshed as the base SHA of PRs #14–#21; no newer main SHA confirmed in this pass).
 - Product: one user-facing Android app, AI Automation Hub. Llama Diagnostic is not a separate user-facing app.
-- Exact-head CI: source SHA `914c9d99a0fabebedc2f22f38c0ebf98abbe9d84`, run `51116305270`, passed Android Kotlin compile + unit tests and backend checks. Newer PR #23 head `ff15a72be60c2228297009b00053600d76cdce81` adds transfer-schema hardening and app-label resource cleanup; no exact-head run is present yet. No APK packaging or device validation.
+- Exact-head CI: PR #23 source SHA `51814cc67389d1c9e62c8365f41eccf1e792ed7e`, run `51118872660`, passed Android Kotlin compile + unit tests and backend checks. Includes bounded transfer schema, background Keystore-store initialization, external ACTION_VIEW DNS preflight, additional reserved IPv6 blocks, and redirect integration tests. No APK packaging or device validation.
 - No PR has been merged as part of this work. Do not merge, deploy or release without explicit user approval.
 - Do not build locally on the user's POCO M5; it has previously overheated/glitched during local builds. Prefer a controlled remote/free CI run only after user authorization.
 
@@ -53,7 +53,7 @@ Refreshed GitHub metadata: PRs #14–#21 are open/draft/unmerged; older PRs #1, 
 - Branch inventory: 100% of the first-pass branch/PR list; full ancestry and patch-overlap reconciliation: approximately 43% (PRs #1, #3–#9, #12 and #14–#21 mapped; remaining branches and file-level semantic comparison still open).
 - Static source/config audit: approximately 48% (additional review of header policy, secret storage, graph rendering/validation, import/export and PR metadata).
 - Full source defect audit: approximately 34%.
-- Main-branch build/test verification: 0%. Branch-specific exact-head CI passed on `914c9d99…` in run `51116305270`; later candidate `ff15a72…` is pending exact-head CI. Do not generalize branch results to `main`.
+- Main-branch build/test verification: 0%. PR #23 candidate `51814cc…` passed exact-head CI run `51118872660`; `main` remains unchanged and has no verification from that run. Do not generalize branch results to `main`.
 - Integrated app/device/release verification: 0%.
 
 These are phase estimates, not proof of app readiness.
@@ -288,10 +288,24 @@ GitHub compare results confirm PR branches must not be blindly combined:
 
 ## Latest continuation checkpoint — 2026-12-22
 
-- PR #23 source head: `ff15a72be60c2228297009b00053600d76cdce81` on `fix/p0-main-kotlin-compile-2026-12-22`; open/draft/unmerged.
-- Exact-head CI run [51116305270](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51116305270) passed Android Kotlin compile + JVM unit tests and backend checks for `914c9d99…`. It does not verify later commits.
-- Follow-up commits: `cdde1cc9ed5f7c6919ba454d962b36a8db2fbd70` centralizes the launcher label in `strings.xml`; `a48ae373ff3fcf37c4bd5614f00a1fa869d4bef2` adds bounded JSON nesting, strict format-version checks, safe handling of non-object array entries and duplicate-ID rejection for imports; export invalid/duplicate/count/aggregate-size protections are retained. `ff15a72be60c2228297009b00053600d76cdce81` corrects test declarations after read-back. No exact-head run is present yet.
-- Branch reconciliation: PR #15's workflow change is identical to PR #23's workflow; the app-label resource change is now selectively present in PR #23. PR #21's import/export hardening was selectively adapted into PR #23 instead of merging its divergent snapshot. Both PRs remain open/draft.
+- PR #23 source head: `51814cc67389d1c9e62c8365f41eccf1e792ed7e` on `fix/p0-main-kotlin-compile-2026-12-22`; open/draft/unmerged.
+- Exact-head CI run [51118872660](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51118872660) passed Android Kotlin compile + unit tests and backend type-check/build/tests/SQL atomicity/HTTP smoke checks for `51814cc67389d1c9e62c8365f41eccf1e792ed7e`.
+- Transfer hardening: import byte/character limit, script-count cap, JSON nesting precheck before Gson wrapper parsing, strict positive integer format version, safe handling of malformed non-object entries, duplicate imported-ID rejection, bounded export serialization/count and redacted app-mismatch errors.
+- Background secrets: `ScriptRunnerWorker` initializes `AndroidSecretStore(applicationContext)` before loading/running a script, so WorkManager no longer relies on `MainActivity` having initialized `AppSecrets`. CI compile/unit tests pass; actual reboot/headless-device runtime is still unverified.
+- URL/SSRF: external `ACTION_VIEW` now does DNS preflight and rejects private/reserved answers; additional IPv6 special-purpose ranges are blocked; integration tests cover redirect-to-localhost rejection before a second DNS lookup and per-hop DNS validation for cross-origin redirects. `ACTION_VIEW` remains defense-in-depth only because the external browser performs its own DNS lookup; it does not pin the final address.
+- Branch reconciliation: PR #15 workflow/label changes, PR #21 import/export safeguards and PR #19 worker secret-store initialization were selectively represented in PR #23. No divergent branch was merged wholesale.
 - `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, merge, deployment or release.
 
-Next: obtain exact-head CI for `ff15a72be60c2228297009b00053600d76cdce81`, fix any failures; then continue URL/SSRF redirect and DNS checks, secret/header lifecycle, cancellation/worker recovery, and the remaining PR reconciliation. Do not merge or package an APK without explicit approval.
+### Progress snapshot
+- Overall product scope: approximately 36%.
+- Documentation/navigation 99%; branch inventory 100%; branch reconciliation 65%; static source audit 70%; security/defect audit 55%; exact-head CI for current PR #23 candidate 100%.
+- Import/export hardening 75%; URL/SSRF 62%; secret lifecycle 50%; cancellation/background recovery 40%; editor/runtime parity 43%; beginner UX 48%; professional UX 48%; managed AI browser 28%; integrations/auth/sync 20%; APK/device/release readiness 0%.
+- Remaining time estimate: P0 audit/fixes 2–5 working days; controlled remote APK MVP 1–2 weeks after explicit approval; full product 6–12 weeks / roughly 160–280 engineering hours.
+
+### Next actions
+1. Continue URL/SSRF redirect and DNS audit, including remaining browser/ACTION_VIEW differences and the documented external-browser DNS TOCTOU limit.
+2. Verify sensitive headers and secret lifecycle/redaction across editor, import/export, sync and runtime.
+3. Test cancellation, Worker stop, process death/recovery, lock expiry and duplicate execution.
+4. Finish editor/runtime parity and UX P0 tests for simple mode, empty workflows, graph accessibility and template recovery.
+5. Reconcile remaining PRs by file-level evidence only; update this index and the requirements ledger rather than creating duplicate reports.
+6. Keep `main` unchanged; request separate explicit approval before remote APK packaging and device validation.

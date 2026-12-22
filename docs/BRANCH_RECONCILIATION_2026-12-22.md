@@ -354,22 +354,28 @@ Remaining reconciliation actions: (1) inspect exact-head runs for both workflow 
 ## File-level reconciliation follow-up — 2026-12-22
 
 ### PR #15 vs PR #23
-- GitHub patch comparison confirms `.github/workflows/build-apk.yml` is byte-identical on both branches: compile Kotlin + unit tests, no APK packaging, failure-only test XML upload.
+- `.github/workflows/build-apk.yml` is byte-identical on both branches: compile Kotlin + unit tests, no APK packaging, failure-only test XML upload.
 - Both branches remove `.github/workflows/build-llama-diagnostic.yml`, which referenced the non-existent `:llama-diagnostic` Gradle module.
-- PR #15 changes the launcher label to `@string/app_name` and defines the resource. That two-file improvement is now selectively ported to PR #23 in commit `cdde1cc9ed5f7c6919ba454d962b36a8db2fbd70`. The Compose compiler comment is already present in PR #23. Thus the substantive overlap is represented in the #23 candidate; do not merge/stack the whole #15 branch.
+- PR #15's launcher-label resource change is selectively ported to PR #23 in `cdde1cc9ed5f7c6919ba454d962b36a8db2fbd70`. The Compose compiler comment is already present in PR #23. Do not merge/stack the whole #15 branch.
 
 ### PR #21 import/export patch
-- Comparing files showed PR #21 contains additional safeguards beyond the earlier #23 import size/count guard: nesting-depth precheck, strict format-version validation, safe handling of primitive/non-object array entries, duplicate imported IDs, and tests for invalid/duplicate export definitions and script-count bounds.
-- Selectively adapted those safeguards into `app/src/main/java/com/minis/aiautomationhub/script/ScriptTransfer.kt` and `app/src/test/java/com/minis/aiautomationhub/script/ScriptTransferTest.kt`. The adapted version preserves #23's bounded serializer and redacted app-mismatch error instead of copying #21's metadata echo.
-- Source commit `a48ae373ff3fcf37c4bd5614f00a1fa869d4bef2` contains the transfer hardening; `ff15a72be60c2228297009b00053600d76cdce81` fixes test function declarations found during immediate read-back. These changes are not yet verified by exact-head CI.
+- PR #21 included nesting-depth precheck, strict format-version validation, safe handling of primitive/non-object array entries, duplicate imported IDs and export constraints.
+- These protections are adapted into PR #23, retaining bounded serialization and redacted app-mismatch errors. Regression tests are in `ScriptTransferTest.kt`. Do not merge #21's divergent snapshot wholesale.
 
-### CI state and guardrails
-- Run [51116305270](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51116305270) passed Android compile + unit tests and backend checks for `914c9d99a0fabebedc2f22f38c0ebf98abbe9d84`.
-- Current PR #23 head is `ff15a72be60c2228297009b00053600d76cdce81`; no exact-head run is currently listed. Pending is not success.
-- Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #15, #21 and #23 remain open/draft. No merge, APK packaging, device test, deployment or release.
+### PR #19 background secret initialization
+- PR #19 identified that WorkManager may start without `MainActivity`, leaving `AppSecrets` on its default in-memory store.
+- The fix is selectively ported to `ScriptRunnerWorker.doWork()` in PR #23: `AppSecrets.init(AndroidSecretStore(applicationContext))` executes before workflow lookup. Runtime validation after reboot/process death remains outstanding.
+
+### URL/SSRF follow-up
+- PR #23 now preflights DNS before external `ACTION_VIEW`, blocks IPv6 discard-only `100::/64`, IETF assignment `2001::/23` and documentation `3fff::/20`, and has integration tests for local redirect rejection before another DNS lookup plus validated DNS on each cross-origin HTTP hop.
+- External browser DNS cannot be pinned by this app-side preflight; the code documents that limitation rather than claiming the same guarantee as `HttpEngine` or the managed browser proxy.
+
+### Current CI and guardrails
+- Exact-head run [51118872660](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51118872660) passed Android compile + unit tests and backend checks for `51814cc67389d1c9e62c8365f41eccf1e792ed7e`.
+- PR #23 remains open/draft/unmerged. Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No merge, APK packaging, device test, deployment or release.
 
 ### Next reconciliation / verification steps
-1. Obtain exact-head CI for `ff15a72be60c2228297009b00053600d76cdce81`; fix and rerun if needed.
-2. Continue security audit of URL redirects/DNS and browser URL-policy parity.
-3. Finish secret/header and cancellation/background worker tests.
-4. Reconcile remaining branches by individual file/patch evidence only; no blind cherry-pick or merge.
+1. Continue URL/SSRF and external-browser policy review.
+2. Finish sensitive-header/secret lifecycle and cancellation/background worker tests.
+3. Reconcile remaining branches by individual file/patch evidence only; no blind cherry-pick or merge.
+4. Keep canonical requirements and status in `PROJECT_INDEX.md` and `docs/REQUIREMENTS_LEDGER.md`.
