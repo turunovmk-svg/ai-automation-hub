@@ -6,48 +6,65 @@ package com.minis.aiautomationhub.script
  * Persisted positions win for every step that still exists. Missing positions
  * receive deterministic defaults, including for nested branches and loop bodies.
  * Stale persisted IDs are intentionally omitted.
+ *
+ * Iterative traversal is deliberate: imported/programmatically-created workflows
+ * must not be able to overflow the call stack while opening the graph editor.
  */
 internal fun buildGraphNodeLayout(
     steps: List<ScriptStep>,
     savedLayout: Map<String, NodePosition>?
 ): Map<String, NodePosition> {
+    data class PendingPlacement(
+        val step: ScriptStep,
+        val defaultX: Float,
+        val defaultY: Float
+    )
+
     val result = linkedMapOf<String, NodePosition>()
     val persisted = savedLayout.orEmpty()
     val visited = HashSet<String>()
-
-    fun place(step: ScriptStep, defaultX: Float, defaultY: Float) {
-        if (!visited.add(step.id)) return
-        result[step.id] = persisted[step.id] ?: NodePosition(defaultX, defaultY)
-
-        when (step) {
-            is ScriptStep.Condition -> {
-                step.onTrue.forEachIndexed { index, child ->
-                    place(child, defaultX + 236f, defaultY + 90f + index * 80f)
-                }
-                step.onFalse.forEachIndexed { index, child ->
-                    place(child, defaultX, defaultY + 90f + index * 80f)
-                }
-            }
-            is ScriptStep.UserConfirmation -> {
-                step.onConfirm.forEachIndexed { index, child ->
-                    place(child, defaultX + 236f, defaultY + 90f + index * 80f)
-                }
-                step.onCancel.forEachIndexed { index, child ->
-                    place(child, defaultX, defaultY + 90f + index * 80f)
-                }
-            }
-            is ScriptStep.Loop -> step.body.forEachIndexed { index, child ->
-                place(child, defaultX + 236f, defaultY + 90f + index * 80f)
-            }
-            is ScriptStep.Foreach -> step.body.forEachIndexed { index, child ->
-                place(child, defaultX + 236f, defaultY + 90f + index * 80f)
-            }
-            else -> Unit
-        }
-    }
+    val pending = ArrayDeque<PendingPlacement>()
 
     steps.forEachIndexed { index, step ->
-        place(step, defaultX = 24f, defaultY = index * 160f)
+        pending.addLast(PendingPlacement(step, defaultX = 24f, defaultY = index * 160f))
+    }
+    // Reverse root insertion so removeLast() preserves the original order.
+    val roots = pending.toList()
+    pending.clear()
+    roots.asReversed().forEach(pending::addLast)
+
+    while (pending.isNotEmpty()) {
+        val item = pending.removeLast()
+        val step = item.step
+        if (!visited.add(step.id)) continue
+        result[step.id] = persisted[step.id] ?: NodePosition(item.defaultX, item.defaultY)
+
+        val children = when (step) {
+            is ScriptStep.Condition -> buildList {
+                step.onTrue.forEachIndexed { index, child ->
+                    add(PendingPlacement(child, item.defaultX + 236f, item.defaultY + 90f + index * 80f))
+                }
+                step.onFalse.forEachIndexed { index, child ->
+                    add(PendingPlacement(child, item.defaultX, item.defaultY + 90f + index * 80f))
+                }
+            }
+            is ScriptStep.UserConfirmation -> buildList {
+                step.onConfirm.forEachIndexed { index, child ->
+                    add(PendingPlacement(child, item.defaultX + 236f, item.defaultY + 90f + index * 80f))
+                }
+                step.onCancel.forEachIndexed { index, child ->
+                    add(PendingPlacement(child, item.defaultX, item.defaultY + 90f + index * 80f))
+                }
+            }
+            is ScriptStep.Loop -> step.body.mapIndexed { index, child ->
+                PendingPlacement(child, item.defaultX + 236f, item.defaultY + 90f + index * 80f)
+            }
+            is ScriptStep.Foreach -> step.body.mapIndexed { index, child ->
+                PendingPlacement(child, item.defaultX + 236f, item.defaultY + 90f + index * 80f)
+            }
+            else -> emptyList()
+        }
+        children.asReversed().forEach(pending::addLast)
     }
     return result
 }
