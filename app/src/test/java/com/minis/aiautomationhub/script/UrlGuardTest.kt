@@ -36,6 +36,18 @@ class UrlGuardTest {
         assertFalse(UrlGuard.checkSyntax("https://[::1]/").valid)
     }
 
+    @Test fun blocksLocalHostSuffixesWithTrailingDot() {
+        listOf(
+            "https://localhost./",
+            "https://localhost.localdomain./",
+            "https://router.local./",
+            "https://service.internal./",
+            "https://device.home.arpa./"
+        ).forEach { url ->
+            assertFalse("Should block local-name target $url", UrlGuard.checkSyntax(url).valid)
+        }
+    }
+
     @Test fun blocksNonCanonicalNumericIpv4AtSyntaxStage() {
         listOf(
             "http://127.0.0.1/",

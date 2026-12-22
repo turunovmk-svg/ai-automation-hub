@@ -123,11 +123,15 @@ object UrlGuard {
                 return UrlCheck(false, "Access to private or reserved IPv6 address is blocked")
             }
         }
-        if (lowerHost in BLOCKED_HOSTNAMES) {
+        // DNS treats a trailing dot as the absolute form of the same hostname.
+        // Normalize it for local-name policy checks so "router.local." cannot bypass
+        // the syntax-stage block applied to "router.local".
+        val canonicalHost = lowerHost.trimEnd('.')
+        if (canonicalHost in BLOCKED_HOSTNAMES) {
             return UrlCheck(false, "Access to local host '$host' is blocked")
         }
         for (suffix in BLOCKED_HOST_SUFFIXES) {
-            if (lowerHost.endsWith(suffix)) {
+            if (canonicalHost.endsWith(suffix)) {
                 return UrlCheck(false, "Access to local network host '$host' is blocked")
             }
         }
