@@ -12,6 +12,9 @@ import com.minis.aiautomationhub.backend.BackendClient
 internal fun shouldClearDeletionTombstone(scriptVersion: Int, tombstoneVersion: Int?): Boolean =
     tombstoneVersion != null && scriptVersion > tombstoneVersion
 
+internal fun isValidScriptId(id: String): Boolean =
+    id.matches(Regex("^[A-Za-z0-9_.:-]{1,128}$"))
+
 internal fun isValidScriptBatch(
     scripts: List<ScriptDefinition>,
     existingScriptIds: Set<String>,
@@ -20,8 +23,7 @@ internal fun isValidScriptBatch(
     if (scripts.isEmpty()) return false
     val ids = HashSet<String>()
     for (script in scripts) {
-        if (script.id.isBlank() ||
-            !script.id.matches(Regex("^[A-Za-z0-9_.:-]{1,128}$")) ||
+        if (!isValidScriptId(script.id) ||
             script.name.isBlank() ||
             !ids.add(script.id)
         ) return false
@@ -84,6 +86,7 @@ class ScriptRepository internal constructor(
     /** Сохранить сценарий. Возвращает false, если сценарий с таким id уже существует и overwrite=false. */
     @Synchronized
     fun saveScript(script: ScriptDefinition, overwrite: Boolean = true): Boolean {
+        if (!isValidScriptId(script.id)) return false
         if (!overwrite && getScriptById(script.id) != null) return false
         val json = gson.toJson(script)
         // Keep the live script and tombstone update in one editor operation.
@@ -139,12 +142,14 @@ class ScriptRepository internal constructor(
 
     /** Получить сценарий по id. */
     fun getScriptById(id: String): ScriptDefinition? {
+        if (!isValidScriptId(id)) return null
         return prefs.getString("script_$id", null)?.let { parseScriptSafe(it) }
     }
 
     /** Удалить сценарий по id и сохранить tombstone для последующей синхронизации. */
     @Synchronized
     fun deleteScript(id: String): Boolean {
+        if (!isValidScriptId(id)) return false
         val existing = getScriptById(id)
         val tombstone = mapOf(
             "id" to id,
@@ -159,6 +164,7 @@ class ScriptRepository internal constructor(
     /** Удалить сценарий без создания нового tombstone (применение удаления с сервера). */
     @Synchronized
     fun applyRemoteDeletion(id: String, version: Int): Boolean {
+        if (!isValidScriptId(id) || version < 1) return false
         val local = getScriptById(id)
         if (local != null && local.version > version) return false
         val localTombstoneVersion = prefs.getString("deleted_script_$id", null)?.let { raw ->
@@ -186,7 +192,7 @@ class ScriptRepository internal constructor(
         }.toMap()
 
         for ((id, version) in deletions) {
-            if (!id.matches(Regex("^[A-Za-z0-9_.:-]{1,128}$")) || version < 1) return false
+            if (!isValidScriptId(id) || version < 1) return false
             val localTombstoneVersion = tombstoneVersions[id]
             if (localTombstoneVersion != null && localTombstoneVersion > version) continue
             val local = getScriptById(id)
@@ -205,6 +211,7 @@ class ScriptRepository internal constructor(
     /** Raise a pending deletion above a newer server copy; used after a confirmed local delete. */
     @Synchronized
     fun advanceDeletionTombstone(id: String, minimumVersion: Int): Boolean {
+        if (!isValidScriptId(id) || minimumVersion < 1) return false
         val raw = prefs.getString("deleted_script_$id", null) ?: return false
         val current = try {
             gson.fromJson(raw, Map::class.java)
@@ -234,8 +241,10 @@ class ScriptRepository internal constructor(
 
     /** Удалить локальный tombstone, когда сервер подтвердил восстановление более новой версии. */
     @Synchronized
-    fun clearDeletionTombstone(id: String): Boolean =
-        prefs.edit().remove("deleted_script_$id").commit()
+    fun clearDeletionTombstone(id: String): Boolean {
+        if (!isValidScriptId(id)) return false
+        return prefs.edit().remove("deleted_script_$id").commit()
+    }
 
     /** Удалить сценарий по объекту. */
     fun deleteScript(script: ScriptDefinition): Boolean = deleteScript(script.id)

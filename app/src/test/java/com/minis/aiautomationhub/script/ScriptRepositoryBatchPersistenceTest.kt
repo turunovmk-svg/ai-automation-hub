@@ -32,6 +32,35 @@ class ScriptRepositoryBatchPersistenceTest {
     }
 
     @Test
+    fun `invalid script IDs are rejected consistently by save and lookup`() {
+        assertFalse(repository.saveScript(ScriptDefinition(id = "bad id", name = "Invalid")))
+        assertFalse(preferences.contains("script_bad id"))
+        assertNull(repository.getScriptById("bad id"))
+        assertTrue(repository.getScripts().isEmpty())
+    }
+
+    @Test
+    fun `single remote deletion rejects invalid identity and version before mutation`() {
+        assertTrue(repository.saveScript(ScriptDefinition(id = "keep", name = "Keep", version = 4)))
+
+        assertFalse(repository.applyRemoteDeletion("bad id", 4))
+        assertFalse(repository.applyRemoteDeletion("keep", 0))
+
+        assertEquals("Keep", repository.getScriptById("keep")?.name)
+        assertEquals(setOf("keep"), repository.getScripts().map { it.id }.toSet())
+    }
+
+    @Test
+    fun `local deletion rejects malformed ID without changing stored scripts`() {
+        assertTrue(repository.saveScript(ScriptDefinition(id = "keep", name = "Keep", version = 4)))
+
+        assertFalse(repository.deleteScript("keep "))
+
+        assertEquals("Keep", repository.getScriptById("keep")?.name)
+        assertEquals(setOf("keep"), repository.getScripts().map { it.id }.toSet())
+    }
+
+    @Test
     fun `overwrite false rejects existing ID without changing persisted script`() {
         assertTrue(repository.saveScript(ScriptDefinition(id = "existing", name = "Original")))
 
