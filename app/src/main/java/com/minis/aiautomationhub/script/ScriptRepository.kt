@@ -59,7 +59,8 @@ class ScriptRepository private constructor(context: Context) {
     }
 
     private val gson = ModelGson.gson
-    private val backend = BackendClient.getInstance(context.applicationContext)
+    // Storage-only repository operations and tests must not initialize auth/vault state.
+    private val backend by lazy { BackendClient.getInstance(context.applicationContext) }
 
     /** Все сохранённые сценарии. */
     fun getScripts(): List<ScriptDefinition> {
