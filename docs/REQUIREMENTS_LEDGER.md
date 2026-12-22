@@ -63,6 +63,18 @@ Proposed changes are limited to four paths:
 
 The patch was read back from GitHub and its changed-file list/diff inspected. No build, tests, or CI were run. Compilation and the final local-model/module decision remain unverified. This does not establish that the app is buildable.
 
+## Static source audit update — 2026-12-22
+
+Detailed evidence is in [`docs/STATIC_SOURCE_AUDIT_2026-12-22.md`](STATIC_SOURCE_AUDIT_2026-12-22.md).
+
+### Newly confirmed findings and isolated drafts
+
+- Browser manual-action confirmation bypass: main `BrowserScreen.kt` called `executeBrowserRequest()` directly from the manual Fill/Click/Submit dialog, bypassing coordinator proxy/origin/navigation guards. Proposed fix: [PR #16](https://github.com/turunovmk-svg/ai-automation-hub/pull/16), branch `fix/browser-manual-action-confirmation-guard-2026-12-22`, HEAD `31b5a97137b411ea7831e65072d32efc6d114047`. Captures origin, URL, generation and routes through coordinator. Read-back verified; no tests/build/CI.
+- Syntax-only URL validation gap: `AndroidScriptHost.openUrl()` checks `UrlGuard.checkSyntax()` then launches ACTION_VIEW, but main's syntax checker did not reject browser-special numeric IPv4 host spellings. Proposed fix: [PR #17](https://github.com/turunovmk-svg/ai-automation-hub/pull/17), branch `fix/p0-urlguard-noncanonical-ipv4-2026-12-22`, HEAD `73ca6762a03b44cafec8fb78f6ca2f6e98fe4d32`. Adds syntax-stage numeric-host rejection and regression tests. Read-back verified; no tests/build/CI.
+- Both PRs #16 and #17 are draft and unmerged. PR #15 remains draft and unmerged. No source fix has been integrated into main.
+- Inspected supporting foundations: HttpEngine manual redirects/DNS pinning/cross-origin header stripping, UrlGuard resolved-address checks, ScriptEngine step limits/cancellation/checkpoint validation/secret taint, Worker background setting and stop cancellation, BrowserScreen URL checks and user consent. These are static observations, not proof of complete correctness.
+- Main test/build/CI verification remains 0%; no builds, tests, or workflow reruns have been launched. Full source audit estimate moves from 10–15% to approximately 15%; static configuration/source review estimate approximately 30%.
+
 ## Change log rule
 Each ledger update should record:
 - date;
