@@ -224,10 +224,13 @@ fun RoutesScreen(
             "openUrl" -> ScriptStep.OpenUrl("https://example.com")
             else -> return
         }
-        persist(current.copy(steps = current.steps + newStep, version = current.version + 1))
-        // Open the actual property editor immediately; otherwise new blocks keep
-        // placeholder values (for example https://example.com or a fixed delay).
-        stepToEdit = newStep
+        // Do not open an editor for a step that was not persisted; otherwise
+        // a later save could appear successful while the step is absent from the script.
+        if (persist(current.copy(steps = current.steps + newStep, version = current.version + 1))) {
+            // Open the actual property editor immediately; otherwise new blocks keep
+            // placeholder values (for example https://example.com or a fixed delay).
+            stepToEdit = newStep
+        }
     }
 
     fun deleteStep(stepId: String) {
@@ -723,9 +726,11 @@ fun RoutesScreen(
                             version = current.version + 1
                         ))) {
                             validationMessage = "Шаг «${stepLabelOf(updatedStep)}» сохранён"
+                            stepToEdit = null
                         }
+                        // Keep the dialog open on persistence failure so the user can retry
+                        // without losing the values currently entered in the editor.
                     }
-                    stepToEdit = null
                 }
             )
         }
