@@ -918,18 +918,19 @@ private fun StepListRow(
 
 /** Подпись шага для сообщений (общая для UI). */
 internal fun stepLabelOf(step: ScriptStep): String = when (step) {
-    is ScriptStep.SetVariable -> "переменная ${step.name}"
+    // Used in save feedback; never echo user-supplied URLs, variable names or payload text.
+    is ScriptStep.SetVariable -> "переменная"
     is ScriptStep.Notification -> "уведомление"
     is ScriptStep.Delay -> "задержка"
     is ScriptStep.Log -> "журнал"
     is ScriptStep.LaunchApp -> "запуск приложения"
     is ScriptStep.XPublishText -> "публикация в X"
-    is ScriptStep.AndroidAppAction -> "Android · ${step.operation.wireName}"
-    is ScriptStep.OpenUrl -> "URL"
+    is ScriptStep.AndroidAppAction -> "действие Android"
+    is ScriptStep.OpenUrl -> "открытие URL"
     is ScriptStep.Condition -> "условие"
     is ScriptStep.UserConfirmation -> "подтверждение"
     is ScriptStep.Loop -> "цикл"
     is ScriptStep.Foreach -> "перебор"
-    is ScriptStep.HttpRequest -> "${step.method} ${step.url.take(30)}"
-    is ScriptStep.BrowserAction -> "браузер ${step.operation.wireName}"
+    is ScriptStep.HttpRequest -> "HTTP-запрос"
+    is ScriptStep.BrowserAction -> "действие в браузере"
 }
