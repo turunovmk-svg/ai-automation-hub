@@ -58,6 +58,10 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
+        <!-- WorkManager workers регистрируются автоматически через androidx.startup;
+             ручная регистрация ScriptRunnerWorker как service не требуется -->
+
+        <!-- Событийный триггер: выполнение сценариев после загрузки устройства -->
         <receiver
             android:name=".script.EventTriggerReceiver"
             android:exported="false">
