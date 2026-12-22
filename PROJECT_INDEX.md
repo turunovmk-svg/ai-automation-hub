@@ -376,3 +376,12 @@ Use **GitHub Actions only** as the authoritative CI for backend tests and Androi
 - Reporting correction: do not count test additions/commits as product readiness. Track user-visible milestone acceptance criteria and exact evidence. Prioritize complete end-to-end slices over scattered micro-fixes.
 - Full plan and remaining estimate are maintained in [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md). Current planning estimate: **6–12 weeks / 160–280 engineering hours** for the full product; nearest bounded editor/import/backend-contract milestone **2–5 working days**, subject to blockers.
 - GitHub Actions is the sole authoritative CI. No APK packaging, device tests, merge, deployment or release without separate approval.
+
+
+## Graph milestone — latest source checkpoint
+
+- Source branch `fix/p0-main-kotlin-compile-2026-12-22`, HEAD `f4d10fb2f2809cb9a31148a8a42e3d1b20781e34`.
+- Added one regression test in the existing `ScriptRepositoryBatchPersistenceTest.kt` to verify a graph node position computed through the production px→dp/scale policy survives repository reload without changing another node.
+- Exact-head GitHub Actions run has not appeared for this commit; test remains **UNVERIFIED**. Do not add more source changes until the verification gap is resolved.
+- Overall readiness remains 37%; this is a test-coverage increment, not a complete UI milestone. Remaining full-product estimate: 6–12 weeks / 160–280 engineering hours.
+- The detailed remaining plan and exact evidence are in [docs/REQUIREMENTS_LEDGER.md](docs/REQUIREMENTS_LEDGER.md). GitHub Actions only; no APK packaging, device test, merge, deployment or release without separate approval.
