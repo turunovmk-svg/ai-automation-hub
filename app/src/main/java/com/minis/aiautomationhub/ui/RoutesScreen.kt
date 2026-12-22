@@ -429,7 +429,14 @@ fun RoutesScreen(
                                 color = if (script.id == editing?.id) colors.plot else colors.onSurfaceVariant,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { editing = script; selectedStepId = null }
+                                    .clickable {
+                                        // Do not leave a property dialog bound to a step from the
+                                        // previously selected script; IDs may collide across scripts.
+                                        editing = script
+                                        selectedStepId = null
+                                        stepToEdit = null
+                                        pendingPort = null
+                                    }
                                     .padding(vertical = 6.dp)
                             )
                         }
