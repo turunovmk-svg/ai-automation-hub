@@ -28,6 +28,12 @@ class HeaderSecretValidatorTest {
         assertFalse(HeaderSecretValidator.hasUnsafeSensitiveHeaders(
             mapOf("X-Api-Key" to "{{secret:API_KEY}}")
         ))
+        listOf("X-ApiKey", "XAccessKey", "XClientKey", "XPrivateKey").forEach { name ->
+            assertTrue("Compact sensitive header must be protected: $name",
+                HeaderSecretValidator.hasUnsafeSensitiveHeaders(mapOf(name to "hardcoded-token")))
+            assertFalse("Whole-value secret placeholder should be accepted: $name",
+                HeaderSecretValidator.hasUnsafeSensitiveHeaders(mapOf(name to "{{secret:API_KEY}}")))
+        }
         assertFalse(HeaderSecretValidator.hasUnsafeSensitiveHeaders(
             mapOf("Cookie" to "{{sessionCookie}}")
         ) { name -> name == "sessionCookie" })
