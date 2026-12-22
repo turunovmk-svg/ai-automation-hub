@@ -40,10 +40,13 @@ internal fun isValidScriptBatch(
  * Все операции потокобезопасны. Секреты не сохраняются в репозитории —
  * они хранятся в AndroidSecretStore (Keystore).
  */
-class ScriptRepository private constructor(context: Context) {
+class ScriptRepository internal constructor(
+    context: Context,
+    preferencesOverride: SharedPreferences? = null
+) {
 
-    private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences("ai_automation_hub_scripts", Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences = preferencesOverride
+        ?: context.applicationContext.getSharedPreferences("ai_automation_hub_scripts", Context.MODE_PRIVATE)
 
     companion object {
         /** Разумный лимит истории выполнения (TASK G). */
