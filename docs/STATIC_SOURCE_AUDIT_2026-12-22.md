@@ -40,7 +40,7 @@ Sources:
 - Main does not contain `HeaderSecretValidator.kt` at the candidate path; the equivalent validator exists in PR #9's broad security stack, but that PR has many overlapping changes and should not be merged wholesale.
 - Main `AndroidScriptHost.kt` dispatches requests to `HttpEngine`; transport safety does not replace a policy on what credential values a workflow may store/send.
 
-Proposed fix: [PR #18](https://github.com/turunovmk-svg/ai-automation-hub/pull/18), branch `fix/p0-sensitive-http-header-policy-2026-12-22`, HEAD `5389c3ca701d499afd524387e7fe45b739df89bf`.
+Proposed fix: [PR #18](https://github.com/turunovmk-svg/ai-automation-hub/pull/18), branch `fix/p0-sensitive-http-header-policy-2026-12-22`, HEAD `471b55a65ebf3c4f58c25d5f2e1a4644abbbc5d3` (after review refinement).
 - Adds `HeaderSecretValidator` and enforces it on the stored header template before substitution/network dispatch.
 - Authorization and Proxy-Authorization require a whole-value `Bearer {{secret:NAME}}` template.
 - Other sensitive headers require a whole-value secret or variable placeholder.
@@ -95,7 +95,7 @@ Proposed fix: [PR #20](https://github.com/turunovmk-svg/ai-automation-hub/pull/2
 - [#15 single-app label / diagnostic workflow configuration](https://github.com/turunovmk-svg/ai-automation-hub/pull/15) — draft, unmerged.
 - [#16 manual browser action confirmation guard](https://github.com/turunovmk-svg/ai-automation-hub/pull/16) — draft, unmerged.
 - [#17 non-canonical numeric IP URL guard](https://github.com/turunovmk-svg/ai-automation-hub/pull/17) — draft, unmerged.
-- [#18 sensitive HTTP header template policy](https://github.com/turunovmk-svg/ai-automation-hub/pull/18) — draft, unmerged.
+- [#18 sensitive HTTP header template policy](https://github.com/turunovmk-svg/ai-automation-hub/pull/18) — draft, unmerged; reviewed so ordinary variables are rejected unless secret-derived.
 - [#19 background persistent secret-store initialization](https://github.com/turunovmk-svg/ai-automation-hub/pull/19) — draft, unmerged; latest PR metadata reported mergeable=false, compare shows 1 ahead/0 behind, reason unknown.
 - [#20 iterative graph cycle detection](https://github.com/turunovmk-svg/ai-automation-hub/pull/20) — draft, unmerged; compare shows 2 ahead/0 behind, PR metadata reported mergeable=false, reason unknown.
 
