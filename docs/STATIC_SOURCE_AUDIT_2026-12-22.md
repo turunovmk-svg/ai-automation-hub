@@ -1,0 +1,77 @@
+# Static source audit update — 2026-12-22
+
+## Scope
+
+Read-only inspection of source on `main` SHA `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`, followed by two separate main-based draft fixes. No build, test, CI, deployment, merge, or release was run. All defect descriptions below are static-review findings and must be verified by tests.
+
+## Confirmed finding A — browser manual-action guard bypass
+
+Source: `app/src/main/java/com/minis/aiautomationhub/ui/BrowserScreen.kt`, main blob `ee3f0dee4a6db5e6efd36efa1bdce2137158e382`.
+
+The manual Fill/Click/Submit confirmation dialog called `executeBrowserRequest(browser, ...)` directly. This bypassed the registered `BrowserAutomationCoordinator` path, which checks that the proxy is verified, binds the confirmation to the active origin, and waits for protected navigation after click/submit. A page could navigate after the dialog appeared and before the user confirmed, leaving the confirmation bound to stale page state.
+
+Proposed fix: [PR #16](https://github.com/turunovmk-svg/ai-automation-hub/pull/16), branch `fix/browser-manual-action-confirmation-guard-2026-12-22`, head `31b5a97137b411ea7831e65072d32efc6d114047`.
+- Capture origin, exact URL and page generation when the dialog opens.
+- Reject if URL/origin/generation or proxy verification changes before confirmation.
+- Route the approved action through `BrowserAutomationCoordinator.execute` with confirmation metadata.
+- Only `BrowserScreen.kt` changed (62 lines reported by GitHub compare).
+- Read-back verified. No tests/build/CI; runtime behavior unverified. PR #16 is draft and unmerged.
+
+## Confirmed finding B — syntax-only URL validation accepts browser-special numeric hosts
+
+Sources:
+- `app/src/main/java/com/minis/aiautomationhub/script/AndroidScriptHost.kt`, main blob `fb67200819311cd611e0fbd0b468ad6993f9883`, lines 79–83: `openUrl()` calls only `UrlGuard.checkSyntax()` before launching `Intent.ACTION_VIEW`.
+- `app/src/main/java/com/minis/aiautomationhub/script/UrlGuard.kt`, main blob `da40b0a1a36e0b3f74652520c86ea225e2719012`, syntax path did not reject non-canonical numeric hosts.
+- HTTP requests receive additional DNS/address validation in `HttpEngine`, but the `ACTION_VIEW` path does not go through that network engine.
+
+The syntax-only path could accept numeric host spellings that browsers may interpret as IPv4 (integer, hexadecimal, octal or abbreviated forms). That is a security-policy gap for external URL opening. It is not evidence that every caller is exploitable, but it warrants a narrow fix.
+
+Proposed fix: [PR #17](https://github.com/turunovmk-svg/ai-automation-hub/pull/17), branch `fix/p0-urlguard-noncanonical-ipv4-2026-12-22`, head `73ca6762a03b44cafec8fb78f6ca2f6e98fe4d32`.
+- Reject numeric-looking hosts unless they are canonical four-part decimal IPv4.
+- Apply the existing private/reserved IPv4 policy to canonical literals at syntax stage.
+- Add regression cases for private/reserved literals, integer/hex/octal/abbreviated forms, invalid octets and valid public canonical IPv4.
+- Only `UrlGuard.kt` and `UrlGuardTest.kt` changed (40 additions, 0 deletions reported).
+- Read-back and compare verified. No tests/build/CI; behavior unverified. PR #17 is draft and unmerged.
+
+## Existing foundations reviewed (not proof of completion)
+
+- `HttpEngine.kt` main blob `e4085bd36613cd6399ffc40243a19decd6601430`: manual redirect handling, per-hop URL syntax/address checks, DNS pinning for the validated hostname, cross-origin credential stripping, HTTPS-downgrade blocking, bounded redirects and response-size limit are present in the inspected source. Full adversarial tests and browser-proxy equivalence are not yet verified.
+- `UrlGuard.kt`: blocks local/private/reserved IPv4 and several IPv6 special-use ranges after address resolution; the numeric-host syntax gap is tracked by PR #17.
+- `ScriptEngine.kt` main blob `66f7233ddc2c7399604c3bbaec77e2ba941154b5`: run-step limits, cancellation, secret-taint masking and checkpoint/resume validation exist. This source review did not establish correctness for all crash/resume interleavings or nested conditions.
+- `ScriptRunnerWorker.kt` main blob `d5eacb0eb6bfcf0118f313da65ecf10dfde8e5eb`: checks background-enabled setting, does not blindly retry a failed workflow, and calls cancellation from `onStopped()`. WorkManager lifecycle and lock behavior still require tests.
+- `BrowserScreen.kt`: uses Android WebView, disables file/content access and mixed content, applies URL checks to navigation/subresources, requires explicit confirmation for mutating workflow actions, and asks before sending page text to an AI provider. It is not a complete autonomous browser agent; profiles, full isolation, durable observe/act/verify, file transfer and end-to-end provider behavior remain unverified.
+
+## Other configuration findings retained
+
+- Main `settings.gradle.kts` includes only `:app`; PR #3's candidate settings also includes `:llama-diagnostic`. Make a deliberate architecture decision before merging either module graph.
+- Main `.github/workflows/build-llama-diagnostic.yml` expects `:llama-diagnostic:assembleDebug` and a standalone APK, inconsistent with the observed main module graph. Draft PR #15 proposes removing this workflow; do not treat that as a decision to remove local-model capability from the product.
+- Main `app/build.gradle.kts` has Compose compiler extension 1.5.10 with root Kotlin plugin 1.9.22; the stale comment mentioned 1.5.14. PR #15 corrects the comment only, not the actual version.
+- `gradle.properties` includes `sdk.dir=/opt/android-sdk`. Its effect on the CI/local setup is unverified; do not remove without testing the supported build environment.
+- The two known main workflow runs have no step records in retrieved metadata; log download returned 404/BlobNotFound. Exact root cause remains unknown.
+
+## Current draft PR inventory
+
+- [#14 docs baseline and no-build plan](https://github.com/turunovmk-svg/ai-automation-hub/pull/14) — draft, unmerged.
+- [#15 single-app label / diagnostic workflow configuration](https://github.com/turunovmk-svg/ai-automation-hub/pull/15) — draft, unmerged.
+- [#16 manual browser action confirmation guard](https://github.com/turunovmk-svg/ai-automation-hub/pull/16) — draft, unmerged.
+- [#17 non-canonical numeric IP URL guard](https://github.com/turunovmk-svg/ai-automation-hub/pull/17) — draft, unmerged.
+
+No source PR has been merged. No build/test/CI/deployment was run.
+
+## Progress estimate
+
+- Documentation and persistent requirements ledger: 100% for the created docs set and recorded findings.
+- Branch inventory: 100% of the 40 branch names and 10 open PRs captured at first pass; full ancestry/overlap reconciliation remains 35%.
+- Static configuration audit: approximately 30% (selected build, manifest, workflow, HTTP, URL, engine, worker, browser paths reviewed; no build).
+- Security fixes prepared in isolated drafts: 2 targeted patches (PR #16 and #17), plus config PR #15; 0% execution verification.
+- Full source defect audit: approximately 15% estimate.
+- Test/build/release verification: 0%, intentionally not started.
+
+## Next actions
+
+1. Recheck PR #15/#16/#17 metadata and verify no unexpected main changes.
+2. Review the two security patches for regression-test completeness and inspect the remaining `UrlGuard` call sites.
+3. Continue static audit of secret storage/key-loss handling, sensitive-header validation, workflow graph consistency, scheduling/locking/checkpoints and backend contracts.
+4. Inspect PR #3/#4/#5/#8/#9/#12 patch overlap and no-common-ancestor branches; establish a minimal integration sequence.
+5. Update requirements ledger with evidence and status for each feature.
+6. After static review, request approval for one quota-safe CI validation pass. Do not merge, deploy or release without explicit approval.
