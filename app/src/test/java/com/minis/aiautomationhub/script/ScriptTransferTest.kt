@@ -52,6 +52,16 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun `parse rejects non-positive fractional and non-numeric format versions`() {
+        listOf("0", "-1", "1.5", "\"1\"").forEach { version ->
+            val json = """{"app":"ai-automation-hub","version":$version,"scripts":[]}"""
+            assertThrows(IllegalArgumentException::class.java) {
+                ScriptTransfer.parse(json)
+            }
+        }
+    }
+
+    @Test
     fun `parse empty document throws`() {
         assertThrows(IllegalArgumentException::class.java) {
             ScriptTransfer.parse("")
