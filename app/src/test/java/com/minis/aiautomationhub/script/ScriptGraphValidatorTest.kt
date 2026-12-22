@@ -15,6 +15,21 @@ class ScriptGraphValidatorTest {
     private fun delay(id: String) = ScriptStep.Delay(1000L, id = id)
 
     @Test
+    fun `validates long sequential graph without recursive stack growth`() {
+        val steps = (0 until 12_000).map { index -> delay("d$index") }
+        val script = ScriptDefinition(
+            id = "long-sequence",
+            name = "Long sequence",
+            steps = steps
+        )
+
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+
+        assertTrue("Expected no errors for a long sequential graph, found: $errors", errors.isEmpty())
+    }
+
+    @Test
     fun `valid script has no errors`() {
         val script = ScriptDefinition(
             id = "s1",
