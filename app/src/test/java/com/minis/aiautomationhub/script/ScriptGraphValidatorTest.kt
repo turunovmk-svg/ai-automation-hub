@@ -389,6 +389,31 @@ class ScriptGraphValidatorTest {
         assertTrue("Android action placeholder must be rejected: $errors", "android-placeholder" in rejectedIds)
     }
     @Test
+    fun `validation messages do not echo URLs credentials or imported identifiers`() {
+        val privateUrl = "https://user:private-token-value@service.example/private-token-value"
+        val privateId = "private-token-step-id"
+        val script = ScriptDefinition(
+            id = "redaction-test",
+            name = "Redaction test",
+            steps = listOf(
+                ScriptStep.HttpRequest("GET", privateUrl, id = privateId),
+                ScriptStep.Delay(1, id = privateId)
+            ),
+            connections = mapOf("private-token-source-id" to listOf("private-token-target-id"))
+        )
+
+        val messages = ScriptGraphValidator.validate(script).joinToString(" ") { it.message }
+
+        assertTrue(messages.contains("корректный http(s) URL"))
+        assertTrue(messages.contains("Дубликат идентификатора шага"))
+        assertFalse(messages.contains("private-token-value"))
+        assertFalse(messages.contains("service.example"))
+        assertFalse(messages.contains(privateId))
+        assertFalse(messages.contains("private-token-source-id"))
+        assertFalse(messages.contains("private-token-target-id"))
+    }
+
+    @Test
     fun `rejects an empty workflow before execution`() {
         val script = ScriptDefinition(
             id = "empty-workflow",
