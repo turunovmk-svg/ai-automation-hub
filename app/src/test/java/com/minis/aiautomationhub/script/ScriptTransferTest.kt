@@ -150,6 +150,21 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun `export rejects one oversized script while serializer is bounded`() {
+        // The payload itself is large, but the serializer must stop at the document
+        // budget instead of first materializing an even larger JSON String.
+        val payload = "x".repeat(ScriptTransfer.MAX_IMPORT_CHARS + 128)
+        val script = ScriptDefinition(
+            id = "oversized",
+            name = "Oversized",
+            steps = listOf(ScriptStep.Log(payload))
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.export(listOf(script))
+        }
+    }
+
+    @Test
     fun `export rejects aggregate serialized size before retaining all scripts`() {
         val payload = "x".repeat(900_000)
         val scripts = (1..6).map { index ->
