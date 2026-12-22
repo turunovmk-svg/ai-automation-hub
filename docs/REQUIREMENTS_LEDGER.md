@@ -1309,3 +1309,10 @@ This entry records a failure found in the remote CI run and the source fix made 
 11. Implement managed AI browser isolation/session lifecycle and plan-act-observe-verify-recover; validate Telegram Saved Messages search/dedupe/auth and X/TikTok API/auth contracts.
 12. Reconcile PRs #15–#21 file-by-file; maintain canonical index and ledger with exact SHA/test evidence and no duplicate docs.
 13. After automated gates pass, ask separately for remote APK packaging and device validation approvals. Never merge/deploy/release without explicit approval.
+
+
+### Graph drag test arithmetic correction — 2026-12-22
+
+- During review, caught and fixed an incorrect expected coordinate in the new unit test before relying on CI: a 30 px delta at scale 1.5 and density 2 equals 10 dp, so `(100, 50)` becomes `(110, 60)`. Corrected in source commit `eb2d3ff6f02ee4869f42dfd10bdcc8898bb17179`.
+- Exact-head run `51157954748` is running for corrected source commit `eb2d3ff6f02ee4869f42dfd10bdcc8898bb17179`; Android and backend jobs were active at the latest poll. Earlier run `51157821622` is still running against its parent and must not be treated as validation for the corrected test.
+- Readiness remains **37%**; full completion estimate **6–12 weeks / 160–280 engineering hours**; near-term P0/editor/import/backend-contract work **2–5 working days**. No APK packaging, device testing, merge, deployment or release.
