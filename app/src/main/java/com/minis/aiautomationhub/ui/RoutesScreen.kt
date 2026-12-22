@@ -66,75 +66,111 @@ internal fun nextScriptVersion(currentVersion: Int, proposedVersion: Int): Int? 
     return if (proposedVersion <= currentVersion) currentVersion + 1 else proposedVersion
 }
 
-/** Find a step by ID at any nesting depth so graph nodes open their real editor. */
+/** Child steps for iterative traversal/rebuild; keeps every branch type in one place. */
+private fun ScriptStep.nestedChildren(): List<ScriptStep> = when (this) {
+    is ScriptStep.Condition -> onTrue + onFalse
+    is ScriptStep.UserConfirmation -> onConfirm + onCancel
+    is ScriptStep.Loop -> body
+    is ScriptStep.Foreach -> body
+    else -> emptyList()
+}
+
+/** Rebuild a parent after its children have been transformed, preserving branch boundaries. */
+private fun ScriptStep.withNestedChildren(children: List<ScriptStep>): ScriptStep = when (this) {
+    is ScriptStep.Condition -> copy(
+        onTrue = children.take(onTrue.size),
+        onFalse = children.drop(onTrue.size)
+    )
+    is ScriptStep.UserConfirmation -> copy(
+        onConfirm = children.take(onConfirm.size),
+        onCancel = children.drop(onConfirm.size)
+    )
+    is ScriptStep.Loop -> copy(body = children)
+    is ScriptStep.Foreach -> copy(body = children)
+    else -> this
+}
+
+private data class StepVisit(val step: ScriptStep, val expanded: Boolean)
+
+/** Find a step by ID at any nesting depth without recursive stack growth. */
 internal fun findStepRecursively(steps: List<ScriptStep>, stepId: String): ScriptStep? {
-    for (step in steps) {
+    val pending = ArrayDeque<ScriptStep>()
+    steps.asReversed().forEach(pending::addLast)
+    while (pending.isNotEmpty()) {
+        val step = pending.removeLast()
         if (step.id == stepId) return step
-        val nested = when (step) {
-            is ScriptStep.Condition ->
-                findStepRecursively(step.onTrue, stepId) ?: findStepRecursively(step.onFalse, stepId)
-            is ScriptStep.UserConfirmation ->
-                findStepRecursively(step.onConfirm, stepId) ?: findStepRecursively(step.onCancel, stepId)
-            is ScriptStep.Loop -> findStepRecursively(step.body, stepId)
-            is ScriptStep.Foreach -> findStepRecursively(step.body, stepId)
-            else -> null
-        }
-        if (nested != null) return nested
+        step.nestedChildren().asReversed().forEach(pending::addLast)
     }
     return null
 }
 
-/** Replace a step by ID at any nesting depth, preserving all other branch/body data. */
-internal fun replaceStepRecursively(steps: List<ScriptStep>, updated: ScriptStep): List<ScriptStep> =
-    steps.map { current ->
-        if (current.id == updated.id) {
-            updated
-        } else {
-            when (current) {
-                is ScriptStep.Condition -> current.copy(
-                    onTrue = replaceStepRecursively(current.onTrue, updated),
-                    onFalse = replaceStepRecursively(current.onFalse, updated)
-                )
-                is ScriptStep.UserConfirmation -> current.copy(
-                    onConfirm = replaceStepRecursively(current.onConfirm, updated),
-                    onCancel = replaceStepRecursively(current.onCancel, updated)
-                )
-                is ScriptStep.Loop -> current.copy(body = replaceStepRecursively(current.body, updated))
-                is ScriptStep.Foreach -> current.copy(body = replaceStepRecursively(current.body, updated))
-                else -> current
+/** Replace a nested step with an explicit post-order traversal; sibling data is preserved. */
+internal fun replaceStepRecursively(steps: List<ScriptStep>, updated: ScriptStep): List<ScriptStep> {
+    val transformed = java.util.IdentityHashMap<ScriptStep, ScriptStep>()
+    val pending = ArrayDeque<StepVisit>()
+    steps.asReversed().forEach { pending.addLast(StepVisit(it, expanded = false)) }
+    while (pending.isNotEmpty()) {
+        val visit = pending.removeLast()
+        val step = visit.step
+        if (transformed.containsKey(step)) continue
+        if (step.id == updated.id) {
+            transformed[step] = updated
+            continue
+        }
+        val children = step.nestedChildren()
+        if (!visit.expanded) {
+            pending.addLast(StepVisit(step, expanded = true))
+            children.asReversed().forEach { child ->
+                if (!transformed.containsKey(child)) pending.addLast(StepVisit(child, expanded = false))
             }
+        } else {
+            transformed[step] = step.withNestedChildren(children.map { transformed[it] ?: it })
         }
     }
+    return steps.map { transformed[it] ?: it }
+}
 
-/** Remove a step at any nesting depth without disturbing sibling branches. */
-internal fun removeStepRecursively(steps: List<ScriptStep>, stepId: String): List<ScriptStep> =
-    steps.filterNot { it.id == stepId }.map { current ->
-        when (current) {
-            is ScriptStep.Condition -> current.copy(
-                onTrue = removeStepRecursively(current.onTrue, stepId),
-                onFalse = removeStepRecursively(current.onFalse, stepId)
-            )
-            is ScriptStep.UserConfirmation -> current.copy(
-                onConfirm = removeStepRecursively(current.onConfirm, stepId),
-                onCancel = removeStepRecursively(current.onCancel, stepId)
-            )
-            is ScriptStep.Loop -> current.copy(body = removeStepRecursively(current.body, stepId))
-            is ScriptStep.Foreach -> current.copy(body = removeStepRecursively(current.body, stepId))
-            else -> current
+/** Remove a nested step with an explicit post-order traversal, preserving all other branches. */
+internal fun removeStepRecursively(steps: List<ScriptStep>, stepId: String): List<ScriptStep> {
+    val transformed = java.util.IdentityHashMap<ScriptStep, ScriptStep?>()
+    val pending = ArrayDeque<StepVisit>()
+    steps.asReversed().forEach { pending.addLast(StepVisit(it, expanded = false)) }
+    while (pending.isNotEmpty()) {
+        val visit = pending.removeLast()
+        val step = visit.step
+        if (transformed.containsKey(step)) continue
+        if (step.id == stepId) {
+            transformed[step] = null
+            continue
+        }
+        val children = step.nestedChildren()
+        if (!visit.expanded) {
+            pending.addLast(StepVisit(step, expanded = true))
+            children.asReversed().forEach { child ->
+                if (!transformed.containsKey(child)) pending.addLast(StepVisit(child, expanded = false))
+            }
+        } else {
+            val keptChildren = children.mapNotNull { child ->
+                if (transformed.containsKey(child)) transformed[child] else child
+            }
+            transformed[step] = step.withNestedChildren(keptChildren)
         }
     }
+    return steps.mapNotNull { transformed[it] }
+}
 
-/** Collect every ID, including IDs in nested branches and loop bodies. */
-internal fun collectStepIdsRecursively(steps: List<ScriptStep>): Set<String> =
-    steps.flatMap { step ->
-        listOf(step.id) + when (step) {
-            is ScriptStep.Condition -> collectStepIdsRecursively(step.onTrue) + collectStepIdsRecursively(step.onFalse)
-            is ScriptStep.UserConfirmation -> collectStepIdsRecursively(step.onConfirm) + collectStepIdsRecursively(step.onCancel)
-            is ScriptStep.Loop -> collectStepIdsRecursively(step.body)
-            is ScriptStep.Foreach -> collectStepIdsRecursively(step.body)
-            else -> emptyList()
-        }
-    }.toSet()
+/** Collect every step ID, including IDs in nested branches and loop bodies, without recursion. */
+internal fun collectStepIdsRecursively(steps: List<ScriptStep>): Set<String> {
+    val ids = LinkedHashSet<String>()
+    val pending = ArrayDeque<ScriptStep>()
+    steps.asReversed().forEach(pending::addLast)
+    while (pending.isNotEmpty()) {
+        val step = pending.removeLast()
+        ids.add(step.id)
+        step.nestedChildren().asReversed().forEach(pending::addLast)
+    }
+    return ids
+}
 
 @Composable
 fun RoutesScreen(
