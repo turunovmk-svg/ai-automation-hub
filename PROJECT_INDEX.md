@@ -129,3 +129,16 @@ Canonical current findings and the complete remaining plan are in docs/REQUIREME
 - Tests/build/CI: 0%; integration: 0%; device/release verification: 0%.
 
 No tests, build, CI, deployment, merge or release were performed. Main remains 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd. Never build locally on the POCO M5; wait for explicit authorization before one controlled remote CI pass.
+
+## Latest CI evidence (2026-12-22 late pass)
+
+This section supersedes older blanket statements above that no CI was run, but only for the exact branches/runs listed here; it does not establish a green `main`.
+
+- **PR #23:** run [51106887621](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51106887621) passed Android `:app:compileDebugKotlin :app:testDebugUnitTest` and backend checks. Android job log ended `BUILD SUCCESSFUL in 2m 34s`; no APK was packaged.
+- **PR #15:** run [51106975153](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51106975153) passed backend checks but Android compilation failed before unit tests. Compiler errors span ten Kotlin files; see the appended CI evidence section in `docs/REQUIREMENTS_LEDGER.md`. Do not port fixes blindly: PR #23's source snapshot compiles, while PR #15's does not.
+- The older PR #15 run [51106872958](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51106872958) failed on the legacy APK-build step and is not a desired release build.
+- Obsolete standalone diagnostic workflow deletions and compile/test-only workflow changes are on draft PR branches only. **No merge, deployment, release, or device test occurred.** Last confirmed main SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+
+### Immediate next action
+
+Compare PR #15 and PR #23 head/base snapshots for the compiler-error files, reconcile their intended order, then refresh the static audit and branch reconciliation. Keep the project index and requirements ledger as the canonical entry points; do not create duplicate status documents.
