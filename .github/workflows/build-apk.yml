@@ -151,3 +151,12 @@ jobs:
           ./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --no-daemon \
             -Dorg.gradle.filewatching.enabled=false \
             -Dorg.gradle.daemon=false
+
+      - name: Upload unit-test XML reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-unit-test-reports
+          path: app/build/test-results/testDebugUnitTest/**/*.xml
+          if-no-files-found: warn
+          retention-days: 3
