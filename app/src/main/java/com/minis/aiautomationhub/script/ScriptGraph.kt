@@ -151,22 +151,27 @@ object ScriptGraphValidator {
     fun validate(script: ScriptDefinition): List<ValidationIssue> {
         val issues = mutableListOf<ValidationIssue>()
         val graph = ScriptGraphBuilder.build(script)
-        val nodeIds = graph.nodes.map { it.stepId }.toSet()
         val allSteps = mutableListOf<ScriptStep>()
 
-        fun collect(steps: List<ScriptStep>) {
-            steps.forEach { step ->
-                allSteps.add(step)
-                when (step) {
-                    is ScriptStep.Condition -> { collect(step.onTrue); collect(step.onFalse) }
-                    is ScriptStep.UserConfirmation -> { collect(step.onConfirm); collect(step.onCancel) }
-                    is ScriptStep.Loop -> collect(step.body)
-                    is ScriptStep.Foreach -> collect(step.body)
-                    else -> Unit
-                }
+        // Imported workflows can be deeply nested. Use an explicit stack rather than
+        // recursive calls so validation cannot overflow the JVM stack on hostile input.
+        val pending = ArrayDeque<ScriptStep>()
+        script.steps.asReversed().forEach(pending::addLast)
+        while (pending.isNotEmpty()) {
+            val step = pending.removeLast()
+            allSteps.add(step)
+            val children = when (step) {
+                is ScriptStep.Condition -> step.onTrue + step.onFalse
+                is ScriptStep.UserConfirmation -> step.onConfirm + step.onCancel
+                is ScriptStep.Loop -> step.body
+                is ScriptStep.Foreach -> step.body
+                else -> emptyList()
             }
+            children.asReversed().forEach(pending::addLast)
         }
-        collect(script.steps)
+        // Connections may legitimately target nested steps that are not top-level
+        // GraphNodes in the current visual layout; validate against the full workflow.
+        val nodeIds = allSteps.map { it.id }.toSet()
 
         if (script.steps.isEmpty()) {
             issues.add(ValidationIssue(Severity.ERROR, null, "Сценарий пуст: добавьте хотя бы один шаг перед запуском"))

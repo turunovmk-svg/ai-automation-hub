@@ -30,6 +30,35 @@ class ScriptGraphValidatorTest {
         assertTrue("Expected no errors for a long sequential graph, found: $errors", errors.isEmpty())
     }
 
+
+    @Test
+    fun `validator handles deeply nested workflows and recognizes nested connection IDs`() {
+        var nested: ScriptStep = ScriptStep.HttpRequest(
+            method = "GET",
+            url = "",
+            id = "deep-http"
+        )
+        repeat(2_500) { index ->
+            nested = ScriptStep.Loop(
+                count = 1,
+                body = listOf(nested),
+                id = "nested-loop-$index"
+            )
+        }
+        val script = ScriptDefinition(
+            id = "deeply-nested",
+            name = "Deeply nested",
+            steps = listOf(nested),
+            connections = mapOf("deep-http" to listOf("nested-loop-0"))
+        )
+
+        val issues = ScriptGraphValidator.validate(script)
+
+        assertTrue(issues.any { it.stepId == "deep-http" && it.severity == Severity.ERROR })
+        assertFalse(issues.any { it.message.contains("Соединение начинается") })
+        assertFalse(issues.any { it.message.contains("Соединение указывает") })
+    }
+
     @Test
     fun `valid script has no errors`() {
         val script = ScriptDefinition(
