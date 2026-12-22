@@ -219,9 +219,14 @@ fun RoutesScreen(
             return
         }
         val newConnections = current.connections + (from.first to (existing + stepId))
-        persist(current.copy(connections = newConnections, version = current.version + 1))
-        validationMessage = "Связь ${from.second} → узел сохранена"
-        pendingPort = null
+        val saved = persist(current.copy(connections = newConnections, version = current.version + 1))
+        if (saved) {
+            validationMessage = "Связь ${from.second} → узел сохранена"
+            pendingPort = null
+        } else {
+            // Keep the selected source port so the user can retry after a transient save failure.
+            validationMessage = "Ошибка: связь не сохранена. Повторите попытку."
+        }
     }
 
     /** Удалить связь */
