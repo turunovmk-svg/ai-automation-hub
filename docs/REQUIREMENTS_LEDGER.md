@@ -74,7 +74,7 @@ At the last status check on 2026-12-22, PRs #14–#21 were open, draft and unmer
 | [#18](https://github.com/turunovmk-svg/ai-automation-hub/pull/18) | fix/p0-sensitive-http-header-policy-2026-12-22 / 471b55a65ebf3c4f58c25d5f2e1a4644abbbc5d3 | Runtime sensitive-header policy before substitution | Diff/read-back only |
 | [#19](https://github.com/turunovmk-svg/ai-automation-hub/pull/19) | fix/background-worker-secret-store-init-2026-12-22 / 83137763b264ebbdddb5e5894f0d2c0829833225 | Initialize persistent secret store in background worker | Diff/read-back only |
 | [#20](https://github.com/turunovmk-svg/ai-automation-hub/pull/20) | fix/graph-validator-iterative-cycle-detection-2026-12-22 / bd395cb00ec22d578231d25a8393faec4327fed2 | Iterative DFS cycle detection; 12,000-step test authored | Diff/read-back only |
-| [#21](https://github.com/turunovmk-svg/ai-automation-hub/pull/21) | fix/script-transfer-import-size-guard-2026-12-22 / da5d71c98aa79f43a9d963a2d2347237983202f5 | Import/export size/count/nesting bounds; export validation; duplicate ID rejection | Diff/read-back only |
+| [#21](https://github.com/turunovmk-svg/ai-automation-hub/pull/21) | fix/script-transfer-import-size-guard-2026-12-22 / 3000daebe09e9e7c7531a3c2d47103119764e790 | Import/export size/count/nesting bounds; export validation; duplicate ID rejection | Diff/read-back only |
 
 No tests were executed. The PRs are proposals, not verified fixes. PR #18 uses a strict credential policy; migration messaging and compatibility with existing workflows need review.
 
