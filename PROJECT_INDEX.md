@@ -248,3 +248,12 @@ PR #23 run 51111105829 passed Android Kotlin compile/unit tests and backend chec
 - Current scope estimate remains 35% pending the next CI result. Current full-product estimate: 6–12 weeks / 160–280 engineering hours; controlled remote APK MVP 1–2 weeks after explicit approval.
 
 Start future work from this checkpoint and the latest “План следующих действий” in `docs/REQUIREMENTS_LEDGER.md`; older snapshots above are historical.
+
+
+## Latest work checkpoint — 2026-12-22 (follow-up fixes)
+
+- CI run [51115270655](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51115270655): backend type-check, build, tests, SQL atomicity, Wrangler readiness and HTTP smoke tests all passed. Android Kotlin compile + unit tests were still running at the latest status check.
+- Source commit `8c9eeedcbe56303853d9c0d0921419291d7df4d7` moves only import/export behind the professional-mode condition so run/stop/save remain visible in simple mode. Exact-head CI is running; do not mark verified yet.
+- Follow-up commit `0d2490582903028798f9ae0003db12de176fa373` fixes two save-failure UX paths in `RoutesScreen.kt`: don't open a step editor if the newly added step could not be persisted, and keep the property dialog open when saving fails so entered values can be retried. Exact-head CI has not yet appeared in workflow results; status pending.
+- PR #23 remains open/draft/unmerged; main unchanged. No APK packaging, device test, deployment or release.
+- Overall product scope estimate remains 35%; full product remaining 6–12 weeks / 160–280 engineering hours; controlled remote APK MVP 1–2 weeks after explicit approval.

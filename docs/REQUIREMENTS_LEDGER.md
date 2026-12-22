@@ -604,3 +604,32 @@ Current scope estimates: overall product 34%; P0 candidate reconciliation/securi
 11. After source and automated gates pass, request explicit approval for one controlled remote APK build, then separately request device validation. Never build locally on POCO M5; no merge/deploy/release without explicit approval.
 
 No claim of complete product readiness: backend and candidate CI success are scoped evidence only. The latest Simple-mode action fix remains unverified until exact-head CI completes.
+
+
+## Latest work checkpoint — 2026-12-22 (supersedes earlier progress snapshots)
+
+### Changes and verification
+- Run [51115270655](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51115270655): backend type-check/build/tests, SQL atomicity, Wrangler startup/readiness and HTTP smoke tests all passed. Android Kotlin compile + unit tests were in progress at last poll.
+- Commit `8c9eeedcbe56303853d9c0d0921419291d7df4d7` adjusts `RoutesScreen.kt` so the professional-mode condition wraps import/export only; run/stop and save actions remain available in simple mode. Exact-head CI pending.
+- Commit `0d2490582903028798f9ae0003db12de176fa373` in the same candidate branch prevents opening the step-property editor if step persistence fails, and keeps that dialog open on save failure to preserve user input and permit retry. The exact-head workflow had not yet appeared when checked; status pending, not verified.
+- PR #23 stays open/draft/unmerged. No merge, APK packaging, device test, deployment or release.
+
+### Current estimates
+- Overall product completion: 35% (scope estimate, not test coverage).
+- Documentation/navigation 98%; branch inventory 100%; branch reconciliation 45%; static source audit 62%; security/defect audit 43%; compile/unit CI for previous candidate 100%, current source head pending; security regression tests 20%; editor/runtime 40%; beginner UX 43%; professional UX 42%; cancellation/background tasks 35%; managed AI browser 25%; integrations/auth/sync 20%; APK/device/release readiness 0%.
+- Remaining time: P0 fixes and branch reconciliation 2–5 working days; controlled remote APK MVP 1–2 weeks after explicit approval; full product 6–12 weeks / 160–280 engineering hours.
+
+### Full ordered remaining plan
+1. Check Android and backend CI for current source head `0d2490582903028798f9ae0003db12de176fa373`; inspect logs and fix any failure before proceeding.
+2. Add/verify UI tests for simple-mode run/save visibility, empty-workflow guidance, graph port selection/cancellation, accessibility and touch targets.
+3. Finish URL/SSRF audit: redirects, DNS rebinding, IPv6 zone identifiers, URL credentials, and parity among ACTION_VIEW, HttpEngine and browser proxy.
+4. Verify sensitive-header rules across editor/import/export/sync/runtime; audit secret-store initialization, corruption/key-loss recovery and redaction.
+5. Test HTTP cancellation, Worker stop, process death/recovery, lock expiry and duplicate execution.
+6. Finish editor/runtime parity, bounded import/export, validation and error recovery.
+7. Reconcile PR #15/#23 and overlapping branches by ancestry and patch comparison; no blind merge/rebase/force-push, keep main unchanged.
+8. Audit backend Worker roles, D1 bindings/migrations, authentication and sync contracts; no deployment.
+9. Audit managed browser plan-act-observe-verify, session isolation, origin-bound write consent and prompt-injection defense; then Telegram channel search/save-to-Saved-Messages/deduplication and X/TikTok API/auth constraints.
+10. Keep `PROJECT_INDEX.md`, this ledger, UX audit and branch reconciliation as canonical docs; record requirement → path/SHA → exact verification evidence → status; avoid duplicate files.
+11. After static and automated gates pass, request explicit approval for controlled remote APK build, then separately request device validation. Never build locally on POCO M5; no merge/deploy/release without explicit approval.
+
+No claim of full product readiness: backend checks passed, but latest Android compile/unit CI and the newest save-failure fix remain unverified until exact-head CI completes. No APK or device validation.
