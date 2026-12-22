@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.ComponentName
 import android.content.Intent
 import android.provider.Settings
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
@@ -41,6 +44,9 @@ import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
+import com.minis.aiautomationhub.script.ScriptTransfer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Экран «Настройки».
@@ -69,7 +75,7 @@ fun SettingsScreen(
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
 
-    val scripts by remember { mutableStateOf(repository.getScripts()) }
+    var scripts by remember { mutableStateOf(repository.getScripts()) }
 
     // Реальные значения настроек из SharedPreferences
     val prefs = remember {
@@ -88,7 +94,66 @@ fun SettingsScreen(
     var backgroundMessage by remember { mutableStateOf<String?>(null) }
     var showClearHistoryConfirm by remember { mutableStateOf(false) }
     var clearHistoryMessage by remember { mutableStateOf<String?>(null) }
+    var transferMessage by remember { mutableStateOf<String?>(null) }
+    var pendingExportJson by remember { mutableStateOf<String?>(null) }
+    var importPreview by remember { mutableStateOf<List<ScriptDefinition>?>(null) }
+    var importError by remember { mutableStateOf<String?>(null) }
     var accessibilityEnabled by remember { mutableStateOf(isAccessibilityServiceEnabled(context)) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        val json = pendingExportJson
+        if (uri != null && json != null) {
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
+                            it.write(json)
+                        } ?: error("Unable to open export destination")
+                    }.isSuccess
+                }
+                transferMessage = if (saved) "Экспорт сценариев сохранён." else "Ошибка: не удалось записать файл экспорта."
+                pendingExportJson = null
+            }
+        } else {
+            pendingExportJson = null
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val parsed = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val input = context.contentResolver.openInputStream(uri)
+                            ?: error("Unable to open import source")
+                        input.bufferedReader(Charsets.UTF_8).use { reader ->
+                            val text = StringBuilder()
+                            val buffer = CharArray(8192)
+                            while (true) {
+                                val count = reader.read(buffer)
+                                if (count < 0) break
+                                require(text.length + count <= ScriptTransfer.MAX_IMPORT_CHARS) {
+                                    "Import document exceeds size limit"
+                                }
+                                text.append(buffer, 0, count)
+                            }
+                            ScriptTransfer.parse(text.toString())
+                        }
+                    }
+                }
+                parsed.onSuccess { imported ->
+                    importError = null
+                    importPreview = imported
+                }.onFailure {
+                    importPreview = null
+                    importError = "Ошибка: файл не удалось проверить. Проверьте формат, размер и структуру JSON."
+                }
+            }
+        }
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -297,6 +362,47 @@ fun SettingsScreen(
                 )
             }
 
+            // --- Безопасный перенос сценариев ---
+            SettingsSection(title = "Импорт и экспорт")
+
+            SettingRow(
+                label = "Экспорт сценариев",
+                value = if (scripts.isEmpty()) "нет сценариев" else "${scripts.size} шт. · JSON",
+                onClick = {
+                    if (scripts.isEmpty()) {
+                        transferMessage = "Нет сценариев для экспорта."
+                    } else {
+                        runCatching { ScriptTransfer.export(scripts) }
+                            .onSuccess { json ->
+                                pendingExportJson = json
+                                exportLauncher.launch("ai-automation-hub-scripts.json")
+                            }
+                            .onFailure {
+                                transferMessage = "Ошибка: сценарии не удалось подготовить к экспорту."
+                            }
+                    }
+                }
+            )
+            SettingRow(
+                label = "Импорт сценариев",
+                value = "выбрать JSON",
+                onClick = { importLauncher.launch(arrayOf("application/json", "text/json", "text/plain")) }
+            )
+            Text(
+                text = "Импорт сначала проверяется и показывается для подтверждения. Существующие сценарии не перезаписываются; при конфликте импорт отклоняется целиком.",
+                style = typography.monoSmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
+            )
+            transferMessage?.let { message ->
+                Text(
+                    text = message,
+                    style = typography.monoSmall,
+                    color = if (message.startsWith("Ошибка")) colors.error else colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
+                )
+            }
+
             // --- Дополнительно ---
             SettingsSection(title = "Дополнительно")
 
@@ -352,6 +458,63 @@ fun SettingsScreen(
         )
     }
     
+    importPreview?.let { imported ->
+        val conflicts = imported.filter { repository.getScriptById(it.id) != null }
+        AlertDialog(
+            onDismissRequest = { importPreview = null },
+            containerColor = colors.surface,
+            title = { Text("Проверить импорт", color = colors.onSurface, style = typography.titleLarge) },
+            text = {
+                Column {
+                    Text(
+                        text = "Найдено сценариев: ${imported.size}. Будут добавлены новые сценарии; существующие данные не перезаписываются.",
+                        color = colors.onSurfaceVariant,
+                        style = typography.bodyMedium
+                    )
+                    Text(
+                        text = imported.take(5).joinToString("\\n") { "• ${it.name}" } +
+                            if (imported.size > 5) "\\n… и ещё ${imported.size - 5}" else "",
+                        color = colors.onSurface,
+                        style = typography.bodyMedium,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                    if (conflicts.isNotEmpty()) {
+                        Text(
+                            text = "Конфликт ID: ${conflicts.take(5).joinToString { it.id }}. Импорт целиком заблокирован, чтобы не потерять данные.",
+                            color = colors.error,
+                            style = typography.bodyMedium,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                    importError?.let { Text(it, color = colors.error, style = typography.bodySmall) }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = conflicts.isEmpty(),
+                    onClick = {
+                        val saved = runCatching {
+                            repository.saveScriptsBatch(imported, overwrite = false)
+                        }.getOrDefault(false)
+                        if (saved) {
+                            scripts = repository.getScripts()
+                            transferMessage = "Импорт завершён: добавлено сценариев — ${imported.size}."
+                            importPreview = null
+                            importError = null
+                        } else {
+                            importError = "Ошибка: сценарии не сохранены. Данные не были подтверждены как импортированные."
+                        }
+                    }
+                ) { Text("Добавить", color = if (conflicts.isEmpty()) colors.plot else colors.onSurfaceVariant) }
+            },
+            dismissButton = {
+                TextButton(onClick = { importPreview = null }) {
+                    Text("Отмена", color = colors.onSurfaceVariant)
+                }
+            }
+        )
+    }
+
     if (showClearHistoryConfirm) {
         AlertDialog(
             onDismissRequest = { showClearHistoryConfirm = false },
