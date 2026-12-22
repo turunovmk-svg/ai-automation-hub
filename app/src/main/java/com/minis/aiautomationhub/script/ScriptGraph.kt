@@ -396,7 +396,7 @@ object ScriptGraphValidator {
             }
         }
 
-        val cycleNode = findCycle(graph)
+        val cycleNode = findCycle(graph, intentionalLoopBackEdges(script))
         if (cycleNode != null) {
             issues.add(ValidationIssue(Severity.ERROR, cycleNode, "Обнаружен цикл in graph — выполнение невозможно"))
         }
@@ -463,7 +463,74 @@ object ScriptGraphValidator {
 
     private val VARIABLE_NAME = Regex("""[A-Za-z_][A-Za-z0-9_]*""")
 
-    private fun findCycle(graph: GraphModel): String? {
+    /**
+     * Structured Loop/Foreach bodies intentionally return to their owning loop node.
+     * Those edges are visual iteration edges, not user-created invalid cycles.
+     */
+    private fun intentionalLoopBackEdges(script: ScriptDefinition): Set<GraphEdge> {
+        data class PendingCompletion(
+            val parentId: String,
+            val portId: String,
+            val children: List<ScriptStep>,
+            val continuationId: String
+        )
+
+        val result = linkedSetOf<GraphEdge>()
+        val completions = ArrayDeque<PendingCompletion>()
+        val pendingSteps = ArrayDeque<ScriptStep>()
+        script.steps.asReversed().forEach(pendingSteps::addLast)
+
+        while (pendingSteps.isNotEmpty()) {
+            val step = pendingSteps.removeLast()
+            when (step) {
+                is ScriptStep.Condition -> {
+                    step.onTrue.asReversed().forEach(pendingSteps::addLast)
+                    step.onFalse.asReversed().forEach(pendingSteps::addLast)
+                }
+                is ScriptStep.UserConfirmation -> {
+                    step.onConfirm.asReversed().forEach(pendingSteps::addLast)
+                    step.onCancel.asReversed().forEach(pendingSteps::addLast)
+                }
+                is ScriptStep.Loop -> {
+                    step.body.asReversed().forEach(pendingSteps::addLast)
+                    if (step.body.isNotEmpty()) {
+                        completions.addLast(PendingCompletion(step.id, "body", step.body, step.id))
+                    }
+                }
+                is ScriptStep.Foreach -> {
+                    step.body.asReversed().forEach(pendingSteps::addLast)
+                    if (step.body.isNotEmpty()) {
+                        completions.addLast(PendingCompletion(step.id, "body", step.body, step.id))
+                    }
+                }
+                else -> Unit
+            }
+        }
+
+        while (completions.isNotEmpty()) {
+            val pending = completions.removeLast()
+            if (pending.children.isEmpty()) {
+                result.add(GraphEdge(pending.parentId, pending.portId, pending.continuationId))
+                continue
+            }
+            when (val last = pending.children.last()) {
+                is ScriptStep.Condition -> {
+                    completions.addLast(PendingCompletion(last.id, "true", last.onTrue, pending.continuationId))
+                    completions.addLast(PendingCompletion(last.id, "false", last.onFalse, pending.continuationId))
+                }
+                is ScriptStep.UserConfirmation -> {
+                    completions.addLast(PendingCompletion(last.id, "confirm", last.onConfirm, pending.continuationId))
+                    completions.addLast(PendingCompletion(last.id, "cancel", last.onCancel, pending.continuationId))
+                }
+                is ScriptStep.Loop -> result.add(GraphEdge(last.id, "done", pending.continuationId))
+                is ScriptStep.Foreach -> result.add(GraphEdge(last.id, "done", pending.continuationId))
+                else -> result.add(GraphEdge(last.id, "out", pending.continuationId))
+            }
+        }
+        return result
+    }
+
+    private fun findCycle(graph: GraphModel, ignoredLoopBackEdges: Set<GraphEdge>): String? {
         // Iterative three-state DFS avoids JVM stack overflow on large imported graphs.
         // 0/unseen, 1/active on the current DFS path, 2/fully processed.
         data class Frame(
@@ -472,7 +539,7 @@ object ScriptGraphValidator {
             var nextIndex: Int = 0
         )
 
-        val adjacency = graph.edges.groupBy({ it.fromStepId }, { it.toStepId })
+        val adjacency = graph.edges.asSequence().filterNot { it in ignoredLoopBackEdges }.groupBy({ it.fromStepId }, { it.toStepId })
         val state = mutableMapOf<String, Int>()
         val stack = mutableListOf<Frame>()
 
