@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -235,23 +237,30 @@ private fun GraphNodeView(
             val isPending = pendingPort?.first == node.stepId && pendingPort.second == port.id
             Box(
                 modifier = Modifier
-                    .padding(start = 194.dp, top = portY.dp)
-                    .size(12.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(
-                        when (port.id) {
-                            "true" -> Color(0xFF34D399)
-                            "false" -> Color(0xFFFF6A55)
-                            else -> colors.plot
-                        }
-                    )
-                    .border(
-                        width = if (isPending) 2.dp else 0.dp,
-                        color = if (isPending) colors.plot else Color.Transparent,
-                        shape = RoundedCornerShape(6.dp)
-                    )
-                    .clickable { onPortTap(node.stepId, port.id) }
-            )
+                    .padding(start = 176.dp, top = (portY - 18).dp)
+                    .size(48.dp)
+                    .semantics { contentDescription = "Выход ${port.id} узла ${node.label}" }
+                    .clickable { onPortTap(node.stepId, port.id) },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(
+                            when (port.id) {
+                                "true" -> Color(0xFF34D399)
+                                "false" -> Color(0xFFFF6A55)
+                                else -> colors.plot
+                            }
+                        )
+                        .border(
+                            width = if (isPending) 2.dp else 0.dp,
+                            color = if (isPending) colors.plot else Color.Transparent,
+                            shape = RoundedCornerShape(6.dp)
+                        )
+                )
+            }
         }
 
         // Индикатор выделения

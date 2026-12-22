@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -158,7 +160,11 @@ fun RoutesScreen(
     fun connectTo(stepId: String) {
         val from = pendingPort ?: return
         val current = editing ?: return
-        if (from.first == stepId) return // самосвязь запрещена
+        if (from.first == stepId) {
+            validationMessage = "Нельзя соединить узел с самим собой"
+            pendingPort = null
+            return
+        }
         val existing = current.connections[from.first] ?: emptyList()
         if (stepId in existing) {
             validationMessage = "Связь уже существует"
@@ -765,6 +771,7 @@ private fun ModeButton(
                 RoundedCornerShape(2.dp)
             )
             .clickable { onClick() }
+            .heightIn(min = 48.dp)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
         Text(
@@ -785,6 +792,7 @@ private fun AddStepButton(label: String, onClick: () -> Unit) {
         modifier = Modifier
             .background(colors.surfaceElevated, RoundedCornerShape(2.dp))
             .clickable { onClick() }
+            .heightIn(min = 48.dp)
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
         Text(text = label, style = typography.monoSmall, color = colors.onSurface)
@@ -831,8 +839,8 @@ private fun StepListRow(
                 maxLines = 1
             )
         }
-        Text("↑", color = colors.onSurfaceVariant, modifier = Modifier.clickable { onMoveUp() }.padding(4.dp))
-        Text("↓", color = colors.onSurfaceVariant, modifier = Modifier.clickable { onMoveDown() }.padding(4.dp))
+        Text("↑", color = colors.onSurfaceVariant, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable { onMoveUp() }.padding(4.dp))
+        Text("↓", color = colors.onSurfaceVariant, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable { onMoveDown() }.padding(4.dp))
         IconButton(onClick = onDelete) {
             Icon(Icons.Filled.Delete, contentDescription = "Удалить шаг", tint = colors.error)
         }
