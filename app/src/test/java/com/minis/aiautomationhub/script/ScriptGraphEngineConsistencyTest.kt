@@ -81,6 +81,56 @@ class ScriptGraphEngineConsistencyTest {
     }
 
     @Test
+    fun `both condition branch leaves connect to the next sibling`() {
+        val script = ScriptDefinition(
+            "s", "Продолжение ветвей",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+                    onTrue = listOf(ScriptStep.Log("true", id = "true-tail")),
+                    onFalse = listOf(ScriptStep.Log("false", id = "false-tail")),
+                    id = "condition"
+                ),
+                ScriptStep.Log("after", id = "after")
+            )
+        )
+
+        val graph = ScriptGraphBuilder.build(script)
+
+        assertTrue(graph.edges.contains(GraphEdge("true-tail", "out", "after")))
+        assertTrue(graph.edges.contains(GraphEdge("false-tail", "out", "after")))
+    }
+
+    @Test
+    fun `loop and foreach body leaves return to parent and parent continues`() {
+        val script = ScriptDefinition(
+            "s", "Циклы",
+            steps = listOf(
+                ScriptStep.Loop(
+                    count = 2,
+                    body = listOf(ScriptStep.Log("loop body", id = "loop-tail")),
+                    id = "loop"
+                ),
+                ScriptStep.Log("after loop", id = "after-loop"),
+                ScriptStep.Foreach(
+                    collectionVariable = "items",
+                    itemVariable = "item",
+                    body = listOf(ScriptStep.Log("foreach body", id = "foreach-tail")),
+                    id = "foreach"
+                ),
+                ScriptStep.Log("after foreach", id = "after-foreach")
+            )
+        )
+
+        val graph = ScriptGraphBuilder.build(script)
+
+        assertTrue(graph.edges.contains(GraphEdge("loop-tail", "out", "loop")))
+        assertTrue(graph.edges.contains(GraphEdge("loop", "done", "after-loop")))
+        assertTrue(graph.edges.contains(GraphEdge("foreach-tail", "out", "foreach")))
+        assertTrue(graph.edges.contains(GraphEdge("foreach", "done", "after-foreach")))
+    }
+
+    @Test
     fun `saved layout survives json round trip of graph script`() {
         val script = ScriptDefinition(
             "s", "С графом",
