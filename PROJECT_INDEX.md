@@ -85,3 +85,26 @@ These are phase estimates, not proof of app readiness.
 ### Documentation PR history warning — 2026-12-22
 
 PR #14's mergeability flag has alternated between true and false; the latest metadata fetch returned `mergeable=false`. The latest compare before this documentation commit reported 96 commits ahead, 0 behind and only ten changed documentation files. The count grew from 89 during this work because six separate per-file GitHub Contents API updates each created a commit; later documentation edits were bundled into two Git-data commits. This inflated history is an assistant workflow mistake, not a product feature. Do not force-push/rebase or merge automatically. Before integration, inspect the full parent chain and decide whether to keep the history or ask for approval to prepare a clean replacement branch. No history rewrite has been performed.
+
+## Continuation state — 2026-12-22 (supersedes older progress snapshots)
+
+Read docs/REQUIREMENTS_LEDGER.md for the latest source review and the complete next-action plan. The latest static review made focused follow-up changes on the existing draft PR branches:
+
+- PR #17 URL guard latest reviewed head: fd5a5c6cf9ed2214c1882a6b0570823d0b8a8602. Corrected a raw-string regex that did not match dotted numeric hosts and added rejection of trailing-dot numeric host forms. Regression tests were added but not run.
+- PR #18 sensitive-header policy latest reviewed head: d64df5ea917a083bf4c4c7dccb2c938f72f5da87. Added recognition and tests for compact sensitive header aliases including X-ApiKey, XAccessKey, XClientKey and XPrivateKey. Tests were added but not run.
+- PR #19 latest head remains 83137763b264ebbdddb5e5894f0d2c0829833225.
+- PR #20 latest head remains bd395cb00ec22d578231d25a8393faec4327fed2.
+- PR #21 latest head remains 3000daebe09e9e7c7531a3c2d47103119764e790.
+- PR #14 docs branch latest head before this index update was f252d8982b2c19f49559bf2a2407e7172ff7f3ad for the ledger update; the branch history remains unusually long for a 10-file documentation diff. Do not merge or rewrite its history without explicit approval.
+
+## Current progress (updated after static review)
+
+- Documentation set created: 100%; ongoing synchronization remains required.
+- Static source/config audit: 51%.
+- Full source defect audit: 36%.
+- Branch ancestry and patch-overlap reconciliation: 43%.
+- Tests/build/CI: 0% — intentionally not run.
+- Integration: 0% — no merges.
+- Device/release verification: 0%.
+
+These are estimates of review progress, not app readiness or test coverage. Main remains 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd. All changes remain in draft/unmerged PRs; no build, test, CI, deployment, merge or release was performed.
