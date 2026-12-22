@@ -58,6 +58,33 @@ class ScriptBatchValidationTest {
         )
         assertTrue(isValidScriptBatch(batch, emptySet(), overwrite = false))
     }
+
+    @Test
+    fun `accepts maximum length ID and rejects IDs longer than the limit`() {
+        val maxLengthId = "a".repeat(128)
+        assertTrue(
+            isValidScriptBatch(
+                listOf(ScriptDefinition(id = maxLengthId, name = "At limit")),
+                emptySet(),
+                overwrite = false
+            )
+        )
+        assertFalse(
+            isValidScriptBatch(
+                listOf(ScriptDefinition(id = maxLengthId + "a", name = "Too long")),
+                emptySet(),
+                overwrite = false
+            )
+        )
+        assertFalse(
+            isValidScriptBatch(
+                listOf(ScriptDefinition(id = "   ", name = "Whitespace ID")),
+                emptySet(),
+                overwrite = false
+            )
+        )
+    }
+
     @Test
     fun `does not clear tombstone when no tombstone exists`() {
         assertFalse(shouldClearDeletionTombstone(scriptVersion = 5, tombstoneVersion = null))
