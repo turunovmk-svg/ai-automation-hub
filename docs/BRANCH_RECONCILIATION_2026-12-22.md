@@ -200,7 +200,7 @@ Draft PR [#20](https://github.com/turunovmk-svg/ai-automation-hub/pull/20), bran
 
 GitHub metadata refresh:
 
-- PR #14: head `2158f9ef2816c3a14176609820096fe499ca52b1`, base `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`, open/draft/unmerged, `mergeable=true`. Compare reports 89 commits ahead, 0 behind, and the final diff is ten documentation files. The history length is unexpectedly high for the diff scope. Before any merge, inspect commit parent chain, commit/file provenance and whether any source changes were carried then reverted. Do not rebase, force-push or merge without approval.
+- PR #14: live head is available from current PR metadata (avoid recording a self-invalidating SHA), base `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`, open/draft/unmerged, `mergeable=true`. Compare reports 89 commits ahead, 0 behind, and the final diff is ten documentation files. The history length is unexpectedly high for the diff scope. Before any merge, inspect commit parent chain, commit/file provenance and whether any source changes were carried then reverted. Do not rebase, force-push or merge without approval.
 - PR #15 head `fe1b989ec8a473652ba1554878c79387086175f0`: 5 commits, 4 files changed, 3 additions/104 deletions; draft/unmerged.
 - PR #16 head `31b5a97137b411ea7831e65072d32efc6d114047`: 1 commit, 1 file changed; draft/unmerged.
 - PR #17 head `73ca6762a03b44cafec8fb78f6ca2f6e98fe4d32`: 2 commits, 2 files changed; draft/unmerged.
