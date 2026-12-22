@@ -110,7 +110,7 @@ Proposed fix: [PR #21](https://github.com/turunovmk-svg/ai-automation-hub/pull/2
 - [#17 non-canonical numeric IP URL guard](https://github.com/turunovmk-svg/ai-automation-hub/pull/17) — draft, unmerged.
 - [#18 sensitive HTTP header template policy](https://github.com/turunovmk-svg/ai-automation-hub/pull/18) — draft, unmerged; reviewed so ordinary variables are rejected unless secret-derived.
 - [#19 background persistent secret-store initialization](https://github.com/turunovmk-svg/ai-automation-hub/pull/19) — draft, unmerged; latest metadata refresh reports mergeable=true; compare shows 1 ahead/0 behind.
-- [#20 iterative graph cycle detection](https://github.com/turunovmk-svg/ai-automation-hub/pull/20) — draft, unmerged; compare shows 2 ahead/0 behind, PR metadata reported mergeable=false, reason unknown.
+- [#20 iterative graph cycle detection](https://github.com/turunovmk-svg/ai-automation-hub/pull/20) — draft, unmerged; compare shows 2 ahead/0 behind; latest metadata refresh reports mergeable=true.
 
 No source PR has been merged. No build/test/CI/deployment was run. Latest PR metadata refresh: #14–#21 open/draft/unmerged/mergeable=true. Latest metadata refresh showed PRs #14–#21 open, draft, unmerged and mergeable=true; this is only a point-in-time flag and must be refreshed before integration.
 
