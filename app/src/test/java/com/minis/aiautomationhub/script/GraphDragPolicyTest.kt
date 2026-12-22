@@ -9,11 +9,11 @@ class GraphDragPolicyTest {
     @Test
     fun `drag delta converts physical pixels to dp using scale and density`() {
         assertEquals(
-            NodePosition(110f, 70f),
+            NodePosition(110f, 60f),
             graphNodePositionAfterDrag(
                 start = NodePosition(100f, 50f),
-                deltaPxX = 60f,
-                deltaPxY = 40f,
+                deltaPxX = 30f,
+                deltaPxY = 30f,
                 scale = 1.5f,
                 density = 2f
             )
