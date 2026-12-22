@@ -1977,3 +1977,27 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 6. Continue URL/SSRF, secret/header lifecycle, Worker cancellation/recovery, backend ownership/auth, backup/restore and notifications, managed AI browser, Telegram and X/TikTok.
 7. Reconcile PRs #15–#21 and keep `PROJECT_INDEX.md` plus this ledger canonical.
 8. After automated gates pass, request separate approval for remote APK packaging/device validation. No merge/deployment/release without explicit approval.
+
+
+### Graph editor usability vertical slice — viewport zoom, reset and centering
+
+- User feedback on 2026-12-22: prioritize implementation of user-visible functionality over checking each micro-change. Workflow adjusted to batch verification after meaningful feature slices.
+- Confirmed passing baseline: GitHub Actions run `51175224832` (#859), both `backend` and `android` jobs succeeded on `f81668a8709c9ca4847ab1e41bccc47ed7660e37`.
+- Graph editor feature commits:
+  - `f728193ea7cea061f8d24b90fad9d851a533ac41`: zoom in/out, zoom percentage, reset pan/zoom, 48dp hit targets, Russian accessibility descriptions.
+  - `dc3570ae1a4961570ee6192ab1c19c6343007ff7`: adds one-tap **center graph** action. It computes the node bounds from the current layout and adjusts viewport pan to center them, without changing zoom.
+- Latest source file read back from GitHub: `GraphEditor.kt` blob `1f181464e51830f82f2022c37445dd714a0f19ae`. The root viewport now uses `BoxWithConstraints` to calculate centering from available width/height.
+- Run #862 (`51176179754`) for commit `f728193...` last observed with backend successful and Android job still in progress; no failure reported, but not completed. No exact-head run found yet for `dc3570a...`. These new viewport changes remain **unverified by CI**.
+- Current product readiness: **38%** (small but concrete editor usability improvements; graph milestone not yet complete). Full completion estimate remains **6–12 weeks / 160–280 engineering hours**; next major milestone **2–5 working days**.
+- Main remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains open/draft/unmerged. GitHub Actions only. No APK packaging, device test, merge, deployment or release.
+
+### План следующих действий
+
+1. Bundle verification of the viewport feature slice: obtain status of run `51176179754` and locate/obtain an authorized GitHub Actions run for latest commit `dc3570ae1a4961570ee6192ab1c19c6343007ff7`. Do not claim pass without exact-head evidence.
+2. Continue the graph editor vertical slice: confirm center/zoom/reset don't intercept node taps or drag; finish save-once-per-drag, cancel rollback, px/dp conversion, pan/zoom and nested Branch/Loop/Foreach; ensure saved positions survive reopen.
+3. Choose and implement durable persistence (Room transaction or recoverable journal) rather than claiming SharedPreferences is crash-safe.
+4. Complete editor/preflight flow and accessibility, then explain-and-fix with minimal diff and explicit confirmation.
+5. Complete URL/SSRF defenses; secret/header lifecycle; Worker cancellation, process death/recovery and locks; backend Worker provenance/auth/ownership; backup/restore and notifications.
+6. Implement managed AI browser profile isolation and plan-act-observe-verify-recover; Telegram Saved Messages search/dedupe; X/TikTok auth/API contracts.
+7. Reconcile PRs #15–#21; keep this ledger and `PROJECT_INDEX.md` canonical.
+8. After automated gates pass, ask separately for approval for remote APK packaging/device validation. Never merge/deploy/release without explicit approval.
