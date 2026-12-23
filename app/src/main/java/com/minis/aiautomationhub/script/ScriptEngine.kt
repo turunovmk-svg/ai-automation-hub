@@ -140,7 +140,7 @@ class ScriptEngine(
                 resumeFrom.secretDerivedVariables == null ||
                 resumeFrom.variables.keys.any { it.isBlank() } ||
                 !resumeFrom.variables.keys.containsAll(resumeFrom.secretDerivedVariables) ||
-                !collectKnownStepIds(script.steps).containsAll(resumeFrom.completedStepIds)
+                !collectKnownStepIdsIterative(script.steps).containsAll(resumeFrom.completedStepIds)
             )) {
             return ExecutionResult(
                 status = ScriptStatus.FAILED,
@@ -323,36 +323,6 @@ class ScriptEngine(
             if (isCancelled()) throw CancellationException("Выполнение отменено")
             yield()
         }
-    }
-
-    /**
-     * Collect every stable step ID, including nested branch and loop bodies.
-     * Use an explicit stack: imported workflows can be deeply nested, and resume
-     * validation must not overflow the JVM stack before it can reject bad state.
-     */
-    private fun collectKnownStepIds(steps: List<ScriptStep>): Set<String> {
-        val ids = linkedSetOf<String>()
-        val pending = ArrayDeque<ScriptStep>()
-        steps.asReversed().forEach(pending::addLast)
-
-        while (pending.isNotEmpty()) {
-            val step = pending.removeLast()
-            ids += step.id
-            when (step) {
-                is ScriptStep.Condition -> {
-                    step.onTrue.asReversed().forEach(pending::addLast)
-                    step.onFalse.asReversed().forEach(pending::addLast)
-                }
-                is ScriptStep.Foreach -> step.body.asReversed().forEach(pending::addLast)
-                is ScriptStep.Loop -> step.body.asReversed().forEach(pending::addLast)
-                is ScriptStep.UserConfirmation -> {
-                    step.onConfirm.asReversed().forEach(pending::addLast)
-                    step.onCancel.asReversed().forEach(pending::addLast)
-                }
-                else -> Unit
-            }
-        }
-        return ids
     }
 
     private fun notifyCheckpoint() {
