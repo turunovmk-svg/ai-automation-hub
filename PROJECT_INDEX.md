@@ -6,9 +6,9 @@ This is the compact entry point for continuing implementation. The requirements 
 
 - Repository: `turunovmk-svg/ai-automation-hub`
 - Active branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Latest verified source SHA: `3b60cef742fd8f3b3bb30e2552dff9b491554f2b`; exact-head GitHub Actions run [#1074](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51413802107) passed backend checks/tests and Android Kotlin compilation/JVM unit tests. No APK packaging.
+- Latest verified source SHA: `5dd34ae03347bdd5222809559623d01618f2b3be`; exact-head GitHub Actions run [#1075](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51414505633) passed backend checks/tests and Android Kotlin compilation/JVM unit tests. No APK packaging.
 - PR #23 remains open/draft/unmerged. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
-- Current batch hardens JWT expiry and optional `nbf`/`iat` validation in both backend verifiers, with regression tests; new exact-head CI required.
+- JWT expiry and optional `nbf`/`iat` validation passed exact-head CI. Current unverified batch validates the legacy simulated trigger request content type/body and suppresses parser details in client errors. Current code HEAD is `4926c23c6fb54fe0d0e439d2fe2e241c10292794`; exact-head CI is pending.
 - No device testing, merge, deploy or release. Production backend ownership/config parity, process-death recovery, browser agent loop and provider integrations remain major gaps.
 
 ## Mandatory continuation routine
