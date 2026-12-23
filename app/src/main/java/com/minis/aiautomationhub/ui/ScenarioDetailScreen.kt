@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.script.ExecutionRecord
 import com.minis.aiautomationhub.script.ExecutionResult
 import com.minis.aiautomationhub.script.ScriptDefinition
+import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.ScriptPreflight
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
@@ -90,7 +91,10 @@ fun ScenarioDetailScreen(
                         modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp)
                     )
                 }
-                val preflight = remember(scenarioId, refreshVersion, script.id, script.version, script.steps) { ScriptPreflight.inspect(script) }
+                val availableSecretNames = remember(scenarioId, refreshVersion) { AppSecrets.names().toSet() }
+                val preflight = remember(scenarioId, refreshVersion, script.id, script.version, script.steps, availableSecretNames) {
+                    ScriptPreflight.inspect(script, availableSecretNames)
+                }
                 Column(
                     modifier = Modifier.fillMaxWidth()
                         .padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
@@ -124,6 +128,14 @@ fun ScenarioDetailScreen(
                         color = if (preflight.canRun) colors.onSurfaceVariant else Color(0xFFFF6A55),
                         modifier = Modifier.padding(top = 6.dp)
                     )
+                    if (preflight.missingSecrets.isNotEmpty()) {
+                        Text(
+                            text = "НЕ ХВАТАЕТ СЕКРЕТОВ: ${preflight.missingSecrets.joinToString(", ")}. Добавьте их в разделе «Секреты».",
+                            style = typography.monoSmall,
+                            color = Color(0xFFFF6A55),
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
                     preflight.validationIssues.take(5).forEach { issue ->
                         val stepNumber = issue.stepId?.let { stepId ->
                             preflight.actions.firstOrNull { it.stepId == stepId }?.index
