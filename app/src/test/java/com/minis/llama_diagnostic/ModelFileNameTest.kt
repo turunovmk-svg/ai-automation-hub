@@ -2,6 +2,7 @@ package com.minis.llama.diagnostic
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.io.File
 
 class ModelFileNameTest {
     @Test
@@ -15,6 +16,19 @@ class ModelFileNameTest {
         val name = sanitizeModelFileName("../../../bad name?.gguf")
         assertEquals("bad_name_.gguf", name)
         assertEquals(120, sanitizeModelFileName("x".repeat(200) + ".bin").length)
+    }
+
+    @Test
+    fun `validates gguf container magic before native load`() {
+        val file = File.createTempFile("llama-test", ".gguf")
+        try {
+            file.writeBytes(byteArrayOf(71, 71, 85, 70, 0, 1))
+            org.junit.Assert.assertTrue(hasGgufMagic(file))
+            file.writeBytes(byteArrayOf(78, 79, 84, 33))
+            org.junit.Assert.assertFalse(hasGgufMagic(file))
+        } finally {
+            file.delete()
+        }
     }
 
     @Test

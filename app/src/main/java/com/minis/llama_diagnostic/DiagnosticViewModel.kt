@@ -17,6 +17,16 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.jvm.Volatile
 
+internal fun hasGgufMagic(file: File): Boolean {
+    return try {
+        file.inputStream().use { input ->
+            input.read() == 71 && input.read() == 71 && input.read() == 85 && input.read() == 70
+        }
+    } catch (_: IOException) {
+        false
+    }
+}
+
 internal fun sanitizeModelFileName(name: String): String {
     val leaf = name.substringAfterLast('/').substringAfterLast('\\')
     val hasGgufExtension = leaf.endsWith(".gguf", ignoreCase = true)
@@ -208,6 +218,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
 
         val tempFile = File(destDir, ".model_copy.tmp")
         var cancelled = false
+        var copiedBytes = 0L
         try {
             val buf = ByteArray(64 * 1024)
             tempFile.outputStream().use { out ->
@@ -221,11 +232,23 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
                     read = input.read(buf)
                     if (read == -1) break
                     out.write(buf, 0, read)
+                    copiedBytes += read.toLong()
                 }
+                if (!cancelled) out.fd.sync()
             }
             input.close()
             if (cancelled) {
                 tempFile.delete()
+                return false
+            }
+            if (size > 0 && copiedBytes != size) {
+                tempFile.delete()
+                appendLog("Model copy size mismatch: expected $size bytes, copied $copiedBytes")
+                return false
+            }
+            if (!hasGgufMagic(tempFile)) {
+                tempFile.delete()
+                appendLog("Invalid GGUF file header; model was not loaded")
                 return false
             }
             if (!tempFile.renameTo(destFile)) {
