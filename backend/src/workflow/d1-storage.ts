@@ -135,7 +135,9 @@ export class D1WorkflowStorage implements WorkflowStorage {
 
     if ((result.meta?.changes ?? 0) === 0) {
       // Запись не обновлена: либо она исчезла, либо версия изменилась (гонка).
-      const current = await this.getById(id);
+      // Preserve owner isolation when re-reading after a failed optimistic update.
+      // An unscoped read could turn a concurrent ownership change into a 409 oracle.
+      const current = await this.getById(id, ownerId);
       if (!current) return undefined;
       throw new WorkflowConflictError(id, existing.version, current.version);
     }
