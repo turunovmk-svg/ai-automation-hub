@@ -66,6 +66,7 @@ export interface RunStorage {
     workflowVersion: number
     workflowDefinitionSnapshot?: WorkflowDefinition
     input?: unknown
+    ownerId?: string
   }): Promise<WorkflowRun>
 
   /** Получить запуск по ID или undefined, если не найден */
@@ -102,6 +103,7 @@ export interface RunStorage {
       input?: unknown
       attempt?: number
       maxAttempts?: number
+      ownerId?: string
     }
   ): Promise<{ created: true; run: WorkflowRun } | { created: false; record: IdempotencyRecord }>
 
@@ -127,6 +129,7 @@ export interface RunStorage {
       input?: unknown
       attempt?: number
       maxAttempts?: number
+      ownerId?: string
     },
     outboxPayload: unknown
   ): Promise<{ created: true; run: WorkflowRun; outboxId: string } | { created: false; record: IdempotencyRecord }>
