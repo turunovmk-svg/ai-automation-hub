@@ -78,13 +78,14 @@ class ScriptResumeRegressionTest {
             )
         )
 
-        // 1) Запуск доставляет v1 + t1, затем падает (имитация через отмену после 2уведомлений)
+        // 1) SetVariable не создаёт внешнего уведомления. После t1 фиксируем checkpoint
+        // и отменяем выполнение до t2, чтобы проверить восстановление внутри Condition.
         val host1 = CountingHost()
         var checkpoint: ExecutionCheckpoint? = null
         ScriptEngine(host1, checkpointListener = { idx, vars, completed ->
             checkpoint = ExecutionCheckpoint("s2", idx, vars, completed, workflowFingerprint = executionFingerprint(script))
-        }, isCancelled = { host1.sent.size >= 2 }).execute(script)
-        assertEquals("v1 и t1 должны быть доставлены", 2, host1.sent.size)
+        }, isCancelled = { host1.sent.size >= 1 }).execute(script)
+        assertEquals("Должно быть доставлено только первое уведомление t1", 1, host1.sent.size)
         assertTrue("t1 в чекпоинте", checkpoint!!.completedStepIds.contains("t1"))
         assertFalse("t2 НЕ в чекпоинте", checkpoint!!.completedStepIds.contains("t2"))
 
