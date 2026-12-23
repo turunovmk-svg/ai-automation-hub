@@ -3,6 +3,8 @@
 Status labels: `VERIFIED`, `PARTIAL`, `MISSING`, `UNVERIFIED`. A status may only be upgraded with evidence in `docs/REQUIREMENTS_LEDGER.md`.
 
 ## Active implementation slice — 2026-12-23
+
+- [x] Add a Home dashboard pre-run review with safe action/effect labels, validation messages and missing secret names; disable execution when preflight blocks; add regression coverage for unsupported manual structured graphs. Exact-head CI pending.
 - [x] Add reduced-motion-aware entry/telemetry/live-run transitions while preserving the operational-sheet visual system; see `docs/design/OPEN_UI_MOTION_REFERENCES.md`.
 - [x] Render manual workflow edges as restrained Bézier curves and animate node/port selection without changing persisted graph coordinates; exact-head source CI is pending for `b8e53cea3882a02a6bca9f29eface64e09811dc7`.
 

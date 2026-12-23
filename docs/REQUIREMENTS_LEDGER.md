@@ -1,3 +1,21 @@
+## Current implementation checkpoint — 2026-12-23, source head pending
+
+- Functional UX slice: `HomeScreen.kt` now prepares a side-effect-free `ScriptPreflight.inspect` preview before invoking the runner. `RunPreflightDialog.kt` lists action labels/effects, validation warnings/errors and missing secret names; it never displays request bodies or secret values. Invalid workflows and missing secrets disable the start action. Dismissal leaves runner state untouched.
+- Regression coverage added in `app/src/test/java/com/minis/aiautomationhub/script/ScriptPreflightTest.kt` to assert that a custom manual graph containing a structured loop is rejected by preflight before execution.
+- UI/design slice also contains Bézier graph connections and animated node/port emphasis; motion references and checklist are in `docs/design/OPEN_UI_MOTION_REFERENCES.md`.
+- This batch is not verified until exact-head Android Kotlin compilation/JVM unit tests and backend checks/tests finish. No APK packaging, device testing, merge, deployment or release.
+- Branch `fix/p0-main-kotlin-compile-2026-12-22`; PR #23 remains open/draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+
+### План следующих действий
+
+1. Run the exact-head source CI for this batch; fix compile/test failures before additional edits.
+2. Verify preflight does not start or falsely mark a run while the dialog is open/cancelled; confirm missing/corrupt secrets remain blocked.
+3. Continue graph/runtime parity with regression coverage and explicit fail-closed behavior for unsupported structures.
+4. Verify production Worker/D1 auth, ownership and durable workflow semantics without deploying or exposing credentials.
+5. Preserve current branch/PR boundaries; no APK, POCO test, merge or release without separate approval.
+
+---
+
 ## Current implementation checkpoint — 2026-12-23, source HEAD `b8e53cea3882a02a6bca9f29eface64e09811dc7`
 
 - Exact-head CI run [#1088](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51442277795) was in progress at checkpoint creation. Do not mark this SHA verified until both jobs complete.

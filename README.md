@@ -14,8 +14,8 @@ Use this order at the start of every work session:
 ## Current repository status
 
 - Development branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Latest source HEAD: `b8e53cea3882a02a6bca9f29eface64e09811dc7`; exact-head GitHub Actions run [#1088](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51442277795) is pending. Last confirmed source gate [#1087](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51441892130) passed Android Kotlin compilation/JVM unit tests and backend checks/tests (no APK packaging).
-- Current UI batch adds restrained Bézier graph connections and animated node/port emphasis, preserving the graphite/lime/paper system. See `docs/design/OPEN_UI_MOTION_REFERENCES.md`.
+- Latest source HEAD before the current batch: `0ea8891291eb1d56e0d9c50b9e02494a180f6d59`; the next exact-head CI run is pending. Last confirmed source gate [#1087](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51441892130) passed Android Kotlin compilation/JVM unit tests and backend checks/tests (no APK packaging).
+- The Home dashboard now previews actions, side effects, validation findings and missing secret names before starting a scenario; invalid or incomplete workflows cannot be launched from this entry point. Graph motion remains restrained and preserves the existing visual system.
 - This is not a release-ready or device-tested claim. Graph/runtime parity, durable workflow dispatch, production backend ownership/configuration, process-death recovery, managed AI browser and provider integrations remain incomplete.
 
 ## Safety and contribution rules

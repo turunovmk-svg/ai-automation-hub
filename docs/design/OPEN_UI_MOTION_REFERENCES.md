@@ -19,6 +19,7 @@ These are behavior references, not visual templates. The app keeps its existing 
 - Pending-confirmation banner expands/collapses instead of appearing abruptly.
 - Live execution has an animated status surface, indeterminate progress indicator and an explicit Stop action. It remains driven by the existing runner state; it does not simulate progress.
 - Motion durations follow Android's system animator setting via `hubMotionDuration`, so disabled animations resolve immediately.
+- The Home dashboard now opens a side-effect-free pre-run review showing step effects, validation errors/warnings and missing secret names. Starting is disabled for invalid workflows or missing secrets; cancelling the review does not mark a run as active. The plan never displays request bodies or secret values.
 - Graph edges use restrained cubic Bézier curves with crisp endpoint markers; direction is easier to scan on a narrow phone without changing saved node coordinates or gesture hit targets.
 - Selected node borders and the active connection port animate their color/weight; pending connection state is still explicit and cancellable by tapping the source port again.
 - Existing screen transitions in `AppNavigator.kt` and the drafting-grid/graph gestures are retained.
@@ -26,6 +27,7 @@ These are behavior references, not visual templates. The app keeps its existing 
 ## Verification checklist
 
 - [ ] Exact-head GitHub Actions Android compile and JVM unit tests.
+- [ ] Verify the pre-run dialog on a narrow phone layout and confirm cancel never starts a scenario.
 - [ ] Confirm curved edges remain aligned while dragging nodes, zooming and panning.
 - [ ] Confirm pending confirmation banner appears/disappears with state changes.
 - [ ] Confirm live run status exits on completion, cancellation and failure.

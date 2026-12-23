@@ -40,6 +40,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.script.ScriptDefinition
+import com.minis.aiautomationhub.script.AppSecrets
+import com.minis.aiautomationhub.script.ScriptPreflight
+import com.minis.aiautomationhub.script.ScriptSecretRequirements
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.script.ScriptStep
@@ -72,6 +75,7 @@ fun HomeScreen(
     var scripts by remember { mutableStateOf(repository.getScripts()) }
     val runner = remember { com.minis.aiautomationhub.script.ScriptRunner(context) }
     var runningScriptId by remember { mutableStateOf<String?>(null) }
+    var pendingRunPreflight by remember { mutableStateOf<Pair<ScriptDefinition, ScriptPreflight>?>(null) }
     var runBaselineRecordId by remember { mutableStateOf<String?>(null) }
     var executionsVersion by remember { mutableStateOf(0) }
     val executions by remember(executionsVersion) { mutableStateOf(repository.getExecutionHistory()) }
@@ -277,9 +281,16 @@ fun HomeScreen(
                             // Clearing this state here would cancel LaunchedEffect and skip refresh.
                             runner.cancel(activeScript.id)
                         } else {
-                            runBaselineRecordId = repository.getExecutionHistory().firstOrNull()?.id
-                            runningScriptId = activeScript.id
-                            onRunScript(activeScript)
+                            // Show the real, side-effect-free execution plan first. Do not
+                            // mark the run as active until the user confirms it.
+                            val availableSecretNames = runCatching {
+                                ScriptSecretRequirements.usableNames(
+                                    AppSecrets.names().toSet(),
+                                    AppSecrets.corruptedNames()
+                                )
+                            }.getOrDefault(emptySet())
+                            pendingRunPreflight = activeScript to
+                                ScriptPreflight.inspect(activeScript, availableSecretNames)
                         }
                     },
                     onOpenScenario = { onScriptClick(activeScript) }
@@ -332,7 +343,20 @@ fun HomeScreen(
                 }
             }
         }
+    }
 
+    pendingRunPreflight?.let { (script, preflight) ->
+        RunPreflightDialog(
+            script = script,
+            preflight = preflight,
+            onDismiss = { pendingRunPreflight = null },
+            onConfirm = {
+                pendingRunPreflight = null
+                runBaselineRecordId = repository.getExecutionHistory().firstOrNull()?.id
+                runningScriptId = script.id
+                onRunScript(script)
+            }
+        )
     }
 }
 

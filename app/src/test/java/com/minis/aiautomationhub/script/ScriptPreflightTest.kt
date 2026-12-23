@@ -151,6 +151,27 @@ class ScriptPreflightTest {
         ))
     }
 
+
+    @Test
+    fun `preflight rejects custom manual graphs before side effects`() {
+        val script = ScriptDefinition(
+            id = "manual-structured-graph",
+            name = "Unsupported graph",
+            steps = listOf(
+                ScriptStep.Loop(count = 1, body = listOf(ScriptStep.Log("nested", id = "nested-log")), id = "loop"),
+                ScriptStep.Log("after", id = "after")
+            ),
+            connections = mapOf("loop" to listOf("after"))
+        )
+
+        val preview = ScriptPreflight.inspect(script)
+
+        assertFalse(preview.canRun)
+        assertTrue(preview.validationIssues.any {
+            it.severity == Severity.ERROR && it.message.contains("плоского графа")
+        })
+    }
+
     @Test
     fun `preflight rejects empty workflow and never executes a step`() {
         val preview = ScriptPreflight.inspect(ScriptDefinition(id = "empty", name = "Empty"))
