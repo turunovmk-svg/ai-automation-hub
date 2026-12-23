@@ -325,28 +325,33 @@ class ScriptEngine(
         }
     }
 
-    /** Collect every stable step ID, including nested branch and loop bodies. */
+    /**
+     * Collect every stable step ID, including nested branch and loop bodies.
+     * Use an explicit stack: imported workflows can be deeply nested, and resume
+     * validation must not overflow the JVM stack before it can reject bad state.
+     */
     private fun collectKnownStepIds(steps: List<ScriptStep>): Set<String> {
         val ids = linkedSetOf<String>()
-        fun visit(items: List<ScriptStep>) {
-            for (step in items) {
-                ids += step.id
-                when (step) {
-                    is ScriptStep.Condition -> {
-                        visit(step.onTrue)
-                        visit(step.onFalse)
-                    }
-                    is ScriptStep.Foreach -> visit(step.body)
-                    is ScriptStep.Loop -> visit(step.body)
-                    is ScriptStep.UserConfirmation -> {
-                        visit(step.onConfirm)
-                        visit(step.onCancel)
-                    }
-                    else -> Unit
+        val pending = ArrayDeque<ScriptStep>()
+        steps.asReversed().forEach(pending::addLast)
+
+        while (pending.isNotEmpty()) {
+            val step = pending.removeLast()
+            ids += step.id
+            when (step) {
+                is ScriptStep.Condition -> {
+                    step.onTrue.asReversed().forEach(pending::addLast)
+                    step.onFalse.asReversed().forEach(pending::addLast)
                 }
+                is ScriptStep.Foreach -> step.body.asReversed().forEach(pending::addLast)
+                is ScriptStep.Loop -> step.body.asReversed().forEach(pending::addLast)
+                is ScriptStep.UserConfirmation -> {
+                    step.onConfirm.asReversed().forEach(pending::addLast)
+                    step.onCancel.asReversed().forEach(pending::addLast)
+                }
+                else -> Unit
             }
         }
-        visit(steps)
         return ids
     }
 
