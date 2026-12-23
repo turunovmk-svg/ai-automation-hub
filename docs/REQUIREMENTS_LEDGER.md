@@ -1,3 +1,24 @@
+## Latest continuation checkpoint — 2026-12-23
+
+- Latest source-code commit: `98463b0c1eee841bd528647a2284edef88a2980c`; it adds a guarded delete path in `SecretsScreen.kt`. A Keystore/SecretStore exception now produces a recoverable UI error and does not claim that the secret was deleted.
+- Previous exact-source baseline `4e3d64d1fc381b14c95f848bbc444eb91f48c778` passed GitHub Actions run [#1000](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51381207183): Android source compilation/JVM tests and backend type-check/build/tests plus Worker/HTTP smoke tests all succeeded.
+- Exact-head CI for `98463b0c1eee841bd528647a2284edef88a2980c` is not yet confirmed. Do not treat the new UI exception path as CI-verified or device-verified until matching evidence exists.
+- PR #23 remains open/draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, merge, deployment or release.
+- Production backend remains blocked on real shared D1 configuration, Worker auth secret setup, durable workflow dispatch/status and verified cross-owner isolation. No credentials should be pasted into chat.
+
+### План следующих действий
+
+1. Obtain exact-head CI evidence for source commit `98463b0c1eee841bd528647a2284edef88a2980c`; fix any compile/test failure before stacking more source changes.
+2. Harden the full secret lifecycle: delete/read/write/corrupt-secret recovery and safe logs, then add tests where the underlying store contract allows deterministic failure injection.
+3. Implement real durable Cloudflare Workflow dispatch/status/idempotency/retry semantics; keep production routes fail-closed until that exists.
+4. Add D1-backed cross-owner and persistence tests; keep production activation blocked until shared database and auth configuration are verified outside chat.
+5. Complete structured graph execution/resume (Condition/Loop/Foreach/UserConfirmation) with iteration-aware checkpoints and no-replay guarantees where destination idempotency permits.
+6. Integrate Llama Diagnostic into the single `:app` module and remove the separate-app shape only after useful diagnostic code is migrated and references are reconciled.
+7. Continue managed browser isolation/SSRF and AI plan-act-observe-verify implementation, then provider profiles/skills/MCP and social integration contract tests.
+8. Only after development readiness gates pass, request separate approval for APK packaging and POCO M5 testing. Never merge/deploy/release without explicit approval.
+
+---
+
 ## Current hardening batch — 2026-12-23
 
 - Source branch head at start of this checkpoint: `e57b84c0aa3b5351860ff641cc1dd3881a74bc4f`; PR #23 remains draft/open/unmerged and `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
