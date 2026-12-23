@@ -19,10 +19,13 @@ import kotlin.jvm.Volatile
 
 internal fun sanitizeModelFileName(name: String): String {
     val leaf = name.substringAfterLast('/').substringAfterLast('\\')
-    val sanitized = leaf
+    val hasGgufExtension = leaf.endsWith(".gguf", ignoreCase = true)
+    val stem = if (hasGgufExtension) leaf.dropLast(5) else leaf
+    val safeStem = stem
         .replace(Regex("[^\\p{L}\\p{N}._-]"), "_")
         .trim('.', '_')
-        .take(120)
+        .take(if (hasGgufExtension) 115 else 120)
+    val sanitized = if (hasGgufExtension) safeStem + leaf.takeLast(5) else safeStem
     return sanitized.ifBlank { "model.gguf" }
 }
 
