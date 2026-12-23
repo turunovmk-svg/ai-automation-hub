@@ -186,7 +186,7 @@ export class D1RunStorage implements RunStorage {
   }
 
   async findIdempotencyKey(key: string, ownerId?: string): Promise<IdempotencyRecord | undefined> {
-    const storedKey = `${ownerId ?? ''}:${key}`;
+    const storedKey = ownerId ? `${ownerId}:${key}` : key;
     const result = await this.db.prepare(
       `SELECT key, run_id, workflow_id, request_hash, created_at, owner_id FROM idempotency_keys WHERE key = ? AND (? IS NULL OR owner_id = ?)`
     ).bind(storedKey, ownerId ?? null, ownerId ?? null).first();
@@ -239,7 +239,7 @@ export class D1RunStorage implements RunStorage {
         ).bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now, runData.attempt ?? 0, runData.maxAttempts ?? 5, runData.ownerId ?? null),
         this.db.prepare(
           `INSERT INTO idempotency_keys (key, run_id, workflow_id, request_hash, created_at, owner_id) VALUES (?, ?, ?, ?, ?, ?)`
-        ).bind((runData.ownerId ?? '') + ':' + key, id, runData.workflowId, requestHash, now, runData.ownerId ?? null),
+        ).bind(runData.ownerId ? runData.ownerId + ':' + key : key, id, runData.workflowId, requestHash, now, runData.ownerId ?? null),
       ]);
 
       return {
@@ -303,8 +303,8 @@ export class D1RunStorage implements RunStorage {
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now, runData.attempt ?? 0, runData.maxAttempts ?? 5, runData.ownerId ?? null),
         this.db.prepare(
-          `INSERT INTO idempotency_keys (key, run_id, workflow_id, request_hash, created_at) VALUES (?, ?, ?, ?, ?)`
-        ).bind(key, id, runData.workflowId, requestHash, now),
+          `INSERT INTO idempotency_keys (key, run_id, workflow_id, request_hash, created_at, owner_id) VALUES (?, ?, ?, ?, ?, ?)`
+        ).bind(runData.ownerId ? runData.ownerId + ':' + key : key, id, runData.workflowId, requestHash, now, runData.ownerId ?? null),
         this.db.prepare(
           `INSERT INTO outbox (id, run_id, payload, published, created_at, publish_attempts)
            VALUES (?, ?, ?, ?, ?, ?)`

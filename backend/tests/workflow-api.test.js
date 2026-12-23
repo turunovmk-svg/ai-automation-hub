@@ -53,7 +53,7 @@ describe('Persistent workflow API security gate', () => {
       const response = await handler.fetch(request, env);
       assert.strictEqual(response.status, 503, `${method} ${new URL(url).pathname}`);
       const body = await jsonBody(response);
-      assert.strictEqual(body.error.code, 'WORKFLOW_API_SECURITY_REVIEW_REQUIRED');
+      assert.strictEqual(body.error.code, 'WORKFLOW_API_AUTH_NOT_CONFIGURED');
       assert.strictEqual(body.error.retryable, false);
     }
   });
@@ -65,7 +65,7 @@ describe('Persistent workflow API security gate', () => {
     );
     assert.strictEqual(response.status, 503);
     const body = await jsonBody(response);
-    assert.strictEqual(body.error.code, 'WORKFLOW_API_SECURITY_REVIEW_REQUIRED');
+    assert.strictEqual(body.error.code, 'WORKFLOW_API_AUTH_NOT_CONFIGURED');
   });
 
   it('keeps health check available while persistent workflow routes are closed', async () => {
