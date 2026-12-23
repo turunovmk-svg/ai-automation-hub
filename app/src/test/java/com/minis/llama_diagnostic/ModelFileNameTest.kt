@@ -15,6 +15,9 @@ class ModelFileNameTest {
     fun `normalizes unsafe characters and bounds file name length`() {
         val name = sanitizeModelFileName("../../../bad name?.gguf")
         assertEquals("bad_name_.gguf", name)
+        assertEquals("model.gguf", sanitizeModelFileName("..."))
+        assertEquals("Qwen_model.gguf", sanitizeModelFileName("Qwen model.GGUF"))
+        assertEquals(120, sanitizeModelFileName("x".repeat(200) + ".gguf").length)
         assertEquals(120, sanitizeModelFileName("x".repeat(200) + ".bin").length)
     }
 

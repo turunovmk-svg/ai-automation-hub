@@ -2274,3 +2274,8 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 
 - GGUF imports are restricted to app-private storage with canonical-path checks, size verification, valid GGUF magic, bounded storage estimates and a reserve-space guard during copy.
 - Missing native runtime blocks expensive model copies; model loading stays on the existing serialized worker. The UI shows explicit model/context/generation state and enables cancellation only during cancellable operations.
+
+### Filename regression follow-up — 2026-12-24
+
+- Corrected the GGUF filename sanitizer to trim path-like dots without stripping the underscore used to replace unsafe characters.
+- Expanded regression coverage for uppercase GGUF extensions and the 120-character bound with and without the GGUF suffix.
