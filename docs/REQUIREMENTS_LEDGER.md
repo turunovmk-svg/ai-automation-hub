@@ -2363,3 +2363,17 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Runtime and scenario-detail preflight now exclude names reported by `AppSecrets.corruptedNames()`, not just secrets absent from the name index. A damaged Keystore entry therefore blocks the scenario before its first side effect instead of failing midway through execution.
 - The UI and execution boundary use the same availability rule. If the runtime cannot inspect secret state, execution fails closed; the UI falls back to an empty available-name set so referenced credentials remain blocked.
 - Added a regression test for corrupted-secret exclusion and safe name-only reporting. This batch is not verified until exact-head GitHub Actions completes.
+
+## Verification checkpoint — 2026-12-24
+
+- GitHub Actions run [#1097](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51444276453) completed successfully on exact source HEAD `55fcae4e617974d18ab462d7840fa50b8095305b`: Android Kotlin compilation/JVM unit tests and backend type-check/build/tests plus Wrangler local smoke tests. APK packaging was skipped. This verifies the existing GitHub branch, not the separate Antigravity-local commit.
+- Antigravity reported a separate local backend commit `92cb3384bff4adc4a365bf8fde730bacb74beddf` on `fix/backend-d1-hardening-2026-12-23`, with six changed files and seven D1 SQLite integration/regression tests. A lookup by that SHA through GitHub returned no commit, so it is not published in this repository and its code/test claims are not independently verifiable from GitHub. No patch artifact has been supplied in the conversation. Do not represent this batch as integrated or CI-verified.
+- Antigravity reported HTTP 403 from its remote session's git push proxy. No attempt to bypass that restriction was made. No production Cloudflare Worker/D1 validation was performed.
+- Safety boundaries remain unchanged: PR #23 stays open/draft/unmerged; `main` stays at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; no release, deployment, APK packaging or POCO M5 device test.
+
+### План следующих действий
+
+1. Obtain the actual Antigravity commit as a patch or accessible branch before reviewing or integrating it; compare its parent to `55fcae4e617974d18ab462d7840fa50b8095305b` and run tests on the exact integrated SHA.
+2. Continue Android preflight clarity for conditional branches and loops, with regression tests so a flattened preview cannot imply that every branch executes linearly.
+3. Continue graph/runtime parity and checkpoint/resume safety, failing closed when resume could replay external side effects.
+4. Keep production Worker/D1 activation gated on authenticated owner-isolation, durable dispatch/status, idempotency and retry verification.
