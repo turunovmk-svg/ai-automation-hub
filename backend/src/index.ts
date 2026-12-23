@@ -631,8 +631,22 @@ async function resolveAuthenticatedOwner(request: Request, env: Env): Promise<st
     const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
     const valid = await crypto.subtle.verify('HMAC', key, decode(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]));
     if (!valid) return undefined;
-    const claims = JSON.parse(new TextDecoder().decode(decode(parts[1]))) as { sub?: unknown; exp?: unknown };
-    if (typeof claims.sub !== 'string' || !claims.sub || typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.exp <= Date.now() / 1000) return undefined;
+    const claims = JSON.parse(new TextDecoder().decode(decode(parts[1]))) as {
+      sub?: unknown; exp?: unknown; nbf?: unknown; iat?: unknown;
+    };
+    const now = Date.now() / 1000;
+    const clockSkewSeconds = 60;
+    const maxTokenTtlSeconds = 30 * 24 * 60 * 60;
+    if (typeof claims.sub !== 'string' || !claims.sub ||
+        typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) ||
+        claims.exp <= now || claims.exp > now + maxTokenTtlSeconds + clockSkewSeconds) return undefined;
+    if (claims.nbf !== undefined &&
+        (typeof claims.nbf !== 'number' || !Number.isFinite(claims.nbf) ||
+         claims.nbf > now + clockSkewSeconds || claims.nbf > claims.exp)) return undefined;
+    if (claims.iat !== undefined &&
+        (typeof claims.iat !== 'number' || !Number.isFinite(claims.iat) ||
+         claims.iat > now + clockSkewSeconds || claims.iat > claims.exp ||
+         claims.exp - claims.iat > maxTokenTtlSeconds + clockSkewSeconds)) return undefined;
     const user = await runtime.DB.prepare('SELECT id FROM users WHERE id = ?').bind(claims.sub).first<{ id: string }>();
     return user?.id;
   } catch {

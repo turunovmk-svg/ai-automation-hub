@@ -98,8 +98,13 @@ describe('Owner isolation', () => {
     const body = await valid.json()
     assert.equal(Array.isArray(body.workflows ?? body.data?.workflows), true)
 
+    const now = Math.floor(Date.now() / 1000)
     const negativeTokens = [
-      await signToken('user-a', secret, { claims: { exp: Math.floor(Date.now() / 1000) - 1 } }),
+      await signToken('user-a', secret, { claims: { exp: now - 1 } }),
+      await signToken('user-a', secret, { claims: { exp: now + 31 * 24 * 60 * 60 } }),
+      await signToken('user-a', secret, { claims: { nbf: now + 3600 } }),
+      await signToken('user-a', secret, { claims: { iat: now + 3600 } }),
+      await signToken('user-a', secret, { claims: { iat: now - 31 * 24 * 60 * 60 } }),
       await signToken('user-a', secret, { header: { alg: 'none', typ: 'JWT' } }),
       await signToken('user-a', secret + '-wrong-key'),
       await signToken('deleted-user', secret),

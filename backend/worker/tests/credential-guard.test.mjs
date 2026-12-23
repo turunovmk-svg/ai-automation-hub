@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import worker, { authConfigurationIsValid, containsInlineWorkflowCredential, hasUniqueSyncIdentities, shouldApplyRemoteDeletion, validateScript, tiktokOAuthConfigurationIsValid, tiktokPkceChallenge } from "../src/index.ts";
+import worker, { authConfigurationIsValid, containsInlineWorkflowCredential, hasUniqueSyncIdentities, shouldApplyRemoteDeletion, validateScript, tiktokOAuthConfigurationIsValid, tiktokPkceChallenge, verifyToken } from "../src/index.ts";
 
 test("rejects missing, short, low-diversity and whitespace-padded auth secrets", () => {
   assert.equal(authConfigurationIsValid({ AUTH_SECRET: "" }), false);
@@ -14,6 +14,37 @@ test("accepts a sufficiently long, diverse, unpadded auth secret", () => {
   assert.equal(authConfigurationIsValid({
     AUTH_SECRET: "Q8!mZ4#rV2@pL9$xT6^wN3&bK7*eH5?s",
   }), true);
+});
+
+function tokenPart(value) {
+  return Buffer.from(JSON.stringify(value)).toString("base64url");
+}
+
+async function signedTestToken(secret, claims, header = { alg: "HS256", typ: "JWT" }) {
+  const input = tokenPart(header) + "." + tokenPart(claims);
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(input)));
+  return input + "." + Buffer.from(signature).toString("base64url");
+}
+
+test("JWT verifier rejects future activation/issue times and excessive token lifetimes", async () => {
+  const secret = "Q8!mZ4#rV2@pL9$xT6^wN3&bK7*eH5?s";
+  const now = Math.floor(Date.now() / 1000);
+  const valid = await signedTestToken(secret, { sub: "user-a", exp: now + 300 });
+  assert.equal((await verifyToken(valid, secret))?.sub, "user-a");
+
+  const invalidClaims = [
+    { sub: "user-a", exp: now + 300, nbf: now + 3600 },
+    { sub: "user-a", exp: now + 300, iat: now + 3600 },
+    { sub: "user-a", exp: now + 31 * 24 * 60 * 60 },
+    { sub: "user-a", exp: now + 300, iat: now - 31 * 24 * 60 * 60 },
+    { sub: "user-a", exp: now + 300, nbf: "later" },
+  ];
+  for (const claims of invalidClaims) {
+    assert.equal(await verifyToken(await signedTestToken(secret, claims), secret), null);
+  }
 });
 
 

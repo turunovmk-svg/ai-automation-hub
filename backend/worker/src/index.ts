@@ -13,7 +13,7 @@ type UserRow = {
   password_hash: string;
 };
 
-type Claims = { sub: string; exp: number };
+type Claims = { sub: string; exp: number; iat?: number; nbf?: number };
 
 const encoder = new TextEncoder();
 const MAX_BODY_BYTES = 1_000_000;
@@ -88,7 +88,8 @@ async function signToken(userId: string, secret: string): Promise<string> {
   return `${input}.${base64url(signature)}`;
 }
 
-async function verifyToken(token: string, secret: string): Promise<Claims | null> {
+/** Exported for direct unit coverage of the same verifier used by every protected route. */
+export async function verifyToken(token: string, secret: string): Promise<Claims | null> {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   try {
@@ -99,7 +100,18 @@ async function verifyToken(token: string, secret: string): Promise<Claims | null
     const valid = await crypto.subtle.verify("HMAC", key, decodeBase64url(parts[2]), encoder.encode(input));
     if (!valid) return null;
     const claims = JSON.parse(new TextDecoder().decode(decodeBase64url(parts[1]))) as Claims;
-    if (typeof claims.sub !== "string" || !Number.isFinite(claims.exp) || claims.exp <= Date.now() / 1000) return null;
+    const now = Date.now() / 1000;
+    const clockSkewSeconds = 60;
+    if (typeof claims.sub !== "string" || !claims.sub ||
+        typeof claims.exp !== "number" || !Number.isFinite(claims.exp) ||
+        claims.exp <= now || claims.exp > now + TOKEN_TTL_SECONDS + clockSkewSeconds) return null;
+    if (claims.nbf !== undefined &&
+        (typeof claims.nbf !== "number" || !Number.isFinite(claims.nbf) ||
+         claims.nbf > now + clockSkewSeconds || claims.nbf > claims.exp)) return null;
+    if (claims.iat !== undefined &&
+        (typeof claims.iat !== "number" || !Number.isFinite(claims.iat) ||
+         claims.iat > now + clockSkewSeconds || claims.iat > claims.exp ||
+         claims.exp - claims.iat > TOKEN_TTL_SECONDS + clockSkewSeconds)) return null;
     return claims;
   } catch {
     return null;

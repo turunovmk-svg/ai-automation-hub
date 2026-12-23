@@ -14,8 +14,8 @@ Use this order at the start of every work session:
 ## Current repository status
 
 - Development branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Latest exact-head source verification: commit `a225f2b03c9ad1ab979adc3767ea929c8a866c8f`, GitHub Actions run [#1073](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51410365830) passed backend checks/tests and Android Kotlin compilation/JVM unit tests (no APK packaging).
-- New UI work in progress after that green checkpoint: execution-start race protection on Home, runnable-scenario selection, and journal status filters. The next exact-head CI must verify these changes.
+- Latest exact-head source verification: commit `3b60cef742fd8f3b3bb30e2552dff9b491554f2b`, GitHub Actions run [#1074](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51413802107) passed backend checks/tests and Android Kotlin compilation/JVM unit tests (no APK packaging).
+- Current source batch hardens JWT expiry and optional `nbf`/`iat` validation in both backend verifiers; exact-head CI is pending.
 - This is not a release-ready or device-tested claim. The debug APK is for manual smoke testing only. Graph/runtime parity, durable process-death recovery, managed AI browser, provider integrations and production backend configuration remain incomplete.
 
 ## Safety and contribution rules

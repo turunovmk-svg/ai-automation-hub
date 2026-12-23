@@ -2306,3 +2306,9 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - The dashboard no longer offers scenarios that are already running or waiting for user confirmation as a fresh run; it presents a truthful unavailable state when all scenarios are busy.
 - Journal filters persisted execution records into all, successful, and attention-needed groups. Empty filter results are distinguished from an actually empty journal.
 - Regression tests cover scenario selection and journal filtering. Exact-head Android/backend CI is required before considering this batch verified.
+
+### JWT lifetime and temporal-claim hardening — 2026-12-23
+
+- Both workflow API and account Worker verifiers now reject tokens with an expiration beyond the supported 30-day session lifetime, future `nbf`/ `iat` claims beyond a 60-second clock-skew allowance, malformed temporal claims, or an issue time that permits an excessive lifetime.
+- The account Worker exposes its verifier to direct unit tests; regression coverage checks accepted ordinary tokens and rejected future/overlong tokens.
+- No deployment or secret changes were made. Exact-head GitHub Actions is required to validate the patch.

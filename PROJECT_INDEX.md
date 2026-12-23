@@ -6,10 +6,10 @@ This is the compact entry point for continuing implementation. The requirements 
 
 - Repository: `turunovmk-svg/ai-automation-hub`
 - Active branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Latest verified source SHA: `a225f2b03c9ad1ab979adc3767ea929c8a866c8f`; exact-head GitHub Actions run [#1073](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51410365830) passed backend checks/tests and Android Kotlin compilation/JVM unit tests. No APK packaging.
-- PR #23 is open/draft/unmerged. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
-- Next source batch adds Home run-start race protection and safer runnable-scenario selection, plus history filters. These changes require a new exact-head CI run.
-- No device testing, merge, deploy or release. Full product remains incomplete; production backend ownership/auth parity, process-death recovery, browser agent loop and provider integrations are major gaps.
+- Latest verified source SHA: `3b60cef742fd8f3b3bb30e2552dff9b491554f2b`; exact-head GitHub Actions run [#1074](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51413802107) passed backend checks/tests and Android Kotlin compilation/JVM unit tests. No APK packaging.
+- PR #23 remains open/draft/unmerged. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Current batch hardens JWT expiry and optional `nbf`/`iat` validation in both backend verifiers, with regression tests; new exact-head CI required.
+- No device testing, merge, deploy or release. Production backend ownership/config parity, process-death recovery, browser agent loop and provider integrations remain major gaps.
 
 ## Mandatory continuation routine
 
