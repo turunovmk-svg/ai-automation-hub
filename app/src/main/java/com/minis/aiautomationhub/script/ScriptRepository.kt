@@ -40,8 +40,8 @@ internal fun isValidScriptBatch(
  * Репозиторий сценариев (P0: пункт 5, 6 OVERHAUL-108).
  *
  * Обеспечивает хранение, загрузку, удаление и поиск сценариев.
- * В прототипе данные хранятся в SharedPreferences (JSON).
- * В продакшене — Room database или DataStore Proto.
+ * Production uses SQLite-backed transactional writes. Legacy SharedPreferences
+ * entries are migrated once and retained as a recovery source.
  *
  * Все операции потокобезопасны. Секреты не сохраняются в репозитории —
  * они хранятся в AndroidSecretStore (Keystore).
@@ -51,8 +51,9 @@ class ScriptRepository internal constructor(
     preferencesOverride: SharedPreferences? = null
 ) {
 
-    private val prefs: SharedPreferences = preferencesOverride
-        ?: context.applicationContext.getSharedPreferences("ai_automation_hub_scripts", Context.MODE_PRIVATE)
+    private val store: ScriptStore = preferencesOverride
+        ?.let(::SharedPreferencesScriptStore)
+        ?: SqliteScriptStore(context.applicationContext)
 
     companion object {
         /** Разумный лимит истории выполнения (TASK G). */
@@ -73,10 +74,10 @@ class ScriptRepository internal constructor(
 
     /** Все сохранённые сценарии. */
     fun getScripts(): List<ScriptDefinition> {
-        return prefs.all.keys
+        return store.all.keys
             .mapNotNull { key ->
                 if (key.startsWith("script_")) {
-                    prefs.getString(key, null)?.let { json -> parseScriptSafe(json) }
+                    store.getString(key, null)?.let { json -> parseScriptSafe(json) }
                 } else null
             }
             .sortedBy { it.name }
@@ -93,17 +94,15 @@ class ScriptRepository internal constructor(
         if (!isValidScriptId(script.id)) return false
         if (!overwrite && getScriptById(script.id) != null) return false
         val json = gson.toJson(script)
-        // Keep the live script and tombstone update in one editor operation.
-        // SharedPreferences.commit() reports disk-write failure, but it is not a
-        // crash-safe database transaction and cannot guarantee rollback on failure.
-        val tombstoneJson = prefs.getString("deleted_script_${script.id}", null)
+        // Keep the live script and tombstone update in one SQLite transaction.
+        val tombstoneJson = store.getString("deleted_script_${script.id}", null)
         val tombstoneVersion = tombstoneJson?.let { raw ->
             try {
                 val data = gson.fromJson(raw, Map::class.java)
                 (data?.get("version") as? Number)?.toInt()
             } catch (_: Exception) { null }
         }
-        val editor = prefs.edit().putString("script_${script.id}", json)
+        val editor = store.edit().putString("script_${script.id}", json)
         if (shouldClearDeletionTombstone(script.version, tombstoneVersion)) {
             editor.remove("deleted_script_${script.id}")
         }
@@ -113,11 +112,8 @@ class ScriptRepository internal constructor(
     }
 
     /**
-     * Save an imported batch through one SharedPreferences editor operation.
-     * Reject malformed/duplicate IDs before mutating preferences. This groups the
-     * in-memory update, but is not a crash-safe disk transaction; migrate this path
-     * to Room/journal persistence before claiming durable atomicity. Existing
-     * scripts may be replaced when the caller explicitly enables overwrite.
+     * Save an imported batch in one SQLite transaction. Reject malformed/duplicate
+     * IDs before mutating data; overwrite remains explicit.
      */
     @Synchronized
     fun saveScriptsBatch(scripts: List<ScriptDefinition>, overwrite: Boolean = true): Boolean {
@@ -128,10 +124,10 @@ class ScriptRepository internal constructor(
         }
         if (!isValidScriptBatch(scripts, existingIds, overwrite)) return false
 
-        val editor = prefs.edit()
+        val editor = store.edit()
         for (script in scripts) {
             editor.putString("script_${script.id}", gson.toJson(script))
-            val tombstoneVersion = prefs.getString("deleted_script_${script.id}", null)?.let { raw ->
+            val tombstoneVersion = store.getString("deleted_script_${script.id}", null)?.let { raw ->
                 try {
                     val data = gson.fromJson(raw, Map::class.java)
                     (data?.get("version") as? Number)?.toInt()
@@ -147,7 +143,7 @@ class ScriptRepository internal constructor(
     /** Получить сценарий по id. */
     fun getScriptById(id: String): ScriptDefinition? {
         if (!isValidScriptId(id)) return null
-        return prefs.getString("script_$id", null)?.let { parseScriptSafe(it) }
+        return store.getString("script_$id", null)?.let { parseScriptSafe(it) }
     }
 
     /** Удалить сценарий по id и сохранить tombstone для последующей синхронизации. */
@@ -160,7 +156,7 @@ class ScriptRepository internal constructor(
             "version" to (existing?.version?.let { if (it == Int.MAX_VALUE) Int.MAX_VALUE else it + 1 } ?: 1),
             "deletedAt" to System.currentTimeMillis()
         )
-        val editor = prefs.edit().remove("script_$id")
+        val editor = store.edit().remove("script_$id")
             .putString("deleted_script_$id", gson.toJson(tombstone))
         return editor.commit()
     }
@@ -171,21 +167,18 @@ class ScriptRepository internal constructor(
         if (!isValidScriptId(id) || version < 1) return false
         val local = getScriptById(id)
         if (local != null && local.version > version) return false
-        val localTombstoneVersion = prefs.getString("deleted_script_$id", null)?.let { raw ->
+        val localTombstoneVersion = store.getString("deleted_script_$id", null)?.let { raw ->
             try {
                 (gson.fromJson(raw, Map::class.java)?.get("version") as? Number)?.toInt()
             } catch (_: Exception) { null }
         }
         // A stale server tombstone must not erase a newer local delete intent.
         if (localTombstoneVersion != null && localTombstoneVersion > version) return false
-        return prefs.edit().remove("script_$id").remove("deleted_script_$id").commit()
+        return store.edit().remove("script_$id").remove("deleted_script_$id").commit()
     }
 
     /**
-     * Apply a validated server batch of deletion tombstones in one editor operation.
-     * This avoids per-item writes, but SharedPreferences does not guarantee durable
-     * transaction/rollback semantics after disk failure or process death. Use Room
-     * or a recoverable journal before claiming crash-safe atomicity.
+     * Apply a validated server batch of deletion tombstones in one SQLite transaction.
      */
     @Synchronized
     fun applyRemoteDeletionsAtomically(deletions: List<Pair<String, Int>>): Boolean {
@@ -203,7 +196,7 @@ class ScriptRepository internal constructor(
             if (local != null && local.version > version) return false
         }
 
-        val editor = prefs.edit()
+        val editor = store.edit()
         for ((id, version) in deletions) {
             val localTombstoneVersion = tombstoneVersions[id]
             if (localTombstoneVersion != null && localTombstoneVersion > version) continue
@@ -216,13 +209,13 @@ class ScriptRepository internal constructor(
     @Synchronized
     fun advanceDeletionTombstone(id: String, minimumVersion: Int): Boolean {
         if (!isValidScriptId(id)) return false
-        val raw = prefs.getString("deleted_script_$id", null) ?: return false
+        val raw = store.getString("deleted_script_$id", null) ?: return false
         val current = try {
             gson.fromJson(raw, Map::class.java)
         } catch (_: Exception) { null } ?: return false
         val currentVersion = (current["version"] as? Number)?.toInt() ?: 1
         if (currentVersion >= minimumVersion) return true
-        return prefs.edit().putString(
+        return store.edit().putString(
             "deleted_script_$id",
             gson.toJson(mapOf(
                 "id" to id,
@@ -234,8 +227,8 @@ class ScriptRepository internal constructor(
 
     /** Список локальных tombstones, передаваемых при sync. */
     fun getDeletionTombstones(): List<Map<String, Any>> =
-        prefs.all.keys.filter { it.startsWith("deleted_script_") }.mapNotNull { key ->
-            prefs.getString(key, null)?.let { raw ->
+        store.all.keys.filter { it.startsWith("deleted_script_") }.mapNotNull { key ->
+            store.getString(key, null)?.let { raw ->
                 try {
                     @Suppress("UNCHECKED_CAST")
                     gson.fromJson(raw, Map::class.java) as? Map<String, Any>
@@ -247,7 +240,7 @@ class ScriptRepository internal constructor(
     @Synchronized
     fun clearDeletionTombstone(id: String): Boolean {
         if (!isValidScriptId(id)) return false
-        return prefs.edit().remove("deleted_script_$id").commit()
+        return store.edit().remove("deleted_script_$id").commit()
     }
 
     /** Удалить сценарий по объекту. */
@@ -255,10 +248,10 @@ class ScriptRepository internal constructor(
 
     /** Все execution records (история запусков). */
     fun getExecutionHistory(): List<ExecutionRecord> {
-        return prefs.all.keys
+        return store.all.keys
             .mapNotNull { key ->
                 if (key.startsWith("exec_")) {
-                    prefs.getString(key, null)?.let { json ->
+                    store.getString(key, null)?.let { json ->
                         try {
                             gson.fromJson(json, ExecutionRecord::class.java)
                         } catch (e: Exception) {
@@ -273,7 +266,7 @@ class ScriptRepository internal constructor(
     /** Сохранить execution record. */
     fun saveExecutionRecord(record: ExecutionRecord): Boolean {
         val json = gson.toJson(record)
-        val saved = prefs.edit().putString("exec_${record.id}", json).commit()
+        val saved = store.edit().putString("exec_${record.id}", json).commit()
         trimExecutionHistoryIfNeeded()
         return saved
     }
@@ -283,10 +276,10 @@ class ScriptRepository internal constructor(
      * Удаляются только самые старые exec-записи; сценарии и чекпоинты не трогаются.
      */
     private fun trimExecutionHistoryIfNeeded() {
-        val keys = prefs.all.keys.filter { it.startsWith("exec_") }
+        val keys = store.all.keys.filter { it.startsWith("exec_") }
         if (keys.size <= MAX_EXECUTION_HISTORY) return
         val entries = keys.mapNotNull { key ->
-            prefs.getString(key, null)?.let { json ->
+            store.getString(key, null)?.let { json ->
                 try {
                     gson.fromJson(json, ExecutionRecord::class.java) to key
                 } catch (e: Exception) {
@@ -296,14 +289,14 @@ class ScriptRepository internal constructor(
         }.sortedBy { it.first.startedAt }
         val excess = keys.size - MAX_EXECUTION_HISTORY
         entries.take(excess).forEach { entry ->
-            prefs.edit().remove(entry.second).apply()
+            store.edit().remove(entry.second).apply()
         }
     }
 
     /** Удалить все execution records. */
     fun clearExecutionHistory(): Boolean {
-        val editor = prefs.edit()
-        prefs.all.keys.filter { it.startsWith("exec_") }.forEach { editor.remove(it) }
+        val editor = store.edit()
+        store.all.keys.filter { it.startsWith("exec_") }.forEach { editor.remove(it) }
         return editor.commit()
     }
 
@@ -342,10 +335,10 @@ class ScriptRepository internal constructor(
     // --- Event triggers ---
 
     fun listEventTriggers(): List<EventTrigger> {
-        return prefs.all.keys
+        return store.all.keys
             .mapNotNull { key ->
                 if (key.startsWith("trigger_")) {
-                    prefs.getString(key, null)?.let { json ->
+                    store.getString(key, null)?.let { json ->
                         try {
                             gson.fromJson(json, EventTrigger::class.java)
                         } catch (e: Exception) {
@@ -358,20 +351,20 @@ class ScriptRepository internal constructor(
 
     fun createEventTrigger(trigger: EventTrigger): Boolean {
         val json = gson.toJson(trigger)
-        return prefs.edit().putString("trigger_${trigger.id}", json).commit()
+        return store.edit().putString("trigger_${trigger.id}", json).commit()
     }
 
     fun deleteEventTrigger(id: String): Boolean {
-        return prefs.edit().remove("trigger_$id").commit()
+        return store.edit().remove("trigger_$id").commit()
     }
 
     // --- Pending confirmations ---
 
     fun listPendingConfirmations(): List<PendingConfirmation> {
-        return prefs.all.keys
+        return store.all.keys
             .mapNotNull { key ->
                 if (key.startsWith("pending_")) {
-                    prefs.getString(key, null)?.let { json ->
+                    store.getString(key, null)?.let { json ->
                         try {
                             gson.fromJson(json, PendingConfirmation::class.java)
                         } catch (e: Exception) {
@@ -384,11 +377,11 @@ class ScriptRepository internal constructor(
 
     fun savePendingConfirmation(confirmation: PendingConfirmation): Boolean {
         val json = gson.toJson(confirmation)
-        return prefs.edit().putString("pending_${confirmation.id}", json).commit()
+        return store.edit().putString("pending_${confirmation.id}", json).commit()
     }
 
     fun deletePendingConfirmation(id: String): Boolean {
-        return prefs.edit().remove("pending_$id").commit()
+        return store.edit().remove("pending_$id").commit()
     }
 }
 
