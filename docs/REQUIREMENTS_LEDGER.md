@@ -2377,3 +2377,11 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 2. Continue Android preflight clarity for conditional branches and loops, with regression tests so a flattened preview cannot imply that every branch executes linearly.
 3. Continue graph/runtime parity and checkpoint/resume safety, failing closed when resume could replay external side effects.
 4. Keep production Worker/D1 activation gated on authenticated owner-isolation, durable dispatch/status, idempotency and retry verification.
+
+### ScriptEngine concurrent-call isolation — 2026-12-24
+
+- Serialized `ScriptEngine.execute` calls on a shared engine instance with a coroutine `Mutex`. The engine owns mutable variables, log/result buffers, counters, secret-derived-variable tracking, and checkpoint state; concurrent use previously risked interleaving and clearing another run's state.
+- Added a JVM regression test that overlaps two calls on one engine and asserts that each result contains only its own run's logs.
+- Code commits: `64b8be2ab7a62d82920b559d2b41e90a299a9eb3` and `5f252be44ceb8f5e96d9e0d660b129fc407c9b32`.
+- Exact-head GitHub Actions run [#51453234226](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51453234226) had backend checks passed while Android compilation/unit tests were still running at the latest inspection. Do not call this batch verified until the Android job finishes successfully.
+- No APK packaging, device testing, deployment, release or merge. PR #23 remains open/draft; `main` is unchanged.
