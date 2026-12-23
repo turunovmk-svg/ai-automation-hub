@@ -121,12 +121,14 @@ class ScriptEngine(
         // Structured controls own their nested execution semantics (including loop
         // iteration and confirmation checkpoints). Do not reinterpret their edges as
         // a flat graph until those control nodes have a dedicated graph interpreter.
-        if (hasManualGraph && script.steps.any { it is ScriptStep.Condition ||
-                    it is ScriptStep.Loop || it is ScriptStep.Foreach ||
-                    it is ScriptStep.UserConfirmation }) {
+        if (hasManualGraph && script.steps.any {
+                it is ScriptStep.Loop || it is ScriptStep.Foreach ||
+                    it is ScriptStep.UserConfirmation ||
+                    (it is ScriptStep.Condition && (it.onTrue.isNotEmpty() || it.onFalse.isNotEmpty()))
+            }) {
             return ExecutionResult(
                 status = ScriptStatus.FAILED,
-                log = listOf("Запуск остановлен: ручные связи пока поддерживаются только для графов из обычных шагов; ветвления и циклы сохраняют структурное выполнение"),
+                log = listOf("Запуск остановлен: ручной граф поддерживает условия только через порты TRUE/FALSE; циклы, подтверждения и вложенные ветки требуют структурного выполнения"),
                 durationMs = System.currentTimeMillis() - startTime,
                 error = "UNSUPPORTED_STRUCTURED_GRAPH"
             )
@@ -183,7 +185,9 @@ class ScriptEngine(
         val startIndex = resumeFrom?.stepIndex ?: 0
 
         return try {
-            if (hasManualGraph) {
+            if (hasManualGraph && script.steps.any { it is ScriptStep.Condition }) {
+                executeConditionalGraph(script)
+            } else if (hasManualGraph) {
                 executeConnectedLeafGraph(script)
             } else {
                 executeSteps(script.steps, startIndex = startIndex)
@@ -238,6 +242,122 @@ class ScriptEngine(
     private fun hasManualConnections(script: ScriptDefinition): Boolean =
         script.connections.values.any { it.isNotEmpty() } ||
             script.connectionPorts.values.any { ports -> ports.values.any { it.isNotEmpty() } }
+
+    /**
+     * Executes a manual graph containing top-level conditions.
+     *
+     * The graph is fully validated before the first host call. Conditions route
+     * through their named TRUE/FALSE ports; ordinary nodes use OUT. This initial
+     * interpreter intentionally requires a single successor per port and forbids
+     * joins/cycles, which makes branch execution deterministic and prevents a join
+     * from running before all selected predecessors have completed.
+     */
+    private suspend fun executeConditionalGraph(script: ScriptDefinition) {
+        val steps = script.steps
+        if (steps.isEmpty()) throw ScriptExecutionException("Граф пуст")
+        val indexById = linkedMapOf<String, Int>()
+        steps.forEachIndexed { index, step ->
+            if (indexById.put(step.id, index) != null) {
+                throw ScriptExecutionException("Дубликат идентификатора шага в графе")
+            }
+            if (step is ScriptStep.Loop || step is ScriptStep.Foreach ||
+                step is ScriptStep.UserConfirmation ||
+                (step is ScriptStep.Condition && (step.onTrue.isNotEmpty() || step.onFalse.isNotEmpty()))) {
+                throw ScriptExecutionException("Узел требует структурного выполнения и не поддерживается ручным графом")
+            }
+        }
+
+        val ports = linkedMapOf<String, MutableMap<String, List<String>>>()
+        script.connections.forEach { (from, targets) ->
+            if (from !in indexById) throw ScriptExecutionException("Связь графа начинается с неизвестного шага")
+            if (targets.isNotEmpty()) {
+                if (steps[indexById.getValue(from)] is ScriptStep.Condition) {
+                    throw ScriptExecutionException("Условие должно использовать отдельные порты true/false")
+                }
+                ports.getOrPut(from) { linkedMapOf() }["out"] = targets
+            }
+        }
+        script.connectionPorts.forEach { (from, byPort) ->
+            if (from !in indexById) throw ScriptExecutionException("Связь графа начинается с неизвестного шага")
+            val isCondition = steps[indexById.getValue(from)] is ScriptStep.Condition
+            byPort.forEach { (port, targets) ->
+                if (targets.isEmpty()) return@forEach
+                val allowed = if (isCondition) setOf("true", "false") else setOf("out")
+                if (port !in allowed) throw ScriptExecutionException("Недопустимый выходной порт '$port'")
+                if (targets.size != 1) throw ScriptExecutionException("Каждый выходной порт должен вести ровно к одному следующему узлу")
+                if (ports.getOrPut(from) { linkedMapOf() }.put(port, targets) != null) {
+                    throw ScriptExecutionException("Для выходного порта задано несколько наборов связей")
+                }
+            }
+        }
+
+        ports.forEach { (from, byPort) ->
+            byPort.values.flatten().forEach { target ->
+                if (target !in indexById) throw ScriptExecutionException("Связь графа указывает на неизвестный шаг")
+                if (target == from) throw ScriptExecutionException("Самосвязь графа запрещена")
+            }
+        }
+        // Require a single incoming edge across both condition branches. This
+        // avoids ambiguous join semantics until execution checkpoints can record
+        // the active path and its pending predecessors.
+        val incoming = mutableMapOf<String, Int>()
+        ports.values.flatMap { it.values.flatten() }.forEach { target ->
+            incoming[target] = (incoming[target] ?: 0) + 1
+            if (incoming.getValue(target) > 1) {
+                throw ScriptExecutionException("Слияние ветвей пока не поддерживается ручным графом")
+            }
+        }
+
+        // Validate the union of both branches for cycles before any side effect.
+        val color = mutableMapOf<String, Int>()
+        fun visit(id: String) {
+            when (color[id]) {
+                1 -> throw ScriptExecutionException("Обнаружен цикл в ручном графе; выполнение остановлено")
+                2 -> return
+            }
+            color[id] = 1
+            val step = steps[indexById.getValue(id)]
+            val next = ports[id]
+            val targets = if (step is ScriptStep.Condition) {
+                listOfNotNull(next?.get("true"), next?.get("false")).flatten()
+            } else {
+                next?.get("out") ?: steps.getOrNull(indexById.getValue(id) + 1)?.let { listOf(it.id) }.orEmpty()
+            }
+            targets.forEach(::visit)
+            color[id] = 2
+        }
+        visit(steps.first().id)
+
+        var currentId: String? = steps.first().id
+        val visited = linkedSetOf<String>()
+        val pendingBudget = steps.size
+        if (pendingBudget > MAX_STEPS_PER_RUN - stepCount) {
+            throw ScriptExecutionException("Превышен лимит шагов за запуск ($MAX_STEPS_PER_RUN)")
+        }
+        while (currentId != null) {
+            val id = currentId
+            if (!visited.add(id)) throw ScriptExecutionException("Повторное посещение узла графа запрещено")
+            val index = indexById.getValue(id)
+            val step = steps[index]
+            currentTopIndex = index
+            if (isCancelled()) throw CancellationException("Выполнение отменено")
+            stepCount++
+            if (stepCount > MAX_STEPS_PER_RUN) throw ScriptExecutionException("Превышен лимит шагов за запуск ($MAX_STEPS_PER_RUN)")
+            val result = executeStep(step)
+            completedStepIds.add(id)
+            notifyCheckpoint()
+            if (isCancelled()) throw CancellationException("Выполнение отменено")
+            currentId = if (step is ScriptStep.Condition) {
+                val passed = result.metadata["result"] as? Boolean
+                    ?: throw ScriptExecutionException("Условие не вернуло результат TRUE/FALSE")
+                ports[id]?.get(if (passed) "true" else "false")?.singleOrNull()
+            } else {
+                ports[id]?.get("out")?.singleOrNull()
+                    ?: steps.getOrNull(index + 1)?.takeIf { ports[id]?.containsKey("out") != true }?.id
+            }
+            yield()
+        }
+    }
 
     /**
      * Executes a manually connected, flat graph of leaf steps.

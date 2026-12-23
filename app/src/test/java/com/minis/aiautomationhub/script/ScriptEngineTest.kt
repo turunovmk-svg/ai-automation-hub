@@ -83,6 +83,86 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `manual condition graph follows true port only`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-condition-true",
+            name = "Manual condition true route",
+            steps = listOf(
+                ScriptStep.SetVariable("score", ScriptValue.Num(50.0), id = "score"),
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("{{score}}"),
+                    operator = ">=",
+                    right = ScriptValue.Num(30.0),
+                    onTrue = emptyList(),
+                    onFalse = emptyList(),
+                    id = "condition"
+                ),
+                ScriptStep.Notification("Route", "fallback must not run", id = "fallback"),
+                ScriptStep.Notification("Route", "true branch", id = "true-notify"),
+                ScriptStep.Notification("Route", "false branch", id = "false-notify")
+            ),
+            connectionPorts = mapOf(
+                "score" to mapOf("out" to listOf("condition")),
+                "condition" to mapOf("true" to listOf("true-notify"), "false" to listOf("false-notify")),
+                "true-notify" to mapOf("out" to emptyList()),
+                "false-notify" to mapOf("out" to emptyList())
+            ),
+            connections = mapOf("fallback" to emptyList())
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(listOf("true branch"), host.notifications.map { it.second })
+    }
+
+    @Test
+    fun `manual condition graph follows false port only`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-condition-false",
+            name = "Manual condition false route",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(2.0),
+                    onTrue = emptyList(),
+                    onFalse = emptyList(),
+                    id = "condition"
+                ),
+                ScriptStep.Notification("Route", "true branch", id = "true-notify"),
+                ScriptStep.Notification("Route", "false branch", id = "false-notify")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf("true" to listOf("true-notify"), "false" to listOf("false-notify"))
+            )
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(listOf("false branch"), host.notifications.map { it.second })
+    }
+
+    @Test
+    fun `manual condition graph rejects cycles before side effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-condition-cycle",
+            name = "Manual condition cycle",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(), onFalse = emptyList(), id = "condition"
+                ),
+                ScriptStep.Notification("Route", "must not run", id = "notify")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf("true" to listOf("notify"), "false" to emptyList()),
+                "notify" to mapOf("out" to listOf("condition"))
+            )
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(host.notifications.isEmpty())
+    }
+
+    @Test
     fun `manual graph with structured control fails before any side effect`() = runTest {
         val script = ScriptDefinition(
             id = "manual-structured-guard",
