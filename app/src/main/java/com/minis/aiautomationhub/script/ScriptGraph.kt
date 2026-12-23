@@ -444,7 +444,7 @@ object ScriptGraphValidator {
         val portsByStep = graph.nodes.associate { node -> node.stepId to node.ports.map { it.id }.toSet() }
         script.connectionPorts.forEach { (fromId, ports) ->
             if (fromId !in nodeIds) {
-                issues.add(ValidationIssue(Severity.WARNING, null, "Соединение начинается с неизвестного шага"))
+                issues.add(ValidationIssue(Severity.ERROR, fromId, "Соединение начинается с неизвестного шага"))
             }
             ports.forEach { (portId, toIds) ->
                 if (fromId in nodeIds && portId !in portsByStep[fromId].orEmpty()) {
