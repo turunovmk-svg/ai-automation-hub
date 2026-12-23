@@ -38,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.minis.aiautomationhub.script.NodePosition
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.script.ScriptDefinition
@@ -46,7 +45,6 @@ import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptRunner
 import com.minis.aiautomationhub.script.ScheduleManager
 import com.minis.aiautomationhub.script.ScriptStep
-import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ScriptStatus
 import kotlinx.coroutines.launch
 
@@ -75,7 +73,10 @@ fun AppNavigator(activity: ComponentActivity) {
 
     // P0-fix PC-01: prefs должен быть объявлен ДО использования в startRoute
     val prefs: SharedPreferences = context.getSharedPreferences("ai_automation_hub_app", Context.MODE_PRIVATE)
-    var firstRun by remember { mutableStateOf(prefs.getBoolean("first_run", true)) }
+    // One unified experience: first launch opens the same Home screen as every later launch.
+    if (prefs.getBoolean("first_run", true)) {
+        prefs.edit().putBoolean("first_run", false).apply()
+    }
 
     val startRoute = remember {
         when (prefs.getString("start_route", null)) {
@@ -105,65 +106,6 @@ fun AppNavigator(activity: ComponentActivity) {
     }
     var scenarioIdToView by remember { mutableStateOf<String?>(null) }
     var currentEditingScript by remember { mutableStateOf<ScriptDefinition?>(null) }
-
-    fun ensureWelcomeDemo(): ScriptDefinition? {
-        val repository = ScriptRepository.getInstance(context)
-        val demoId = "demo-welcome"
-        repository.getScriptById(demoId)?.let { return it }
-        val demo = ScriptDefinition(
-            id = demoId,
-            name = "Демо: проверка условия",
-            version = 1,
-            steps = listOf(
-                ScriptStep.SetVariable("score", ScriptValue.Num(42.0), id = "demo-v1"),
-                ScriptStep.Condition(
-                    left = ScriptValue.Str("{{score}}"),
-                    operator = ">=",
-                    right = ScriptValue.Num(30.0),
-                    onTrue = listOf(
-                        ScriptStep.Notification("Демо", "Порог пройден: {{score}}", id = "demo-t1")
-                    ),
-                    onFalse = listOf(
-                        ScriptStep.Notification("Демо", "Порог не пройден: {{score}}", id = "demo-f1")
-                    ),
-                    id = "demo-c1"
-                )
-            ),
-            layout = mapOf(
-                "demo-v1" to NodePosition(24f, 24f),
-                "demo-c1" to NodePosition(24f, 150f),
-                "demo-t1" to NodePosition(280f, 240f),
-                "demo-f1" to NodePosition(24f, 340f)
-            )
-        )
-        return if (repository.saveScript(demo)) demo else repository.getScriptById(demoId)
-    }
-
-    if (firstRun) {
-        OnboardingScreen(
-            onRunDemo = {
-                prefs.edit().putBoolean("first_run", false).commit()
-                firstRun = false
-                val demo = ensureWelcomeDemo()
-                if (demo != null) scope.launch { ScriptRunner(context).run(demo) }
-                selectedRoute = HubScreenRoute.Home
-            },
-            onOpenScenario = {
-                val demo = ensureWelcomeDemo()
-                if (demo != null) {
-                    prefs.edit().putBoolean("first_run", false).commit()
-                    firstRun = false
-                    scenarioIdToView = demo.id
-                    selectedRoute = HubScreenRoute.History
-                }
-            },
-            onSkip = {
-                prefs.edit().putBoolean("first_run", false).commit()
-                firstRun = false
-            }
-        )
-        return
-    }
 
     val runScript: (ScriptDefinition) -> Unit = { script ->
         scope.launch {
@@ -546,12 +488,11 @@ private fun ScreenContent(
             ) {
                 TemplatesScreen(
                     context = context,
+                    // TemplatesScreen persists the scenario before invoking this callback.
+                    // Saving the same ID a second time returned false and stranded the user.
                     onCreateFromTemplate = { script ->
-                        val repository = ScriptRepository.getInstance(context)
-                        if (repository.saveScript(script)) {
-                            onEditingScriptChange(script)
-                            onRouteChange(HubScreenRoute.Scenarios)
-                        }
+                        onEditingScriptChange(script)
+                        onRouteChange(HubScreenRoute.Scenarios)
                     }
                 )
             }

@@ -67,12 +67,6 @@ fun HomeScreen(
     val colors = hubColors()
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
-    val settings = remember {
-        context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
-    }
-    var experienceMode by remember {
-        mutableStateOf(settings.getString("experience_mode", "simple") ?: "simple")
-    }
     var scripts by remember { mutableStateOf(repository.getScripts()) }
     val runner = remember { com.minis.aiautomationhub.script.ScriptRunner(context) }
     var runningScriptId by remember { mutableStateOf<String?>(null) }
@@ -86,7 +80,6 @@ fun HomeScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 scripts = repository.getScripts()
-                experienceMode = settings.getString("experience_mode", "simple") ?: "simple"
                 executionsVersion++
             }
         }
@@ -129,40 +122,38 @@ fun HomeScreen(
             commonMarginalia("ЛИСТ 014 · ОПЕРАТИВНЫЙ · HUB/07")
 
             commonMasthead(
-                title = if (experienceMode == "simple") "Что автоматизируем?" else "АВТОМАТИЗАЦИЯ",
-                subtitle = if (experienceMode == "simple") {
-                    if (scripts.isEmpty()) "НАЧНИТЕ С ПРИМЕРА ИЛИ ОПИШИТЕ ЗАДАЧУ" else "СЦЕНАРИЕВ: ${scripts.size} · ВЫБЕРИТЕ СЛЕДУЮЩИЙ ШАГ"
+                title = "Что автоматизируем?",
+                subtitle = if (scripts.isEmpty()) {
+                    "Создайте сценарий, начните с шаблона или опишите задачу ИИ."
                 } else {
-                    if (scripts.isEmpty()) "СЦЕНАРИЕВ НЕТ" else "СЦЕНАРИЕВ: ${scripts.size}"
+                    "Сценариев: ${scripts.size} · Запуски и состояние — ниже."
                 }
             )
 
-            if (experienceMode == "simple") {
-                Text(
-                    text = "Не нужно знать API или программирование. Опишите результат, выберите шаблон или изучите демо — технические детали можно открыть позже.",
-                    style = typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(
-                        horizontal = HubSpacing.screenPadding,
-                        vertical = 10.dp
-                    )
+            Text(
+                text = "Начните с готового шаблона или опишите нужный результат. Для сложных сценариев доступны маршруты, связи и расширенные настройки — без отдельного режима.",
+                style = typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(
+                    horizontal = HubSpacing.screenPadding,
+                    vertical = 10.dp
                 )
-                Button(
-                    onClick = onAiGenerate,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp).height(HubComponent.buttonHeight),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
-                    shape = HubShape.none
-                ) {
-                    Text("ОПИСАТЬ ЗАДАЧУ ИИ →", style = typography.monoMedium, color = colors.plotInverse)
-                }
-                Button(
-                    onClick = onTemplateClick,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp).height(HubComponent.ghostButtonHeight),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = colors.onSurface),
-                    shape = HubShape.none
-                ) {
-                    Text("ВЫБРАТЬ ГОТОВЫЙ ШАБЛОН", style = typography.monoMedium, color = colors.onSurface)
-                }
+            )
+            Button(
+                onClick = onAiGenerate,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp).height(HubComponent.buttonHeight),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
+                shape = HubShape.none
+            ) {
+                Text("ОПИСАТЬ ЗАДАЧУ ИИ", style = typography.monoMedium, color = colors.plotInverse, maxLines = 1)
+            }
+            Button(
+                onClick = onTemplateClick,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp).height(HubComponent.ghostButtonHeight),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
+                shape = HubShape.none
+            ) {
+                Text("ОТКРЫТЬ ШАБЛОНЫ", style = typography.monoMedium, color = colors.onSurface, maxLines = 1)
             }
 
             // Баннер ожидающих подтверждений (реальные данные из репозитория)

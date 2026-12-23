@@ -35,7 +35,6 @@ import com.minis.aiautomationhub.template.BuiltinTemplates
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.template.ScenarioTemplate
-import com.minis.aiautomationhub.template.TemplateAudience
 
 /**
  * Экран «Шаблоны»: выбор шаблона → ввод параметров → создание сценария.
@@ -55,13 +54,10 @@ fun TemplatesScreen(
     val repository = ScriptRepository.getInstance(context)
 
     var searchQuery by remember { mutableStateOf("") }
-    var audienceFilter by remember { mutableStateOf<TemplateAudience?>(null) }
     var dialogTemplate by remember { mutableStateOf<ScenarioTemplate?>(null) }
     var templateSaveError by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        commonStatusBar()
-
         commonSheet {
             commonMarginalia("ЛИСТ 014 · ШАБЛОНЫ · HUB/07")
 
@@ -77,12 +73,7 @@ fun TemplatesScreen(
                 label = { Text("Поиск шаблонов") },
                 singleLine = true
             )
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-                TextButton(onClick = { audienceFilter = null }) { Text("Все") }
-                TextButton(onClick = { audienceFilter = TemplateAudience.BEGINNER }) { Text("Новичкам") }
-                TextButton(onClick = { audienceFilter = TemplateAudience.ADVANCED }) { Text("Профи") }
-            }
-            val filteredTemplates = BuiltinTemplates.filter(searchQuery, audienceFilter)
+            val filteredTemplates = BuiltinTemplates.filter(searchQuery)
             if (filteredTemplates.isEmpty()) {
                 Text("Ничего не найдено. Измените запрос или выберите «Все».", modifier = Modifier.padding(16.dp))
             } else LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
@@ -92,7 +83,11 @@ fun TemplatesScreen(
                 ) { template ->
                     TemplateCard(
                         template = template,
-                        onSelect = { onTemplateSelected(template) },
+                        onSelect = {
+                            onTemplateSelected(template)
+                            templateSaveError = null
+                            dialogTemplate = template
+                        },
                         onCreate = {
                             templateSaveError = null
                             dialogTemplate = template
@@ -102,15 +97,6 @@ fun TemplatesScreen(
             }
         }
 
-        commonDock(
-            items = listOf(
-                DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
-                DockItem(icon = commonIcons.dockRoutes, label = "Маршруты", active = false),
-                DockItem(icon = commonIcons.dockJournal, label = "Журнал", active = false),
-                DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = false),
-                DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = true)
-            )
-        )
     }
 
     // Диалог ввода параметров выбранного шаблона

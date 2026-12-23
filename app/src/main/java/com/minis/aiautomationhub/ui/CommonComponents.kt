@@ -32,19 +32,9 @@ import com.minis.aiautomationhub.ui.HubSpacing
 
 @Composable
 fun commonStatusBar() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 14.dp, start = 22.dp, end = 20.dp, bottom = 8.dp)
-            .height(52.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "09:41",
-            color = Color.White
-        )
-    }
+    // Android already draws the real system status bar. Never imitate it with
+    // fake time text or reserve a second status-bar-sized strip.
+    Row(modifier = Modifier.fillMaxWidth().height(8.dp)) {}
 }
 
 @Composable
@@ -69,51 +59,53 @@ fun androidx.compose.foundation.layout.ColumnScope.commonSheet(
 }
 
 @Composable
-fun commonMarginalia(text: String = "ЛИСТ 014 · АККАУНТ · HUB/07") {
+fun commonMarginalia(text: String = "AI AUTOMATION HUB · WORKSPACE") {
+    val colors = hubColors()
+    val typography = hubTypography()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 12.dp),
-        horizontalArrangement = Arrangement.End
+            .padding(top = 8.dp, start = HubSpacing.screenPadding, end = HubSpacing.screenPadding),
+        horizontalArrangement = Arrangement.Start
     ) {
         Text(
             text = text,
-            color = Color.LightGray
+            style = typography.monoSmall,
+            color = colors.onSurfaceVariant,
+            maxLines = 1
         )
     }
 }
 
 @Composable
 fun commonMasthead(title: String, subtitle: String) {
+    val colors = hubColors()
+    val typography = hubTypography()
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = HubSpacing.screenPadding, top = 8.dp, end = HubSpacing.screenPadding)
+            .padding(
+                start = HubSpacing.screenPadding,
+                top = 8.dp,
+                end = HubSpacing.screenPadding,
+                bottom = 8.dp
+            )
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
-        ) {
-            Text(
-                text = "Оперативный лист · 014",
-                color = Color.LightGray
-            )
-            Text(
-                text = "07.12.2026",
-                color = Color.LightGray
-            )
-        }
-
         Text(
             text = title,
-            modifier = Modifier.padding(top = 14.dp, bottom = 12.dp),
-            color = Color.White
+            style = typography.headlineLarge.copy(fontSize = 24.sp, lineHeight = 30.sp),
+            color = colors.onSurface,
+            maxLines = 2
         )
-        Text(
-            text = subtitle,
-            color = Color.LightGray
-        )
+        if (subtitle.isNotBlank()) {
+            Text(
+                text = subtitle,
+                style = typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+                maxLines = 3
+            )
+        }
     }
 }
 
