@@ -292,7 +292,7 @@ class ScriptRunner(private val context: Context) {
         )
         // Continuing after a failed durable checkpoint would make "resume" skip or repeat
         // actions unpredictably. Fail the run rather than pretending progress was persisted.
-        if (!prefs.putStringSync("cp_$scriptId", gson.toJson(checkpoint))) {
+        if (!prefs.putStringSync("cp_${script.id}", gson.toJson(checkpoint))) {
             throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
         }
     }
