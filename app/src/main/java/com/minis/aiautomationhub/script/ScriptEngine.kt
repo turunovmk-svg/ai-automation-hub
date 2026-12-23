@@ -300,7 +300,7 @@ class ScriptEngine(
         val ready = java.util.PriorityQueue<String>(
             compareBy<String> { indexById[it] ?: Int.MAX_VALUE }
         )
-        reachable.filter { indegree[it] == 0 }.forEach(ready::add)
+        reachable.filter { indegree[it] == 0 }.forEach { ready.add(it) }
         val ordered = mutableListOf<String>()
         while (ready.isNotEmpty()) {
             val id = ready.remove()
