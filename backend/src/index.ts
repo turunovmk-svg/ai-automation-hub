@@ -709,9 +709,17 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     // Trigger test workflow endpoint (simulated) — проверяется ДО /workflows/:id,
     // иначе "/workflows/test" попадет под регулярное выражение ID
     if (path === '/workflows/test' && method === 'POST') {
-      try {
-        const body: WorkflowRequest = (await request.json()) as WorkflowRequest
+      if (!isJsonContentType(request)) {
+        return errorResponse('INVALID_CONTENT_TYPE', 'Content-Type must be application/json', 400, false)
+      }
+      const bodyResult = await readJsonBody(request)
+      if ('error' in bodyResult) return bodyResult.error
+      if (!bodyResult.data || typeof bodyResult.data !== 'object' || Array.isArray(bodyResult.data)) {
+        return errorResponse('INVALID_REQUEST_BODY', 'Request body must be a JSON object', 400, false)
+      }
+      const body = bodyResult.data as WorkflowRequest
 
+      try {
         // Idempotency check
         const idempotencyKey = body.idempotencyKey ? `${ownerId ?? ''}:${body.idempotencyKey}` : undefined
         if (idempotencyKey) {
@@ -765,11 +773,9 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         }
 
         return Response.json(response, { status: 202 })
-      } catch (error: any) {
-        return Response.json(
-          { error: 'Invalid request', detail: error?.message ?? String(error) },
-          { status: 400 }
-        )
+      } catch {
+        // Never reflect parser/runtime exception messages to clients.
+        return errorResponse('INVALID_REQUEST', 'Request could not be processed', 400, false)
       }
     }
 
