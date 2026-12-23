@@ -1,8 +1,8 @@
 ## Latest continuation checkpoint — 2026-12-23
 
-- Latest source-code commit: `98463b0c1eee841bd528647a2284edef88a2980c`; it adds a guarded delete path in `SecretsScreen.kt`. A Keystore/SecretStore exception now produces a recoverable UI error and does not claim that the secret was deleted.
-- Previous exact-source baseline `4e3d64d1fc381b14c95f848bbc444eb91f48c778` passed GitHub Actions run [#1000](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51381207183): Android source compilation/JVM tests and backend type-check/build/tests plus Worker/HTTP smoke tests all succeeded.
-- Exact-head CI for `98463b0c1eee841bd528647a2284edef88a2980c` is not yet confirmed. Do not treat the new UI exception path as CI-verified or device-verified until matching evidence exists.
+- Latest source commit: `61759a5a4ad3ff7c135442b6941850ae5d1efa05` ([commit](https://github.com/turunovmk-svg/ai-automation-hub/commit/61759a5a4ad3ff7c135442b6941850ae5d1efa05)). It corrects the backend's local test-workflow fixture so invalid input fails fast, transient failure actually retries, exhausted retries fail the workflow, and finalization never runs after a failed step. Regression tests cover these contracts.
+- Previous exact-head commit `4bb35806465e082318d16bc9043c3383a663dee8` passed GitHub Actions run [#1006](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51389109662): Android Kotlin compilation/JVM unit tests and backend checks/tests succeeded. This is verified for `4bb3580`, not the newer workflow-fixture change.
+- Exact-head CI for `61759a5a4ad3ff7c135442b6941850ae5d1efa05` is pending. The fixture is not the production workflow-dispatch path; real durable Cloudflare Workflow dispatch/status is still missing. No device test has been performed.
 - PR #23 remains open/draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, merge, deployment or release.
 - Production backend remains blocked on real shared D1 configuration, Worker auth secret setup, durable workflow dispatch/status and verified cross-owner isolation. No credentials should be pasted into chat.
 
