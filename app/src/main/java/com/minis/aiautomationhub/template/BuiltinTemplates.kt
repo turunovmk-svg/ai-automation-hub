@@ -71,7 +71,7 @@ object BuiltinTemplates {
     )
 
     private fun variableNotificationScenario(params: Map<String, String>): ScriptDefinition {
-        val varName = params["varName"] ?: "myVar"
+        val varName = requireVariableName(params["varName"] ?: "myVar", "Имя переменной")
         val varValue = params["varValue"] ?: "0"
         val notifyTitle = params["notifyTitle"] ?: "Уведомление"
         return ScriptDefinition(
@@ -125,7 +125,7 @@ object BuiltinTemplates {
     )
 
     private fun conditionalCheckScenario(params: Map<String, String>): ScriptDefinition {
-        val condVar = params["conditionVar"] ?: "score"
+        val condVar = requireVariableName(params["conditionVar"] ?: "score", "Переменная для проверки")
         val threshold = params["threshold"] ?: "30"
         val thresholdValue = threshold.toDoubleOrNull()?.takeIf { it.isFinite() }
             ?: throw IllegalArgumentException("Порог должен быть конечным числом.")
@@ -168,7 +168,7 @@ object BuiltinTemplates {
             !parsed.host.isNullOrBlank() && parsed.rawUserInfo == null) {
             "Укажите корректный HTTP/HTTPS URL без логина и пароля."
         }
-        val responseVar = params["responseVar"] ?: "httpResponse"
+        val responseVar = requireVariableName(params["responseVar"] ?: "httpResponse", "Переменная ответа")
         return ScriptDefinition(
             id = "template-http-get-${java.util.UUID.randomUUID()}",
             name = "HTTP GET: $url",
@@ -217,6 +217,15 @@ object BuiltinTemplates {
             )
         )
     }
+
+    private fun requireVariableName(value: String, label: String): String {
+        require(VARIABLE_NAME_PATTERN.matches(value)) {
+            "$label: используйте латинские буквы, цифры и _, начиная с буквы или _ (до 64 символов)."
+        }
+        return value
+    }
+
+    private val VARIABLE_NAME_PATTERN = Regex("[A-Za-z_][A-Za-z0-9_]{0,63}")
 
     private fun parseValue(text: String): ScriptValue {
         return when {
