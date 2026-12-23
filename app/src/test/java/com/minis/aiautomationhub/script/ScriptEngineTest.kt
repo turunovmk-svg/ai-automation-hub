@@ -1,5 +1,7 @@
 package com.minis.aiautomationhub.script
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -1235,6 +1237,37 @@ class ScriptEngineTest {
         val result = ScriptEngine(host, isCancelled = { cancelled }).execute(script)
         assertEquals(ScriptStatus.CANCELLED, result.status)
         assertEquals(1, host.httpCalls.size)
+    }
+
+
+    @Test
+    fun `concurrent calls on one engine keep execution state isolated`() = runTest {
+        val engine = ScriptEngine(host)
+        val firstScript = ScriptDefinition(
+            id = "concurrent-first",
+            name = "First concurrent workflow",
+            steps = listOf(
+                ScriptStep.Log("first-start", id = "first-start"),
+                ScriptStep.Delay(25L, id = "first-wait"),
+                ScriptStep.Log("first-end", id = "first-end")
+            )
+        )
+        val secondScript = ScriptDefinition(
+            id = "concurrent-second",
+            name = "Second concurrent workflow",
+            steps = listOf(ScriptStep.Log("second-only", id = "second-only"))
+        )
+
+        val results = listOf(
+            async { engine.execute(firstScript) },
+            async { engine.execute(secondScript) }
+        ).awaitAll()
+
+        assertTrue(results.all { it.status == ScriptStatus.COMPLETED })
+        assertTrue("First run must retain its own start log", results[0].log.any { it.contains("first-start") })
+        assertTrue("First run must retain its own completion log", results[0].log.any { it.contains("first-end") })
+        assertTrue("Second run must retain its own log", results[1].log.any { it.contains("second-only") })
+        assertFalse("First result must not contain the second run's state", results[0].log.any { it.contains("second-only") })
     }
 
 }
