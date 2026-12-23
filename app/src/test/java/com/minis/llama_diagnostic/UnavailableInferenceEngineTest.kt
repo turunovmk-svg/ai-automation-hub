@@ -27,3 +27,19 @@ class UnavailableInferenceEngineTest {
         engine.shutdown()
     }
 }
+
+
+class ModelFileNameSanitizerTest {
+    @Test
+    fun `path components cannot escape the private model directory`() {
+        assertEquals("model.gguf", sanitizeModelFileName("../../model.gguf"))
+        assertEquals("model.gguf", sanitizeModelFileName("..\\\\model.gguf"))
+        assertEquals("model.gguf", sanitizeModelFileName("   "))
+    }
+
+    @Test
+    fun `safe GGUF names remain readable and bounded`() {
+        assertEquals("small-model_2.gguf", sanitizeModelFileName("small-model 2.gguf"))
+        assertTrue(sanitizeModelFileName("a".repeat(200) + ".gguf").length <= 120)
+    }
+}

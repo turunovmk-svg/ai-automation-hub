@@ -17,6 +17,15 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.jvm.Volatile
 
+internal fun sanitizeModelFileName(name: String): String {
+    val leaf = name.substringAfterLast('/').substringAfterLast('\\')
+    val sanitized = leaf
+        .replace(Regex("[^\\p{L}\\p{N}._-]"), "_")
+        .trim('.', '_')
+        .take(120)
+    return sanitized.ifBlank { "model.gguf" }
+}
+
 class DiagnosticViewModel(application: Application) : AndroidViewModel(application) {
 
     private val ctx = application
@@ -132,9 +141,29 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
 
     private fun loadModelFromUri(uri: Uri): Boolean {
         val resolver = ctx.contentResolver
-        val input = resolver.openInputStream(uri) ?: return false
-        val displayName = getDisplayName(resolver, uri) ?: "model.gguf"
-        val destDir = ctx.filesDir
+        val input = resolver.openInputStream(uri)
+        if (input == null) {
+            appendLog("Unable to open selected model")
+            return false
+        }
+        val originalName = getDisplayName(resolver, uri) ?: "model.gguf"
+        val displayName = sanitizeModelFileName(originalName)
+        if (!displayName.endsWith(".gguf", ignoreCase = true)) {
+            appendLog("Unsupported model file name/type; select a GGUF model")
+            input.close()
+            return false
+        }
+        val destDir = File(ctx.filesDir, "llama_models")
+        if (!destDir.exists() && !destDir.mkdirs()) {
+            appendLog("Unable to create private model directory")
+            input.close()
+            return false
+        }
+        if (!destDir.isDirectory) {
+            appendLog("Private model path is not a directory")
+            input.close()
+            return false
+        }
 
         val stat = StatFs(destDir.path)
         val blockSize = stat.blockSizeLong
