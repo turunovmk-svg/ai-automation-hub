@@ -52,7 +52,9 @@ class MockStatement {
         : []
       const whereParams = this.params.slice(setCols.length)
       const row = this.db.tables.workflows.find(r =>
-        whereConds.every((col, i) => r[col] === whereParams[i])
+        r.id === whereParams[0] &&
+        r.version === whereParams[1] &&
+        (whereParams[2] == null || r.owner_id === whereParams[3])
       )
       if (row) {
         setCols.forEach((col, i) => { row[col] = this.params[i] })
@@ -66,7 +68,9 @@ class MockStatement {
   async first() {
     const sql = this.sql.toLowerCase()
     if (sql.startsWith('select') && sql.includes('from workflows')) {
-      return this.db.tables.workflows.find(r => r.id === this.params[0]) || null
+      return this.db.tables.workflows.find(r =>
+        r.id === this.params[0] && (this.params[1] == null || r.owner_id === this.params[1])
+      ) || null
     }
     return null
   }
@@ -74,9 +78,9 @@ class MockStatement {
   async all() {
     const sql = this.sql.toLowerCase()
     if (sql.startsWith('select') && sql.includes('from workflows')) {
-      const rows = [...this.db.tables.workflows].sort((a, b) =>
-        (b.created_at || '').localeCompare(a.created_at || '')
-      )
+      const rows = [...this.db.tables.workflows]
+        .filter(r => this.params[0] == null || r.owner_id === this.params[0])
+        .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
       return { results: rows }
     }
     return { results: [] }
@@ -115,6 +119,17 @@ async function contractSuite(label, makeStorage) {
 
       const fetched = await storage.getById(created.id)
       assert.deepStrictEqual(fetched, created)
+    })
+
+
+    it('owner-scoped reads do not return another user workflow', async () => {
+      const storage = makeStorage()
+      const owned = await storage.create(makeCreateRequest({ name: 'A' }), 'user-a')
+      const other = await storage.create(makeCreateRequest({ name: 'B' }), 'user-b')
+      assert.equal((await storage.list('user-a')).length, 1)
+      assert.equal((await storage.list('user-a'))[0].id, owned.id)
+      assert.equal(await storage.getById(other.id, 'user-a'), undefined)
+      assert.equal(await storage.update(other.id, { name: 'stolen' }, 'user-a'), undefined)
     })
 
     it('getById возвращает undefined для отсутствующей записи', async () => {
