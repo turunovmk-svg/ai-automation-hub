@@ -130,6 +130,8 @@ class ScriptEngine(
         toolResults.clear()
         stepCount = 0
         completedStepIds.clear()
+        // Keep reusable engine instances from inheriting a stale nested-loop scope.
+        repeatedExecutionDepth = 0
 
         val hasManualGraph = hasManualConnections(script)
         // Structured controls own their nested execution semantics (including loop
@@ -201,11 +203,14 @@ class ScriptEngine(
         // Resuming an incomplete loop would replay earlier external side effects. Fail closed
         // until iteration-scoped checkpoint state is available instead of silently duplicating work.
         if (resumeFrom != null) {
-            val activeLoopIndex = script.steps.indexOfFirst { step ->
-                (step is ScriptStep.Foreach || step is ScriptStep.Loop) &&
-                    step.id !in resumeFrom.completedStepIds &&
-                    script.steps.indexOf(step) == resumeFrom.stepIndex
-            }
+            // stepIndex is a top-level continuation index. Use the index
+            // supplied by the traversal rather than searching the list again for
+            // every candidate (quadratic on large imported workflows).
+            val activeLoopIndex = script.steps.withIndex().firstOrNull { (index, step) ->
+                index == resumeFrom.stepIndex &&
+                    (step is ScriptStep.Foreach || step is ScriptStep.Loop) &&
+                    step.id !in resumeFrom.completedStepIds
+            }?.index ?: -1
             if (activeLoopIndex >= 0) {
                 return ExecutionResult(
                     status = ScriptStatus.FAILED,
