@@ -503,6 +503,32 @@ fun RoutesScreen(
                 when (mode) {
                     EditorMode.Graph -> {
                         if (graph != null) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val sourceLabel = pendingPort?.let { (stepId, portId) ->
+                                    val nodeLabel = graph.nodes.firstOrNull { it.stepId == stepId }?.label ?: "узел"
+                                    "Источник: $nodeLabel · $portId. Теперь выберите целевой узел."
+                                }
+                                Text(
+                                    text = sourceLabel
+                                        ?: "Связь: нажмите выход справа у узла, затем целевой узел. Нажмите узел, чтобы изменить шаг.",
+                                    style = typography.monoSmall,
+                                    color = if (pendingPort != null) colors.plot else colors.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (pendingPort != null) {
+                                    TextButton(
+                                        onClick = { pendingPort = null },
+                                        modifier = Modifier.padding(start = 4.dp)
+                                    ) {
+                                        Text("ОТМЕНА", style = typography.monoSmall, color = colors.onSurface)
+                                    }
+                                }
+                            }
                             GraphEditor(
                                 script = editing!!,
                                 graph = graph,
