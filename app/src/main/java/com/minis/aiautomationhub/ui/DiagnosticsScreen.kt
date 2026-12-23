@@ -196,7 +196,6 @@ fun DiagnosticsScreen(
     LaunchedEffect(Unit) { runDiagnostics() }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        commonStatusBar()
         commonSheet(scrollable = true) {
             commonMarginalia("LLAMA DIAGNOSTIC · HUB/07")
             commonMasthead(

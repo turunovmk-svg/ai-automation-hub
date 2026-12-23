@@ -103,7 +103,6 @@ fun SchedulesScreen() {
     fun enabled(id: String): Boolean = prefs.getBoolean("enabled_$id", false)
 
     Column(modifier = Modifier.fillMaxSize()) {
-        commonStatusBar()
 
         commonSheet(scrollable = true) {
             commonMarginalia("ЛИСТ 014 · РАСПИСАНИЯ · HUB/07")
@@ -159,15 +158,6 @@ fun SchedulesScreen() {
             }
         }
 
-        commonDock(
-            items = listOf(
-                DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
-                DockItem(icon = commonIcons.dockRoutes, label = "Маршруты", active = false),
-                DockItem(icon = commonIcons.dockJournal, label = "Журнал", active = false),
-                DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = false),
-                DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = true)
-            )
-        )
     }
 }
 

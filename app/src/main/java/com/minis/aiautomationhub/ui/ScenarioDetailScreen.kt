@@ -54,7 +54,6 @@ fun ScenarioDetailScreen(
     val latest = records.firstOrNull()
 
     Column(modifier = Modifier.fillMaxSize()) {
-        commonStatusBar()
         commonSheet(scrollable = true) {
             commonMarginalia("ЛИСТ 014 · ИСТОРИЯ СЦЕНАРИЯ · HUB/07")
             commonMasthead(
@@ -281,15 +280,6 @@ fun ScenarioDetailScreen(
                 }
             }
         }
-        commonDock(
-            items = listOf(
-                DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
-                DockItem(icon = commonIcons.dockRoutes, label = "Маршруты", active = false),
-                DockItem(icon = commonIcons.dockJournal, label = "Журнал", active = true),
-                DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = false),
-                DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = false)
-            )
-        )
     }
 }
 
