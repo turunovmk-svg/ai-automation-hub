@@ -936,6 +936,37 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `resume inside unfinished loop fails closed before repeating side effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "unsafe-loop-resume",
+            name = "Unsafe loop resume",
+            steps = listOf(
+                ScriptStep.Loop(
+                    count = 3,
+                    body = listOf(
+                        ScriptStep.Notification("iteration", "publish", id = "loop-side-effect")
+                    ),
+                    id = "loop-to-resume"
+                )
+            )
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            variables = emptyMap(),
+            completedStepIds = emptySet(),
+            secretDerivedVariables = emptySet(),
+            workflowFingerprint = executionFingerprint(script)
+        )
+
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("UNSAFE_CONTROL_FLOW_RESUME", result.error)
+        assertTrue(host.notifications.isEmpty(), "An ambiguous loop checkpoint must never replay external side effects")
+    }
+
+    @Test
     fun `loop limited by engine safety limit`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Огромный цикл",
