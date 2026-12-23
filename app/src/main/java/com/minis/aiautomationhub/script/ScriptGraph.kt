@@ -287,9 +287,29 @@ object ScriptGraphValidator {
             }
             children.asReversed().forEach(pending::addLast)
         }
-        // Connections may legitimately target nested steps that are not top-level
-        // GraphNodes in the current visual layout; validate against the full workflow.
         val nodeIds = allSteps.map { it.id }.toSet()
+        val topLevelIds = script.steps.map { it.id }.toSet()
+        val hasManualConnections =
+            script.connections.values.any { it.isNotEmpty() } ||
+                script.connectionPorts.values.any { ports -> ports.values.any { it.isNotEmpty() } }
+
+        // ScriptEngine currently executes manual connections only for flat leaf graphs.
+        // Fail in editor validation instead of allowing a workflow that will fail at runtime.
+        if (hasManualConnections) {
+            val unsupported = script.steps.firstOrNull {
+                it is ScriptStep.Condition || it is ScriptStep.Loop ||
+                    it is ScriptStep.Foreach || it is ScriptStep.UserConfirmation
+            }
+            if (unsupported != null) {
+                issues.add(
+                    ValidationIssue(
+                        Severity.ERROR,
+                        unsupported.id,
+                        "Ручные связи пока поддерживаются только для плоского графа без управляющих блоков"
+                    )
+                )
+            }
+        }
 
         if (script.steps.isEmpty()) {
             issues.add(ValidationIssue(Severity.ERROR, null, "Сценарий пуст: добавьте хотя бы один шаг перед запуском"))
@@ -412,11 +432,11 @@ object ScriptGraphValidator {
 
         script.connections.forEach { (fromId, toIds) ->
             if (fromId !in nodeIds) {
-                issues.add(ValidationIssue(Severity.WARNING, null, "Соединение начинается с неизвестного шага"))
+                issues.add(ValidationIssue(Severity.ERROR, fromId, "Соединение начинается с неизвестного шага"))
             }
             toIds.forEach { toId ->
                 if (toId !in nodeIds) {
-                    issues.add(ValidationIssue(Severity.WARNING, null, "Соединение указывает на неизвестный шаг"))
+                    issues.add(ValidationIssue(Severity.ERROR, fromId, "Соединение указывает на неизвестный шаг"))
                 }
             }
         }
@@ -432,8 +452,25 @@ object ScriptGraphValidator {
                 }
                 toIds.forEach { toId ->
                     if (toId !in nodeIds) {
-                        issues.add(ValidationIssue(Severity.WARNING, fromId, "Соединение указывает на неизвестный шаг"))
+                        issues.add(ValidationIssue(Severity.ERROR, fromId, "Соединение указывает на неизвестный шаг"))
                     }
+                }
+            }
+        }
+
+        if (hasManualConnections) {
+            (script.connections.entries.flatMap { (from, targets) -> targets.map { from to it } } +
+                script.connectionPorts.entries.flatMap { (from, ports) ->
+                    ports.values.flatten().map { from to it }
+                }).forEach { (fromId, toId) ->
+                if (fromId !in topLevelIds || toId !in topLevelIds) {
+                    issues.add(
+                        ValidationIssue(
+                            Severity.ERROR,
+                            fromId.takeIf { it in nodeIds },
+                            "Ручные связи не могут ссылаться на вложенные шаги; соедините узлы верхнего уровня"
+                        )
+                    )
                 }
             }
         }
