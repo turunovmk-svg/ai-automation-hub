@@ -8,6 +8,21 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class BuiltinTemplatesTest {
+
+    @Test
+    fun everyBuiltInTemplateCreatesAValidNonEmptyScenarioFromItsDeclaredDefaults() {
+        val templates = BuiltinTemplates.all()
+
+        assertEquals(templates.size, templates.map { it.id }.toSet().size)
+        templates.forEach { template ->
+            val defaults = template.parameters.associate { it.id to it.default }
+            val script = BuiltinTemplates.createScenarioWithParams(template.id, defaults)
+
+            assertTrue("Template ${template.id} must create a non-empty id", script.id.isNotBlank())
+            assertTrue("Template ${template.id} must create a non-empty name", script.name.isNotBlank())
+            assertTrue("Template ${template.id} must create at least one step", script.steps.isNotEmpty())
+        }
+    }
     @Test
     fun templateSearchAndAudienceFiltersSupportBeginnersAndProfessionals() {
         assertEquals(5, BuiltinTemplates.filter("").size)
