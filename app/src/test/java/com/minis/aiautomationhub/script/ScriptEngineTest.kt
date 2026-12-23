@@ -905,6 +905,37 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `repeated loop executes nested condition body on every iteration`() = runTest {
+        val script = ScriptDefinition(
+            id = "loop-nested-condition",
+            name = "Loop with nested condition",
+            steps = listOf(
+                ScriptStep.Loop(
+                    count = 3,
+                    body = listOf(
+                        ScriptStep.Condition(
+                            left = ScriptValue.Num(1.0),
+                            operator = "==",
+                            right = ScriptValue.Num(1.0),
+                            onTrue = listOf(
+                                ScriptStep.Notification("iteration", "still runs", id = "repeated-notification")
+                            ),
+                            onFalse = emptyList(),
+                            id = "repeated-condition"
+                        )
+                    ),
+                    id = "repeated-loop"
+                )
+            )
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals("Nested branch steps inside repeated loop bodies must run every iteration", 3, host.notifications.size)
+    }
+
+    @Test
     fun `loop limited by engine safety limit`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Огромный цикл",
