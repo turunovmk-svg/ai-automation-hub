@@ -90,7 +90,7 @@ jobs:
           STATUS=$(echo "$RESPONSE" | head -1 | awk '{print $2}')
           echo "HTTP status: $STATUS"
           test "$STATUS" = "503" || { echo "FAIL: Expected production fail-closed 503, got $STATUS"; exit 1; }
-          echo "$RESPONSE" | grep -q 'WORKFLOW_API_SECURITY_REVIEW_REQUIRED' || {
+          echo "$RESPONSE" | grep -q 'WORKFLOW_API_AUTH_NOT_CONFIGURED' || {
             echo "FAIL: Expected explicit workflow API security gate code"; exit 1;
           }
 
@@ -102,7 +102,7 @@ jobs:
           echo "$RESPONSE"
           STATUS=$(echo "$RESPONSE" | head -1 | awk '{print $2}')
           test "$STATUS" = "503" || { echo "FAIL: Expected production fail-closed 503, got $STATUS"; exit 1; }
-          echo "$RESPONSE" | grep -q 'WORKFLOW_API_SECURITY_REVIEW_REQUIRED' || {
+          echo "$RESPONSE" | grep -q 'WORKFLOW_API_AUTH_NOT_CONFIGURED' || {
             echo "FAIL: Expected explicit workflow API security gate code"; exit 1;
           }
 

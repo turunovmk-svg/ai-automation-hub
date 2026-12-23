@@ -1,5 +1,5 @@
-# Prototype only: do not deploy until issue #24 is resolved and owner isolation is implemented.
-# Keep the persistent API fail-closed even if this prototype is accidentally deployed.
+# Prototype only: do not deploy until the shared D1 ID and AUTH_SECRET are configured and the security suite passes.
+# Production workflow routes require a valid account JWT and owner-scoped D1 queries; missing auth configuration fails closed.
 name = "ai-automation-hub-workflow-api-prototype"
 main = "src/index.ts"
 compatibility_date = "2026-11-21"
