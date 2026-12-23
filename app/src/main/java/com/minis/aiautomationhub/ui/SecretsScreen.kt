@@ -498,9 +498,15 @@ fun SecretsScreen(
                             }
                         }
                         IconButton(onClick = {
-                            AppSecrets.delete(name)
-                            namesVersion++
-                            message = "Секрет удалён"
+                            try {
+                                AppSecrets.delete(name)
+                                namesVersion++
+                                message = "Секрет удалён"
+                            } catch (_: Exception) {
+                                // A Keystore or persistence failure must not crash the screen
+                                // or report deletion when the secret may still exist.
+                                message = "Не удалось удалить секрет. Проверьте защищённое хранилище и повторите попытку"
+                            }
                         }) {
                             Icon(Icons.Filled.Delete, contentDescription = "Удалить", tint = colors.error)
                         }
