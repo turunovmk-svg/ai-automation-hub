@@ -1,5 +1,7 @@
 package com.minis.aiautomationhub.ui
 
+import com.minis.aiautomationhub.R
+
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
