@@ -1,6 +1,9 @@
 package com.minis.llama.diagnostic
 
 import android.app.Activity
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -46,10 +49,13 @@ class LlamaDiagnosticActivity : ComponentActivity() {
             android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
             android.widget.LinearLayout.LayoutParams.MATCH_PARENT
         )
-        layout.setPadding(16, 16, 16, 16)
+        layout.setPadding(dp(20), dp(20), dp(20), dp(20))
+        layout.setBackgroundColor(Color.rgb(10, 11, 12))
+        scroll.setBackgroundColor(Color.rgb(10, 11, 12))
 
         deviceInfoText = TextView(this)
         deviceInfoText.text = viewModel.deviceInfo
+        styleText(deviceInfoText, Color.rgb(243, 240, 232), "sans-serif-condensed", 13f)
         layout.addView(deviceInfoText)
 
         val selectBtn = Button(this)
@@ -60,6 +66,7 @@ class LlamaDiagnosticActivity : ComponentActivity() {
 
         modelPathText = TextView(this)
         modelPathText.text = "Path: <not selected>"
+        styleText(modelPathText, Color.rgb(156, 163, 169), "monospace", 11f)
         layout.addView(modelPathText)
 
         val loadBtn = Button(this)
@@ -110,12 +117,33 @@ class LlamaDiagnosticActivity : ComponentActivity() {
         layout.addView(exportBtn)
 
         metricsText = TextView(this)
+        styleText(metricsText, Color.rgb(198, 242, 78), "monospace", 11f)
         layout.addView(metricsText)
 
         logText = TextView(this)
         logText.isSingleLine = false
         logText.maxLines = 20
-        layout.addView(logText)
+        logText.setTextColor(Color.rgb(243, 240, 232))
+        logText.textSize = 11f
+        logText.typeface = Typeface.create("monospace", Typeface.NORMAL)
+        logText.setBackgroundColor(Color.rgb(17, 19, 21))
+        logText.setPadding(dp(12), dp(12), dp(12), dp(12))
+        layout.addView(logText, android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(10) })
+
+        actionButtons.forEach { button ->
+            button.backgroundTintList = ColorStateList.valueOf(Color.rgb(198, 242, 78))
+            button.setTextColor(Color.rgb(10, 11, 12))
+            button.typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            button.textSize = 12f
+            button.setPadding(dp(16), dp(10), dp(16), dp(10))
+            (button.layoutParams as? android.widget.LinearLayout.LayoutParams)?.let { params ->
+                params.bottomMargin = dp(8)
+                button.layoutParams = params
+            }
+        }
 
         scroll.addView(layout)
         setContentView(scroll)
@@ -126,6 +154,16 @@ class LlamaDiagnosticActivity : ComponentActivity() {
     override fun onDestroy() {
         viewModel.shutdown()
         super.onDestroy()
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    private fun styleText(view: TextView, color: Int, family: String, sizeSp: Float) {
+        view.setTextColor(color)
+        view.typeface = Typeface.create(family, Typeface.NORMAL)
+        view.textSize = sizeSp
+        view.setPadding(0, dp(6), 0, dp(6))
     }
 
     private fun updateUI() {

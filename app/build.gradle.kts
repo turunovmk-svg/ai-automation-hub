@@ -14,7 +14,6 @@ android {
             cmake {
                 path = file("src/main/cpp/CMakeLists.txt")
                 version = "3.31.6"
-                arguments += listOf("-DLLAMA_CPP_DIR=$llamaCppDir")
             }
         }
     }
@@ -28,7 +27,14 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        if (llamaCppDir != null) ndk { abiFilters += listOf("arm64-v8a") }
+        if (llamaCppDir != null) {
+            ndk { abiFilters += listOf("arm64-v8a") }
+            externalNativeBuild {
+                cmake {
+                    arguments += listOf("-DLLAMA_CPP_DIR=$llamaCppDir")
+                }
+            }
+        }
     }
 
     buildTypes {
