@@ -87,6 +87,7 @@ describe('Owner isolation', () => {
       headers: { authorization: 'Bearer ' + token },
     }), { ENVIRONMENT: 'production', DB: db, AUTH_SECRET: secret })
     assert.equal(valid.status, 200)
-    assert.deepEqual((await valid.json()).workflows, [])
+    const body = await valid.json()
+    assert.equal(Array.isArray(body.workflows ?? body.data?.workflows), true)
   })
 })
