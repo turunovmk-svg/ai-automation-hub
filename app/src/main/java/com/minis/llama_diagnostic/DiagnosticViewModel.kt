@@ -162,14 +162,21 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun onModelFileSelected(uri: Uri) {
+        if (!nativeRuntimeAvailable) {
+            appendLog("Model import unavailable: the native llama.cpp runtime is not installed in this build")
+            postUi { uiCallback?.invoke() }
+            return
+        }
         modelCopyCancellationRequested = false
         bg {
             modelCopyActive = true
+            postUi { uiCallback?.invoke() }
             try {
                 loadModelFromUri(uri)
             } finally {
                 modelCopyActive = false
                 modelCopyCancellationRequested = false
+                postUi { uiCallback?.invoke() }
             }
         }
     }
@@ -178,82 +185,81 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
         modelCopyCancellationRequested = true
         modelCopyActive = false
         appendLog("Model operation cancellation requested")
+        postUi { uiCallback?.invoke() }
     }
 
     private fun loadModelFromUri(uri: Uri): Boolean {
         val resolver = ctx.contentResolver
-        val input = resolver.openInputStream(uri)
-        if (input == null) {
-            appendLog("Unable to open selected model")
-            return false
-        }
         val originalName = getDisplayName(resolver, uri) ?: "model.gguf"
         val displayName = sanitizeModelFileName(originalName)
         if (!displayName.endsWith(".gguf", ignoreCase = true)) {
             appendLog("Unsupported model file name/type; select a GGUF model")
-            input.close()
             return false
         }
+
         val destDir = File(ctx.filesDir, "llama_models")
         if (!destDir.exists() && !destDir.mkdirs()) {
             appendLog("Unable to create private model directory")
-            input.close()
             return false
         }
         if (!destDir.isDirectory) {
             appendLog("Private model path is not a directory")
-            input.close()
+            return false
+        }
+        val canonicalDir = destDir.canonicalFile
+        val destFile = File(canonicalDir, displayName)
+        if (destFile.canonicalFile.parentFile != canonicalDir) {
+            appendLog("Rejected model path outside private storage")
             return false
         }
 
-        val stat = StatFs(destDir.path)
-        val freeBytes = stat.availableBytes
-        val descriptor = resolver.openAssetFileDescriptor(uri, "r")
-        val size = descriptor?.declaredLength ?: -1L
-        descriptor?.close()
+        val size = resolver.openAssetFileDescriptor(uri, "r").use { it?.declaredLength ?: -1L }
         val neededBytes = requiredModelStorageBytes(size)
+        val freeBytes = StatFs(canonicalDir.path).availableBytes
         if (freeBytes < neededBytes) {
             appendLog("Not enough free space (need ~${neededBytes / 1024 / 1024} MB, have ${freeBytes / 1024 / 1024} MB)")
-            input.close()
             return false
         }
 
-        val destFile = File(destDir, displayName)
-        if (destFile.exists() && destFile.length() == size && size > 0) {
+        if (destFile.isFile && size > 0L && destFile.length() == size && hasGgufMagic(destFile)) {
             modelPath = destFile.absolutePath
             modelSizeBytes = destFile.length()
             appendLog("Model already present: $modelPath (${destFile.length() / 1024 / 1024} MB)")
-            input.close()
-            loadModelNow()
-            return true
+            return loadModelNow()
         }
 
-        val tempFile = File(destDir, ".model_copy.tmp")
+        val tempFile = File(canonicalDir, ".model_copy.tmp")
+        tempFile.delete()
         var cancelled = false
         var copiedBytes = 0L
         try {
-            val buf = ByteArray(64 * 1024)
-            tempFile.outputStream().use { out ->
-                var read: Int
-                while (true) {
-                    if (!modelCopyActive || modelCopyCancellationRequested) {
-                        cancelled = true
-                        appendLog("Model copy cancelled")
-                        break
+            val input = resolver.openInputStream(uri)
+                ?: throw IOException("Unable to open selected model")
+            input.use { source ->
+                tempFile.outputStream().use { out ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        if (!modelCopyActive || modelCopyCancellationRequested || isShuttingDown) {
+                            cancelled = true
+                            break
+                        }
+                        if (StatFs(canonicalDir.path).availableBytes < 50L * 1024 * 1024) {
+                            throw IOException("Import stopped to preserve 50 MB of free storage")
+                        }
+                        val read = source.read(buffer)
+                        if (read == -1) break
+                        out.write(buffer, 0, read)
+                        copiedBytes += read.toLong()
                     }
-                    read = input.read(buf)
-                    if (read == -1) break
-                    out.write(buf, 0, read)
-                    copiedBytes += read.toLong()
+                    if (!cancelled) out.fd.sync()
                 }
-                if (!cancelled) out.fd.sync()
             }
-            input.close()
             if (cancelled) {
                 tempFile.delete()
+                appendLog("Model copy cancelled")
                 return false
             }
-            if (size > 0 && copiedBytes != size) {
+            if (size > 0L && copiedBytes != size) {
                 tempFile.delete()
                 appendLog("Model copy size mismatch: expected $size bytes, copied $copiedBytes")
                 return false
@@ -264,18 +270,21 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
                 return false
             }
             if (!tempFile.renameTo(destFile)) {
-                throw IOException("Failed to rename temporary model file")
+                throw IOException("Failed to move imported model into private storage")
             }
+
             modelPath = destFile.absolutePath
             modelSizeBytes = destFile.length()
-            appendLog("Model copied: $modelPath (${destFile.length() / 1024 / 1024} MB)")
-            loadModelNow()
-            return true
-        } catch (e: IOException) {
-            input.close()
+            appendLog("Model copied to private storage: $modelPath (${destFile.length() / 1024 / 1024} MB)")
+            return loadModelNow()
+        } catch (e: Exception) {
             tempFile.delete()
-            appendLog("Copy failed: ${e.message}")
+            appendLog("Model import failed: ${e.message ?: e.javaClass.simpleName}")
             return false
+        } finally {
+            modelCopyActive = false
+            modelCopyCancellationRequested = false
+            postUi { uiCallback?.invoke() }
         }
     }
 
@@ -296,24 +305,26 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     /** Called only from the serialized background worker. */
-    private fun loadModelNow() {
+    private fun loadModelNow(): Boolean {
         if (modelPath.isBlank()) {
             appendLog("No model path selected")
-            return
+            return false
         }
-        try {
+        return try {
             val startedAt = System.currentTimeMillis()
             engine.loadModel(modelPath)
             loadTimeMs = (System.currentTimeMillis() - startedAt).toDouble()
             isModelLoaded = true
             isContextPrepared = false
             engineState = InferenceEngine.EngineState.ModelReady
-            appendLog("Model loaded: $modelPath")
+            appendLog("Model loaded successfully: $modelPath")
+            true
         } catch (e: Exception) {
             isModelLoaded = false
             isContextPrepared = false
             engineState = InferenceEngine.EngineState.Error(e.message ?: "Model loading failed")
             appendLog("Load failed: ${e.message ?: e.javaClass.simpleName}")
+            false
         }
     }
 

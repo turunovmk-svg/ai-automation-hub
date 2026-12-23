@@ -2269,3 +2269,8 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Added explicit loaded-model/context-ready/generating states and preconditions before inference; unload clears model/context state.
 - Diagnostic log growth is bounded; cancellation remains available while a model is copied or tokens are generated.
 - The operator screen exposes model/context/generation status and distinguishes primary actions from secondary controls. Native inference still depends on an optional compatible llama.cpp/NDK build.
+
+### Model import safety hardening — 2026-12-24
+
+- GGUF imports are restricted to app-private storage with canonical-path checks, size verification, valid GGUF magic, bounded storage estimates and a reserve-space guard during copy.
+- Missing native runtime blocks expensive model copies; model loading stays on the existing serialized worker. The UI shows explicit model/context/generation state and enables cancellation only during cancellable operations.

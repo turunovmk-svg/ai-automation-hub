@@ -23,6 +23,14 @@ class DesignSystemTypographyTest {
     }
 
     @Test
+    fun `editorial and technical font families are assigned by role`() {
+        assertTrue(LightHubTypography.displayLarge.fontFamily == Archivo)
+        assertTrue(LightHubTypography.bodyMedium.fontFamily == Archivo)
+        assertTrue(LightHubTypography.monoMedium.fontFamily == Mono)
+        assertTrue(LightHubTypography.monoSmall.fontFamily == Mono)
+    }
+
+    @Test
     fun `light and dark themes share typography metrics`() {
         assertTrue(LightHubTypography == DarkHubTypography)
     }
