@@ -2147,3 +2147,30 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 7. Complete Telegram search/save-to-Saved-Messages/dedupe and X/TikTok auth/API contracts.
 8. Reconcile PRs #15–#21 file-by-file and maintain this ledger plus `PROJECT_INDEX.md` as the only canonical project index/status records.
 9. Only after automated gates pass, request separate approval for remote APK packaging/device validation. Never merge, deploy or release without explicit approval.
+
+
+## Diagnostic checkpoint — 2026-12-23 18:20 EET
+
+### Source of truth and CI evidence
+- Branch: `fix/p0-main-kotlin-compile-2026-12-22`
+- Exact source HEAD: `0d68a3953a939f802d814bb52980a289e6a721a3`
+- PR #23: open/draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Exact-head GitHub Actions [run #997](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51369255499): **Android source compile + JVM tests PASS; backend checks/tests PASS**. No APK packaging.
+- Run #988 on prior SHA failed the nested-condition resume regression test (388 tests, 1 failure). The subsequent branch update changed the Foreach-resume expectation to the correct fail-closed contract; run #997 on the newer exact SHA passed.
+- Do not erase historical failures from the ledger; distinguish latest status from older failed attempts.
+
+### Confirmed gaps / diagnostic findings
+- Root `README.md` was missing although project instructions and the index described it as the first canonical entry point. It is being restored in this batch.
+- Current `PROJECT_INDEX.md` was stale: it named SHA `9d7e10b...` and said exact-head CI was not confirmed, despite newer source HEAD `0d68a395...` and passing run #997. The index is being synchronized.
+- Runtime checkpointing still has an unavoidable exactly-once limitation across an abrupt process death after a remote side effect succeeds but before durable checkpoint commit. The engine must not promise exactly-once external delivery without destination-side idempotency.
+- Foreach/Loop checkpoints do not persist the active iteration; resume within an incomplete loop must continue to fail closed until iteration-scoped state is implemented.
+- Manually connected structured graph nodes (`Condition`, `Loop`, `Foreach`, `UserConfirmation`) are intentionally rejected by the flat graph interpreter; this remains a product gap, not a verified feature.
+- Cloudflare production activation is blocked pending real shared D1 ID, matching Worker auth secret configuration outside chat, and verified cross-owner access tests.
+- Repository root still contains legacy CI configuration directories/files (`.circleci/`, `.gitlab-ci.yml`) although GitHub Actions is the preferred gate. Do not delete them blindly; inventory active triggers and references before cleanup.
+- A `llama-diagnostic/` root directory remains. Gradle settings must be treated as the authority for whether it is a separate build module; preserve the requirement that diagnostics stay in the main app.
+
+### Readiness and estimate
+- Overall completion remains **45%** (scope-based estimate; this diagnostic batch does not justify increasing it).
+- Remaining work: **55%**.
+- Planning estimate to a usable full product: **140–250 engineering hours, roughly 6–11 weeks**, subject to backend configuration, graph/runtime parity, device-only findings and integration API constraints.
+- APK/device/release readiness remains **0%** until the agreed readiness gate and separate approval.
