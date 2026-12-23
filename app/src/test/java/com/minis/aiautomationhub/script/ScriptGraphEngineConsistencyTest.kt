@@ -203,7 +203,8 @@ class ScriptGraphEngineConsistencyTest {
 
         scripts.forEach { script ->
             val host = FakeHost()
-            val result = runTest { ScriptEngine(host).execute(script) }
+            lateinit var result: ExecutionResult
+            runTest { result = ScriptEngine(host).execute(script) }
             assertEquals(ScriptStatus.FAILED, result.status)
             assertEquals("UNSUPPORTED_CUSTOM_GRAPH", result.error)
             assertTrue(host.notifications.isEmpty())
