@@ -8,7 +8,7 @@ This is the compact entry point for continuing implementation. The requirements 
 - Active branch: `fix/p0-main-kotlin-compile-2026-12-22`
 - Latest verified source SHA: `5dd34ae03347bdd5222809559623d01618f2b3be`; exact-head GitHub Actions run [#1075](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51414505633) passed backend checks/tests and Android Kotlin compilation/JVM unit tests. No APK packaging.
 - PR #23 remains open/draft/unmerged. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
-- JWT expiry and optional `nbf`/`iat` validation passed exact-head CI. Current unverified batch validates the legacy simulated trigger request content type/body and suppresses parser details in client errors. Current code HEAD is `4926c23c6fb54fe0d0e439d2fe2e241c10292794`; exact-head CI is pending.
+- JWT expiry and optional `nbf`/`iat` validation passed exact-head CI run #1075. The legacy simulated trigger endpoint now validates JSON content type/body and no longer returns parser details. Current batch additionally enforces the 64 KiB request limit while streaming (even without Content-Length), validates Content-Length strictly, and accepts only valid JSON media types. Current source/test SHAs: `1d8a6ee84582ac43f4dbd84671995c5d578b6e53` / `75a5c8223da76a8392c06f9345b863f0a98bafda`; exact-head CI pending.
 - No device testing, merge, deploy or release. Production backend ownership/config parity, process-death recovery, browser agent loop and provider integrations remain major gaps.
 
 ## Mandatory continuation routine
