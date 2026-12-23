@@ -3,6 +3,8 @@
 Status labels: `VERIFIED`, `PARTIAL`, `MISSING`, `UNVERIFIED`. A status may only be upgraded with evidence in `docs/REQUIREMENTS_LEDGER.md`.
 
 ## Active implementation slice — 2026-12-23
+- [x] Add reduced-motion-aware entry/telemetry/live-run transitions while preserving the operational-sheet visual system; see `docs/design/OPEN_UI_MOTION_REFERENCES.md`.
+- [x] Render manual workflow edges as restrained Bézier curves and animate node/port selection without changing persisted graph coordinates; exact-head source CI is pending for `b8e53cea3882a02a6bca9f29eface64e09811dc7`.
 
 - [x] Preserve selected output-port identity for manually created graph edges (`ScriptDefinition.connectionPorts`); retain backward compatibility for legacy `connections` JSON.
 - [x] Render and list manual edges with their port IDs; allow deletion of a specific port edge without deleting another edge from the same node to the same target.

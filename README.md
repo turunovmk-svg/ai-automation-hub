@@ -14,9 +14,9 @@ Use this order at the start of every work session:
 ## Current repository status
 
 - Development branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Latest exact-head source verification: commit `5dd34ae03347bdd5222809559623d01618f2b3be`, GitHub Actions run [#1075](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51414505633) passed backend checks/tests and Android Kotlin compilation/JVM unit tests (no APK packaging).
-- JWT temporal-claim hardening passed exact-head CI. The current unverified batch adds streamed request-body size enforcement, strict Content-Length validation, precise JSON media-type handling, and regression tests; exact-head CI is pending.
-- This is not a release-ready or device-tested claim. The debug APK is for manual smoke testing only. Graph/runtime parity, durable process-death recovery, managed AI browser, provider integrations and production backend configuration remain incomplete.
+- Latest source HEAD: `b8e53cea3882a02a6bca9f29eface64e09811dc7`; exact-head GitHub Actions run [#1088](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51442277795) is pending. Last confirmed source gate [#1087](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51441892130) passed Android Kotlin compilation/JVM unit tests and backend checks/tests (no APK packaging).
+- Current UI batch adds restrained Bézier graph connections and animated node/port emphasis, preserving the graphite/lime/paper system. See `docs/design/OPEN_UI_MOTION_REFERENCES.md`.
+- This is not a release-ready or device-tested claim. Graph/runtime parity, durable workflow dispatch, production backend ownership/configuration, process-death recovery, managed AI browser and provider integrations remain incomplete.
 
 ## Safety and contribution rules
 

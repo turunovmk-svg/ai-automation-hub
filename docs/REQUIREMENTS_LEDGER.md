@@ -1,3 +1,24 @@
+## Current implementation checkpoint — 2026-12-23, source HEAD `b8e53cea3882a02a6bca9f29eface64e09811dc7`
+
+- Exact-head CI run [#1088](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51442277795) was in progress at checkpoint creation. Do not mark this SHA verified until both jobs complete.
+- Last confirmed source gate: [run #1087](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51441892130), SHA `a55114307d682b2f37bd2fd325b98104223d57fc`, passed Android Kotlin compilation/JVM unit tests and backend checks/tests; no APK packaging.
+- UI files changed on current source: `app/src/main/java/com/minis/aiautomationhub/ui/GraphEditor.kt` (curved Bézier edges, animated selected-node border, animated active-port border), `app/src/main/java/com/minis/aiautomationhub/ui/HomeScreen.kt` (live runner state panel and reduced-motion aware transitions), `app/src/main/java/com/minis/aiautomationhub/ui/CommonComponents.kt` (staggered list and telemetry transitions), `app/src/main/java/com/minis/aiautomationhub/ui/HubMotion.kt` (Android animator setting respected).
+- Motion references and verification checklist: `docs/design/OPEN_UI_MOTION_REFERENCES.md`. Existing graphite/lime/paper palette and technical typography are preserved; no gradients or unrelated design system introduced.
+- Branch `fix/p0-main-kotlin-compile-2026-12-22`; PR #23 remains open/draft/unmerged; `main` stays `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK, device test, merge, deploy or release.
+- Known unverified UI behaviors: actual narrow-device/large-font visual review; completion/cancel/failure run-panel transitions on device; graph curve alignment during live drag/zoom/pan. CI is source verification, not device proof.
+- Product-level blockers remain production D1/Worker configuration and ownership verification, durable workflow dispatch/status, full graph/runtime semantics and iteration-aware resume, managed browser agent loop, provider/social integrations and native llama.cpp inference validation.
+
+### План следующих действий
+
+1. Confirm exact-head CI run #1088 on `b8e53cea3882a02a6bca9f29eface64e09811dc7`; fix any failure at source.
+2. Add/verify focused graph/runtime parity regression cases before expanding supported graph semantics; do not permit ambiguous custom graph execution to trigger side effects.
+3. Continue the highest-value functional slice (workflow preflight/engine/checkpoint consistency), then one combined CI gate after the coherent batch.
+4. Reconcile production Worker/D1 configuration and cross-owner tests without deploying or pasting credentials.
+5. Verify screen motion on an actual device only after separate user authorization; do not package APKs or run POCO M5 tests now.
+6. Keep PR #23 open and `main` unchanged.
+
+---
+
 ## Latest continuation checkpoint — 2026-12-23
 
 - Current in-progress API hardening: `readJsonBody` now counts bytes from the request stream and returns 413 once the configured cap is exceeded, even if Content-Length is absent or misleading. Malformed Content-Length returns 400. JSON media type matching rejects `application/jsonp` while allowing `application/json` parameters and structured `+json` types. Regression coverage added in `backend/tests/api-errors.test.js`. Source commit `1d8a6ee84582ac43f4dbd84671995c5d578b6e53`; tests commit `75a5c8223da76a8392c06f9345b863f0a98bafda`; exact-head CI pending.

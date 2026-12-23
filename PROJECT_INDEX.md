@@ -6,10 +6,12 @@ This is the compact entry point for continuing implementation. The requirements 
 
 - Repository: `turunovmk-svg/ai-automation-hub`
 - Active branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Latest verified source SHA: `5dd34ae03347bdd5222809559623d01618f2b3be`; exact-head GitHub Actions run [#1075](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51414505633) passed backend checks/tests and Android Kotlin compilation/JVM unit tests. No APK packaging.
+- Current source HEAD: `b8e53cea3882a02a6bca9f29eface64e09811dc7`. GitHub Actions run [#1088](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51442277795) is in progress for this exact SHA at the time of this checkpoint.
+- Last verified source SHA: `a55114307d682b2f37bd2fd325b98104223d57fc`; exact-head GitHub Actions run [#1087](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51441892130) passed Android Kotlin compilation/JVM unit tests and backend checks/tests. No APK packaging.
+- UI motion slice on the current head adds curved Bézier graph connections and animated node/active-port emphasis while preserving the “Оперативный лист” palette and graph hit targets. Prior motion work adds staggered rows, live run state, telemetry transitions and system reduced-motion support. Design references: `docs/design/OPEN_UI_MOTION_REFERENCES.md`.
 - PR #23 remains open/draft/unmerged. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
-- JWT expiry and optional `nbf`/`iat` validation passed exact-head CI run #1075. The legacy simulated trigger endpoint now validates JSON content type/body and no longer returns parser details. Current batch additionally enforces the 64 KiB request limit while streaming (even without Content-Length), validates Content-Length strictly, and accepts only valid JSON media types. Current source/test SHAs: `1d8a6ee84582ac43f4dbd84671995c5d578b6e53` / `75a5c8223da76a8392c06f9345b863f0a98bafda`; exact-head CI pending.
-- No device testing, merge, deploy or release. Production backend ownership/config parity, process-death recovery, browser agent loop and provider integrations remain major gaps.
+- No device testing, merge, deploy or release. Major remaining gaps: production backend ownership/config parity and durable workflow dispatch; structured graph/runtime parity and safe checkpoint/resume; managed browser agent loop; provider/social integrations; Llama Diagnostic native inference verification.
+- Readiness remains an engineering estimate, not a release claim: approximately 48% overall. A complete product is not realistically finishable in one day; prioritize compile-safe core execution, security gates, high-value UX and honest verification.
 
 ## Mandatory continuation routine
 
