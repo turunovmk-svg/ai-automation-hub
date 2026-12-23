@@ -79,28 +79,32 @@ jobs:
           echo "HTTP status: $STATUS"
           test "$STATUS" = "200" || { echo "FAIL: Expected 200, got $STATUS"; exit 1; }
 
-      - name: HTTP smoke test — POST /workflows/test
+      - name: HTTP smoke test — production workflow API gate
         working-directory: ./backend
         run: |
-          echo "=== POST /workflows/test ==="
+          echo "=== POST /workflows/test without trusted identity ==="
           RESPONSE=$(curl -s -i -X POST http://127.0.0.1:8787/workflows/test \
             -H "Content-Type: application/json" \
             -d '{"input":"hello automation","idempotencyKey":"test-key-001"}')
           echo "$RESPONSE"
-          echo ""
           STATUS=$(echo "$RESPONSE" | head -1 | awk '{print $2}')
           echo "HTTP status: $STATUS"
-          test "$STATUS" = "202" || { echo "FAIL: Expected 202, got $STATUS"; exit 1; }
-          WORKFLOW_ID=$(echo "$RESPONSE" | grep -o '"workflowId":"[^"]*"' | head -1 | cut -d'"' -f4)
-          echo "Workflow ID: $WORKFLOW_ID"
-          echo "WORKFLOW_ID=$WORKFLOW_ID" >> $GITHUB_ENV
+          test "$STATUS" = "503" || { echo "FAIL: Expected production fail-closed 503, got $STATUS"; exit 1; }
+          echo "$RESPONSE" | grep -q 'WORKFLOW_API_SECURITY_REVIEW_REQUIRED' || {
+            echo "FAIL: Expected explicit workflow API security gate code"; exit 1;
+          }
 
-      - name: HTTP smoke test — GET /workflows/test/:id
+      - name: HTTP smoke test — production workflow read gate
         working-directory: ./backend
         run: |
-          echo "=== GET /workflows/test/${WORKFLOW_ID} ==="
-          curl -s -i "http://127.0.0.1:8787/workflows/test/${WORKFLOW_ID}"
-          echo ""
+          echo "=== GET /workflows/test/example without trusted identity ==="
+          RESPONSE=$(curl -s -i "http://127.0.0.1:8787/workflows/test/example")
+          echo "$RESPONSE"
+          STATUS=$(echo "$RESPONSE" | head -1 | awk '{print $2}')
+          test "$STATUS" = "503" || { echo "FAIL: Expected production fail-closed 503, got $STATUS"; exit 1; }
+          echo "$RESPONSE" | grep -q 'WORKFLOW_API_SECURITY_REVIEW_REQUIRED' || {
+            echo "FAIL: Expected explicit workflow API security gate code"; exit 1;
+          }
 
       - name: Stop Wrangler dev server
         if: always()
