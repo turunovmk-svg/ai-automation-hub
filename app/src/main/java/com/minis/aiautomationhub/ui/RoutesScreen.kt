@@ -547,19 +547,63 @@ fun RoutesScreen(
                     }
                 }
 
-                // Валидация
+                // Валидация: каждая проблема со связанной нодой ведёт прямо к её редактору.
                 if (issues.isNotEmpty()) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 6.dp)
                     ) {
-                        issues.take(5).forEach { issue ->
+                        Text(
+                            text = "ПРОВЕРКА СЦЕНАРИЯ · ${issues.count { it.severity.name == "ERROR" }} ОШИБ. · ${issues.count { it.severity.name == "WARNING" }} ПРЕДУПР.",
+                            style = typography.monoSmall,
+                            color = if (issues.any { it.severity.name == "ERROR" }) colors.error else colors.warning,
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
+                        issues.take(8).forEach { issue ->
+                            val canOpenStep = issue.stepId != null &&
+                                editing?.let { findStepRecursively(it.steps, issue.stepId) } != null
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (canOpenStep) Modifier.clickable {
+                                            val stepId = issue.stepId
+                                            val current = editing
+                                            if (stepId != null && current != null) {
+                                                findStepRecursively(current.steps, stepId)?.let { step ->
+                                                    selectedStepId = stepId
+                                                    stepToEdit = step
+                                                    validationMessage = "Открыт шаг «${stepLabelOf(step)}» для исправления"
+                                                }
+                                            }
+                                        } else Modifier
+                                    )
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${if (issue.severity.name == "ERROR") "✗" else "⚠"} ${issue.message}",
+                                    style = typography.monoSmall,
+                                    color = if (issue.severity.name == "ERROR") colors.error else colors.warning,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (canOpenStep) {
+                                    Text(
+                                        text = "ИСПРАВИТЬ →",
+                                        style = typography.monoSmall,
+                                        color = colors.plot,
+                                        modifier = Modifier.padding(start = 8.dp)
+                                    )
+                                }
+                            }
+                        }
+                        if (issues.size > 8) {
                             Text(
-                                text = "${if (issue.severity.name == "ERROR") "✗" else "⚠"} ${issue.message}",
+                                text = "Ещё проблем: ${issues.size - 8}. Исправляйте показанные ошибки по очереди.",
                                 style = typography.monoSmall,
-                                color = if (issue.severity.name == "ERROR") colors.error else colors.warning,
-                                modifier = Modifier.padding(vertical = 2.dp)
+                                color = colors.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 3.dp)
                             )
                         }
                     }
