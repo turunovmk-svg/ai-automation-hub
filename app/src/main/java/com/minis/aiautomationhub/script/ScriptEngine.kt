@@ -370,17 +370,17 @@ class ScriptEngine(
             }
             executeStep(step)
             if (isBranch) {
-                // Вложенные шаги (Condition ветка, тело Foreach/Loop с trackCompletion=true):
-                // проверяем отмену ПЕРЕД добавлением в completedStepIds, чтобы
-                // при отмене шаг не считался завершённым.
-                if (isCancelled()) {
-                    notifyCheckpoint()
-                    throw kotlinx.coroutines.CancellationException("Выполнение отменено")
-                }
+                // executeStep вернул управление успешно: побочный эффект шага уже завершён.
+                // Сначала фиксируем его в checkpoint, затем реагируем на отмену. Иначе
+                // отмена между возвратом host и этим участком приводила к повторному
+                // уведомлению/HTTP-запросу при resume.
                 if (trackCompletion) {
                     completedStepIds.add(step.id)
                 }
                 notifyCheckpoint()
+                if (isCancelled()) {
+                    throw kotlinx.coroutines.CancellationException("Выполнение отменено")
+                }
             } else {
                 // Верхний уровень шага: добавляем в completedStepIds, сохраняем чекпоинт,
                 // а затем проверяем отмену — шаг считается выполненным даже при отмене.
