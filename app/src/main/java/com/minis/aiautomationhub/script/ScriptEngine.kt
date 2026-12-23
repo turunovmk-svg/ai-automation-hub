@@ -313,6 +313,14 @@ class ScriptEngine(
             throw ScriptExecutionException("Обнаружен цикл в ручном графе; выполнение остановлено")
         }
 
+        // Preflight the execution budget before the first external side effect.
+        // Otherwise an oversized graph could publish/notify for 10,000 nodes and
+        // only then fail on the next node, leaving a partially applied workflow.
+        val pendingStepCount = ordered.count { it !in completedStepIds }
+        if (pendingStepCount > MAX_STEPS_PER_RUN - stepCount) {
+            throw ScriptExecutionException("Превышен лимит шагов за запуск ($MAX_STEPS_PER_RUN)")
+        }
+
         for (id in ordered) {
             if (id in completedStepIds) continue
             currentTopIndex = indexById.getValue(id)

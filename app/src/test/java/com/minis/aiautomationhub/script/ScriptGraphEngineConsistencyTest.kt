@@ -259,6 +259,27 @@ class ScriptGraphEngineConsistencyTest {
     }
 
     @Test
+    fun `oversized manual graph is rejected before host side effects`() = runTest {
+        val steps = (0..MAX_STEPS_PER_RUN).map { index ->
+            ScriptStep.Notification("N$index", "SHOULD-NOT-RUN", id = "node-$index")
+        }
+        val script = ScriptDefinition(
+            id = "manual-oversized",
+            name = "Manual oversized graph",
+            steps = steps,
+            // Activates manual graph execution while retaining deterministic list-order fallback.
+            connections = mapOf("node-0" to listOf("node-1"))
+        )
+
+        val host = FakeHost()
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error?.contains("лимит", ignoreCase = true) == true)
+        assertTrue(host.notifications.isEmpty())
+    }
+
+    @Test
     fun `manual graph cycle is rejected before host side effects`() = runTest {
         val script = ScriptDefinition(
             id = "manual-cycle",
