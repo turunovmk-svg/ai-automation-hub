@@ -14,14 +14,14 @@ Use this order at the start of every work session:
 ## Current repository status
 
 - Development branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Latest source commit: `98463b0c1eee841bd528647a2284edef88a2980c` (secret-delete failure handling); exact-head CI is **pending/not yet observed**.
-- Previous exact-head baseline `4e3d64d1fc381b14c95f848bbc444eb91f48c778` passed GitHub Actions run [#1000](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51381207183): Android source compilation/JVM tests and backend checks/tests. The new UI error-path change is not covered by that older run.
-- This is not a release-ready claim. Graph/runtime parity, durable process-death recovery, managed AI browser, provider integrations and production backend configuration remain incomplete.
+- Latest source commit verified green: `da0866eabfcda1dddd30675896639b8ca217bb2f` ([GitHub Actions #1009](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51389929981)): Android Kotlin compilation/JVM unit tests and backend checks/tests passed.
+- Current branch head `58905e9b3384d0fdce4c7dc323d6f06c8164c0da` adds a **manual opt-in** debug APK artifact path to the workflow. Pull-request and push checks remain source-only; APK packaging happens only when `workflow_dispatch` is manually run with `package_debug_apk=true`. Exact-head CI for this workflow-only commit is pending.
+- This is not a release-ready or device-tested claim. The debug APK is for manual smoke testing only. Graph/runtime parity, durable process-death recovery, managed AI browser, provider integrations and production backend configuration remain incomplete.
 
 ## Safety and contribution rules
 
 - Keep Llama Diagnostic as an in-app technical feature; do not introduce a separate APK/workflow.
 - GitHub Actions is the sole intended CI gate; legacy CircleCI/GitLab configuration files are retained but disabled to avoid duplicate runs and accidental APK/release jobs.
-- Do not merge to `main`, deploy, release, package an APK, or run device tests without explicit user approval.
+- Do not merge to `main`, deploy or release without explicit user approval. APK packaging is disabled for normal CI and may be invoked only through the manual debug-artifact workflow input; do not run device tests on POCO M5 without explicit approval.
 - Never commit secrets. Production Cloudflare activation remains blocked until D1/auth configuration and owner isolation are verified.
 - A passing CI run proves only the checks on its exact SHA, not device behavior or end-to-end production readiness.
