@@ -2263,3 +2263,9 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Added Archivo variable font for the main interface and IBM Plex Mono Regular/Medium/Bold for technical labels, logs and metrics.
 - Compose design-system text now defaults to Archivo; mono styles use the bundled IBM Plex Mono family. This removes device-dependent system-font fallback for the main visual hierarchy.
 - Preserved upstream SIL Open Font License 1.1 notices under `docs/licenses/`. Font sources: Google Fonts repository; Archivo Project Authors and IBM Corp. / IBM Plex contributors.
+
+### Llama Diagnostic state machine — 2026-12-24
+
+- Added explicit loaded-model/context-ready/generating states and preconditions before inference; unload clears model/context state.
+- Diagnostic log growth is bounded; cancellation remains available while a model is copied or tokens are generated.
+- The operator screen exposes model/context/generation status and distinguishes primary actions from secondary controls. Native inference still depends on an optional compatible llama.cpp/NDK build.

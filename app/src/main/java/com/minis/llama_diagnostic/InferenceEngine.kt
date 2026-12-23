@@ -25,6 +25,7 @@ interface InferenceEngine {
         object Initialized : EngineState()
         object LoadingModel : EngineState()
         object ModelReady : EngineState()
+        object ContextReady : EngineState()
         object Processing : EngineState()
         object Generating : EngineState()
         data class Error(val message: String) : EngineState()

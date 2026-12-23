@@ -16,11 +16,10 @@ import android.widget.EditText
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 
-class LlamaDiagnosticActivity : ComponentActivity() {
+class LlamaDiagnosticActivity : androidx.activity.ComponentActivity() {
 
     private lateinit var viewModel: DiagnosticViewModel
     private lateinit var modelPathText: TextView
@@ -169,14 +168,17 @@ class LlamaDiagnosticActivity : ComponentActivity() {
             android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(10) })
 
+        val primaryButtons = setOf("ВЫБРАТЬ ФАЙЛ GGUF", "ЗАГРУЗИТЬ МОДЕЛЬ", "ЗАПУСТИТЬ ДИАГНОСТИКУ")
         actionButtons.forEach { button ->
-            button.backgroundTintList = ColorStateList.valueOf(Color.rgb(198, 242, 78))
-            button.setTextColor(Color.rgb(10, 11, 12))
+            val primary = button.text.toString() in primaryButtons
+            button.backgroundTintList = ColorStateList.valueOf(if (primary) Color.rgb(198, 242, 78) else Color.rgb(35, 38, 40))
+            button.setTextColor(if (primary) Color.rgb(10, 11, 12) else Color.rgb(243, 240, 232))
             button.typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
             button.textSize = 13f
+            button.isAllCaps = false
             button.setPadding(dp(16), dp(10), dp(16), dp(10))
             (button.layoutParams as? android.widget.LinearLayout.LayoutParams)?.let { params ->
-                params.bottomMargin = dp(8)
+                params.bottomMargin = dp(6)
                 button.layoutParams = params
             }
         }
@@ -204,19 +206,35 @@ class LlamaDiagnosticActivity : ComponentActivity() {
 
     private fun updateUI() {
         val busy = viewModel.isBusy
-        actionButtons.forEach { it.isEnabled = !busy || it.text == "ОТМЕНИТЬ ОПЕРАЦИЮ" }
+        val cancel = actionButtons.firstOrNull { it.text.toString().startsWith("ОТМЕНИТЬ") }
+        if (cancel != null) {
+            cancel.isEnabled = busy && (viewModel.isGenerating || viewModel.modelCopyActive)
+            cancel.text = when {
+                viewModel.modelCopyActive -> "ОТМЕНИТЬ КОПИРОВАНИЕ"
+                viewModel.isGenerating -> "ОТМЕНИТЬ ГЕНЕРАЦИЮ"
+                else -> "ОТМЕНИТЬ ОПЕРАЦИЮ"
+            }
+        }
+        actionButtons.forEach { button ->
+            if (!button.text.toString().startsWith("ОТМЕНИТЬ")) {
+                button.isEnabled = !busy
+            }
+        }
         nativeRequiredButtons.forEach { it.isEnabled = !busy && viewModel.nativeRuntimeAvailable }
-        runtimeStatusText.text = if (viewModel.nativeRuntimeAvailable) {
-            "NATIVE ENGINE · ДОСТУПЕН\\nВыберите GGUF-модель для локальной диагностики."
-        } else {
-            "NATIVE ENGINE · НЕ СОБРАН\\n${viewModel.nativeRuntimeMessage ?: "Нативная библиотека llama.cpp отсутствует."}"
+        runtimeStatusText.text = when {
+            !viewModel.nativeRuntimeAvailable -> "NATIVE ENGINE · НЕ СОБРАН\\n${viewModel.nativeRuntimeMessage ?: "Нативная библиотека llama.cpp отсутствует."}"
+            viewModel.isGenerating -> "NATIVE ENGINE · ИДЁТ ГЕНЕРАЦИЯ"
+            viewModel.isContextPrepared -> "NATIVE ENGINE · КОНТЕКСТ ГОТОВ"
+            viewModel.isModelLoaded -> "NATIVE ENGINE · МОДЕЛЬ ЗАГРУЖЕНА"
+            viewModel.engineState is InferenceEngine.EngineState.Error -> "NATIVE ENGINE · ОШИБКА ОПЕРАЦИИ"
+            else -> "NATIVE ENGINE · ДОСТУПЕН\\nВыберите GGUF-модель для локальной диагностики."
         }
         runtimeStatusText.setTextColor(
-            if (viewModel.nativeRuntimeAvailable) Color.rgb(198, 242, 78)
+            if (viewModel.nativeRuntimeAvailable && viewModel.engineState !is InferenceEngine.EngineState.Error) Color.rgb(198, 242, 78)
             else Color.rgb(255, 174, 107)
         )
-        modelPathText.text = "Файл: ${viewModel.modelPath.substringAfterLast('/').ifEmpty { "не выбран" }} (${viewModel.modelSizeBytes / 1024 / 1024.0} МБ)"
-        metricsText.text = "Загрузка: ${viewModel.loadTimeMs} мс | Первый токен: ${viewModel.ttftMs} ms | Токены: ${viewModel.tokensGenerated} | Скорость: ${viewModel.speedTps} ток/с | PSS: ${viewModel.pssKb} KB"
+        modelPathText.text = "Файл: ${viewModel.modelPath.substringAfterLast('/').ifEmpty { "не выбран" }} (${"%.1f".format(java.util.Locale.ROOT, viewModel.modelSizeBytes / 1024 / 1024.0)} МБ)"
+        metricsText.text = "ЗАГРУЗКА ${viewModel.loadTimeMs} мс · TTFT ${viewModel.ttftMs} мс\\nТОКЕНЫ ${viewModel.tokensGenerated} · СКОРОСТЬ ${"%.2f".format(java.util.Locale.ROOT, viewModel.speedTps)} ток/с · PSS ${viewModel.pssKb} КБ"
         logText.text = viewModel.generationLog
     }
 }

@@ -53,6 +53,7 @@ internal fun requiredModelStorageBytes(declaredSize: Long): Long {
 class DiagnosticViewModel(application: Application) : AndroidViewModel(application) {
 
     private val ctx = application
+    private companion object { const val MAX_LOG_CHARS = 24_000 }
 
     private val engine: InferenceEngine = runCatching { InferenceEngineImpl.getInstance(ctx) }
         .getOrElse { error ->
@@ -121,8 +122,12 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     var tokensGenerated = 0
     var speedTps = 0.0
     var pssKb = "N/A"
-    var isGenerating = false
-    var isModelLoaded = false
+    @Volatile var isGenerating = false
+        private set
+    @Volatile var isModelLoaded = false
+        private set
+    @Volatile var isContextPrepared = false
+        private set
     var generationLog = ""
     var exportReport = ""
     @Volatile private var modelCopyActive = false
@@ -137,7 +142,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
 
     private fun appendLog(msg: String) {
         val timestamp = SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault()).format(Date())
-        generationLog = "$generationLog[$timestamp] $msg\n"
+        generationLog = ("$generationLog[$timestamp] $msg\n").takeLast(MAX_LOG_CHARS)
     }
 
     fun logMessage(msg: String) {
@@ -291,37 +296,62 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
 
     /** Called only from the serialized background worker. */
     private fun loadModelNow() {
-        if (modelPath.isEmpty()) {
+        if (modelPath.isBlank()) {
             appendLog("No model path selected")
             return
         }
         try {
-            val t0 = System.currentTimeMillis()
+            val startedAt = System.currentTimeMillis()
             engine.loadModel(modelPath)
-            loadTimeMs = (System.currentTimeMillis() - t0).toDouble()
-            appendLog("Model loading initiated: $modelPath")
+            loadTimeMs = (System.currentTimeMillis() - startedAt).toDouble()
+            isModelLoaded = true
+            isContextPrepared = false
+            engineState = InferenceEngine.EngineState.ModelReady
+            appendLog("Model loaded: $modelPath")
         } catch (e: Exception) {
-            appendLog("Load failed: ${e.message}")
+            isModelLoaded = false
+            isContextPrepared = false
+            engineState = InferenceEngine.EngineState.Error(e.message ?: "Model loading failed")
+            appendLog("Load failed: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 
     fun prepareContext() {
         bg {
+            if (!isModelLoaded) {
+                appendLog("Load a model before preparing the context")
+                return@bg
+            }
             try {
                 val result = engine.prepareContext()
                 if (result == 0) {
+                    isContextPrepared = true
+                    engineState = InferenceEngine.EngineState.ContextReady
                     appendLog("Context prepared")
                 } else {
+                    isContextPrepared = false
                     appendLog("Prepare failed: $result")
                 }
             } catch (e: Exception) {
-                appendLog("Prepare error: ${e.message}")
+                isContextPrepared = false
+                engineState = InferenceEngine.EngineState.Error(e.message ?: "Context preparation failed")
+                appendLog("Prepare error: ${e.message ?: e.javaClass.simpleName}")
             }
         }
     }
 
     fun runDiagnostic() {
         bg {
+            if (!isModelLoaded) {
+                appendLog("Load a model before running diagnostics")
+                return@bg
+            }
+            if (!isContextPrepared) {
+                appendLog("Prepare the context before running diagnostics")
+                return@bg
+            }
+            isGenerating = true
+            postUi { uiCallback?.invoke() }
             try {
                 val sysResult = engine.processSystemPrompt(InferenceEngine.FIXED_SYSTEM_PROMPT)
                 if (sysResult != 0) {
@@ -329,39 +359,41 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
                     return@bg
                 }
                 appendLog("System prompt processed")
-
                 val userTokens = engine.processUserPrompt(InferenceEngine.FIXED_USER_PROMPT, InferenceEngine.DEFAULT_N_PREDICT)
                 if (userTokens <= 0) {
                     appendLog("User prompt processing failed: $userTokens")
                     return@bg
                 }
                 appendLog("User prompt processed ($userTokens tokens)")
-
                 val tokens = mutableListOf<String>()
                 var token = engine.generateNextToken()
                 while (token != null && !isShuttingDown) {
                     if (token.isNotEmpty()) {
                         tokens.add(token)
-                        generationLog = generationLog + token
+                        generationLog = (generationLog + token).takeLast(MAX_LOG_CHARS)
                     }
+                    postUi { uiCallback?.invoke() }
                     if (isShuttingDown) break
                     token = engine.generateNextToken()
                 }
-
-                val metrics = engine.getMetrics()
-                parseMetrics(metrics)
+                parseMetrics(engine.getMetrics())
                 tokensGenerated = tokens.size
                 pssKb = engine.getPssKb()
-
                 appendLog("Diagnostic complete: ${tokens.size} tokens")
             } catch (e: Exception) {
-                appendLog("Diagnostic error: ${e.message}")
+                engineState = InferenceEngine.EngineState.Error(e.message ?: "Diagnostic failed")
+                appendLog("Diagnostic error: ${e.message ?: e.javaClass.simpleName}")
+            } finally {
+                isGenerating = false
+                postUi { uiCallback?.invoke() }
             }
         }
     }
 
     fun cancelGeneration() {
-        engine.cancelGeneration()
+        if (!isGenerating) return
+        runCatching { engine.cancelGeneration() }
+            .onFailure { appendLog("Cancellation failed: ${it.message ?: it.javaClass.simpleName}") }
         appendLog("Cancellation requested")
     }
 
@@ -376,6 +408,10 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
             } else {
                 engine.unload()
                 modelPath = ""
+                isModelLoaded = false
+                isContextPrepared = false
+                isGenerating = false
+                engineState = InferenceEngine.EngineState.Initialized
                 modelSizeBytes = 0
                 loadTimeMs = 0.0
                 ttftMs = -1.0
