@@ -1,5 +1,10 @@
 name: Android Source Checks and Backend Tests
 
+# Keep only the newest source-check run active for a PR/branch to conserve CI minutes.
+concurrency:
+  group: android-source-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
