@@ -104,12 +104,13 @@ function methodNotAllowed(allowedMethods: string[]): Response {
  */
 async function handleWorkflowsCollection(
   request: Request,
-  storages: Storages
+  storages: Storages,
+  ownerId?: string
 ): Promise<Response> {
   const method = request.method
 
   if (method === 'GET') {
-    const list = await storages.workflowStorage.list()
+    const list = await storages.workflowStorage.list(ownerId)
     return successResponse({ workflows: list }, 200)
   }
 
@@ -141,7 +142,7 @@ async function handleWorkflowsCollection(
       )
     }
 
-    const definition = await storages.workflowStorage.create(bodyResult.data as CreateWorkflowRequest)
+    const definition = await storages.workflowStorage.create(bodyResult.data as CreateWorkflowRequest, ownerId)
     return successResponse(definition, 201)
   }
 
@@ -154,12 +155,13 @@ async function handleWorkflowsCollection(
 async function handleWorkflowById(
   request: Request,
   storages: Storages,
-  id: string
+  id: string,
+  ownerId?: string
 ): Promise<Response> {
   const method = request.method
 
   if (method === 'GET') {
-    const definition = await storages.workflowStorage.getById(id)
+    const definition = await storages.workflowStorage.getById(id, ownerId)
     if (!definition) {
       return errorResponse(
         'WORKFLOW_NOT_FOUND',
@@ -223,7 +225,7 @@ async function handleWorkflowById(
         name: merged.name,
         nodes: merged.nodes,
         connections: merged.connections,
-      })
+      }, ownerId)
     } catch (error) {
       // Ожидаемый конфликт версий — не 500: клиент должен перечитать и повторить осознанно.
       if (error instanceof WorkflowConflictError) {
@@ -295,7 +297,8 @@ function isTerminalRunStatus(status: WorkflowStatus): boolean {
 async function handleCreateRun(
   request: Request,
   storages: Storages,
-  workflowId: string
+  workflowId: string,
+  ownerId?: string
 ): Promise<Response> {
   const method = request.method
 
@@ -338,7 +341,7 @@ async function handleCreateRun(
   const bodyData = bodyResult.data as Record<string, unknown>
 
   // Проверяем существование workflow
-  const existing = await storages.workflowStorage.getById(workflowId)
+  const existing = await storages.workflowStorage.getById(workflowId, ownerId)
   if (!existing) {
     return errorResponse(
       'WORKFLOW_NOT_FOUND',
@@ -374,6 +377,7 @@ async function handleCreateRun(
       workflowVersion: existing.version,
       workflowDefinitionSnapshot: existing,
       input: bodyData.input,
+      ownerId,
     })
     if (!attempt.created) {
       const record = attempt.record
@@ -386,7 +390,7 @@ async function handleCreateRun(
         )
       }
       // Повтор с тем же ключом и отпечатком: возвращаем сохранённый run без нового выполнения
-      const existingRun = await storages.runStorage.getById(record.runId)
+      const existingRun = await storages.runStorage.getById(record.runId, ownerId)
       if (!existingRun) {
         return errorResponse(
           'RUN_NOT_FOUND',
@@ -437,7 +441,7 @@ async function handleCreateRun(
           retryable: true,
         },
         finishedAt: new Date().toISOString(),
-      })
+      }, ownerId)
     } catch {
       // Компенсация тоже не удалась — run остаётся в нетерминальном
       // состоянии (queued). Повторный запрос получит 202, а не ложный 200.
@@ -463,7 +467,7 @@ async function handleCreateRun(
       startedAt: executedRun.startedAt,
       finishedAt: executedRun.finishedAt,
       steps: executedRun.steps,
-    })
+    }, ownerId)
   } catch {
     // Известный сбой сохранения результата: выполнение run'а уже закончилось,
     // но статус/вывод/шаги не записались. Записываем терминальный статус
@@ -505,7 +509,8 @@ async function handleCreateRun(
 async function handleGetRun(
   request: Request,
   storages: Storages,
-  runId: string
+  runId: string,
+  ownerId?: string
 ): Promise<Response> {
   const method = request.method
 
@@ -513,7 +518,7 @@ async function handleGetRun(
     return methodNotAllowed(['GET'])
   }
 
-  const run = await storages.runStorage.getById(runId)
+  const run = await storages.runStorage.getById(runId, ownerId)
   if (!run) {
     return errorResponse(
       'RUN_NOT_FOUND',
@@ -532,7 +537,8 @@ async function handleGetRun(
 async function handleGetRunSteps(
   request: Request,
   storages: Storages,
-  runId: string
+  runId: string,
+  ownerId?: string
 ): Promise<Response> {
   const method = request.method
 
@@ -598,6 +604,38 @@ function isWorkflowApiPath(path: string): boolean {
     path === '/runs' || path.startsWith('/runs/')
 }
 
+
+/** Verify the account Worker's HS256 bearer token and resolve its subject against the users table. */
+async function resolveAuthenticatedOwner(request: Request, env: Env): Promise<string | undefined> {
+  const runtime = env as Env & { AUTH_SECRET?: string; DB?: D1Database };
+  const secret = runtime.AUTH_SECRET;
+  if (!runtime.DB || typeof secret !== 'string' || new TextEncoder().encode(secret).byteLength < 32 ||
+      secret !== secret.trim() || new Set(Array.from(secret)).size < 8 ||
+      /^(?:change.?me|replace.?me|your.?secret|example|password|secret)[s_-]*$/i.test(secret)) return undefined;
+  const match = /^Bearer\s+([^\s]+)$/i.exec(request.headers.get('authorization') ?? '');
+  if (!match) return undefined;
+  const parts = match[1].split('.');
+  if (parts.length !== 3) return undefined;
+  try {
+    const decode = (value: string) => {
+      const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
+      const binary = atob(base64 + '='.repeat((4 - base64.length % 4) % 4));
+      return Uint8Array.from(binary, c => c.charCodeAt(0));
+    };
+    const header = JSON.parse(new TextDecoder().decode(decode(parts[0]))) as { alg?: string; typ?: string };
+    if (header.alg !== 'HS256' || (header.typ !== undefined && header.typ !== 'JWT')) return undefined;
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+    const valid = await crypto.subtle.verify('HMAC', key, decode(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]));
+    if (!valid) return undefined;
+    const claims = JSON.parse(new TextDecoder().decode(decode(parts[1]))) as { sub?: unknown; exp?: unknown };
+    if (typeof claims.sub !== 'string' || !claims.sub || typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.exp <= Date.now() / 1000) return undefined;
+    const user = await runtime.DB.prepare('SELECT id FROM users WHERE id = ?').bind(claims.sub).first<{ id: string }>();
+    return user?.id;
+  } catch {
+    return undefined;
+  }
+}
+
 async function handleRequest(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
     const path = url.pathname
@@ -611,17 +649,14 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     // A production configuration must fail closed even if the D1 binding is
     // accidentally omitted; otherwise the Worker silently falls back to shared
     // module-level in-memory storage and exposes the same API without the gate.
-    if ((runtime.ENVIRONMENT === 'production' || Boolean(runtime.DB)) &&
-        runtime.ENVIRONMENT !== 'development' &&
-        isWorkflowApiPath(path)) {
-      return errorResponse(
-        'WORKFLOW_API_SECURITY_REVIEW_REQUIRED',
-        'Persistent workflow API is unavailable until authentication and owner isolation are enforced.',
-        503,
-        false
-      )
+    let ownerId: string | undefined;
+    if ((runtime.ENVIRONMENT === 'production' || Boolean(runtime.DB)) && runtime.ENVIRONMENT !== 'development' && isWorkflowApiPath(path)) {
+      if (!runtime.DB || !(env as Env & { AUTH_SECRET?: string }).AUTH_SECRET) {
+        return errorResponse('WORKFLOW_API_AUTH_NOT_CONFIGURED', 'Authentication is not configured for the persistent workflow API.', 503, false);
+      }
+      ownerId = await resolveAuthenticatedOwner(request, env);
+      if (!ownerId) return errorResponse('UNAUTHORIZED', 'A valid bearer token for an existing account is required.', 401, false);
     }
-
     // Выбор хранилищ на каждый запрос по env (без глобального кэширования выбора)
     const storages = resolveStorages(env)
 
@@ -637,13 +672,13 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
 
     // Workflows collection: GET /workflows, POST /workflows
     if (path === '/workflows') {
-      return handleWorkflowsCollection(request, storages)
+      return handleWorkflowsCollection(request, storages, ownerId)
     }
 
     // Создание запуска: POST /workflows/:id/runs
     const runsMatch = path.match(/^\/workflows\/([^/]+)\/runs$/)
     if (runsMatch && method === 'POST') {
-      return handleCreateRun(request, storages, runsMatch[1])
+      return handleCreateRun(request, storages, runsMatch[1], ownerId)
     }
 
     // Trigger test workflow endpoint (simulated) — проверяется ДО /workflows/:id,
