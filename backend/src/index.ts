@@ -689,7 +689,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         const body: WorkflowRequest = (await request.json()) as WorkflowRequest
 
         // Idempotency check
-        const idempotencyKey = body.idempotencyKey
+        const idempotencyKey = body.idempotencyKey ? `${ownerId ?? ''}:${body.idempotencyKey}` : undefined
         if (idempotencyKey) {
           const existing = idempotencyStore.get(idempotencyKey)
           if (existing) {
@@ -725,7 +725,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         }
 
         // Store initial execution state
-        workflowExecutions.set(workflowId, {
+        workflowExecutions.set(`${ownerId ?? ''}:${workflowId}`, {
           id: workflowId,
           input: body.input,
           status: 'triggered',
@@ -752,19 +752,19 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     // Workflow by ID: GET /workflows/:id, PUT /workflows/:id
     const workflowIdMatch = path.match(/^\/workflows\/([^/]+)$/)
     if (workflowIdMatch) {
-      return handleWorkflowById(request, storages, workflowIdMatch[1])
+      return handleWorkflowById(request, storages, workflowIdMatch[1], ownerId)
     }
 
     // Get run state: GET /runs/:id
     const runMatch = path.match(/^\/runs\/([^/]+)$/)
     if (runMatch && method === 'GET') {
-      return handleGetRun(request, storages, runMatch[1])
+      return handleGetRun(request, storages, runMatch[1], ownerId)
     }
 
     // Get run steps: GET /runs/:id/steps
     const stepsMatch = path.match(/^\/runs\/([^/]+)\/steps$/)
     if (stepsMatch && method === 'GET') {
-      return handleGetRunSteps(request, storages, stepsMatch[1])
+      return handleGetRunSteps(request, storages, stepsMatch[1], ownerId)
     }
 
     // Get workflow status (test endpoint)
@@ -774,7 +774,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         return Response.json({ error: 'Workflow ID required' }, { status: 400 })
       }
 
-      const execution = workflowExecutions.get(workflowId)
+      const execution = workflowExecutions.get(`${ownerId ?? ''}:${workflowId}`)
       if (!execution) {
         return Response.json({ error: 'Workflow not found' }, { status: 404 })
       }
