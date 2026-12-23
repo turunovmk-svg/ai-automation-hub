@@ -52,8 +52,9 @@ data class ScriptDefinition(
          * pass bounds total nodes so a small but extremely wide workflow cannot overwhelm
          * graph construction before the execution engine applies its run budget.
          */
-        private fun hasSafeStepTree(root: List<ScriptStep>): Boolean {
+        private fun safeStepIds(root: List<ScriptStep>): Set<String>? {
             val pending = java.util.ArrayDeque<List<ScriptStep>>()
+            val ids = HashSet<String>()
             pending.addLast(root)
             var count = 0
 
@@ -67,22 +68,70 @@ data class ScriptDefinition(
 
             while (pending.isNotEmpty()) {
                 for (step in pending.removeLast()) {
-                    if (step !is ScriptStep || ++count > MAX_SERIALIZED_STEP_COUNT) return false
+                    if (step !is ScriptStep || ++count > MAX_SERIALIZED_STEP_COUNT) return null
+                    if (step.id.isBlank() || !ids.add(step.id)) return null
                     when (step) {
                         is ScriptStep.Condition ->
-                            if (!enqueue(step.onTrue) || !enqueue(step.onFalse)) return false
+                            if (!enqueue(step.onTrue) || !enqueue(step.onFalse)) return null
                         is ScriptStep.Foreach ->
-                            if (!enqueue(step.body)) return false
+                            if (!enqueue(step.body)) return null
                         is ScriptStep.Loop ->
-                            if (!enqueue(step.body)) return false
+                            if (!enqueue(step.body)) return null
                         is ScriptStep.UserConfirmation ->
-                            if (!enqueue(step.onConfirm) || !enqueue(step.onCancel)) return false
+                            if (!enqueue(step.onConfirm) || !enqueue(step.onCancel)) return null
                         else -> Unit
                     }
                 }
             }
+            return ids
+        }
+
+        /**
+         * Imported editor metadata must refer to real nodes and use finite, bounded geometry.
+         * Bad edges can otherwise break graph traversal; non-finite coordinates can poison
+         * layout/centering calculations and make the editor unusable after opening an export.
+         */
+        private fun hasSafeGraphMetadata(
+            parsed: ScriptDefinition,
+            stepIds: Set<String>
+        ): Boolean {
+            val rawConnections = parsed.connections as? Map<*, *> ?: return false
+            for ((source, rawTargets) in rawConnections) {
+                if (source !is String || source !in stepIds) return false
+                val targets = rawTargets as? List<*> ?: return false
+                if (targets.any { it !is String || it !in stepIds }) return false
+            }
+
+            val rawPortConnections = parsed.connectionPorts as? Map<*, *> ?: return false
+            for ((source, rawPorts) in rawPortConnections) {
+                if (source !is String || source !in stepIds) return false
+                val ports = rawPorts as? Map<*, *> ?: return false
+                for ((port, rawTargets) in ports) {
+                    if (port !is String || port.isBlank()) return false
+                    val targets = rawTargets as? List<*> ?: return false
+                    if (targets.any { it !is String || it !in stepIds }) return false
+                }
+            }
+
+            val rawLayout = parsed.layout ?: return true
+            for ((rawId, rawPosition) in rawLayout as Map<*, *>) {
+                if (rawId !is String || rawId.isBlank()) return false
+                val position = rawPosition as? NodePosition ?: return false
+                if (!position.x.isFinite() || !position.y.isFinite() ||
+                    !position.width.isFinite() || !position.height.isFinite()
+                ) return false
+                if (kotlin.math.abs(position.x) > MAX_LAYOUT_COORDINATE ||
+                    kotlin.math.abs(position.y) > MAX_LAYOUT_COORDINATE ||
+                    position.width !in MIN_LAYOUT_SIZE..MAX_LAYOUT_SIZE ||
+                    position.height !in MIN_LAYOUT_SIZE..MAX_LAYOUT_SIZE
+                ) return false
+            }
             return true
         }
+
+        private const val MAX_LAYOUT_COORDINATE = 1_000_000f
+        private const val MIN_LAYOUT_SIZE = 1f
+        private const val MAX_LAYOUT_SIZE = 10_000f
 
         /**
          * A byte/character limit alone does not stop a small, adversarially deeply nested
@@ -125,18 +174,21 @@ data class ScriptDefinition(
                 val steps = parsed.steps ?: emptyList()
                 // Reject malformed nested branches and excessive node counts before any
                 // UI graph builder or background execution path can consume the workflow.
-                if (!hasSafeStepTree(steps)) return null
+                val stepIds = safeStepIds(steps) ?: return null
                 val connections = parsed.connections ?: emptyMap()
                 val connectionPorts = parsed.connectionPorts ?: emptyMap()
                 val version = if (parsed.version <= 0) 1 else parsed.version
                 val status = parsed.status ?: ScriptStatus.QUEUED
                 if (parsed.id.isNullOrBlank() || parsed.name.isNullOrBlank()) return null
-                parsed.copy(
+                val normalized = parsed.copy(
                     steps = steps,
                     connections = connections,
                     connectionPorts = connectionPorts,
                     version = version,
                     status = status
+                )
+                if (!hasSafeGraphMetadata(normalized, stepIds)) return null
+                normalized.copy(
                 )
             } catch (e: Exception) {
                 null
