@@ -207,6 +207,7 @@ export class InMemoryRunStorage implements RunStorage {
     workflowVersion: number
     workflowDefinitionSnapshot?: WorkflowDefinition
     input?: unknown
+    ownerId?: string
   }): Promise<WorkflowRun> {
     const run = this.buildRun(runData)
     this.runs.set(run.id, run)
@@ -288,6 +289,7 @@ export class InMemoryRunStorage implements RunStorage {
       input?: unknown
       attempt?: number
       maxAttempts?: number
+      ownerId?: string
     }
   ): Promise<{ created: true; run: WorkflowRun } | { created: false; record: IdempotencyRecord }> {
     // Атомарность: между проверкой ключа и его записью нет await —
@@ -323,6 +325,7 @@ export class InMemoryRunStorage implements RunStorage {
       input?: unknown
       attempt?: number
       maxAttempts?: number
+      ownerId?: string
     },
     outboxPayload: unknown
   ): Promise<{ created: true; run: WorkflowRun; outboxId: string } | { created: false; record: IdempotencyRecord }> {
