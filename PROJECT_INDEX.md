@@ -1,5 +1,16 @@
 # AI Automation Hub — project index
 
+## Latest continuation checkpoint — 2026-12-23
+
+This section supersedes older progress snapshots below. Read the canonical ledger for detailed requirements; do not treat old dated status lines as current.
+
+- Source repo: `turunovmk-svg/ai-automation-hub`; source branch `fix/p0-main-kotlin-compile-2026-12-22`; latest source SHA `93e8219d79ad22d26705e3605d2d1cbdae2346ce`.
+- `main` remains unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains draft/open/unmerged. No merge, APK packaging, device test, deployment or release.
+- Exact-head GitHub Actions run [51260217635](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51260217635) passed on `93e8219d79ad22d26705e3605d2d1cbdae2346ce`: Android Kotlin compile/unit tests (without APK packaging) and backend type-check/build/tests, account/sync Worker tests, SQL atomicity and HTTP smoke checks.
+- Implemented on the candidate branch: transactional SQLite-backed `ScriptStore` with first-open migration from legacy SharedPreferences (source retained for recovery), atomic batch updates/deletions, graph pan/pinch/center/fit/zoom controls, and a 100% zoom reset. Execution-history overflow cleanup now uses one batch commit and does not trim after a failed record save.
+- Current product readiness estimate: **38%**. CI green means this source checkpoint compiles and its automated tests pass; it does not mean the app is end-to-end ready.
+- Remaining estimate: **6–12 weeks / 160–280 engineering hours**. Highest priorities: (1) finish graph editor usability and nested-step/editor↔runtime parity; (2) persistence failure/restart/idempotency and history/checkpoint recovery; (3) editor preflight, safe import/export and error-to-fix flow; (4) close SSRF/redirect/WebView subresource and secret/header lifecycle gaps; (5) Worker provenance, owner-scoped auth and resolve Issue #24/duplicate Worker paths; (6) managed browser autonomous loop and profile isolation; (7) Telegram Saved Messages search/dedupe and X/TikTok integration feasibility; (8) reconcile PRs #15–#21 patch-by-patch; (9) only after gates pass, request separate approval for remote APK packaging/device validation.
+
 This file is the entry point for project work. Start here instead of searching chat history.
 
 ## Canonical documents

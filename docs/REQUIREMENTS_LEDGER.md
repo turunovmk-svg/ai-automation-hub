@@ -1,6 +1,18 @@
 # AI Automation Hub — requirements ledger
 
-Last reviewed: 2026-12-22 (source branch checkpoint `1d467e6da6c3300ec7593a84ca857c7a835f0c23`; GitHub Actions run `51172634385` passed on preceding source SHA `14a9e7ff01eb2650081834d7aac49e1b03f00919`; the newest script-ID validation change is not yet CI-verified)
+## Current source checkpoint — 2026-12-23 (authoritative)
+
+- Candidate branch: `fix/p0-main-kotlin-compile-2026-12-22`; source HEAD `93e8219d79ad22d26705e3605d2d1cbdae2346ce`; PR #23 is draft/open/unmerged.
+- Base `main`: `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`, unchanged. No APK packaging, device testing, deployment, merge or release.
+- Exact-head GitHub Actions run [51260217635](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51260217635) passed Android Kotlin compilation/unit tests without APK packaging, plus backend type-check/build/tests, account/sync Worker tests, SQL atomicity and HTTP smoke checks.
+- Source changes in this verified checkpoint: `ScriptStore.kt` uses transactional SQLite with first-open migration of legacy string entries while preserving SharedPreferences as a recovery copy; `ScriptRepository.kt` routes production storage through SQLite and batches multi-key writes/deletes; `GraphEditor.kt` supports canvas pan, pinch zoom, centered zoom controls, center/fit and reset-to-100%; execution-history overflow deletion is batched, and failed record writes no longer trigger trimming.
+- Migration coverage: `ScriptStoreMigrationTest` checks legacy script/history/tombstone/trigger/pending-confirmation keys, preserves the legacy copy, validates committed edits and reopen persistence. Existing repository batch persistence tests remain green. This does not yet prove process-death recovery for the entire app or production database failure UX.
+- Overall product readiness estimate remains **38%**. Estimated remaining work: **6–12 weeks / 160–280 engineering hours**. Keep phase status conservative: CI pass is not end-to-end readiness.
+- Next implementation blocks: graph/editor-to-runtime parity and editing usability; durable state across process death/reboot/cancel/retry; preflight and safe import/export; URL/SSRF and WebView redirect/subresource boundaries; secret/header lifecycle; Worker auth/provenance and Issue #24; managed browser plan-act-observe-verify with profile isolation; Telegram Saved Messages search/dedupe; X/TikTok scope; PR #15–#21 patch-level reconciliation; separately authorized remote APK/device gate only after automated gates pass.
+
+---
+
+Last reviewed: 2026-12-23 (candidate source SHA `93e8219d79ad22d26705e3605d2d1cbdae2346ce`; exact-head GitHub Actions run `51260217635` passed Android compile/unit tests without APK packaging and backend checks).
 Legend:
 - **VERIFIED** — implementation and relevant verification evidence are available.
 - **PARTIAL** — some implementation exists, but scope or integration is incomplete.
