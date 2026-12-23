@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -109,8 +108,7 @@ fun BottomNavigationBar(
                         color = if (selectedRoute !in primary) colors.plotContainer else androidx.compose.ui.graphics.Color.Transparent,
                         shape = HubShape.small
                     )
-                    .padding(vertical = 8.dp)
-                    .then(Modifier),
+                    .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Icon(
