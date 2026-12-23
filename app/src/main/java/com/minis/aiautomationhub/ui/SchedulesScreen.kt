@@ -1,5 +1,9 @@
 package com.minis.aiautomationhub.ui
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,8 +55,21 @@ fun SchedulesScreen() {
     val scheduleManager = remember { ScheduleManager(context) }
     val prefs = remember { context.getSharedPreferences("ai_automation_hub_schedules", Context.MODE_PRIVATE) }
 
-    val scripts by remember { mutableStateOf(repository.getScripts()) }
+    var scripts by remember { mutableStateOf(repository.getScripts()) }
     var refreshKey by remember { mutableStateOf(0) }
+
+    // A scenario may be edited while this screen is in the back stack.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, repository) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                scripts = repository.getScripts()
+                refreshKey++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // TASK E: сценарий с HTTP требует сети — WorkManager отложит запуск,
     // вместо того чтобы завершить его ошибкой (не создаём фиктивный SKIPPED)

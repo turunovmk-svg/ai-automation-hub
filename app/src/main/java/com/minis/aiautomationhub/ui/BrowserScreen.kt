@@ -1,5 +1,9 @@
 package com.minis.aiautomationhub.ui
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import android.annotation.SuppressLint
 import android.content.Context
 import android.webkit.CookieManager
@@ -81,6 +85,18 @@ fun BrowserScreen() {
     var aiSuggestionMessage by remember { mutableStateOf<String?>(null) }
     var availableScripts by remember { mutableStateOf(repository.getScripts()) }
     var showScripts by remember { mutableStateOf(false) }
+
+    // Scenarios can change in Routes while the browser remains on the back stack.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, repository) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                availableScripts = repository.getScripts()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var runningScriptId by remember { mutableStateOf<String?>(null) }
     var runMessage by remember { mutableStateOf<String?>(null) }
     var confirmationPrompt by remember { mutableStateOf<String?>(null) }

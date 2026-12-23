@@ -1,5 +1,9 @@
 package com.minis.aiautomationhub.ui
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,12 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,9 +32,7 @@ import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
-import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.ui.RouteStep
-import com.minis.aiautomationhub.ui.CommonIcons
 
 /**
  * Экран «Журнал» — реальная история выполнения сценариев.
@@ -52,8 +50,21 @@ fun HistoryScreen(
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
 
-    val scripts by remember { mutableStateOf(repository.getScripts()) }
-    val executionHistory by remember { mutableStateOf(repository.getExecutionHistory()) }
+    var scripts by remember { mutableStateOf(repository.getScripts()) }
+    var executionHistory by remember { mutableStateOf(repository.getExecutionHistory()) }
+
+    // Repository snapshots are not observable: refresh when returning to the app.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, repository) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                scripts = repository.getScripts()
+                executionHistory = repository.getExecutionHistory()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var selectedRecordId by remember { mutableStateOf<String?>(null) }
     val recent = executionHistory.firstOrNull { it.id == selectedRecordId }

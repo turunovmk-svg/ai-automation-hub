@@ -2279,3 +2279,11 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 
 - Corrected the GGUF filename sanitizer to trim path-like dots without stripping the underscore used to replace unsafe characters.
 - Expanded regression coverage for uppercase GGUF extensions and the 120-character bound with and without the GGUF suffix.
+
+### Repository-backed screen refresh — 2026-12-24
+
+- History refreshes scenario and execution records when the app returns to the foreground instead of keeping a stale snapshot.
+- Schedules refreshes scenarios and re-evaluates legacy browser-dependent schedule cancellation after resume.
+- Account refreshes authentication/session and scenario state after login/sync transitions.
+- Browser refreshes the available automation list after scenarios are edited elsewhere.
+- Removed an unused dashboard sparkline helper that grouped records by duration modulo 13 despite claiming to represent hourly activity; no misleading synthetic chart remains.

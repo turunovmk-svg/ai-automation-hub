@@ -1,7 +1,6 @@
 package com.minis.aiautomationhub.ui
 
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import android.content.Context
 import androidx.compose.foundation.background
 import com.minis.aiautomationhub.ui.hubColors
@@ -15,10 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
@@ -41,7 +37,6 @@ import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.ui.RouteStep
 import com.minis.aiautomationhub.ui.TelemetryItem
-import com.minis.aiautomationhub.ui.CommonIcons
 
 /**
  * Главный экран — «Оперативный лист».
@@ -279,18 +274,4 @@ private fun statusDescription(status: ScriptStatus): String = when (status) {
     ScriptStatus.FAILED -> "ошибка"
     ScriptStatus.CANCELLED -> "отменён"
     ScriptStatus.WAITING_CONFIRMATION -> "ожидает подтверждения"
-}
-
-/**
- * Спарклайн из истории: количество запусков по часам (последние точки).
- * Если истории нет — плоская линия.
- */
-private fun buildSparkline(executions: List<com.minis.aiautomationhub.script.ExecutionRecord>): List<Float> {
-    if (executions.isEmpty()) return List(13) { it * 3f }
-    val buckets = FloatArray(13)
-    executions.forEach { record ->
-        val bucketIndex = (record.durationMs % 13).toInt().coerceIn(0, 12)
-        buckets[bucketIndex] += 1f
-    }
-    return buckets.toList()
 }
