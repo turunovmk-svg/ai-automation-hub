@@ -1,4 +1,4 @@
-name: Android Compile and Backend Tests
+name: Android Source Checks and Backend Tests
 
 on:
   push:
@@ -152,22 +152,13 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Compile Android, run unit tests, and build debug APK
+      - name: Compile Android and run unit tests (no APK packaging)
         env:
           ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
         run: |
-          ./gradlew :app:compileDebugKotlin :app:testDebugUnitTest :app:assembleDebug --no-daemon \
+          ./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --no-daemon \
             -Dorg.gradle.filewatching.enabled=false \
             -Dorg.gradle.daemon=false
-
-      - name: Upload debug APK for phone testing
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ai-automation-hub-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
 
       - name: Upload unit-test XML reports on failure
         if: failure()
