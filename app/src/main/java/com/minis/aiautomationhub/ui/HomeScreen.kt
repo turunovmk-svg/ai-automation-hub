@@ -33,6 +33,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,7 +77,8 @@ fun HomeScreen(
     var scripts by remember { mutableStateOf(repository.getScripts()) }
     val runner = remember { com.minis.aiautomationhub.script.ScriptRunner(context) }
     var runningScriptId by remember { mutableStateOf<String?>(null) }
-    var pendingRunPreflight by remember { mutableStateOf<Pair<ScriptDefinition, ScriptPreflight>?>(null) }
+    var pendingRunScript by remember { mutableStateOf<ScriptDefinition?>(null) }
+    var pendingRunPreflight by remember { mutableStateOf<ScriptPreflight?>(null) }
     var runBaselineRecordId by remember { mutableStateOf<String?>(null) }
     var executionsVersion by remember { mutableStateOf(0) }
     val executions by remember(executionsVersion) { mutableStateOf(repository.getExecutionHistory()) }
@@ -118,6 +121,23 @@ fun HomeScreen(
         executionsVersion++
         runningScriptId = null
         runBaselineRecordId = null
+    }
+
+    // Validation can traverse thousands of imported steps. Run it off the UI thread;
+    // closing the dialog cancels this effect and never starts the runner.
+    LaunchedEffect(pendingRunScript) {
+        val script = pendingRunScript ?: return@LaunchedEffect
+        pendingRunPreflight = null
+        val result = withContext(Dispatchers.Default) {
+            val availableSecretNames = runCatching {
+                ScriptSecretRequirements.usableNames(
+                    AppSecrets.names().toSet(),
+                    AppSecrets.corruptedNames()
+                )
+            }.getOrDefault(emptySet())
+            ScriptPreflight.inspect(script, availableSecretNames)
+        }
+        if (pendingRunScript?.id == script.id) pendingRunPreflight = result
     }
 
     // Телеметрия из реальной истории выполнения
@@ -283,14 +303,8 @@ fun HomeScreen(
                         } else {
                             // Show the real, side-effect-free execution plan first. Do not
                             // mark the run as active until the user confirms it.
-                            val availableSecretNames = runCatching {
-                                ScriptSecretRequirements.usableNames(
-                                    AppSecrets.names().toSet(),
-                                    AppSecrets.corruptedNames()
-                                )
-                            }.getOrDefault(emptySet())
-                            pendingRunPreflight = activeScript to
-                                ScriptPreflight.inspect(activeScript, availableSecretNames)
+                            pendingRunPreflight = null
+                            pendingRunScript = activeScript
                         }
                     },
                     onOpenScenario = { onScriptClick(activeScript) }
@@ -345,16 +359,22 @@ fun HomeScreen(
         }
     }
 
-    pendingRunPreflight?.let { (script, preflight) ->
+    pendingRunScript?.let { script ->
         RunPreflightDialog(
             script = script,
-            preflight = preflight,
-            onDismiss = { pendingRunPreflight = null },
-            onConfirm = {
+            preflight = pendingRunPreflight,
+            onDismiss = {
+                pendingRunScript = null
                 pendingRunPreflight = null
-                runBaselineRecordId = repository.getExecutionHistory().firstOrNull()?.id
-                runningScriptId = script.id
-                onRunScript(script)
+            },
+            onConfirm = {
+                if (pendingRunPreflight?.canRun == true) {
+                    pendingRunScript = null
+                    pendingRunPreflight = null
+                    runBaselineRecordId = repository.getExecutionHistory().firstOrNull()?.id
+                    runningScriptId = script.id
+                    onRunScript(script)
+                }
             }
         )
     }

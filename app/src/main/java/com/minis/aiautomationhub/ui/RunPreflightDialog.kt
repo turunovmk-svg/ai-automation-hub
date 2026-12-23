@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -35,7 +36,7 @@ import com.minis.aiautomationhub.script.Severity
 @Composable
 internal fun RunPreflightDialog(
     script: ScriptDefinition,
-    preflight: ScriptPreflight,
+    preflight: ScriptPreflight?,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
@@ -58,128 +59,145 @@ internal fun RunPreflightDialog(
                 modifier = Modifier.padding(top = 8.dp)
             )
             Text(
-                "${preflight.stepCount} шагов · ${preflight.warningCount} предупреждений",
+                preflight?.let { "${it.stepCount} шагов · ${it.warningCount} предупреждений" } ?: "ПРОВЕРКА СЦЕНАРИЯ",
                 style = typography.monoSmall,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
             )
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 300.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text("ПЛАН ДЕЙСТВИЙ", style = typography.monoSmall, color = colors.onSurfaceVariant)
-                if (preflight.actions.isEmpty()) {
+            if (preflight == null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator(color = colors.plot, strokeWidth = 2.dp)
                     Text(
-                        "Нет шагов для выполнения.",
-                        style = typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 8.dp)
+                        "Проверяем шаги, связи и доступность секретов…",
+                        style = typography.bodyMedium,
+                        color = colors.onSurface
                     )
-                } else {
-                    // Imported workflows can contain thousands of steps. Keep the phone
-                    // dialog responsive while still reporting that the complete plan was checked.
-                    val displayedActions = preflight.actions.take(50)
-                    displayedActions.forEach { action ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp, bottom = 4.dp)
-                                .border(1.dp, colors.outlineVariant, RoundedCornerShape(2.dp))
-                                .padding(10.dp)
-                        ) {
-                            Text(
-                                "${action.index.toString().padStart(2, '0')}  ${action.label}",
-                                style = typography.bodyMedium,
-                                color = colors.onSurface
-                            )
-                            Text(
-                                action.effect,
-                                style = typography.bodySmall,
-                                color = colors.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 2.dp)
-                            )
-                            if (action.requiresConfirmation) {
-                                Text(
-                                    "ВНЕШНЕЕ ДЕЙСТВИЕ · ПРОВЕРЬТЕ",
-                                    style = typography.monoSmall,
-                                    color = colors.warning,
-                                    modifier = Modifier.padding(top = 4.dp)
-                                )
-                            }
-                        }
-                    }
-                    if (preflight.actions.size > displayedActions.size) {
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 300.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text("ПЛАН ДЕЙСТВИЙ", style = typography.monoSmall, color = colors.onSurfaceVariant)
+                    if (preflight.actions.isEmpty()) {
                         Text(
-                            "Показаны первые ${displayedActions.size} из ${preflight.actions.size} шагов. Полный сценарий прошёл проверку.",
+                            "Нет шагов для выполнения.",
                             style = typography.bodySmall,
                             color = colors.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp)
+                            modifier = Modifier.padding(vertical = 8.dp)
                         )
+                    } else {
+                        // Imported workflows can contain thousands of steps. Keep the phone
+                        // dialog responsive while still reporting that the complete plan was checked.
+                        val displayedActions = preflight.actions.take(50)
+                        displayedActions.forEach { action ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 8.dp, bottom = 4.dp)
+                                    .border(1.dp, colors.outlineVariant, RoundedCornerShape(2.dp))
+                                    .padding(10.dp)
+                            ) {
+                                Text(
+                                    "${action.index.toString().padStart(2, '0')}  ${action.label}",
+                                    style = typography.bodyMedium,
+                                    color = colors.onSurface
+                                )
+                                Text(
+                                    action.effect,
+                                    style = typography.bodySmall,
+                                    color = colors.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                                if (action.requiresConfirmation) {
+                                    Text(
+                                        "ВНЕШНЕЕ ДЕЙСТВИЕ · ПРОВЕРЬТЕ",
+                                        style = typography.monoSmall,
+                                        color = colors.warning,
+                                        modifier = Modifier.padding(top = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                        if (preflight.actions.size > displayedActions.size) {
+                            Text(
+                                "Показаны первые ${displayedActions.size} из ${preflight.actions.size} шагов. Полный сценарий прошёл проверку.",
+                                style = typography.bodySmall,
+                                color = colors.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
+                        }
                     }
-                }
-
-                if (preflight.missingSecrets.isNotEmpty()) {
-                    Text(
-                        "НЕДОСТАЮЩИЕ СЕКРЕТЫ",
-                        style = typography.monoSmall,
-                        color = colors.error,
-                        modifier = Modifier.padding(top = 12.dp)
-                    )
-                    Text(
-                        preflight.missingSecrets.joinToString(" · "),
-                        style = typography.bodySmall,
-                        color = colors.error,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
-
-                val errors = preflight.validationIssues.filter { it.severity == Severity.ERROR }
-                if (errors.isNotEmpty()) {
-                    Text(
-                        "ЗАПУСК ЗАБЛОКИРОВАН",
-                        style = typography.monoSmall,
-                        color = colors.error,
-                        modifier = Modifier.padding(top = 12.dp)
-                    )
-                    errors.forEach { issue ->
+    
+                    if (preflight.missingSecrets.isNotEmpty()) {
                         Text(
-                            "• ${issue.message}",
+                            "НЕДОСТАЮЩИЕ СЕКРЕТЫ",
+                            style = typography.monoSmall,
+                            color = colors.error,
+                            modifier = Modifier.padding(top = 12.dp)
+                        )
+                        Text(
+                            preflight.missingSecrets.joinToString(" · "),
                             style = typography.bodySmall,
                             color = colors.error,
-                            modifier = Modifier.padding(top = 5.dp)
+                            modifier = Modifier.padding(top = 4.dp)
                         )
                     }
+    
+                    val errors = preflight.validationIssues.filter { it.severity == Severity.ERROR }
+                    if (errors.isNotEmpty()) {
+                        Text(
+                            "ЗАПУСК ЗАБЛОКИРОВАН",
+                            style = typography.monoSmall,
+                            color = colors.error,
+                            modifier = Modifier.padding(top = 12.dp)
+                        )
+                        errors.forEach { issue ->
+                            Text(
+                                "• ${issue.message}",
+                                style = typography.bodySmall,
+                                color = colors.error,
+                                modifier = Modifier.padding(top = 5.dp)
+                            )
+                        }
+                    }
+    
+                    val warnings = preflight.validationIssues.filter { it.severity == Severity.WARNING }
+                    if (warnings.isNotEmpty()) {
+                        Text(
+                            "ПРЕДУПРЕЖДЕНИЯ",
+                            style = typography.monoSmall,
+                            color = colors.warning,
+                            modifier = Modifier.padding(top = 12.dp)
+                        )
+                        warnings.forEach { issue ->
+                            Text(
+                                "• ${issue.message}",
+                                style = typography.bodySmall,
+                                color = colors.warning,
+                                modifier = Modifier.padding(top = 5.dp)
+                            )
+                        }
+                    }
                 }
-
-                val warnings = preflight.validationIssues.filter { it.severity == Severity.WARNING }
-                if (warnings.isNotEmpty()) {
+    
+                if (preflight != null && !preflight.canRun) {
                     Text(
-                        "ПРЕДУПРЕЖДЕНИЯ",
-                        style = typography.monoSmall,
-                        color = colors.warning,
+                        "Сначала исправьте блокирующие проблемы. Никакие шаги ещё не выполнялись.",
+                        style = typography.bodySmall,
+                        color = colors.error,
                         modifier = Modifier.padding(top = 12.dp)
                     )
-                    warnings.forEach { issue ->
-                        Text(
-                            "• ${issue.message}",
-                            style = typography.bodySmall,
-                            color = colors.warning,
-                            modifier = Modifier.padding(top = 5.dp)
-                        )
-                    }
                 }
-            }
-
-            if (!preflight.canRun) {
-                Text(
-                    "Сначала исправьте блокирующие проблемы. Никакие шаги ещё не выполнялись.",
-                    style = typography.bodySmall,
-                    color = colors.error,
-                    modifier = Modifier.padding(top = 12.dp)
-                )
+    
+    
             }
 
             Spacer(Modifier.height(12.dp))
@@ -193,7 +211,7 @@ internal fun RunPreflightDialog(
                 }
                 Button(
                     onClick = onConfirm,
-                    enabled = preflight.canRun,
+                    enabled = preflight?.canRun == true,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.plot,
                         contentColor = colors.plotInverse
