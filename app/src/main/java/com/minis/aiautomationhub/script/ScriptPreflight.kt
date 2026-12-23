@@ -111,7 +111,7 @@ data class PreflightAction(
  * and no secret values are ever read or serialized.
  */
 object ScriptSecretRequirements {
-    private val reference = Regex("""\{\{secret:([A-Za-z0-9_.-]+)}}""")
+    private val reference = Regex("""\{\{secret:([^}]+)}}""")
 
     fun requiredNames(script: ScriptDefinition): Set<String> {
         val serializedSteps = ModelGson.gson.toJson(script.steps)
