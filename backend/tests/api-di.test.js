@@ -66,10 +66,12 @@ class MockStatement {
       return { meta: { changes: 1 } }
     }
     if (sql.startsWith('update workflow_runs')) {
-      const idParam = this.params[this.params.length - 1]
-      const row = this.db.tables.workflow_runs.find(r => r.id === idParam)
+      const setMatch = this.sql.match(/set\s+(.+)\s+where/i)
+      const assignmentCount = setMatch ? setMatch[1].split(',').length : 0
+      const idParam = this.params[assignmentCount]
+      const ownerParam = this.params[assignmentCount + 1]
+      const row = this.db.tables.workflow_runs.find(r => r.id === idParam && (ownerParam == null || r.owner_id === ownerParam))
       if (row) {
-        const setMatch = this.sql.match(/set\s+(.+)\s+where/i)
         if (setMatch) {
           setMatch[1].split(',').map(s => s.trim()).forEach((a, i) => {
             const [col] = a.split('=').map(s => s.trim())
