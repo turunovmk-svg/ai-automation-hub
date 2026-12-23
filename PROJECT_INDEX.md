@@ -6,13 +6,13 @@ This is the compact entry point for continuing implementation. The requirements 
 
 - Repository: `turunovmk-svg/ai-automation-hub`
 - Active branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Latest verified source HEAD: `fd6627d10dcb68148674cd9e5f674764a03fd16c`.
-- Exact-head GitHub Actions run [#51451047848](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51451047848) passed Android Kotlin compilation/JVM unit tests and backend checks/tests. No APK packaging.
-- Runtime fix: repeated nested Loop/Foreach execution no longer skips a body step merely because the same stable step ID completed in an earlier iteration; nested conditions inherit the repeated-execution scope. Regression test added.
-- MagicPath prototype: “Оперативный лист” dashboard built and type-checked in project “My First Project”; responsive graphite/lime styling, Archivo + IBM Plex Mono, scenario list, run history and mobile navigation. Prototype is not yet integrated into Android Compose.
+- Latest source change: `110f6a3acb9015bf2b0718865782e9f654211186`; exact-head CI for this source+docs batch is pending.
+- Last confirmed green source: `fd6627d10dcb68148674cd9e5f674764a03fd16c`, [run #51451047848](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51451047848), Android Kotlin compilation/JVM unit tests and backend checks/tests; no APK packaging.
+- Runtime: fixed repeated nested Loop/Foreach execution, added repeated-condition and unsafe-loop-resume regression coverage, made loop-resume guard linear-time, and reset repeated-execution depth at start of engine execution.
+- Design: MagicPath “Оперативный лист” prototype built and type-checked; responsive graphite/lime dashboard with Archivo + IBM Plex Mono. It is not yet integrated into Compose.
 - PR #23 remains open/draft/unmerged. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
-- No device testing, merge, deploy, release or APK packaging. Major remaining gaps: Android design integration/accessibility review; durable process-death recovery and broader checkpoint/resume guarantees; production Worker/D1 auth/ownership and durable dispatch; managed AI browser agent loop; provider/social integrations; native Llama Diagnostic inference verification.
-- Readiness estimate: keep the previous ~48% as a rough planning estimate only; the current batch improves engine correctness and delivers a design prototype, but does not complete the major end-to-end blockers. A full product cannot honestly be declared complete within one day.
+- No device test, merge, deploy, release or APK packaging. Major gaps: Compose visual integration/accessibility review; durable process-death resume; production Worker/D1 owner isolation and dispatch; managed browser agent loop; provider/social integration; native Llama Diagnostic inference validation.
+- Overall readiness remains a rough ~49% planning estimate, not release readiness. The remaining work is not realistically guaranteed to fit into one day; prioritize safe end-to-end core workflows rather than inflating completion claims.
 
 
 
