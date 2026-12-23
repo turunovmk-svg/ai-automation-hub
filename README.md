@@ -15,7 +15,7 @@ Use this order at the start of every work session:
 
 - Development branch: `fix/p0-main-kotlin-compile-2026-12-22`
 - Latest source commit verified green: `da0866eabfcda1dddd30675896639b8ca217bb2f` ([GitHub Actions #1009](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51389929981)): Android Kotlin compilation/JVM unit tests and backend checks/tests passed.
-- Current branch head `58905e9b3384d0fdce4c7dc323d6f06c8164c0da` adds a **manual opt-in** debug APK artifact path to the workflow. Pull-request and push checks remain source-only; APK packaging happens only when `workflow_dispatch` is manually run with `package_debug_apk=true`. Exact-head CI for this workflow-only commit is pending.
+- Active implementation branch: `fix/p0-main-kotlin-compile-2026-12-22`; current candidate head is being corrected after exact-head run #1072 found one GGUF filename fallback regression. Android compilation succeeded; 429 unit tests passed and one failed. Do not treat this candidate as verified until a new exact-head GitHub Actions run passes.
 - This is not a release-ready or device-tested claim. The debug APK is for manual smoke testing only. Graph/runtime parity, durable process-death recovery, managed AI browser, provider integrations and production backend configuration remain incomplete.
 
 ## Safety and contribution rules

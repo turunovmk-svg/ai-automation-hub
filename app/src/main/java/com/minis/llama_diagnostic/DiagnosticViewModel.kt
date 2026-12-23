@@ -35,6 +35,8 @@ internal fun sanitizeModelFileName(name: String): String {
         .replace(Regex("[^\\p{L}\\p{N}._-]"), "_")
         .trim('.')
         .take(if (hasGgufExtension) 115 else 120)
+    // Whitespace-only or traversal-only input must not become a filename made of underscores.
+    if (leaf.isBlank() || safeStem.isBlank() || safeStem.all { it == '_' }) return "model.gguf"
     val sanitized = if (hasGgufExtension) safeStem + ".gguf" else safeStem
     return sanitized.ifBlank { "model.gguf" }
 }

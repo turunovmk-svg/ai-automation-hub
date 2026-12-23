@@ -35,6 +35,8 @@ class ModelFileNameSanitizerTest {
         assertEquals("model.gguf", sanitizeModelFileName("../../model.gguf"))
         assertEquals("model.gguf", sanitizeModelFileName("..\\\\model.gguf"))
         assertEquals("model.gguf", sanitizeModelFileName("   "))
+        assertEquals("model.gguf", sanitizeModelFileName("___"))
+        assertEquals("model.gguf", sanitizeModelFileName("...\\\\   ..."))
     }
 
     @Test

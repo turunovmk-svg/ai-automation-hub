@@ -64,6 +64,14 @@ This is the compact entry point for continuing implementation. The requirements 
 8. Continue Telegram/X/TikTok integration tests and reconcile remaining PRs patch-by-patch.
 9. Only after automated gates pass, ask separately for permission to package an APK or test on POCO M5.
 
+## Latest source checkpoint — 2026-12-23
+
+- Active branch: `fix/p0-main-kotlin-compile-2026-12-22`.
+- Candidate SHA before the current correction: `a280cf63a54b4ad74c3a0ad824e0abe73cab01c1`.
+- Exact-head run #1072: backend passed; Android compile passed, but `:app:testDebugUnitTest` reported 1 failure out of 430 tests in `ModelFileNameSanitizerTest` for whitespace-only filename fallback. Fix is being applied; this SHA is not green.
+- `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains open/draft/unmerged.
+- No APK packaging, device testing, merge, deploy or release.
+
 ## Mandatory continuation routine
 
 - Start from the latest GitHub branch HEAD, not an old local copy.

@@ -2242,7 +2242,7 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Added regression tests for resume at the selected TRUE successor without replaying a prior notification, and for legacy checkpoint rejection. This improves supported graph resume but does not claim exactly-once execution across a process crash between an external side effect and durable checkpoint commit.
 - Manual conditional graph preflight rejects unreachable/orphan nodes before side effects. Resume tests cover both TRUE and FALSE successors. An empty condition branch no longer produces an ambiguous terminal sentinel; a crash before checkpoint cleanup fails closed. Exact-head CI is required before treating this as verified. `main` remains unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. PR #23 remains open/draft/unmerged; no deployment/release/APK/device testing.
 
-### Short-deadline delivery focus — 2026-12-24
+### Short-deadline delivery focus — 2026-12-23
 
 - User's stated deadline is 1–2 days. Prioritize shippable, testable source slices and avoid unnecessary build/commit churn. No false claim that the whole product can be completed in that window; focus on the highest-risk functional gaps.
 - Conditional manual graph continuation now stores the selected successor index in the checkpoint; terminal continuation uses `stepIndex == steps.size`. Legacy ambiguous graph checkpoints fail closed. Regression tests cover selected TRUE path, no replay of prior side effect, and legacy rejection; terminal sentinel regression added in the next UI/engine batch.
@@ -2250,7 +2250,7 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Backend source currently contains HS256 bearer-token validation against the configured `AUTH_SECRET`, verifies the subject against the D1 `users` table, requires persistent D1 for workflow API access, and passes `ownerId` to storage routes. Existing owner-isolation/auth tests cover missing, malformed, expired, wrong-key, unknown-user tokens and in-memory storage isolation. Issue #24 remains open until the deployed Worker source/config is reconciled and production security is independently verified; no deployment.
 - Do not mark completion based on documentation or source presence alone. Exact-head Android compile/unit-test and backend CI are the gate for each cohesive batch.
 
-### In-app Llama Diagnostic integration — 2026-12-24
+### In-app Llama Diagnostic integration — 2026-12-23
 
 - Native diagnostic Kotlin/JNI/C++ sources are integrated under the sole Android `:app` module; root Gradle settings continue to include only `:app`.
 - Diagnostics screen opens a non-exported Llama Diagnostic activity in the same application. When the optional native library is absent, initialization reports an explicit unavailable state instead of crashing the host app.
@@ -2258,29 +2258,29 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Source integration is not proof of native inference readiness; an NDK/llama.cpp native build remains a release gate.
 
 
-### Bundled typefaces — 2026-12-24
+### Bundled typefaces — 2026-12-23
 
 - Added Archivo variable font for the main interface and IBM Plex Mono Regular/Medium/Bold for technical labels, logs and metrics.
 - Compose design-system text now defaults to Archivo; mono styles use the bundled IBM Plex Mono family. This removes device-dependent system-font fallback for the main visual hierarchy.
 - Preserved upstream SIL Open Font License 1.1 notices under `docs/licenses/`. Font sources: Google Fonts repository; Archivo Project Authors and IBM Corp. / IBM Plex contributors.
 
-### Llama Diagnostic state machine — 2026-12-24
+### Llama Diagnostic state machine — 2026-12-23
 
 - Added explicit loaded-model/context-ready/generating states and preconditions before inference; unload clears model/context state.
 - Diagnostic log growth is bounded; cancellation remains available while a model is copied or tokens are generated.
 - The operator screen exposes model/context/generation status and distinguishes primary actions from secondary controls. Native inference still depends on an optional compatible llama.cpp/NDK build.
 
-### Model import safety hardening — 2026-12-24
+### Model import safety hardening — 2026-12-23
 
 - GGUF imports are restricted to app-private storage with canonical-path checks, size verification, valid GGUF magic, bounded storage estimates and a reserve-space guard during copy.
 - Missing native runtime blocks expensive model copies; model loading stays on the existing serialized worker. The UI shows explicit model/context/generation state and enables cancellation only during cancellable operations.
 
-### Filename regression follow-up — 2026-12-24
+### Filename regression follow-up — 2026-12-23
 
 - Corrected the GGUF filename sanitizer to trim path-like dots without stripping the underscore used to replace unsafe characters.
 - Expanded regression coverage for uppercase GGUF extensions and the 120-character bound with and without the GGUF suffix.
 
-### Repository-backed screen refresh — 2026-12-24
+### Repository-backed screen refresh — 2026-12-23
 
 - History refreshes scenario and execution records when the app returns to the foreground instead of keeping a stale snapshot.
 - Schedules refreshes scenarios and re-evaluates legacy browser-dependent schedule cancellation after resume.
@@ -2288,8 +2288,14 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Browser refreshes the available automation list after scenarios are edited elsewhere.
 - Removed an unused dashboard sparkline helper that grouped records by duration modulo 13 despite claiming to represent hourly activity; no misleading synthetic chart remains.
 
-### Home dashboard activity feed — 2026-12-24
+### Home dashboard activity feed — 2026-12-23
 
 - Added a reusable, compact recent-executions feed to the home dashboard, driven by persisted execution records and real status/duration data.
 - The feed links to the full journal and has an honest empty state before the first run.
 - Removed the unused duration-modulo sparkline helper; no chart implies hourly activity that the underlying data cannot support.
+
+
+### Regression correction — 2026-12-23
+
+- Fixed whitespace-only and underscore-only GGUF names: they now resolve to the safe fallback `model.gguf` instead of producing meaningless filenames.
+- Added explicit regression assertions for whitespace and traversal-shaped inputs. The prior exact-head run compiled Android successfully but exposed this single unit-test failure (429 passed, 1 failed); rerun the full required test gate on the corrected head.
