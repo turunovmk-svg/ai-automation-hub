@@ -158,7 +158,7 @@ class ScriptEngine(
                 resumeFrom.scriptId != script.id ||
                 resumeFrom.workflowFingerprint == null ||
                 resumeFrom.workflowFingerprint != executionFingerprint(script) ||
-                resumeFrom.stepIndex !in script.steps.indices ||
+                resumeFrom.stepIndex !in 0..script.steps.size ||
                 resumeFrom.variables == null ||
                 resumeFrom.completedStepIds == null ||
                 resumeFrom.secretDerivedVariables == null ||
