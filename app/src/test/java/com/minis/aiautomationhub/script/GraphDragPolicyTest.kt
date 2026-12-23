@@ -64,6 +64,31 @@ class GraphDragPolicyTest {
     }
 
     @Test
+    fun `centering handles negative saved positions and scaled nodes`() {
+        val result = centerGraphPan(
+            layout = mapOf(
+                "left" to NodePosition(-200f, -100f),
+                "right" to NodePosition(100f, 50f)
+            ),
+            scale = 1.5f,
+            viewportWidthDp = 360f,
+            viewportHeightDp = 640f,
+            density = 3f
+        )
+
+        val nodeWidth = graphNodeWidthDp(1.5f)
+        val left = -200f * 1.5f
+        val top = -100f * 1.5f
+        val right = 100f * 1.5f + nodeWidth
+        val bottom = 50f * 1.5f + 80f * 1.5f
+        val graphCenterXPx = (left + right) / 2f * 3f + result!!.xPx
+        val graphCenterYPx = (top + bottom) / 2f * 3f + result.yPx
+
+        assertEquals(360f * 3f / 2f, graphCenterXPx, 0.001f)
+        assertEquals(640f * 3f / 2f, graphCenterYPx, 0.001f)
+    }
+
+    @Test
     fun `centering returns null for an empty graph`() {
         assertEquals(null, centerGraphPan(emptyMap(), 1f, 300f, 500f, 2f))
     }

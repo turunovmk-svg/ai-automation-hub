@@ -334,30 +334,6 @@ fun GraphEditor(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .semantics { contentDescription = "Центрировать граф" }
-                    .clickable {
-                        val positions = layout.values
-                        if (positions.isNotEmpty()) {
-                            val nodeWidth = graphNodeWidthDp(scale)
-                            val nodeHeight = 80f * scale
-                            val minX = positions.minOf { it.x * scale }
-                            val minY = positions.minOf { it.y * scale }
-                            val maxX = positions.maxOf { it.x * scale + nodeWidth }
-                            val maxY = positions.maxOf { it.y * scale + nodeHeight }
-                            val offsetX = (viewportWidth - (maxX - minX)) / 2f - minX
-                            val offsetY = (viewportHeight - (maxY - minY)) / 2f - minY
-                            pan = Offset(offsetX * density, offsetY * density)
-                        } else {
-                            pan = Offset.Zero
-                        }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("◎", color = colors.onSurface, fontSize = 20.sp)
-            }
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
                     .semantics { contentDescription = "Вписать весь граф в экран" }
                     .clickable {
                         val positions = layout.values
