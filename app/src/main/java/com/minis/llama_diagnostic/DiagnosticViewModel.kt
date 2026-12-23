@@ -29,6 +29,17 @@ internal fun sanitizeModelFileName(name: String): String {
     return sanitized.ifBlank { "model.gguf" }
 }
 
+
+/** Conservative private-storage estimate; saturates instead of overflowing for hostile metadata. */
+internal fun requiredModelStorageBytes(declaredSize: Long): Long {
+    val reserveBytes = 50L * 1024 * 1024
+    return when {
+        declaredSize <= 0L -> 2L * 1024 * 1024 * 1024
+        declaredSize > (Long.MAX_VALUE - reserveBytes) / 2L -> Long.MAX_VALUE
+        else -> declaredSize * 2L + reserveBytes
+    }
+}
+
 class DiagnosticViewModel(application: Application) : AndroidViewModel(application) {
 
     private val ctx = application
@@ -177,7 +188,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
         val descriptor = resolver.openAssetFileDescriptor(uri, "r")
         val size = descriptor?.declaredLength ?: -1L
         descriptor?.close()
-        val neededBytes = if (size > 0) size * 2L + 50L * 1024 * 1024 else 2L * 1024 * 1024 * 1024L
+        val neededBytes = requiredModelStorageBytes(size)
         if (freeBytes < neededBytes) {
             appendLog("Not enough free space (need ~${neededBytes / 1024 / 1024} MB, have ${freeBytes / 1024 / 1024} MB)")
             input.close()

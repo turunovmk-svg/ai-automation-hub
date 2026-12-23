@@ -22,3 +22,22 @@ class ModelFileNameTest {
         assertEquals("model.gguf", sanitizeModelFileName("..."))
     }
 }
+
+
+class ModelStorageRequirementTest {
+    @Test
+    fun `known model size includes copy headroom`() {
+        assertEquals(250L * 1024 * 1024, requiredModelStorageBytes(100L * 1024 * 1024))
+    }
+
+    @Test
+    fun `unknown size uses a conservative default`() {
+        assertEquals(2L * 1024 * 1024 * 1024, requiredModelStorageBytes(-1L))
+        assertEquals(2L * 1024 * 1024 * 1024, requiredModelStorageBytes(0L))
+    }
+
+    @Test
+    fun `oversized metadata saturates instead of overflowing`() {
+        assertEquals(Long.MAX_VALUE, requiredModelStorageBytes(Long.MAX_VALUE))
+    }
+}
