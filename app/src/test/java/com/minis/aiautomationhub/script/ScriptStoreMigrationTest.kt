@@ -37,6 +37,11 @@ class ScriptStoreMigrationTest {
         entries.forEach { (key, value) -> editor.putString(key, value) }
         assertTrue(editor.commit())
 
+        val repository = ScriptRepository(context)
+        assertEquals("Flow", repository.getScriptById("flow")?.name)
+        assertTrue(repository.saveScript(ScriptDefinition(id = "new-flow", name = "New flow")))
+        assertEquals("New flow", repository.getScriptById("new-flow")?.name)
+
         val store = SqliteScriptStore(context)
         try {
             entries.forEach { (key, value) ->
