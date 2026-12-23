@@ -602,7 +602,8 @@ class ScriptEngineTest {
         val checkpoint = ExecutionCheckpoint(
             scriptId = "s1",
             stepIndex = 2, // два шага уже выполнены
-            variables = emptyMap()
+            variables = emptyMap(),
+            workflowFingerprint = executionFingerprint(script)
         )
         val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
         assertEquals(ScriptStatus.COMPLETED, result.status)
