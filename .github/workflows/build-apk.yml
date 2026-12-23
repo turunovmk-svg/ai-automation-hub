@@ -11,6 +11,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      package_debug_apk:
+        description: "Build and upload a debug APK for manual smoke testing (not a release)"
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   backend:
@@ -164,6 +170,25 @@ jobs:
           ./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --no-daemon \
             -Dorg.gradle.filewatching.enabled=false \
             -Dorg.gradle.daemon=false
+
+      # APK packaging is opt-in and manual only. Pull-request/push checks stay source-only.
+      - name: Package debug APK (manual opt-in only)
+        if: github.event_name == 'workflow_dispatch' && inputs.package_debug_apk
+        env:
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
+        run: |
+          ./gradlew :app:assembleDebug --no-daemon \
+            -Dorg.gradle.filewatching.enabled=false \
+            -Dorg.gradle.daemon=false
+
+      - name: Upload debug APK artifact
+        if: github.event_name == 'workflow_dispatch' && inputs.package_debug_apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-automation-hub-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 3
 
       - name: Upload unit-test XML reports on failure
         if: failure()
