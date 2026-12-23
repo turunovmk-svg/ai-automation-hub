@@ -98,7 +98,6 @@ fun AiScreen(
     Column(modifier = Modifier
         .fillMaxSize()
         .verticalScroll(rememberScrollState())) {
-        commonStatusBar()
 
         commonSheet(fillAvailableHeight = false) {
             commonMarginalia("ЛИСТ 014 · AI-ГЕНЕРАЦИЯ · HUB/07")
@@ -319,15 +318,6 @@ fun AiScreen(
             }
         }
 
-        commonDock(
-            items = listOf(
-                DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
-                DockItem(icon = commonIcons.dockRoutes, label = "Маршруты", active = false),
-                DockItem(icon = commonIcons.dockJournal, label = "Журнал", active = false),
-                DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = false),
-                DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = true)
-            )
-        )
     }
 }
 
