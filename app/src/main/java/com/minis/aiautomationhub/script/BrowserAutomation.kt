@@ -4,9 +4,23 @@ import java.net.URI
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 
-/** Browser sessions may carry credentials; reject cleartext and non-web schemes. */
-internal fun isSecureBrowserUrl(url: String): Boolean =
-    runCatching { URI(url).scheme.equals("https", ignoreCase = true) }.getOrDefault(false)
+/**
+ * Accept only absolute HTTPS web URLs with a real host and no embedded credentials.
+ * Keep the syntax/private-address policy aligned with HTTP actions; DNS and the
+ * actual socket route still require their separate runtime validation.
+ */
+internal fun isSecureBrowserUrl(url: String): Boolean {
+    if (!UrlGuard.checkSyntax(url).valid) return false
+    return runCatching {
+        val uri = URI(url)
+        uri.isAbsolute &&
+            !uri.isOpaque &&
+            uri.scheme.equals("https", ignoreCase = true) &&
+            !uri.host.isNullOrBlank() &&
+            uri.rawUserInfo == null &&
+            (uri.port == -1 || uri.port in 1..65535)
+    }.getOrDefault(false)
+}
 
 enum class BrowserOperation(val wireName: String) {
     READ_TEXT("read-text"),

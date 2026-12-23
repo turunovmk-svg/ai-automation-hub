@@ -13,8 +13,27 @@ class BrowserAutomationTest {
         assertFalse(isSecureBrowserUrl("javascript:alert(1)"))
         assertFalse(isSecureBrowserUrl("file:///etc/passwd"))
         assertFalse(isSecureBrowserUrl("not a url"))
+        assertFalse(isSecureBrowserUrl("https:example.com"))
+        assertFalse(isSecureBrowserUrl("https:///example.com"))
+        assertFalse(isSecureBrowserUrl("https://user:pass@example.com"))
+        assertFalse(isSecureBrowserUrl("https://127.0.0.1/"))
+        assertFalse(isSecureBrowserUrl("https://localhost/"))
+        assertFalse(isSecureBrowserUrl("https://example.com:99999/"))
+        assertTrue(isSecureBrowserUrl("https://example.com:8443/secure"))
     }
 
+
+    @Test
+    fun `wire operation parser rejects unknown and whitespace-padded values`() {
+        assertTrue(BrowserOperation.fromWireName("read-text") == BrowserOperation.READ_TEXT)
+        assertTrue(BrowserOperation.fromWireName("SUBMIT") == BrowserOperation.SUBMIT)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            BrowserOperation.fromWireName("submit ")
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            BrowserOperation.fromWireName("execute-script")
+        }
+    }
 
     @Test
     fun `only read operation can run without explicit confirmation`() {
