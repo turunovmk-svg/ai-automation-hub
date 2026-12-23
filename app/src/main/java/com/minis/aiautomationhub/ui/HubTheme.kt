@@ -34,21 +34,23 @@ fun rememberThemeMode(): MutableState<ThemeMode> {
 }
 
 private val ThemeModeSaver: Saver<ThemeMode, Any> = listSaver(
-    save = { listOf(it.toString()) },
+    save = { listOf(it.persistenceKey()) },
     restore = { list ->
-        val str = list.firstOrNull() ?: "System"
-        when (str) {
-            "Light" -> ThemeMode.Light
-            "Dark" -> ThemeMode.Dark
-            else -> ThemeMode.System
-        }
+        themeModeFromPersistenceKey(list.firstOrNull() as? String)
     }
 )
 
-private fun ThemeMode.toString(): String = when (this) {
-    is ThemeMode.Light -> "Light"
-    is ThemeMode.Dark -> "Dark"
-    is ThemeMode.System -> "System"
+/** Stable values for rememberSaveable; never depend on Any.toString() identity output. */
+internal fun ThemeMode.persistenceKey(): String = when (this) {
+    ThemeMode.Light -> "Light"
+    ThemeMode.Dark -> "Dark"
+    ThemeMode.System -> "System"
+}
+
+internal fun themeModeFromPersistenceKey(key: String?): ThemeMode = when (key) {
+    "Light" -> ThemeMode.Light
+    "Dark" -> ThemeMode.Dark
+    else -> ThemeMode.System
 }
 
 /**
