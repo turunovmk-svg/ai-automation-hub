@@ -82,7 +82,7 @@ class LlamaDiagnosticActivity : androidx.activity.ComponentActivity() {
         runtimeStatusText.setPadding(dp(12), dp(10), dp(12), dp(10))
         runtimeStatusText.setBackgroundColor(Color.rgb(24, 27, 29))
         runtimeStatusText.textSize = 12f
-        runtimeStatusText.typeface = Typeface.create("ibm-plex-mono", Typeface.BOLD)
+        runtimeStatusText.typeface = ResourcesCompat.getFont(this, R.font.ibm_plex_mono_bold) ?: Typeface.MONOSPACE
         layout.addView(runtimeStatusText, android.widget.LinearLayout.LayoutParams(
             android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
             android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
@@ -176,7 +176,7 @@ class LlamaDiagnosticActivity : androidx.activity.ComponentActivity() {
             val primary = button.text.toString() in primaryButtons
             button.backgroundTintList = ColorStateList.valueOf(if (primary) Color.rgb(198, 242, 78) else Color.rgb(35, 38, 40))
             button.setTextColor(if (primary) Color.rgb(10, 11, 12) else Color.rgb(243, 240, 232))
-            button.typeface = Typeface.create("archivo", Typeface.BOLD)
+            button.typeface = Typeface.create(ResourcesCompat.getFont(this, R.font.archivo_variable) ?: Typeface.DEFAULT, Typeface.BOLD)
             button.textSize = 13f
             button.isAllCaps = false
             button.setPadding(dp(16), dp(10), dp(16), dp(10))
@@ -202,7 +202,11 @@ class LlamaDiagnosticActivity : androidx.activity.ComponentActivity() {
 
     private fun styleText(view: TextView, color: Int, family: String, sizeSp: Float) {
         view.setTextColor(color)
-        view.typeface = Typeface.create(family, Typeface.NORMAL)
+        view.typeface = when (family) {
+            "archivo" -> ResourcesCompat.getFont(this, R.font.archivo_variable) ?: Typeface.DEFAULT
+            "ibm-plex-mono" -> ResourcesCompat.getFont(this, R.font.ibm_plex_mono_regular) ?: Typeface.MONOSPACE
+            else -> Typeface.create(family, Typeface.NORMAL)
+        }
         view.textSize = sizeSp
         view.setPadding(0, dp(6), 0, dp(6))
     }
