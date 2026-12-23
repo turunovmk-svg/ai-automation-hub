@@ -2,15 +2,15 @@
 
 This is the compact entry point for continuing implementation. The requirements ledger is canonical for feature-level acceptance criteria; older dated entries there are historical checkpoints, not current status.
 
-## Current verified checkpoint — 2026-12-23
+## Current development checkpoint — 2026-12-23
 
 - Repository: `turunovmk-svg/ai-automation-hub`
 - Active branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Verified source HEAD: `d3e441c5d86c4029e82ad17c8ec05d73e8a9774c`
+- Latest source commit in the active batch: `39a2b26136acb4cf27e5985f3b821df76ee0a3ad`.
 - PR #23 remains open/draft/unmerged. `main` remains unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
-- Exact-head GitHub Actions run [#51327073603](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51327073603) passed both jobs on this SHA: backend checks and Android `:app:compileDebugKotlin :app:testDebugUnitTest`. No APK packaging.
-- Backend run evidence: TypeScript type-check/build, 247 backend tests, 24 account/sync Worker tests, SQL idempotency/ownership migration checks, Wrangler readiness and HTTP smoke tests passed.
-- No merge, deployment, release, APK packaging or POCO M5 device testing has occurred.
+- Latest confirmed completed CI is run [#51359299112](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51359299112), successful on the earlier source checkpoint `5ad7436992ba69b434b0b5be66109f8fb0ec3091). Run [#51359832296](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51359832296) had backend successful and Android source compile/unit tests still in progress when last checked; it does **not** verify the latest source commit listed above.
+- Latest source changes after that CI checkpoint: bounded/scrollable template-parameter dialog; asynchronous scenario persistence with duplicate-submit prevention and visible saving/error states; validation of template-generated variable identifiers with unit tests; ellipsis for long shared mastheads; removed duplicate “Маршруты” entry from overflow navigation; CI remains configured for source compile/unit tests only and has no APK packaging step.
+- **Do not package an APK or test on the POCO M5 until development reaches the agreed readiness gate and the user separately authorizes real-device testing.** Do not merge, deploy or release. No merge/deployment/release/device test has occurred.
 
 ## Implemented in the current candidate
 
