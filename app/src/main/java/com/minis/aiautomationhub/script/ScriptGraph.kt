@@ -131,7 +131,18 @@ object ScriptGraphBuilder {
                     }
                     is ScriptStep.Loop -> edges.add(GraphEdge(current.id, "done", continuationId))
                     is ScriptStep.Foreach -> edges.add(GraphEdge(current.id, "done", continuationId))
-                    else -> edges.add(GraphEdge(current.id, "out", continuationId))
+                    else -> {
+                        // Match ScriptEngine's manual-graph semantics: once a leaf
+                        // has authored outgoing edges, those edges replace its implicit
+                        // list-order successor. Showing both edges in the editor would
+                        // otherwise misrepresent which nodes can actually execute.
+                        val hasManualOutgoing =
+                            script.connections[current.id].orEmpty().isNotEmpty() ||
+                                script.connectionPorts[current.id].orEmpty().values.any { it.isNotEmpty() }
+                        if (!hasManualOutgoing) {
+                            edges.add(GraphEdge(current.id, "out", continuationId))
+                        }
+                    }
                 }
             }
         }
