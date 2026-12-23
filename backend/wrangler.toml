@@ -1,4 +1,5 @@
-name = "ai-automation-hub-backend"
+# Prototype only: do not deploy until issue #24 is resolved and owner isolation is implemented.
+name = "ai-automation-hub-workflow-api-prototype"
 main = "src/index.ts"
 compatibility_date = "2026-11-21"
 

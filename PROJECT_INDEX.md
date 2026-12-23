@@ -33,10 +33,10 @@ This is the compact entry point for continuing implementation. For feature-level
 
 ## Backend deployment warning
 
-There are two separate Cloudflare Worker projects with the same configured name, `ai-automation-hub-backend`, but different route contracts and D1 configurations:
+There are two separate Cloudflare Worker projects with different route contracts and D1 configurations. Their configured names are now distinct to prevent accidental deployment collisions:
 
 - `backend/worker/` implements account, sync, vault and TikTok OAuth routes used by Android `BackendClient`. Its D1 database ID is still a placeholder.
-- `backend/` implements the separate workflow/run API. Its D1 database ID is empty.
+- `backend/` implements the separate workflow/run API under the explicitly provisional name `ai-automation-hub-workflow-api-prototype`. Its D1 database ID is empty; do not deploy it before issue #24 is resolved.
 
 Do not deploy either Worker until their intended roles, identity trust model, owner isolation, migration history and route contract are reconciled. The Android client visibly uses the account/sync Worker contract; that does not prove the generic workflow API is obsolete.
 
