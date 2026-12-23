@@ -235,13 +235,24 @@ fun GraphEditor(
                         "false" -> Color(0xFFFF6A55)
                         else -> Color(0xFFC6F24E)
                     }
-                    drawLine(
+                    // Smooth orthogonal-feeling Bézier links read as a connected workflow,
+                    // while keeping the same endpoint geometry used by hit targets and saved layout.
+                    val direction = if (endX >= startX) 1f else -1f
+                    val tangent = (kotlin.math.abs(endX - startX) * 0.45f).coerceIn(28f, 120f)
+                    val connectionPath = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(startX, startY)
+                        cubicTo(
+                            startX + tangent * direction, startY,
+                            endX - tangent * direction, endY,
+                            endX, endY
+                        )
+                    }
+                    drawPath(
+                        path = connectionPath,
                         color = color,
-                        start = Offset(startX, startY),
-                        end = Offset(endX, endY),
-                        strokeWidth = 1.5f
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f)
                     )
-                    // Точка в конечной точке
+                    // A crisp endpoint marker makes direction and target legible at phone scale.
                     drawCircle(color = color, radius = 3f, center = Offset(endX, endY))
                 }
             }
@@ -525,6 +536,11 @@ private fun GraphNodeView(
                 animationSpec = tween(durationMillis = hubMotionDuration(130)),
                 label = "graph-port-${node.stepId}-${port.id}"
             )
+            val pendingBorderWidth by animateDpAsState(
+                targetValue = if (isPending) 2.dp else 0.dp,
+                animationSpec = tween(durationMillis = hubMotionDuration(130)),
+                label = "graph-port-border-${node.stepId}-${port.id}"
+            )
             Box(
                 modifier = Modifier
                     // The hit target is centered on the port. offset supports negative
@@ -544,7 +560,7 @@ private fun GraphNodeView(
                         .clip(RoundedCornerShape(6.dp))
                         .background(animatedPortColor)
                         .border(
-                            width = if (isPending) 2.dp else 0.dp,
+                            width = pendingBorderWidth,
                             color = if (isPending) colors.plot else Color.Transparent,
                             shape = RoundedCornerShape(6.dp)
                         )

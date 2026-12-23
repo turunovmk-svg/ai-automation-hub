@@ -19,11 +19,14 @@ These are behavior references, not visual templates. The app keeps its existing 
 - Pending-confirmation banner expands/collapses instead of appearing abruptly.
 - Live execution has an animated status surface, indeterminate progress indicator and an explicit Stop action. It remains driven by the existing runner state; it does not simulate progress.
 - Motion durations follow Android's system animator setting via `hubMotionDuration`, so disabled animations resolve immediately.
+- Graph edges use restrained cubic Bézier curves with crisp endpoint markers; direction is easier to scan on a narrow phone without changing saved node coordinates or gesture hit targets.
+- Selected node borders and the active connection port animate their color/weight; pending connection state is still explicit and cancellable by tapping the source port again.
 - Existing screen transitions in `AppNavigator.kt` and the drafting-grid/graph gestures are retained.
 
 ## Verification checklist
 
 - [ ] Exact-head GitHub Actions Android compile and JVM unit tests.
+- [ ] Confirm curved edges remain aligned while dragging nodes, zooming and panning.
 - [ ] Confirm pending confirmation banner appears/disappears with state changes.
 - [ ] Confirm live run status exits on completion, cancellation and failure.
 - [ ] Review on narrow phone layout, large font scale and with system animations disabled.
