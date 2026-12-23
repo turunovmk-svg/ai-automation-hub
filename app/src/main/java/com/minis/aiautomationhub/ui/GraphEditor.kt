@@ -74,6 +74,7 @@ fun GraphEditor(
     modifier: Modifier = Modifier
 ) {
     val colors = hubColors()
+    val typography = hubTypography()
     val density = LocalDensity.current.density
 
     // Масштаб и смещение рабочей области
@@ -221,7 +222,7 @@ fun GraphEditor(
                 "Выберите целевой шаг для связи. Чтобы отменить, снова нажмите выбранный порт."
             },
             color = colors.onSurface,
-            fontSize = 11.sp,
+            style = typography.bodySmall,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(8.dp)
@@ -284,7 +285,7 @@ fun GraphEditor(
             Text(
                 text = "${(scale * 100).toInt()}%",
                 color = colors.onSurface,
-                fontSize = 11.sp,
+                style = typography.monoSmall,
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
             Box(
@@ -330,7 +331,7 @@ fun GraphEditor(
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Text("1:1", color = colors.onSurface, fontSize = 11.sp, fontWeight = FontWeight.W600)
+                Text("1:1", color = colors.onSurface, style = typography.monoSmall, fontWeight = FontWeight.W600)
             }
             Box(
                 modifier = Modifier
@@ -384,6 +385,7 @@ private fun GraphNodeView(
     onMoved: (Float, Float) -> Boolean
 ) {
     val colors = hubColors()
+    val typography = hubTypography()
     val density = LocalDensity.current.density
     var dragOffset by remember(node.stepId) { mutableStateOf(Offset.Zero) }
     val borderColor = if (selected) colors.plot else colors.outlineVariant
@@ -444,7 +446,7 @@ private fun GraphNodeView(
                 Text(
                     text = node.branchLabel,
                     color = branchColor,
-                    fontSize = 8.sp,
+                    style = typography.labelSmall,
                     fontWeight = FontWeight.W700,
                     modifier = Modifier.padding(bottom = 2.dp)
                 )
@@ -452,7 +454,7 @@ private fun GraphNodeView(
             Text(
                 text = node.label,
                 color = colors.onSurface,
-                fontSize = (12f * scale).coerceIn(10f, 16f).sp,
+                style = typography.labelLarge.copy(fontSize = (typography.labelLarge.fontSize.value * scale).coerceIn(11f, 16f).sp),
                 maxLines = 2,
                 fontWeight = if (selected) FontWeight.W600 else FontWeight.W500
             )
