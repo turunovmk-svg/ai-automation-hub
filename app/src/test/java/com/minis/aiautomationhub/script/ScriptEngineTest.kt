@@ -109,6 +109,16 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `string condition operators compare text without numeric coercion`() {
+        assertTrue(compareScriptValues(ScriptValue.Str("order-12345-ready"), "contains", ScriptValue.Str("123")))
+        assertTrue(compareScriptValues(ScriptValue.Str("order-12345-ready"), "!contains", ScriptValue.Str("blocked")))
+        assertTrue(compareScriptValues(ScriptValue.Str("order-12345-ready"), "startsWith", ScriptValue.Str("order-")))
+        assertTrue(compareScriptValues(ScriptValue.Str("order-12345-ready"), "endsWith", ScriptValue.Str("-ready")))
+        assertFalse(compareScriptValues(ScriptValue.Str("12345"), "contains", ScriptValue.Str("9")))
+        assertTrue(compareScriptValues(ScriptValue.Str("12345"), "contains", ScriptValue.Str("23")))
+    }
+
+    @Test
     fun `unknown operator fails execution`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Битый оператор",

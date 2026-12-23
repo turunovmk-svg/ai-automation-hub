@@ -165,12 +165,12 @@ fun StepEditDialog(
                         var trueSteps by remember { mutableStateOf(step.onTrue) }
                         var falseSteps by remember { mutableStateOf(step.onFalse) }
                         LabeledField("Левое значение ({{var}} или число)", left, { left = it }, fieldColors())
-                        LabeledField("Оператор (>= <= > < == !=)", operator, { operator = it.trim() }, fieldColors())
+                        LabeledField("Оператор (>= <= > < == != contains !contains startsWith endsWith)", operator, { operator = it.trim() }, fieldColors())
                         LabeledField("Правое значение", right, { right = it }, fieldColors())
                         NestedStepsEditor("ВЕТВЬ TRUE", trueSteps, { trueSteps = it })
                         NestedStepsEditor("ВЕТВЬ FALSE", falseSteps, { falseSteps = it })
                         SaveAction {
-                            val op = if (operator in setOf(">=", "<=", ">", "<", "==", "!=")) operator else "=="
+                            val op = if (operator in setOf(">=", "<=", ">", "<", "==", "!=", "contains", "!contains", "startsWith", "endsWith")) operator else "=="
                             onSave(
                                 step.copy(
                                     left = left.toScriptValue(),

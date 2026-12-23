@@ -814,6 +814,19 @@ sealed class ScriptStep {
  * иначе — как строки).
  */
 internal fun compareScriptValues(left: ScriptValue, operator: String, right: ScriptValue): Boolean {
+    // Text operators must stay textual even when both strings happen to look numeric.
+    if (operator in setOf("contains", "!contains", "startsWith", "endsWith")) {
+        val leftStr = left.toLogString()
+        val rightStr = right.toLogString()
+        return when (operator) {
+            "contains" -> leftStr.contains(rightStr)
+            "!contains" -> !leftStr.contains(rightStr)
+            "startsWith" -> leftStr.startsWith(rightStr)
+            "endsWith" -> leftStr.endsWith(rightStr)
+            else -> throw ScriptExecutionException("Неизвестный оператор: $operator")
+        }
+    }
+
     val leftNum = left.toNumberOrNull()
     val rightNum = right.toNumberOrNull()
     return if (leftNum != null && rightNum != null) {
