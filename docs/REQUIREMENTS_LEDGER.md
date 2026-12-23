@@ -1,3 +1,24 @@
+## Current hardening batch — 2026-12-23
+
+- Source branch head at start of this checkpoint: `e57b84c0aa3b5351860ff641cc1dd3881a74bc4f`; PR #23 remains draft/open/unmerged and `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Template parameter dialog now ignores outside/back dismissal and disables parameter edits while an asynchronous save is active, avoiding an ambiguous close/edit state during persistence.
+- Safe import now validates the entire nested step tree iteratively, rejects missing/duplicate step IDs, enforces the execution step budget, verifies every legacy and port-aware edge endpoint references a known step, and rejects non-finite/out-of-range canvas coordinates and invalid node dimensions.
+- Added serialization tests for duplicate IDs, dangling legacy/port-aware edges, non-finite coordinates and invalid dimensions; earlier additions also cover oversized step trees and malformed nested branch entries.
+- CI concurrency now cancels superseded source-check runs on the same branch/PR to reduce duplicate CI work. The Android job is limited to Kotlin compilation and JVM unit tests; no APK packaging.
+- Exact-head verification for the newest code/tests is pending. Do not treat this batch as green until the matching GitHub Actions run completes successfully. This import validation is not a substitute for implementing structured manual-graph execution, provider portability, durable backend execution or device validation.
+- No APK, device test, merge, deployment or release. No secrets requested or changed.
+
+### План следующих действий
+
+1. Complete and inspect exact-head GitHub Actions for the source-check workflow; fix any compile or unit-test failures before stacking more code.
+2. Complete the graph-editor/runtime contract, including explicit handling of structured control-flow connections rather than silently claiming parity.
+3. Close runtime lifecycle gaps: cancellation, durable recovery, idempotent external side effects, secret-safe logs, and persistence behavior under process death.
+4. Complete and verify provider profiles and AI capability normalization; deterministic workflows must continue to work without a model.
+5. Finish backend owner/auth/database configuration checks and document the user-controlled Cloudflare setup required before deployment.
+6. Complete UX crash-path evidence, accessibility, browser isolation/SSRF and integration contract checks.
+7. Reconcile stale PRs and update the canonical index only from verified source evidence.
+8. When the software is genuinely ready, request separate approval for APK packaging and device validation. Never merge/deploy/release without approval.
+
 # AI Automation Hub — requirements ledger
 
 
