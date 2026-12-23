@@ -587,10 +587,35 @@ export default {
   },
 } satisfies ExportedHandler<Env>
 
+/**
+ * The generic workflow API has no verified user-identity/owner-scoping boundary yet.
+ * Keep its persistent D1-backed surface closed until authentication and ownership
+ * are enforced in every storage operation. In-memory mode remains available for
+ * local development/tests only; a bearer header alone must never bypass this gate.
+ */
+function isWorkflowApiPath(path: string): boolean {
+  return path === '/workflows' || path.startsWith('/workflows/') ||
+    path === '/runs' || path.startsWith('/runs/')
+}
+
 async function handleRequest(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
     const path = url.pathname
     const method = request.method
+
+    // P0 security containment: never expose persistent workflow/run records until
+    // verified identity is propagated into every workflow, run, step and idempotency
+    // query. This deliberately fails closed even when a caller sends a bearer token;
+    // authentication without owner-scoped storage would still permit IDOR.
+    if ((env as { DB?: D1Database }).DB && isWorkflowApiPath(path)) {
+      return errorResponse(
+        'WORKFLOW_API_SECURITY_REVIEW_REQUIRED',
+        'Persistent workflow API is unavailable until authentication and owner isolation are enforced.',
+        503,
+        false
+      )
+    }
+
     // Выбор хранилищ на каждый запрос по env (без глобального кэширования выбора)
     const storages = resolveStorages(env)
 

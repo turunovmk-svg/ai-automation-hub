@@ -32,6 +32,38 @@ async function jsonBody(response) {
   return await response.json()
 }
 
+describe('Persistent workflow API security gate', () => {
+  it('fails closed for persistent workflow/run routes even if a bearer token is supplied', async () => {
+    const env = { DB: {} };
+    const routes = [
+      ['GET', 'http://localhost/workflows'],
+      ['POST', 'http://localhost/workflows'],
+      ['GET', 'http://localhost/workflows/wf_private'],
+      ['POST', 'http://localhost/workflows/wf_private/runs'],
+      ['GET', 'http://localhost/runs/run_private'],
+      ['GET', 'http://localhost/runs/run_private/steps'],
+      ['GET', 'http://localhost/workflows/test/run_private'],
+    ];
+
+    for (const [method, url] of routes) {
+      const request = new Request(url, {
+        method,
+        headers: { authorization: 'Bearer unverified-token' },
+      });
+      const response = await handler.fetch(request, env);
+      assert.strictEqual(response.status, 503, `${method} ${new URL(url).pathname}`);
+      const body = await jsonBody(response);
+      assert.strictEqual(body.error.code, 'WORKFLOW_API_SECURITY_REVIEW_REQUIRED');
+      assert.strictEqual(body.error.retryable, false);
+    }
+  });
+
+  it('keeps health check available while persistent workflow routes are closed', async () => {
+    const response = await handler.fetch(new Request('http://localhost/health'), { DB: {} });
+    assert.strictEqual(response.status, 200);
+  });
+});
+
 describe('Workflow CRUD API', () => {
   describe('GET /workflows — список определений', () => {
     it('возвращает пустой список при отсутствии определений', async () => {

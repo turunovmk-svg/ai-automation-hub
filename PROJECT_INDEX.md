@@ -6,9 +6,9 @@ This is the compact entry point for continuing implementation. For feature-level
 
 - Repository: `turunovmk-svg/ai-automation-hub`
 - Active branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Source HEAD: `676d7e00a337d4309be45ab809547225d1bbc3ba`
+- Source HEAD before this batch: `b5ec6a46fae6fcdc88b6f8f4c9d8e3b0e9c6e54f`
 - PR #23: open, draft, unmerged. `main` remains unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
-- Exact-head GitHub Actions run [#918](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51318563759) passed both Android compile/unit tests (no APK packaging) and backend checks on HEAD `676d7e00...`.
+- Exact-head GitHub Actions run [#921](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51320249329) passed Android compile/unit tests (no APK packaging) and backend checks on HEAD `b5ec6a46...`.
 - No merge, deployment, release, APK packaging, or device testing has occurred.
 
 ## What is implemented in the current candidate
@@ -18,7 +18,7 @@ This is the compact entry point for continuing implementation. For feature-level
 - Connected flat-leaf graph execution has deterministic topological order, cycle checks, a preflight execution-step budget, and checkpoint-aware resume. A 2,048-node fan-out regression test covers deterministic ordering.
 - Structured graph nodes (`Condition`, `Loop`, `Foreach`, `UserConfirmation`) are not yet supported by the manual connected-graph executor; do not claim full editor/runtime parity.
 - Graph editor supports pan/pinch, center/fit/reset controls and persisted node positions. The fit-to-viewport transform is now isolated in a JVM-testable helper; tests cover empty layouts, invalid coordinates, bounds and minimum zoom.
-- Security review finding remains open: the generic `backend/src/index.ts` workflow/run API has no visible application-level auth boundary or owner-scoped storage in the inspected source. See [Issue #24](https://github.com/turunovmk-svg/ai-automation-hub/issues/24).
+- P0 containment added in the current work batch: the generic workflow/run API returns 503 whenever persistent D1 storage is bound, including requests carrying an unverified bearer token. This prevents exposure but is not the final fix; the API remains intentionally unavailable in persistent mode until verified identity and owner-scoped storage are implemented and tested. Track the full fix in [Issue #24](https://github.com/turunovmk-svg/ai-automation-hub/issues/24).
 
 ## Canonical documents
 
@@ -51,7 +51,7 @@ Do not deploy either Worker until their intended roles, identity trust model, ow
 
 1. Continue editor/runtime parity and structured graph semantics; add tests before enabling any new node type.
 2. Validate graph fit/center/pan behavior against extreme, corrupt and restored layouts; preserve accessible touch targets.
-3. Resolve backend Worker provenance and the P0 authorization/owner-isolation finding. Define the canonical API boundary before code changes; add unauthenticated and cross-account negative tests. No shared hard-coded API key and no CORS-only authorization.
+3. Replace the temporary persistent-API containment with the complete P0 fix: verify the canonical JWT trust contract, migrate owner identity for workflows/runs/idempotency, scope all public reads/writes by owner, and add unauthenticated/cross-account/legacy-row negative tests. No shared hard-coded API key and no CORS-only authorization.
 4. Continue process-death/reboot recovery, cancellation, idempotency, lease/lock and persistence-failure tests.
 5. Audit URL/SSRF/redirect/WebView subresource boundaries and the complete secret/header lifecycle.
 6. Implement managed AI browser plan→act→observe→verify with profile isolation and explicit confirmation for high-impact actions.
