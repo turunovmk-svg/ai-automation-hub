@@ -112,9 +112,13 @@ fun TemplatesScreen(
     dialogTemplate?.let { template ->
         TemplateParametersDialog(
             template = template,
+            // Back/outside dismissal must not race a save already running on IO.
+            // Otherwise the dialog can disappear while the scenario is still being persisted.
             onDismiss = {
-                dialogTemplate = null
-                templateSaveError = null
+                if (!isSaving) {
+                    dialogTemplate = null
+                    templateSaveError = null
+                }
             },
             saveError = templateSaveError,
             isSaving = isSaving,
@@ -237,8 +241,9 @@ private fun TemplateParametersDialog(
                     TextField(
                         value = values.value[param.id] ?: "",
                         onValueChange = { new ->
-                            values.value = values.value + (param.id to new)
+                            if (!isSaving) values.value = values.value + (param.id to new)
                         },
+                        enabled = !isSaving,
                         label = {
                             Text(
                                 "${param.label} (${param.type})",
