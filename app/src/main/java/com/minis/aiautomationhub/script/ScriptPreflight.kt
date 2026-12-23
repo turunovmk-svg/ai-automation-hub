@@ -34,11 +34,15 @@ data class ScriptPreflight(
                         else -> Triple("Действие в браузере", "Изменение страницы или ввод данных", true)
                     }
                     is ScriptStep.AndroidAppAction -> when (step.operation) {
-                        AndroidActionOperation.READ_TEXT_BY_VIEW_ID,
-                        AndroidActionOperation.WAIT_FOR_TEXT,
+                        AndroidActionOperation.READ_TEXT_BY_VIEW_ID ->
+                            Triple("Прочитать элемент интерфейса", "Чтение данных на экране", false)
+                        AndroidActionOperation.WAIT_FOR_TEXT ->
+                            Triple("Дождаться текста", "Ожидание появления текста без изменения состояния", false)
                         AndroidActionOperation.SCROLL_FORWARD,
-                        AndroidActionOperation.SCROLL_BACKWARD,
-                        AndroidActionOperation.PRESS_BACK -> Triple("Действие Android", "Взаимодействие с приложением", true)
+                        AndroidActionOperation.SCROLL_BACKWARD ->
+                            Triple("Прокрутить экран", "Изменение положения прокрутки", true)
+                        AndroidActionOperation.PRESS_BACK ->
+                            Triple("Нажать «Назад»", "Навигационное действие в приложении", true)
                         else -> Triple("Действие Android", "Возможное изменение данных в приложении", true)
                     }
                     is ScriptStep.LaunchApp -> Triple("Запустить приложение", "Открытие другого приложения", true)
