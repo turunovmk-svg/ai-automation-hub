@@ -2240,7 +2240,7 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - ScriptEngine and ScriptRunner accept the end sentinel but continue validating workflow fingerprint, known completed IDs, variables, and secret-derived variable metadata.
 - Legacy conditional-graph checkpoints whose indexed node is already marked completed have ambiguous continuation semantics and fail closed with `UNSAFE_CONDITIONAL_GRAPH_RESUME`; no unsafe auto-replay.
 - Added regression tests for resume at the selected TRUE successor without replaying a prior notification, and for legacy checkpoint rejection. This improves supported graph resume but does not claim exactly-once execution across a process crash between an external side effect and durable checkpoint commit.
-- Exact-head verification is required for this continuation change; follow the branch's current GitHub Actions run before treating it as verified. `main` remains unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. PR #23 remains open/draft/unmerged; no deployment/release/APK/device testing.
+- Manual conditional graph preflight now rejects unreachable/orphan nodes before any host side effect. Regression test verifies malformed graph does not emit notifications. Exact-head verification is required for this change; follow current GitHub Actions before treating it as verified. `main` remains unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. PR #23 remains open/draft/unmerged; no deployment/release/APK/device testing.
 
 ### Short-deadline delivery focus — 2026-12-24
 

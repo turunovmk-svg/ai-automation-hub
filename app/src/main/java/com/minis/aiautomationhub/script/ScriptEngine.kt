@@ -381,6 +381,9 @@ class ScriptEngine(
                 if (color[target] != 2) traversal.addLast(target to false)
             }
         }
+        if (color.size != steps.size) {
+            throw ScriptExecutionException("Ручной граф содержит недостижимые узлы")
+        }
 
         var currentId: String? = steps.getOrNull(startStepIndex)?.id
         val visited = linkedSetOf<String>()

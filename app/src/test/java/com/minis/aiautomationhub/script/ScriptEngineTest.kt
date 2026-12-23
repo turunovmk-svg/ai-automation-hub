@@ -254,6 +254,28 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `manual condition graph rejects unreachable nodes before side effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-condition-orphan",
+            name = "Manual graph with orphan",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(), onFalse = emptyList(), id = "condition"
+                ),
+                ScriptStep.Notification("Route", "reachable", id = "reachable"),
+                ScriptStep.Notification("Route", "orphan must not run", id = "orphan")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf("true" to listOf("reachable"), "false" to emptyList())
+            )
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue("Unreachable graph nodes must fail preflight before side effects", host.notifications.isEmpty())
+    }
+
+    @Test
     fun `manual condition graph rejects cycles before side effects`() = runTest {
         val script = ScriptDefinition(
             id = "manual-condition-cycle",
