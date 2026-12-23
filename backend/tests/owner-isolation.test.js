@@ -16,9 +16,10 @@ function b64url(value) {
   return btoa(binary).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
 }
 
-async function signToken(userId, secret) {
-  const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
-  const payload = b64url(JSON.stringify({ sub: userId, exp: Math.floor(Date.now() / 1000) + 60 }))
+async function signToken(userId, secret, options = {}) {
+  const header = b64url(JSON.stringify(options.header ?? { alg: 'HS256', typ: 'JWT' }))
+  const claims = { sub: userId, exp: Math.floor(Date.now() / 1000) + 60, ...options.claims }
+  const payload = b64url(JSON.stringify(claims))
   const message = header + '.' + payload
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
   const signature = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message)))
@@ -63,7 +64,7 @@ describe('Owner isolation', () => {
           bind(...params) {
             return {
               async first() {
-                if (sql.includes('FROM users')) return { id: params[0] }
+                if (sql.includes('FROM users')) return params[0] === 'user-a' ? { id: params[0] } : null
                 return null
               },
               async all() { return { results: [] } },
@@ -89,5 +90,18 @@ describe('Owner isolation', () => {
     assert.equal(valid.status, 200)
     const body = await valid.json()
     assert.equal(Array.isArray(body.workflows ?? body.data?.workflows), true)
+
+    const negativeTokens = [
+      await signToken('user-a', secret, { claims: { exp: Math.floor(Date.now() / 1000) - 1 } }),
+      await signToken('user-a', secret, { header: { alg: 'none', typ: 'JWT' } }),
+      await signToken('user-a', secret + '-wrong-key'),
+      await signToken('deleted-user', secret),
+    ]
+    for (const badToken of negativeTokens) {
+      const response = await handler.fetch(new Request('https://example.test/workflows', {
+        headers: { authorization: 'Bearer ' + badToken },
+      }), { ENVIRONMENT: 'production', DB: db, AUTH_SECRET: secret })
+      assert.equal(response.status, 401)
+    }
   })
 })
