@@ -2,6 +2,7 @@ package com.minis.aiautomationhub.ui
 
 import androidx.compose.ui.Modifier
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
@@ -64,6 +65,7 @@ fun HomeScreen(
     var scripts by remember { mutableStateOf(repository.getScripts()) }
     val runner = remember { com.minis.aiautomationhub.script.ScriptRunner(context) }
     var runningScriptId by remember { mutableStateOf<String?>(null) }
+    var runBaselineRecordId by remember { mutableStateOf<String?>(null) }
     var executionsVersion by remember { mutableStateOf(0) }
     val executions by remember(executionsVersion) { mutableStateOf(repository.getExecutionHistory()) }
 
@@ -81,17 +83,30 @@ fun HomeScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // TASK D: опрос реального состояния выполнения (без фиктивных статусов)
+    // The runner registers on Dispatchers.IO, after this effect can start.
+    // Wait for either that registration or a new persisted result before treating the
+    // run as finished; otherwise a fast first poll can lose the live UI state.
     LaunchedEffect(runningScriptId) {
         val id = runningScriptId ?: return@LaunchedEffect
-        while (runner.isRunning(id)) {
-            delay(700)
+        val baselineRecordId = runBaselineRecordId
+        val startupDeadline = SystemClock.elapsedRealtime() + 5_000L
+        var nextHistoryCheckAt = 0L
+        while (SystemClock.elapsedRealtime() < startupDeadline) {
+            if (runner.isRunning(id)) break
+            val now = SystemClock.elapsedRealtime()
+            if (now >= nextHistoryCheckAt) {
+                val latestRecordId = repository.getExecutionHistory().firstOrNull()?.id
+                if (latestRecordId != null && latestRecordId != baselineRecordId) break
+                nextHistoryCheckAt = now + 300L
+            }
+            delay(100)
         }
-        // The run can change the persisted scenario status as well as history.
-        // Refresh both before clearing the tracked run, including after cancellation.
+        while (runner.isRunning(id)) delay(250)
+        // Includes success, cancellation and validation failure paths.
         scripts = repository.getScripts()
         executionsVersion++
         runningScriptId = null
+        runBaselineRecordId = null
     }
 
     // Телеметрия из реальной истории выполнения
@@ -104,8 +119,8 @@ fun HomeScreen(
         if (avgMs >= 1000) "%.1fs".format(avgMs / 1000.0) else "${avgMs.toInt()}ms"
     } else "—"
 
-    // Активный сценарий: первый в очереди или первый доступный
-    val activeScript = scripts.firstOrNull { it.status == ScriptStatus.QUEUED } ?: scripts.firstOrNull()
+    // Never offer a scenario that is already executing or awaiting human approval.
+    val activeScript = selectNextHomeScript(scripts, runner::isRunning)
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
@@ -215,6 +230,7 @@ fun HomeScreen(
                             // Clearing this state here would cancel LaunchedEffect and skip refresh.
                             runner.cancel(activeScript.id)
                         } else {
+                            runBaselineRecordId = repository.getExecutionHistory().firstOrNull()?.id
                             runningScriptId = activeScript.id
                             onRunScript(activeScript)
                         }
@@ -223,8 +239,12 @@ fun HomeScreen(
                 )
             } else {
                 commonEmptyState(
-                    title = "Сценариев пока нет",
-                    subtitle = "Создайте первый сценарий, чтобы начать автоматизацию."
+                    title = if (scripts.isEmpty()) "Сценариев пока нет" else "Нет свободного сценария",
+                    subtitle = if (scripts.isEmpty()) {
+                        "Создайте первый сценарий, чтобы начать автоматизацию."
+                    } else {
+                        "Доступные сценарии сейчас выполняются или ожидают подтверждения."
+                    }
                 )
             }
 
@@ -277,4 +297,19 @@ private fun statusDescription(status: ScriptStatus): String = when (status) {
     ScriptStatus.FAILED -> "ошибка"
     ScriptStatus.CANCELLED -> "отменён"
     ScriptStatus.WAITING_CONFIRMATION -> "ожидает подтверждения"
+}
+
+
+/** Select only scenarios that can actually be started from the dashboard. */
+internal fun selectNextHomeScript(
+    scripts: List<ScriptDefinition>,
+    isRunning: (String) -> Boolean
+): ScriptDefinition? {
+    val available = scripts.filter {
+        it.status != ScriptStatus.RUNNING &&
+            it.status != ScriptStatus.WAITING_CONFIRMATION &&
+            !isRunning(it.id)
+    }
+    return available.firstOrNull { it.status == ScriptStatus.QUEUED }
+        ?: available.firstOrNull()
 }

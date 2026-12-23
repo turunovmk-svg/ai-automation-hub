@@ -2299,3 +2299,10 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 
 - Fixed whitespace-only and underscore-only GGUF names: they now resolve to the safe fallback `model.gguf` instead of producing meaningless filenames.
 - Added explicit regression assertions for whitespace and traversal-shaped inputs. The prior exact-head run compiled Android successfully but exposed this single unit-test failure (429 passed, 1 failed); rerun the full required test gate on the corrected head.
+
+### Home execution lifecycle and journal usability — 2026-12-23
+
+- Home now tolerates the asynchronous registration boundary between the UI coroutine and ScriptRunner IO dispatcher: it waits for a running registration or a new persisted execution result before refreshing and clearing the live run state.
+- The dashboard no longer offers scenarios that are already running or waiting for user confirmation as a fresh run; it presents a truthful unavailable state when all scenarios are busy.
+- Journal filters persisted execution records into all, successful, and attention-needed groups. Empty filter results are distinguished from an actually empty journal.
+- Regression tests cover scenario selection and journal filtering. Exact-head Android/backend CI is required before considering this batch verified.
