@@ -1,0 +1,9 @@
+version: 2.1
+
+# Disabled by project policy: GitHub Actions is the sole CI gate.
+# Keep this file as an explicit tombstone so old CircleCI project settings cannot
+# accidentally start duplicate builds or consume quota.
+workflows:
+  legacy_ci_disabled:
+    when: false
+    jobs: []

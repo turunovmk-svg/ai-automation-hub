@@ -1,0 +1,7 @@
+# Disabled by project policy: GitHub Actions is the sole CI gate.
+# This file intentionally defines no jobs so tag pushes cannot package APKs
+# or create release artifacts. Keep it as a tombstone until the GitLab project
+# integration is confirmed unused.
+workflow:
+  rules:
+    - when: never

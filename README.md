@@ -21,7 +21,7 @@ Use this order at the start of every work session:
 ## Safety and contribution rules
 
 - Keep Llama Diagnostic as an in-app technical feature; do not introduce a separate APK/workflow.
-- GitHub Actions is the sole intended CI gate; legacy CircleCI/GitLab configuration is being removed to avoid duplicate runs and accidental APK/release jobs.
+- GitHub Actions is the sole intended CI gate; legacy CircleCI/GitLab configuration files are retained but disabled to avoid duplicate runs and accidental APK/release jobs.
 - Do not merge to `main`, deploy, release, package an APK, or run device tests without explicit user approval.
 - Never commit secrets. Production Cloudflare activation remains blocked until D1/auth configuration and owner isolation are verified.
 - A passing CI run proves only the checks on its exact SHA, not device behavior or end-to-end production readiness.
