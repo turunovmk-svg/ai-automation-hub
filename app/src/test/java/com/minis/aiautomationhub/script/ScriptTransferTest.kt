@@ -16,7 +16,10 @@ class ScriptTransferTest {
             id = "script-1",
             name = "Тестовый",
             version = 1,
-            steps = listOf(ScriptStep.Delay(1000L, id = "d1")),
+            steps = listOf(
+                ScriptStep.Delay(1000L, id = "d1"),
+                ScriptStep.Delay(500L, id = "d2")
+            ),
             connections = mapOf("d1" to listOf("d2"))
         )
         val json = ScriptTransfer.export(listOf(script))
