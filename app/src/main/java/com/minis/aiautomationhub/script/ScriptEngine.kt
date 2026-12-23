@@ -337,14 +337,24 @@ class ScriptEngine(
             }
         }
 
-        // Validate the union of both branches for cycles before any side effect.
+        // Validate the union of both branches iteratively before any side effect.
+        // An editor/imported graph can be much deeper than the JVM call stack;
+        // recursive DFS would turn malformed input into a StackOverflowError.
         val color = mutableMapOf<String, Int>()
-        fun visit(id: String) {
+        val traversal = ArrayDeque<Pair<String, Boolean>>()
+        traversal.addLast(steps.first().id to false)
+        while (traversal.isNotEmpty()) {
+            val (id, exiting) = traversal.removeLast()
+            if (exiting) {
+                color[id] = 2
+                continue
+            }
             when (color[id]) {
                 1 -> throw ScriptExecutionException("Обнаружен цикл в ручном графе; выполнение остановлено")
-                2 -> return
+                2 -> continue
             }
             color[id] = 1
+            traversal.addLast(id to true)
             val step = steps[indexById.getValue(id)]
             val next = ports[id]
             val targets = if (step is ScriptStep.Condition) {
@@ -352,10 +362,14 @@ class ScriptEngine(
             } else {
                 next?.get("out").orEmpty()
             }
-            targets.forEach(::visit)
-            color[id] = 2
+            // Reverse insertion preserves the old recursive DFS visit order.
+            targets.asReversed().forEach { target ->
+                if (color[target] == 1) {
+                    throw ScriptExecutionException("Обнаружен цикл в ручном графе; выполнение остановлено")
+                }
+                if (color[target] != 2) traversal.addLast(target to false)
+            }
         }
-        visit(steps.first().id)
 
         var currentId: String? = steps.first().id
         val visited = linkedSetOf<String>()
