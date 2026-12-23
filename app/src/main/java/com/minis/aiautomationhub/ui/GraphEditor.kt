@@ -270,7 +270,12 @@ fun GraphEditor(
                 modifier = Modifier
                     .size(48.dp)
                     .semantics { contentDescription = "Уменьшить масштаб графа" }
-                    .clickable { scale = (scale / 1.2f).coerceIn(0.4f, 2.5f) },
+                    .clickable {
+                        val nextScale = (scale / 1.2f).coerceIn(0.4f, 2.5f)
+                        val viewportCenter = Offset(viewportWidth * density / 2f, viewportHeight * density / 2f)
+                        pan = viewportCenter - (viewportCenter - pan) * (nextScale / scale)
+                        scale = nextScale
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Text("−", color = colors.onSurface, fontSize = 22.sp)
@@ -285,7 +290,12 @@ fun GraphEditor(
                 modifier = Modifier
                     .size(48.dp)
                     .semantics { contentDescription = "Увеличить масштаб графа" }
-                    .clickable { scale = (scale * 1.2f).coerceIn(0.4f, 2.5f) },
+                    .clickable {
+                        val nextScale = (scale * 1.2f).coerceIn(0.4f, 2.5f)
+                        val viewportCenter = Offset(viewportWidth * density / 2f, viewportHeight * density / 2f)
+                        pan = viewportCenter - (viewportCenter - pan) * (nextScale / scale)
+                        scale = nextScale
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Text("+", color = colors.onSurface, fontSize = 22.sp)
