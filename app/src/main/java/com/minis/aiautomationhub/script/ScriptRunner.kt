@@ -76,13 +76,19 @@ class ScriptRunner(private val context: Context) {
         // unreadable. Checking names only avoids putting credential values in logs.
         val missingSecrets = runCatching {
             ScriptSecretRequirements.missingNames(script, AppSecrets.names().toSet())
-        }.getOrDefault(emptyList())
-        if (missingSecrets.isNotEmpty()) {
+        }.getOrNull()
+        if (missingSecrets == null || missingSecrets.isNotEmpty()) {
             val blocked = ExecutionResult(
                 status = ScriptStatus.FAILED,
-                log = listOf("Запуск остановлен до выполнения: отсутствуют или недоступны секреты: ${missingSecrets.joinToString(", ")}"),
+                log = listOf(
+                    if (missingSecrets == null) {
+                        "Запуск остановлен до выполнения: не удалось проверить ссылки на секреты"
+                    } else {
+                        "Запуск остановлен до выполнения: отсутствуют или недоступны секреты: ${missingSecrets.joinToString(", ")}"
+                    }
+                ),
                 durationMs = 0,
-                error = "MISSING_SECRETS"
+                error = if (missingSecrets == null) "SECRET_PREFLIGHT_FAILED" else "MISSING_SECRETS"
             )
             recordExecution(script, blocked)
             return@withContext blocked
