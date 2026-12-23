@@ -35,7 +35,7 @@ internal fun sanitizeModelFileName(name: String): String {
         .replace(Regex("[^\\p{L}\\p{N}._-]"), "_")
         .trim('.')
         .take(if (hasGgufExtension) 115 else 120)
-    val sanitized = if (hasGgufExtension) safeStem + leaf.takeLast(5) else safeStem
+    val sanitized = if (hasGgufExtension) safeStem + ".gguf" else safeStem
     return sanitized.ifBlank { "model.gguf" }
 }
 
