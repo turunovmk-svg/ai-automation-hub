@@ -94,6 +94,34 @@ describe('Persistent workflow API security gate', () => {
     }
   });
 
+  it('validates legacy test-trigger content type and JSON object body', async () => {
+    const wrongType = await handler.fetch(new Request('http://localhost/workflows/test', {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain' },
+      body: '{}',
+    }), {});
+    assert.strictEqual(wrongType.status, 400);
+    assert.strictEqual((await jsonBody(wrongType)).error.code, 'INVALID_CONTENT_TYPE');
+
+    const invalidJson = await handler.fetch(new Request('http://localhost/workflows/test', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{broken',
+    }), {});
+    assert.strictEqual(invalidJson.status, 400);
+    const invalidJsonBody = await jsonBody(invalidJson);
+    assert.strictEqual(invalidJsonBody.error.code, 'INVALID_JSON');
+    assert.strictEqual(JSON.stringify(invalidJsonBody).includes('Unexpected'), false);
+
+    const arrayBody = await handler.fetch(new Request('http://localhost/workflows/test', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '[]',
+    }), {});
+    assert.strictEqual(arrayBody.status, 400);
+    assert.strictEqual((await jsonBody(arrayBody)).error.code, 'INVALID_REQUEST_BODY');
+  });
+
   it('keeps health check available while persistent workflow routes are closed', async () => {
     const response = await handler.fetch(new Request('http://localhost/health'), { DB: {} });
     assert.strictEqual(response.status, 200);
