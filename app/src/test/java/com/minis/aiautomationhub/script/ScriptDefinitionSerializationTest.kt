@@ -149,6 +149,31 @@ class ScriptDefinitionSerializationTest {
     }
 
     @Test
+    fun `workflow with more than the execution step budget is rejected on import`() {
+        val steps = (0..MAX_STEPS_PER_RUN).map { index ->
+            ScriptStep.Delay(0L, id = "delay-$index")
+        }
+        val json = gson.toJson(
+            ScriptDefinition(id = "too-many-steps", name = "Too many steps", steps = steps)
+        )
+
+        assertTrue("Fixture must test the step-count limit, not the serialized-size limit",
+            json.length < 1_000_000)
+        assertNull(ScriptDefinition.fromJsonSafe(gson, json))
+    }
+
+    @Test
+    fun `null entries in every nested branch type are rejected`() {
+        val malformedForeach = """{"id":"bad-foreach","name":"Broken","steps":[{"type":"foreach","collectionVariable":"items","itemVariable":"item","body":[null]}]}"""
+        val malformedLoop = """{"id":"bad-loop","name":"Broken","steps":[{"type":"loop","count":1,"body":[null]}]}"""
+        val malformedConfirmation = """{"id":"bad-confirm","name":"Broken","steps":[{"type":"user_confirmation","prompt":"Continue?","onConfirm":[null],"onCancel":[]}]}"""
+
+        assertNull(ScriptDefinition.fromJsonSafe(gson, malformedForeach))
+        assertNull(ScriptDefinition.fromJsonSafe(gson, malformedLoop))
+        assertNull(ScriptDefinition.fromJsonSafe(gson, malformedConfirmation))
+    }
+
+    @Test
     fun `condition steps survive round trip`() {
         val condition = ScriptStep.Condition(
             left = ScriptValue.Str("{{score}}"),
