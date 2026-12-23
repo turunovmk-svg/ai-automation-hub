@@ -52,64 +52,81 @@ class LlamaDiagnosticActivity : ComponentActivity() {
         layout.setBackgroundColor(Color.rgb(10, 11, 12))
         scroll.setBackgroundColor(Color.rgb(10, 11, 12))
 
+        val eyebrow = TextView(this)
+        eyebrow.text = "AI AUTOMATION HUB  /  ДИАГНОСТИКА"
+        styleText(eyebrow, Color.rgb(198, 242, 78), "monospace", 10f)
+        eyebrow.typeface = Typeface.create("monospace", Typeface.BOLD)
+        layout.addView(eyebrow)
+
+        val screenTitle = TextView(this)
+        screenTitle.text = "Локальная модель"
+        styleText(screenTitle, Color.rgb(243, 240, 232), "sans-serif", 24f)
+        screenTitle.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        layout.addView(screenTitle)
+
+        val screenSubtitle = TextView(this)
+        screenSubtitle.text = "Загрузка GGUF · замеры · отчёт"
+        styleText(screenSubtitle, Color.rgb(156, 163, 169), "sans-serif", 13f)
+        layout.addView(screenSubtitle)
+
         deviceInfoText = TextView(this)
         deviceInfoText.text = viewModel.deviceInfo
-        styleText(deviceInfoText, Color.rgb(243, 240, 232), "sans-serif-condensed", 13f)
+        styleText(deviceInfoText, Color.rgb(243, 240, 232), "sans-serif", 14f)
         layout.addView(deviceInfoText)
 
         val selectBtn = Button(this)
-        selectBtn.text = "Select GGUF file"
+        selectBtn.text = "ВЫБРАТЬ ФАЙЛ GGUF"
         selectBtn.setOnClickListener { pickFileLauncher.launch(arrayOf("*/*")) }
         actionButtons.add(selectBtn)
         layout.addView(selectBtn)
 
         modelPathText = TextView(this)
-        modelPathText.text = "Path: <not selected>"
-        styleText(modelPathText, Color.rgb(156, 163, 169), "monospace", 11f)
+        modelPathText.text = "Файл модели не выбран"
+        styleText(modelPathText, Color.rgb(156, 163, 169), "monospace", 12f)
         layout.addView(modelPathText)
 
         val loadBtn = Button(this)
-        loadBtn.text = "Load model"
+        loadBtn.text = "ЗАГРУЗИТЬ МОДЕЛЬ"
         loadBtn.setOnClickListener { viewModel.loadModel() }
         actionButtons.add(loadBtn)
         layout.addView(loadBtn)
 
         val prepareBtn = Button(this)
-        prepareBtn.text = "Prepare context"
+        prepareBtn.text = "ПОДГОТОВИТЬ КОНТЕКСТ"
         prepareBtn.setOnClickListener { viewModel.prepareContext() }
         actionButtons.add(prepareBtn)
         layout.addView(prepareBtn)
 
         val runBtn = Button(this)
-        runBtn.text = "Run diagnostic"
+        runBtn.text = "ЗАПУСТИТЬ ДИАГНОСТИКУ"
         runBtn.setOnClickListener { viewModel.runDiagnostic() }
         actionButtons.add(runBtn)
         layout.addView(runBtn)
 
         val cancelBtn = Button(this)
-        cancelBtn.text = "Cancel generation"
+        cancelBtn.text = "ОТМЕНИТЬ ГЕНЕРАЦИЮ"
         cancelBtn.setOnClickListener { viewModel.cancelGeneration() }
         actionButtons.add(cancelBtn)
         layout.addView(cancelBtn)
 
         val unloadBtn = Button(this)
-        unloadBtn.text = "Unload model"
+        unloadBtn.text = "ВЫГРУЗИТЬ МОДЕЛЬ"
         unloadBtn.setOnClickListener { viewModel.unloadModel() }
         actionButtons.add(unloadBtn)
         layout.addView(unloadBtn)
 
         val exportBtn = Button(this)
-        exportBtn.text = "Export report"
+        exportBtn.text = "КОПИРОВАТЬ ОТЧЁТ"
         exportBtn.setOnClickListener {
             try {
                 val report = viewModel.exportReport()
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("diagnostic-report", report))
-                viewModel.logMessage("Report copied to clipboard")
-                Toast.makeText(this, "Report copied to clipboard", Toast.LENGTH_SHORT).show()
+                clipboard.setPrimaryClip(ClipData.newPlainText("Отчёт Llama Diagnostic", report))
+                viewModel.logMessage("Отчёт скопирован")
+                Toast.makeText(this, "Отчёт скопирован", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                viewModel.logMessage("Export failed: ${e.message}")
-                Toast.makeText(this, "Export failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                viewModel.logMessage("Не удалось скопировать отчёт: ${e.message}")
+                Toast.makeText(this, "Не удалось скопировать отчёт: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
         actionButtons.add(exportBtn)
@@ -123,7 +140,7 @@ class LlamaDiagnosticActivity : ComponentActivity() {
         logText.isSingleLine = false
         logText.maxLines = 20
         logText.setTextColor(Color.rgb(243, 240, 232))
-        logText.textSize = 11f
+        logText.textSize = 12f
         logText.typeface = Typeface.create("monospace", Typeface.NORMAL)
         logText.setBackgroundColor(Color.rgb(17, 19, 21))
         logText.setPadding(dp(12), dp(12), dp(12), dp(12))
@@ -136,7 +153,7 @@ class LlamaDiagnosticActivity : ComponentActivity() {
             button.backgroundTintList = ColorStateList.valueOf(Color.rgb(198, 242, 78))
             button.setTextColor(Color.rgb(10, 11, 12))
             button.typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-            button.textSize = 12f
+            button.textSize = 13f
             button.setPadding(dp(16), dp(10), dp(16), dp(10))
             (button.layoutParams as? android.widget.LinearLayout.LayoutParams)?.let { params ->
                 params.bottomMargin = dp(8)
@@ -168,8 +185,8 @@ class LlamaDiagnosticActivity : ComponentActivity() {
     private fun updateUI() {
         val busy = viewModel.isBusy
         actionButtons.forEach { it.isEnabled = !busy }
-        modelPathText.text = "Path: ${viewModel.modelPath.ifEmpty { "<not selected>" }} (${viewModel.modelSizeBytes / 1024 / 1024.0} MB)"
-        metricsText.text = "Load: ${viewModel.loadTimeMs} ms | TTFT: ${viewModel.ttftMs} ms | Tokens: ${viewModel.tokensGenerated} | Speed: ${viewModel.speedTps} tok/s | PSS: ${viewModel.pssKb} KB"
+        modelPathText.text = "Файл: ${viewModel.modelPath.substringAfterLast('/').ifEmpty { "не выбран" }} (${viewModel.modelSizeBytes / 1024 / 1024.0} МБ)"
+        metricsText.text = "Загрузка: ${viewModel.loadTimeMs} мс | Первый токен: ${viewModel.ttftMs} ms | Токены: ${viewModel.tokensGenerated} | Скорость: ${viewModel.speedTps} ток/с | PSS: ${viewModel.pssKb} KB"
         logText.text = viewModel.generationLog
     }
 }

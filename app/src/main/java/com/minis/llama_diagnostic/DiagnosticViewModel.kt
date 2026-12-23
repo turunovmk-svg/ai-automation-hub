@@ -169,9 +169,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
         }
 
         val stat = StatFs(destDir.path)
-        val blockSize = stat.blockSizeLong
-        val availableBlocks = stat.availableBlocksLong
-        val freeBytes = blockSize * availableBlocks
+        val freeBytes = stat.availableBytes
         val descriptor = resolver.openAssetFileDescriptor(uri, "r")
         val size = descriptor?.declaredLength ?: -1L
         descriptor?.close()
