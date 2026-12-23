@@ -19,7 +19,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
-import androidx.activity.ComponentActivity
 
 class LlamaDiagnosticActivity : ComponentActivity() {
 
