@@ -2287,3 +2287,9 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Account refreshes authentication/session and scenario state after login/sync transitions.
 - Browser refreshes the available automation list after scenarios are edited elsewhere.
 - Removed an unused dashboard sparkline helper that grouped records by duration modulo 13 despite claiming to represent hourly activity; no misleading synthetic chart remains.
+
+### Home dashboard activity feed — 2026-12-24
+
+- Added a reusable, compact recent-executions feed to the home dashboard, driven by persisted execution records and real status/duration data.
+- The feed links to the full journal and has an honest empty state before the first run.
+- Removed the unused duration-modulo sparkline helper; no chart implies hourly activity that the underlying data cannot support.

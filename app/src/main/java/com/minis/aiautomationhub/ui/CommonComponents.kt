@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import com.minis.aiautomationhub.script.ExecutionRecord
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.ui.HubSpacing
@@ -316,6 +317,99 @@ fun commonTelemetryBlock(items: List<TelemetryItem>) {
                 }
                 if (rowItems.size == 1) {
                     Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Реальная лента последних запусков. Никаких синтетических графиков:
+ * пустое состояние явно говорит, что история ещё не накоплена.
+ */
+@Composable
+fun commonRecentExecutions(
+    records: List<ExecutionRecord>,
+    onOpenHistory: () -> Unit
+) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = HubSpacing.screenPadding, vertical = HubSpacing.m)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("ПОСЛЕДНИЕ ОПЕРАЦИИ", style = typography.monoMedium, color = colors.onSurface)
+            Text(
+                "ЖУРНАЛ →",
+                modifier = Modifier.clickable(onClick = onOpenHistory).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+                style = typography.monoSmall,
+                color = colors.plot
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        if (records.isEmpty()) {
+            Text(
+                "История появится после первого запуска сценария.",
+                style = typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 12.dp)
+            )
+        } else {
+            records.take(4).forEachIndexed { index, record ->
+                val (statusLabel, statusColor) = when (record.status) {
+                    ScriptStatus.COMPLETED -> "УСПЕШНО" to colors.plot
+                    ScriptStatus.FAILED -> "ОШИБКА" to colors.error
+                    ScriptStatus.CANCELLED -> "ОТМЕНЕНО" to colors.warning
+                    ScriptStatus.WAITING_CONFIRMATION -> "ЖДЁТ" to colors.warning
+                    ScriptStatus.RUNNING -> "В РАБОТЕ" to colors.plot
+                    ScriptStatus.QUEUED -> "В ОЧЕРЕДИ" to colors.onSurfaceVariant
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenHistory)
+                        .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            record.scriptName,
+                            style = typography.bodyMedium,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val time = record.startedAt.substringAfter(" ", record.startedAt)
+                        val duration = if (record.durationMs >= 1000L) {
+                            "%.1f с".format(java.util.Locale.ROOT, record.durationMs / 1000.0)
+                        } else {
+                            "${record.durationMs} мс"
+                        }
+                        Text(
+                            "$time · $duration",
+                            style = typography.monoSmall,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        statusLabel,
+                        style = typography.monoSmall,
+                        color = statusColor,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+                if (index < records.take(4).lastIndex) {
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.outlineVariant)
+                    )
                 }
             }
         }

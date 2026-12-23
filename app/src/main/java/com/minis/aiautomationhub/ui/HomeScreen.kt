@@ -238,6 +238,9 @@ fun HomeScreen(
                 ),
             )
 
+            // Реальная лента недавних запусков вместо синтетической визуализации.
+            commonRecentExecutions(executions, onHistoryClick)
+
             // Индекс сценариев — реальные
             commonIndexBlock(
                 title = "Сценарии",
