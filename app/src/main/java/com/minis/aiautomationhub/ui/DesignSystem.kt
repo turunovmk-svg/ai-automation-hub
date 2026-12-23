@@ -14,8 +14,8 @@ import androidx.compose.ui.unit.TextUnitType
  * Единая профессиональная дизайн-система приложения AI Automation Hub.
  *
  * Метрофора: «Оперативный лист» — чертёж на миллиметровке.
- * Графитовый фон, волосные линии, один сигнальный цвет (перо),
- * бумажные чернила, geen карточек-шаблонов, geen градиентов.
+ * Графитовый фон, тонкие линии, один сигнальный цвет (перо),
+ * контрастная типографика и минимум декоративных карточек без градиентов.
  *
  * Все размеры в dp, шрифты в sp.
  */
@@ -57,6 +57,8 @@ private val SurfaceDark = Color(0xFF111315)
 private val SurfaceElevatedDark = Color(0xFF181B1E)
 private val Paper = Color(0xFFF3F0E8)
 private val PaperVariant = Color(0xFF9CA3A9)
+// Darker neutral for light surfaces: keep secondary text readable at phone sizes.
+private val PaperVariantLight = Color(0xFF555B60)
 private val PaperTertiary = Color(0xFF5F666C)
 private val Plot = Color(0xFFC6F24E)
 private val PlotInverse = Color(0xFF0A0B0C)
@@ -75,7 +77,7 @@ val LightHubColors = HubColors(
     surface = SurfaceLight,
     surfaceElevated = SurfaceElevatedLight,
     onSurface = Ink,
-    onSurfaceVariant = PaperVariant,
+    onSurfaceVariant = PaperVariantLight,
     onSurfaceInverse = SurfaceLight,
     outline = OutlineLight,
     outlineVariant = OutlineVariantLight,
@@ -139,7 +141,7 @@ fun HubTextStyle(
     fontWeight: FontWeight = FontWeight.Normal,
     lineHeight: Int? = null,
     letterSpacing: Float = 0f,
-    fontFamily: androidx.compose.ui.text.font.FontFamily = androidx.compose.ui.text.font.FontFamily.Default
+    fontFamily: androidx.compose.ui.text.font.FontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif
 ): TextStyle =
     TextStyle(
         fontSize = fontSize.sp,
@@ -154,7 +156,8 @@ fun HubTextStyle(
  * добавить шрифты в res/font/:
  *   archivo_bold.ttf — заголовочный (Archivo Expanded)
  *   ibm_plex_mono.ttf — интерфейс и цифры (IBM Plex Mono)
- * Пока используется системный шрифт с моноширинным fallback.
+ * До добавления лицензированных файлов используем системный SansSerif и
+ * моноширинный шрифт для данных/меток, не подменяя их случайными файлами.
  */
 
 val Mono = androidx.compose.ui.text.font.FontFamily.Monospace
