@@ -213,6 +213,7 @@ export class D1RunStorage implements RunStorage {
       input?: unknown
       attempt?: number
       maxAttempts?: number
+      ownerId?: string
     }
   ): Promise<{ created: true; run: WorkflowRun } | { created: false; record: IdempotencyRecord }> {
     // Резервирование ключа и создание run выполняются одной атомарной операцией.
@@ -233,9 +234,9 @@ export class D1RunStorage implements RunStorage {
       // При конфликте ключа (PRIMARY KEY) весь batch откатывается — run не остаётся.
       await this.db.batch([
         this.db.prepare(
-          `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at, attempt, max_attempts)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now, runData.attempt ?? 0, runData.maxAttempts ?? 5),
+          `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at, attempt, max_attempts, owner_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now, runData.attempt ?? 0, runData.maxAttempts ?? 5, runData.ownerId ?? null),
         this.db.prepare(
           `INSERT INTO idempotency_keys (key, run_id, workflow_id, request_hash, created_at) VALUES (?, ?, ?, ?, ?)`
         ).bind(key, id, runData.workflowId, requestHash, now),
@@ -261,7 +262,7 @@ export class D1RunStorage implements RunStorage {
       // проигравший конкурентный запрос читает существующую запись.
       // Если записи нет, сбой не связан с ключом (например, БД недоступна) —
       // пробрасываем исходную ошибку, не маскируя её под конфликт.
-      const record = await this.findIdempotencyKey(key);
+      const record = await this.findIdempotencyKey(key, runData.ownerId);
       if (!record) throw err;
       return { created: false, record };
     }
@@ -277,6 +278,7 @@ export class D1RunStorage implements RunStorage {
       input?: unknown
       attempt?: number
       maxAttempts?: number
+      ownerId?: string
     },
     outboxPayload: unknown
   ): Promise<{ created: true; run: WorkflowRun; outboxId: string } | { created: false; record: IdempotencyRecord }> {
@@ -297,9 +299,9 @@ export class D1RunStorage implements RunStorage {
       // (дети с FK на workflow_runs(id)).
       await this.db.batch([
         this.db.prepare(
-          `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at, attempt, max_attempts)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now, runData.attempt ?? 0, runData.maxAttempts ?? 5),
+          `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at, attempt, max_attempts, owner_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now, runData.attempt ?? 0, runData.maxAttempts ?? 5, runData.ownerId ?? null),
         this.db.prepare(
           `INSERT INTO idempotency_keys (key, run_id, workflow_id, request_hash, created_at) VALUES (?, ?, ?, ?, ?)`
         ).bind(key, id, runData.workflowId, requestHash, now),
@@ -330,7 +332,7 @@ export class D1RunStorage implements RunStorage {
       // проигравший конкурентный запрос читает существующую запись.
       // Если записи нет, сбой не связан с ключом (например, БД недоступна) —
       // пробрасываем исходную ошибку, не маскируя её под конфликт.
-      const record = await this.findIdempotencyKey(key);
+      const record = await this.findIdempotencyKey(key, runData.ownerId);
       if (!record) throw err;
       return { created: false, record };
     }
