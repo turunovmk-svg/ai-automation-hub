@@ -154,6 +154,25 @@ class ScriptEngine(
             )
         }
 
+        // A legacy checkpoint records nested step IDs but not the active loop iteration.
+        // Resuming an incomplete loop would replay earlier external side effects. Fail closed
+        // until iteration-scoped checkpoint state is available instead of silently duplicating work.
+        if (resumeFrom != null) {
+            val activeLoopIndex = script.steps.indexOfFirst { step ->
+                (step is ScriptStep.Foreach || step is ScriptStep.Loop) &&
+                    step.id !in resumeFrom.completedStepIds &&
+                    script.steps.indexOf(step) == resumeFrom.stepIndex
+            }
+            if (activeLoopIndex >= 0) {
+                return ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = listOf("Возобновление внутри незавершённого цикла остановлено: контрольная точка не содержит номер итерации, повтор действий небезопасен"),
+                    durationMs = System.currentTimeMillis() - startTime,
+                    error = "UNSAFE_CONTROL_FLOW_RESUME"
+                )
+            }
+        }
+
         // Resume: восстанавливаем переменные и множество завершённых шагов
         if (resumeFrom != null && resumeFrom.scriptId == script.id) {
             variables.putAll(resumeFrom.variables)
