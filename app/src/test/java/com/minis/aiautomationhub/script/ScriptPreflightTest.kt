@@ -224,4 +224,37 @@ class ScriptPreflightTest {
         assertTrue(actions.getValue("read").effect.contains("Чтение"))
         assertTrue(actions.getValue("back").effect.contains("Навигационное"))
     }
+    @Test
+    fun `preflight labels mutually exclusive branches and repeated loop bodies`() {
+        val script = ScriptDefinition(
+            id = "control-flow-preview",
+            name = "Control flow",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("ready"),
+                    operator = "==",
+                    right = ScriptValue.Str("ready"),
+                    onTrue = listOf(ScriptStep.Log("yes", id = "yes-branch")),
+                    onFalse = listOf(
+                        ScriptStep.Loop(
+                            count = 3,
+                            body = listOf(ScriptStep.Log("repeat", id = "loop-body")),
+                            id = "retry-loop"
+                        )
+                    ),
+                    id = "condition"
+                )
+            )
+        )
+
+        val preview = ScriptPreflight.inspect(script)
+        val actions = preview.actions.associateBy { it.stepId }
+
+        assertTrue(actions.getValue("yes-branch").executionPath.contains("ветка «Да»"))
+        assertTrue(actions.getValue("loop-body").executionPath.contains("ветка «Нет»"))
+        assertTrue(actions.getValue("loop-body").executionPath.contains("Цикл → повторение до 3 раз"))
+        assertEquals(listOf("condition", "yes-branch", "retry-loop", "loop-body"), preview.actions.map { it.stepId })
+        assertFalse(actions.getValue("yes-branch").executionPath.contains("ready"))
+    }
+
 }
