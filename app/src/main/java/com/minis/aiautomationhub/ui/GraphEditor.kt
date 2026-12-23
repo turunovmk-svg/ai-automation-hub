@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.centerGraphPan
+import com.minis.aiautomationhub.script.fitGraphViewport
 import com.minis.aiautomationhub.script.buildGraphNodeLayout
 import com.minis.aiautomationhub.script.GraphEdge
 import com.minis.aiautomationhub.script.graphNodePositionAfterDrag
@@ -336,43 +337,17 @@ fun GraphEditor(
                     .size(48.dp)
                     .semantics { contentDescription = "Вписать весь граф в экран" }
                     .clickable {
-                        val positions = layout.values
-                        if (positions.isNotEmpty()) {
-                            val minX = positions.minOf { it.x }
-                            val minY = positions.minOf { it.y }
-                            val availableWidth = (viewportWidth - 32f).coerceAtLeast(1f)
-                            val availableHeight = (viewportHeight - 88f).coerceAtLeast(1f)
-
-                            // Solve against the dimensions actually rendered by GraphNodeView.
-                            // Node width is clamped at extreme zoom levels, so a simple
-                            // viewport/content ratio can otherwise leave nodes clipped.
-                            var low = 0.4f
-                            var high = 2.5f
-                            repeat(24) {
-                                val candidate = (low + high) / 2f
-                                val nodeWidth = graphNodeWidthDp(candidate)
-                                val minLeft = positions.minOf { it.x * candidate }
-                                val maxRight = positions.maxOf { it.x * candidate + nodeWidth }
-                                val minTop = minY * candidate
-                                val maxBottom = positions.maxOf { it.y * candidate + 80f * candidate }
-                                val fits = maxRight - minLeft <= availableWidth &&
-                                    maxBottom - minTop <= availableHeight
-                                if (fits) low = candidate else high = candidate
-                            }
-                            val fittedScale = low
-                            val fittedNodeWidth = graphNodeWidthDp(fittedScale)
-                            val scaledMinX = positions.minOf { it.x * fittedScale }
-                            val scaledMinY = minY * fittedScale
-                            val scaledMaxX = positions.maxOf { it.x * fittedScale + fittedNodeWidth }
-                            val scaledMaxY = positions.maxOf { it.y * fittedScale + 80f * fittedScale }
-                            scale = fittedScale
-                            pan = Offset(
-                                x = ((viewportWidth - (scaledMaxX - scaledMinX)) / 2f - scaledMinX) * density,
-                                y = ((viewportHeight - (scaledMaxY - scaledMinY)) / 2f - scaledMinY) * density
-                            )
+                        val fitted = fitGraphViewport(
+                            layout = layout,
+                            viewportWidthDp = viewportWidth,
+                            viewportHeightDp = viewportHeight,
+                            density = density
+                        )
+                        if (fitted != null) {
+                            scale = fitted.scale
+                            pan = Offset(fitted.pan.xPx, fitted.pan.yPx)
                         } else {
-                            scale = 1f
-                            pan = Offset.Zero
+                            dragMessage = "Не удалось вписать граф: проверьте сохранённые координаты узлов."
                         }
                     },
                 contentAlignment = Alignment.Center

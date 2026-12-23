@@ -89,6 +89,52 @@ class GraphDragPolicyTest {
     }
 
     @Test
+    fun `fit graph chooses largest scale that respects available viewport bounds`() {
+        val layout = mapOf(
+            "left" to NodePosition(-100f, 20f),
+            "right" to NodePosition(100f, 100f)
+        )
+
+        val result = fitGraphViewport(layout, viewportWidthDp = 360f, viewportHeightDp = 640f, density = 3f)
+
+        assertTrue(result != null)
+        assertTrue(result!!.scale in 0.4f..2.5f)
+        val width = graphNodeWidthDp(result.scale)
+        val minX = layout.values.minOf { it.x * result.scale }
+        val maxX = layout.values.maxOf { it.x * result.scale + width }
+        val minY = layout.values.minOf { it.y * result.scale }
+        val maxY = layout.values.maxOf { it.y * result.scale + 80f * result.scale }
+        assertTrue(maxX - minX <= 328.01f)
+        assertTrue(maxY - minY <= 552.01f)
+        assertTrue(result.pan.xPx.isFinite() && result.pan.yPx.isFinite())
+    }
+
+    @Test
+    fun `fit graph resets an empty layout to neutral viewport`() {
+        assertEquals(
+            GraphViewportFit(1f, GraphPanPosition(0f, 0f)),
+            fitGraphViewport(emptyMap(), 360f, 640f, 3f)
+        )
+    }
+
+    @Test
+    fun `fit graph rejects corrupt saved coordinates instead of emitting invalid pan`() {
+        assertEquals(null, fitGraphViewport(mapOf("bad" to NodePosition(Float.NaN, 10f)), 360f, 640f, 3f))
+    }
+
+    @Test
+    fun `fit graph uses minimum scale when layout cannot fit at any supported zoom`() {
+        val result = fitGraphViewport(
+            layout = mapOf("a" to NodePosition(0f, 0f), "b" to NodePosition(10_000f, 0f)),
+            viewportWidthDp = 320f,
+            viewportHeightDp = 500f,
+            density = 2f
+        )
+        assertEquals(0.4f, result!!.scale, 0.0001f)
+        assertTrue(result.pan.xPx.isFinite() && result.pan.yPx.isFinite())
+    }
+
+    @Test
     fun `centering returns null for an empty graph`() {
         assertEquals(null, centerGraphPan(emptyMap(), 1f, 300f, 500f, 2f))
     }

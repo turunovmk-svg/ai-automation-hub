@@ -32,6 +32,65 @@ internal fun graphNodePositionAfterDrag(
  */
 internal data class GraphPanPosition(val xPx: Float, val yPx: Float)
 
+internal data class GraphViewportFit(val scale: Float, val pan: GraphPanPosition)
+
+/**
+ * Calculate a stable "fit graph" viewport transform outside Compose so its geometry
+ * can be regression-tested on the JVM. Invalid persisted coordinates return null;
+ * an empty graph resets to the neutral viewport.
+ */
+internal fun fitGraphViewport(
+    layout: Map<String, NodePosition>,
+    viewportWidthDp: Float,
+    viewportHeightDp: Float,
+    density: Float,
+    minScale: Float = 0.4f,
+    maxScale: Float = 2.5f
+): GraphViewportFit? {
+    if (!viewportWidthDp.isFinite() || viewportWidthDp < 0f ||
+        !viewportHeightDp.isFinite() || viewportHeightDp < 0f ||
+        !density.isFinite() || density <= 0f ||
+        !minScale.isFinite() || minScale <= 0f ||
+        !maxScale.isFinite() || maxScale < minScale
+    ) return null
+
+    if (layout.isEmpty()) return GraphViewportFit(1f, GraphPanPosition(0f, 0f))
+    if (layout.values.any { !it.x.isFinite() || !it.y.isFinite() }) return null
+
+    val availableWidth = (viewportWidthDp - 32f).coerceAtLeast(1f)
+    val availableHeight = (viewportHeightDp - 88f).coerceAtLeast(1f)
+    val minX = layout.values.minOf { it.x }
+    val minY = layout.values.minOf { it.y }
+
+    fun boundsAt(scale: Float): FloatArray? {
+        val nodeWidth = graphNodeWidthDp(scale)
+        val minLeft = layout.values.minOf { it.x * scale }
+        val maxRight = layout.values.maxOf { it.x * scale + nodeWidth }
+        val minTop = minY * scale
+        val maxBottom = layout.values.maxOf { it.y * scale + 80f * scale }
+        val values = floatArrayOf(minLeft, maxRight, minTop, maxBottom)
+        return values.takeIf { it.all(Float::isFinite) && maxRight >= minLeft && maxBottom >= minTop }
+    }
+
+    var low = minScale
+    var high = maxScale
+    repeat(24) {
+        val candidate = (low + high) / 2f
+        val bounds = boundsAt(candidate)
+        val fits = bounds != null &&
+            bounds[1] - bounds[0] <= availableWidth &&
+            bounds[3] - bounds[2] <= availableHeight
+        if (fits) low = candidate else high = candidate
+    }
+
+    val fittedScale = low
+    val bounds = boundsAt(fittedScale) ?: return null
+    val panX = ((viewportWidthDp - (bounds[1] - bounds[0])) / 2f - bounds[0]) * density
+    val panY = ((viewportHeightDp - (bounds[3] - bounds[2])) / 2f - bounds[2]) * density
+    if (!panX.isFinite() || !panY.isFinite()) return null
+    return GraphViewportFit(fittedScale, GraphPanPosition(panX, panY))
+}
+
 internal fun centerGraphPan(
     layout: Map<String, NodePosition>,
     scale: Float,
