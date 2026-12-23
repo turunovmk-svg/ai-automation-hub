@@ -229,19 +229,19 @@ class LlamaDiagnosticActivity : androidx.activity.ComponentActivity() {
         }
         nativeRequiredButtons.forEach { it.isEnabled = !busy && viewModel.nativeRuntimeAvailable }
         runtimeStatusText.text = when {
-            !viewModel.nativeRuntimeAvailable -> "NATIVE ENGINE · НЕ СОБРАН\\n${viewModel.nativeRuntimeMessage ?: "Нативная библиотека llama.cpp отсутствует."}"
+            !viewModel.nativeRuntimeAvailable -> "NATIVE ENGINE · НЕ СОБРАН\n${viewModel.nativeRuntimeMessage ?: "Нативная библиотека llama.cpp отсутствует."}"
             viewModel.isGenerating -> "NATIVE ENGINE · ИДЁТ ГЕНЕРАЦИЯ"
             viewModel.isContextPrepared -> "NATIVE ENGINE · КОНТЕКСТ ГОТОВ"
             viewModel.isModelLoaded -> "NATIVE ENGINE · МОДЕЛЬ ЗАГРУЖЕНА"
             viewModel.engineState is InferenceEngine.EngineState.Error -> "NATIVE ENGINE · ОШИБКА ОПЕРАЦИИ"
-            else -> "NATIVE ENGINE · ДОСТУПЕН\\nВыберите GGUF-модель для локальной диагностики."
+            else -> "NATIVE ENGINE · ДОСТУПЕН\nВыберите GGUF-модель для локальной диагностики."
         }
         runtimeStatusText.setTextColor(
             if (viewModel.nativeRuntimeAvailable && viewModel.engineState !is InferenceEngine.EngineState.Error) Color.rgb(198, 242, 78)
             else Color.rgb(255, 174, 107)
         )
         modelPathText.text = "Файл: ${viewModel.modelPath.substringAfterLast('/').ifEmpty { "не выбран" }} (${"%.1f".format(java.util.Locale.ROOT, viewModel.modelSizeBytes / 1024 / 1024.0)} МБ)"
-        metricsText.text = "ЗАГРУЗКА ${viewModel.loadTimeMs} мс · TTFT ${viewModel.ttftMs} мс\\nТОКЕНЫ ${viewModel.tokensGenerated} · СКОРОСТЬ ${"%.2f".format(java.util.Locale.ROOT, viewModel.speedTps)} ток/с · PSS ${viewModel.pssKb} КБ"
+        metricsText.text = "ЗАГРУЗКА ${viewModel.loadTimeMs} мс · TTFT ${viewModel.ttftMs} мс\nТОКЕНЫ ${viewModel.tokensGenerated} · СКОРОСТЬ ${"%.2f".format(java.util.Locale.ROOT, viewModel.speedTps)} ток/с · PSS ${viewModel.pssKb} КБ"
         logText.text = viewModel.generationLog
     }
 }
