@@ -285,6 +285,55 @@ class ScriptGraphEngineConsistencyTest {
     }
 
     @Test
+    fun `validator rejects manual graph with structured control before runtime`() {
+        val script = ScriptDefinition(
+            id = "manual-structured-validation",
+            name = "Manual structured validation",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Bool(true), operator = "==", right = ScriptValue.Bool(true),
+                    onTrue = listOf(ScriptStep.Log("nested", id = "nested")),
+                    onFalse = emptyList(), id = "condition"
+                ),
+                ScriptStep.Log("next", id = "next")
+            ),
+            connectionPorts = mapOf("condition" to mapOf("true" to listOf("next")))
+        )
+
+        val issues = ScriptGraphValidator.validate(script)
+
+        assertTrue(issues.any {
+            it.severity == Severity.ERROR &&
+                it.stepId == "condition" &&
+                it.message.contains("плоского графа")
+        })
+    }
+
+    @Test
+    fun `validator rejects manual edges that target nested steps`() {
+        val script = ScriptDefinition(
+            id = "manual-nested-target",
+            name = "Manual nested target",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Bool(true), operator = "==", right = ScriptValue.Bool(true),
+                    onTrue = listOf(ScriptStep.Log("nested", id = "nested")),
+                    onFalse = emptyList(), id = "condition"
+                ),
+                ScriptStep.Log("next", id = "next")
+            ),
+            connections = mapOf("next" to listOf("nested"))
+        )
+
+        val issues = ScriptGraphValidator.validate(script)
+
+        assertTrue(issues.any {
+            it.severity == Severity.ERROR &&
+                it.message.contains("вложенные шаги")
+        })
+    }
+
+    @Test
     fun `saved layout survives json round trip of graph script`() {
         val script = ScriptDefinition(
             "s", "С графом",
