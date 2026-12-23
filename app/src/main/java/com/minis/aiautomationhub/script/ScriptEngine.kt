@@ -412,7 +412,11 @@ class ScriptEngine(
             } else {
                 ports[id]?.get("out")?.singleOrNull()
             }
-            currentTopIndex = nextId?.let(indexById::getValue) ?: steps.size
+            // An empty condition branch has no persisted successor/decision. Keep its
+            // completed condition as the continuation index so a crash before the runner
+            // clears the terminal checkpoint fails closed instead of guessing the branch.
+            currentTopIndex = nextId?.let(indexById::getValue)
+                ?: if (step is ScriptStep.Condition) index else steps.size
             notifyCheckpoint()
             if (isCancelled()) throw CancellationException("Выполнение отменено")
             currentId = nextId

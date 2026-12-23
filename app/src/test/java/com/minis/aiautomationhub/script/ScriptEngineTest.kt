@@ -164,6 +164,88 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `manual conditional resume follows the persisted false successor`() = runTest {
+        val script = ScriptDefinition(
+            id = "conditional-resume-false",
+            name = "Conditional false resume",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(2.0),
+                    onTrue = emptyList(), onFalse = emptyList(), id = "condition"
+                ),
+                ScriptStep.Notification("Branch", "true path", id = "true-notify"),
+                ScriptStep.Notification("Branch", "false path", id = "false-notify")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf("true" to listOf("true-notify"), "false" to listOf("false-notify"))
+            )
+        )
+        var checkpoint: ExecutionCheckpoint? = null
+        val first = ScriptEngine(
+            host,
+            checkpointStateListener = { index, variables, completed, secretDerived ->
+                if ("condition" in completed && "true-notify" !in completed && "false-notify" !in completed) {
+                    checkpoint = ExecutionCheckpoint(
+                        scriptId = script.id,
+                        stepIndex = index,
+                        variables = variables,
+                        completedStepIds = completed,
+                        secretDerivedVariables = secretDerived,
+                        workflowFingerprint = executionFingerprint(script)
+                    )
+                }
+            }
+        ).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, first.status)
+        assertEquals(2, requireNotNull(checkpoint).stepIndex)
+
+        val resumedHost = FakeScriptHost()
+        val resumed = ScriptEngine(resumedHost).execute(script, resumeFrom = checkpoint)
+        assertEquals(ScriptStatus.COMPLETED, resumed.status)
+        assertEquals(listOf("false path"), resumedHost.notifications.map { it.second })
+    }
+
+    @Test
+    fun `empty conditional terminal branch cannot be resumed from an ambiguous checkpoint`() = runTest {
+        val script = ScriptDefinition(
+            id = "conditional-empty-terminal",
+            name = "Empty terminal branch",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(), onFalse = emptyList(), id = "condition"
+                ),
+                ScriptStep.Notification("Branch", "must not run", id = "notify")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf("true" to emptyList(), "false" to listOf("notify"))
+            )
+        )
+        var checkpoint: ExecutionCheckpoint? = null
+        val first = ScriptEngine(
+            host,
+            checkpointStateListener = { index, variables, completed, secretDerived ->
+                checkpoint = ExecutionCheckpoint(
+                    scriptId = script.id,
+                    stepIndex = index,
+                    variables = variables,
+                    completedStepIds = completed,
+                    secretDerivedVariables = secretDerived,
+                    workflowFingerprint = executionFingerprint(script)
+                )
+            }
+        ).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, first.status)
+        val saved = requireNotNull(checkpoint)
+        assertEquals(0, saved.stepIndex)
+        val resumedHost = FakeScriptHost()
+        val resumed = ScriptEngine(resumedHost).execute(script, resumeFrom = saved)
+        assertEquals(ScriptStatus.FAILED, resumed.status)
+        assertEquals("UNSAFE_CONDITIONAL_GRAPH_RESUME", resumed.error)
+        assertTrue(resumedHost.notifications.isEmpty())
+    }
+
+    @Test
     fun `legacy conditional graph checkpoint fails closed when its program counter is ambiguous`() = runTest {
         val script = ScriptDefinition(
             id = "conditional-resume-legacy",
