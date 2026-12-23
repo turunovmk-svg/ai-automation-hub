@@ -14,10 +14,15 @@ data class ScriptPreflight(
     val actions: List<PreflightAction>,
     val validationIssues: List<ValidationIssue>,
     val canRun: Boolean,
-    val warningCount: Int
+    val warningCount: Int,
+    /** Names only; never contains secret values. */
+    val missingSecrets: List<String> = emptyList()
 ) {
     companion object {
-        fun inspect(script: ScriptDefinition): ScriptPreflight {
+        fun inspect(
+            script: ScriptDefinition,
+            availableSecretNames: Set<String>? = null
+        ): ScriptPreflight {
             val steps = flatten(script.steps)
             val issues = ScriptGraphValidator.validate(script)
             val actions = steps.mapIndexed { index, step ->
@@ -55,13 +60,17 @@ data class ScriptPreflight(
                     requiresConfirmation = needsConsent
                 )
             }
+            val missingSecrets = availableSecretNames?.let { available ->
+                ScriptSecretRequirements.requiredNames(script).filterNot(available::contains).sorted()
+            }.orEmpty()
             return ScriptPreflight(
                 scriptName = script.name,
                 stepCount = steps.size,
                 actions = actions,
                 validationIssues = issues,
-                canRun = issues.none { it.severity == Severity.ERROR },
-                warningCount = issues.count { it.severity == Severity.WARNING }
+                canRun = issues.none { it.severity == Severity.ERROR } && missingSecrets.isEmpty(),
+                warningCount = issues.count { it.severity == Severity.WARNING },
+                missingSecrets = missingSecrets
             )
         }
 
@@ -94,3 +103,23 @@ data class PreflightAction(
     val effect: String,
     val requiresConfirmation: Boolean
 )
+
+
+/**
+ * Finds secret references across all serialized step configuration before execution.
+ * Gson serialization keeps nested branches in scope; only reference names are returned,
+ * and no secret values are ever read or serialized.
+ */
+object ScriptSecretRequirements {
+    private val reference = Regex("""\{\{secret:([A-Za-z0-9_.-]+)}}""")
+
+    fun requiredNames(script: ScriptDefinition): Set<String> {
+        val serializedSteps = ModelGson.gson.toJson(script.steps)
+        return reference.findAll(serializedSteps)
+            .map { it.groupValues[1] }
+            .toSet()
+    }
+
+    fun missingNames(script: ScriptDefinition, availableSecretNames: Set<String>): List<String> =
+        requiredNames(script).filterNot(availableSecretNames::contains).sorted()
+}
