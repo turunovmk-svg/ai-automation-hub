@@ -115,7 +115,6 @@ fun HomeScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
-        commonStatusBar()
 
         // Основное полотно
         commonSheet(scrollable = true) {

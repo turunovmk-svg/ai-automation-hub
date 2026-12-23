@@ -31,13 +31,6 @@ import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.ui.HubSpacing
 
 @Composable
-fun commonStatusBar() {
-    // Android already draws the real system status bar. Never imitate it with
-    // fake time text or reserve a second status-bar-sized strip.
-    Row(modifier = Modifier.fillMaxWidth().height(8.dp)) {}
-}
-
-@Composable
 fun androidx.compose.foundation.layout.ColumnScope.commonSheet(
     scrollable: Boolean = false,
     fillAvailableHeight: Boolean = true,
@@ -189,57 +182,6 @@ fun commonIndexBlock(
         }
     }
 }
-
-@Composable
-fun commonDock(items: List<DockItem>) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 10.dp, bottom = 18.dp, start = 18.dp, end = 12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            items.forEach { item ->
-                commonDockItemComposable(
-                    icon = item.icon,
-                    label = item.label,
-                    active = item.active
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun commonDockItemComposable(
-    icon: ImageVector,
-    label: String,
-    active: Boolean
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        androidx.compose.material3.Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (active) Color.White else Color.LightGray
-        )
-        Text(
-            text = label,
-            color = if (active) Color.White else Color.LightGray,
-            modifier = Modifier.padding(top = 6.dp)
-        )
-    }
-}
-
-data class DockItem(
-    val icon: ImageVector,
-    val label: String,
-    val active: Boolean
-)
 
 object commonIcons {
     val dockPulse = Icons.Filled.AccessAlarm
