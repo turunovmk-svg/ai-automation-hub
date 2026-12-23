@@ -179,6 +179,38 @@ class ScriptGraphEngineConsistencyTest {
         assertTrue(issues.any { it.stepId == "source" && it.severity == Severity.ERROR && it.message.contains("порт") })
     }
     @Test
+    fun `manual graph edges fail before any host side effects`() {
+        val scripts = listOf(
+            ScriptDefinition(
+                id = "legacy-manual-edge",
+                name = "Legacy manual edge",
+                steps = listOf(
+                    ScriptStep.Notification("source", "SHOULD-NOT-RUN", id = "source"),
+                    ScriptStep.Notification("target", "SHOULD-NOT-RUN", id = "target")
+                ),
+                connections = mapOf("source" to listOf("target"))
+            ),
+            ScriptDefinition(
+                id = "port-aware-manual-edge",
+                name = "Port-aware manual edge",
+                steps = listOf(
+                    ScriptStep.Notification("source", "SHOULD-NOT-RUN", id = "source"),
+                    ScriptStep.Notification("target", "SHOULD-NOT-RUN", id = "target")
+                ),
+                connectionPorts = mapOf("source" to mapOf("out" to listOf("target")))
+            )
+        )
+
+        scripts.forEach { script ->
+            val host = FakeHost()
+            val result = runTest { ScriptEngine(host).execute(script) }
+            assertEquals(ScriptStatus.FAILED, result.status)
+            assertEquals("UNSUPPORTED_CUSTOM_GRAPH", result.error)
+            assertTrue(host.notifications.isEmpty())
+        }
+    }
+
+    @Test
     fun `saved layout survives json round trip of graph script`() {
         val script = ScriptDefinition(
             "s", "С графом",
