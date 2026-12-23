@@ -641,6 +641,47 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `nested side effect is checkpointed before cancellation is observed`() = runTest {
+        val script = ScriptDefinition(
+            id = "nested-cancel-resume",
+            name = "Nested cancel resume",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = listOf(ScriptStep.Notification("Test", "send once", id = "nested-notification")),
+                    onFalse = emptyList(),
+                    id = "condition"
+                )
+            )
+        )
+        var checkpoint: ExecutionCheckpoint? = null
+        val first = ScriptEngine(
+            host,
+            isCancelled = { host.notifications.isNotEmpty() },
+            checkpointStateListener = { index, variables, completed, secretDerived ->
+                checkpoint = ExecutionCheckpoint(
+                    scriptId = script.id,
+                    stepIndex = index,
+                    variables = variables,
+                    completedStepIds = completed,
+                    secretDerivedVariables = secretDerived,
+                    workflowFingerprint = executionFingerprint(script)
+                )
+            }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.CANCELLED, first.status)
+        assertEquals(1, host.notifications.size)
+        assertTrue(checkpoint?.completedStepIds?.contains("nested-notification") == true)
+
+        val resumed = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+        assertEquals(ScriptStatus.COMPLETED, resumed.status)
+        assertEquals("A successfully returned nested side effect must not replay after resume", 1, host.notifications.size)
+    }
+
+    @Test
     fun `resume from checkpoint skips executed steps`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Resume",
