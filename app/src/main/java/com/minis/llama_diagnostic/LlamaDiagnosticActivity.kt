@@ -208,9 +208,9 @@ class LlamaDiagnosticActivity : androidx.activity.ComponentActivity() {
         val busy = viewModel.isBusy
         val cancel = actionButtons.firstOrNull { it.text.toString().startsWith("ОТМЕНИТЬ") }
         if (cancel != null) {
-            cancel.isEnabled = busy && (viewModel.isGenerating || viewModel.modelCopyActive)
+            cancel.isEnabled = busy && (viewModel.isGenerating || viewModel.isModelCopyActive)
             cancel.text = when {
-                viewModel.modelCopyActive -> "ОТМЕНИТЬ КОПИРОВАНИЕ"
+                viewModel.isModelCopyActive -> "ОТМЕНИТЬ КОПИРОВАНИЕ"
                 viewModel.isGenerating -> "ОТМЕНИТЬ ГЕНЕРАЦИЮ"
                 else -> "ОТМЕНИТЬ ОПЕРАЦИЮ"
             }
