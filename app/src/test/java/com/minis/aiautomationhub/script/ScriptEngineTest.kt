@@ -125,19 +125,22 @@ class ScriptEngineTest {
             )
         )
         var branchCheckpoint: ExecutionCheckpoint? = null
+        var terminalCheckpoint: ExecutionCheckpoint? = null
         val first = ScriptEngine(
             host,
             checkpointStateListener = { index, variables, completed, secretDerived ->
+                val saved = ExecutionCheckpoint(
+                    scriptId = script.id,
+                    stepIndex = index,
+                    variables = variables,
+                    completedStepIds = completed,
+                    secretDerivedVariables = secretDerived,
+                    workflowFingerprint = executionFingerprint(script)
+                )
                 if ("condition" in completed && "true-notify" !in completed && "false-notify" !in completed) {
-                    branchCheckpoint = ExecutionCheckpoint(
-                        scriptId = script.id,
-                        stepIndex = index,
-                        variables = variables,
-                        completedStepIds = completed,
-                        secretDerivedVariables = secretDerived,
-                        workflowFingerprint = executionFingerprint(script)
-                    )
+                    branchCheckpoint = saved
                 }
+                if (index == script.steps.size) terminalCheckpoint = saved
             }
         ).execute(script)
 
@@ -151,6 +154,13 @@ class ScriptEngineTest {
         val resumed = ScriptEngine(resumedHost).execute(script, resumeFrom = checkpoint)
         assertEquals(ScriptStatus.COMPLETED, resumed.status)
         assertEquals(listOf("true path"), resumedHost.notifications.map { it.second })
+
+        val terminal = requireNotNull(terminalCheckpoint)
+        assertEquals(script.steps.size, terminal.stepIndex)
+        val afterTerminal = FakeScriptHost()
+        val terminalResume = ScriptEngine(afterTerminal).execute(script, resumeFrom = terminal)
+        assertEquals(ScriptStatus.COMPLETED, terminalResume.status)
+        assertTrue("A terminal checkpoint must not replay any node", afterTerminal.notifications.isEmpty())
     }
 
     @Test

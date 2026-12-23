@@ -181,6 +181,33 @@ fun GraphEditor(
         androidx.compose.foundation.Canvas(
             modifier = Modifier.fillMaxSize()
         ) {
+            // Subtle drafting grid reinforces the "operational sheet" visual language.
+            // It shares the canvas transform, so the grid stays aligned while panning
+            // and zooming rather than looking like a fixed overlay.
+            val gridStep = 24f * scale * density
+            if (gridStep >= 1f) {
+                var gridX = ((pan.x % gridStep) + gridStep) % gridStep
+                while (gridX <= size.width) {
+                    drawLine(
+                        color = colors.outline.copy(alpha = 0.34f),
+                        start = Offset(gridX, 0f),
+                        end = Offset(gridX, size.height),
+                        strokeWidth = 0.7f
+                    )
+                    gridX += gridStep
+                }
+                var gridY = ((pan.y % gridStep) + gridStep) % gridStep
+                while (gridY <= size.height) {
+                    drawLine(
+                        color = colors.outline.copy(alpha = 0.34f),
+                        start = Offset(0f, gridY),
+                        end = Offset(size.width, gridY),
+                        strokeWidth = 0.7f
+                    )
+                    gridY += gridStep
+                }
+            }
+
             graph.edges.forEach { edge ->
                 val fromPos = layout[edge.fromStepId]
                 val toPos = layout[edge.toStepId]

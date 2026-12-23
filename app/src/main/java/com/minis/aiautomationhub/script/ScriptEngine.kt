@@ -33,8 +33,9 @@ typealias CheckpointStateListener = (stepIndex: Int, variables: Map<String, Scri
  *
  * PC-11: прогресс хранится как множество завершённых шагов по их УСТОЙЧИВЫМ
  * UUID (не по индексу), поэтому resume корректен на любой глубине — включая
- * вложенные condition/loop/foreach. Индекс оставлен для совместимости
- * прежних записей и логов.
+ * вложенные condition/loop/foreach. Для линейного выполнения stepIndex сохраняет
+ * прежнюю семантику; в ручном графе с условиями он указывает на выбранный
+ * следующий узел, а steps.size означает терминальную позицию после последнего узла.
  */
 data class ExecutionCheckpoint(
     val scriptId: String,
@@ -204,7 +205,7 @@ class ScriptEngine(
 
         return try {
             if (hasManualGraph && script.steps.any { it is ScriptStep.Condition }) {
-                executeConditionalGraph(script)
+                executeConditionalGraph(script, resumeFrom?.stepIndex ?: 0)
             } else if (hasManualGraph) {
                 executeConnectedLeafGraph(script)
             } else {
@@ -279,7 +280,7 @@ class ScriptEngine(
      * joins/cycles, which makes branch execution deterministic and prevents a join
      * from running before all selected predecessors have completed.
      */
-    private suspend fun executeConditionalGraph(script: ScriptDefinition) {
+    private suspend fun executeConditionalGraph(script: ScriptDefinition, startStepIndex: Int = 0) {
         val steps = script.steps
         if (steps.isEmpty()) throw ScriptExecutionException("Граф пуст")
         val indexById = linkedMapOf<String, Int>()
@@ -372,7 +373,7 @@ class ScriptEngine(
             }
         }
 
-        var currentId: String? = steps.getOrNull(resumeFrom?.stepIndex ?: 0)?.id
+        var currentId: String? = steps.getOrNull(startStepIndex)?.id
         val visited = linkedSetOf<String>()
         val pendingBudget = steps.size
         if (pendingBudget > MAX_STEPS_PER_RUN - stepCount) {
