@@ -1,10 +1,11 @@
 # Prototype only: do not deploy until issue #24 is resolved and owner isolation is implemented.
+# Keep the persistent API fail-closed even if this prototype is accidentally deployed.
 name = "ai-automation-hub-workflow-api-prototype"
 main = "src/index.ts"
 compatibility_date = "2026-11-21"
 
 [vars]
-ENVIRONMENT = "development"
+ENVIRONMENT = "production"
 LOG_LEVEL = "info"
 
 [[workflows]]
