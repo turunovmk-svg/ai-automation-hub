@@ -1,5 +1,8 @@
 package com.minis.aiautomationhub.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -418,7 +421,17 @@ private fun GraphNodeView(
     val typography = hubTypography()
     val density = LocalDensity.current.density
     var dragOffset by remember(node.stepId) { mutableStateOf(Offset.Zero) }
-    val borderColor = if (selected) colors.plot else colors.outlineVariant
+    val targetBorderColor = if (selected) colors.plot else colors.outlineVariant
+    val borderColor by animateColorAsState(
+        targetValue = targetBorderColor,
+        animationSpec = tween(durationMillis = hubMotionDuration(if (selected) 150 else 120)),
+        label = "graph-node-border"
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 2.dp else 1.dp,
+        animationSpec = tween(durationMillis = hubMotionDuration(140)),
+        label = "graph-node-border-width"
+    )
     val branchColor = when (node.branchLabel) {
         "TRUE" -> Color(0xFF34D399)
         "FALSE" -> Color(0xFFFF6A55)
@@ -440,7 +453,7 @@ private fun GraphNodeView(
             .clip(RoundedCornerShape(2.dp))
             .background(colors.surfaceElevated)
             .border(
-                width = if (selected) 2.dp else 1.dp,
+                width = borderWidth,
                 color = borderColor,
                 shape = RoundedCornerShape(2.dp)
             )
@@ -502,6 +515,16 @@ private fun GraphNodeView(
         node.ports.forEachIndexed { index, port ->
             val portY = 16f + index * 24f
             val isPending = pendingPort?.first == node.stepId && pendingPort.second == port.id
+            val portBaseColor = when (port.id) {
+                "true" -> Color(0xFF34D399)
+                "false" -> Color(0xFFFF6A55)
+                else -> colors.plot
+            }
+            val animatedPortColor by animateColorAsState(
+                targetValue = if (isPending) colors.plot else portBaseColor,
+                animationSpec = tween(durationMillis = hubMotionDuration(130)),
+                label = "graph-port-${node.stepId}-${port.id}"
+            )
             Box(
                 modifier = Modifier
                     // The hit target is centered on the port. offset supports negative
@@ -519,13 +542,7 @@ private fun GraphNodeView(
                     modifier = Modifier
                         .size(12.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(
-                            when (port.id) {
-                                "true" -> Color(0xFF34D399)
-                                "false" -> Color(0xFFFF6A55)
-                                else -> colors.plot
-                            }
-                        )
+                        .background(animatedPortColor)
                         .border(
                             width = if (isPending) 2.dp else 0.dp,
                             color = if (isPending) colors.plot else Color.Transparent,
