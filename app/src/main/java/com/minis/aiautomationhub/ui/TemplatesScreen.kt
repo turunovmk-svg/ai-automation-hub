@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -147,7 +150,7 @@ private fun TemplateCard(
                 text = template.name,
                 style = typography.bodyLarge,
                 color = colors.onSurface,
-                maxLines = 1
+                maxLines = 2
             )
             Text(
                 text = template.description,
@@ -201,7 +204,11 @@ private fun TemplateParametersDialog(
         textContentColor = colors.onSurface,
         title = { Text(template.name, style = typography.titleLarge, color = colors.onSurface) },
         text = {
-            Column {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
                 template.parameters.forEach { param ->
                     TextField(
                         value = values.value[param.id] ?: "",
