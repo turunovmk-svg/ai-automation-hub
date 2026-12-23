@@ -23,9 +23,10 @@ data class ScriptPreflight(
             script: ScriptDefinition,
             availableSecretNames: Set<String>? = null
         ): ScriptPreflight {
-            val steps = flatten(script.steps)
+            val locatedSteps = flattenWithContext(script.steps)
             val issues = ScriptGraphValidator.validate(script)
-            val actions = steps.mapIndexed { index, step ->
+            val actions = locatedSteps.mapIndexed { index, located ->
+                val step = located.step
                 val (label, effect, needsConsent) = when (step) {
                     is ScriptStep.HttpRequest -> Triple("HTTP-запрос (${step.method.uppercase()})", "Сетевой запрос", true)
                     is ScriptStep.OpenUrl -> Triple("Открыть веб-страницу", "Переход во внешний браузер", true)
@@ -61,7 +62,8 @@ data class ScriptPreflight(
                     stepId = step.id,
                     label = label,
                     effect = effect,
-                    requiresConfirmation = needsConsent
+                    requiresConfirmation = needsConsent,
+                    executionPath = located.executionPath
                 )
             }
             val missingSecrets = availableSecretNames?.let { available ->
@@ -69,7 +71,7 @@ data class ScriptPreflight(
             }.orEmpty()
             return ScriptPreflight(
                 scriptName = script.name,
-                stepCount = steps.size,
+                stepCount = locatedSteps.size,
                 actions = actions,
                 validationIssues = issues,
                 canRun = issues.none { it.severity == Severity.ERROR } && missingSecrets.isEmpty(),
@@ -78,19 +80,53 @@ data class ScriptPreflight(
             )
         }
 
-        private fun flatten(root: List<ScriptStep>): List<ScriptStep> {
-            val result = mutableListOf<ScriptStep>()
-            // Iterative traversal avoids stack overflow on deeply nested imported workflows.
-            val pending = ArrayDeque<ScriptStep>()
-            root.asReversed().forEach(pending::addLast)
+        private data class LocatedStep(
+            val step: ScriptStep,
+            val executionPath: String
+        )
+
+        /**
+         * Keep control-flow context alongside each nested action. A preflight is a review
+         * projection, not a promise that every listed action runs: condition branches are
+         * mutually exclusive, while loop bodies repeat.
+         */
+        private fun flattenWithContext(root: List<ScriptStep>): List<LocatedStep> {
+            val result = mutableListOf<LocatedStep>()
+            val pending = ArrayDeque<LocatedStep>()
+            root.asReversed().forEach { pending.addLast(LocatedStep(it, "")) }
             while (pending.isNotEmpty()) {
-                val step = pending.removeLast()
-                result += step
-                val children = when (step) {
-                    is ScriptStep.Condition -> step.onTrue + step.onFalse
-                    is ScriptStep.UserConfirmation -> step.onConfirm + step.onCancel
-                    is ScriptStep.Loop -> step.body
-                    is ScriptStep.Foreach -> step.body
+                val located = pending.removeLast()
+                val step = located.step
+                result += located
+                fun childPath(segment: String): String =
+                    if (located.executionPath.isBlank()) segment
+                    else "${located.executionPath} › $segment"
+
+                val children: List<LocatedStep> = when (step) {
+                    is ScriptStep.Condition -> {
+                        val yes = step.onTrue.map {
+                            LocatedStep(it, childPath("Условие → ветка «Да»"))
+                        }
+                        val no = step.onFalse.map {
+                            LocatedStep(it, childPath("Условие → ветка «Нет»"))
+                        }
+                        yes + no
+                    }
+                    is ScriptStep.UserConfirmation -> {
+                        val yes = step.onConfirm.map {
+                            LocatedStep(it, childPath("Подтверждение → «Продолжить»"))
+                        }
+                        val no = step.onCancel.map {
+                            LocatedStep(it, childPath("Подтверждение → «Отмена»"))
+                        }
+                        yes + no
+                    }
+                    is ScriptStep.Loop -> step.body.map {
+                        LocatedStep(it, childPath("Цикл → повторение до ${step.count} раз"))
+                    }
+                    is ScriptStep.Foreach -> step.body.map {
+                        LocatedStep(it, childPath("Для каждого элемента коллекции"))
+                    }
                     else -> emptyList()
                 }
                 children.asReversed().forEach(pending::addLast)
@@ -105,7 +141,9 @@ data class PreflightAction(
     val stepId: String,
     val label: String,
     val effect: String,
-    val requiresConfirmation: Boolean
+    val requiresConfirmation: Boolean,
+    /** Human-readable control-flow context; contains no user-provided values. */
+    val executionPath: String = ""
 )
 
 
