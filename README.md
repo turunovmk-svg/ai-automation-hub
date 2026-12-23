@@ -14,8 +14,8 @@ Use this order at the start of every work session:
 ## Current repository status
 
 - Development branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Last verified source-code baseline: `0d68a3953a939f802d814bb52980a289e6a721a3`; see `PROJECT_INDEX.md` for pending batches and exact-head CI status.
-- Exact-head GitHub Actions run [#997](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51369255499) passed Android source compilation/JVM tests and backend checks/tests.
+- Latest source commit: `98463b0c1eee841bd528647a2284edef88a2980c` (secret-delete failure handling); exact-head CI is **pending/not yet observed**.
+- Previous exact-head baseline `4e3d64d1fc381b14c95f848bbc444eb91f48c778` passed GitHub Actions run [#1000](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51381207183): Android source compilation/JVM tests and backend checks/tests. The new UI error-path change is not covered by that older run.
 - This is not a release-ready claim. Graph/runtime parity, durable process-death recovery, managed AI browser, provider integrations and production backend configuration remain incomplete.
 
 ## Safety and contribution rules
