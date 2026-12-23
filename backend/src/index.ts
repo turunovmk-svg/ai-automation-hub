@@ -188,7 +188,7 @@ async function handleWorkflowById(
       return bodyResult.error
     }
 
-    const existing = await storages.workflowStorage.getById(id)
+    const existing = await storages.workflowStorage.getById(id, ownerId)
     if (!existing) {
       return errorResponse(
         'WORKFLOW_NOT_FOUND',
@@ -417,6 +417,7 @@ async function handleCreateRun(
       workflowVersion: existing.version,
       workflowDefinitionSnapshot: existing,
       input: bodyData.input,
+      ownerId,
     })
   }
 
@@ -426,7 +427,7 @@ async function handleCreateRun(
     await storages.runStorage.updateRun(run.id, {
       status: 'running',
       startedAt: runningAt,
-    })
+    }, ownerId)
   } catch {
     // Не удалось сохранить статус 'running'. Не запускаем исполнение,
     // чтобы не допустить ложного ответа об успешном выполнении.
@@ -482,7 +483,7 @@ async function handleCreateRun(
           retryable: true,
         },
         finishedAt: new Date().toISOString(),
-      })
+      }, ownerId)
     } catch {
       // Компенсирующая запись тоже не удалась — безопасность обеспечивается
       // тем, что повторный запрос не отдаёт 200 для незавершённого run (см. выше).
@@ -546,7 +547,7 @@ async function handleGetRunSteps(
     return methodNotAllowed(['GET'])
   }
 
-  const run = await storages.runStorage.getById(runId)
+  const run = await storages.runStorage.getById(runId, ownerId)
   if (!run) {
     return errorResponse(
       'RUN_NOT_FOUND',
