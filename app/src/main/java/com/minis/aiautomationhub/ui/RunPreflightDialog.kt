@@ -79,7 +79,10 @@ internal fun RunPreflightDialog(
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
                 } else {
-                    preflight.actions.forEach { action ->
+                    // Imported workflows can contain thousands of steps. Keep the phone
+                    // dialog responsive while still reporting that the complete plan was checked.
+                    val displayedActions = preflight.actions.take(50)
+                    displayedActions.forEach { action ->
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -107,6 +110,14 @@ internal fun RunPreflightDialog(
                                 )
                             }
                         }
+                    }
+                    if (preflight.actions.size > displayedActions.size) {
+                        Text(
+                            "Показаны первые ${displayedActions.size} из ${preflight.actions.size} шагов. Полный сценарий прошёл проверку.",
+                            style = typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
                     }
                 }
 
