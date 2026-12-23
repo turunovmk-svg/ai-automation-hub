@@ -58,6 +58,16 @@ describe('Persistent workflow API security gate', () => {
     }
   });
 
+  it('fails closed in production even when the D1 binding is missing', async () => {
+    const response = await handler.fetch(
+      new Request('http://localhost/workflows'),
+      { ENVIRONMENT: 'production' },
+    );
+    assert.strictEqual(response.status, 503);
+    const body = await jsonBody(response);
+    assert.strictEqual(body.error.code, 'WORKFLOW_API_SECURITY_REVIEW_REQUIRED');
+  });
+
   it('keeps health check available while persistent workflow routes are closed', async () => {
     const response = await handler.fetch(new Request('http://localhost/health'), { DB: {} });
     assert.strictEqual(response.status, 200);

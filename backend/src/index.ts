@@ -607,8 +607,12 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     // verified identity is propagated into every workflow, run, step and idempotency
     // query. This deliberately fails closed even when a caller sends a bearer token;
     // authentication without owner-scoped storage would still permit IDOR.
-    if ((env as { DB?: D1Database; ENVIRONMENT?: string }).DB &&
-        (env as { ENVIRONMENT?: string }).ENVIRONMENT !== 'development' &&
+    const runtime = env as { DB?: D1Database; ENVIRONMENT?: string }
+    // A production configuration must fail closed even if the D1 binding is
+    // accidentally omitted; otherwise the Worker silently falls back to shared
+    // module-level in-memory storage and exposes the same API without the gate.
+    if ((runtime.ENVIRONMENT === 'production' || Boolean(runtime.DB)) &&
+        runtime.ENVIRONMENT !== 'development' &&
         isWorkflowApiPath(path)) {
       return errorResponse(
         'WORKFLOW_API_SECURITY_REVIEW_REQUIRED',

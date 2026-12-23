@@ -6,7 +6,7 @@ This is the compact entry point for continuing implementation. For feature-level
 
 - Repository: `turunovmk-svg/ai-automation-hub`
 - Active branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Source HEAD before this batch: `b5ec6a46fae6fcdc88b6f8f4c9d8e3b0e9c6e54f`
+- Source HEAD before the latest security hardening: `20b1bd57c4cf128f77b6cfad14e0fa71e1ab0bcc`
 - PR #23: open, draft, unmerged. `main` remains unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
 - Exact-head GitHub Actions run [#921](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51320249329) passed Android compile/unit tests (no APK packaging) and backend checks on HEAD `b5ec6a46...`.
 - No merge, deployment, release, APK packaging, or device testing has occurred.
@@ -18,7 +18,7 @@ This is the compact entry point for continuing implementation. For feature-level
 - Connected flat-leaf graph execution has deterministic topological order, cycle checks, a preflight execution-step budget, and checkpoint-aware resume. A 2,048-node fan-out regression test covers deterministic ordering.
 - Structured graph nodes (`Condition`, `Loop`, `Foreach`, `UserConfirmation`) are not yet supported by the manual connected-graph executor; do not claim full editor/runtime parity.
 - Graph editor supports pan/pinch, center/fit/reset controls and persisted node positions. The fit-to-viewport transform is now isolated in a JVM-testable helper; tests cover empty layouts, invalid coordinates, bounds and minimum zoom.
-- P0 containment added in the current work batch: the generic workflow/run API returns 503 whenever persistent D1 storage is bound, including requests carrying an unverified bearer token. This prevents exposure but is not the final fix; the API remains intentionally unavailable in persistent mode until verified identity and owner-scoped storage are implemented and tested. Track the full fix in [Issue #24](https://github.com/turunovmk-svg/ai-automation-hub/issues/24).
+- P0 containment: the generic workflow/run API returns 503 for production configuration even if the D1 binding is accidentally missing, and whenever D1 is bound outside explicit development mode; an unverified bearer token cannot bypass it. This prevents exposure but is not the final fix; the API remains intentionally unavailable in persistent mode until verified identity and owner-scoped storage are implemented and tested. Track the full fix in [Issue #24](https://github.com/turunovmk-svg/ai-automation-hub/issues/24).
 
 ## Canonical documents
 
