@@ -320,7 +320,7 @@ class ScriptRunner(private val context: Context) {
                 script.steps.any { it is ScriptStep.Condition } &&
                 checkpoint.stepIndex == script.steps.size &&
                 script.steps.any { step ->
-                    step.id in checkpoint.completedStepIds &&
+                    checkpoint.completedStepIds?.contains(step.id) == true &&
                         script.connections[step.id].orEmpty().isEmpty() &&
                         script.connectionPorts[step.id].orEmpty().values.all { it.isEmpty() }
                 }

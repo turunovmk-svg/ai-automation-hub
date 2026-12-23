@@ -279,6 +279,36 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
+    fun malformedTerminalGraphCheckpointWithNullCompletedIdsFailsClosed() = runTest {
+        val script = ScriptDefinition(
+            id = "null-terminal-graph-checkpoint",
+            name = "Null terminal graph checkpoint",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(),
+                    onFalse = emptyList(),
+                    id = "condition"
+                ),
+                ScriptStep.Notification("TRUE", "must not run", id = "true-node"),
+                ScriptStep.Notification("FALSE", "must not run", id = "false-node")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf("true" to listOf("true-node"), "false" to listOf("false-node"))
+            )
+        )
+        val json = """{"scriptId":"null-terminal-graph-checkpoint","stepIndex":3,"completedStepIds":null,"workflowFingerprint":"${executionFingerprint(script)}"}"""
+        val malformed = ModelGson.gson.fromJson(json, ExecutionCheckpoint::class.java)
+        val host = CountingHost()
+        val result = ScriptEngine(host).execute(script, resumeFrom = malformed)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertTrue(host.sent.isEmpty())
+    }
+
+    @Test
     fun `malformed checkpoints are rejected before any external side effect`() = runTest {
         val script = ScriptDefinition(
             id = "invalid-checkpoint",

@@ -157,7 +157,7 @@ class ScriptEngine(
             hasManualGraph && script.steps.any { it is ScriptStep.Condition } &&
             resumeFrom.stepIndex == script.steps.size &&
             script.steps.any { step ->
-                step.id in resumeFrom.completedStepIds &&
+                resumeFrom.completedStepIds?.contains(step.id) == true &&
                     script.connections[step.id].orEmpty().isEmpty() &&
                     script.connectionPorts[step.id].orEmpty().values.all { it.isEmpty() }
             }
