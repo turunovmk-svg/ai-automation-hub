@@ -146,7 +146,7 @@ fun HubTextStyle(
         fontWeight = fontWeight,
         fontFamily = fontFamily,
         lineHeight = lineHeight?.let { it.sp } ?: TextUnit.Unspecified,
-        letterSpacing = TextUnit(letterSpacing, TextUnitType.Em)
+        letterSpacing = TextUnit(letterSpacing, TextUnitType.Sp)
     )
 
 /*
