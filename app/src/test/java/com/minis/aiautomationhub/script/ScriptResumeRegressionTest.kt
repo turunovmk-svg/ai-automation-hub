@@ -243,6 +243,43 @@ class ScriptResumeRegressionTest {
             back.completedStepIds.isEmpty())
     }
 
+    @Test
+    fun `malformed checkpoints are rejected before any external side effect`() = runTest {
+        val script = ScriptDefinition(
+            id = "invalid-checkpoint",
+            name = "Checkpoint validation",
+            steps = listOf(
+                ScriptStep.Notification("first", "must-not-run", id = "notify-1"),
+                ScriptStep.Notification("second", "must-not-run-either", id = "notify-2")
+            )
+        )
+        val valid = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            variables = mapOf("safe" to ScriptValue.Str("value")),
+            completedStepIds = emptySet(),
+            workflowFingerprint = executionFingerprint(script)
+        )
+        val invalidCheckpoints = listOf(
+            valid.copy(scriptId = "another-workflow"),
+            valid.copy(workflowFingerprint = null),
+            valid.copy(workflowFingerprint = "stale-fingerprint"),
+            valid.copy(stepIndex = script.steps.size),
+            valid.copy(completedStepIds = setOf("unknown-step")),
+            valid.copy(secretDerivedVariables = setOf("missing-variable"))
+        )
+
+        invalidCheckpoints.forEachIndexed { index, checkpoint ->
+            val host = CountingHost()
+            val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+
+            assertEquals("Invalid checkpoint #$index must fail closed", ScriptStatus.FAILED, result.status)
+            assertEquals("Invalid checkpoint #$index must report a stable error",
+                "INVALID_RESUME_CHECKPOINT", result.error)
+            assertTrue("Invalid checkpoint #$index must not trigger external effects", host.sent.isEmpty())
+        }
+    }
+
     private fun <T> checkNotNull(v: T?): T {
         assertTrue("Значение не должно быть null", v != null)
         return v!!
