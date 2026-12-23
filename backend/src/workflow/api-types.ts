@@ -141,7 +141,7 @@ export async function readJsonBody(
   }
 
   try {
-    return { data: JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) }
+    return { data: JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes)) }
   } catch {
     return {
       error: errorResponse(
