@@ -238,8 +238,8 @@ export class D1RunStorage implements RunStorage {
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now, runData.attempt ?? 0, runData.maxAttempts ?? 5, runData.ownerId ?? null),
         this.db.prepare(
-          `INSERT INTO idempotency_keys (key, run_id, workflow_id, request_hash, created_at) VALUES (?, ?, ?, ?, ?)`
-        ).bind(key, id, runData.workflowId, requestHash, now),
+          `INSERT INTO idempotency_keys (key, run_id, workflow_id, request_hash, created_at, owner_id) VALUES (?, ?, ?, ?, ?, ?)`
+        ).bind((runData.ownerId ?? '') + ':' + key, id, runData.workflowId, requestHash, now, runData.ownerId ?? null),
       ]);
 
       return {
@@ -533,8 +533,8 @@ export class D1RunStorage implements RunStorage {
     if (keys.length > 0) {
       statements.push(
         this.db.prepare(
-          `UPDATE workflow_runs SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ?`
-        ).bind(...Object.values(updatesToApply), id)
+          `UPDATE workflow_runs SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ? AND (? IS NULL OR owner_id = ?)`
+        ).bind(...Object.values(updatesToApply), id, ownerId ?? null, ownerId ?? null)
       );
     }
 
