@@ -408,7 +408,9 @@ object ScriptGraphValidator {
                     issues.add(ValidationIssue(Severity.WARNING, null, "Соединение указывает на неизвестный шаг"))
                 }
             }
-        }        val portsByStep = graph.nodes.associate { node -> node.stepId to node.ports.map { it.id }.toSet() }
+        }
+
+        val portsByStep = graph.nodes.associate { node -> node.stepId to node.ports.map { it.id }.toSet() }
         script.connectionPorts.forEach { (fromId, ports) ->
             if (fromId !in nodeIds) {
                 issues.add(ValidationIssue(Severity.WARNING, null, "Соединение начинается с неизвестного шага"))
