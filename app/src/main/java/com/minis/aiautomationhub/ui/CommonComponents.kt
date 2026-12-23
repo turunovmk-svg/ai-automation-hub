@@ -276,14 +276,42 @@ fun commonEmptyState(title: String, subtitle: String) {
  */
 @Composable
 fun commonTelemetryBlock(items: List<TelemetryItem>) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        items.forEach { item ->
-            Column {
-                Text(text = item.value, style = hubTypography().headlineLarge)
-                Text(text = item.label, style = hubTypography().bodySmall)
+    val colors = hubColors()
+    val typography = hubTypography()
+
+    // A fixed four-column row pushes long labels off narrow phones. Two equal
+    // columns keep values and labels inside the viewport at common font scales.
+    Column(modifier = Modifier.fillMaxWidth()) {
+        items.chunked(2).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(HubSpacing.m)
+            ) {
+                rowItems.forEach { item ->
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(vertical = HubSpacing.s)
+                    ) {
+                        Text(
+                            text = item.value,
+                            style = typography.headlineLarge,
+                            color = if (item.lime) colors.plot else colors.onSurface,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = item.label,
+                            style = typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (rowItems.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
             }
         }
     }
