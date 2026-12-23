@@ -390,11 +390,25 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     /// shutdown acquires g_state_mutex and completes once the current
     /// generateNextToken call (if any) finishes.
     fun shutdown() {
+        if (isShuttingDown) return
         isShuttingDown = true
-        cancelGeneration()
+        // nativeCancel only flips native atomic flags; do not call nativeShutdown
+        // on the UI thread because it waits for the active generation mutex.
+        engine.cancelGeneration()
         appendLog("Shutting down diagnostic engine...")
-        engine.shutdown()
-        bgExecutor.shutdown()
         uiCallback = null
+        try {
+            bgExecutor.execute {
+                runCatching { engine.shutdown() }
+            }
+            bgExecutor.shutdown()
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            // Defensive fallback for an unexpected executor race. Never block
+            // Activity.onDestroy while native cleanup waits for an in-flight token.
+            Thread({ runCatching { engine.shutdown() } }, "llama-diagnostic-shutdown").apply {
+                isDaemon = true
+                start()
+            }
+        }
     }
 }
