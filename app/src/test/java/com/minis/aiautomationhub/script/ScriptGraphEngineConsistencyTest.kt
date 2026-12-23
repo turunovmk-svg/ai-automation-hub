@@ -179,6 +179,26 @@ class ScriptGraphEngineConsistencyTest {
         assertTrue(issues.any { it.stepId == "source" && it.severity == Severity.ERROR && it.message.contains("порт") })
     }
     @Test
+    fun `graph visualization does not show implicit successor when leaf has manual edges`() {
+        val script = ScriptDefinition(
+            id = "manual-visual-parity",
+            name = "Manual graph visual parity",
+            steps = listOf(
+                ScriptStep.Log("A", id = "a"),
+                ScriptStep.Log("B", id = "b"),
+                ScriptStep.Log("C", id = "c")
+            ),
+            connections = mapOf("a" to listOf("c"))
+        )
+
+        val graph = ScriptGraphBuilder.build(script)
+
+        assertTrue(graph.edges.contains(GraphEdge("a", "out", "c")))
+        assertTrue(graph.edges.none { it.fromStepId == "a" && it.toStepId == "b" })
+        assertTrue(graph.edges.contains(GraphEdge("b", "out", "c")))
+    }
+
+    @Test
     fun `manual leaf graph follows explicit edges instead of list order`() = runTest {
         val script = ScriptDefinition(
             id = "manual-leaf-graph",
