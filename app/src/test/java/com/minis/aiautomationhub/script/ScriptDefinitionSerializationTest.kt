@@ -174,6 +174,53 @@ class ScriptDefinitionSerializationTest {
     }
 
     @Test
+    fun `duplicate step ids are rejected on import`() {
+        val script = ScriptDefinition(
+            id = "duplicate-ids",
+            name = "Duplicate IDs",
+            steps = listOf(
+                ScriptStep.Delay(10L, id = "same"),
+                ScriptStep.Delay(20L, id = "same")
+            )
+        )
+        assertNull(ScriptDefinition.fromJsonSafe(gson, gson.toJson(script)))
+    }
+
+    @Test
+    fun `connections to unknown step ids are rejected on import`() {
+        val script = ScriptDefinition(
+            id = "dangling-edge",
+            name = "Dangling edge",
+            steps = listOf(ScriptStep.Delay(10L, id = "known")),
+            connections = mapOf("known" to listOf("missing"))
+        )
+        assertNull(ScriptDefinition.fromJsonSafe(gson, gson.toJson(script)))
+    }
+
+    @Test
+    fun `port connections with unknown source ids are rejected on import`() {
+        val script = ScriptDefinition(
+            id = "dangling-port",
+            name = "Dangling port",
+            steps = listOf(ScriptStep.Delay(10L, id = "known")),
+            connectionPorts = mapOf("missing" to mapOf("out" to listOf("known")))
+        )
+        assertNull(ScriptDefinition.fromJsonSafe(gson, gson.toJson(script)))
+    }
+
+    @Test
+    fun `non finite graph coordinates are rejected on import`() {
+        val json = """{"id":"bad-layout","name":"Bad layout","steps":[{"type":"delay","durationMs":10,"id":"d1"}],"layout":{"d1":{"x":1e100,"y":0,"width":200,"height":80}}}"""
+        assertNull(ScriptDefinition.fromJsonSafe(gson, json))
+    }
+
+    @Test
+    fun `invalid graph dimensions are rejected on import`() {
+        val json = """{"id":"bad-size","name":"Bad size","steps":[{"type":"delay","durationMs":10,"id":"d1"}],"layout":{"d1":{"x":0,"y":0,"width":0,"height":80}}}"""
+        assertNull(ScriptDefinition.fromJsonSafe(gson, json))
+    }
+
+    @Test
     fun `condition steps survive round trip`() {
         val condition = ScriptStep.Condition(
             left = ScriptValue.Str("{{score}}"),
