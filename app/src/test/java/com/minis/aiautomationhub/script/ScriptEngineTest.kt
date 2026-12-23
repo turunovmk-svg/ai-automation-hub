@@ -42,6 +42,25 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `checkpoint persistence failure is explicit and never reported as generic error`() = runTest {
+        val script = ScriptDefinition(
+            id = "checkpoint-failure",
+            name = "Checkpoint failure",
+            steps = listOf(ScriptStep.Log("must not run", id = "log"))
+        )
+        val result = ScriptEngine(
+            host = host,
+            checkpointStateListener = { _, _, _, _ ->
+                throw CheckpointPersistenceException()
+            }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("CHECKPOINT_PERSISTENCE_FAILED", result.error)
+        assertTrue(result.log.any { it.contains("контрольная точка не сохранена") })
+    }
+
+    @Test
     fun `condition true branch executes`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Условие TRUE",

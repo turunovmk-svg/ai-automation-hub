@@ -132,7 +132,17 @@ class ScriptRunner(private val context: Context) {
             }
             // Чекпоинт НЕ удаляем заранее: если возобновлённый запуск упадёт,
             // он должен остаться для следующего resume.
-            val result = engine.execute(script, resumeFrom = checkpoint)
+            var result = engine.execute(script, resumeFrom = checkpoint)
+
+            // A failed checkpoint write means the previous persisted checkpoint may
+            // describe an earlier program counter. Invalidate it before exposing failure,
+            // otherwise a later "resume" could replay an already executed side effect.
+            if (result.error == "CHECKPOINT_PERSISTENCE_FAILED" && !clearCheckpoint(script.id)) {
+                result = result.copy(
+                    error = "CHECKPOINT_INVALIDATION_FAILED",
+                    log = result.log + "Не удалось удалить устаревшую контрольную точку; не возобновляйте этот сценарий автоматически"
+                )
+            }
 
             // Успешное завершение — чекпоинт больше не нужен
             if (result.status == ScriptStatus.COMPLETED) {
@@ -293,7 +303,7 @@ class ScriptRunner(private val context: Context) {
         // Continuing after a failed durable checkpoint would make "resume" skip or repeat
         // actions unpredictably. Fail the run rather than pretending progress was persisted.
         if (!prefs.putStringSync("cp_${script.id}", gson.toJson(checkpoint))) {
-            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+            throw CheckpointPersistenceException()
         }
     }
 
@@ -321,9 +331,8 @@ class ScriptRunner(private val context: Context) {
         }
     }
 
-    fun clearCheckpoint(scriptId: String) {
+    fun clearCheckpoint(scriptId: String): Boolean =
         prefs.removeSync("cp_$scriptId")
-    }
 
     fun hasCheckpoint(scriptId: String): Boolean = prefs.getString("cp_$scriptId", null) != null
 

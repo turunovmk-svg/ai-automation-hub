@@ -218,6 +218,15 @@ class ScriptEngine(
                 error = e.message ?: "Выполнение отменено",
                 toolResults = toolResults.toList()
             )
+        } catch (e: CheckpointPersistenceException) {
+            log("Ошибка: контрольная точка не сохранена; продолжение небезопасно")
+            ExecutionResult(
+                status = ScriptStatus.FAILED,
+                log = logLines.toList(),
+                durationMs = System.currentTimeMillis() - startTime,
+                error = "CHECKPOINT_PERSISTENCE_FAILED",
+                toolResults = toolResults.toList()
+            )
         } catch (e: ConfirmationRequiredException) {
             log("Ожидается подтверждение: ${e.prompt}")
             ExecutionResult(
@@ -663,6 +672,9 @@ internal fun collectKnownStepIdsIterative(steps: List<ScriptStep>): Set<String> 
     }
     return ids
 }
+
+/** A checkpoint write failed; continuing or resuming from the older checkpoint is unsafe. */
+class CheckpointPersistenceException : Exception("CHECKPOINT_PERSISTENCE_FAILED")
 
 /** Ошибка исполнения сценария. */
 class ScriptExecutionException(message: String) : Exception(message)
