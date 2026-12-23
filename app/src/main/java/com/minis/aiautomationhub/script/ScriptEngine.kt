@@ -294,19 +294,21 @@ class ScriptEngine(
                 indegree[toId] = (indegree[toId] ?: 0) + 1
             }
         }
-        val ready = reachable.filter { indegree[it] == 0 }
-            .sortedBy { indexById[it] ?: Int.MAX_VALUE }.toMutableList()
+        // A priority queue preserves original node order for ties without sorting the
+        // entire ready set every time a fan-out edge becomes available. Wide graphs
+        // must remain bounded and responsive before the side-effect budget check.
+        val ready = java.util.PriorityQueue<String>(
+            compareBy<String> { indexById[it] ?: Int.MAX_VALUE }
+        )
+        reachable.filter { indegree[it] == 0 }.forEach(ready::add)
         val ordered = mutableListOf<String>()
         while (ready.isNotEmpty()) {
-            val id = ready.removeAt(0)
+            val id = ready.remove()
             ordered.add(id)
             adjacency[id].orEmpty().filter { it in reachable }.forEach { toId ->
                 val nextDegree = (indegree[toId] ?: 0) - 1
                 indegree[toId] = nextDegree
-                if (nextDegree == 0) {
-                    ready.add(toId)
-                    ready.sortBy { indexById[it] ?: Int.MAX_VALUE }
-                }
+                if (nextDegree == 0) ready.add(toId)
             }
         }
         if (ordered.size != reachable.size) {

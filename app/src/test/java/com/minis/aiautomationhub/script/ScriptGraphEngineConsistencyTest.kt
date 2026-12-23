@@ -264,23 +264,22 @@ class ScriptGraphEngineConsistencyTest {
     }
 
     @Test
-    fun `manual graph fan out executes every reachable leaf once`() = runTest {
+    fun `manual graph wide fan out is deterministic and executes every reachable leaf once`() = runTest {
+        val steps = (0 until 2_048).map { index ->
+            ScriptStep.Notification("N$index", "N$index", id = "node-$index")
+        }
         val script = ScriptDefinition(
             id = "manual-fan-out",
             name = "Manual fan out",
-            steps = listOf(
-                ScriptStep.Notification("A", "A", id = "a"),
-                ScriptStep.Notification("B", "B", id = "b"),
-                ScriptStep.Notification("C", "C", id = "c")
-            ),
-            connections = mapOf("a" to listOf("b", "c"))
+            steps = steps,
+            connections = mapOf("node-0" to steps.drop(1).map { it.id })
         )
 
         val host = FakeHost()
         val result = ScriptEngine(host).execute(script)
 
         assertEquals(ScriptStatus.COMPLETED, result.status)
-        assertEquals(listOf("A", "B", "C"), host.notifications)
+        assertEquals(steps.indices.map { "N$it" }, host.notifications)
         assertTrue(result.error == null)
     }
 
