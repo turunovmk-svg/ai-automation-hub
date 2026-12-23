@@ -109,7 +109,8 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     var isModelLoaded = false
     var generationLog = ""
     var exportReport = ""
-    var modelCopyActive = false
+    @Volatile private var modelCopyActive = false
+    @Volatile private var modelCopyCancellationRequested = false
 
     var engineState: InferenceEngine.EngineState = engine.state.value
 
