@@ -58,7 +58,6 @@ fun TemplatesScreen(
 ) {
     val colors = hubColors()
     val typography = hubTypography()
-    val repository = ScriptRepository.getInstance(context)
 
     var searchQuery by remember { mutableStateOf("") }
     var dialogTemplate by remember { mutableStateOf<ScenarioTemplate?>(null) }
@@ -134,7 +133,7 @@ fun TemplatesScreen(
                 templateSaveError = null
                 scope.launch {
                     val saveResult = withContext(Dispatchers.IO) {
-                        runCatching { repository.saveScript(script) }
+                        runCatching { ScriptRepository.getInstance(context).saveScript(script) }
                     }
                     isSaving = false
                     saveResult.fold(
