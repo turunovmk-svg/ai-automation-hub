@@ -115,15 +115,18 @@ class ScriptEngine(
         stepCount = 0
         completedStepIds.clear()
 
-        // The editor can persist explicit edges, but the runtime still follows the
-        // structured ScriptStep tree. Never silently execute a different path when
-        // a saved graph contains user-authored connections: fail before host actions.
-        if (hasUnsupportedManualConnections(script)) {
+        val hasManualGraph = hasManualConnections(script)
+        // Structured controls own their nested execution semantics (including loop
+        // iteration and confirmation checkpoints). Do not reinterpret their edges as
+        // a flat graph until those control nodes have a dedicated graph interpreter.
+        if (hasManualGraph && script.steps.any { it is ScriptStep.Condition ||
+                    it is ScriptStep.Loop || it is ScriptStep.Foreach ||
+                    it is ScriptStep.UserConfirmation }) {
             return ExecutionResult(
                 status = ScriptStatus.FAILED,
-                log = listOf("Запуск остановлен: пользовательские связи графа пока не поддерживаются движком"),
+                log = listOf("Запуск остановлен: ручные связи пока поддерживаются только для графов из обычных шагов; ветвления и циклы сохраняют структурное выполнение"),
                 durationMs = System.currentTimeMillis() - startTime,
-                error = "UNSUPPORTED_CUSTOM_GRAPH"
+                error = "UNSUPPORTED_STRUCTURED_GRAPH"
             )
         }
 
@@ -157,7 +160,11 @@ class ScriptEngine(
         val startIndex = resumeFrom?.stepIndex ?: 0
 
         return try {
-            executeSteps(script.steps, startIndex = startIndex)
+            if (hasManualGraph) {
+                executeConnectedLeafGraph(script)
+            } else {
+                executeSteps(script.steps, startIndex = startIndex)
+            }
             ExecutionResult(
                 status = ScriptStatus.COMPLETED,
                 log = logLines.toList(),
@@ -205,17 +212,115 @@ class ScriptEngine(
         }
     }
 
+    private fun hasManualConnections(script: ScriptDefinition): Boolean =
+        script.connections.values.any { it.isNotEmpty() } ||
+            script.connectionPorts.values.any { ports -> ports.values.any { it.isNotEmpty() } }
+
     /**
-     * True when the editor has stored explicit graph edges. Until ScriptEngine
-     * executes those edges, accepting them would silently ignore the user's graph.
-     * Reject before any ScriptHost call instead of pretending the visual route ran.
+     * Executes a manually connected, flat graph of leaf steps.
+     *
+     * A source with user-authored edges uses those edges instead of its implicit
+     * list-order successor. Sources without explicit edges retain the normal
+     * sequential successor, so adding one connection does not disconnect the
+     * rest of the workflow by accident. Reachability and a stable topological
+     * order are computed before the first host call; malformed edges and cycles
+     * therefore fail closed without partial external side effects.
      */
-    private fun hasUnsupportedManualConnections(script: ScriptDefinition): Boolean {
-        val hasLegacyEdges = script.connections.values.any { targets -> targets.isNotEmpty() }
-        val hasPortAwareEdges = script.connectionPorts.values.any { ports ->
-            ports.values.any { targets -> targets.isNotEmpty() }
+    private suspend fun executeConnectedLeafGraph(script: ScriptDefinition) {
+        val steps = script.steps
+        if (steps.isEmpty()) throw ScriptExecutionException("Граф пуст")
+        val indexById = linkedMapOf<String, Int>()
+        steps.forEachIndexed { index, step ->
+            if (indexById.put(step.id, index) != null) {
+                throw ScriptExecutionException("Дубликат идентификатора шага в графе")
+            }
+            if (step is ScriptStep.Condition || step is ScriptStep.Loop ||
+                step is ScriptStep.Foreach || step is ScriptStep.UserConfirmation) {
+                throw ScriptExecutionException("Ручной граф содержит неподдерживаемый управляющий узел")
+            }
         }
-        return hasLegacyEdges || hasPortAwareEdges
+
+        val manualTargets = linkedMapOf<String, LinkedHashSet<String>>()
+        script.connections.forEach { (fromId, targets) ->
+            if (fromId !in indexById) throw ScriptExecutionException("Связь графа начинается с неизвестного шага")
+            if (targets.isNotEmpty()) manualTargets.getOrPut(fromId) { linkedSetOf() }.addAll(targets)
+        }
+        script.connectionPorts.forEach { (fromId, ports) ->
+            if (fromId !in indexById) throw ScriptExecutionException("Связь графа начинается с неизвестного шага")
+            ports.forEach { (portId, targets) ->
+                if (targets.isNotEmpty() && portId != "out") {
+                    throw ScriptExecutionException("У обычного шага графа нет выходного порта '$portId'")
+                }
+                manualTargets.getOrPut(fromId) { linkedSetOf() }.addAll(targets)
+            }
+        }
+        manualTargets.forEach { (fromId, targets) ->
+            targets.forEach { toId ->
+                if (toId !in indexById) {
+                    throw ScriptExecutionException("Связь графа указывает на неизвестный шаг")
+                }
+                if (toId == fromId) throw ScriptExecutionException("Самосвязь графа запрещена")
+            }
+        }
+
+        val adjacency = linkedMapOf<String, List<String>>()
+        steps.forEachIndexed { index, step ->
+            val explicit = manualTargets[step.id]
+            val targets = if (explicit != null) explicit.toList()
+                else steps.getOrNull(index + 1)?.let { listOf(it.id) }.orEmpty()
+            adjacency[step.id] = targets.distinct()
+        }
+
+        // Limit execution to nodes reachable from the first workflow step.
+        val reachable = linkedSetOf<String>()
+        val pending = ArrayDeque<String>()
+        pending.addLast(steps.first().id)
+        while (pending.isNotEmpty()) {
+            val id = pending.removeFirst()
+            if (!reachable.add(id)) continue
+            adjacency[id].orEmpty().forEach(pending::addLast)
+        }
+
+        // Kahn's algorithm with original node order as a deterministic tie-breaker.
+        val indegree = reachable.associateWith { 0 }.toMutableMap()
+        reachable.forEach { fromId ->
+            adjacency[fromId].orEmpty().filter { it in reachable }.forEach { toId ->
+                indegree[toId] = (indegree[toId] ?: 0) + 1
+            }
+        }
+        val ready = reachable.filter { indegree[it] == 0 }
+            .sortedBy { indexById[it] ?: Int.MAX_VALUE }.toMutableList()
+        val ordered = mutableListOf<String>()
+        while (ready.isNotEmpty()) {
+            val id = ready.removeAt(0)
+            ordered.add(id)
+            adjacency[id].orEmpty().filter { it in reachable }.forEach { toId ->
+                val nextDegree = (indegree[toId] ?: 0) - 1
+                indegree[toId] = nextDegree
+                if (nextDegree == 0) {
+                    ready.add(toId)
+                    ready.sortBy { indexById[it] ?: Int.MAX_VALUE }
+                }
+            }
+        }
+        if (ordered.size != reachable.size) {
+            throw ScriptExecutionException("Обнаружен цикл в ручном графе; выполнение остановлено")
+        }
+
+        for (id in ordered) {
+            if (id in completedStepIds) continue
+            currentTopIndex = indexById.getValue(id)
+            if (isCancelled()) throw CancellationException("Выполнение отменено")
+            stepCount++
+            if (stepCount > MAX_STEPS_PER_RUN) {
+                throw ScriptExecutionException("Превышен лимит шагов за запуск ($MAX_STEPS_PER_RUN)")
+            }
+            executeStep(steps[currentTopIndex])
+            completedStepIds.add(id)
+            notifyCheckpoint()
+            if (isCancelled()) throw CancellationException("Выполнение отменено")
+            yield()
+        }
     }
 
     /** Collect every stable step ID, including nested branch and loop bodies. */
