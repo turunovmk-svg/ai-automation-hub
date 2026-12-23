@@ -45,6 +45,8 @@ import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.ScriptPreflight
 import com.minis.aiautomationhub.script.ScriptSecretRequirements
+import com.minis.aiautomationhub.script.Severity
+import com.minis.aiautomationhub.script.ValidationIssue
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.script.ScriptStep
@@ -129,13 +131,25 @@ fun HomeScreen(
         val script = pendingRunScript ?: return@LaunchedEffect
         pendingRunPreflight = null
         val result = withContext(Dispatchers.Default) {
-            val availableSecretNames = runCatching {
+            val secretAvailability = runCatching {
                 ScriptSecretRequirements.usableNames(
                     AppSecrets.names().toSet(),
                     AppSecrets.corruptedNames()
                 )
-            }.getOrDefault(emptySet())
-            ScriptPreflight.inspect(script, availableSecretNames)
+            }
+            if (secretAvailability.isFailure) {
+                val base = ScriptPreflight.inspect(script, emptySet())
+                base.copy(
+                    canRun = false,
+                    validationIssues = base.validationIssues + ValidationIssue(
+                        severity = Severity.ERROR,
+                        stepId = null,
+                        message = "Не удалось проверить доступность секретов; запуск заблокирован"
+                    )
+                )
+            } else {
+                ScriptPreflight.inspect(script, secretAvailability.getOrThrow())
+            }
         }
         if (pendingRunScript?.id == script.id) pendingRunPreflight = result
     }
