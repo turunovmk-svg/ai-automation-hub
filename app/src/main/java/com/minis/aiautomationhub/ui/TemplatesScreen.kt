@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -38,6 +39,9 @@ import com.minis.aiautomationhub.template.BuiltinTemplates
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.template.ScenarioTemplate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Экран «Шаблоны»: выбор шаблона → ввод параметров → создание сценария.
@@ -59,6 +63,8 @@ fun TemplatesScreen(
     var searchQuery by remember { mutableStateOf("") }
     var dialogTemplate by remember { mutableStateOf<ScenarioTemplate?>(null) }
     var templateSaveError by remember { mutableStateOf<String?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     Column(modifier = Modifier.fillMaxSize()) {
         commonSheet {
@@ -111,19 +117,36 @@ fun TemplatesScreen(
                 templateSaveError = null
             },
             saveError = templateSaveError,
+            isSaving = isSaving,
             onConfirm = { params ->
+                if (isSaving) return@TemplateParametersDialog
                 val script = try {
                     BuiltinTemplates.createScenarioWithParams(template.id, params)
                 } catch (error: IllegalArgumentException) {
                     templateSaveError = error.message ?: "Проверьте параметры шаблона."
                     return@TemplateParametersDialog
                 }
-                if (repository.saveScript(script)) {
-                    dialogTemplate = null
-                    templateSaveError = null
-                    onCreateFromTemplate(script)
-                } else {
-                    templateSaveError = "Не удалось сохранить сценарий. Проверьте свободное место и повторите попытку. Ваши параметры сохранены в форме."
+                isSaving = true
+                templateSaveError = null
+                scope.launch {
+                    val saveResult = withContext(Dispatchers.IO) {
+                        runCatching { repository.saveScript(script) }
+                    }
+                    isSaving = false
+                    saveResult.fold(
+                        onSuccess = { saved ->
+                            if (saved) {
+                                dialogTemplate = null
+                                templateSaveError = null
+                                onCreateFromTemplate(script)
+                            } else {
+                                templateSaveError = "Не удалось сохранить сценарий. Проверьте место на устройстве и повторите попытку."
+                            }
+                        },
+                        onFailure = {
+                            templateSaveError = "Ошибка сохранения. Сценарий не создан; параметры остались в форме."
+                        }
+                    )
                 }
             }
         )
@@ -189,6 +212,7 @@ private fun TemplateParametersDialog(
     template: ScenarioTemplate,
     onDismiss: () -> Unit,
     saveError: String?,
+    isSaving: Boolean,
     onConfirm: (Map<String, String>) -> Unit
 ) {
     val colors = hubColors()
@@ -241,12 +265,19 @@ private fun TemplateParametersDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(values.value) }) {
-                Text("СОЗДАТЬ", style = typography.monoMedium, color = colors.plot)
+            TextButton(
+                onClick = { onConfirm(values.value) },
+                enabled = !isSaving
+            ) {
+                Text(
+                    if (isSaving) "СОХРАНЕНИЕ…" else "СОЗДАТЬ",
+                    style = typography.monoMedium,
+                    color = if (isSaving) colors.onSurfaceVariant else colors.plot
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, enabled = !isSaving) {
                 Text("ОТМЕНА", style = typography.monoMedium, color = colors.onSurfaceVariant)
             }
         }
