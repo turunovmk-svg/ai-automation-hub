@@ -251,7 +251,9 @@ class ScriptEngine(
                 if (targets.isNotEmpty() && portId != "out") {
                     throw ScriptExecutionException("У обычного шага графа нет выходного порта '$portId'")
                 }
-                manualTargets.getOrPut(fromId) { linkedSetOf() }.addAll(targets)
+                if (targets.isNotEmpty()) {
+                    manualTargets.getOrPut(fromId) { linkedSetOf() }.addAll(targets)
+                }
             }
         }
         manualTargets.forEach { (fromId, targets) ->
