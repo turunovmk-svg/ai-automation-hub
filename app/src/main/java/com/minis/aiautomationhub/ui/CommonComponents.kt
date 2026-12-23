@@ -35,7 +35,7 @@ import com.minis.aiautomationhub.ui.HubSpacing
 fun androidx.compose.foundation.layout.ColumnScope.commonSheet(
     scrollable: Boolean = false,
     fillAvailableHeight: Boolean = true,
-    content: @Composable () -> Unit
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
     // Screens with a bottom dock must yield space for it instead of consuming the
     // entire parent height. Standalone scrolling screens can opt out of weight.
