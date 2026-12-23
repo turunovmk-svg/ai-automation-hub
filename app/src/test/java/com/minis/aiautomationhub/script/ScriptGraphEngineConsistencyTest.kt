@@ -279,6 +279,26 @@ class ScriptGraphEngineConsistencyTest {
     }
 
     @Test
+    fun `manual graph rejects invalid leaf output port before side effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-invalid-leaf-port",
+            name = "Manual invalid leaf port",
+            steps = listOf(
+                ScriptStep.Log("source", id = "source"),
+                ScriptStep.Notification("target", "SHOULD-NOT-RUN", id = "target")
+            ),
+            connectionPorts = mapOf("source" to mapOf("false" to listOf("target")))
+        )
+
+        val host = FakeHost()
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error?.contains("порт", ignoreCase = true) == true)
+        assertTrue(host.notifications.isEmpty())
+    }
+
+    @Test
     fun `manual graph with structured control fails before side effects`() = runTest {
         val script = ScriptDefinition(
             id = "manual-structured-graph",
