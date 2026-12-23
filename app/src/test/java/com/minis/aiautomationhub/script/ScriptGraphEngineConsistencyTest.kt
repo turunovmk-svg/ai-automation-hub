@@ -383,4 +383,36 @@ class ScriptGraphEngineConsistencyTest {
         assertEquals(40f, back.layout?.get("a")?.x)
         assertEquals(80f, back.layout?.get("a")?.y)
     }
+
+    @Test
+    fun `resume validation handles deeply nested imported workflows without stack overflow`() = runTest {
+        var nested: ScriptStep = ScriptStep.Log("deep leaf", id = "deep-leaf")
+        repeat(5_000) { depth ->
+            nested = ScriptStep.Condition(
+                left = ScriptValue.Bool(true),
+                operator = "==",
+                right = ScriptValue.Bool(true),
+                onTrue = listOf(nested),
+                onFalse = emptyList(),
+                id = "condition-$depth"
+            )
+        }
+        val script = ScriptDefinition(
+            id = "deep-resume",
+            name = "Deep imported workflow",
+            steps = listOf(nested)
+        )
+
+        val result = ScriptEngine(FakeHost()).execute(
+            script,
+            ExecutionCheckpoint(
+                scriptId = script.id,
+                stepIndex = 0,
+                completedStepIds = setOf("unknown-completed-step")
+            )
+        )
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+    }
 }
