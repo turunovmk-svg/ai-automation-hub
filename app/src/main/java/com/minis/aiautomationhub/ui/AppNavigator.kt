@@ -5,6 +5,7 @@ package com.minis.aiautomationhub.ui
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -344,9 +345,12 @@ private fun ScreenContent(
                             steps = emptyList(),
                             layout = null
                         )
-                        if (repository.saveScript(newScript)) {
+                        val saved = runCatching { repository.saveScript(newScript) }.getOrDefault(false)
+                        if (saved) {
                             onEditingScriptChange(newScript)
                             onRouteChange(HubScreenRoute.Scenarios)
+                        } else {
+                            showScenarioPersistenceFailure(context, "создать сценарий")
                         }
                     },
                     onScriptClick = { script ->
@@ -394,15 +398,21 @@ private fun ScreenContent(
                             steps = emptyList(),
                             layout = null
                         )
-                        if (repository.saveScript(newScript)) {
+                        val saved = runCatching { repository.saveScript(newScript) }.getOrDefault(false)
+                        if (saved) {
                             onEditingScriptChange(newScript)
+                        } else {
+                            showScenarioPersistenceFailure(context, "создать сценарий")
                         }
                     },
                     onSaveRoute = {
                         val repository = ScriptRepository.getInstance(context)
                         val scriptToSave = currentEditingScript
                         if (scriptToSave != null) {
-                            repository.saveScript(scriptToSave, overwrite = true)
+                            val saved = runCatching {
+                                repository.saveScript(scriptToSave, overwrite = true)
+                            }.getOrDefault(false)
+                            if (!saved) showScenarioPersistenceFailure(context, "сохранить сценарий")
                         }
                     },                    onAiGenerate = { onRouteChange(HubScreenRoute.AiGenerate) },
                     onAddStep = {
@@ -414,8 +424,13 @@ private fun ScreenContent(
                                 steps = scriptToEdit.steps + newStep,
                                 version = scriptToEdit.version + 1
                             )
-                            if (repository.saveScript(updatedScript, overwrite = true)) {
+                            val saved = runCatching {
+                                repository.saveScript(updatedScript, overwrite = true)
+                            }.getOrDefault(false)
+                            if (saved) {
                                 onEditingScriptChange(updatedScript)
+                            } else {
+                                showScenarioPersistenceFailure(context, "добавить шаг")
                             }
                         }
                     }
@@ -452,15 +467,21 @@ private fun ScreenContent(
                             steps = emptyList(),
                             layout = null
                         )
-                        if (repository.saveScript(newScript)) {
+                        val saved = runCatching { repository.saveScript(newScript) }.getOrDefault(false)
+                        if (saved) {
                             onEditingScriptChange(newScript)
+                        } else {
+                            showScenarioPersistenceFailure(context, "создать сценарий")
                         }
                     },
                     onSaveRoute = {
                         val repository = ScriptRepository.getInstance(context)
                         val scriptToSave = currentEditingScript
                         if (scriptToSave != null) {
-                            repository.saveScript(scriptToSave, overwrite = true)
+                            val saved = runCatching {
+                                repository.saveScript(scriptToSave, overwrite = true)
+                            }.getOrDefault(false)
+                            if (!saved) showScenarioPersistenceFailure(context, "сохранить сценарий")
                         }
                     },                    onAiGenerate = { onRouteChange(HubScreenRoute.AiGenerate) },
                     onAddStep = {
@@ -472,8 +493,13 @@ private fun ScreenContent(
                                 steps = scriptToEdit.steps + newStep,
                                 version = scriptToEdit.version + 1
                             )
-                            if (repository.saveScript(updatedScript, overwrite = true)) {
+                            val saved = runCatching {
+                                repository.saveScript(updatedScript, overwrite = true)
+                            }.getOrDefault(false)
+                            if (saved) {
                                 onEditingScriptChange(updatedScript)
+                            } else {
+                                showScenarioPersistenceFailure(context, "добавить шаг")
                             }
                         }
                     }
@@ -804,4 +830,14 @@ private fun modeFromPrefs(value: String?): ThemeMode {
     if (value == "light") return ThemeMode.Light
     if (value == "dark") return ThemeMode.Dark
     return ThemeMode.System
+}
+
+ 
+/** Show a recoverable, user-visible message instead of silently dropping failed writes. */
+private fun showScenarioPersistenceFailure(context: Context, action: String) {
+    Toast.makeText(
+        context,
+        "Не удалось $action. Изменения не подтверждены — повторите попытку.",
+        Toast.LENGTH_LONG
+    ).show()
 }
