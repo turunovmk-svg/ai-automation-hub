@@ -83,6 +83,32 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `manual graph with structured control fails before any side effect`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-structured-guard",
+            name = "Manual graph with condition",
+            steps = listOf(
+                ScriptStep.Notification("Test", "must not run", id = "notify-before-guard"),
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(),
+                    onFalse = emptyList(),
+                    id = "structured-condition"
+                )
+            ),
+            connections = mapOf("notify-before-guard" to listOf("structured-condition"))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("UNSUPPORTED_STRUCTURED_GRAPH", result.error)
+        assertTrue("A rejected graph must fail closed before host side effects", host.notifications.isEmpty())
+    }
+
+    @Test
     fun `unknown operator fails execution`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Битый оператор",
