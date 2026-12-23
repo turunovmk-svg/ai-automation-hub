@@ -327,7 +327,7 @@ class ScriptEngine(
             val targets = if (step is ScriptStep.Condition) {
                 listOfNotNull(next?.get("true"), next?.get("false")).flatten()
             } else {
-                next?.get("out") ?: steps.getOrNull(indexById.getValue(id) + 1)?.let { listOf(it.id) }.orEmpty()
+                next?.get("out").orEmpty()
             }
             targets.forEach(::visit)
             color[id] = 2
@@ -359,7 +359,6 @@ class ScriptEngine(
                 ports[id]?.get(if (passed) "true" else "false")?.singleOrNull()
             } else {
                 ports[id]?.get("out")?.singleOrNull()
-                    ?: steps.getOrNull(index + 1)?.takeIf { ports[id]?.containsKey("out") != true }?.id
             }
             yield()
         }
