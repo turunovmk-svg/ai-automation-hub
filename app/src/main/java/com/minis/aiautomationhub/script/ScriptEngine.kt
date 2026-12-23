@@ -288,9 +288,12 @@ class ScriptEngine(
                 val allowed = if (isCondition) setOf("true", "false") else setOf("out")
                 if (port !in allowed) throw ScriptExecutionException("Недопустимый выходной порт '$port'")
                 if (targets.size != 1) throw ScriptExecutionException("Каждый выходной порт должен вести ровно к одному следующему узлу")
-                if (ports.getOrPut(from) { linkedMapOf() }.put(port, targets) != null) {
-                    throw ScriptExecutionException("Для выходного порта задано несколько наборов связей")
+                val byPortMap = ports.getOrPut(from) { linkedMapOf() }
+                val mergedTargets = (byPortMap[port].orEmpty() + targets).distinct()
+                if (mergedTargets.size > 1) {
+                    throw ScriptExecutionException("Каждый выходной порт должен вести ровно к одному следующему узлу")
                 }
+                byPortMap[port] = mergedTargets
             }
         }
 
