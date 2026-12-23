@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import { strict as assert } from 'node:assert'
 import handler from '../dist/index.js'
-import { isJsonContentType } from '../dist/workflow/api-types.js'
+import { isJsonContentType, readJsonBody } from '../dist/workflow/api-types.js'
 
 const TEST_AUTH_SECRET = 'test-only-auth-secret-for-workflow-api-2026!'
 
@@ -92,14 +92,24 @@ describe('Ограничение размера входящих JSON-запро
   });
 
   it('отклоняет некорректный Content-Length до чтения тела', async () => {
-    const request = new Request('http://localhost/workflows', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'content-length': '12bytes' },
-      body: JSON.stringify(wfBody),
-    });
-    const response = await authenticatedTestCall(request, { ENVIRONMENT: 'development' });
-    assert.strictEqual(response.status, 400);
-    const body = await response.json();
+    // Incoming Worker Requests can contain malformed transport metadata; construct
+    // the request-like object directly because Fetch rejects this header at creation.
+    const request = {
+      headers: new Headers({
+        'content-type': 'application/json',
+        'content-length': '12bytes',
+      }),
+      body: new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(JSON.stringify(wfBody)));
+          controller.close();
+        },
+      }),
+    };
+    const result = await readJsonBody(request, 64 * 1024);
+    assert.ok('error' in result);
+    assert.strictEqual(result.error.status, 400);
+    const body = await result.error.json();
     assert.strictEqual(body.error.code, 'INVALID_CONTENT_LENGTH');
   });
 
