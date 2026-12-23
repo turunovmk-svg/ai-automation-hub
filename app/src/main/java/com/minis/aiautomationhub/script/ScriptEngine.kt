@@ -137,15 +137,16 @@ class ScriptEngine(
             )
         }
 
-        // The current checkpoint stores completed IDs and variables, but not the
-        // evaluated result of each Condition or the chosen branch. Replaying a
-        // conditional graph from its entry node can repeat external side effects
-        // or take a different branch after state changes. Until path-aware graph
-        // checkpoints are persisted, refuse this resume mode explicitly.
-        if (resumeFrom != null && hasManualGraph && script.steps.any { it is ScriptStep.Condition }) {
+        // Legacy graph checkpoints stored the index of the just-completed node.
+        // New checkpoints store the continuation index. A legacy checkpoint whose
+        // indexed node is already complete has ambiguous branch state and must fail closed.
+        if (resumeFrom != null && hasManualGraph && script.steps.any { it is ScriptStep.Condition } &&
+            resumeFrom.stepIndex in script.steps.indices &&
+            script.steps[resumeFrom.stepIndex].id in resumeFrom.completedStepIds
+        ) {
             return ExecutionResult(
                 status = ScriptStatus.FAILED,
-                log = listOf("Возобновление графа с условиями остановлено: контрольная точка не сохраняет выбранный путь; повторный запуск может повторить внешние действия"),
+                log = listOf("Устаревшая контрольная точка графа не содержит надёжной позиции продолжения; повтор внешних действий запрещён"),
                 durationMs = System.currentTimeMillis() - startTime,
                 error = "UNSAFE_CONDITIONAL_GRAPH_RESUME"
             )
@@ -371,7 +372,7 @@ class ScriptEngine(
             }
         }
 
-        var currentId: String? = steps.first().id
+        var currentId: String? = steps.getOrNull(resumeFrom?.stepIndex ?: 0)?.id
         val visited = linkedSetOf<String>()
         val pendingBudget = steps.size
         if (pendingBudget > MAX_STEPS_PER_RUN - stepCount) {
@@ -388,15 +389,20 @@ class ScriptEngine(
             if (stepCount > MAX_STEPS_PER_RUN) throw ScriptExecutionException("Превышен лимит шагов за запуск ($MAX_STEPS_PER_RUN)")
             val result = executeStep(step)
             completedStepIds.add(id)
-            notifyCheckpoint()
-            if (isCancelled()) throw CancellationException("Выполнение отменено")
-            currentId = if (step is ScriptStep.Condition) {
+            // Resolve the next node before persisting. The checkpoint program counter
+            // points to the chosen successor, so resuming never re-evaluates a
+            // condition or replays already-completed nodes on the selected path.
+            val nextId = if (step is ScriptStep.Condition) {
                 val passed = result.metadata["result"] as? Boolean
                     ?: throw ScriptExecutionException("Условие не вернуло результат TRUE/FALSE")
                 ports[id]?.get(if (passed) "true" else "false")?.singleOrNull()
             } else {
                 ports[id]?.get("out")?.singleOrNull()
             }
+            currentTopIndex = nextId?.let(indexById::getValue) ?: steps.size
+            notifyCheckpoint()
+            if (isCancelled()) throw CancellationException("Выполнение отменено")
+            currentId = nextId
             yield()
         }
     }

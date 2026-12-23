@@ -2233,3 +2233,11 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 3. Add a bounded, iterative graph validator/traversal for deep workflows to avoid recursive stack overflow; preserve preflight-before-side-effects.
 4. Reconcile backend auth source/deployment contract and implement authenticated owner-scoped access with negative cross-owner tests; no deployment until proven.
 5. Finish typography/font assets and screen-level design consistency, then continue app/browser workflow functionality.
+
+### 2026-12-23/24 — conditional graph checkpoint continuation
+
+- Implemented path-aware continuation for the currently supported flat manual conditional graph: checkpoint program counter is now the chosen successor index, persisted only after the current node has completed and the TRUE/FALSE successor has been resolved. End-of-graph uses `stepIndex == steps.size`, allowing a safe resume with no remaining node.
+- ScriptEngine and ScriptRunner accept the end sentinel but continue validating workflow fingerprint, known completed IDs, variables, and secret-derived variable metadata.
+- Legacy conditional-graph checkpoints whose indexed node is already marked completed have ambiguous continuation semantics and fail closed with `UNSAFE_CONDITIONAL_GRAPH_RESUME`; no unsafe auto-replay.
+- Added regression tests for resume at the selected TRUE successor without replaying a prior notification, and for legacy checkpoint rejection. This improves supported graph resume but does not claim exactly-once execution across a process crash between an external side effect and durable checkpoint commit.
+- Latest source candidate: `4481b25ddba04325c6a325647e6d2c21310a15b9`; do not treat new changes as verified until exact-head GitHub Actions pass. `main` remains unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. PR #23 remains open/draft/unmerged; no deployment/release/APK/device testing.

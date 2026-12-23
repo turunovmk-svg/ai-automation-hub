@@ -102,10 +102,62 @@ class ScriptEngineTest {
     }
 
     @Test
-    fun `conditional graph resume fails closed without persisted branch path`() = runTest {
+    fun `conditional graph checkpoint resumes from selected successor without replaying prior effects`() = runTest {
         val script = ScriptDefinition(
-            id = "conditional-resume-guard",
-            name = "Conditional resume guard",
+            id = "conditional-resume-path",
+            name = "Conditional resume path",
+            steps = listOf(
+                ScriptStep.Notification("Before", "already sent", id = "before"),
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(),
+                    onFalse = emptyList(),
+                    id = "condition"
+                ),
+                ScriptStep.Notification("Branch", "true path", id = "true-notify"),
+                ScriptStep.Notification("Branch", "false path", id = "false-notify")
+            ),
+            connectionPorts = mapOf(
+                "before" to mapOf("out" to listOf("condition")),
+                "condition" to mapOf("true" to listOf("true-notify"), "false" to listOf("false-notify"))
+            )
+        )
+        var branchCheckpoint: ExecutionCheckpoint? = null
+        val first = ScriptEngine(
+            host,
+            checkpointStateListener = { index, variables, completed, secretDerived ->
+                if ("condition" in completed && "true-notify" !in completed && "false-notify" !in completed) {
+                    branchCheckpoint = ExecutionCheckpoint(
+                        scriptId = script.id,
+                        stepIndex = index,
+                        variables = variables,
+                        completedStepIds = completed,
+                        secretDerivedVariables = secretDerived,
+                        workflowFingerprint = executionFingerprint(script)
+                    )
+                }
+            }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, first.status)
+        val checkpoint = requireNotNull(branchCheckpoint)
+        assertEquals(2, checkpoint.stepIndex)
+        assertTrue("before" in checkpoint.completedStepIds)
+        assertTrue("condition" in checkpoint.completedStepIds)
+
+        val resumedHost = FakeScriptHost()
+        val resumed = ScriptEngine(resumedHost).execute(script, resumeFrom = checkpoint)
+        assertEquals(ScriptStatus.COMPLETED, resumed.status)
+        assertEquals(listOf("true path"), resumedHost.notifications.map { it.second })
+    }
+
+    @Test
+    fun `legacy conditional graph checkpoint fails closed when its program counter is ambiguous`() = runTest {
+        val script = ScriptDefinition(
+            id = "conditional-resume-legacy",
+            name = "Legacy conditional resume",
             steps = listOf(
                 ScriptStep.Condition(
                     left = ScriptValue.Num(1.0),
@@ -121,18 +173,16 @@ class ScriptEngineTest {
                 "condition" to mapOf("true" to listOf("notify"), "false" to emptyList())
             )
         )
-        val checkpoint = ExecutionCheckpoint(
+        val legacyCheckpoint = ExecutionCheckpoint(
             scriptId = script.id,
             stepIndex = 0,
             completedStepIds = setOf("condition"),
             workflowFingerprint = executionFingerprint(script)
         )
-
-        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
-
+        val result = ScriptEngine(host).execute(script, resumeFrom = legacyCheckpoint)
         assertEquals(ScriptStatus.FAILED, result.status)
         assertEquals("UNSAFE_CONDITIONAL_GRAPH_RESUME", result.error)
-        assertTrue("Unsafe graph resume must fail before repeating side effects", host.notifications.isEmpty())
+        assertTrue(host.notifications.isEmpty())
     }
 
     @Test

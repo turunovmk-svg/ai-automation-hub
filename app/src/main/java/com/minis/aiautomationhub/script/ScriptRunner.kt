@@ -312,12 +312,12 @@ class ScriptRunner(private val context: Context) {
         return try {
             val checkpoint = gson.fromJson(json, ExecutionCheckpoint::class.java) ?: return null
             // A parseable checkpoint is not necessarily a valid checkpoint. Bind it to
-            // this exact workflow and a real top-level step before any resume can skip
+            // this exact workflow and a valid continuation position before any resume can skip
             // or repeat side effects.
             if (checkpoint.scriptId != script.id ||
                 checkpoint.workflowFingerprint == null ||
                 checkpoint.workflowFingerprint != executionFingerprint(script) ||
-                checkpoint.stepIndex !in script.steps.indices ||
+                checkpoint.stepIndex !in 0..script.steps.size ||
                 checkpoint.variables == null ||
                 checkpoint.completedStepIds == null ||
                 checkpoint.secretDerivedVariables == null ||
