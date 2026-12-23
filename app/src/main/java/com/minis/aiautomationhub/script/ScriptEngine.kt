@@ -74,6 +74,8 @@ class ScriptEngine(
     private var stepCount = 0
     private var currentTopIndex = 0
     private val completedStepIds = mutableSetOf<String>()
+    /** Nested controls inside a repeated body must inherit its non-resumable iteration scope. */
+    private var repeatedExecutionDepth = 0
     /** Переменные, значение которых получено из секрета — маскируются в логах/выводе. */
     private val secretDerivedVars = mutableSetOf<String>()
 
@@ -99,7 +101,18 @@ class ScriptEngine(
         override fun isSecretDerived(name: String): Boolean =
             this@ScriptEngine.secretDerivedVars.contains(name)
         override suspend fun executeNested(steps: List<ScriptStep>, trackCompletion: Boolean) {
-            this@ScriptEngine.executeSteps(steps, isBranch = true, trackCompletion = trackCompletion)
+            val engine = this@ScriptEngine
+            val repeatedScope = engine.repeatedExecutionDepth > 0 || !trackCompletion
+            if (!trackCompletion) engine.repeatedExecutionDepth++
+            try {
+                engine.executeSteps(
+                    steps,
+                    isBranch = true,
+                    trackCompletion = trackCompletion && !repeatedScope
+                )
+            } finally {
+                if (!trackCompletion) engine.repeatedExecutionDepth--
+            }
         }
         override suspend fun saveCheckpoint() {
             this@ScriptEngine.notifyCheckpoint()
@@ -560,7 +573,7 @@ class ScriptEngine(
             // PC-11: пропуск по УСТОЙЧИВОМУ UUID — работает на любой глубине
             // (top-level, condition-ветки), но НЕ внутри тела Foreach/Loop,
             // где тело выполняется многократно.
-            val alreadyCompleted = step.id in completedStepIds
+            val alreadyCompleted = trackCompletion && step.id in completedStepIds
             if (alreadyCompleted) return@forEachIndexed
             if (!isBranch && !alreadyCompleted) currentTopIndex = index
             if (!isBranch && index < startIndex) return@forEachIndexed
