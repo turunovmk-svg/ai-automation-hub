@@ -104,8 +104,11 @@ class LlamaDiagnosticActivity : ComponentActivity() {
         layout.addView(runBtn)
 
         val cancelBtn = Button(this)
-        cancelBtn.text = "ОТМЕНИТЬ ГЕНЕРАЦИЮ"
-        cancelBtn.setOnClickListener { viewModel.cancelGeneration() }
+        cancelBtn.text = "ОТМЕНИТЬ ОПЕРАЦИЮ"
+        cancelBtn.setOnClickListener {
+            viewModel.cancelModelLoading()
+            viewModel.cancelGeneration()
+        }
         actionButtons.add(cancelBtn)
         layout.addView(cancelBtn)
 
@@ -184,7 +187,7 @@ class LlamaDiagnosticActivity : ComponentActivity() {
 
     private fun updateUI() {
         val busy = viewModel.isBusy
-        actionButtons.forEach { it.isEnabled = !busy }
+        actionButtons.forEach { it.isEnabled = !busy || it.text == "ОТМЕНИТЬ ОПЕРАЦИЮ" }
         modelPathText.text = "Файл: ${viewModel.modelPath.substringAfterLast('/').ifEmpty { "не выбран" }} (${viewModel.modelSizeBytes / 1024 / 1024.0} МБ)"
         metricsText.text = "Загрузка: ${viewModel.loadTimeMs} мс | Первый токен: ${viewModel.ttftMs} ms | Токены: ${viewModel.tokensGenerated} | Скорость: ${viewModel.speedTps} ток/с | PSS: ${viewModel.pssKb} KB"
         logText.text = viewModel.generationLog

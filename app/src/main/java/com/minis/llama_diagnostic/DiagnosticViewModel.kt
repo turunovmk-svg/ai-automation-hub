@@ -128,18 +128,22 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun onModelFileSelected(uri: Uri) {
+        modelCopyCancellationRequested = false
         bg {
             modelCopyActive = true
             try {
                 loadModelFromUri(uri)
             } finally {
                 modelCopyActive = false
+                modelCopyCancellationRequested = false
             }
         }
     }
 
     fun cancelModelCopy() {
+        modelCopyCancellationRequested = true
         modelCopyActive = false
+        appendLog("Model operation cancellation requested")
     }
 
     private fun loadModelFromUri(uri: Uri): Boolean {
@@ -197,7 +201,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
             tempFile.outputStream().use { out ->
                 var read: Int
                 while (true) {
-                    if (!modelCopyActive) {
+                    if (!modelCopyActive || modelCopyCancellationRequested) {
                         cancelled = true
                         appendLog("Model copy cancelled")
                         break
