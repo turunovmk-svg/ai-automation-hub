@@ -179,6 +179,59 @@ class ScriptResumeRegressionTest {
         assertTrue(result.log.any { it.contains("token=***") })
     }
     @Test
+    fun `presentation-only edits keep a checkpoint compatible`() = runTest {
+        val original = ScriptDefinition(
+            id = "presentation-resume",
+            name = "Original name",
+            steps = listOf(ScriptStep.Notification("title", "message", id = "notify")),
+            layout = mapOf("notify" to NodePosition(24f, 40f))
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = original.id,
+            stepIndex = 0,
+            completedStepIds = setOf("notify"),
+            workflowFingerprint = executionFingerprint(original)
+        )
+        val editedPresentation = original.copy(
+            name = "Renamed workflow",
+            status = ScriptStatus.COMPLETED,
+            layout = mapOf("notify" to NodePosition(900f, 700f))
+        )
+
+        assertEquals(executionFingerprint(original), executionFingerprint(editedPresentation))
+        val host = CountingHost()
+        val result = ScriptEngine(host).execute(editedPresentation, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertTrue("Completed side effect must remain skipped", host.sent.isEmpty())
+    }
+
+    @Test
+    fun `executable edits invalidate a checkpoint before side effects`() = runTest {
+        val original = ScriptDefinition(
+            id = "changed-resume",
+            name = "Workflow",
+            steps = listOf(ScriptStep.Notification("title", "original", id = "notify"))
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = original.id,
+            stepIndex = 0,
+            completedStepIds = setOf("notify"),
+            workflowFingerprint = executionFingerprint(original)
+        )
+        val editedExecution = original.copy(
+            steps = listOf(ScriptStep.Notification("title", "changed", id = "notify"))
+        )
+        val host = CountingHost()
+
+        val result = ScriptEngine(host).execute(editedExecution, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertTrue("No external action may run with a stale checkpoint", host.sent.isEmpty())
+    }
+
+    @Test
     fun `old checkpoint format without completed ids resumes safely`() {
         // Старый формат: только scriptId/stepIndex/variables (без completedStepIds)
         val json = """{"scriptId":"s5","stepIndex":1,"variables":{"score":{"type":"num","value":5}}}"""
