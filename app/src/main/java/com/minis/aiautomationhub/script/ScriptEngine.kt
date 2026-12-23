@@ -451,7 +451,14 @@ class ScriptEngine(
                         "Секрет '$name' повреждён или недоступен (ошибка хранилища). " +
                             "Пересоздайте секрет на экране «Секреты»."
                     )
-                } else ""
+                } else {
+                    // Never silently turn a missing credential into an empty value.
+                    // This can otherwise make authenticated requests look successful
+                    // while sending malformed requests, or hide a broken setup.
+                    throw ScriptExecutionException(
+                        "Секрет '$name' не задан. Добавьте его на экране «Секреты» и повторите запуск."
+                    )
+                }
             result = result.replace(match.value, secretValue)
         }
         // Переменные
