@@ -8,6 +8,45 @@ import { strict as assert } from 'node:assert'
 
 import handler from '../dist/index.js'
 
+const TEST_AUTH_SECRET = 'test-only-auth-secret-for-workflow-api-2026!'
+
+function testB64url(value) {
+  const bytes = typeof value === 'string' ? new TextEncoder().encode(value) : value
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
+}
+
+async function testBearerToken() {
+  const header = testB64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
+  const payload = testB64url(JSON.stringify({ sub: 'test-user', exp: Math.floor(Date.now() / 1000) + 300 }))
+  const message = header + '.' + payload
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(TEST_AUTH_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const signature = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message)))
+  return message + '.' + testB64url(signature)
+}
+
+async function authenticatedTestCall(request, env) {
+  const headers = new Headers(request.headers)
+  if (!headers.has('authorization')) headers.set('authorization', 'Bearer ' + await testBearerToken())
+  const authenticatedRequest = new Request(request, { headers })
+  const authenticatedEnv = { ...env, AUTH_SECRET: TEST_AUTH_SECRET }
+  if (env.DB) {
+    const db = env.DB
+    authenticatedEnv.DB = {
+      prepare(sql) {
+        if (/from\\s+users/i.test(sql)) {
+          return { bind(...params) { return { first: async () => ({ id: params[0] }), all: async () => ({ results: [{ id: params[0] }] }) } } }
+        }
+        return db.prepare(sql)
+      },
+      batch(...args) { return db.batch(...args) },
+    }
+  }
+  return handler.fetch(authenticatedRequest, authenticatedEnv)
+}
+
+
 
 
 
@@ -838,7 +877,7 @@ async function callApi(method, path, env, opts = {}) {
 
 
 
-  return handler.fetch(request, { ENVIRONMENT: 'development', ...env })
+  return authenticatedTestCall(request, { ENVIRONMENT: 'development', ...env })
 
 
 
