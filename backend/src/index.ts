@@ -651,7 +651,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     // accidentally omitted; otherwise the Worker silently falls back to shared
     // module-level in-memory storage and exposes the same API without the gate.
     let ownerId: string | undefined;
-    if ((runtime.ENVIRONMENT === 'production' || Boolean(runtime.DB)) && runtime.ENVIRONMENT !== 'development' && isWorkflowApiPath(path)) {
+    if ((runtime.ENVIRONMENT === 'production' || Boolean(runtime.DB)) && isWorkflowApiPath(path)) {
       if (!runtime.DB || !(env as Env & { AUTH_SECRET?: string }).AUTH_SECRET) {
         return errorResponse('WORKFLOW_API_AUTH_NOT_CONFIGURED', 'Authentication is not configured for the persistent workflow API.', 503, false);
       }
