@@ -142,11 +142,18 @@ fun DiagnosticsScreen(
                         if (aiConfigured) "Endpoint, модель и секрет заданы. Генерация использует настроенный HTTP API." else "AI-генерация необязательна: задайте endpoint, модель и ключ в разделе AI. Обычные сценарии работают без AI.",
                         if (aiConfigured) true else null
                     ),
+                    val nativeRuntimeLibrary = runCatching {
+                        java.io.File(context.applicationInfo.nativeLibraryDir, "libllama-diagnostic.so").isFile
+                    }.getOrDefault(false)
                     DiagnosticItem(
                         "Локальный Llama runtime",
-                        "Не подключён",
-                        "В исходниках этой версии не обнаружен встроенный движок GGUF/llama.cpp; диагностика не выдаёт HTTP-модель за локальную.",
-                        false
+                        if (nativeRuntimeLibrary) "Библиотека найдена" else "Native runtime не собран",
+                        if (nativeRuntimeLibrary) {
+                            "Нативная библиотека обнаружена. Полная готовность инференса подтверждается только загрузкой GGUF-модели и успешным тестовым запуском."
+                        } else {
+                            "Экран диагностики встроен в :app, но для локальной генерации нужна опциональная сборка с LLAMA_CPP_DIR и совместимым llama.cpp. HTTP-модель не выдаётся за локальную."
+                        },
+                        nativeRuntimeLibrary
                     ),
                     DiagnosticItem(
                         "Защищённый Browser Manager",
