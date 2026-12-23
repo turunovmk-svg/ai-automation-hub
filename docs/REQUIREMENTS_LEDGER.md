@@ -2249,3 +2249,10 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - The graph canvas is being refined toward the graphite technical-sheet style with a subtle pan/zoom-aligned drafting grid. System fonts are still fallback SansSerif/Monospace; Archivo and IBM Plex Mono font files are not yet bundled.
 - Backend source currently contains HS256 bearer-token validation against the configured `AUTH_SECRET`, verifies the subject against the D1 `users` table, requires persistent D1 for workflow API access, and passes `ownerId` to storage routes. Existing owner-isolation/auth tests cover missing, malformed, expired, wrong-key, unknown-user tokens and in-memory storage isolation. Issue #24 remains open until the deployed Worker source/config is reconciled and production security is independently verified; no deployment.
 - Do not mark completion based on documentation or source presence alone. Exact-head Android compile/unit-test and backend CI are the gate for each cohesive batch.
+
+### In-app Llama Diagnostic integration — 2026-12-24
+
+- Native diagnostic Kotlin/JNI/C++ sources are integrated under the sole Android `:app` module; root Gradle settings continue to include only `:app`.
+- Diagnostics screen opens a non-exported Llama Diagnostic activity in the same application. When the optional native library is absent, initialization reports an explicit unavailable state instead of crashing the host app.
+- Native build is opt-in via `LLAMA_CPP_DIR` or `-Pllama.cpp.dir=/path/to/llama.cpp`; the native variant is limited to `arm64-v8a`. Default CI remains Kotlin compile/unit tests without APK packaging or fetching llama.cpp.
+- Source integration is not proof of native inference readiness; an NDK/llama.cpp native build remains a release gate.

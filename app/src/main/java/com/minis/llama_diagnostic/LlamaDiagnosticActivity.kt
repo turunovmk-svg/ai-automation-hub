@@ -16,9 +16,9 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.ComponentActivity
 
-class MainActivity : AppCompatActivity() {
+class LlamaDiagnosticActivity : ComponentActivity() {
 
     private lateinit var viewModel: DiagnosticViewModel
     private lateinit var modelPathText: TextView

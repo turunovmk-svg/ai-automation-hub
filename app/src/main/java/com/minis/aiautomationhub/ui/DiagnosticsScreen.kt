@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.content.Context
+import android.widget.Toast
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
@@ -291,6 +292,18 @@ fun DiagnosticsScreen(
                     shape = HubShape.none
                 ) { Text("НАСТРОЙКИ") }
             }
+            Button(
+                onClick = {
+                    runCatching {
+                        context.startActivity(Intent().setClassName(context.packageName, "com.minis.llama.diagnostic.LlamaDiagnosticActivity"))
+                    }.onFailure {
+                        Toast.makeText(context, "Не удалось открыть Llama Diagnostic: ${it.message}", Toast.LENGTH_LONG).show()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.plotContainer, contentColor = colors.onSurface),
+                shape = HubShape.none
+            ) { Text("ЛОКАЛЬНАЯ МОДЕЛЬ · LLAMA DIAGNOSTIC") }
         }
     }
 }

@@ -21,7 +21,13 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
 
     private val ctx = application
 
-    private val engine: InferenceEngine = InferenceEngineImpl.getInstance(ctx)
+    private val engine: InferenceEngine = runCatching { InferenceEngineImpl.getInstance(ctx) }
+        .getOrElse { error ->
+            UnavailableInferenceEngine(
+                "Локальный native-движок не собран. Соберите :app с LLAMA_CPP_DIR. " +
+                    "Причина: ${error.message ?: error.javaClass.simpleName}"
+            )
+        }
 
     var deviceInfo = ""
 
@@ -82,10 +88,11 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     var exportReport = ""
     var modelCopyActive = false
 
-    var engineState: InferenceEngine.EngineState = InferenceEngine.EngineState.Uninitialized
+    var engineState: InferenceEngine.EngineState = engine.state.value
 
     init {
         refreshDeviceInfo()
+        (engineState as? InferenceEngine.EngineState.Error)?.let { appendLog(it.message) }
     }
 
     private fun appendLog(msg: String) {

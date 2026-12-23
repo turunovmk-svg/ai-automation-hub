@@ -3,7 +3,21 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val llamaCppDir: String? = project.findProperty("llama.cpp.dir") as String? ?: System.getenv("LLAMA_CPP_DIR")
+if (llamaCppDir != null && !file(llamaCppDir).isDirectory) throw GradleException("llama.cpp source not found at '$llamaCppDir'")
+if (llamaCppDir != null && !file("$llamaCppDir/common/common.cpp").isFile) throw GradleException("llama.cpp checkout at '$llamaCppDir' is incomplete")
+
 android {
+    if (llamaCppDir != null) {
+        ndkVersion = "29.0.13113456"
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.31.6"
+                arguments += listOf("-DLLAMA_CPP_DIR=$llamaCppDir")
+            }
+        }
+    }
     namespace = "com.minis.aiautomationhub"
     compileSdk = 34
 
@@ -14,6 +28,7 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        if (llamaCppDir != null) ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     buildTypes {

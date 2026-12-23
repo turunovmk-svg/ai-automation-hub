@@ -44,6 +44,14 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name="com.minis.llama.diagnostic.LlamaDiagnosticActivity"
+            android:exported="false"
+            android:label="Llama Diagnostic"
+            android:theme="@style/AppTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".android.AutomationAccessibilityService"
             android:label="@string/accessibility_service_label"
