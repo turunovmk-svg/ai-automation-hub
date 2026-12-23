@@ -67,12 +67,19 @@ private class ExecutionCheckpointDeserializer : JsonDeserializer<ExecutionCheckp
                 obj, "secretDerivedVariables", context
             ) ?: return invalidCheckpoint()
 
+            val fingerprintElement = obj.get("workflowFingerprint")
+            val workflowFingerprint = if (fingerprintElement != null &&
+                !fingerprintElement.isJsonNull && fingerprintElement.isJsonPrimitive &&
+                fingerprintElement.asJsonPrimitive.isString
+            ) fingerprintElement.asString else null
+
             ExecutionCheckpoint(
                 scriptId = scriptIdElement.asString,
                 stepIndex = stepIndexElement.asInt,
                 variables = variables,
                 completedStepIds = completedStepIds,
-                secretDerivedVariables = secretDerivedVariables
+                secretDerivedVariables = secretDerivedVariables,
+                workflowFingerprint = workflowFingerprint
             )
         } catch (_: Exception) {
             invalidCheckpoint()

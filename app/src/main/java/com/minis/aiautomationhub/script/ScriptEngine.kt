@@ -41,7 +41,9 @@ data class ExecutionCheckpoint(
     val stepIndex: Int = 0,
     val variables: Map<String, ScriptValue> = emptyMap(),
     val completedStepIds: Set<String> = emptySet(),
-    val secretDerivedVariables: Set<String> = emptySet()
+    val secretDerivedVariables: Set<String> = emptySet(),
+    /** Fingerprint of executable workflow configuration; null means legacy/untrusted checkpoint. */
+    val workflowFingerprint: String? = null
 )
 
 /** Результат исполнения сценария. */
@@ -134,6 +136,8 @@ class ScriptEngine(
         // position as a valid resume; doing so can skip or repeat external side effects.
         if (resumeFrom != null && (
                 resumeFrom.scriptId != script.id ||
+                resumeFrom.workflowFingerprint == null ||
+                resumeFrom.workflowFingerprint != executionFingerprint(script) ||
                 resumeFrom.stepIndex !in script.steps.indices ||
                 resumeFrom.variables == null ||
                 resumeFrom.completedStepIds == null ||

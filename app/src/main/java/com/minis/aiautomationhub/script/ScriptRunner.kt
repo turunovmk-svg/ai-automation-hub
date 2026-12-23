@@ -113,12 +113,23 @@ class ScriptRunner(private val context: Context) {
                 confirmationHandler = confirmationHandler,
                 isCancelled = { isExecutionCancellationRequested(cancelFlag, executionJob) },
                 checkpointStateListener = { index, vars, completed, secretDerived ->
-                    saveCheckpoint(script.id, index, vars, completed, secretDerived)
+                    saveCheckpoint(script, index, vars, completed, secretDerived)
                 },
                 maxHttpTimeoutMs = maxHttpTimeoutMs
             )
 
             val checkpoint = if (resume) loadCheckpoint(script) else null
+            if (resume && checkpoint == null) {
+                return@withContext recordExecution(
+                    script,
+                    ExecutionResult(
+                        status = ScriptStatus.FAILED,
+                        log = listOf("Контрольная точка отсутствует, устарела или относится к другой версии сценария; повторный запуск с начала запрещён"),
+                        durationMs = 0,
+                        error = "RESUME_CHECKPOINT_MISSING_OR_INVALID"
+                    )
+                )
+            }
             // Чекпоинт НЕ удаляем заранее: если возобновлённый запуск упадёт,
             // он должен остаться для следующего resume.
             val result = engine.execute(script, resumeFrom = checkpoint)
@@ -265,13 +276,20 @@ class ScriptRunner(private val context: Context) {
     // --- Checkpoints (SharedPreferences + Gson) ---
 
     private fun saveCheckpoint(
-        scriptId: String,
+        script: ScriptDefinition,
         stepIndex: Int,
         variables: Map<String, ScriptValue>,
         completed: Set<String>,
         secretDerivedVariables: Set<String>
     ) {
-        val checkpoint = ExecutionCheckpoint(scriptId, stepIndex, variables, completed, secretDerivedVariables)
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = stepIndex,
+            variables = variables,
+            completedStepIds = completed,
+            secretDerivedVariables = secretDerivedVariables,
+            workflowFingerprint = executionFingerprint(script)
+        )
         // Continuing after a failed durable checkpoint would make "resume" skip or repeat
         // actions unpredictably. Fail the run rather than pretending progress was persisted.
         if (!prefs.putStringSync("cp_$scriptId", gson.toJson(checkpoint))) {
@@ -287,6 +305,8 @@ class ScriptRunner(private val context: Context) {
             // this exact workflow and a real top-level step before any resume can skip
             // or repeat side effects.
             if (checkpoint.scriptId != script.id ||
+                checkpoint.workflowFingerprint == null ||
+                checkpoint.workflowFingerprint != executionFingerprint(script) ||
                 checkpoint.stepIndex !in script.steps.indices ||
                 checkpoint.variables == null ||
                 checkpoint.completedStepIds == null ||
