@@ -2,18 +2,18 @@
 
 This is the compact entry point for continuing implementation. The requirements ledger is canonical for feature-level acceptance criteria; older dated entries there are historical checkpoints, not current status.
 
-## Current development checkpoint — 2026-12-23
+## Current development checkpoint — 2026-12-24
 
 - Repository: `turunovmk-svg/ai-automation-hub`
 - Active branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Current source HEAD: `b7cc7f5bad2d69d6db6198bb598fa75a3a789735`.
-- Exact-head GitHub Actions for previous source SHA `c0958492d1653a21ed2d32d3b4a5df98490de7f6`: [run #1093](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51443180549) passed both Android Kotlin compilation/JVM unit tests and backend checks/tests (no APK packaging). The new preflight classification/test commits are newer and still require exact-head CI confirmation.
-- Functional UX: Home dashboard performs side-effect-free workflow preflight off the UI thread and fails closed if secret availability cannot be inspected. The review blocks validation errors/missing or corrupt secrets, hides secret values and request bodies, and shows at most 50 actions on mobile.
-- Latest focused improvement: Android preflight now distinguishes read-only text lookup/wait operations (no confirmation required) from scroll/navigation operations (explicitly flagged as state-changing); regression test added in `ScriptPreflightTest.kt`. This is a source change, not yet CI-verified.
-- Graph editor retains Bézier connections, selected-node/active-port emphasis and reduced-motion-aware animation; visual references/checklist: `docs/design/OPEN_UI_MOTION_REFERENCES.md`.
+- Latest verified source HEAD: `fd6627d10dcb68148674cd9e5f674764a03fd16c`.
+- Exact-head GitHub Actions run [#51451047848](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51451047848) passed Android Kotlin compilation/JVM unit tests and backend checks/tests. No APK packaging.
+- Runtime fix: repeated nested Loop/Foreach execution no longer skips a body step merely because the same stable step ID completed in an earlier iteration; nested conditions inherit the repeated-execution scope. Regression test added.
+- MagicPath prototype: “Оперативный лист” dashboard built and type-checked in project “My First Project”; responsive graphite/lime styling, Archivo + IBM Plex Mono, scenario list, run history and mobile navigation. Prototype is not yet integrated into Android Compose.
 - PR #23 remains open/draft/unmerged. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
-- No device testing, merge, deploy, release or APK packaging. Major gaps: graph/runtime parity and iteration-aware resume; production Worker/D1 auth/ownership and durable dispatch; managed AI browser agent loop; provider/social integrations; native Llama Diagnostic inference verification.
-- Readiness estimate remains approximately 48% and is not a release claim. The one-day target requires prioritizing end-to-end core reliability and demonstrable user value; the full product scope cannot honestly be declared complete in one day.
+- No device testing, merge, deploy, release or APK packaging. Major remaining gaps: Android design integration/accessibility review; durable process-death recovery and broader checkpoint/resume guarantees; production Worker/D1 auth/ownership and durable dispatch; managed AI browser agent loop; provider/social integrations; native Llama Diagnostic inference verification.
+- Readiness estimate: keep the previous ~48% as a rough planning estimate only; the current batch improves engine correctness and delivers a design prototype, but does not complete the major end-to-end blockers. A full product cannot honestly be declared complete within one day.
+
 
 
 ## Mandatory continuation routine
