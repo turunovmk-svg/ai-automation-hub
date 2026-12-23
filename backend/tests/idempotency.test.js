@@ -3681,7 +3681,7 @@ describe('Idempotency-Key: F1 — усиленные регрессионные 
 
 
 
-    const arrRecord = db.tables.idempotency_keys.find(r => r.key === 'key-canon-arr')
+    const arrRecord = db.tables.idempotency_keys.find(r => r.key === 'test-user:key-canon-arr')
 
 
 
