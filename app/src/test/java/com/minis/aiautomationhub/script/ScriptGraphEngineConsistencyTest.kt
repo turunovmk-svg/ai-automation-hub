@@ -238,6 +238,32 @@ class ScriptGraphEngineConsistencyTest {
     }
 
     @Test
+    fun `manual graph resume skips completed nodes without replaying side effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-resume",
+            name = "Manual graph resume",
+            steps = listOf(
+                ScriptStep.Notification("A", "A-MUST-NOT-REPEAT", id = "a"),
+                ScriptStep.Notification("B", "B-UNREACHABLE", id = "b"),
+                ScriptStep.Notification("C", "C", id = "c")
+            ),
+            connections = mapOf("a" to listOf("c"))
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            completedStepIds = setOf("a"),
+            workflowFingerprint = executionFingerprint(script)
+        )
+        val host = FakeHost()
+
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(listOf("C"), host.notifications)
+    }
+
+    @Test
     fun `manual graph fan out executes every reachable leaf once`() = runTest {
         val script = ScriptDefinition(
             id = "manual-fan-out",
