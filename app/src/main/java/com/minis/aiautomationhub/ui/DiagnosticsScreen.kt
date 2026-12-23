@@ -101,6 +101,9 @@ fun DiagnosticsScreen(
                     }.getOrDefault(true)
                 }
                 val corruptedSecrets = runCatching { AppSecrets.corruptedNames().size }.getOrDefault(-1)
+                val nativeRuntimeLibrary = runCatching {
+                    java.io.File(context.applicationInfo.nativeLibraryDir, "libllama-diagnostic.so").isFile
+                }.getOrDefault(false)
                 listOf(
                     DiagnosticItem(
                         "Устройство",
@@ -142,9 +145,6 @@ fun DiagnosticsScreen(
                         if (aiConfigured) "Endpoint, модель и секрет заданы. Генерация использует настроенный HTTP API." else "AI-генерация необязательна: задайте endpoint, модель и ключ в разделе AI. Обычные сценарии работают без AI.",
                         if (aiConfigured) true else null
                     ),
-                    val nativeRuntimeLibrary = runCatching {
-                        java.io.File(context.applicationInfo.nativeLibraryDir, "libllama-diagnostic.so").isFile
-                    }.getOrDefault(false)
                     DiagnosticItem(
                         "Локальный Llama runtime",
                         if (nativeRuntimeLibrary) "Библиотека найдена" else "Native runtime не собран",
