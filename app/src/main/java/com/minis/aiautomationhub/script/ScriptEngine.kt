@@ -471,6 +471,34 @@ class ScriptEngine(
     }
 }
 
+/**
+ * Shared stack-safe step-ID traversal for engine and persisted-checkpoint validation.
+ * Imported workflows may be deeply nested; checkpoint validation must not recurse.
+ */
+internal fun collectKnownStepIdsIterative(steps: List<ScriptStep>): Set<String> {
+    val ids = linkedSetOf<String>()
+    val pending = ArrayDeque<ScriptStep>()
+    steps.asReversed().forEach(pending::addLast)
+    while (pending.isNotEmpty()) {
+        val step = pending.removeLast()
+        ids += step.id
+        when (step) {
+            is ScriptStep.Condition -> {
+                step.onTrue.asReversed().forEach(pending::addLast)
+                step.onFalse.asReversed().forEach(pending::addLast)
+            }
+            is ScriptStep.Foreach -> step.body.asReversed().forEach(pending::addLast)
+            is ScriptStep.Loop -> step.body.asReversed().forEach(pending::addLast)
+            is ScriptStep.UserConfirmation -> {
+                step.onConfirm.asReversed().forEach(pending::addLast)
+                step.onCancel.asReversed().forEach(pending::addLast)
+            }
+            else -> Unit
+        }
+    }
+    return ids
+}
+
 /** Ошибка исполнения сценария. */
 class ScriptExecutionException(message: String) : Exception(message)
 
