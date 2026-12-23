@@ -115,6 +115,18 @@ class ScriptEngine(
         stepCount = 0
         completedStepIds.clear()
 
+        // The editor can persist explicit edges, but the runtime still follows the
+        // structured ScriptStep tree. Never silently execute a different path when
+        // a saved graph contains user-authored connections: fail before host actions.
+        if (hasUnsupportedManualConnections(script)) {
+            return ExecutionResult(
+                status = ScriptStatus.FAILED,
+                log = listOf("Запуск остановлен: пользовательские связи графа пока не поддерживаются движком"),
+                durationMs = System.currentTimeMillis() - startTime,
+                error = "UNSUPPORTED_CUSTOM_GRAPH"
+            )
+        }
+
         // Never reinterpret a checkpoint from another workflow or an impossible
         // position as a valid resume; doing so can skip or repeat external side effects.
         if (resumeFrom != null && (
@@ -191,6 +203,19 @@ class ScriptEngine(
                 toolResults = toolResults.toList()
             )
         }
+    }
+
+    /**
+     * True when the editor has stored explicit graph edges. Until ScriptEngine
+     * executes those edges, accepting them would silently ignore the user's graph.
+     * Reject before any ScriptHost call instead of pretending the visual route ran.
+     */
+    private fun hasUnsupportedManualConnections(script: ScriptDefinition): Boolean {
+        val hasLegacyEdges = script.connections.values.any { targets -> targets.isNotEmpty() }
+        val hasPortAwareEdges = script.connectionPorts.values.any { ports ->
+            ports.values.any { targets -> targets.isNotEmpty() }
+        }
+        return hasLegacyEdges || hasPortAwareEdges
     }
 
     /** Collect every stable step ID, including nested branch and loop bodies. */
