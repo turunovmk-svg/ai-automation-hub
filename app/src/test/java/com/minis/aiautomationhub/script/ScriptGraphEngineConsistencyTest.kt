@@ -200,6 +200,47 @@ class ScriptGraphEngineConsistencyTest {
     }
 
     @Test
+    fun `manual graph fan out executes every reachable leaf once`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-fan-out",
+            name = "Manual fan out",
+            steps = listOf(
+                ScriptStep.Notification("A", "A", id = "a"),
+                ScriptStep.Notification("B", "B", id = "b"),
+                ScriptStep.Notification("C", "C", id = "c")
+            ),
+            connections = mapOf("a" to listOf("b", "c"))
+        )
+
+        val host = FakeHost()
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(listOf("A", "B", "C"), host.notifications)
+        assertTrue(result.error == null)
+    }
+
+    @Test
+    fun `manual graph cycle is rejected before host side effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-cycle",
+            name = "Manual cycle",
+            steps = listOf(
+                ScriptStep.Notification("A", "SHOULD-NOT-RUN", id = "a"),
+                ScriptStep.Notification("B", "SHOULD-NOT-RUN", id = "b")
+            ),
+            connections = mapOf("a" to listOf("b"), "b" to listOf("a"))
+        )
+
+        val host = FakeHost()
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error?.contains("цикл", ignoreCase = true) == true)
+        assertTrue(host.notifications.isEmpty())
+    }
+
+    @Test
     fun `manual graph with structured control fails before side effects`() = runTest {
         val script = ScriptDefinition(
             id = "manual-structured-graph",
