@@ -1,18 +1,21 @@
-## Current implementation checkpoint — 2026-12-23, source head pending
+## Current implementation checkpoint — 2026-12-23, source HEAD `b7cc7f5bad2d69d6db6198bb598fa75a3a789735`
 
-- Functional UX slice: `HomeScreen.kt` now prepares a side-effect-free `ScriptPreflight.inspect` preview before invoking the runner. `RunPreflightDialog.kt` lists action labels/effects, validation warnings/errors and missing secret names; it never displays request bodies or secret values. Invalid workflows and missing secrets disable the start action. Dismissal leaves runner state untouched.
-- Regression coverage added in `app/src/test/java/com/minis/aiautomationhub/script/ScriptPreflightTest.kt` to assert that a custom manual graph containing a structured loop is rejected by preflight before execution.
-- UI/design slice also contains Bézier graph connections and animated node/port emphasis; motion references and checklist are in `docs/design/OPEN_UI_MOTION_REFERENCES.md`.
-- This batch is not verified until exact-head Android Kotlin compilation/JVM unit tests and backend checks/tests finish. No APK packaging, device testing, merge, deployment or release.
-- Branch `fix/p0-main-kotlin-compile-2026-12-22`; PR #23 remains open/draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Exact-head verification: previous source SHA `c0958492d1653a21ed2d32d3b4a5df98490de7f6` passed [GitHub Actions run #1093](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51443180549): Android Kotlin compile/JVM unit tests and backend checks/tests; no APK packaging. The current source and documentation commits after that run are pending exact-head verification.
+- Dashboard pre-run review runs graph/secret inspection off the UI thread, blocks invalid workflows and missing/corrupt secrets, fails closed if secret inspection throws, and does not start the runner until explicit confirmation. Preview never displays request bodies or secret values and limits displayed action rows to 50.
+- Android action risk classification is now more precise: `READ_TEXT_BY_VIEW_ID` and `WAIT_FOR_TEXT` are labeled read-only and do not request side-effect confirmation; scroll and Back navigation are visibly marked as state-changing. Regression coverage added in `ScriptPreflightTest.kt`.
+- Graph UX includes Bézier edges, active node/port emphasis and reduced-motion-aware animation; references/checklist: `docs/design/OPEN_UI_MOTION_REFERENCES.md`.
+- PR #23 remains open/draft/unmerged; branch `fix/p0-main-kotlin-compile-2026-12-22`; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, merge, deployment or release.
 
 ### План следующих действий
 
-1. Run the exact-head source CI for this batch; fix compile/test failures before additional edits.
-2. Verify preflight does not start or falsely mark a run while the dialog is open/cancelled; confirm missing/corrupt secrets remain blocked.
-3. Continue graph/runtime parity with regression coverage and explicit fail-closed behavior for unsupported structures.
-4. Verify production Worker/D1 auth, ownership and durable workflow semantics without deploying or exposing credentials.
-5. Preserve current branch/PR boundaries; no APK, POCO test, merge or release without separate approval.
+1. Confirm one exact-head GitHub Actions run for the complete source+docs batch; fix any Kotlin compile or unit-test failure directly in source.
+2. Extend the preflight preview with clear branch/loop context so conditional paths are not mistaken for a single linear execution list; add regression tests for nested controls and very large imports.
+3. Continue graph/runtime parity and checkpoint safety, with iteration-aware state or explicit fail-closed behavior where resuming could replay external side effects.
+4. Verify and implement production Worker/D1 auth, per-owner isolation, durable dispatch/status/idempotency and retry behavior; keep production routes blocked until configuration and tests prove the contract.
+5. Continue managed browser safety (URL/SSRF and prompt-injection boundaries) and provider integration contracts without leaking secrets to logs.
+6. Keep Llama Diagnostic integrated into `:app`; no standalone APK/module/workflow.
+7. Keep PR #23 open/draft and `main` unchanged; no APK, POCO M5 test, merge, deploy or release without explicit approval.
+
 
 ---
 
