@@ -120,7 +120,7 @@ fun BottomNavigationBar(
                 Text(
                     text = "Ещё",
                     color = if (selectedRoute !in primary) colors.onSurface else colors.onSurfaceVariant,
-                    style = hubTypography().monoSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
+                    style = hubTypography().monoSmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
                     maxLines = 1
                 )
                 DropdownMenu(
@@ -176,8 +176,8 @@ private fun androidx.compose.foundation.layout.RowScope.NavigationItem(
             text = route.label,
             style = hubTypography().monoSmall.copy(
                 color = if (selected) colors.onSurface else colors.onSurfaceVariant,
-                fontSize = 10.sp,
-                lineHeight = 12.sp
+                fontSize = 11.sp,
+                lineHeight = 14.sp
             ),
             maxLines = 1,
             softWrap = false,
