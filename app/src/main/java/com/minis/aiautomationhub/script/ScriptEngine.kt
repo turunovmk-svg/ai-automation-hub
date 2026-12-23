@@ -124,7 +124,10 @@ class ScriptEngine(
         if (hasManualGraph && script.steps.any {
                 it is ScriptStep.Loop || it is ScriptStep.Foreach ||
                     it is ScriptStep.UserConfirmation ||
-                    (it is ScriptStep.Condition && (it.onTrue.isNotEmpty() || it.onFalse.isNotEmpty()))
+                    (it is ScriptStep.Condition && (
+                        it.onTrue.isNotEmpty() || it.onFalse.isNotEmpty() ||
+                            !script.connectionPorts[it.id].orEmpty().keys.containsAll(setOf("true", "false"))
+                    ))
             }) {
             return ExecutionResult(
                 status = ScriptStatus.FAILED,
