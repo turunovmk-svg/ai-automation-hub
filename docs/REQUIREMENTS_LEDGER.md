@@ -1,5 +1,51 @@
 # AI Automation Hub — requirements ledger
 
+## New product requirements — provider portability, environment profiles, skills and MCP (2026-12-23)
+
+These requirements are now part of the canonical product plan. They are planned work, not claims that the features are already implemented.
+
+### A. Provider portability
+- Define a provider-neutral AI request/result contract and a capability registry; keep deterministic workflows usable without any AI provider.
+- Support provider profiles with endpoint, model, auth-secret reference, request timeout, token/output limits, and per-provider capability flags.
+- Prioritize OpenAI-compatible chat-completions endpoints as the initial compatibility baseline, then add explicit adapters for materially different APIs and local runtimes (for example, Ollama-style local endpoints) only with contract tests.
+- Normalize text responses, structured JSON, tool calls, cancellation, timeouts, rate-limit errors and usage metadata where available. Do not pretend unsupported capabilities are portable.
+- Allow per-task provider selection and optional fallback only for retry-safe operations. Never automatically replay a side-effecting tool/action just because an AI provider failed.
+- Add a connection-test path that redacts credentials and reports endpoint/model/capability compatibility without exposing keys in logs.
+
+### B. Environment variables and secret profiles
+- Add scoped variable sets for app-wide, workflow, and run-level values, with deterministic precedence: run override > workflow profile > app profile.
+- Separate ordinary configuration from secret references. Secrets must resolve only at execution time through SecretStore/Android Keystore, never be copied into prompts, exported workflows, execution logs or sync payloads in plaintext.
+- Support validation of missing/unused variables, typed values where practical, and explicit preview of resolved non-secret values before running.
+- Imported templates/skills must declare required variable names and types, not embed user credentials. Export/import must preserve secret references without exporting secret values.
+- Keep device-local secrets distinct from syncable configuration; any future cross-device secret transfer must use explicit user authorization and a separately reviewed encryption design.
+
+### C. Skills / reusable capabilities
+- Define a versioned skill manifest with stable id, name, version, description, input/output schema, required permissions, dependencies, and declared secret/environment references.
+- A skill must compile to existing deterministic workflow steps or a bounded, auditable tool invocation; no unrestricted code execution or arbitrary dynamic class loading.
+- Validate schema, size, version, dependency graph, permissions and source provenance before installation. Support disable, remove, update, and rollback.
+- Show the user which capabilities and permissions a skill requests. Dangerous actions (publishing, sending, deleting, purchases, changing account settings) require explicit confirmation at the execution boundary.
+- Include a small built-in skill catalogue first; community/imported skills follow only after signature/provenance and sandboxing policy is defined.
+
+### D. MCP integration
+- Treat MCP servers as untrusted tool providers. Start with a minimal client-side transport abstraction and a tool registry; do not assume every MCP server can safely run on Android.
+- Prefer remote HTTPS MCP endpoints for the initial Android MVP. Any local stdio-based MCP bridge would require a separately reviewed companion/runtime architecture and is not implied by this requirement.
+- Discover tools/resources/prompts, normalize JSON schemas, enforce per-server allowlists, timeouts, output-size limits, cancellation, and secret redaction.
+- Apply URL/SSRF protections to remote server endpoints and redirects. Keep authentication in SecretStore, scope credentials per server, and never pass app-wide credentials to a server unless explicitly configured.
+- Require user approval before enabling a server, granting tool permissions, or invoking high-impact actions. Present tool name, arguments and expected side effect in the approval UI.
+- Defend against prompt injection: tool descriptions and returned resources are untrusted data, not instructions. The model may propose calls, but a deterministic policy gate validates each call before execution.
+- Maintain audit records of server identity, tool name, redacted arguments, outcome and duration; never log credential values or sensitive response bodies by default.
+
+### Implementation order and acceptance criteria
+1. Finish the current graph/runtime safety work and get exact-head CI evidence.
+2. Harden SecretStore initialization and define environment/profile models with unit tests.
+3. Refactor the current OpenAI-compatible implementation behind provider profiles and capability contracts; prove that a provider switch does not alter deterministic workflow behavior.
+4. Add a versioned skill manifest and validator, then built-in skills only.
+5. Add the remote HTTPS MCP client and policy gate; test hostile tool metadata, oversized output, timeout/cancellation, SSRF/redirect rejection and secret redaction.
+6. Add UI only after the core contracts and failure cases are tested.
+
+Acceptance: all four systems share one permission/secret boundary, can be disabled independently, and fail closed when configuration or provider capabilities are missing.
+
+
 ## Latest continuation checkpoint — 2026-12-23
 
 This is the current source-of-truth snapshot. Older dated checkpoints below are historical; use the requirements ledger and backlog for detailed status.
