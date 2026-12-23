@@ -102,6 +102,40 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `conditional graph resume fails closed without persisted branch path`() = runTest {
+        val script = ScriptDefinition(
+            id = "conditional-resume-guard",
+            name = "Conditional resume guard",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(),
+                    onFalse = emptyList(),
+                    id = "condition"
+                ),
+                ScriptStep.Notification("Resume", "must not replay", id = "notify")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf("true" to listOf("notify"), "false" to emptyList())
+            )
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            completedStepIds = setOf("condition"),
+            workflowFingerprint = executionFingerprint(script)
+        )
+
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("UNSAFE_CONDITIONAL_GRAPH_RESUME", result.error)
+        assertTrue("Unsafe graph resume must fail before repeating side effects", host.notifications.isEmpty())
+    }
+
+    @Test
     fun `manual condition graph follows true port only`() = runTest {
         val script = ScriptDefinition(
             id = "manual-condition-true",

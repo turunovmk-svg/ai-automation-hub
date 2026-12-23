@@ -137,6 +137,20 @@ class ScriptEngine(
             )
         }
 
+        // The current checkpoint stores completed IDs and variables, but not the
+        // evaluated result of each Condition or the chosen branch. Replaying a
+        // conditional graph from its entry node can repeat external side effects
+        // or take a different branch after state changes. Until path-aware graph
+        // checkpoints are persisted, refuse this resume mode explicitly.
+        if (resumeFrom != null && hasManualGraph && script.steps.any { it is ScriptStep.Condition }) {
+            return ExecutionResult(
+                status = ScriptStatus.FAILED,
+                log = listOf("Возобновление графа с условиями остановлено: контрольная точка не сохраняет выбранный путь; повторный запуск может повторить внешние действия"),
+                durationMs = System.currentTimeMillis() - startTime,
+                error = "UNSAFE_CONDITIONAL_GRAPH_RESUME"
+            )
+        }
+
         // Never reinterpret a checkpoint from another workflow or an impossible
         // position as a valid resume; doing so can skip or repeat external side effects.
         if (resumeFrom != null && (

@@ -2218,3 +2218,18 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Overall completion: **45%**; remaining **55%**.
 - Estimated remaining work: **140–250 engineering hours / 6–11 weeks**.
 - APK/device/release readiness: **0%** until source gates, security/configuration review, and separate approval for packaging/device validation.
+
+### Current continuation — 2026-12-23, graph-resume safety
+
+- Source branch remains `fix/p0-main-kotlin-compile-2026-12-22`; `main` must remain `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 stays draft/open/unmerged.
+- UI typography batch at `a32b8d377a93e08205859d69d1ffc71fc8d78bf2`: compact text and graph labels were made more legible, with `DesignSystemTypographyTest`. Exact-head CI run #1033 is queued; verify before treating it as passing.
+- Found a substantive execution-safety gap: manual conditional graph checkpoints do not persist the evaluated condition result or selected branch. A resume could re-enter the graph and repeat external side effects or choose a different branch. Until path-aware checkpoints exist, conditional-graph resume now fails closed with `UNSAFE_CONDITIONAL_GRAPH_RESUME`; a regression test asserts no side effect is replayed. This deliberately favors safety over claiming unsupported resume behavior.
+- Backend authorization/source drift remains a P0 deployment blocker under issue #24. No production configuration or deployment changed.
+- No merge, release, APK packaging, or POCO M5 test.
+
+#### Next ordered work
+1. Verify exact-head GitHub Actions for the coherent graph-resume safety batch; fix failures before proceeding.
+2. Implement path-aware conditional checkpoints (persist evaluated branch/continuation node, validate against workflow fingerprint, test cancellation and resume on both TRUE/FALSE paths, prove completed external actions are not replayed).
+3. Add a bounded, iterative graph validator/traversal for deep workflows to avoid recursive stack overflow; preserve preflight-before-side-effects.
+4. Reconcile backend auth source/deployment contract and implement authenticated owner-scoped access with negative cross-owner tests; no deployment until proven.
+5. Finish typography/font assets and screen-level design consistency, then continue app/browser workflow functionality.
