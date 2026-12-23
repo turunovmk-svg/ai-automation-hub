@@ -245,6 +245,40 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
+    fun terminalConditionalCheckpointRequiresCompletedLeafNode() = runTest {
+        val script = ScriptDefinition(
+            id = "invalid-terminal-graph-checkpoint",
+            name = "Invalid terminal graph checkpoint",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(),
+                    onFalse = emptyList(),
+                    id = "condition"
+                ),
+                ScriptStep.Notification("TRUE", "must not run", id = "true-node"),
+                ScriptStep.Notification("FALSE", "must not run", id = "false-node")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf("true" to listOf("true-node"), "false" to listOf("false-node"))
+            )
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = script.steps.size,
+            completedStepIds = emptySet(),
+            workflowFingerprint = executionFingerprint(script)
+        )
+        val host = CountingHost()
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertTrue("Invalid terminal checkpoint must not report false completion", host.sent.isEmpty())
+    }
+
+    @Test
     fun `malformed checkpoints are rejected before any external side effect`() = runTest {
         val script = ScriptDefinition(
             id = "invalid-checkpoint",

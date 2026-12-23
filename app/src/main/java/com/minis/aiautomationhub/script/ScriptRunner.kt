@@ -318,7 +318,12 @@ class ScriptRunner(private val context: Context) {
                 script.connectionPorts.values.any { ports -> ports.values.any { it.isNotEmpty() } }
             val terminalConditionalGraphCheckpoint = hasManualGraph &&
                 script.steps.any { it is ScriptStep.Condition } &&
-                checkpoint.stepIndex == script.steps.size
+                checkpoint.stepIndex == script.steps.size &&
+                script.steps.any { step ->
+                    step.id in checkpoint.completedStepIds &&
+                        script.connections[step.id].orEmpty().isEmpty() &&
+                        script.connectionPorts[step.id].orEmpty().values.all { it.isEmpty() }
+                }
             if (checkpoint.scriptId != script.id ||
                 checkpoint.workflowFingerprint == null ||
                 checkpoint.workflowFingerprint != executionFingerprint(script) ||

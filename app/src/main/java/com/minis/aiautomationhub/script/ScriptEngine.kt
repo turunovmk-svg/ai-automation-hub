@@ -153,15 +153,22 @@ class ScriptEngine(
             )
         }
 
+        val terminalConditionalGraphCheckpoint = resumeFrom != null &&
+            hasManualGraph && script.steps.any { it is ScriptStep.Condition } &&
+            resumeFrom.stepIndex == script.steps.size &&
+            script.steps.any { step ->
+                step.id in resumeFrom.completedStepIds &&
+                    script.connections[step.id].orEmpty().isEmpty() &&
+                    script.connectionPorts[step.id].orEmpty().values.all { it.isEmpty() }
+            }
+
         // Never reinterpret a checkpoint from another workflow or an impossible
         // position as a valid resume; doing so can skip or repeat external side effects.
         if (resumeFrom != null && (
                 resumeFrom.scriptId != script.id ||
                 resumeFrom.workflowFingerprint == null ||
                 resumeFrom.workflowFingerprint != executionFingerprint(script) ||
-                resumeFrom.stepIndex !in script.steps.indices &&
-                    !(hasManualGraph && script.steps.any { it is ScriptStep.Condition } &&
-                        resumeFrom.stepIndex == script.steps.size) ||
+                (resumeFrom.stepIndex !in script.steps.indices && !terminalConditionalGraphCheckpoint) ||
                 resumeFrom.variables == null ||
                 resumeFrom.completedStepIds == null ||
                 resumeFrom.secretDerivedVariables == null ||
