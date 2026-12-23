@@ -15,8 +15,9 @@ class_name = "TestWorkflow"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "ai-automation-hub-db"
+database_name = "ai-automation-hub"
 database_id = ""
+migrations_dir = "migrations"
 
 [observability]
 enabled = true
