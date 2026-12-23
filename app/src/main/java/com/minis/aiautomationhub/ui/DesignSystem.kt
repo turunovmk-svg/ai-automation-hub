@@ -141,7 +141,7 @@ fun HubTextStyle(
     fontWeight: FontWeight = FontWeight.Normal,
     lineHeight: Int? = null,
     letterSpacing: Float = 0f,
-    fontFamily: androidx.compose.ui.text.font.FontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif
+    fontFamily: androidx.compose.ui.text.font.FontFamily = Archivo
 ): TextStyle =
     TextStyle(
         fontSize = fontSize.sp,
@@ -151,16 +151,17 @@ fun HubTextStyle(
         letterSpacing = TextUnit(letterSpacing, TextUnitType.Sp)
     )
 
-/*
- * Примечание: для полной реализации метафоры «оперативного листа» необходимо
- * добавить шрифты в res/font/:
- *   archivo_bold.ttf — заголовочный (Archivo Expanded)
- *   ibm_plex_mono.ttf — интерфейс и цифры (IBM Plex Mono)
- * До добавления лицензированных файлов используем системный SansSerif и
- * моноширинный шрифт для данных/меток, не подменяя их случайными файлами.
- */
+/** Bundled SIL Open Font License typefaces for consistent rendering across devices. */
+val Archivo = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.archivo_variable, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(R.font.archivo_variable, FontWeight.Bold)
+)
 
-val Mono = androidx.compose.ui.text.font.FontFamily.Monospace
+val Mono = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.ibm_plex_mono_regular, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(R.font.ibm_plex_mono_medium, FontWeight.Medium),
+    androidx.compose.ui.text.font.Font(R.font.ibm_plex_mono_bold, FontWeight.Bold)
+)
 
 val LightHubTypography = HubTypography(
     displayLarge = HubTextStyle(32, FontWeight.W800, lineHeight = 38, letterSpacing = -0.5f),

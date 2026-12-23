@@ -2256,3 +2256,10 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Diagnostics screen opens a non-exported Llama Diagnostic activity in the same application. When the optional native library is absent, initialization reports an explicit unavailable state instead of crashing the host app.
 - Native build is opt-in via `LLAMA_CPP_DIR` or `-Pllama.cpp.dir=/path/to/llama.cpp`; the native variant is limited to `arm64-v8a`. Default CI remains Kotlin compile/unit tests without APK packaging or fetching llama.cpp.
 - Source integration is not proof of native inference readiness; an NDK/llama.cpp native build remains a release gate.
+
+
+### Bundled typefaces — 2026-12-24
+
+- Added Archivo variable font for the main interface and IBM Plex Mono Regular/Medium/Bold for technical labels, logs and metrics.
+- Compose design-system text now defaults to Archivo; mono styles use the bundled IBM Plex Mono family. This removes device-dependent system-font fallback for the main visual hierarchy.
+- Preserved upstream SIL Open Font License 1.1 notices under `docs/licenses/`. Font sources: Google Fonts repository; Archivo Project Authors and IBM Corp. / IBM Plex contributors.
