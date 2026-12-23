@@ -52,6 +52,31 @@ class BuiltinTemplatesTest {
         assertTrue(request.body == null)
     }
 
+
+    @Test(expected = IllegalArgumentException::class)
+    fun variableTemplateRejectsUnsafeVariableNames() {
+        BuiltinTemplates.createScenarioWithParams(
+            "variable-notification",
+            mapOf("varName" to "value}};deleteEverything")
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun conditionTemplateRejectsInvalidVariableNames() {
+        BuiltinTemplates.createScenarioWithParams(
+            "conditional-check",
+            mapOf("conditionVar" to "score value")
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun httpTemplateRejectsInvalidResponseVariableNames() {
+        BuiltinTemplates.createScenarioWithParams(
+            "http-get",
+            mapOf("responseVar" to "response-name")
+        )
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun delayTemplateRejectsNonNumericDurationInsteadOfSilentlyUsingDefault() {
         BuiltinTemplates.createScenarioWithParams("delay", mapOf("delayMs" to "later"))
