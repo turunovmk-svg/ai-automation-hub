@@ -106,8 +106,7 @@ class ScriptRepository internal constructor(
         if (shouldClearDeletionTombstone(script.version, tombstoneVersion)) {
             editor.remove("deleted_script_${script.id}")
         }
-        // commit() is synchronous and reports whether disk persistence succeeded.
-        // It does not provide Room-style crash recovery or rollback guarantees.
+        // commit() is synchronous and reports whether the atomic SQLite write succeeded.
         return editor.commit()
     }
 
@@ -267,8 +266,9 @@ class ScriptRepository internal constructor(
     fun saveExecutionRecord(record: ExecutionRecord): Boolean {
         val json = gson.toJson(record)
         val saved = store.edit().putString("exec_${record.id}", json).commit()
+        if (!saved) return false
         trimExecutionHistoryIfNeeded()
-        return saved
+        return true
     }
 
     /**
@@ -288,9 +288,12 @@ class ScriptRepository internal constructor(
             }
         }.sortedBy { it.first.startedAt }
         val excess = keys.size - MAX_EXECUTION_HISTORY
-        entries.take(excess).forEach { entry ->
-            store.edit().remove(entry.second).apply()
-        }
+        if (excess <= 0) return
+        // Remove the whole overflow in one commit so a crash cannot leave a partially
+        // trimmed history and each record does not trigger a separate disk transaction.
+        val editor = store.edit()
+        entries.take(excess).forEach { entry -> editor.remove(entry.second) }
+        editor.commit()
     }
 
     /** Удалить все execution records. */

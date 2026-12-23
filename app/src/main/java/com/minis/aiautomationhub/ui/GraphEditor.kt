@@ -303,6 +303,20 @@ fun GraphEditor(
             Box(
                 modifier = Modifier
                     .size(48.dp)
+                    .semantics { contentDescription = "Сбросить масштаб графа до 100 процентов" }
+                    .clickable {
+                        val nextScale = 1f
+                        val viewportCenter = Offset(viewportWidth * density / 2f, viewportHeight * density / 2f)
+                        pan = viewportCenter - (viewportCenter - pan) * (nextScale / scale)
+                        scale = nextScale
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("1:1", color = colors.onSurface, fontSize = 11.sp, fontWeight = FontWeight.W600)
+            }
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
                     .semantics { contentDescription = "Центрировать граф" }
                     .clickable {
                         val positions = layout.values
