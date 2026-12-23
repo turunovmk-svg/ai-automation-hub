@@ -45,6 +45,35 @@ class GraphDragPolicyTest {
     }
 
     @Test
+    fun `centering places full graph bounds at viewport center in physical pixels`() {
+        val result = centerGraphPan(
+            layout = mapOf(
+                "left" to NodePosition(0f, 0f),
+                "right" to NodePosition(400f, 200f)
+            ),
+            scale = 1f,
+            viewportWidthDp = 500f,
+            viewportHeightDp = 400f,
+            density = 2f
+        )
+
+        // Bounds: x=[0,600], y=[0,280], center=(300,140) dp.
+        // Viewport center=(500,400) px; graph center=(600,280) px.
+        assertEquals(-100f, result!!.xPx, 0f)
+        assertEquals(120f, result.yPx, 0f)
+    }
+
+    @Test
+    fun `centering returns null for an empty graph`() {
+        assertEquals(null, centerGraphPan(emptyMap(), 1f, 300f, 500f, 2f))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `centering rejects non finite saved coordinates`() {
+        centerGraphPan(mapOf("bad" to NodePosition(Float.NaN, 0f)), 1f, 300f, 500f, 2f)
+    }
+
+    @Test
     fun `node width and output port anchors use the same scaled geometry`() {
         assertEquals(120f, graphNodeWidthDp(0.4f), 0f)
         assertEquals(300f, graphNodeWidthDp(1.5f), 0f)

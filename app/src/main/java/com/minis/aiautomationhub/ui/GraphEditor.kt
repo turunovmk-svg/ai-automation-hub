@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.minis.aiautomationhub.script.centerGraphPan
 import com.minis.aiautomationhub.script.buildGraphNodeLayout
 import com.minis.aiautomationhub.script.GraphEdge
 import com.minis.aiautomationhub.script.graphNodePositionAfterDrag
@@ -53,13 +54,12 @@ import com.minis.aiautomationhub.script.ScriptDefinition
  * Визуальный редактор графа сценария.
  *
  * - Перемещение узлов: перетаскивание (drag)
- * - Масштаб и панорамирование: жесты transformable
+ * - Масштаб и панорамирование: жесты одного/двух пальцев и viewport controls
  * - Порты Condition: отдельные выходы TRUE / FALSE
  * - Позиции узлов хранятся в [ScriptDefinition.layout] (NodePosition в dp)
  *
- * Состояния выполнения на узлах НЕ отображаются: движок исполнения
- * (ScriptEngine) отсутствует в проекте. Это зафиксированный блокер
- * до реализации Этапа F.
+ * Runtime state is supplied by the runner separately; this editor renders the graph model
+ * and persists positions/edges without embedding execution state into the graph data.
  */
 @Composable
 fun GraphEditor(
@@ -299,6 +299,23 @@ fun GraphEditor(
                 contentAlignment = Alignment.Center
             ) {
                 Text("+", color = colors.onSurface, fontSize = 22.sp)
+            }
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .semantics { contentDescription = "Центрировать граф" }
+                    .clickable {
+                        centerGraphPan(
+                            layout = layout,
+                            scale = scale,
+                            viewportWidthDp = viewportWidth,
+                            viewportHeightDp = viewportHeight,
+                            density = density
+                        )?.let { centered -> pan = Offset(centered.xPx, centered.yPx) }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("⌖", color = colors.onSurface, fontSize = 20.sp)
             }
             Box(
                 modifier = Modifier

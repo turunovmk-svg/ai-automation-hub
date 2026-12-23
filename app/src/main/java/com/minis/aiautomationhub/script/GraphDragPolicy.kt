@@ -26,6 +26,55 @@ internal fun graphNodePositionAfterDrag(
 }
 
 /**
+ * Pixel translation that places the complete graph bounds at the center of the viewport.
+ * Node positions are persisted in unscaled dp; pan is held in physical pixels by Compose.
+ * Returns null for an empty layout so callers can safely keep the current viewport.
+ */
+internal data class GraphPanPosition(val xPx: Float, val yPx: Float)
+
+internal fun centerGraphPan(
+    layout: Map<String, NodePosition>,
+    scale: Float,
+    viewportWidthDp: Float,
+    viewportHeightDp: Float,
+    density: Float
+): GraphPanPosition? {
+    require(scale.isFinite() && scale > 0f) { "Graph scale must be finite and positive" }
+    require(density.isFinite() && density > 0f) { "Display density must be finite and positive" }
+    require(viewportWidthDp.isFinite() && viewportWidthDp >= 0f) { "Viewport width must be finite and non-negative" }
+    require(viewportHeightDp.isFinite() && viewportHeightDp >= 0f) { "Viewport height must be finite and non-negative" }
+    if (layout.isEmpty()) return null
+
+    var minX = Float.POSITIVE_INFINITY
+    var minY = Float.POSITIVE_INFINITY
+    var maxX = Float.NEGATIVE_INFINITY
+    var maxY = Float.NEGATIVE_INFINITY
+    val width = graphNodeWidthDp(scale)
+    val height = 80f * scale
+    layout.values.forEach { position ->
+        require(position.x.isFinite() && position.y.isFinite()) { "Graph coordinates must be finite" }
+        val left = position.x * scale
+        val top = position.y * scale
+        val right = left + width
+        val bottom = top + height
+        require(left.isFinite() && top.isFinite() && right.isFinite() && bottom.isFinite()) {
+            "Graph bounds are out of range"
+        }
+        minX = minOf(minX, left)
+        minY = minOf(minY, top)
+        maxX = maxOf(maxX, right)
+        maxY = maxOf(maxY, bottom)
+    }
+
+    val centerX = (minX + maxX) / 2f
+    val centerY = (minY + maxY) / 2f
+    val panX = viewportWidthDp * density / 2f - centerX * density
+    val panY = viewportHeightDp * density / 2f - centerY * density
+    require(panX.isFinite() && panY.isFinite()) { "Graph centering translation is out of range" }
+    return GraphPanPosition(panX, panY)
+}
+
+/**
  * Keep the last committed graph layout unchanged when persistence fails.
  * A successful save atomically promotes the dragged position to local committed state.
  */
