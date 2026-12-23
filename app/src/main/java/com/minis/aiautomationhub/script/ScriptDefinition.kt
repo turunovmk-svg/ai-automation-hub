@@ -26,7 +26,10 @@ data class ScriptDefinition(
     val steps: List<ScriptStep> = emptyList(),
     val status: ScriptStatus = ScriptStatus.QUEUED,
     val layout: Map<String, NodePosition>? = null,
-    val connections: Map<String, List<String>> = emptyMap()
+    /** Legacy source-to-target map retained for old exports and sync clients. */
+    val connections: Map<String, List<String>> = emptyMap(),
+    /** Port-aware edges preserve TRUE/FALSE and other named output ports. */
+    val connectionPorts: Map<String, Map<String, List<String>>> = emptyMap()
 ) {
     companion object {
         /**
@@ -85,12 +88,14 @@ data class ScriptDefinition(
                 // ScriptRunner can dereference a missing step.
                 if (steps.any { it == null }) return null
                 val connections = parsed.connections ?: emptyMap()
+                val connectionPorts = parsed.connectionPorts ?: emptyMap()
                 val version = if (parsed.version <= 0) 1 else parsed.version
                 val status = parsed.status ?: ScriptStatus.QUEUED
                 if (parsed.id.isNullOrBlank() || parsed.name.isNullOrBlank()) return null
                 parsed.copy(
                     steps = steps,
                     connections = connections,
+                    connectionPorts = connectionPorts,
                     version = version,
                     status = status
                 )

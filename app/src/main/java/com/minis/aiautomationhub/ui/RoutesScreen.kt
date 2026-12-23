@@ -264,14 +264,23 @@ fun RoutesScreen(
             pendingPort = null
             return
         }
-        val existing = current.connections[from.first] ?: emptyList()
-        if (stepId in existing) {
-            validationMessage = "Связь уже существует"
+        val existingForPort = current.connectionPorts[from.first]?.get(from.second) ?: emptyList()
+        if (stepId in existingForPort) {
+            validationMessage = "Связь с этого выхода уже существует"
             pendingPort = null
             return
         }
-        val newConnections = current.connections + (from.first to (existing + stepId))
-        val saved = persist(current.copy(connections = newConnections, version = current.version + 1))
+        val newPortTargets = existingForPort + stepId
+        val newPortMap = current.connectionPorts +
+            (from.first to ((current.connectionPorts[from.first] ?: emptyMap()) + (from.second to newPortTargets)))
+        val legacyTargets = current.connections[from.first] ?: emptyList()
+        val newConnections = current.connections +
+            (from.first to if (stepId in legacyTargets) legacyTargets else legacyTargets + stepId)
+        val saved = persist(current.copy(
+            connections = newConnections,
+            connectionPorts = newPortMap,
+            version = current.version + 1
+        ))
         if (saved) {
             validationMessage = "Связь ${from.second} → узел сохранена"
             pendingPort = null
@@ -281,16 +290,30 @@ fun RoutesScreen(
         }
     }
 
-    /** Удалить связь */
-    fun disconnect(fromId: String, toId: String) {
+    /** Удалить связь, не затрагивая одноимённое ребро с другого выхода. */
+    fun disconnect(fromId: String, toId: String, portId: String? = null) {
         val current = editing ?: return
-        val newTargets = (current.connections[fromId] ?: emptyList()) - toId
-        val newConnections = if (newTargets.isEmpty()) {
-            current.connections - fromId
+        val sourcePorts = current.connectionPorts[fromId] ?: emptyMap()
+        val updatedPorts = if (portId == null) {
+            sourcePorts.mapValues { (_, targets) -> targets - toId }.filterValues { it.isNotEmpty() }
         } else {
-            current.connections + (fromId to newTargets)
+            sourcePorts.mapValues { (candidatePort, targets) ->
+                if (candidatePort == portId) targets - toId else targets
+            }.filterValues { it.isNotEmpty() }
         }
-        persist(current.copy(connections = newConnections, version = current.version + 1))
+        val newPortMap = if (updatedPorts.isEmpty()) current.connectionPorts - fromId
+            else current.connectionPorts + (fromId to updatedPorts)
+        val stillPortConnected = newPortMap[fromId].orEmpty().values.any { toId in it }
+        val newTargets = (current.connections[fromId] ?: emptyList()).let { targets ->
+            if (stillPortConnected) targets else targets - toId
+        }
+        val newConnections = if (newTargets.isEmpty()) current.connections - fromId
+            else current.connections + (fromId to newTargets)
+        persist(current.copy(
+            connections = newConnections,
+            connectionPorts = newPortMap,
+            version = current.version + 1
+        ))
     }
     var layout by remember(editing?.id) { mutableStateOf(editing?.layout ?: emptyMap()) }
 
@@ -355,9 +378,17 @@ fun RoutesScreen(
             .filterNot { (from, _) -> from in removedIds }
             .mapValues { (_, targets) -> targets.filterNot { it in removedIds } }
             .filterValues { it.isNotEmpty() }
+        val updatedConnectionPorts = current.connectionPorts
+            .filterNot { (from, _) -> from in removedIds }
+            .mapValues { (_, ports) ->
+                ports.mapValues { (_, targets) -> targets.filterNot { it in removedIds } }
+                    .filterValues { it.isNotEmpty() }
+            }
+            .filterValues { it.isNotEmpty() }
         if (persist(current.copy(
                 steps = updatedSteps,
                 connections = updatedConnections,
+                connectionPorts = updatedConnectionPorts,
                 version = current.version + 1
             ))) {
             if (selectedStepId?.let { it in removedIds } == true) selectedStepId = null
@@ -638,40 +669,51 @@ fun RoutesScreen(
                 if (experienceMode == "professional") {
                 // Список связей (TASK B: удаление)
                 val currentEdit = editing
-                if (currentEdit != null && currentEdit.connections.isNotEmpty()) {
+                if (currentEdit != null && (currentEdit.connections.isNotEmpty() || currentEdit.connectionPorts.isNotEmpty())) {
+                    val connectionRows = buildList {
+                        currentEdit.connectionPorts.forEach { (fromId, ports) ->
+                            ports.forEach { (portId, targets) ->
+                                targets.forEach { toId -> add(Triple(fromId, portId, toId)) }
+                            }
+                        }
+                        currentEdit.connections.forEach { (fromId, targets) ->
+                            targets.forEach { toId ->
+                                val representedByPort = currentEdit.connectionPorts[fromId].orEmpty().values.any { toId in it }
+                                if (!representedByPort) add(Triple(fromId, "out", toId))
+                            }
+                        }
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
                     ) {
                         Text(
-                            text = "СВЯЗИ (${currentEdit.connections.values.sumOf { it.size }})",
+                            text = "СВЯЗИ (${connectionRows.size})",
                             style = typography.monoSmall,
                             color = colors.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 4.dp)
                         )
-                        currentEdit.connections.forEach { (fromId, targets) ->
-                            targets.forEach { toId ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "$fromId → $toId",
-                                        style = typography.monoSmall,
-                                        color = colors.onSurface,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(
-                                        text = "УДАЛИТЬ",
-                                        style = typography.monoSmall,
-                                        color = colors.error,
-                                        modifier = Modifier
-                                            .clickable { disconnect(fromId, toId) }
-                                            .padding(4.dp)
-                                    )
-                                }
+                        connectionRows.forEach { (fromId, portId, toId) ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "$fromId · $portId → $toId",
+                                    style = typography.monoSmall,
+                                    color = colors.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "УДАЛИТЬ",
+                                    style = typography.monoSmall,
+                                    color = colors.error,
+                                    modifier = Modifier
+                                        .clickable { disconnect(fromId, toId, if (portId == "out") null else portId) }
+                                        .padding(4.dp)
+                                )
                             }
                         }
                     }

@@ -131,6 +131,54 @@ class ScriptGraphEngineConsistencyTest {
     }
 
     @Test
+    fun `manual condition connections preserve selected output port`() {
+        val script = ScriptDefinition(
+            id = "port-aware",
+            name = "Port-aware graph",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Bool(true), operator = "==", right = ScriptValue.Bool(true),
+                    onTrue = emptyList(), onFalse = emptyList(), id = "condition"
+                ),
+                ScriptStep.Log("target", id = "target")
+            ),
+            connections = mapOf("condition" to listOf("target")),
+            connectionPorts = mapOf("condition" to mapOf("false" to listOf("target")))
+        )
+
+        val graph = ScriptGraphBuilder.build(script)
+        assertTrue(graph.edges.contains(GraphEdge("condition", "false", "target")))
+        assertTrue(graph.edges.none { it.fromStepId == "condition" && it.fromPortId == "out" && it.toStepId == "target" })
+
+        val restored = ScriptDefinition.fromJsonSafe(ModelGson.gson, ModelGson.gson.toJson(script))!!
+        assertEquals(listOf("target"), restored.connectionPorts["condition"]?.get("false"))
+    }
+
+    @Test
+    fun `legacy connections without port metadata still load as out edges`() {
+        val script = ScriptDefinition(
+            id = "legacy-edges",
+            name = "Legacy graph",
+            steps = listOf(ScriptStep.Log("source", id = "source"), ScriptStep.Log("target", id = "target")),
+            connections = mapOf("source" to listOf("target"))
+        )
+        val graph = ScriptGraphBuilder.build(script)
+        assertTrue(graph.edges.contains(GraphEdge("source", "out", "target")))
+    }
+
+    @Test
+    fun `connection validator rejects a port absent from source step`() {
+        val script = ScriptDefinition(
+            id = "invalid-port",
+            name = "Invalid port",
+            steps = listOf(ScriptStep.Log("source", id = "source"), ScriptStep.Log("target", id = "target")),
+            connections = mapOf("source" to listOf("target")),
+            connectionPorts = mapOf("source" to mapOf("false" to listOf("target")))
+        )
+        val issues = ScriptGraphValidator.validate(script)
+        assertTrue(issues.any { it.stepId == "source" && it.severity == Severity.ERROR && it.message.contains("порт") })
+    }
+    @Test
     fun `saved layout survives json round trip of graph script`() {
         val script = ScriptDefinition(
             "s", "С графом",

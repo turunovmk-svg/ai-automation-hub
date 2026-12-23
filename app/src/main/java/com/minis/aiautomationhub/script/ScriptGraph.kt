@@ -192,9 +192,23 @@ object ScriptGraphBuilder {
             }
         }
 
-        // Manual connections are preserved, including connections to nested nodes.
+        // Port-aware manual connections are authoritative for the port identity.
+        // Keep legacy connections supported without creating duplicate "out" edges.
+        val portAwarePairs = HashSet<Pair<String, String>>()
+        script.connectionPorts.forEach { (fromId, ports) ->
+            ports.forEach { (portId, toIds) ->
+                toIds.forEach { toId ->
+                    portAwarePairs.add(fromId to toId)
+                    edges.add(GraphEdge(fromId, portId, toId))
+                }
+            }
+        }
         script.connections.forEach { (fromId, toIds) ->
-            toIds.forEach { toId -> edges.add(GraphEdge(fromId, "out", toId)) }
+            toIds.forEach { toId ->
+                if ((fromId to toId) !in portAwarePairs) {
+                    edges.add(GraphEdge(fromId, "out", toId))
+                }
+            }
         }
 
         return GraphModel(nodes = nodes, edges = edges.toList())
@@ -392,6 +406,21 @@ object ScriptGraphValidator {
             toIds.forEach { toId ->
                 if (toId !in nodeIds) {
                     issues.add(ValidationIssue(Severity.WARNING, null, "Соединение указывает на неизвестный шаг"))
+                }
+            }
+        }        val portsByStep = graph.nodes.associate { node -> node.stepId to node.ports.map { it.id }.toSet() }
+        script.connectionPorts.forEach { (fromId, ports) ->
+            if (fromId !in nodeIds) {
+                issues.add(ValidationIssue(Severity.WARNING, null, "Соединение начинается с неизвестного шага"))
+            }
+            ports.forEach { (portId, toIds) ->
+                if (fromId in nodeIds && portId !in portsByStep[fromId].orEmpty()) {
+                    issues.add(ValidationIssue(Severity.ERROR, fromId, "У соединения указан выходной порт, которого нет у этого шага"))
+                }
+                toIds.forEach { toId ->
+                    if (toId !in nodeIds) {
+                        issues.add(ValidationIssue(Severity.WARNING, fromId, "Соединение указывает на неизвестный шаг"))
+                    }
                 }
             }
         }
