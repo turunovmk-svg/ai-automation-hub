@@ -1,5 +1,8 @@
 package com.minis.llama.diagnostic
 
+import com.minis.aiautomationhub.R
+import androidx.core.content.res.ResourcesCompat
+
 import android.app.Activity
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -55,31 +58,31 @@ class LlamaDiagnosticActivity : androidx.activity.ComponentActivity() {
 
         val eyebrow = TextView(this)
         eyebrow.text = "AI AUTOMATION HUB  /  ДИАГНОСТИКА"
-        styleText(eyebrow, Color.rgb(198, 242, 78), "monospace", 10f)
-        eyebrow.typeface = Typeface.create("monospace", Typeface.BOLD)
+        styleText(eyebrow, Color.rgb(198, 242, 78), "ibm-plex-mono", 10f)
+        eyebrow.typeface = ResourcesCompat.getFont(this, R.font.ibm_plex_mono_bold) ?: Typeface.MONOSPACE
         layout.addView(eyebrow)
 
         val screenTitle = TextView(this)
         screenTitle.text = "Локальная модель"
-        styleText(screenTitle, Color.rgb(243, 240, 232), "sans-serif", 24f)
-        screenTitle.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        styleText(screenTitle, Color.rgb(243, 240, 232), "archivo", 24f)
+        screenTitle.typeface = Typeface.create(ResourcesCompat.getFont(this, R.font.archivo_variable) ?: Typeface.DEFAULT, Typeface.BOLD)
         layout.addView(screenTitle)
 
         val screenSubtitle = TextView(this)
         screenSubtitle.text = "Загрузка GGUF · замеры · отчёт"
-        styleText(screenSubtitle, Color.rgb(156, 163, 169), "sans-serif", 13f)
+        styleText(screenSubtitle, Color.rgb(156, 163, 169), "archivo", 13f)
         layout.addView(screenSubtitle)
 
         deviceInfoText = TextView(this)
         deviceInfoText.text = viewModel.deviceInfo
-        styleText(deviceInfoText, Color.rgb(243, 240, 232), "sans-serif", 14f)
+        styleText(deviceInfoText, Color.rgb(243, 240, 232), "archivo", 14f)
         layout.addView(deviceInfoText)
 
         runtimeStatusText = TextView(this)
         runtimeStatusText.setPadding(dp(12), dp(10), dp(12), dp(10))
         runtimeStatusText.setBackgroundColor(Color.rgb(24, 27, 29))
         runtimeStatusText.textSize = 12f
-        runtimeStatusText.typeface = Typeface.create("monospace", Typeface.BOLD)
+        runtimeStatusText.typeface = Typeface.create("ibm-plex-mono", Typeface.BOLD)
         layout.addView(runtimeStatusText, android.widget.LinearLayout.LayoutParams(
             android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
             android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
@@ -94,7 +97,7 @@ class LlamaDiagnosticActivity : androidx.activity.ComponentActivity() {
 
         modelPathText = TextView(this)
         modelPathText.text = "Файл модели не выбран"
-        styleText(modelPathText, Color.rgb(156, 163, 169), "monospace", 12f)
+        styleText(modelPathText, Color.rgb(156, 163, 169), "ibm-plex-mono", 12f)
         layout.addView(modelPathText)
 
         val loadBtn = Button(this)
@@ -152,7 +155,7 @@ class LlamaDiagnosticActivity : androidx.activity.ComponentActivity() {
         layout.addView(exportBtn)
 
         metricsText = TextView(this)
-        styleText(metricsText, Color.rgb(198, 242, 78), "monospace", 11f)
+        styleText(metricsText, Color.rgb(198, 242, 78), "ibm-plex-mono", 11f)
         layout.addView(metricsText)
 
         logText = TextView(this)
@@ -160,7 +163,7 @@ class LlamaDiagnosticActivity : androidx.activity.ComponentActivity() {
         logText.maxLines = 20
         logText.setTextColor(Color.rgb(243, 240, 232))
         logText.textSize = 12f
-        logText.typeface = Typeface.create("monospace", Typeface.NORMAL)
+        logText.typeface = ResourcesCompat.getFont(this, R.font.ibm_plex_mono_regular) ?: Typeface.MONOSPACE
         logText.setBackgroundColor(Color.rgb(17, 19, 21))
         logText.setPadding(dp(12), dp(12), dp(12), dp(12))
         layout.addView(logText, android.widget.LinearLayout.LayoutParams(
@@ -173,7 +176,7 @@ class LlamaDiagnosticActivity : androidx.activity.ComponentActivity() {
             val primary = button.text.toString() in primaryButtons
             button.backgroundTintList = ColorStateList.valueOf(if (primary) Color.rgb(198, 242, 78) else Color.rgb(35, 38, 40))
             button.setTextColor(if (primary) Color.rgb(10, 11, 12) else Color.rgb(243, 240, 232))
-            button.typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            button.typeface = Typeface.create("archivo", Typeface.BOLD)
             button.textSize = 13f
             button.isAllCaps = false
             button.setPadding(dp(16), dp(10), dp(16), dp(10))
