@@ -120,17 +120,18 @@ class ScriptResumeRegressionTest {
         )
         val host1 = CountingHost()
         var checkpoint: ExecutionCheckpoint? = null
-        // Падаем после 2-го уведомления (1-е — SetVariable, 2-е — body)
+        // После двух итераций checkpoint не содержит индекс итерации Foreach.
+        // Resume обязан отказать безопасно, иначе уведомления для a и b будут отправлены повторно.
         ScriptEngine(host1, checkpointListener = { idx, vars, completed ->
             checkpoint = ExecutionCheckpoint("s3", idx, vars, completed, workflowFingerprint = executionFingerprint(script))
         }, isCancelled = { host1.sent.size >= 2 }).execute(script)
+        assertEquals(listOf("Элемент|a", "Элемент|b"), host1.sent)
 
         val host2 = CountingHost()
         val result = ScriptEngine(host2).execute(script, resumeFrom = checkpoint)
-        assertEquals(ScriptStatus.COMPLETED, result.status)
-        // Осталась ровно одна итерация (c)
-        assertTrue(host2.sent.size >= 1)
-        assertTrue("Повторных доставок нет", host2.sent.toSet().size == host2.sent.size)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("UNSAFE_CONTROL_FLOW_RESUME", result.error)
+        assertTrue("Небезопасное возобновление не должно повторять внешние действия", host2.sent.isEmpty())
     }
 
     @Test
