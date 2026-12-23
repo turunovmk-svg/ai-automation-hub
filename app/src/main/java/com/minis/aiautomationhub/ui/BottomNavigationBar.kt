@@ -72,7 +72,9 @@ fun BottomNavigationBar(
         HubScreenRoute.Templates,
         HubScreenRoute.History
     )
-    val hidden = HubScreenRoute.values().filterNot { it in primary }
+    // Routes is a legacy alias for the same editor/list shown by Scenarios; exposing both
+    // created two navigation entries that opened identical content.
+    val hidden = HubScreenRoute.values().filterNot { it in primary || it == HubScreenRoute.Routes }
     var moreExpanded by remember { mutableStateOf(false) }
 
     Surface(
