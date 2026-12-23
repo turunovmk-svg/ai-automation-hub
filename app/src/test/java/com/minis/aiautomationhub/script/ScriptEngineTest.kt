@@ -210,6 +210,26 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `missing secret in sensitive HTTP header fails before network request`() = runTest {
+        val script = ScriptDefinition(
+            id = "missing-auth-secret",
+            name = "Missing auth secret",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET",
+                url = "https://example.com/api",
+                headers = mapOf("Authorization" to "Bearer {{secret:MISSING_API_TOKEN}}"),
+                id = "missing-auth-secret-step"
+            ))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error.orEmpty().contains("MISSING_API_TOKEN"))
+        assertTrue(host.httpCalls.isEmpty())
+    }
+
+    @Test
     fun `sensitive headers require secret or secret-derived variable placeholders`() = runTest {
         val literalCustomKey = ScriptDefinition(
             id = "literal-custom-key",
