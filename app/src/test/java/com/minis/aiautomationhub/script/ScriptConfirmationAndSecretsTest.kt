@@ -159,7 +159,7 @@ class ScriptConfirmationAndSecretsTest {
     }
 
     @Test
-    fun `missing secret still substitutes empty (not corrupted)`() = runTest {
+    fun `missing secret fails closed before network request`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Нет секрета",
             steps = listOf(ScriptStep.HttpRequest(
@@ -170,8 +170,10 @@ class ScriptConfirmationAndSecretsTest {
         )
         val host = FakeHost()
         val result = ScriptEngine(host).execute(script)
-        assertEquals(ScriptStatus.COMPLETED, result.status)
-        assertEquals("https://x.com/", host.httpCalls.first().url)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error.orEmpty().contains("NOT_SET"))
+        assertTrue(result.error.orEmpty().contains("не задан"))
+        assertTrue(host.httpCalls.isEmpty())
     }
 
     @Test
