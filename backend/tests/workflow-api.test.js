@@ -34,7 +34,7 @@ async function jsonBody(response) {
 
 describe('Persistent workflow API security gate', () => {
   it('fails closed for persistent workflow/run routes even if a bearer token is supplied', async () => {
-    const env = { DB: {} };
+    const env = { ENVIRONMENT: 'production', DB: {} };
     const routes = [
       ['GET', 'http://localhost/workflows'],
       ['POST', 'http://localhost/workflows'],

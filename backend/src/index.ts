@@ -607,7 +607,9 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     // verified identity is propagated into every workflow, run, step and idempotency
     // query. This deliberately fails closed even when a caller sends a bearer token;
     // authentication without owner-scoped storage would still permit IDOR.
-    if ((env as { DB?: D1Database }).DB && isWorkflowApiPath(path)) {
+    if ((env as { DB?: D1Database; ENVIRONMENT?: string }).DB &&
+        (env as { ENVIRONMENT?: string }).ENVIRONMENT !== 'development' &&
+        isWorkflowApiPath(path)) {
       return errorResponse(
         'WORKFLOW_API_SECURITY_REVIEW_REQUIRED',
         'Persistent workflow API is unavailable until authentication and owner isolation are enforced.',

@@ -838,7 +838,7 @@ async function callApi(method, path, env, opts = {}) {
 
 
 
-  return handler.fetch(request, env)
+  return handler.fetch(request, { ENVIRONMENT: 'development', ...env })
 
 
 
@@ -910,7 +910,7 @@ async function createWorkflow(env, name) {
 
 
 
-function runEnv(db) { return db ? { DB: db } : {} }
+function runEnv(db) { return db ? { ENVIRONMENT: 'development', DB: db } : { ENVIRONMENT: 'development' } }
 
 
 

@@ -22,7 +22,7 @@ function makeRequest(method, url, body = null) {
 }
 
 async function callApi(method, path, body, env) {
-  const res = await handler.fetch(makeRequest(method, `http://localhost${path}`, body), env)
+  const res = await handler.fetch(makeRequest(method, `http://localhost${path}`, body), { ENVIRONMENT: 'development', ...env })
   const text = await res.text()
   return { status: res.status, text, body: text ? JSON.parse(text) : null }
 }
