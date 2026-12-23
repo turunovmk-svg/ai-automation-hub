@@ -100,8 +100,11 @@ fun HomeScreen(
         while (runner.isRunning(id)) {
             delay(700)
         }
+        // The run can change the persisted scenario status as well as history.
+        // Refresh both before clearing the tracked run, including after cancellation.
+        scripts = repository.getScripts()
+        executionsVersion++
         runningScriptId = null
-        executionsVersion++  // перечитать историю после завершения
     }
 
     // Телеметрия из реальной истории выполнения
@@ -224,8 +227,9 @@ fun HomeScreen(
                     },
                     onRunNow = {
                         if (runningScriptId == activeScript.id) {
+                            // Keep polling until ScriptRunner removes the shared running entry.
+                            // Clearing this state here would cancel LaunchedEffect and skip refresh.
                             runner.cancel(activeScript.id)
-                            runningScriptId = null
                         } else {
                             runningScriptId = activeScript.id
                             onRunScript(activeScript)
