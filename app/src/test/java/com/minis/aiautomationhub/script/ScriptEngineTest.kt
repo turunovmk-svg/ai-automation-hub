@@ -163,6 +163,53 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `manual condition graph rejects multiple targets before side effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-condition-fanout",
+            name = "Manual condition fanout",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(), onFalse = emptyList(), id = "condition"
+                ),
+                ScriptStep.Notification("Route", "first", id = "first"),
+                ScriptStep.Notification("Route", "second", id = "second"),
+                ScriptStep.Notification("Route", "false", id = "false")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf(
+                    "true" to listOf("first", "second"),
+                    "false" to listOf("false")
+                )
+            )
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue("Malformed graph must be rejected before notifications", host.notifications.isEmpty())
+    }
+
+    @Test
+    fun `manual condition graph rejects branch joins before side effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-condition-join",
+            name = "Manual condition join",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(), onFalse = emptyList(), id = "condition"
+                ),
+                ScriptStep.Notification("Route", "shared node", id = "shared")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf("true" to listOf("shared"), "false" to listOf("shared"))
+            )
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue("Ambiguous join must be rejected before notifications", host.notifications.isEmpty())
+    }
+
+    @Test
     fun `manual graph with structured control fails before any side effect`() = runTest {
         val script = ScriptDefinition(
             id = "manual-structured-guard",
