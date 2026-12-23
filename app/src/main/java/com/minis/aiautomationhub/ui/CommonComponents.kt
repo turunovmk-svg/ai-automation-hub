@@ -184,11 +184,6 @@ fun commonIndexBlock(
 }
 
 object commonIcons {
-    val dockPulse = Icons.Filled.AccessAlarm
-    val dockRoutes = Icons.Filled.List
-    val dockJournal = Icons.Filled.History
-    val dockIntegrations = Icons.Filled.Sync
-    val dockSettings = Icons.Filled.Settings
     val routeApi = Icons.Filled.Link
     val routeTg = Icons.Filled.Send
     val routeJournal = Icons.Filled.History
