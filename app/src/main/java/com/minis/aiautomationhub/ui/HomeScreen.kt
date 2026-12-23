@@ -1,5 +1,11 @@
 package com.minis.aiautomationhub.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Modifier
 import android.content.Context
 import android.os.SystemClock
@@ -165,7 +171,11 @@ fun HomeScreen(
             }
 
             // Баннер ожидающих подтверждений (реальные данные из репозитория)
-            if (pendingCount > 0) {
+            AnimatedVisibility(
+                visible = pendingCount > 0,
+                enter = fadeIn(tween(hubMotionDuration(220))) + expandVertically(tween(hubMotionDuration(220))),
+                exit = fadeOut(tween(hubMotionDuration(150))) + shrinkVertically(tween(hubMotionDuration(150)))
+            ) {
                 androidx.compose.foundation.layout.Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -185,6 +195,42 @@ fun HomeScreen(
                         text = "ОТКРЫТЬ →",
                         style = typography.monoSmall,
                         color = colors.warning
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = runningScriptId != null,
+                enter = fadeIn(tween(hubMotionDuration(220))) + expandVertically(tween(hubMotionDuration(220))),
+                exit = fadeOut(tween(hubMotionDuration(150))) + shrinkVertically(tween(hubMotionDuration(150)))
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = HubSpacing.s)
+                        .background(colors.surfaceElevated, HubShape.small).padding(HubSpacing.m)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = colors.plot,
+                            strokeWidth = 2.dp
+                        )
+                        Column(modifier = Modifier.weight(1f).padding(start = HubSpacing.m)) {
+                            Text("СЦЕНАРИЙ ВЫПОЛНЯЕТСЯ", style = typography.monoSmall, color = colors.plot)
+                            Text(
+                                scripts.firstOrNull { it.id == runningScriptId }?.name ?: "Подготовка запуска…",
+                                style = typography.bodyMedium,
+                                color = colors.onSurface,
+                                maxLines = 2
+                            )
+                        }
+                        androidx.compose.material3.TextButton(onClick = { runningScriptId?.let(runner::cancel) }) {
+                            Text("СТОП", style = typography.monoSmall, color = colors.error)
+                        }
+                    }
+                    androidx.compose.material3.LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().padding(top = HubSpacing.m),
+                        color = colors.plot,
+                        trackColor = colors.outline
                     )
                 }
             }

@@ -1,5 +1,16 @@
 package com.minis.aiautomationhub.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
@@ -121,6 +132,7 @@ fun commonIndexBlock(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = HubSpacing.screenPadding, top = 28.dp, end = HubSpacing.screenPadding)
+            .animateContentSize(animationSpec = tween(durationMillis = hubMotionDuration(220)))
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -141,7 +153,15 @@ fun commonIndexBlock(
                 modifier = Modifier.padding(top = 12.dp, bottom = 10.dp)
             )
         } else {
-            scripts.forEach { script ->
+            scripts.forEachIndexed { index, script ->
+                androidx.compose.runtime.key(script.id) {
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn(tween(durationMillis = hubMotionDuration(240), delayMillis = hubMotionDuration(index * 42))) +
+                            slideInVertically(tween(durationMillis = hubMotionDuration(240), delayMillis = hubMotionDuration(index * 42))) { it / 12 },
+                        exit = fadeOut(tween(durationMillis = hubMotionDuration(140))) +
+                            shrinkVertically(tween(durationMillis = hubMotionDuration(140)))
+                    ) {
                 val (statusLabel, statusColor) = when (script.status) {
                     ScriptStatus.RUNNING -> "ВЫПОЛНЯЕТСЯ" to colors.plot
                     ScriptStatus.COMPLETED -> "ГОТОВО" to colors.plot
@@ -183,6 +203,8 @@ fun commonIndexBlock(
                             .height(1.dp)
                             .background(colors.outlineVariant)
                     )
+                }
+                    }
                 }
             }
         }
@@ -299,13 +321,24 @@ fun commonTelemetryBlock(items: List<TelemetryItem>) {
                             .weight(1f)
                             .padding(vertical = HubSpacing.s)
                     ) {
-                        Text(
-                            text = item.value,
-                            style = typography.headlineLarge,
-                            color = if (item.lime) colors.plot else colors.onSurface,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
+                        AnimatedContent(
+                            targetState = item.value,
+                            transitionSpec = {
+                                (fadeIn(tween(durationMillis = hubMotionDuration(180))) +
+                                    slideInVertically(tween(durationMillis = hubMotionDuration(180))) { it / 3 }) togetherWith
+                                    (fadeOut(tween(durationMillis = hubMotionDuration(120))) +
+                                        slideOutVertically(tween(durationMillis = hubMotionDuration(120))) { -it / 3 })
+                            },
+                            label = "metric-${item.label}"
+                        ) { animatedValue ->
+                            Text(
+                                text = animatedValue,
+                                style = typography.headlineLarge,
+                                color = if (item.lime) colors.plot else colors.onSurface,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                        }
                         Text(
                             text = item.label,
                             style = typography.bodySmall,
@@ -370,6 +403,14 @@ fun commonRecentExecutions(
                     ScriptStatus.RUNNING -> "В РАБОТЕ" to colors.plot
                     ScriptStatus.QUEUED -> "В ОЧЕРЕДИ" to colors.onSurfaceVariant
                 }
+                AnimatedVisibility(
+                    visible = true,
+                    enter = fadeIn(tween(durationMillis = hubMotionDuration(220), delayMillis = hubMotionDuration(index * 38))) +
+                        slideInVertically(tween(durationMillis = hubMotionDuration(220), delayMillis = hubMotionDuration(index * 38))) { it / 10 },
+                    exit = fadeOut(tween(durationMillis = hubMotionDuration(120))) +
+                        shrinkVertically(tween(durationMillis = hubMotionDuration(120)))
+                ) {
+                Column(modifier = Modifier.animateContentSize()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -410,6 +451,8 @@ fun commonRecentExecutions(
                     androidx.compose.foundation.layout.Box(
                         modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.outlineVariant)
                     )
+                }
+                }
                 }
             }
         }
