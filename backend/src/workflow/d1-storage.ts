@@ -40,10 +40,10 @@ import {
 export class D1WorkflowStorage implements WorkflowStorage {
   constructor(private db: D1Database) {}
 
-  async list(): Promise<WorkflowListItem[]> {
+  async list(ownerId?: string): Promise<WorkflowListItem[]> {
     const result = await this.db.prepare(
-      `SELECT id, name, version, created_at, updated_at FROM workflows ORDER BY created_at DESC`
-    ).all();
+      `SELECT id, name, version, created_at, updated_at FROM workflows WHERE (? IS NULL OR owner_id = ?) ORDER BY created_at DESC`
+    ).bind(ownerId ?? null, ownerId ?? null).all();
     const rows = (result.results ?? []) as Array<{
       id: string;
       name: string;
@@ -60,10 +60,10 @@ export class D1WorkflowStorage implements WorkflowStorage {
     }));
   }
 
-  async getById(id: string): Promise<WorkflowDefinition | undefined> {
+  async getById(id: string, ownerId?: string): Promise<WorkflowDefinition | undefined> {
     const result = await this.db.prepare(
-      `SELECT id, name, version, definition, created_at, updated_at FROM workflows WHERE id = ?`
-    ).bind(id).first();
+      `SELECT id, name, version, definition, created_at, updated_at FROM workflows WHERE id = ? AND (? IS NULL OR owner_id = ?)`
+    ).bind(id, ownerId ?? null, ownerId ?? null).first();
     if (!result) return undefined;
 
     const definition = JSON.parse(result.definition as string) as {
@@ -82,7 +82,7 @@ export class D1WorkflowStorage implements WorkflowStorage {
     };
   }
 
-  async create(request: CreateWorkflowRequest): Promise<WorkflowDefinition> {
+  async create(request: CreateWorkflowRequest, ownerId?: string): Promise<WorkflowDefinition> {
     const id = `wf_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
     const now = new Date().toISOString();
     const definition = JSON.stringify({
@@ -91,10 +91,10 @@ export class D1WorkflowStorage implements WorkflowStorage {
     });
 
     await this.db.prepare(
-      `INSERT INTO workflows (id, name, version, definition, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)`
+      `INSERT INTO workflows (id, name, version, definition, created_at, updated_at, owner_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(id, request.name, 1, definition, now, now)
+      .bind(id, request.name, 1, definition, now, now, ownerId ?? null)
       .run();
 
     return {
@@ -108,8 +108,8 @@ export class D1WorkflowStorage implements WorkflowStorage {
     };
   }
 
-  async update(id: string, request: UpdateWorkflowRequest): Promise<WorkflowDefinition | undefined> {
-    const existing = await this.getById(id);
+  async update(id: string, request: UpdateWorkflowRequest, ownerId?: string): Promise<WorkflowDefinition | undefined> {
+    const existing = await this.getById(id, ownerId);
     if (!existing) return undefined;
 
     const now = new Date().toISOString();
@@ -129,9 +129,8 @@ export class D1WorkflowStorage implements WorkflowStorage {
 
     // Optimistic concurrency: обновляем только если версия в БД совпадает с прочитанной.
     const result = await this.db.prepare(
-      `UPDATE workflows SET name = ?, version = ?, definition = ?, updated_at = ? WHERE id = ? AND version = ?`
-    )
-      .bind(updated.name, updated.version, definition, updated.updatedAt, id, existing.version)
+      `UPDATE workflows SET name = ?, version = ?, definition = ?, updated_at = ? WHERE id = ? AND version = ? AND (? IS NULL OR owner_id = ?)`)
+      .bind(updated.name, updated.version, definition, updated.updatedAt, id, existing.version, ownerId ?? null, ownerId ?? null)
       .run();
 
     if ((result.meta?.changes ?? 0) === 0) {
@@ -157,6 +156,7 @@ export class D1RunStorage implements RunStorage {
     workflowVersion: number;
     workflowDefinitionSnapshot?: WorkflowDefinition;
     input?: unknown;
+    ownerId?: string;
   }): Promise<WorkflowRun> {
     const id = `run_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
     const now = new Date().toISOString();
@@ -167,10 +167,10 @@ export class D1RunStorage implements RunStorage {
     const inputJson = runData.input !== undefined ? JSON.stringify(runData.input) : null;
 
     await this.db.prepare(
-      `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at, owner_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now)
+      .bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now, runData.ownerId ?? null)
       .run();
 
     return {
@@ -185,15 +185,17 @@ export class D1RunStorage implements RunStorage {
     };
   }
 
-  async findIdempotencyKey(key: string): Promise<IdempotencyRecord | undefined> {
+  async findIdempotencyKey(key: string, ownerId?: string): Promise<IdempotencyRecord | undefined> {
+    const storedKey = `${ownerId ?? ''}:${key}`;
     const result = await this.db.prepare(
-      `SELECT key, run_id, workflow_id, request_hash, created_at FROM idempotency_keys WHERE key = ?`
-    ).bind(key).first();
+      `SELECT key, run_id, workflow_id, request_hash, created_at, owner_id FROM idempotency_keys WHERE key = ? AND (? IS NULL OR owner_id = ?)`
+    ).bind(storedKey, ownerId ?? null, ownerId ?? null).first();
 
     if (!result) return undefined;
 
     return {
-      key: result.key as string,
+      key,
+      ownerId: result.owner_id as string | undefined,
       runId: result.run_id as string,
       workflowId: result.workflow_id as string,
       requestHash: result.request_hash as string,
@@ -433,10 +435,10 @@ export class D1RunStorage implements RunStorage {
     return (result.meta?.changes ?? 0) > 0;
   }
 
-  async getById(id: string): Promise<WorkflowRun | undefined> {
+  async getById(id: string, ownerId?: string): Promise<WorkflowRun | undefined> {
     const result = await this.db.prepare(
-      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at FROM workflow_runs WHERE id = ?`
-    ).bind(id).first();
+      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at FROM workflow_runs WHERE id = ? AND (? IS NULL OR owner_id = ?)`
+    ).bind(id, ownerId ?? null, ownerId ?? null).first();
 
     if (!result) return undefined;
 
@@ -462,10 +464,10 @@ export class D1RunStorage implements RunStorage {
     };
   }
 
-  async listByWorkflow(workflowId: string): Promise<WorkflowRun[]> {
+  async listByWorkflow(workflowId: string, ownerId?: string): Promise<WorkflowRun[]> {
     const result = await this.db.prepare(
-      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at FROM workflow_runs WHERE workflow_id = ? ORDER BY created_at DESC`
-    ).bind(workflowId).all();
+      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at FROM workflow_runs WHERE workflow_id = ? AND (? IS NULL OR owner_id = ?) ORDER BY created_at DESC`
+    ).bind(workflowId, ownerId ?? null, ownerId ?? null).all();
 
     const runs: WorkflowRun[] = (result.results as Array<{
       id: string;
@@ -507,8 +509,8 @@ export class D1RunStorage implements RunStorage {
     return runs;
   }
 
-  async updateRun(id: string, updates: Partial<WorkflowRun>): Promise<WorkflowRun | undefined> {
-    const existing = await this.getById(id);
+  async updateRun(id: string, updates: Partial<WorkflowRun>, ownerId?: string): Promise<WorkflowRun | undefined> {
+    const existing = await this.getById(id, ownerId);
     if (!existing) return undefined;
 
     const updatesToApply: Record<string, unknown> = {};
