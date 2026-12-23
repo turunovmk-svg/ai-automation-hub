@@ -378,7 +378,7 @@ class MockStatement {
 
 
 
-    if (sql.startsWith('select key, run_id, workflow_id, request_hash, created_at from idempotency_keys where key')) {
+    if (sql.startsWith('select key, run_id, workflow_id, request_hash, created_at, owner_id from idempotency_keys where key')) {
 
 
 
@@ -518,7 +518,7 @@ class MockStatement {
 
 
 
-      const row = this.db.tables.workflow_runs.find(r => r.id === p[p.length - 1])
+      const row = this.db.tables.workflow_runs.find(r => r.id === p[assignments.length] && (p[assignments.length + 1] == null || r.owner_id === p[assignments.length + 2]))
 
 
 
