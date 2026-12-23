@@ -78,6 +78,13 @@ describe('Owner isolation', () => {
     })
     assert.equal(missing.status, 401)
 
+    // A persistent D1 binding must never disable auth just because the Worker
+    // was accidentally configured with ENVIRONMENT=development.
+    const developmentWithDb = await handler.fetch(new Request('https://example.test/workflows'), {
+      ENVIRONMENT: 'development', DB: db, AUTH_SECRET: secret,
+    })
+    assert.equal(developmentWithDb.status, 401)
+
     const invalid = await handler.fetch(new Request('https://example.test/workflows', {
       headers: { authorization: 'Bearer not.a.valid-token' },
     }), { ENVIRONMENT: 'production', DB: db, AUTH_SECRET: secret })
