@@ -2,6 +2,15 @@
 
 Status labels: `VERIFIED`, `PARTIAL`, `MISSING`, `UNVERIFIED`. A status may only be upgraded with evidence in `docs/REQUIREMENTS_LEDGER.md`.
 
+## Active implementation slice — 2026-12-23
+
+- [x] Preserve selected output-port identity for manually created graph edges (`ScriptDefinition.connectionPorts`); retain backward compatibility for legacy `connections` JSON.
+- [x] Render and list manual edges with their port IDs; allow deletion of a specific port edge without deleting another edge from the same node to the same target.
+- [x] Clean port-aware edges when deleting nested/top-level steps; validate port IDs against the source node's available ports.
+- [x] Add regression coverage for port-aware JSON round-trip, invalid ports and legacy edge loading. Exact-head CI passed on retry: [run 51263850561](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51263850561).
+- [ ] Implement graph/runtime parity: `ScriptEngine` must follow supported explicit edges or clearly reject unsupported custom graph execution before any side effects. Account for condition and confirmation ports, loops/foreach, nested steps, checkpoint/resume, cancellation, and step limits.
+- [ ] Do not mark arbitrary manual edge execution complete until a full execution design and end-to-end evidence exists.
+
 ## P0 — establish a trustworthy baseline (no build)
 - [ ] Inventory all branches, open/closed PRs, commit ancestry, and branch stacking.
 - [ ] Verify repository root, branch, HEAD, and dirty-tree status in the actual working environment before local edits.

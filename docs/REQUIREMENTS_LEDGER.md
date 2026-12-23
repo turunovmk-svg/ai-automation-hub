@@ -2,16 +2,17 @@
 
 ## Latest continuation checkpoint — 2026-12-23
 
-This is the newest source checkpoint and supersedes older dated status snapshots below. Start here, then use the requirements ledger and backlog for detailed work.
+This is the current source-of-truth snapshot. Older dated checkpoints below are historical; use the requirements ledger and backlog for detailed status.
 
-- Active source branch: fix/p0-main-kotlin-compile-2026-12-22; source HEAD 79331510708d4ec8ca51fd50e6566a8ba87e3aaf.
-- main remains unchanged at 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd. PR #23 remains draft/open/unmerged. No merge, APK packaging, device testing, deployment or release.
-- Exact-head GitHub Actions [run 51262239791](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51262239791) passed on 79331510708d4ec8ca51fd50e6566a8ba87e3aaf: Android Kotlin compilation and unit tests (without APK packaging), plus backend type-check/build/tests, Worker tests, SQL atomicity and HTTP smoke checks.
-- Recent functional work: production ScriptStore uses transactional SQLite and migrates legacy SharedPreferences entries without deleting the recovery copy; repository batch writes/deletes are transactional; graph canvas has pan/pinch/center/fit/zoom reset; history trimming is batched and skipped after failed record writes; editor validation issues now show error/warning counts and can open the exact affected step; graph editor explains how to create links and offers an explicit cancel action for a pending link.
-- The source candidate is CI-green, but manual graph connections are currently stored/rendered and validated while ScriptEngine executes structured step sequences; full execution semantics for arbitrary manual edges remain an explicit core-engine gap, not a completed feature.
-- Overall product readiness estimate: **39%** (small increase reflects editor repair affordances and graph-link discoverability; this is a conservative engineering estimate, not a test score).
-- Remaining estimate: **6–12 weeks / 155–275 engineering hours**. Priority order: (1) editor/runtime graph semantics and nested-step editing; (2) persistence/recovery/idempotency/cancellation; (3) preflight, safe import/export and explain-and-fix; (4) SSRF/WebView and secret/header lifecycle; (5) Worker owner-scoped authorization and Issue #24; (6) managed browser agent/profile isolation; (7) Telegram Saved Messages search/dedupe and X/TikTok feasibility; (8) reconcile PRs #15–#21 by file/patch; (9) separately approved APK/device validation only after gates pass.
-- A separate docs branch's CI run [51260675448](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51260675448) failed Android compilation on multiple existing unrelated files (VaultCrypto.kt, IntegrationChecker.kt, TikTokPublisher.kt, HttpEngine.kt, ScriptRunnerWorker.kt, AiScreen.kt, BrowserScreen.kt, HomeScreen.kt, IntegrationsScreen.kt, StepEditDialog.kt). This does not invalidate the successful exact-head source-branch run, but the docs branch must not be merged wholesale; its code snapshot needs patch-level reconciliation. Canonical docs are being placed on the active source branch so the working entry point is available beside the code.
+- Repository: `turunovmk-svg/ai-automation-hub`; active branch: `fix/p0-main-kotlin-compile-2026-12-22`; current source HEAD: `1a2c090e3bfa1de9b40dac146a8f71c71f2c418e`.
+- `main` remains unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; PR #23 remains open/draft/unmerged. No APK packaging, device testing, merge, deployment or release.
+- Exact-head GitHub Actions run [51263850561, attempt 2](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51263850561) passed Android Kotlin compile and unit tests (no APK packaging) and backend checks. The first attempt hit transient remote Maven fetch failures in 18 tests; retry passed without source changes.
+- Graph editor work: canvas pan/pinch/center/fit/reset, validation errors can open the affected step, connect gesture is explained, pending connection can be cancelled, and manual connections now persist the selected output port (`true`, `false`, `confirm`, `cancel`, etc.) instead of losing it. `ScriptDefinition.connectionPorts` is backward-compatible with old JSON and legacy `connections`; graph builder renders port-aware edges, validator rejects a nonexistent source port, the UI lists/removes connections by port, and deleting a step cleans both maps. Regression coverage includes JSON round-trip, invalid-port validation and legacy-edge compatibility.
+- IMPORTANT REMAINING GAP: port-aware connections are now represented correctly in the editor model, but arbitrary manual graph edges still are not executed by `ScriptEngine`; do not mark graph/runtime parity complete. Next implement the execution model safely with conditions, loops, confirmation branches, checkpoints and cancellation accounted for.
+- Production `ScriptStore` uses transactional SQLite and migrates legacy SharedPreferences entries while retaining the old copy for recovery; repository batch writes/deletes are transactional.
+- Overall product readiness estimate remains **39%**. Remaining work estimate **6–12 weeks / 155–275 engineering hours**.
+- Ordered priorities: (1) editor/runtime graph execution parity and nested-step editing; (2) process-death/reboot recovery, idempotency, cancellation, locks and persistence failure UX; (3) preflight, safe import/export and explain-and-fix; (4) URL/SSRF/WebView boundaries and secret/header lifecycle; (5) backend owner-scoped authorization and Issue #24; (6) managed AI browser plan-act-observe-verify with profile isolation; (7) Telegram Saved Messages search/dedupe and X/TikTok feasibility; (8) reconcile PRs #15–#21 patch-by-patch; (9) request separate approval for APK/device validation only after gates pass.
+- PR #23 and `main` are intentionally untouched beyond the existing PR branch. Do not merge the divergent docs branch wholesale; reconcile its source patches individually.
 
 ## Current source checkpoint — 2026-12-23 (authoritative)
 
@@ -25,7 +26,7 @@ This is the newest source checkpoint and supersedes older dated status snapshots
 
 ---
 
-Last reviewed: 2026-12-23 (source candidate 79331510708d4ec8ca51fd50e6566a8ba87e3aaf; exact-head GitHub Actions run 51262239791 passed Android compile/unit tests without APK packaging and backend checks).
+Last reviewed: 2026-12-23 (source HEAD 1a2c090e3bfa1de9b40dac146a8f71c71f2c418e; GitHub Actions run 51263850561 attempt 2 passed Android compile/unit tests without APK packaging and backend checks).
 Legend:
 - **VERIFIED** — implementation and relevant verification evidence are available.
 - **PARTIAL** — some implementation exists, but scope or integration is incomplete.
