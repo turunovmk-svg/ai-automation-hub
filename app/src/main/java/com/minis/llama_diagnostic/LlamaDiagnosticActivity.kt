@@ -27,7 +27,9 @@ class LlamaDiagnosticActivity : ComponentActivity() {
     private lateinit var logText: TextView
     private lateinit var deviceInfoText: TextView
     private lateinit var metricsText: TextView
+    private lateinit var runtimeStatusText: TextView
     private val actionButtons = mutableListOf<Button>()
+    private val nativeRequiredButtons = mutableListOf<Button>()
 
     private val pickFileLauncher: ActivityResultLauncher<Array<String>> =
         registerForActivityResult(OpenDocument()) { uri: Uri? ->
@@ -74,10 +76,21 @@ class LlamaDiagnosticActivity : ComponentActivity() {
         styleText(deviceInfoText, Color.rgb(243, 240, 232), "sans-serif", 14f)
         layout.addView(deviceInfoText)
 
+        runtimeStatusText = TextView(this)
+        runtimeStatusText.setPadding(dp(12), dp(10), dp(12), dp(10))
+        runtimeStatusText.setBackgroundColor(Color.rgb(24, 27, 29))
+        runtimeStatusText.textSize = 12f
+        runtimeStatusText.typeface = Typeface.create("monospace", Typeface.BOLD)
+        layout.addView(runtimeStatusText, android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(12); bottomMargin = dp(12) })
+
         val selectBtn = Button(this)
         selectBtn.text = "ВЫБРАТЬ ФАЙЛ GGUF"
         selectBtn.setOnClickListener { pickFileLauncher.launch(arrayOf("*/*")) }
         actionButtons.add(selectBtn)
+        nativeRequiredButtons.add(selectBtn)
         layout.addView(selectBtn)
 
         modelPathText = TextView(this)
@@ -89,18 +102,21 @@ class LlamaDiagnosticActivity : ComponentActivity() {
         loadBtn.text = "ЗАГРУЗИТЬ МОДЕЛЬ"
         loadBtn.setOnClickListener { viewModel.loadModel() }
         actionButtons.add(loadBtn)
+        nativeRequiredButtons.add(loadBtn)
         layout.addView(loadBtn)
 
         val prepareBtn = Button(this)
         prepareBtn.text = "ПОДГОТОВИТЬ КОНТЕКСТ"
         prepareBtn.setOnClickListener { viewModel.prepareContext() }
         actionButtons.add(prepareBtn)
+        nativeRequiredButtons.add(prepareBtn)
         layout.addView(prepareBtn)
 
         val runBtn = Button(this)
         runBtn.text = "ЗАПУСТИТЬ ДИАГНОСТИКУ"
         runBtn.setOnClickListener { viewModel.runDiagnostic() }
         actionButtons.add(runBtn)
+        nativeRequiredButtons.add(runBtn)
         layout.addView(runBtn)
 
         val cancelBtn = Button(this)
@@ -116,6 +132,7 @@ class LlamaDiagnosticActivity : ComponentActivity() {
         unloadBtn.text = "ВЫГРУЗИТЬ МОДЕЛЬ"
         unloadBtn.setOnClickListener { viewModel.unloadModel() }
         actionButtons.add(unloadBtn)
+        nativeRequiredButtons.add(unloadBtn)
         layout.addView(unloadBtn)
 
         val exportBtn = Button(this)
@@ -188,6 +205,16 @@ class LlamaDiagnosticActivity : ComponentActivity() {
     private fun updateUI() {
         val busy = viewModel.isBusy
         actionButtons.forEach { it.isEnabled = !busy || it.text == "ОТМЕНИТЬ ОПЕРАЦИЮ" }
+        nativeRequiredButtons.forEach { it.isEnabled = !busy && viewModel.nativeRuntimeAvailable }
+        runtimeStatusText.text = if (viewModel.nativeRuntimeAvailable) {
+            "NATIVE ENGINE · ДОСТУПЕН\\nВыберите GGUF-модель для локальной диагностики."
+        } else {
+            "NATIVE ENGINE · НЕ СОБРАН\\n${viewModel.nativeRuntimeMessage ?: "Нативная библиотека llama.cpp отсутствует."}"
+        }
+        runtimeStatusText.setTextColor(
+            if (viewModel.nativeRuntimeAvailable) Color.rgb(198, 242, 78)
+            else Color.rgb(255, 174, 107)
+        )
         modelPathText.text = "Файл: ${viewModel.modelPath.substringAfterLast('/').ifEmpty { "не выбран" }} (${viewModel.modelSizeBytes / 1024 / 1024.0} МБ)"
         metricsText.text = "Загрузка: ${viewModel.loadTimeMs} мс | Первый токен: ${viewModel.ttftMs} ms | Токены: ${viewModel.tokensGenerated} | Скорость: ${viewModel.speedTps} ток/с | PSS: ${viewModel.pssKb} KB"
         logText.text = viewModel.generationLog

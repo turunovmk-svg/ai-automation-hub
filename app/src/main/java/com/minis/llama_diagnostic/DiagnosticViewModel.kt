@@ -62,6 +62,12 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
             )
         }
 
+    val nativeRuntimeAvailable: Boolean
+        get() = engine !is UnavailableInferenceEngine
+
+    val nativeRuntimeMessage: String?
+        get() = (engine.state.value as? InferenceEngine.EngineState.Error)?.message
+
     var deviceInfo = ""
 
     // All long-running native operations (model copy, load, context preparation,
