@@ -116,6 +116,14 @@ internal fun RunPreflightDialog(
                                     color = colors.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 2.dp)
                                 )
+                                if (action.executionPath.isNotBlank()) {
+                                    Text(
+                                        action.executionPath,
+                                        style = typography.monoSmall,
+                                        color = colors.plot,
+                                        modifier = Modifier.padding(top = 5.dp)
+                                    )
+                                }
                                 if (action.requiresConfirmation) {
                                     Text(
                                         "ВНЕШНЕЕ ДЕЙСТВИЕ · ПРОВЕРЬТЕ",
