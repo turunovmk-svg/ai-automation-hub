@@ -2,13 +2,14 @@
 
 This is the compact entry point for continuing implementation. The requirements ledger is canonical for feature-level acceptance criteria; older dated entries there are historical checkpoints, not current status.
 
-## Current development checkpoint — 2026-12-23
+## Current development checkpoint — 2026-12-23 (refreshed after run #1000)
 
 - Repository: `turunovmk-svg/ai-automation-hub`
 - Active branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Exact current HEAD: `0d68a3953a939f802d814bb52980a289e6a721a3` — [commit](https://github.com/turunovmk-svg/ai-automation-hub/commit/0d68a3953a939f802d814bb52980a289e6a721a3).
+- Latest source-code commit: `98463b0c1eee841bd528647a2284edef88a2980c` — [commit](https://github.com/turunovmk-svg/ai-automation-hub/commit/98463b0c1eee841bd528647a2284edef88a2980c). Subsequent commits in this documentation refresh do not change application/backend source.
 - PR #23 is open, draft and unmerged. `main` is unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
-- Exact-head GitHub Actions run [#997](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51369255499) completed successfully: Android source compilation + JVM unit tests and backend checks/tests all passed. Android CI explicitly does **not** package an APK.
+- Previous source baseline `4e3d64d1fc381b14c95f848bbc444eb91f48c778` passed exact-head GitHub Actions run [#1000](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51381207183): Android source compilation + JVM unit tests and backend checks/tests all passed. Android CI explicitly does **not** package an APK.
+- New source commit `98463b0c1eee841bd528647a2284edef88a2980c` catches exceptions from secret deletion and reports failure without falsely claiming deletion. Exact-head CI for this change has not yet been observed; run #1000 predates it. No device test has been performed.
 - The preceding run [#988](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51364576019) failed one nested-condition resume regression test (388 tests, 1 failed). A subsequent branch commit corrected the Foreach-resume assertion to match the safe fail-closed contract because the checkpoint format does not preserve iteration position; run #997 then passed on the newer source SHA.
 - Verified behavior: resume checkpoints are bound to executable workflow fingerprints; nested side-effect completion is checkpointed before cancellation is observed; unsafe resume inside a loop fails closed instead of replaying earlier external effects. Exactly-once external delivery still cannot be guaranteed across process death between an external API completing and durable checkpoint persistence.
 - Structured controls in manually connected graph execution (`Condition`, `Loop`, `Foreach`, `UserConfirmation`) remain intentionally unsupported by the graph interpreter. The safe rejection is not full graph/runtime parity.
