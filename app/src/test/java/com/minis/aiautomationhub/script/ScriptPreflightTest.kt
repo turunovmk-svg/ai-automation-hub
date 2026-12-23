@@ -180,4 +180,48 @@ class ScriptPreflightTest {
         assertFalse(preview.canRun)
         assertTrue(preview.validationIssues.any { it.message.contains("Сценарий пуст") })
     }
+
+    @Test
+    fun `preflight distinguishes read-only Android operations from state-changing navigation`() {
+        val script = ScriptDefinition(
+            id = "android-action-risk",
+            name = "Android action risk",
+            steps = listOf(
+                ScriptStep.AndroidAppAction(
+                    operation = AndroidActionOperation.READ_TEXT_BY_VIEW_ID,
+                    targetPackage = "com.android.settings",
+                    selector = "title",
+                    id = "read"
+                ),
+                ScriptStep.AndroidAppAction(
+                    operation = AndroidActionOperation.WAIT_FOR_TEXT,
+                    targetPackage = "com.android.settings",
+                    selector = "Network",
+                    id = "wait"
+                ),
+                ScriptStep.AndroidAppAction(
+                    operation = AndroidActionOperation.SCROLL_FORWARD,
+                    targetPackage = "com.android.settings",
+                    selector = "",
+                    id = "scroll"
+                ),
+                ScriptStep.AndroidAppAction(
+                    operation = AndroidActionOperation.PRESS_BACK,
+                    targetPackage = "com.android.settings",
+                    selector = "",
+                    id = "back"
+                )
+            )
+        )
+
+        val preview = ScriptPreflight.inspect(script)
+        val actions = preview.actions.associateBy { it.stepId }
+
+        assertFalse(actions.getValue("read").requiresConfirmation)
+        assertFalse(actions.getValue("wait").requiresConfirmation)
+        assertTrue(actions.getValue("scroll").requiresConfirmation)
+        assertTrue(actions.getValue("back").requiresConfirmation)
+        assertTrue(actions.getValue("read").effect.contains("Чтение"))
+        assertTrue(actions.getValue("back").effect.contains("Навигационное"))
+    }
 }
