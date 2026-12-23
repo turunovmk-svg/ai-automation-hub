@@ -179,36 +179,48 @@ class ScriptGraphEngineConsistencyTest {
         assertTrue(issues.any { it.stepId == "source" && it.severity == Severity.ERROR && it.message.contains("порт") })
     }
     @Test
-    fun `manual graph edges fail before any host side effects`() {
-        val scripts = listOf(
-            ScriptDefinition(
-                id = "legacy-manual-edge",
-                name = "Legacy manual edge",
-                steps = listOf(
-                    ScriptStep.Notification("source", "SHOULD-NOT-RUN", id = "source"),
-                    ScriptStep.Notification("target", "SHOULD-NOT-RUN", id = "target")
-                ),
-                connections = mapOf("source" to listOf("target"))
+    fun `manual leaf graph follows explicit edges instead of list order`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-leaf-graph",
+            name = "Manual leaf graph",
+            steps = listOf(
+                ScriptStep.Notification("A", "A", id = "a"),
+                ScriptStep.Notification("B", "B-MUST-NOT-RUN", id = "b"),
+                ScriptStep.Notification("C", "C", id = "c")
             ),
-            ScriptDefinition(
-                id = "port-aware-manual-edge",
-                name = "Port-aware manual edge",
-                steps = listOf(
-                    ScriptStep.Notification("source", "SHOULD-NOT-RUN", id = "source"),
-                    ScriptStep.Notification("target", "SHOULD-NOT-RUN", id = "target")
-                ),
-                connectionPorts = mapOf("source" to mapOf("out" to listOf("target")))
-            )
+            connections = mapOf("a" to listOf("c"))
         )
 
-        scripts.forEach { script ->
-            val host = FakeHost()
-            lateinit var result: ExecutionResult
-            runTest { result = ScriptEngine(host).execute(script) }
-            assertEquals(ScriptStatus.FAILED, result.status)
-            assertEquals("UNSUPPORTED_CUSTOM_GRAPH", result.error)
-            assertTrue(host.notifications.isEmpty())
-        }
+        val host = FakeHost()
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(listOf("A", "C"), host.notifications)
+        assertTrue(result.error == null)
+    }
+
+    @Test
+    fun `manual graph with structured control fails before side effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-structured-graph",
+            name = "Manual structured graph",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Bool(true), operator = "==", right = ScriptValue.Bool(true),
+                    onTrue = listOf(ScriptStep.Notification("T", "SHOULD-NOT-RUN", id = "t")),
+                    onFalse = emptyList(), id = "condition"
+                ),
+                ScriptStep.Notification("N", "SHOULD-NOT-RUN", id = "next")
+            ),
+            connectionPorts = mapOf("condition" to mapOf("true" to listOf("next")))
+        )
+
+        val host = FakeHost()
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("UNSUPPORTED_STRUCTURED_GRAPH", result.error)
+        assertTrue(host.notifications.isEmpty())
     }
 
     @Test
