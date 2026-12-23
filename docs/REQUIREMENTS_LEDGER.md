@@ -2314,3 +2314,10 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Both workflow API and account Worker verifiers now reject tokens with an expiration beyond the supported 30-day session lifetime, future `nbf`/ `iat` claims beyond a 60-second clock-skew allowance, malformed temporal claims, or an issue time that permits an excessive lifetime.
 - The account Worker exposes its verifier to direct unit tests; regression coverage checks accepted ordinary tokens and rejected future/overlong tokens.
 - No deployment or secret changes were made. Exact-head GitHub Actions is required to validate the patch.
+
+
+### Secret preflight integrity — 2026-12-23
+
+- Runtime and scenario-detail preflight now exclude names reported by `AppSecrets.corruptedNames()`, not just secrets absent from the name index. A damaged Keystore entry therefore blocks the scenario before its first side effect instead of failing midway through execution.
+- The UI and execution boundary use the same availability rule. If the runtime cannot inspect secret state, execution fails closed; the UI falls back to an empty available-name set so referenced credentials remain blocked.
+- Added a regression test for corrupted-secret exclusion and safe name-only reporting. This batch is not verified until exact-head GitHub Actions completes.

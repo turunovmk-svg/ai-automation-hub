@@ -75,7 +75,13 @@ class ScriptRunner(private val context: Context) {
         // Fail before any external side effect if a referenced credential is absent or
         // unreadable. Checking names only avoids putting credential values in logs.
         val missingSecrets = runCatching {
-            ScriptSecretRequirements.missingNames(script, AppSecrets.names().toSet())
+            ScriptSecretRequirements.missingNames(
+                script,
+                ScriptSecretRequirements.usableNames(
+                    AppSecrets.names().toSet(),
+                    AppSecrets.corruptedNames()
+                )
+            )
         }.getOrNull()
         if (missingSecrets == null || missingSecrets.isNotEmpty()) {
             val blocked = ExecutionResult(

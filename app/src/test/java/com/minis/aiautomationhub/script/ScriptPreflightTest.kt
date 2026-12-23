@@ -134,6 +134,24 @@ class ScriptPreflightTest {
     }
 
     @Test
+    fun `corrupted secrets are excluded from preflight availability`() {
+        val known = setOf("GOOD_TOKEN", "BROKEN_TOKEN", "NOTICE_TITLE")
+        val corrupted = setOf("BROKEN_TOKEN")
+
+        val usable = ScriptSecretRequirements.usableNames(known, corrupted)
+
+        assertEquals(setOf("GOOD_TOKEN", "NOTICE_TITLE"), usable)
+        assertEquals(listOf("BROKEN_TOKEN"), ScriptSecretRequirements.missingNames(
+            ScriptDefinition(
+                id = "corrupt-secret",
+                name = "Corrupt secret",
+                steps = listOf(ScriptStep.Log("{{secret:BROKEN_TOKEN}}", id = "log"))
+            ),
+            usable
+        ))
+    }
+
+    @Test
     fun `preflight rejects empty workflow and never executes a step`() {
         val preview = ScriptPreflight.inspect(ScriptDefinition(id = "empty", name = "Empty"))
 

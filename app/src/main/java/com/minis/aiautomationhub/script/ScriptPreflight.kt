@@ -120,6 +120,9 @@ object ScriptSecretRequirements {
             .toSet()
     }
 
+    fun usableNames(knownNames: Set<String>, corruptedNames: Set<String>): Set<String> =
+        knownNames - corruptedNames
+
     fun missingNames(script: ScriptDefinition, availableSecretNames: Set<String>): List<String> =
         requiredNames(script).filterNot(availableSecretNames::contains).sorted()
 }

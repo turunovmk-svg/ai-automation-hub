@@ -91,7 +91,14 @@ fun ScenarioDetailScreen(
                         modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp)
                     )
                 }
-                val availableSecretNames = remember(scenarioId, refreshVersion) { AppSecrets.names().toSet() }
+                val availableSecretNames = remember(scenarioId, refreshVersion) {
+                    runCatching {
+                        com.minis.aiautomationhub.script.ScriptSecretRequirements.usableNames(
+                            AppSecrets.names().toSet(),
+                            AppSecrets.corruptedNames()
+                        )
+                    }.getOrDefault(emptySet())
+                }
                 val preflight = remember(scenarioId, refreshVersion, script.id, script.version, script.steps, availableSecretNames) {
                     ScriptPreflight.inspect(script, availableSecretNames)
                 }
