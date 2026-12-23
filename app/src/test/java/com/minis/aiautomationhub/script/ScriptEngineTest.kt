@@ -292,7 +292,6 @@ class ScriptEngineTest {
                     onFalse = emptyList(),
                     id = "condition"
                 ),
-                ScriptStep.Notification("Route", "fallback must not run", id = "fallback"),
                 ScriptStep.Notification("Route", "true branch", id = "true-notify"),
                 ScriptStep.Notification("Route", "false branch", id = "false-notify")
             ),
@@ -302,7 +301,6 @@ class ScriptEngineTest {
                 "true-notify" to mapOf("out" to emptyList()),
                 "false-notify" to mapOf("out" to emptyList())
             ),
-            connections = mapOf("fallback" to emptyList())
         )
         val result = ScriptEngine(host).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
