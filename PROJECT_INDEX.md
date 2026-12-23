@@ -6,9 +6,9 @@ This is the compact entry point for continuing implementation. The requirements 
 
 - Repository: `turunovmk-svg/ai-automation-hub`
 - Active branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Latest source change: `110f6a3acb9015bf2b0718865782e9f654211186`; exact-head CI for this source+docs batch is pending.
-- Last confirmed green source: `fd6627d10dcb68148674cd9e5f674764a03fd16c`, [run #51451047848](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51451047848), Android Kotlin compilation/JVM unit tests and backend checks/tests; no APK packaging.
-- Runtime: fixed repeated nested Loop/Foreach execution, added repeated-condition and unsafe-loop-resume regression coverage, made loop-resume guard linear-time, and reset repeated-execution depth at start of engine execution.
+- Latest source change: `5f252be44ceb8f5e96d9e0d660b129fc407c9b32`; exact-head Android CI is still running.
+- Last confirmed green source: `fd6627d10dcb68148674cd9e5f674764a03fd16c`, [run #51451047848](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51451047848). New exact-head run [#51453234226](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51453234226): backend passed; Android compilation/unit tests pending at last check. No APK packaging.
+- Runtime: fixed repeated nested Loop/Foreach execution, added unsafe-loop-resume coverage, made the loop-resume guard linear-time, reset repeated-execution depth at execution start, and serialized shared ScriptEngine calls with a coroutine Mutex plus an isolation regression test.
 - Design: MagicPath “Оперативный лист” prototype built and type-checked; responsive graphite/lime dashboard with Archivo + IBM Plex Mono. It is not yet integrated into Compose.
 - PR #23 remains open/draft/unmerged. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
 - No device test, merge, deploy, release or APK packaging. Major gaps: Compose visual integration/accessibility review; durable process-death resume; production Worker/D1 owner isolation and dispatch; managed browser agent loop; provider/social integration; native Llama Diagnostic inference validation.
