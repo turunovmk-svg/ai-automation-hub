@@ -264,7 +264,7 @@ fun DiagnosticsScreen(
                 Button(
                     onClick = {
                         runCatching {
-                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }
                     },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp),
@@ -295,7 +295,7 @@ fun DiagnosticsScreen(
             Button(
                 onClick = {
                     runCatching {
-                        context.startActivity(Intent().setClassName(context.packageName, "com.minis.llama.diagnostic.LlamaDiagnosticActivity"))
+                        context.startActivity(Intent().setClassName(context.packageName, "com.minis.llama.diagnostic.LlamaDiagnosticActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }.onFailure {
                         Toast.makeText(context, "Не удалось открыть Llama Diagnostic: ${it.message}", Toast.LENGTH_LONG).show()
                     }
