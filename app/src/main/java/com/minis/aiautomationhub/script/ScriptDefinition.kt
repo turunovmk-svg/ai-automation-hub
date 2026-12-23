@@ -188,8 +188,7 @@ data class ScriptDefinition(
                     status = status
                 )
                 if (!hasSafeGraphMetadata(normalized, stepIds)) return null
-                normalized.copy(
-                )
+                normalized
             } catch (e: Exception) {
                 null
             }
