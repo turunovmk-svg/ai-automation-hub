@@ -2,16 +2,18 @@
 
 This is the compact entry point for continuing implementation. The requirements ledger is canonical for feature-level acceptance criteria; older dated entries there are historical checkpoints, not current status.
 
-## Current development checkpoint — 2026-12-23
+## Current development checkpoint — 2026-12-23 18:20 EET
 
 - Repository: `turunovmk-svg/ai-automation-hub`
 - Active branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Latest source commit in this batch before this index update: `9d7e10baf19cfa46ef915e627379b3c1e97be961`.
-- PR #23 remains open/draft/unmerged. `main` remains unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
-- This batch strengthens template-save interaction and safe import of workflows: nested step trees are bounded/validated iteratively, duplicate IDs and dangling graph edges are rejected, and canvas coordinates/dimensions must be finite and within bounds. Serialization tests were added for malformed graph metadata and nested branches.
-- GitHub Actions workflow now cancels superseded runs for the same branch/PR and is source-only: `:app:compileDebugKotlin :app:testDebugUnitTest` plus backend checks, with no APK packaging.
-- The latest exact-head check is not yet confirmed green for the newest code/tests. Do not infer success from older runs. See `docs/REQUIREMENTS_LEDGER.md` for the current hardening checkpoint and ordered remaining plan.
-- **Do not package an APK or test on the POCO M5 until development reaches the agreed readiness gate and the user separately authorizes real-device testing.** Do not merge, deploy or release.
+- Exact current HEAD: `0d68a3953a939f802d814bb52980a289e6a721a3` — [commit](https://github.com/turunovmk-svg/ai-automation-hub/commit/0d68a3953a939f802d814bb52980a289e6a721a3).
+- PR #23 is open, draft and unmerged. `main` is unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Exact-head GitHub Actions run [#997](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51369255499) completed successfully: Android source compilation + JVM unit tests and backend checks/tests all passed. Android CI explicitly does **not** package an APK.
+- The preceding run [#988](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51364576019) failed one existing nested-condition resume regression test (388 tests, 1 failed). A subsequent branch commit updated the Foreach-resume test to assert fail-closed behavior because the checkpoint format does not preserve iteration position; exact-head run #997 then passed. Preserve this history; do not treat the failed run as current.
+- Verified behavior: resume checkpoints are bound to executable workflow fingerprints; nested side-effect completion is checkpointed before cancellation is observed; unsafe resume inside a loop fails closed instead of replaying earlier external effects. Exactly-once external delivery still cannot be guaranteed across process death between an external API completing and durable checkpoint persistence.
+- Structured controls in manually connected graph execution (`Condition`, `Loop`, `Foreach`, `UserConfirmation`) remain intentionally unsupported by the graph interpreter. The safe rejection is not full graph/runtime parity.
+- **Documentation defect found during this diagnostic:** root `README.md` was referenced by the canonical chain but did not exist on the active branch. A minimal README is being added to restore the intended `README.md → PROJECT_INDEX.md → docs/REQUIREMENTS_LEDGER.md` entry path.
+- **Build/test boundary:** source-only GitHub Actions checks are permitted; no APK packaging, device tests, merge, deploy or release. Do not test on POCO M5 until separately authorized.
 
 ## Implemented in the current candidate
 
@@ -44,7 +46,7 @@ This is the compact entry point for continuing implementation. The requirements 
 
 ## Readiness estimate
 
-- Overall product completion: **45%** (scope estimate, not test coverage).
+- Overall product completion: **45%** (scope estimate, not test coverage; this diagnostic does not justify a percentage increase).
 - Remaining product work: **55%**.
 - Remaining engineering estimate: approximately **140–250 hours / 6–11 weeks**. This is a planning estimate, not a delivery guarantee.
 - APK/device/release readiness remains **0%**; the user has not authorized packaging, deployment or device testing.
@@ -64,6 +66,7 @@ This is the compact entry point for continuing implementation. The requirements 
 ## Mandatory continuation routine
 
 - Start from the latest GitHub branch HEAD, not an old local copy.
+- First read `README.md`, then this index, then the requirements ledger; after each coherent batch update the exact SHA, CI run, known failures, user-action blockers and ordered plan here.
 - Work in coherent implementation batches and verify each completed slice on its exact SHA.
 - Fix real failures immediately; do not replace missing functionality with stubs or inflate readiness for documentation-only changes.
 - Keep one canonical index and requirements ledger; avoid duplicate project documents and standalone Llama Diagnostic apps/workflows.
