@@ -3,6 +3,7 @@ package com.minis.aiautomationhub.script
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.sync.Mutex
 
 /** Защита от бесконечных/ресурсоёмких циклов (паспорт §4.1). */
 const val MAX_LOOP_ITERATIONS = 1000
@@ -68,6 +69,9 @@ class ScriptEngine(
     private val maxHttpTimeoutMs: Long = 60_000L
 ) {
 
+    /** Execution mutates engine-wide state; concurrent calls must never share that state. */
+    private val executionMutex = Mutex()
+
     private val variables = mutableMapOf<String, ScriptValue>()
     private val logLines = mutableListOf<String>()
     private val toolResults = mutableListOf<ToolResult>()
@@ -122,6 +126,19 @@ class ScriptEngine(
     suspend fun execute(
         script: ScriptDefinition,
         resumeFrom: ExecutionCheckpoint? = null
+    ): ExecutionResult {
+        executionMutex.lock()
+        try {
+            return executeLocked(script, resumeFrom)
+        } finally {
+            executionMutex.unlock()
+        }
+    }
+
+    /** All mutable execution state below is protected by [executionMutex]. */
+    private suspend fun executeLocked(
+        script: ScriptDefinition,
+        resumeFrom: ExecutionCheckpoint?
     ): ExecutionResult {
         val startTime = System.currentTimeMillis()
         variables.clear()
