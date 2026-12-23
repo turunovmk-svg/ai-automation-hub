@@ -72,6 +72,22 @@ class ScriptRunner(private val context: Context) {
         // relying on a later runner.cancel() alone can therefore lose the stop signal.
         val executionJob = currentCoroutineContext()[Job]
 
+        // Fail before any external side effect if a referenced credential is absent or
+        // unreadable. Checking names only avoids putting credential values in logs.
+        val missingSecrets = runCatching {
+            ScriptSecretRequirements.missingNames(script, AppSecrets.names().toSet())
+        }.getOrDefault(emptyList())
+        if (missingSecrets.isNotEmpty()) {
+            val blocked = ExecutionResult(
+                status = ScriptStatus.FAILED,
+                log = listOf("Запуск остановлен до выполнения: отсутствуют или недоступны секреты: ${missingSecrets.joinToString(", ")}"),
+                durationMs = 0,
+                error = "MISSING_SECRETS"
+            )
+            recordExecution(script, blocked)
+            return@withContext blocked
+        }
+
         // Validate at the execution boundary too: imports, schedules and background workers
         // must not bypass the editor's validation gate.
         val validationIssues = runCatching { ScriptGraphValidator.validate(script) }.getOrNull()
