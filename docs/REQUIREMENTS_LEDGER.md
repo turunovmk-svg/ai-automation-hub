@@ -1,21 +1,20 @@
-## Current implementation checkpoint — 2026-12-23, source HEAD `b7cc7f5bad2d69d6db6198bb598fa75a3a789735`
+## Current implementation checkpoint — 2026-12-24, source HEAD `fd6627d10dcb68148674cd9e5f674764a03fd16c`
 
-- Exact-head verification: previous source SHA `c0958492d1653a21ed2d32d3b4a5df98490de7f6` passed [GitHub Actions run #1093](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51443180549): Android Kotlin compile/JVM unit tests and backend checks/tests; no APK packaging. The current source and documentation commits after that run are pending exact-head verification.
-- Dashboard pre-run review runs graph/secret inspection off the UI thread, blocks invalid workflows and missing/corrupt secrets, fails closed if secret inspection throws, and does not start the runner until explicit confirmation. Preview never displays request bodies or secret values and limits displayed action rows to 50.
-- Android action risk classification is now more precise: `READ_TEXT_BY_VIEW_ID` and `WAIT_FOR_TEXT` are labeled read-only and do not request side-effect confirmation; scroll and Back navigation are visibly marked as state-changing. Regression coverage added in `ScriptPreflightTest.kt`.
-- Graph UX includes Bézier edges, active node/port emphasis and reduced-motion-aware animation; references/checklist: `docs/design/OPEN_UI_MOTION_REFERENCES.md`.
-- PR #23 remains open/draft/unmerged; branch `fix/p0-main-kotlin-compile-2026-12-22`; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, merge, deployment or release.
+- Exact-head GitHub Actions run [#51451047848](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51451047848) passed both jobs on this exact source SHA: Android Kotlin compilation + JVM unit tests and backend checks/tests. No APK packaging.
+- Runtime correctness batch: fixed nested `Loop`/`Foreach` body execution so stable completed-step IDs do not suppress repeated iterations; nested conditions inherit the non-resumable iteration scope. Added regression test `repeated loop executes nested condition body on every iteration` in `ScriptEngineTest.kt`.
+- MagicPath design prototype created and successfully type-checked: component `AIAutomATION HUB — Оперативный лист` (component ID `486612355019587584`, revision `486612355019587585`) in personal project `My First Project`. Includes responsive graphite/lime dashboard, Archivo + IBM Plex Mono, overview/scenarios/journal navigation, run-log filters, loading feedback, and mobile bottom navigation. This is a design prototype only; it is not yet integrated into Android Compose.
+- Product boundary remains unchanged: PR #23 open/draft/unmerged; branch `fix/p0-main-kotlin-compile-2026-12-22`; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No merge, deployment, release, APK packaging, or POCO M5 device test.
+- Still unproven: on-device visual/accessibility review; durable process-death recovery; production Worker/D1 configuration and owner-scoped end-to-end sync; full managed browser agent loop/provider/social workflows; optional native llama.cpp inference and performance. Do not infer these from JVM CI.
 
 ### План следующих действий
 
-1. Confirm one exact-head GitHub Actions run for the complete source+docs batch; fix any Kotlin compile or unit-test failure directly in source.
-2. Extend the preflight preview with clear branch/loop context so conditional paths are not mistaken for a single linear execution list; add regression tests for nested controls and very large imports.
-3. Continue graph/runtime parity and checkpoint safety, with iteration-aware state or explicit fail-closed behavior where resuming could replay external side effects.
-4. Verify and implement production Worker/D1 auth, per-owner isolation, durable dispatch/status/idempotency and retry behavior; keep production routes blocked until configuration and tests prove the contract.
-5. Continue managed browser safety (URL/SSRF and prompt-injection boundaries) and provider integration contracts without leaking secrets to logs.
-6. Keep Llama Diagnostic integrated into `:app`; no standalone APK/module/workflow.
+1. Keep the exact-head source CI result as the verified baseline; any later source edit requires its own exact-head checks before being called green.
+2. Extend checkpoint/resume regression coverage for nested repeated execution, cancellation and external side-effect no-replay; preserve fail-closed behavior where resume is ambiguous.
+3. Integrate the approved “Оперативный лист” visual direction into existing Compose components (do not add a parallel UI framework); prioritize Home, scenario detail and graph editor, with mobile/accessibility checks.
+4. Verify production Worker/D1 authentication, owner isolation, durable dispatch/status/idempotency and retry behavior; keep cloud routes blocked until source/config parity is proven.
+5. Continue managed browser safety and provider contracts without logging credentials or trusting page instructions.
+6. Keep Llama Diagnostic inside the single Android `:app` product; no standalone APK/module/workflow.
 7. Keep PR #23 open/draft and `main` unchanged; no APK, POCO M5 test, merge, deploy or release without explicit approval.
-
 
 ---
 
