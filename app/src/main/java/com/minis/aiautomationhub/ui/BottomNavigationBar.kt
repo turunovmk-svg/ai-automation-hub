@@ -1,6 +1,9 @@
 package com.minis.aiautomationhub.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -101,18 +104,22 @@ fun BottomNavigationBar(
                 modifier = Modifier
                     .weight(1f)
                     .clickable { moreExpanded = true }
-                    .padding(vertical = 4.dp),
+                    .background(
+                        color = if (selectedRoute !in primary) colors.plotContainer else androidx.compose.ui.graphics.Color.Transparent,
+                        shape = HubShape.small
+                    )
+                    .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Icon(
                     imageVector = HubScreenRoute.Settings.icon(Icons.Filled),
                     contentDescription = "Ещё",
-                    tint = if (selectedRoute !in primary) colors.plot else colors.onSurfaceVariant
+                    tint = if (selectedRoute !in primary) colors.onSurface else colors.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "Ещё",
-                    color = if (selectedRoute !in primary) colors.plot else colors.onSurfaceVariant,
+                    color = if (selectedRoute !in primary) colors.onSurface else colors.onSurfaceVariant,
                     style = hubTypography().monoSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
                     maxLines = 1
                 )
@@ -151,20 +158,24 @@ private fun androidx.compose.foundation.layout.RowScope.NavigationItem(
     Column(
         modifier = Modifier
             .weight(1f)
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .background(
+                color = if (selected) colors.plotContainer else androidx.compose.ui.graphics.Color.Transparent,
+                shape = HubShape.small
+            )
+            .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
             imageVector = route.icon(Icons.Filled),
             contentDescription = route.label,
-            tint = if (selected) colors.plot else colors.onSurfaceVariant
+            tint = if (selected) colors.onSurface else colors.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = route.label,
             style = hubTypography().monoSmall.copy(
-                color = if (selected) colors.plot else colors.onSurfaceVariant,
+                color = if (selected) colors.onSurface else colors.onSurfaceVariant,
                 fontSize = 10.sp,
                 lineHeight = 12.sp
             ),

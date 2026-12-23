@@ -67,7 +67,7 @@ fun HubTheme(
 
     MaterialTheme(
         colorScheme = toColorScheme(colors),
-        typography = toMaterialTypography(LightHubTypography)
+        typography = toMaterialTypography(if (colors == DarkHubColors) DarkHubTypography else LightHubTypography)
     ) {
         CompositionLocalProvider(
             LocalHubColors provides colors,
