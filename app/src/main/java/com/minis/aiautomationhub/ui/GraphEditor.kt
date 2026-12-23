@@ -30,7 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -441,6 +443,14 @@ private fun GraphNodeView(
                 color = borderColor,
                 shape = RoundedCornerShape(2.dp)
             )
+            .semantics {
+                contentDescription = if (selected) "Выбранный узел ${node.label}" else "Узел ${node.label}"
+                role = Role.Button
+                onClick(label = "Выбрать узел") {
+                    onSelect()
+                    true
+                }
+            }
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { onSelect() })
             }

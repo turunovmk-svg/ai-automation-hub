@@ -314,10 +314,15 @@ class ScriptRunner(private val context: Context) {
             // A parseable checkpoint is not necessarily a valid checkpoint. Bind it to
             // this exact workflow and a valid continuation position before any resume can skip
             // or repeat side effects.
+            val hasManualGraph = script.connections.values.any { it.isNotEmpty() } ||
+                script.connectionPorts.values.any { ports -> ports.values.any { it.isNotEmpty() } }
+            val terminalConditionalGraphCheckpoint = hasManualGraph &&
+                script.steps.any { it is ScriptStep.Condition } &&
+                checkpoint.stepIndex == script.steps.size
             if (checkpoint.scriptId != script.id ||
                 checkpoint.workflowFingerprint == null ||
                 checkpoint.workflowFingerprint != executionFingerprint(script) ||
-                checkpoint.stepIndex !in 0..script.steps.size ||
+                (checkpoint.stepIndex !in script.steps.indices && !terminalConditionalGraphCheckpoint) ||
                 checkpoint.variables == null ||
                 checkpoint.completedStepIds == null ||
                 checkpoint.secretDerivedVariables == null ||
