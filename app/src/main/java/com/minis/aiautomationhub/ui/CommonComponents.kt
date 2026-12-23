@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -66,7 +67,8 @@ fun commonMarginalia(text: String = "AI AUTOMATION HUB · WORKSPACE") {
             text = text,
             style = typography.monoSmall,
             color = colors.onSurfaceVariant,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -89,7 +91,8 @@ fun commonMasthead(title: String, subtitle: String) {
             text = title,
             style = typography.headlineLarge.copy(fontSize = 24.sp, lineHeight = 30.sp),
             color = colors.onSurface,
-            maxLines = 2
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
         if (subtitle.isNotBlank()) {
             Text(
@@ -97,7 +100,8 @@ fun commonMasthead(title: String, subtitle: String) {
                 style = typography.bodySmall,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
-                maxLines = 3
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
