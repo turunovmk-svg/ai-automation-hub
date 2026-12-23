@@ -68,3 +68,9 @@ Do not deploy either Worker until their intended roles, identity trust model, ow
 - Keep the repository tidy: one canonical index, one requirements ledger, and no duplicate standalone diagnostic app/workflow.
 - Report exact branch/SHA, CI evidence, current readiness %, remaining-work %, realistic time estimate, user actions needed, and a prioritized plan ending with the exact heading **План следующих действий**.
 - Never merge to `main`, deploy/release, package APKs or run POCO M5 device tests without explicit approval.
+
+### Backend ownership migration checkpoint
+
+- Added migration `006_workflow_ownership.sql` with nullable `owner_id` columns for workflows, runs, and idempotency records plus owner-oriented indexes.
+- Existing rows deliberately remain `NULL`; migration does not guess or silently assign ownership. They must remain inaccessible to the public API until an explicit audited recovery policy exists.
+- This migration is a schema prerequisite only, **not** completion of authorization. The production fail-closed 503 gate remains mandatory until JWT verification is wired into the generic API and every public storage operation is owner-scoped and tested.
