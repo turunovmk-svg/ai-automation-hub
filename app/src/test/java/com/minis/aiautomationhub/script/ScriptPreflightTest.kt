@@ -91,6 +91,49 @@ class ScriptPreflightTest {
     }
 
     @Test
+    fun `preflight blocks missing secrets in nested steps without exposing values`() {
+        val script = ScriptDefinition(
+            id = "missing-secret-preview",
+            name = "Credential check",
+            steps = listOf(
+                ScriptStep.Loop(
+                    count = 1,
+                    body = listOf(
+                        ScriptStep.Notification(
+                            title = "{{secret:NOTICE_TITLE}}",
+                            text = "token={{secret:API_TOKEN}}",
+                            id = "nested-notification"
+                        )
+                    ),
+                    id = "loop"
+                )
+            )
+        )
+
+        val preview = ScriptPreflight.inspect(script, setOf("NOTICE_TITLE"))
+
+        assertFalse(preview.canRun)
+        assertEquals(listOf("API_TOKEN"), preview.missingSecrets)
+        assertFalse(preview.missingSecrets.joinToString().contains("token="))
+        assertEquals(setOf("API_TOKEN", "NOTICE_TITLE"), ScriptSecretRequirements.requiredNames(script))
+    }
+
+    @Test
+    fun `secret requirement scan returns names only and supports duplicate references`() {
+        val script = ScriptDefinition(
+            id = "secret-dedupe",
+            name = "Secret dedupe",
+            steps = listOf(
+                ScriptStep.Log("{{secret:API_TOKEN}}", id = "log-1"),
+                ScriptStep.Log("{{secret:API_TOKEN}}", id = "log-2")
+            )
+        )
+
+        assertEquals(setOf("API_TOKEN"), ScriptSecretRequirements.requiredNames(script))
+        assertEquals(emptyList<String>(), ScriptSecretRequirements.missingNames(script, setOf("API_TOKEN")))
+    }
+
+    @Test
     fun `preflight rejects empty workflow and never executes a step`() {
         val preview = ScriptPreflight.inspect(ScriptDefinition(id = "empty", name = "Empty"))
 
