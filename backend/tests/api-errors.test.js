@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import { strict as assert } from 'node:assert'
 import handler from '../dist/index.js'
+import { isJsonContentType } from '../dist/workflow/api-types.js'
 
 const TEST_AUTH_SECRET = 'test-only-auth-secret-for-workflow-api-2026!'
 
@@ -71,6 +72,49 @@ const wfBody = {
   nodes: [{ id: 'n1', type: 'set-variable', name: 'S', config: { key: 'k', value: 'v' } }],
   connections: [],
 }
+
+describe('Ограничение размера входящих JSON-запросов', () => {
+  it('отклоняет тело больше лимита даже если Content-Length отсутствует', async () => {
+    const oversized = JSON.stringify({
+      name: 'oversized',
+      nodes: [{ id: 'n1', type: 'set-variable', name: 'S', config: { value: 'x'.repeat(70 * 1024) } }],
+      connections: [],
+    });
+    const request = new Request('http://localhost/workflows', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: oversized,
+    });
+    const response = await authenticatedTestCall(request, { ENVIRONMENT: 'development' });
+    assert.strictEqual(response.status, 413);
+    const body = await response.json();
+    assert.strictEqual(body.error.code, 'REQUEST_TOO_LARGE');
+  });
+
+  it('отклоняет некорректный Content-Length до чтения тела', async () => {
+    const request = new Request('http://localhost/workflows', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'content-length': '12bytes' },
+      body: JSON.stringify(wfBody),
+    });
+    const response = await authenticatedTestCall(request, { ENVIRONMENT: 'development' });
+    assert.strictEqual(response.status, 400);
+    const body = await response.json();
+    assert.strictEqual(body.error.code, 'INVALID_CONTENT_LENGTH');
+  });
+
+  it('принимает корректный JSON media type с параметрами и vendor +json', () => {
+    assert.strictEqual(isJsonContentType(new Request('http://localhost', {
+      method: 'POST', headers: { 'content-type': 'application/json; charset=utf-8' }, body: '{}',
+    })), true);
+    assert.strictEqual(isJsonContentType(new Request('http://localhost', {
+      method: 'POST', headers: { 'content-type': 'application/vnd.hub+json' }, body: '{}',
+    })), true);
+    assert.strictEqual(isJsonContentType(new Request('http://localhost', {
+      method: 'POST', headers: { 'content-type': 'application/jsonp' }, body: '{}',
+    })), false);
+  });
+});
 
 describe('Централизованная обработка ошибок storage (500)', () => {
   it('исключение из storage.create → 500 со структурированным контрактом', async () => {
