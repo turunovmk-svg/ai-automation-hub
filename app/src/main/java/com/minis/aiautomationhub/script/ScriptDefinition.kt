@@ -43,6 +43,46 @@ data class ScriptDefinition(
          */
         private const val MAX_SERIALIZED_SCRIPT_CHARS = 1_000_000
         private const val MAX_JSON_NESTING_DEPTH = 64
+        private const val MAX_SERIALIZED_STEP_COUNT = MAX_STEPS_PER_RUN
+
+        /**
+         * Validate every nested step list iteratively before returning a parsed workflow.
+         * Gson bypasses Kotlin constructors, so malformed nested lists can otherwise contain
+         * nulls or unexpected values despite their non-null Kotlin declarations. The same
+         * pass bounds total nodes so a small but extremely wide workflow cannot overwhelm
+         * graph construction before the execution engine applies its run budget.
+         */
+        private fun hasSafeStepTree(root: List<ScriptStep>): Boolean {
+            val pending = java.util.ArrayDeque<List<ScriptStep>>()
+            pending.addLast(root)
+            var count = 0
+
+            fun enqueue(value: Any?): Boolean {
+                val nested = value as? List<*> ?: return false
+                if (nested.any { it !is ScriptStep }) return false
+                @Suppress("UNCHECKED_CAST")
+                pending.addLast(nested as List<ScriptStep>)
+                return true
+            }
+
+            while (pending.isNotEmpty()) {
+                for (step in pending.removeLast()) {
+                    if (step !is ScriptStep || ++count > MAX_SERIALIZED_STEP_COUNT) return false
+                    when (step) {
+                        is ScriptStep.Condition ->
+                            if (!enqueue(step.onTrue) || !enqueue(step.onFalse)) return false
+                        is ScriptStep.Foreach ->
+                            if (!enqueue(step.body)) return false
+                        is ScriptStep.Loop ->
+                            if (!enqueue(step.body)) return false
+                        is ScriptStep.UserConfirmation ->
+                            if (!enqueue(step.onConfirm) || !enqueue(step.onCancel)) return false
+                        else -> Unit
+                    }
+                }
+            }
+            return true
+        }
 
         /**
          * A byte/character limit alone does not stop a small, adversarially deeply nested
@@ -83,10 +123,9 @@ data class ScriptDefinition(
             return try {
                 val parsed = gson.fromJson(json, ScriptDefinition::class.java) ?: return null
                 val steps = parsed.steps ?: emptyList()
-                // Gson can populate a Kotlin List<ScriptStep> with null elements even
-                // though the declared element type is non-null. Reject corruption before
-                // ScriptRunner can dereference a missing step.
-                if (steps.any { it == null }) return null
+                // Reject malformed nested branches and excessive node counts before any
+                // UI graph builder or background execution path can consume the workflow.
+                if (!hasSafeStepTree(steps)) return null
                 val connections = parsed.connections ?: emptyMap()
                 val connectionPorts = parsed.connectionPorts ?: emptyMap()
                 val version = if (parsed.version <= 0) 1 else parsed.version
