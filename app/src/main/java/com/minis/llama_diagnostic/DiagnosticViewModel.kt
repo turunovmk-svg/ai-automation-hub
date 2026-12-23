@@ -188,7 +188,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
             modelSizeBytes = destFile.length()
             appendLog("Model already present: $modelPath (${destFile.length() / 1024 / 1024} MB)")
             input.close()
-            loadModel()
+            loadModelNow()
             return true
         }
 
@@ -220,7 +220,7 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
             modelPath = destFile.absolutePath
             modelSizeBytes = destFile.length()
             appendLog("Model copied: $modelPath (${destFile.length() / 1024 / 1024} MB)")
-            loadModel()
+            loadModelNow()
             return true
         } catch (e: IOException) {
             input.close()
@@ -243,19 +243,22 @@ class DiagnosticViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun loadModel() {
-        bg {
-            if (modelPath.isEmpty()) {
-                appendLog("No model path selected")
-                return@bg
-            }
-            try {
-                val t0 = System.currentTimeMillis()
-                engine.loadModel(modelPath)
-                loadTimeMs = (System.currentTimeMillis() - t0).toDouble()
-                appendLog("Model loading initiated: $modelPath")
-            } catch (e: Exception) {
-                appendLog("Load failed: ${e.message}")
-            }
+        bg { loadModelNow() }
+    }
+
+    /** Called only from the serialized background worker. */
+    private fun loadModelNow() {
+        if (modelPath.isEmpty()) {
+            appendLog("No model path selected")
+            return
+        }
+        try {
+            val t0 = System.currentTimeMillis()
+            engine.loadModel(modelPath)
+            loadTimeMs = (System.currentTimeMillis() - t0).toDouble()
+            appendLog("Model loading initiated: $modelPath")
+        } catch (e: Exception) {
+            appendLog("Load failed: ${e.message}")
         }
     }
 
