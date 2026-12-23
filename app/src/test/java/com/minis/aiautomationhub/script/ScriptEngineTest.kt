@@ -425,13 +425,18 @@ class ScriptEngineTest {
     }
 
     @Test
-    fun `unknown secret resolves to empty string`() = runTest {
+    fun `unknown secret fails closed without sending a notification`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Нет секрета",
             steps = listOf(ScriptStep.Notification("T", "token={{secret:MISSING}}", id = "n1"))
         )
-        ScriptEngine(host).execute(script)
-        assertEquals("token=", host.notifications.first().second)
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error.orEmpty().contains("MISSING"))
+        assertTrue(result.error.orEmpty().contains("не задан"))
+        assertTrue(host.notifications.isEmpty())
     }
 
     @Test
