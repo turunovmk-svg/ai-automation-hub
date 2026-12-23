@@ -179,6 +179,24 @@ class ScriptGraphEngineConsistencyTest {
         assertTrue(issues.any { it.stepId == "source" && it.severity == Severity.ERROR && it.message.contains("порт") })
     }
     @Test
+    fun `connection validator treats unknown port source as an error`() {
+        val script = ScriptDefinition(
+            id = "unknown-port-source",
+            name = "Unknown port source",
+            steps = listOf(ScriptStep.Log("target", id = "target")),
+            connectionPorts = mapOf("missing-source" to mapOf("out" to listOf("target")))
+        )
+
+        val issues = ScriptGraphValidator.validate(script)
+
+        assertTrue(issues.any {
+            it.stepId == "missing-source" &&
+                it.severity == Severity.ERROR &&
+                it.message.contains("неизвестного шага")
+        })
+    }
+
+    @Test
     fun `graph visualization does not show implicit successor when leaf has manual edges`() {
         val script = ScriptDefinition(
             id = "manual-visual-parity",
