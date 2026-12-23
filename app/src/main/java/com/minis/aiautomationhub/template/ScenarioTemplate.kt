@@ -7,11 +7,14 @@ package com.minis.aiautomationhub.template
  * [BuiltinTemplates.createScenario] с подстановкой параметров
  * (заглушки со значениями по умолчанию не выдаются за рабочие шаги).
  */
+enum class TemplateAudience { BEGINNER, ADVANCED }
+
 data class ScenarioTemplate(
     val id: String,
     val name: String,
     val description: String,
-    val parameters: List<TemplateParameter> = emptyList()
+    val parameters: List<TemplateParameter> = emptyList(),
+    val audience: TemplateAudience = TemplateAudience.BEGINNER
 )
 
 /**

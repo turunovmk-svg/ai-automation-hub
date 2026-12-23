@@ -35,6 +35,7 @@ import com.minis.aiautomationhub.template.BuiltinTemplates
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.template.ScenarioTemplate
+import com.minis.aiautomationhub.template.TemplateAudience
 
 /**
  * Экран «Шаблоны»: выбор шаблона → ввод параметров → создание сценария.
@@ -53,6 +54,8 @@ fun TemplatesScreen(
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
 
+    var searchQuery by remember { mutableStateOf("") }
+    var audienceFilter by remember { mutableStateOf<TemplateAudience?>(null) }
     var dialogTemplate by remember { mutableStateOf<ScenarioTemplate?>(null) }
     var templateSaveError by remember { mutableStateOf<String?>(null) }
 
@@ -67,9 +70,24 @@ fun TemplatesScreen(
                 subtitle = "ПАРАМЕТРЫ → СЦЕНАРИЙ"
             )
 
-            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            TextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                label = { Text("Поиск шаблонов") },
+                singleLine = true
+            )
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                TextButton(onClick = { audienceFilter = null }) { Text("Все") }
+                TextButton(onClick = { audienceFilter = TemplateAudience.BEGINNER }) { Text("Новичкам") }
+                TextButton(onClick = { audienceFilter = TemplateAudience.ADVANCED }) { Text("Профи") }
+            }
+            val filteredTemplates = BuiltinTemplates.filter(searchQuery, audienceFilter)
+            if (filteredTemplates.isEmpty()) {
+                Text("Ничего не найдено. Измените запрос или выберите «Все».", modifier = Modifier.padding(16.dp))
+            } else LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 items(
-                    items = BuiltinTemplates.all(),
+                    items = filteredTemplates,
                     key = { template -> template.id }
                 ) { template ->
                     TemplateCard(

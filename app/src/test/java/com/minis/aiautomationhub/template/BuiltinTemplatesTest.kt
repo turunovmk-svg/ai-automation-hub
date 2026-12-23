@@ -4,9 +4,20 @@ import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptValue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class BuiltinTemplatesTest {
+    @Test
+    fun templateSearchAndAudienceFiltersSupportBeginnersAndProfessionals() {
+        assertEquals(5, BuiltinTemplates.filter("").size)
+        assertTrue(BuiltinTemplates.filter("telegram").any { it.id == "telegram-notification" })
+        assertTrue(BuiltinTemplates.filter("URL", TemplateAudience.ADVANCED).any { it.id == "http-get" })
+        assertEquals(3, BuiltinTemplates.filter("", TemplateAudience.BEGINNER).size)
+        assertEquals(2, BuiltinTemplates.filter("", TemplateAudience.ADVANCED).size)
+        assertFalse(BuiltinTemplates.filter("no matching template").isNotEmpty())
+    }
+
     @Test
     fun telegramTemplateStoresUserMessageAsVariableAndUsesEncodedQueryFields() {
         val script = BuiltinTemplates.createScenarioWithParams(

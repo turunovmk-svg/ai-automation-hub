@@ -23,6 +23,16 @@ object BuiltinTemplates {
         telegramNotificationTemplate()
     )
 
+    /** Search names, descriptions and parameter labels, optionally filtering by audience. */
+    fun filter(query: String, audience: TemplateAudience? = null): List<ScenarioTemplate> {
+        val normalized = query.trim().lowercase()
+        return all().filter { template ->
+            (audience == null || template.audience == audience) &&
+                (normalized.isEmpty() || listOf(template.name, template.description).plus(template.parameters.map { it.label })
+                    .any { it.lowercase().contains(normalized) })
+        }
+    }
+
     /**
      * Создать сценарий из шаблона с пользовательскими параметрами.
      * Пустой/пробельный ввод трактуется как значение по умолчанию,
@@ -146,7 +156,8 @@ object BuiltinTemplates {
         parameters = listOf(
             TemplateParameter("url", "URL для запроса", "https://example.com", "Строка (http/https)"),
             TemplateParameter("responseVar", "Переменная для сохранения ответа", "httpResponse", "Имя переменной")
-        )
+        ),
+        audience = TemplateAudience.ADVANCED
     )
 
     private fun httpGetScenario(params: Map<String, String>): ScriptDefinition {
@@ -180,7 +191,8 @@ object BuiltinTemplates {
         description = "Отправляет уведомление в Telegram через бота (требует настройки секрета BOT_TOKEN и CHAT_ID).",
         parameters = listOf(
             TemplateParameter("message", "Текст сообщения", "Сценарий выполнен", "Строка")
-        )
+        ),
+        audience = TemplateAudience.ADVANCED
     )
 
     private fun telegramNotificationScenario(params: Map<String, String>): ScriptDefinition {
