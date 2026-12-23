@@ -313,6 +313,22 @@ describe('D1WorkflowStorage: optimistic concurrency', () => {
     assert.strictEqual(updated.name, 'my-write')
   })
 
+  it('ownership change during update does not reveal the row as a version conflict', async () => {
+    const db = new MockD1Database()
+    const storage = new D1WorkflowStorage(db)
+    const created = await storage.create(makeCreateRequest(), 'user-a')
+
+    // Simulate an ownership change after the owner-scoped read but before UPDATE.
+    db.onBeforeWorkflowUpdate = (row) => {
+      if (row.id === created.id) row.owner_id = 'user-b'
+    }
+
+    assert.strictEqual(
+      await storage.update(created.id, { name: 'stolen' }, 'user-a'),
+      undefined
+    )
+  })
+
   it('update несуществующей записи по-прежнему возвращает undefined', async () => {
     const storage = new D1WorkflowStorage(new MockD1Database())
     assert.strictEqual(await storage.update('wf_nope', { name: 'x' }), undefined)
