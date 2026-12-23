@@ -28,16 +28,18 @@ If the local filesystem or working-tree state cannot be inspected, say so. A Git
 - Distinguish code present, tests reported, tests independently run, CI results, device verification, and deployed-service verification.
 - Never invent test results, build results, deployment status, file paths, or artifacts.
 
-## No-build-first workflow
-Until the no-build readiness review is complete, do not trigger Android builds or device builds. Work in this order:
-1. Read-only inventory and source/configuration audit.
-2. Requirements ledger, architecture/dependency map, defect register, and test matrix.
-3. Static review of source, manifests, Gradle files, CI workflows, migrations, secrets handling, and backend configuration.
-4. Fix confirmed issues in small isolated changes, preserving unrelated work.
-5. Review diffs and add/update focused tests for each fix; use non-build checks only where available and clearly identify what was actually executed.
-6. Independent code review and readiness checklist.
-7. Only after the user authorizes it, run the first quota-safe CI build/test pass.
-8. Never merge to `main`, deploy production, or release without explicit user approval.
+## Source-check-only workflow
+- The user permits GitHub Actions source verification: `:app:compileDebugKotlin :app:testDebugUnitTest` plus backend type-check/build/tests and local Worker smoke tests. These are source checks and **must not package an APK**.
+- Until the readiness gate is complete and the user separately authorizes packaging, do not run `assembleDebug`, `assembleRelease`, create APK artifacts, perform device builds, or test on POCO M5.
+- Work in this order:
+  1. Read-only inventory from the latest GitHub branch HEAD; do not rely on stale local copies.
+  2. Read/update the canonical requirements ledger, architecture/dependency map, defect register, and test matrix.
+  3. Audit source, manifests, Gradle settings, CI workflows, migrations, secrets handling, and backend configuration.
+  4. Fix confirmed issues in coherent, reviewable batches while preserving unrelated work.
+  5. Add focused regression tests, inspect the diff, and run the permitted GitHub Actions source-check gate on the exact resulting SHA.
+  6. If a run fails, inspect its exact logs and fix the root cause before claiming verification.
+  7. Keep the current SHA, CI evidence, readiness percentage, remaining hours/weeks, unknowns, and ordered next actions in `PROJECT_INDEX.md` and `docs/REQUIREMENTS_LEDGER.md`.
+  8. Never merge to `main`, deploy production, release, package APKs, or run device tests without explicit approval.
 
 ## Change discipline
 - Do not reset, force-push, rebase away, delete branches, delete files, or overwrite user work without explicit approval.

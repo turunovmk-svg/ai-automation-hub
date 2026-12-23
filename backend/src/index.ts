@@ -595,11 +595,14 @@ export default {
 } satisfies ExportedHandler<Env>
 
 /**
- * The generic workflow API has no verified user-identity/owner-scoping boundary yet.
- * Keep its persistent D1-backed surface closed until authentication and ownership
- * are enforced in every storage operation. In-memory mode remains available for
- * local development/tests only; a bearer header alone must never bypass this gate.
+ * The legacy /workflows/test endpoints use module-level in-memory Maps and do not
+ * invoke the Cloudflare Workflows binding. They are simulation-only and must fail
+ * closed in production rather than reporting a false successful trigger.
  */
+function isSimulatedWorkflowTestPath(path: string): boolean {
+  return path === '/workflows/test' || path.startsWith('/workflows/test/')
+}
+
 function isWorkflowApiPath(path: string): boolean {
   return path === '/workflows' || path.startsWith('/workflows/') ||
     path === '/runs' || path.startsWith('/runs/')
@@ -642,18 +645,25 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     const path = url.pathname
     const method = request.method
 
-    // P0 security containment: never expose persistent workflow/run records until
-    // verified identity is propagated into every workflow, run, step and idempotency
-    // query. This deliberately fails closed even when a caller sends a bearer token;
-    // authentication without owner-scoped storage would still permit IDOR.
+    // Persistent workflow/run routes require a configured D1 binding and a verified
+    // account identity before any owner-scoped storage operation. Production never
+    // silently falls back to shared in-memory storage.
     const runtime = env as { DB?: D1Database; ENVIRONMENT?: string }
-    // A production configuration must fail closed even if the D1 binding is
-    // accidentally omitted; otherwise the Worker silently falls back to shared
-    // module-level in-memory storage and exposes the same API without the gate.
     let ownerId: string | undefined;
     if ((runtime.ENVIRONMENT === 'production' || Boolean(runtime.DB)) && isWorkflowApiPath(path)) {
       if (!runtime.DB || !(env as Env & { AUTH_SECRET?: string }).AUTH_SECRET) {
         return errorResponse('WORKFLOW_API_AUTH_NOT_CONFIGURED', 'Authentication is not configured for the persistent workflow API.', 503, false);
+      }
+      // The old test endpoint only mutates process-local Maps; it neither starts a
+      // durable Cloudflare Workflow nor persists status/idempotency in D1. Do not
+      // return a fake 202/200 response in production even after auth is configured.
+      if (runtime.ENVIRONMENT === 'production' && isSimulatedWorkflowTestPath(path)) {
+        return errorResponse(
+          'WORKFLOW_TRIGGER_NOT_IMPLEMENTED',
+          'The legacy simulated workflow trigger is disabled in production until durable execution is implemented.',
+          503,
+          false
+        );
       }
       ownerId = await resolveAuthenticatedOwner(request, env);
       if (!ownerId) return errorResponse('UNAUTHORIZED', 'A valid bearer token for an existing account is required.', 401, false);

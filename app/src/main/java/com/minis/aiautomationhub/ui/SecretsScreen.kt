@@ -417,11 +417,17 @@ fun SecretsScreen(
                         } else if (!name.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) {
                             message = "Имя: латиница, цифры, _, начинается с буквы"
                         } else {
-                            AppSecrets.put(name, newValue)
-                            newName = ""
-                            newValue = ""
-                            namesVersion++
-                            message = "Секрет сохранён"
+                            try {
+                                AppSecrets.put(name, newValue)
+                                newName = ""
+                                newValue = ""
+                                namesVersion++
+                                message = "Секрет сохранён"
+                            } catch (_: Exception) {
+                                // Keystore/crypto/persistence failures must stay in the UI;
+                                // do not crash the Compose screen or claim the secret was saved.
+                                message = "Не удалось сохранить секрет. Проверьте защищённое хранилище и повторите попытку"
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(HubComponent.buttonHeight),

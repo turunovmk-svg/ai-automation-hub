@@ -68,6 +68,32 @@ describe('Persistent workflow API security gate', () => {
     assert.strictEqual(body.error.code, 'WORKFLOW_API_AUTH_NOT_CONFIGURED');
   });
 
+  it('disables in-memory simulated test-trigger routes in production even when auth is configured', async () => {
+    // The gate runs before token parsing, so this test only needs to prove that
+    // a configured production deployment cannot claim a simulated trigger succeeded.
+    const env = {
+      ENVIRONMENT: 'production',
+      DB: {},
+      AUTH_SECRET: 'test-only-secret-value-long-enough-for-config-check',
+    };
+    const routes = [
+      ['POST', 'http://localhost/workflows/test'],
+      ['GET', 'http://localhost/workflows/test/example-run'],
+    ];
+
+    for (const [method, url] of routes) {
+      const response = await handler.fetch(new Request(url, {
+        method,
+        headers: method === 'POST' ? { 'content-type': 'application/json' } : {},
+        body: method === 'POST' ? '{}' : null,
+      }), env);
+      assert.strictEqual(response.status, 503, `${method} ${new URL(url).pathname}`);
+      const body = await jsonBody(response);
+      assert.strictEqual(body.error.code, 'WORKFLOW_TRIGGER_NOT_IMPLEMENTED');
+      assert.strictEqual(body.error.retryable, false);
+    }
+  });
+
   it('keeps health check available while persistent workflow routes are closed', async () => {
     const response = await handler.fetch(new Request('http://localhost/health'), { DB: {} });
     assert.strictEqual(response.status, 200);

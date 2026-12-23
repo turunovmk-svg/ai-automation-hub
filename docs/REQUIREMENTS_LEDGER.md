@@ -2160,8 +2160,8 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Do not erase historical failures from the ledger; distinguish latest status from older failed attempts.
 
 ### Confirmed gaps / diagnostic findings
-- Root `README.md` was missing although project instructions and the index described it as the first canonical entry point. It is being restored in this batch.
-- Current `PROJECT_INDEX.md` was stale: it named SHA `9d7e10b...` and said exact-head CI was not confirmed, despite newer source HEAD `0d68a395...` and passing run #997. The index is being synchronized.
+- Root `README.md` was missing although project instructions and the index described it as the first canonical entry point. It has now been restored.
+- Current `PROJECT_INDEX.md` was stale: it named SHA `9d7e10b...` and said exact-head CI was not confirmed, despite newer source SHA `0d68a395...` and passing run #997. The index has now been synchronized.
 - Runtime checkpointing still has an unavoidable exactly-once limitation across an abrupt process death after a remote side effect succeeds but before durable checkpoint commit. The engine must not promise exactly-once external delivery without destination-side idempotency.
 - Foreach/Loop checkpoints do not persist the active iteration; resume within an incomplete loop must continue to fail closed until iteration-scoped state is implemented.
 - Manually connected structured graph nodes (`Condition`, `Loop`, `Foreach`, `UserConfirmation`) are intentionally rejected by the flat graph interpreter; this remains a product gap, not a verified feature.
@@ -2174,3 +2174,26 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Remaining work: **55%**.
 - Planning estimate to a usable full product: **140–250 engineering hours, roughly 6–11 weeks**, subject to backend configuration, graph/runtime parity, device-only findings and integration API constraints.
 - APK/device/release readiness remains **0%** until the agreed readiness gate and separate approval.
+
+
+## Diagnostic remediation batch — 2026-12-23
+
+### Confirmed source-safety fixes in this batch (verification pending)
+- `backend/src/index.ts`: production requests to legacy `/workflows/test` and `/workflows/test/*` now fail closed with `WORKFLOW_TRIGGER_NOT_IMPLEMENTED` instead of returning fake success backed by module-local Maps. The route still works as a local simulation outside production. Regression tests cover POST trigger and GET status routes with production auth configuration present.
+- `app/src/main/java/com/minis/aiautomationhub/ui/SecretsScreen.kt`: saving a secret catches Keystore/crypto/persistence exceptions and shows a safe UI error. It no longer lets a failed save crash the Compose click handler or falsely report success; input remains available for retry.
+- Removed duplicate legacy CI configs `.circleci/config.yml` and `.gitlab-ci.yml`. GitHub Actions remains the intended gate; the GitLab file included APK packaging and a tag-triggered release job, conflicting with the no-APK/no-release boundary.
+- `AGENTS.md` now explicitly permits the agreed GitHub Actions source-only check (`:app:compileDebugKotlin :app:testDebugUnitTest` plus backend checks) while continuing to forbid APK packaging, device builds/tests, merge, deployment and release without separate approval. This resolves contradictory instructions that previously said no Android builds at all.
+- The current diagnostic batch is **not verified** until the exact resulting branch SHA completes GitHub Actions. The last verified source-code baseline remains `0d68a3953a939f802d814bb52980a289e6a721a3`, run #997, both jobs passed.
+
+### Remaining high-priority findings
+1. The generic workflow API's `POST /workflows/:id/runs` currently executes synchronously in the request handler; Cloudflare Workflows binding is declared but the durable Workflow orchestration path is not proven. Add durable create/dispatch, retry/lease recovery and idempotency tests before claiming long-running production execution.
+2. The legacy `/workflows/test` route's Maps are process-local and not durable; production use is now blocked until the real implementation exists.
+3. Foreach/Loop checkpoints still lack iteration position and therefore must fail closed on resume; iteration-scoped durable state is required before resumable loops are supported.
+4. A process crash after a remote side effect but before the checkpoint commit can still cause a replay. Exactly-once requires destination idempotency or a durable intent/outbox protocol.
+5. `llama-diagnostic/` is excluded from the sole Gradle module but contains a separate application ID/build configuration. Keep it out of CI; audit and migrate any useful native diagnostic functionality into `:app` before considering removal.
+6. Production Cloudflare activation remains blocked pending the actual shared D1 database ID, matching Worker `AUTH_SECRET` configuration outside chat, and verified authenticated cross-owner integration tests.
+
+### Status/estimate (unchanged by documentation alone)
+- Overall completion: **45%**; remaining **55%**.
+- Estimated remaining work: **140–250 engineering hours / 6–11 weeks**.
+- APK/device/release readiness: **0%** until source gates, security/configuration review, and separate approval for packaging/device validation.

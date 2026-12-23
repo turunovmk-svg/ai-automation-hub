@@ -14,14 +14,14 @@ Use this order at the start of every work session:
 ## Current repository status
 
 - Development branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Latest verified source head at this checkpoint: `0d68a3953a939f802d814bb52980a289e6a721a3`
+- Last verified source-code baseline: `0d68a3953a939f802d814bb52980a289e6a721a3`; see `PROJECT_INDEX.md` for pending batches and exact-head CI status.
 - Exact-head GitHub Actions run [#997](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51369255499) passed Android source compilation/JVM tests and backend checks/tests.
 - This is not a release-ready claim. Graph/runtime parity, durable process-death recovery, managed AI browser, provider integrations and production backend configuration remain incomplete.
 
 ## Safety and contribution rules
 
 - Keep Llama Diagnostic as an in-app technical feature; do not introduce a separate APK/workflow.
-- Prefer GitHub Actions; avoid duplicate CI usage where possible.
+- GitHub Actions is the sole intended CI gate; legacy CircleCI/GitLab configuration is being removed to avoid duplicate runs and accidental APK/release jobs.
 - Do not merge to `main`, deploy, release, package an APK, or run device tests without explicit user approval.
 - Never commit secrets. Production Cloudflare activation remains blocked until D1/auth configuration and owner isolation are verified.
 - A passing CI run proves only the checks on its exact SHA, not device behavior or end-to-end production readiness.
