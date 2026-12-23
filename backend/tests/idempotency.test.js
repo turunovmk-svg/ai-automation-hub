@@ -35,7 +35,7 @@ async function authenticatedTestCall(request, env) {
     const db = env.DB
     authenticatedEnv.DB = {
       prepare(sql) {
-        if (/from\\s+users/i.test(sql)) {
+        if (/from\s+users/i.test(sql)) {
           return { bind(...params) { return { first: async () => ({ id: params[0] }), all: async () => ({ results: [{ id: params[0] }] }) } } }
         }
         return db.prepare(sql)
