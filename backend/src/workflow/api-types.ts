@@ -1,4 +1,4 @@
-/**
+/** 
  * Workflow Engine — типы ответов API и помощник для формирования ошибок.
  * Единый JSON-формат ошибок: { code, message, retryable }
  */
@@ -69,40 +69,79 @@ export function validationErrorResponse(
 }
 
 /**
- * Проверяет, что Content-Type является application/json.
+ * Проверяет JSON media type без принятия некорректных префиксов.
  */
 export function isJsonContentType(request: Request): boolean {
   const contentType = request.headers.get('content-type') ?? ''
-  return contentType.toLowerCase().includes('application/json')
+  const mediaType = contentType.split(';', 1)[0]?.trim().toLowerCase()
+  return mediaType === 'application/json' || Boolean(mediaType?.endsWith('+json'))
 }
 
 /**
- * Читает тело запроса как JSON с ограничением размера.
- * Возвращает объект с parsed данными или с ошибкой.
- * maxSize — в байтах (по умолчанию 64 KiB).
+ * Читает тело потоком и ограничивает фактически прочитанный размер.
+ * Content-Length используется только для раннего отказа; лимит потока
+ * остаётся обязательным, потому что заголовок может отсутствовать или лгать.
  */
 export async function readJsonBody(
   request: Request,
   maxSize = 64 * 1024
 ): Promise<{ data: unknown } | { error: Response }> {
+  const tooLarge = () => ({
+    error: errorResponse(
+      'REQUEST_TOO_LARGE',
+      `Request body exceeds ${maxSize} bytes limit`,
+      413,
+      false
+    ),
+  })
+
   const contentLength = request.headers.get('content-length')
-  if (contentLength) {
-    const size = Number.parseInt(contentLength, 10)
-    if (Number.isNaN(size) || size > maxSize) {
+  if (contentLength !== null) {
+    if (!/^\d+$/.test(contentLength)) {
       return {
-        error: errorResponse(
-          'REQUEST_TOO_LARGE',
-          `Request body exceeds ${maxSize} bytes limit`,
-          413,
-          false
-        ),
+        error: errorResponse('INVALID_CONTENT_LENGTH', 'Content-Length is invalid', 400, false),
       }
+    }
+    if (Number(contentLength) > maxSize) return tooLarge()
+  }
+
+  if (!request.body) {
+    return {
+      error: errorResponse('INVALID_JSON', 'Request body is not valid JSON', 400, false),
     }
   }
 
-  let body: unknown
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
   try {
-    body = await request.json()
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > maxSize) {
+        try { await reader.cancel() } catch { /* best-effort stream cancellation */ }
+        return tooLarge()
+      }
+      chunks.push(value)
+    }
+  } catch {
+    return {
+      error: errorResponse('INVALID_JSON', 'Request body could not be read', 400, false),
+    }
+  } finally {
+    reader.releaseLock()
+  }
+
+  const bytes = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+
+  try {
+    return { data: JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) }
   } catch {
     return {
       error: errorResponse(
@@ -113,6 +152,4 @@ export async function readJsonBody(
       ),
     }
   }
-
-  return { data: body }
 }
