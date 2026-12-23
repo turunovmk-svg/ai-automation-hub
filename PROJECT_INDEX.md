@@ -6,9 +6,9 @@ This is the compact entry point for continuing implementation. For feature-level
 
 - Repository: `turunovmk-svg/ai-automation-hub`
 - Active branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Source HEAD before the latest security hardening: `20b1bd57c4cf128f77b6cfad14e0fa71e1ab0bcc`
+- Current source HEAD: `05b08fd587526c8c6a546e0bf7dcfb700b1c754c`
 - PR #23: open, draft, unmerged. `main` remains unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
-- Exact-head GitHub Actions run [#921](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51320249329) passed Android compile/unit tests (no APK packaging) and backend checks on HEAD `b5ec6a46...`.
+- Exact-head GitHub Actions run [#926](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51323161573) passed both Android compile/unit tests (no APK packaging) and backend checks on HEAD `05b08fd587526c8c6a546e0bf7dcfb700b1c754c`.
 - No merge, deployment, release, APK packaging, or device testing has occurred.
 
 ## What is implemented in the current candidate
@@ -49,9 +49,9 @@ Do not deploy either Worker until their intended roles, identity trust model, ow
 
 ## Ordered next actions
 
-1. Continue editor/runtime parity and structured graph semantics; add tests before enabling any new node type.
+1. Complete P0 backend authorization as one cohesive change: use the account Worker’s verified HS256 JWT contract and user lookup; add owner identity to workflow/run/idempotency persistence; scope list/get/update/create/run/step/idempotency paths by authenticated owner; keep legacy ownerless rows inaccessible; add missing/expired/forged-token and cross-owner HTTP tests. Do not remove the current 503 containment until all checks pass.
 2. Validate graph fit/center/pan behavior against extreme, corrupt and restored layouts; preserve accessible touch targets.
-3. Replace the temporary persistent-API containment with the complete P0 fix: verify the canonical JWT trust contract, migrate owner identity for workflows/runs/idempotency, scope all public reads/writes by owner, and add unauthenticated/cross-account/legacy-row negative tests. No shared hard-coded API key and no CORS-only authorization.
+3. Continue editor/runtime parity and structured graph semantics; add tests before enabling any new node type.
 4. Continue process-death/reboot recovery, cancellation, idempotency, lease/lock and persistence-failure tests.
 5. Audit URL/SSRF/redirect/WebView subresource boundaries and the complete secret/header lifecycle.
 6. Implement managed AI browser plan→act→observe→verify with profile isolation and explicit confirmation for high-impact actions.
