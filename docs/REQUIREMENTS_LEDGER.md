@@ -1,5 +1,17 @@
 # AI Automation Hub — requirements ledger
 
+
+## Active development checkpoint — 2026-12-23 (no APK packaging)
+
+- Current branch: `fix/p0-main-kotlin-compile-2026-12-22`; latest recorded commit before this ledger update: `48aa60178af3916e6eaa7596ffecf8204ff58be6`.
+- PR #23 remains open/draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Enforced build boundary: GitHub Actions runs `:app:compileDebugKotlin :app:testDebugUnitTest` plus backend checks; the Android workflow must not run `assembleDebug` or upload APK artifacts before the user-authorized real-test readiness gate.
+- Latest UI fixes in this batch: template parameter form is scroll-bounded for small displays; template save runs on IO, prevents duplicate submission, and presents recoverable failure state; generated variable names in built-in templates are constrained to the same ASCII identifier grammar used by the runtime; shared mastheads ellipsize long labels; duplicate legacy “Маршруты” destination is hidden from overflow.
+- Added JVM tests for invalid template variable identifiers and for every built-in template producing a non-empty scenario from declared defaults.
+- CI evidence remains behind the latest source: run [#51359299112](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51359299112) passed on earlier SHA `5ad7436992ba69b434b0b5be66109f8fb0ec3091`; run [#51359832296](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51359832296) had backend success and Android source compile/unit tests still in progress at last inspection. Latest commits are **not yet exact-head verified**; do not claim the template crash is fixed until logs or a reproducible test prove it.
+- No APK packaging, device testing, merge, deployment or release. Do not use POCO M5 testing until the user separately authorizes it after development is ready.
+
+
 ## New product requirements — provider portability, environment profiles, skills and MCP (2026-12-23)
 
 These requirements are now part of the canonical product plan. They are planned work, not claims that the features are already implemented.
