@@ -179,6 +179,17 @@ async function authorizedUser(request: Request, env: Env): Promise<string | null
   return user?.id || null;
 }
 
+/** Parse a persisted workflow defensively so one damaged legacy row cannot break account sync. */
+function parseStoredWorkflow(raw: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    return value as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
 /** Stable serialization prevents property-order-only false sync conflicts.
  * Explicit depth/node budgets prevent adversarial nested JSON from exhausting the Worker stack/CPU.
  */
@@ -1208,7 +1219,11 @@ export default {
           const rows = await env.DB.prepare(
             "SELECT script_json FROM scripts WHERE user_id = ? ORDER BY updated_at DESC",
           ).bind(userId).all<{ script_json: string }>();
-          response = json({ success: true, scripts: (rows.results || []).map((row) => JSON.parse(row.script_json)) });
+          // A single damaged legacy row must not take down the entire workflow list.
+          const scripts = (rows.results || [])
+            .map((row) => parseStoredWorkflow(row.script_json))
+            .filter((script): script is Record<string, unknown> => script !== null);
+          response = json({ success: true, scripts });
         }
       } else if (request.method === "POST" && url.pathname === "/api/v1/scripts") {
         const userId = await authorizedUser(request, env);

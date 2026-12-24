@@ -556,3 +556,31 @@ test("deletion at the current version remains applicable", () => {
 test("newer deletion can remove an older live workflow and tombstone", () => {
   assert.equal(shouldApplyRemoteDeletion(4, 3, 2), true);
 });
+
+
+test("GET /api/v1/scripts skips corrupt persisted rows and remains owner-scoped", async () => {
+  const fixture = workflowWriteEnv([{
+    script: { id: "healthy-script", name: "Healthy", version: 1, steps: [] },
+  }]);
+  fixture.scripts.set("user-a:corrupt-row", {
+    user_id: "user-a",
+    script_id: "corrupt-row",
+    name: "Corrupt legacy row",
+    version: 1,
+    script_json: "{not-json",
+    updated_at: "fixture",
+  });
+  fixture.scripts.set("user-b:private-script", {
+    user_id: "user-b",
+    script_id: "private-script",
+    name: "Private",
+    version: 1,
+    script_json: JSON.stringify({ id: "private-script", name: "Private", version: 1, steps: [] }),
+    updated_at: "fixture",
+  });
+
+  const response = await getScriptsAsUser(fixture.env, "user-a");
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.deepEqual(body.scripts.map((script) => script.id), ["healthy-script"]);
+});
