@@ -43,7 +43,7 @@ class PendingConfirmationSelectionTest {
         val secondPending = pending("pending-b", "script-1")
         assertEquals(
             secondPending,
-            findPendingConfirmationForDecision(listOf(resolved, pending), "script-1")
+            findPendingConfirmationForDecision(listOf(resolved, secondPending), "script-1")
         )
     }
 }
