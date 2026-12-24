@@ -1,25 +1,5 @@
 package com.minis.aiautomationhub.ui
 
-/**
- * Keep decision failures visible to the operator instead of silently refreshing a stale queue.
- * Error codes are safe diagnostics; execution logs may contain user-authored content.
- */
-internal fun confirmationDecisionError(
-    approved: Boolean,
-    result: com.minis.aiautomationhub.script.ExecutionResult? = null,
-    rejectionSaved: Boolean = false
-): String? = if (approved) {
-    when {
-        result == null -> "Не удалось получить результат подтверждения. Обновите экран и проверьте состояние сценария."
-        result.status == com.minis.aiautomationhub.script.ScriptStatus.FAILED ->
-            "Не удалось продолжить сценарий (${result.error ?: result.status.name}). Подтверждение не повторяйте автоматически."
-        else -> null
-    }
-} else {
-    if (rejectionSaved) null else "Не удалось сохранить отклонение. Подтверждение осталось без изменений."
-}
-
-
 import android.content.Context
 import androidx.compose.foundation.background
 import com.minis.aiautomationhub.ui.hubColors
@@ -49,6 +29,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
+
+/**
+ * Keep decision failures visible to the operator instead of silently refreshing a stale queue.
+ * Error codes are safe diagnostics; execution logs may contain user-authored content.
+ */
+internal fun confirmationDecisionError(
+    approved: Boolean,
+    result: com.minis.aiautomationhub.script.ExecutionResult? = null,
+    rejectionSaved: Boolean = false
+): String? = if (approved) {
+    when {
+        result == null -> "Не удалось получить результат подтверждения. Обновите экран и проверьте состояние сценария."
+        result.status == com.minis.aiautomationhub.script.ScriptStatus.FAILED ->
+            "Не удалось продолжить сценарий (${result.error ?: result.status.name}). Подтверждение не повторяйте автоматически."
+        else -> null
+    }
+} else {
+    if (rejectionSaved) null else "Не удалось сохранить отклонение. Подтверждение осталось без изменений."
+}
 
 /**
  * Экран ожидающих подтверждений.
@@ -152,7 +151,7 @@ fun ConfirmationsScreen(
                             ),
                             shape = HubShape.none
                         ) {
-                            Text(if (script?.id in busyScriptIds) "ОБРАБОТКА…" else "ПОДТВЕРДИТЬ", style = typography.monoMedium, color = colors.plotInverse)
+                            Text(if (script != null && script.id in busyScriptIds) "ОБРАБОТКА…" else "ПОДТВЕРДИТЬ", style = typography.monoMedium, color = colors.plotInverse)
                         }
                         Button(
                             onClick = {
