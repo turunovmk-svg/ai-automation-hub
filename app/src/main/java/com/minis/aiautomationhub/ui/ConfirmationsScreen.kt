@@ -63,15 +63,15 @@ internal fun confirmationDecisionError(
 @Composable
 fun ConfirmationsScreen(
     context: Context,
-    onApprove: (ScriptDefinition, (String?) -> Unit) -> Unit = { _, done -> done(null) },
-    onReject: (ScriptDefinition, (String?) -> Unit) -> Unit = { _, done -> done(null) },
+    onApprove: (ScriptDefinition, String, (String?) -> Unit) -> Unit = { _, _, done -> done(null) },
+    onReject: (ScriptDefinition, String, (String?) -> Unit) -> Unit = { _, _, done -> done(null) },
 ) {
     val colors = hubColors()
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
 
     var refreshKey by remember { mutableStateOf(0) }
-    var busyScriptIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var busyConfirmationIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var decisionFeedback by remember { mutableStateOf<String?>(null) }
 
     // Background workers can create confirmations while this screen is stopped.
@@ -152,7 +152,7 @@ fun ConfirmationsScreen(
                                 if (target.id !in busyScriptIds) {
                                     busyScriptIds = busyScriptIds + target.id
                                     decisionFeedback = null
-                                    onApprove(target) { error ->
+                                    onApprove(target, item.id) { error ->
                                         busyScriptIds = busyScriptIds - target.id
                                         decisionFeedback = error
                                         refreshKey++
@@ -175,7 +175,7 @@ fun ConfirmationsScreen(
                                 if (target.id !in busyScriptIds) {
                                     busyScriptIds = busyScriptIds + target.id
                                     decisionFeedback = null
-                                    onReject(target) { error ->
+                                    onReject(target, item.id) { error ->
                                         busyScriptIds = busyScriptIds - target.id
                                         decisionFeedback = error
                                         refreshKey++

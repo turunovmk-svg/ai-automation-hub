@@ -137,18 +137,18 @@ fun AppNavigator(activity: ComponentActivity) {
         }
     }
 
-    val confirmDecision: (ScriptDefinition, Boolean, (String?) -> Unit) -> Unit =
+    val confirmDecision: (ScriptDefinition, String, Boolean, (String?) -> Unit) -> Unit =
         { script, approved, onComplete ->
             scope.launch {
                 var feedback: String? = null
                 try {
                     val runner = ScriptRunner(context)
                     feedback = if (approved) {
-                        confirmationDecisionError(approved = true, result = runner.approvePending(script))
+                        confirmationDecisionError(approved = true, result = runner.approvePending(script, pendingConfirmationId))
                     } else {
                         confirmationDecisionError(
                             approved = false,
-                            rejectionSaved = runner.rejectPending(script)
+                            rejectionSaved = runner.rejectPending(script, pendingConfirmationId)
                         )
                     }
                 } catch (cancelled: CancellationException) {
@@ -209,7 +209,7 @@ private fun TabletLayout(
     onRunScript: (ScriptDefinition) -> Unit,
     onThemeSwitch: () -> Unit,
     onSettingsRestored: () -> Unit,
-    onConfirmDecision: (ScriptDefinition, Boolean, (String?) -> Unit) -> Unit = { _, _, done -> done(null) },
+    onConfirmDecision: (ScriptDefinition, String, Boolean, (String?) -> Unit) -> Unit = { _, _, _, done -> done(null) },
     prefs: SharedPreferences
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
@@ -260,7 +260,7 @@ private fun PhoneLayout(
     onRunScript: (ScriptDefinition) -> Unit,
     onThemeSwitch: () -> Unit,
     onSettingsRestored: () -> Unit,
-    onConfirmDecision: (ScriptDefinition, Boolean, (String?) -> Unit) -> Unit = { _, _, done -> done(null) },
+    onConfirmDecision: (ScriptDefinition, String, Boolean, (String?) -> Unit) -> Unit = { _, _, _, done -> done(null) },
     prefs: SharedPreferences
 ) {
     Scaffold(
@@ -314,7 +314,7 @@ private fun ScreenContent(
     onRunScript: (ScriptDefinition) -> Unit,
     onThemeSwitch: () -> Unit,
     onSettingsRestored: () -> Unit,
-    onConfirmDecision: (ScriptDefinition, Boolean, (String?) -> Unit) -> Unit = { _, _, done -> done(null) },
+    onConfirmDecision: (ScriptDefinition, String, Boolean, (String?) -> Unit) -> Unit = { _, _, _, done -> done(null) },
     prefs: SharedPreferences
 ) {
     val colors = hubColors()
@@ -704,8 +704,8 @@ private fun ScreenContent(
             ) {
                 ConfirmationsScreen(
                     context = context,
-                    onApprove = { script, done -> onConfirmDecision(script, true, done) },
-                    onReject = { script, done -> onConfirmDecision(script, false, done) }
+                    onApprove = { script, pendingId, done -> onConfirmDecision(script, pendingId, true, done) },
+                    onReject = { script, pendingId, done -> onConfirmDecision(script, pendingId, false, done) }
                 )
             }
         }

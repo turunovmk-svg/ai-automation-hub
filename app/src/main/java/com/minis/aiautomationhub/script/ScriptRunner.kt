@@ -31,6 +31,20 @@ internal fun shouldRestorePendingConfirmationAfterApproval(result: ExecutionResu
     } == true
 
 /**
+ * Select the exact pending confirmation shown in the UI. The optional ID preserves
+ * source compatibility for non-UI callers while UI decisions are always ID-bound.
+ */
+internal fun findPendingConfirmationForDecision(
+    pending: List<PendingConfirmation>,
+    scriptId: String,
+    pendingConfirmationId: String? = null
+): PendingConfirmation? = pending.firstOrNull { item ->
+    item.scriptId == scriptId &&
+        item.confirmed == null &&
+        (pendingConfirmationId == null || item.id == pendingConfirmationId)
+}
+
+/**
  * Запуск сценария с записью результата в историю, защитой от дублей,
  * отменой и checkpoint/resume.
  */
@@ -262,10 +276,13 @@ class ScriptRunner(private val context: Context) {
      *
      * @return реальный результат возобновлённого выполнения (не фиктивный COMPLETED).
      */
-    suspend fun approvePending(script: ScriptDefinition): ExecutionResult {
+    suspend fun approvePending(script: ScriptDefinition, pendingConfirmationId: String? = null): ExecutionResult {
         val repository = ScriptRepository.getInstance(context)
-        val pending = repository.listPendingConfirmations()
-            .firstOrNull { it.scriptId == script.id && it.confirmed == null }
+        val pending = findPendingConfirmationForDecision(
+            repository.listPendingConfirmations(),
+            script.id,
+            pendingConfirmationId
+        )
             ?: return ExecutionResult(
                 status = ScriptStatus.FAILED,
                 log = listOf("Нет ожидающего подтверждения"),
@@ -328,10 +345,13 @@ class ScriptRunner(private val context: Context) {
     }
 
     /** Отклонить ожидающее действие: сценарий завершается как CANCELLED. */
-    fun rejectPending(script: ScriptDefinition): Boolean {
+    fun rejectPending(script: ScriptDefinition, pendingConfirmationId: String? = null): Boolean {
         val repository = ScriptRepository.getInstance(context)
-        val pending = repository.listPendingConfirmations()
-            .firstOrNull { it.scriptId == script.id && it.confirmed == null }
+        val pending = findPendingConfirmationForDecision(
+            repository.listPendingConfirmations(),
+            script.id,
+            pendingConfirmationId
+        )
             ?: return false
         // Invalidate the checkpoint first. If storage cannot remove it, write a
         // durable tombstone so a stale checkpoint cannot later replay the rejected action.
