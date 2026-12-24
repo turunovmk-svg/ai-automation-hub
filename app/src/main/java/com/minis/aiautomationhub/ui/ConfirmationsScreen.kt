@@ -149,17 +149,17 @@ fun ConfirmationsScreen(
                         Button(
                             onClick = {
                                 val target = script ?: return@Button
-                                if (target.id !in busyScriptIds) {
-                                    busyScriptIds = busyScriptIds + target.id
+                                if (item.id !in busyConfirmationIds) {
+                                    busyConfirmationIds = busyConfirmationIds + item.id
                                     decisionFeedback = null
                                     onApprove(target, item.id) { error ->
-                                        busyScriptIds = busyScriptIds - target.id
+                                        busyConfirmationIds = busyConfirmationIds - item.id
                                         decisionFeedback = error
                                         refreshKey++
                                     }
                                 }
                             },
-                            enabled = script != null && script.id !in busyScriptIds,
+                            enabled = script != null && item.id !in busyConfirmationIds,
                             modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.plot,
@@ -167,22 +167,22 @@ fun ConfirmationsScreen(
                             ),
                             shape = HubShape.none
                         ) {
-                            Text(if (script != null && script.id in busyScriptIds) "ОБРАБОТКА…" else "ПОДТВЕРДИТЬ", style = typography.monoMedium, color = colors.plotInverse)
+                            Text(if (script != null && item.id in busyConfirmationIds) "ОБРАБОТКА…" else "ПОДТВЕРДИТЬ", style = typography.monoMedium, color = colors.plotInverse)
                         }
                         Button(
                             onClick = {
                                 val target = script ?: return@Button
-                                if (target.id !in busyScriptIds) {
-                                    busyScriptIds = busyScriptIds + target.id
+                                if (item.id !in busyConfirmationIds) {
+                                    busyConfirmationIds = busyConfirmationIds + item.id
                                     decisionFeedback = null
                                     onReject(target, item.id) { error ->
-                                        busyScriptIds = busyScriptIds - target.id
+                                        busyConfirmationIds = busyConfirmationIds - item.id
                                         decisionFeedback = error
                                         refreshKey++
                                     }
                                 }
                             },
-                            enabled = script != null && script.id !in busyScriptIds,
+                            enabled = script != null && item.id !in busyConfirmationIds,
                             modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
                             colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                             shape = HubShape.none
