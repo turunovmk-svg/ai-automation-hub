@@ -43,4 +43,24 @@ class WorkflowValidatorAndroidActionTest {
             assertTrue("Invalid graph must be rejected by AI validation", rejected is IllegalArgumentException)
         }
     }
+    @Test
+    fun aiWorkflowEnforcesPromptStepCountAndNestingLimits() {
+        val tooManySteps = (0..100).joinToString(",") { index ->
+            """{"type":"delay","id":"delay-$index","ms":1}"""
+        }
+        val oversized = """{"id":"ai-many","name":"Too many steps","version":1,"steps":[$tooManySteps]}"""
+
+        var nested = """{"type":"delay","id":"leaf","ms":1}"""
+        repeat(6) { depth ->
+            nested = """{"type":"loop","id":"loop-$depth","count":1,"body":[$nested]}"""
+        }
+        val tooDeep = """{"id":"ai-deep","name":"Too deep","version":1,"steps":[$nested]}"""
+
+        listOf(oversized, tooDeep).forEach { json ->
+            val rejected = runCatching { WorkflowValidator.validate(json, emptySet()) }.exceptionOrNull()
+            assertTrue("AI output must respect its documented size/depth budget", rejected is IllegalArgumentException)
+        }
+    }
+
+
 }

@@ -53,6 +53,7 @@ object WorkflowValidator {
         }
         val parsed = ScriptDefinition.fromJsonSafe(ModelGson.gson, json)
             ?: throw IllegalArgumentException("Некорректная структура сценария (нужны id, name, version, steps)")
+        validateAiLimits(parsed.steps)
         validateAiSafety(parsed.steps)
         // Treat model output like an imported workflow: reject invalid graph/runtime
         // contracts before the draft can reach the editor or be saved.
@@ -71,6 +72,43 @@ object WorkflowValidator {
         val baseId = parsed.id.ifBlank { "ai-${UUID.randomUUID().toString().take(8)}" }
         val id = if (baseId in existingIds) "ai-${UUID.randomUUID().toString().take(8)}" else baseId
         return parsed.copy(id = id)
+    }
+
+    private const val MAX_AI_TOTAL_STEPS = 100
+    private const val MAX_AI_NESTING_DEPTH = 5
+
+    private data class PendingAiSteps(
+        val steps: List<com.minis.aiautomationhub.script.ScriptStep>,
+        val depth: Int
+    )
+
+    /** Enforce the prompt's output budget iteratively before recursive safety checks. */
+    private fun validateAiLimits(root: List<com.minis.aiautomationhub.script.ScriptStep>) {
+        val pending = java.util.ArrayDeque<PendingAiSteps>()
+        pending.addLast(PendingAiSteps(root, depth = 0))
+        var count = 0
+        while (pending.isNotEmpty()) {
+            val group = pending.removeLast()
+            for (step in group.steps.asReversed()) {
+                count++
+                require(count <= MAX_AI_TOTAL_STEPS) {
+                    "AI-сценарий превышает лимит 100 шагов"
+                }
+                val children = when (step) {
+                    is com.minis.aiautomationhub.script.ScriptStep.Condition -> step.onTrue + step.onFalse
+                    is com.minis.aiautomationhub.script.ScriptStep.Loop -> step.body
+                    is com.minis.aiautomationhub.script.ScriptStep.Foreach -> step.body
+                    is com.minis.aiautomationhub.script.ScriptStep.UserConfirmation -> step.onConfirm + step.onCancel
+                    else -> emptyList()
+                }
+                if (children.isNotEmpty()) {
+                    require(group.depth < MAX_AI_NESTING_DEPTH) {
+                        "AI-сценарий превышает максимальную глубину вложенности 5"
+                    }
+                    pending.addLast(PendingAiSteps(children, group.depth + 1))
+                }
+            }
+        }
     }
 
     private fun validateAiSafety(steps: List<com.minis.aiautomationhub.script.ScriptStep>) {

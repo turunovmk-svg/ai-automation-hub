@@ -1,21 +1,22 @@
-## Current implementation checkpoint — 2026-12-24, implementation commit `395207bdf34439f16f582061e6f4132693a4f7aa`
+## Current implementation checkpoint — 2026-12-24 (latest verified baseline + active batch)
 
-- Security: `backend/worker/src/index.ts` pins JWT verification to HS256, rejects unsupported algorithm headers and validates optional `typ`; `backend/worker/tests/credential-guard.test.mjs` includes signed regression cases. Security commit `ce54f3bc952c7d1fe6caab1f0539e532125867c8`.
-- UX: `DesignSystem.kt` raises the smallest technical labels to 12sp mono and 11sp small labels, retaining Archivo + IBM Plex Mono and system font scaling. No new UI system or duplicated screen was introduced.
-- CI: [run #51527952329](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51527952329) backend checks/tests passed. Android attempt 1 compiled Kotlin but 18 Robolectric/repository tests failed during external Maven artifact fetching (`MavenArtifactFetcher.java:129`, `IOException`); retry of the failed Android job was still running at checkpoint creation. The newer typography/docs head still needs exact-head CI.
-- The graphite/lime “Оперативный лист” style is already implemented in the Compose app; the MagicPath project is a reference prototype, not the only implementation of the design.
-- PR #23 stays open/draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK, device test, merge, deploy or release.
-- Overall readiness estimate: `~49%`; remaining work `~51%`. This is an approximate planning measure, not release readiness.
+- Last fully verified source baseline: `3f78ac7c2debbbbd8935dd8a3116b9c046b9278b`; exact-head GitHub Actions run [#51536541136](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51536541136) passed backend checks/tests and Android Kotlin compilation/JVM unit tests; APK packaging was skipped.
+- AI validation now runs `ScriptGraphValidator` before returning a generated draft. Regression tests cover invalid Android target packages and missing selectors.
+- Worker `GET /api/v1/scripts` now skips malformed/non-object stored JSON rows instead of failing the entire response; the regression test also asserts owner isolation. Backend checks/tests passed for the source containing this fix.
+- The idempotency test that asserts HTTP 202 for an in-flight duplicate request was timing-sensitive at 100 ms under CI load; its delay is now 1000 ms. The exact-head CI for the earlier batch failed because the new AI regression method was accidentally outside its JUnit class; that test placement was corrected in commit `3f78ac7c2debbbbd8935dd8a3116b9c046b9278b`, and run #51536541136 passed.
+- Current unverified batch adds iterative AI output budgets matching the provider prompt: maximum 100 total nested steps and maximum nesting depth 5. Tests cover both limits. Exact-head CI for this batch is pending.
+- Design remains the Compose “Оперативный лист” system: graphite `#0A0B0C`, lime `#C6F24E`, paper `#F3F0E8`, Archivo + IBM Plex Mono, thin rules and no gradients.
+- PR #23 remains open/draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, POCO M5 device test, merge, deployment or release.
+- Overall readiness estimate: `~49%`; remaining work `~51%`. This is a planning estimate, not release readiness.
 
 ### План следующих действий
 
-1. Complete the targeted Android CI retry and distinguish dependency-host failure from reproducible source/test failure.
-2. Run one exact-head CI gate for the security, typography and documentation batch.
-3. Continue durable execution recovery, cancellation and idempotency while preserving fail-closed behavior for ambiguous checkpoints.
-4. Verify Worker/D1 owner isolation and durable dispatch/status before enabling production routes.
-5. Continue browser-agent security, provider/social integration contracts and native Llama Diagnostic verification.
-6. Keep Llama Diagnostic in the single `:app` module; no separate APK.
-7. Keep PR #23 draft and `main` unchanged; no packaging/device tests/merge/deploy/release without explicit approval.
+1. Verify the exact head for AI output bounds; fix any compile/test failure immediately.
+2. Implement iteration-aware durable checkpoints/resume, cancellation and idempotency without weakening fail-closed behavior for side effects.
+3. Verify Worker/D1 owner isolation, dispatch/status and persistent execution semantics before enabling production routes.
+4. Continue managed browser-agent safety and plan-act-observe-verify behavior.
+5. Finish provider/social integration contracts and native Llama Diagnostic validation within the single `:app` module.
+6. Keep PR #23 draft and `main` unchanged; no APK/device tests/merge/deploy/release without explicit approval.
 
 ---
 
