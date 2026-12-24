@@ -32,8 +32,6 @@ class WorkflowValidatorAndroidActionTest {
             assertTrue(rejected is IllegalArgumentException)
         }
     }
-}
-
 
     @Test
     fun aiWorkflowMustPassTheSameGraphValidationAsManualAndImportedWorkflows() {
@@ -45,3 +43,4 @@ class WorkflowValidatorAndroidActionTest {
             assertTrue("Invalid graph must be rejected by AI validation", rejected is IllegalArgumentException)
         }
     }
+}
