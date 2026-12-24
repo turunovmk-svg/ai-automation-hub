@@ -70,6 +70,7 @@ class WorkflowValidatorAndroidActionTest {
             ```
         """.trimIndent()
         val extracted = WorkflowValidator.extractJsonObject(response)
+        assertEquals(response.substring(response.indexOf('{'), response.lastIndexOf('}') + 1), extracted)
         assertTrue(extracted.startsWith("{"))
         assertTrue(extracted.endsWith("}"))
         assertTrue(extracted.contains("Click {Continue}"))
