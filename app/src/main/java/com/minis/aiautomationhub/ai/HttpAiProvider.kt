@@ -44,6 +44,8 @@ class HttpAiProvider(
         require(pageUrl.startsWith("https://", ignoreCase = true)) { "Для AI-действий нужен HTTPS-сайт" }
         require(pageText.isNotBlank()) { "Сначала прочитайте текст страницы" }
         require(pageText.length <= 12_000) { "Текст страницы слишком большой" }
+        require(baseUrl.length <= MAX_BASE_URL_CHARS) { "AI endpoint слишком длинный" }
+        require(model.length <= MAX_MODEL_NAME_CHARS) { "Название модели слишком длинное" }
         require(baseUrl.isNotBlank() && model.isNotBlank()) { "Не заданы endpoint или модель AI-провайдера" }
         val endpoint = runCatching { java.net.URI(baseUrl.trim()) }.getOrNull()
         require(endpoint != null && endpoint.scheme.equals("https", ignoreCase = true) &&
@@ -91,6 +93,16 @@ class HttpAiProvider(
     override fun generate(description: String, existingScriptIds: Set<String>): AiResult {
         if (description.isBlank()) {
             return AiResult.Error("Введите описание сценария")
+        }
+        // Bound caller-controlled prompt/config size before allocating request JSON or reading credentials.
+        if (description.length > MAX_DESCRIPTION_CHARS) {
+            return AiResult.Error("Описание слишком длинное (максимум 8000 символов)")
+        }
+        if (baseUrl.length > MAX_BASE_URL_CHARS) {
+            return AiResult.Error("AI endpoint слишком длинный")
+        }
+        if (model.length > MAX_MODEL_NAME_CHARS) {
+            return AiResult.Error("Название модели слишком длинное")
         }
         if (baseUrl.isBlank() || model.isBlank()) {
             return AiResult.Error("Не заданы endpoint или модель AI-провайдера")
@@ -158,6 +170,10 @@ class HttpAiProvider(
     }
 
     companion object {
+        internal const val MAX_DESCRIPTION_CHARS = 8_000
+        internal const val MAX_MODEL_NAME_CHARS = 200
+        internal const val MAX_BASE_URL_CHARS = 2_048
+
         /**
          * Промпт со схемой формата. Не содержит никаких секретов приложения.
          */
