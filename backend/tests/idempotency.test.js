@@ -2953,7 +2953,7 @@ describe('Idempotency-Key: F1 — сбой сохранения результа
 
 
 
-        nodes: [{ id: 'n1', type: 'delay', name: 'Пауза', config: { delayMs: 100 } }],
+        nodes: [{ id: 'n1', type: 'delay', name: 'Пауза', config: { delayMs: 1000 } }],
 
 
 
