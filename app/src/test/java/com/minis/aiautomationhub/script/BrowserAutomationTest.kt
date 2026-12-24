@@ -36,6 +36,17 @@ class BrowserAutomationTest {
     }
 
     @Test
+    fun `newer navigation invalidates older pending URL validation`() {
+        val gate = BrowserNavigationValidationGate()
+        val first = gate.beginValidation()
+        val second = gate.beginValidation()
+        assertFalse(gate.isCurrent(first))
+        assertTrue(gate.isCurrent(second))
+        gate.invalidate()
+        assertFalse(gate.isCurrent(second))
+    }
+
+    @Test
     fun `only read operation can run without explicit confirmation`() {
         assertFalse(BrowserOperation.READ_TEXT.requiresExplicitConfirmation())
         assertTrue(BrowserOperation.FILL.requiresExplicitConfirmation())

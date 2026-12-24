@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.script
 
 import java.net.URI
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 
@@ -20,6 +21,22 @@ internal fun isSecureBrowserUrl(url: String): Boolean {
             uri.rawUserInfo == null &&
             (uri.port == -1 || uri.port in 1..65535)
     }.getOrDefault(false)
+}
+
+/**
+ * Prevent an older asynchronous URL validation from winning a race against a
+ * newer navigation request or a document that has already started loading.
+ */
+internal class BrowserNavigationValidationGate {
+    private val latestTicket = AtomicLong(0L)
+
+    fun beginValidation(): Long = latestTicket.incrementAndGet()
+
+    fun invalidate() {
+        latestTicket.incrementAndGet()
+    }
+
+    fun isCurrent(ticket: Long): Boolean = latestTicket.get() == ticket
 }
 
 enum class BrowserOperation(val wireName: String) {

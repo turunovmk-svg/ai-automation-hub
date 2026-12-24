@@ -1,6 +1,5 @@
 package com.minis.aiautomationhub.ui
 
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -46,6 +45,7 @@ import com.minis.aiautomationhub.script.BrowserActionRequest
 import com.minis.aiautomationhub.script.BrowserActionResult
 import com.minis.aiautomationhub.script.BrowserAutomationCoordinator
 import com.minis.aiautomationhub.script.BrowserOperation
+import com.minis.aiautomationhub.script.BrowserNavigationValidationGate
 import com.minis.aiautomationhub.script.confirmationPrompt
 import com.minis.aiautomationhub.script.requiresExplicitConfirmation
 import com.minis.aiautomationhub.script.isSecureBrowserUrl
@@ -126,6 +126,7 @@ fun BrowserScreen() {
     var pageLoading by remember { mutableStateOf(false) }
     var proxyStatus by remember { mutableStateOf("Подготовка защищённого соединения…") }
     val pinnedProxy = remember { PinnedWebViewProxy() }
+    val navigationGate = remember { BrowserNavigationValidationGate() }
 
     val browser = remember {
         WebView(context).apply {
@@ -157,10 +158,14 @@ fun BrowserScreen() {
                     }
                     // Validate clicked links and redirects off the UI thread. A browser
                     // workflow must not be able to read local routers or cloud metadata.
+                    val ticket = navigationGate.beginValidation()
                     scope.launch {
                         val problem = withContext(Dispatchers.IO) { validateSafeBrowserUrl(target) }
+                        if (!navigationGate.isCurrent(ticket)) return@launch
                         if (problem == null) {
-                            view.post { if (view.url != target) view.loadUrl(target) }
+                            view.post {
+                                if (navigationGate.isCurrent(ticket) && view.url != target) view.loadUrl(target)
+                            }
                         } else {
                             error = "Переход заблокирован: $problem"
                         }
@@ -231,6 +236,8 @@ fun BrowserScreen() {
                 }
 
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    // A document transition invalidates pending URL-validation work.
+                    navigationGate.invalidate()
                     // Revalidate the actual network route for each new document before allowing actions.
                     proxyVerified = false
                     proxyTransportVerified = false
@@ -494,8 +501,10 @@ fun BrowserScreen() {
                         } else {
                             val target = uri.toASCIIString()
                             error = "Проверка адреса…"
+                            val ticket = navigationGate.beginValidation()
                             scope.launch {
                                 val problem = withContext(Dispatchers.IO) { validateSafeBrowserUrl(target) }
+                                if (!navigationGate.isCurrent(ticket)) return@launch
                                 if (problem == null) {
                                     error = null
                                     browser.loadUrl(target)
