@@ -375,15 +375,12 @@ class ScriptRunner(private val context: Context) {
      * the normal reject path so its exact checkpoint can be invalidated with its fingerprint.
      */
     fun discardOrphanedPendingConfirmation(pendingConfirmationId: String, scriptId: String): Boolean {
-        if (scriptId.isBlank() || ScriptRepository.getInstance(context).getScriptById(scriptId) != null) {
-            return false
-        }
+        if (scriptId.isBlank()) return false
         val repository = ScriptRepository.getInstance(context)
-        val pending = findPendingConfirmationForDecision(
-            repository.listPendingConfirmations(),
-            scriptId,
-            pendingConfirmationId
-        ) ?: return false
+        val scriptExists = repository.getScriptById(scriptId) != null
+        val pending = repository.listPendingConfirmations().firstOrNull { it.id == pendingConfirmationId }
+        if (!isOrphanedConfirmationDiscardable(scriptExists, pending, pendingConfirmationId, scriptId)) return false
+        pending ?: return false
 
         // The script is gone, so there is no trustworthy definition from which to create
         // a fingerprinted tombstone. Deletion must therefore succeed before the orphan row
