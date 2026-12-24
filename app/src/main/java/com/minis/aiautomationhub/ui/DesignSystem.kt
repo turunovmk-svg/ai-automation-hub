@@ -175,10 +175,10 @@ val LightHubTypography = HubTypography(
     bodySmall = HubTextStyle(12, FontWeight.W500, lineHeight = 18, letterSpacing = 0.1f),
     labelLarge = HubTextStyle(13, FontWeight.W600, lineHeight = 18, letterSpacing = 0.3f),
     labelMedium = HubTextStyle(11, FontWeight.W600, lineHeight = 16, letterSpacing = 0.3f),
-    labelSmall = HubTextStyle(10, FontWeight.W600, lineHeight = 14, letterSpacing = 0.3f),
+    labelSmall = HubTextStyle(11, FontWeight.W600, lineHeight = 15, letterSpacing = 0.3f),
     monoLarge = HubTextStyle(16, FontWeight.W500, lineHeight = 22, fontFamily = Mono),
     monoMedium = HubTextStyle(13, FontWeight.W500, lineHeight = 20, fontFamily = Mono),
-    monoSmall = HubTextStyle(11, FontWeight.W500, lineHeight = 18, fontFamily = Mono)
+    monoSmall = HubTextStyle(12, FontWeight.W500, lineHeight = 19, fontFamily = Mono)
 )
 
 val DarkHubTypography = LightHubTypography
