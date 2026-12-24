@@ -351,6 +351,40 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
+    fun approvalIsRestoredOnlyForKnownPreExecutionFailures() {
+        val preflightErrors = listOf(
+            "ALREADY_RUNNING",
+            "MISSING_SECRETS",
+            "SECRET_PREFLIGHT_FAILED",
+            "VALIDATION_FAILED",
+            "RESUME_CHECKPOINT_MISSING_OR_INVALID"
+        )
+        preflightErrors.forEach { error ->
+            assertTrue(
+                "A known pre-execution failure must preserve the pending approval: $error",
+                shouldRestorePendingConfirmationAfterApproval(
+                    ExecutionResult(ScriptStatus.FAILED, error = error)
+                )
+            )
+        }
+        listOf(
+            null,
+            "CHECKPOINT_PERSISTENCE_FAILED",
+            "CHECKPOINT_INVALIDATION_FAILED",
+            "PENDING_CONFIRMATION_PERSISTENCE_FAILED",
+            "NETWORK_ERROR",
+            "ACTION_FAILED"
+        ).forEach { error ->
+            assertFalse(
+                "Ambiguous post-start outcomes must not restore approval: $error",
+                shouldRestorePendingConfirmationAfterApproval(
+                    ExecutionResult(ScriptStatus.FAILED, error = error)
+                )
+            )
+        }
+    }
+
+    @Test
     fun invalidatedCheckpointCannotResumeAndReplayASideEffect() = runTest {
         val script = ScriptDefinition(
             id = "invalidated-resume",

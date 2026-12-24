@@ -15,6 +15,20 @@ internal fun isExecutionCancellationRequested(cancelFlag: AtomicBoolean, executi
     cancelFlag.get() || executionJob?.isActive == false
 
 /**
+ * Approval is consumed before resume to prevent replay. Restore it only when the runner
+ * proves it stopped before entering the execution engine, so a temporary preflight
+ * failure (for example a missing secret) does not silently destroy the user's decision.
+ */
+internal fun shouldRestorePendingConfirmationAfterApproval(result: ExecutionResult): Boolean =
+    result.error in setOf(
+        "ALREADY_RUNNING",
+        "MISSING_SECRETS",
+        "SECRET_PREFLIGHT_FAILED",
+        "VALIDATION_FAILED",
+        "RESUME_CHECKPOINT_MISSING_OR_INVALID"
+    )
+
+/**
  * Запуск сценария с записью результата в историю, защитой от дублей,
  * отменой и checkpoint/resume.
  */
@@ -295,11 +309,17 @@ class ScriptRunner(private val context: Context) {
                 else throw ConfirmationRequiredException(prompt, stepId)
             }
         )
-        if (result.error == "ALREADY_RUNNING" && !repository.savePendingConfirmation(pending)) {
+        // Preflight failures occur before the engine can execute an action. Restore the
+        // consumed one-time approval so fixing a missing secret or invalid workflow does
+        // not silently erase the user's pending decision. Never restore after an ambiguous
+        // engine failure: an external side effect may already have happened.
+        if (shouldRestorePendingConfirmationAfterApproval(result) &&
+            !repository.savePendingConfirmation(pending)
+        ) {
             return result.copy(
                 status = ScriptStatus.FAILED,
                 error = "PENDING_CONFIRMATION_RESTORE_FAILED",
-                log = result.log + "Не удалось восстановить подтверждение: сценарий уже выполнялся, автоматическое действие не запускалось"
+                log = result.log + "Не удалось восстановить ожидающее подтверждение; автоматический повтор запрещён"
             )
         }
         return result
