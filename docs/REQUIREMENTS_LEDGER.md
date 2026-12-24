@@ -1,23 +1,25 @@
-## Current implementation checkpoint — 2026-12-24, latest source change `110f6a3acb9015bf2b0718865782e9f654211186`
+## Current implementation checkpoint — 2026-12-24, implementation commit `395207bdf34439f16f582061e6f4132693a4f7aa`
 
-- Verified baseline: source SHA `fd6627d10dcb68148674cd9e5f674764a03fd16c` passed [GitHub Actions run #51451047848](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51451047848): Android Kotlin compile/JVM unit tests and backend checks/tests; no APK packaging.
-- New source batch is newer than that green run and awaits exact-head CI; do not call the latest SHA verified until its run completes.
-- Engine safety/performance: repeated nested Loop/Foreach bodies are no longer skipped due to stable completed-step IDs; nested conditions inherit the repeated/non-resumable scope. Added test `repeated loop executes nested condition body on every iteration`. Added a fail-closed regression test proving resume from an ambiguous unfinished-loop checkpoint does not replay notification side effects. Loop-resume guard now scans top-level steps linearly instead of repeated list searches; execution resets the repeated-scope depth defensively when reused.
-- MagicPath “Оперативный лист” dashboard prototype exists in “My First Project”, with responsive graphite/lime styling, Archivo + IBM Plex Mono, overview/scenarios/journal, filters and mobile navigation. It is a design prototype and is not yet integrated into Android Compose.
-- PR #23 remains open/draft/unmerged; branch `fix/p0-main-kotlin-compile-2026-12-22`; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device testing, merge, deployment or release.
-- Remaining major gaps: Android design integration and accessibility/large-font review; iteration-aware durable recovery; production Worker/D1 owner-isolated sync and idempotent dispatch; managed browser agent loop; provider/social integrations; native Llama Diagnostic inference verification.
+- Security: `backend/worker/src/index.ts` pins JWT verification to HS256, rejects unsupported algorithm headers and validates optional `typ`; `backend/worker/tests/credential-guard.test.mjs` includes signed regression cases. Security commit `ce54f3bc952c7d1fe6caab1f0539e532125867c8`.
+- UX: `DesignSystem.kt` raises the smallest technical labels to 12sp mono and 11sp small labels, retaining Archivo + IBM Plex Mono and system font scaling. No new UI system or duplicated screen was introduced.
+- CI: [run #51527952329](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51527952329) backend checks/tests passed. Android attempt 1 compiled Kotlin but 18 Robolectric/repository tests failed during external Maven artifact fetching (`MavenArtifactFetcher.java:129`, `IOException`); retry of the failed Android job was still running at checkpoint creation. The newer typography/docs head still needs exact-head CI.
+- The graphite/lime “Оперативный лист” style is already implemented in the Compose app; the MagicPath project is a reference prototype, not the only implementation of the design.
+- PR #23 stays open/draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK, device test, merge, deploy or release.
+- Overall readiness estimate: `~49%`; remaining work `~51%`. This is an approximate planning measure, not release readiness.
 
 ### План следующих действий
 
-1. Confirm exact-head GitHub Actions for the current source+docs head; fix failures directly, no unnecessary APK build.
-2. Expand resume guarantees for nested loops/foreach, cancellation and persisted side effects. Preserve fail-closed behavior where iteration identity is unavailable.
-3. Integrate the approved “Оперативный лист” style into existing Compose screens (Home, scenario detail, graph editor) without adding a parallel UI system.
-4. Verify Worker/D1 authentication, owner isolation, durable dispatch/status/idempotency and retry semantics; keep production routes blocked until proven.
-5. Continue managed browser URL/SSRF, prompt-injection and secret-redaction boundaries, then provider/social integration contracts.
-6. Keep Llama Diagnostic inside the single Android `:app` product.
-7. Keep PR #23 open/draft and `main` unchanged; no APK, POCO M5 test, merge, deploy or release without explicit approval.
+1. Complete the targeted Android CI retry and distinguish dependency-host failure from reproducible source/test failure.
+2. Run one exact-head CI gate for the security, typography and documentation batch.
+3. Continue durable execution recovery, cancellation and idempotency while preserving fail-closed behavior for ambiguous checkpoints.
+4. Verify Worker/D1 owner isolation and durable dispatch/status before enabling production routes.
+5. Continue browser-agent security, provider/social integration contracts and native Llama Diagnostic verification.
+6. Keep Llama Diagnostic in the single `:app` module; no separate APK.
+7. Keep PR #23 draft and `main` unchanged; no packaging/device tests/merge/deploy/release without explicit approval.
 
 ---
+
+
 
 ## Current implementation checkpoint — 2026-12-23, source HEAD `b8e53cea3882a02a6bca9f29eface64e09811dc7`
 
