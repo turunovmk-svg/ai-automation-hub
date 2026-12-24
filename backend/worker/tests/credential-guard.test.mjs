@@ -56,6 +56,10 @@ function workflowWriteEnv(initialScripts = []) {
             bind(...args) {
               return {
                 async first() {
+                  if (sql.includes("SELECT id FROM users")) {
+                    const userId = args[0];
+                    return userId === "user-a" || userId === "user-b" ? { id: userId } : null;
+                  }
                   if (sql.includes("FROM deleted_scripts") && sql.includes("SELECT version")) {
                     const row = tombstones.get(`${args[0]}:${args[1]}`);
                     return row ? { version: row.version } : null;
@@ -69,6 +73,18 @@ function workflowWriteEnv(initialScripts = []) {
                     return row ? { version: row.version } : null;
                   }
                   throw new Error(`Unexpected test SQL first(): ${sql}`);
+                },
+                async all() {
+                  if (sql.includes("SELECT script_json FROM scripts")) {
+                    assert.match(sql, /WHERE user_id = \?/);
+                    const userId = args[0];
+                    return {
+                      results: [...scripts.values()]
+                        .filter((row) => row.user_id === userId)
+                        .map((row) => ({ script_json: row.script_json })),
+                    };
+                  }
+                  throw new Error(`Unexpected test SQL all(): ${sql}`);
                 },
                 async run() {
                   if (sql.includes("INSERT INTO scripts")) {
@@ -113,6 +129,15 @@ async function postSingleWorkflow(env, script) {
       "content-type": "application/json",
     },
     body: JSON.stringify({ script }),
+  }), env);
+}
+
+async function getScriptsAsUser(env, userId) {
+  const now = Math.floor(Date.now() / 1000);
+  const token = await signedTestToken(TEST_AUTH_SECRET, { sub: userId, exp: now + 300 });
+  return worker.fetch(new Request("https://worker.example/api/v1/scripts", {
+    method: "GET",
+    headers: { authorization: `Bearer ${token}` },
   }), env);
 }
 
@@ -412,6 +437,19 @@ test("stale single-workflow saves are rejected instead of silently succeeding", 
   assert.equal(isStaleWorkflowWrite(2, 2), false);
   assert.equal(isStaleWorkflowWrite(3, 2), false);
   assert.equal(isStaleWorkflowWrite(1, null), false);
+});
+
+test("script listing is owner-scoped and never exposes another account's workflows", async () => {
+  const fixture = workflowWriteEnv([
+    { userId: "user-a", script: { id: "shared-id", name: "A private workflow", version: 1, steps: [] } },
+    { userId: "user-b", script: { id: "shared-id", name: "B private workflow", version: 7, steps: [] } },
+  ]);
+  const response = await getScriptsAsUser(fixture.env, "user-a");
+
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.success, true);
+  assert.deepEqual(payload.scripts.map((item) => item.name), ["A private workflow"]);
 });
 
 test("single-workflow API rejects stale versions and preserves the newer server copy", async () => {
