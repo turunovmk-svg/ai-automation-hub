@@ -42,4 +42,20 @@ class HttpAiProviderInputPolicyTest {
         assertTrue(endpointResult is AiResult.Error)
         assertTrue((endpointResult as AiResult.Error).message.contains("endpoint"))
     }
+
+    @Test
+    fun cancellationReachesProviderBeforeSecretLookupOrNetworkIo() {
+        val provider = HttpAiProvider(
+            baseUrl = "https://api.example.com/v1",
+            model = "model-x",
+            apiKeySecretName = "MISSING_KEY",
+            secretStore = InMemorySecretStore()
+        )
+
+        val failure = runCatching {
+            provider.generate("Build a workflow", emptySet(), isCancelled = { true })
+        }.exceptionOrNull()
+
+        assertTrue(failure is java.util.concurrent.CancellationException)
+    }
 }

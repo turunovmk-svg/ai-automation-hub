@@ -5,6 +5,7 @@ import com.minis.aiautomationhub.script.HttpRequestSpec
 import com.minis.aiautomationhub.script.SecretStore
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.CancellationException
 
 /**
  * AI-провайдер через OpenAI-совместимый HTTP API (/chat/completions).
@@ -71,7 +72,7 @@ class HttpAiProvider(
                 put(JSONObject().put("role", "user").put("content", userPrompt))
             })
         }.toString()
-        if (isCancelled()) throw IllegalStateException("AI-запрос отменён")
+        if (isCancelled()) throw CancellationException("AI request cancelled")
         val response = httpEngine.execute(
             HttpRequestSpec(
                 method = "POST",
@@ -87,10 +88,16 @@ class HttpAiProvider(
         }
         val content = JSONObject(response.body).getJSONArray("choices")
             .getJSONObject(0).getJSONObject("message").getString("content")
+        if (isCancelled()) throw CancellationException("AI request cancelled")
         return parseBrowserActionSuggestion(content)
     }
 
-    override fun generate(description: String, existingScriptIds: Set<String>): AiResult {
+    override fun generate(
+        description: String,
+        existingScriptIds: Set<String>,
+        isCancelled: () -> Boolean
+    ): AiResult {
+        if (isCancelled()) throw CancellationException("AI request cancelled")
         if (description.isBlank()) {
             return AiResult.Error("Введите описание сценария")
         }
@@ -144,7 +151,8 @@ class HttpAiProvider(
             timeoutMs = timeoutMs
         )
 
-        val response = httpEngine.execute(spec)
+        val response = httpEngine.execute(spec, isCancelled)
+        if (isCancelled()) throw CancellationException("AI request cancelled")
         if (!response.success) {
             // Не показываем произвольные сетевые ошибки: они могут содержать
             // фрагменты запроса, заголовки или другие пользовательские данные.
@@ -165,6 +173,7 @@ class HttpAiProvider(
             val script = WorkflowValidator.validate(scriptJson, existingScriptIds)
             AiResult.Success(script)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             AiResult.Error("AI вернул некорректный ответ")
         }
     }

@@ -229,7 +229,12 @@ fun AiScreen(
                         val job = scope.launch {
                             val result = try {
                                 withContext(Dispatchers.IO) {
-                                    provider.generate(description, repository.getScripts().map { it.id }.toSet())
+                                    val generationJob = currentCoroutineContext()[Job]
+                                    provider.generate(
+                                        description,
+                                        repository.getScripts().map { it.id }.toSet(),
+                                        isCancelled = { generationJob?.isActive == false }
+                                    )
                                 }
                             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                                 throw e

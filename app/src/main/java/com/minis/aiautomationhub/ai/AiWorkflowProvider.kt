@@ -23,14 +23,24 @@ sealed class AiResult {
  * отправляться провайдеру без явного согласия пользователя (это контролирует UI).
  */
 interface AiWorkflowProvider {
-    fun generate(description: String, existingScriptIds: Set<String>): AiResult
+    /** Cancellation must reach blocking network I/O, not only cancel the calling coroutine. */
+    fun generate(
+        description: String,
+        existingScriptIds: Set<String>,
+        isCancelled: () -> Boolean = { false }
+    ): AiResult
 }
 
 /**
  * Провайдер без настройки: честно сообщает, что AI недоступен.
  */
 class NoAiProvider : AiWorkflowProvider {
-    override fun generate(description: String, existingScriptIds: Set<String>): AiResult {
+    override fun generate(
+        description: String,
+        existingScriptIds: Set<String>,
+        isCancelled: () -> Boolean
+    ): AiResult {
+        if (isCancelled()) throw java.util.concurrent.CancellationException("AI request cancelled")
         return AiResult.Error(
             "AI-провайдер не настроен. Укажите endpoint, модель и секрет с API-ключом " +
                 "в настройках генерации (или создавайте сценарии вручную — приложение полностью работает без AI)."
