@@ -424,6 +424,21 @@ async function hasDeletionConflict(
   return !!tombstone && script.version <= tombstone.version;
 }
 
+export function isStaleWorkflowWrite(incomingVersion: number, storedVersion: number | null): boolean {
+  return storedVersion !== null && storedVersion > incomingVersion;
+}
+
+async function hasNewerWorkflowVersion(
+  env: Env,
+  userId: string,
+  script: { id: string; version: number },
+): Promise<boolean> {
+  const existing = await env.DB.prepare(
+    "SELECT version FROM scripts WHERE user_id = ? AND script_id = ?",
+  ).bind(userId, script.id).first<{ version: number }>();
+  return isStaleWorkflowWrite(script.version, existing?.version ?? null);
+}
+
 async function hasVersionConflict(
   env: Env,
   userId: string,
@@ -1208,6 +1223,12 @@ export default {
               error: "Workflow was deleted on another device. Create a new workflow or restore it with a higher version.",
               conflictId: script.id,
             }, 409);
+          } else if (await hasNewerWorkflowVersion(env, userId, script)) {
+            response = json({
+              success: false,
+              error: "A newer workflow version already exists on the server. Sync before saving this copy.",
+              conflictId: script.id,
+            }, 409);
           } else if (await hasVersionConflict(env, userId, script)) {
             response = json({
               success: false,
@@ -1218,14 +1239,24 @@ export default {
             await env.DB.prepare(
               `INSERT INTO scripts (user_id, script_id, name, version, script_json, updated_at)
                VALUES (?, ?, ?, ?, ?, ?)
-               ON CONFLICT(user_id, script_id) DO UPDATE SET
+               ON CONFLICT(user_id,script_id) DO UPDATE SET
                  name = excluded.name, version = excluded.version, script_json = excluded.script_json, updated_at = excluded.updated_at
                WHERE excluded.version > scripts.version`,
             ).bind(userId, script.id, script.name, script.version, script.json, new Date().toISOString()).run();
-            await env.DB.prepare(
-              "DELETE FROM deleted_scripts WHERE user_id = ? AND script_id = ? AND version < ?",
-            ).bind(userId, script.id, script.version).run();
-            response = json({ success: true });
+            // Re-read after the conditional upsert: another device may have advanced
+            // the row between preflight and mutation. Never report success for a stale save.
+            if (await hasNewerWorkflowVersion(env, userId, script)) {
+              response = json({
+                success: false,
+                error: "A newer workflow version won the concurrent save. Sync before retrying.",
+                conflictId: script.id,
+              }, 409);
+            } else {
+              await env.DB.prepare(
+                "DELETE FROM deleted_scripts WHERE user_id = ? AND script_id = ? AND version < ?",
+              ).bind(userId, script.id, script.version).run();
+              response = json({ success: true });
+            }
           }
         }
       } else {

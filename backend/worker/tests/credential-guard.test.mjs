@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import worker, { authConfigurationIsValid, containsInlineWorkflowCredential, hasUniqueSyncIdentities, shouldApplyRemoteDeletion, validateScript, tiktokOAuthConfigurationIsValid, tiktokPkceChallenge, verifyToken } from "../src/index.ts";
+import worker, { authConfigurationIsValid, containsInlineWorkflowCredential, hasUniqueSyncIdentities, shouldApplyRemoteDeletion, validateScript, tiktokOAuthConfigurationIsValid, tiktokPkceChallenge, verifyToken, isStaleWorkflowWrite } from "../src/index.ts";
 
 test("rejects missing, short, low-diversity and whitespace-padded auth secrets", () => {
   assert.equal(authConfigurationIsValid({ AUTH_SECRET: "" }), false);
@@ -319,6 +319,13 @@ test("health endpoint only reports ready after all migrations and auth configura
   assert.equal(badSecret.status, 503);
 });
 
+
+test("stale single-workflow saves are rejected instead of silently succeeding", () => {
+  assert.equal(isStaleWorkflowWrite(1, 2), true);
+  assert.equal(isStaleWorkflowWrite(2, 2), false);
+  assert.equal(isStaleWorkflowWrite(3, 2), false);
+  assert.equal(isStaleWorkflowWrite(1, null), false);
+});
 
 test("sync rejects duplicate live workflow identities before mutation", () => {
   assert.equal(hasUniqueSyncIdentities([{ id: "same" }, { id: "same" }], []), false);
