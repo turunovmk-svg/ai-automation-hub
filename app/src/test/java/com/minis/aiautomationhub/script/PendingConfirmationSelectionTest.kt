@@ -38,6 +38,22 @@ class PendingConfirmationSelectionTest {
     }
 
     @Test
+    fun orphanCleanupRequiresMissingScriptAndExactUnresolvedConfirmation() {
+        val item = pending("pending-a", "script-1")
+        assertEquals(true, isOrphanedConfirmationDiscardable(false, item, "pending-a", "script-1"))
+        assertEquals(false, isOrphanedConfirmationDiscardable(true, item, "pending-a", "script-1"))
+        assertEquals(false, isOrphanedConfirmationDiscardable(false, item, "pending-b", "script-1"))
+        assertEquals(false, isOrphanedConfirmationDiscardable(false, item, "pending-a", "script-2"))
+    }
+
+    @Test
+    fun orphanCleanupRejectsResolvedOrMissingRows() {
+        val resolved = pending("pending-a", "script-1", confirmed = false)
+        assertEquals(false, isOrphanedConfirmationDiscardable(false, resolved, "pending-a", "script-1"))
+        assertEquals(false, isOrphanedConfirmationDiscardable(false, null, "pending-a", "script-1"))
+    }
+
+    @Test
     fun legacyCallerWithoutIdStillSelectsFirstUnresolvedMatchingScript() {
         val resolved = pending("pending-a", "script-1", confirmed = false)
         val secondPending = pending("pending-b", "script-1")
