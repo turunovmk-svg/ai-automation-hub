@@ -1,3 +1,27 @@
+## Active batch — 2026-12-24 (backend condition semantics; CI pending)
+
+- Source change: `backend/src/workflow/engine.ts`, commit `3604e9d1fd2da6395a56f0799adb41fd05b5029d`.
+- Regression tests: `backend/tests/engine-condition.test.js`, commit `2662635b6e8f5a295b1f9b40531071b35412b67e`.
+- Condition comparisons now parse JSON primitive literals (`true`, `false`, `null`, finite numbers) as their actual types while preserving legacy quoted and unquoted string comparisons.
+- Graph propagation retains each `WorkflowConnection` rather than looking up a connection by source/target pair. This prevents a false branch from being treated as the first true edge when both branch edges converge on the same target. Skipped-node propagation now consumes connection objects consistently.
+- Regression tests cover numeric comparison, boolean comparison, legacy string comparison and true/false convergence to one node.
+- Verification: **UNVERIFIED**. GitHub Actions run `51588468333` was cancelled before Android SDK setup on an earlier SHA; its backend steps completed, but it is not evidence for this new source. No exact-head run has been returned for the new batch. Do not upgrade this to VERIFIED until backend tests/type-check and Android compile/unit tests complete on the intended branch head.
+- Documentation updates: README commit `1509a0b76ef76eebd318d01adc34992bd1db1dcf`; PROJECT_INDEX commit `108938d66454741ac2988c782b310a14912814b9`.
+- Current product readiness remains a planning estimate of `~49%`, remaining work `~51%`; this fix improves correctness but does not close the largest product gaps.
+- Safety boundary unchanged: PR #23 draft/open/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, POCO M5 testing, merge, deployment or release.
+
+### План следующих действий
+
+1. Obtain exact-head CI for the current branch and fix any actual compiler/test failure; do not claim green based on an older SHA.
+2. Continue the highest-impact runtime gap: iteration-aware Loop/Foreach checkpoint/resume and no-replay guarantees.
+3. Implement durable backend dispatch/status and outbox publication with explicit owner-scoped idempotency; keep production activation fail-closed until Worker/D1/auth config is independently verified.
+4. Complete managed browser plan-act-observe-verify and prompt-injection containment.
+5. Verify provider/social flows, cross-device sync and optional native llama.cpp inference.
+6. Continue accessibility and narrow-screen UX review while preserving “Оперативный лист” design and bundled Archivo/IBM Plex Mono.
+7. Keep PR #23 draft and `main` unchanged; no APK, device test, merge, deployment or release without explicit approval.
+
+---
+
 ## Current implementation checkpoint — 2026-12-24 (approval recovery + confirmation UX)
 
 - Latest functional implementation SHA: `b71322045b6d67ad4d5267a35b8b507c8fa5ac90`. Exact-head GitHub Actions run [#51588468333](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51588468333) is running Android Kotlin compilation/JVM unit tests and backend checks/tests. Treat the SHA as unverified until both jobs complete. Normal CI does not package an APK.
