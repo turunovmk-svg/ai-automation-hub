@@ -33,6 +33,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
+import com.minis.aiautomationhub.script.ScriptRunner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Keep decision failures visible to the operator instead of silently refreshing a stale queue.
@@ -73,6 +77,7 @@ fun ConfirmationsScreen(
     var refreshKey by remember { mutableStateOf(0) }
     var busyConfirmationIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var decisionFeedback by remember { mutableStateOf<String?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     // Background workers can create confirmations while this screen is stopped.
     // Refresh at the lifecycle boundary instead of polling continuously or showing stale actions.
@@ -142,6 +147,44 @@ fun ConfirmationsScreen(
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 10.dp)
                     )
+                    if (script == null) {
+                        Text(
+                            text = "СЦЕНАРИЙ УДАЛЁН · ДЕЙСТВИЕ НЕДОСТУПНО",
+                            style = typography.monoSmall,
+                            color = colors.error,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                        Button(
+                            onClick = {
+                                if (item.id !in busyConfirmationIds) {
+                                    busyConfirmationIds = busyConfirmationIds + item.id
+                                    decisionFeedback = null
+                                    scope.launch {
+                                        val removed = withContext(Dispatchers.IO) {
+                                            ScriptRunner(context).discardOrphanedPendingConfirmation(item.id, item.scriptId)
+                                        }
+                                        busyConfirmationIds = busyConfirmationIds - item.id
+                                        decisionFeedback = if (removed) null else
+                                            "Не удалось безопасно очистить устаревшее подтверждение. Контрольная точка не была признана безопасной."
+                                        refreshKey++
+                                    }
+                                }
+                            },
+                            enabled = item.id !in busyConfirmationIds,
+                            modifier = Modifier.fillMaxWidth().height(HubComponent.ghostButtonHeight),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.Transparent,
+                                contentColor = colors.error
+                            ),
+                            shape = HubShape.none
+                        ) {
+                            Text(
+                                if (item.id in busyConfirmationIds) "ОЧИСТКА…" else "ОЧИСТИТЬ УСТАРЕВШЕЕ",
+                                style = typography.monoMedium,
+                                color = colors.error
+                            )
+                        }
+                    } else {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -189,6 +232,7 @@ fun ConfirmationsScreen(
                         ) {
                             Text("ОТКЛОНИТЬ", style = typography.monoMedium, color = colors.error)
                         }
+                    }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Box(
