@@ -349,4 +349,28 @@ class ScriptResumeRegressionTest {
         assertTrue("Значение не должно быть null", v != null)
         return v!!
     }
+
+    @Test
+    fun invalidatedCheckpointCannotResumeAndReplayASideEffect() = runTest {
+        val script = ScriptDefinition(
+            id = "invalidated-resume",
+            name = "Must not replay",
+            steps = listOf(ScriptStep.Notification("danger", "do not repeat", id = "send"))
+        )
+        val host = CountingHost()
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            completedStepIds = emptySet(),
+            workflowFingerprint = executionFingerprint(script),
+            invalidated = true
+        )
+
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertTrue("Invalidated state must not execute side effects", host.sent.isEmpty())
+    }
+
 }

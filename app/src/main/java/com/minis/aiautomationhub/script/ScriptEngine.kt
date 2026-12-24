@@ -45,7 +45,9 @@ data class ExecutionCheckpoint(
     val completedStepIds: Set<String> = emptySet(),
     val secretDerivedVariables: Set<String> = emptySet(),
     /** Fingerprint of executable workflow configuration; null means legacy/untrusted checkpoint. */
-    val workflowFingerprint: String? = null
+    val workflowFingerprint: String? = null,
+    /** Durable tombstone: this checkpoint must never be resumed, even if deletion failed. */
+    val invalidated: Boolean = false
 )
 
 /** Результат исполнения сценария. */
@@ -197,6 +199,7 @@ class ScriptEngine(
         // Never reinterpret a checkpoint from another workflow or an impossible
         // position as a valid resume; doing so can skip or repeat external side effects.
         if (resumeFrom != null && (
+                resumeFrom.invalidated ||
                 resumeFrom.scriptId != script.id ||
                 resumeFrom.workflowFingerprint == null ||
                 resumeFrom.workflowFingerprint != executionFingerprint(script) ||

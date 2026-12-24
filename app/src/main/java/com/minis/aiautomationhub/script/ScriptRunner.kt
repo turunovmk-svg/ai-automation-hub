@@ -165,16 +165,31 @@ class ScriptRunner(private val context: Context) {
             // A failed checkpoint write means the previous persisted checkpoint may
             // describe an earlier program counter. Invalidate it before exposing failure,
             // otherwise a later "resume" could replay an already executed side effect.
-            if (result.error == "CHECKPOINT_PERSISTENCE_FAILED" && !clearCheckpoint(script.id)) {
+            if (result.error == "CHECKPOINT_PERSISTENCE_FAILED" &&
+                !clearCheckpoint(script.id) && !invalidateCheckpoint(script)
+            ) {
                 result = result.copy(
                     error = "CHECKPOINT_INVALIDATION_FAILED",
-                    log = result.log + "Не удалось удалить устаревшую контрольную точку; не возобновляйте этот сценарий автоматически"
+                    log = result.log + "Не удалось удалить или пометить недействительной контрольную точку; не возобновляйте этот сценарий автоматически"
                 )
             }
 
-            // Успешное завершение — чекпоинт больше не нужен
+            // A stale pre-final-step checkpoint must never be resumable after completion.
+            // If removal fails, persist a tombstone into the same key before reporting success.
             if (result.status == ScriptStatus.COMPLETED) {
-                clearCheckpoint(script.id)
+                if (!clearCheckpoint(script.id)) {
+                    if (invalidateCheckpoint(script)) {
+                        result = result.copy(
+                            log = result.log + "Контрольная точка удалена логически: повторное возобновление заблокировано"
+                        )
+                    } else {
+                        result = result.copy(
+                            status = ScriptStatus.FAILED,
+                            error = "CHECKPOINT_CLEANUP_FAILED",
+                            log = result.log + "Действия могли завершиться, но состояние возобновления не удалось безопасно очистить; не запускайте сценарий повторно автоматически"
+                        )
+                    }
+                }
             }
 
             return@withContext recordExecution(script, result)
@@ -296,10 +311,11 @@ class ScriptRunner(private val context: Context) {
         val pending = repository.listPendingConfirmations()
             .firstOrNull { it.scriptId == script.id && it.confirmed == null }
             ?: return false
-        // Keep both the pending record and checkpoint if the rejection cannot be
-        // durably recorded; otherwise a stale approval could survive a reported cancel.
+        // Invalidate the checkpoint first. If storage cannot remove it, write a
+        // durable tombstone so a stale checkpoint cannot later replay the rejected action.
+        // A pending approval left behind by a failed delete will then fail closed on resume.
+        if (!clearCheckpoint(script.id) && !invalidateCheckpoint(script)) return false
         if (!repository.deletePendingConfirmation(pending.id)) return false
-        clearCheckpoint(script.id)
         recordExecution(
             script,
             ExecutionResult(
@@ -352,7 +368,8 @@ class ScriptRunner(private val context: Context) {
                         script.connections[step.id].orEmpty().isEmpty() &&
                         script.connectionPorts[step.id].orEmpty().values.all { it.isEmpty() }
                 }
-            if (checkpoint.scriptId != script.id ||
+            if (checkpoint.invalidated ||
+                checkpoint.scriptId != script.id ||
                 checkpoint.workflowFingerprint == null ||
                 checkpoint.workflowFingerprint != executionFingerprint(script) ||
                 (checkpoint.stepIndex !in script.steps.indices && !terminalConditionalGraphCheckpoint) ||
@@ -372,7 +389,24 @@ class ScriptRunner(private val context: Context) {
     fun clearCheckpoint(scriptId: String): Boolean =
         prefs.removeSync("cp_$scriptId")
 
-    fun hasCheckpoint(scriptId: String): Boolean = prefs.getString("cp_$scriptId", null) != null
+    fun hasCheckpoint(scriptId: String): Boolean {
+        val json = prefs.getString("cp_$scriptId", null) ?: return false
+        return runCatching {
+            gson.fromJson(json, ExecutionCheckpoint::class.java)
+                ?.let { it.scriptId == scriptId && !it.invalidated }
+                ?: false
+        }.getOrDefault(false)
+    }
+
+    /** Replace an undeletable checkpoint with a durable, non-resumable tombstone. */
+    private fun invalidateCheckpoint(script: ScriptDefinition): Boolean {
+        val tombstone = ExecutionCheckpoint(
+            scriptId = script.id,
+            workflowFingerprint = executionFingerprint(script),
+            invalidated = true
+        )
+        return prefs.putStringSync("cp_${script.id}", gson.toJson(tombstone))
+    }
 
     private fun formatTimestamp(epochMs: Long): String {
         val format = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
