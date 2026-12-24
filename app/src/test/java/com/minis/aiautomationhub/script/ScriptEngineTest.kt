@@ -965,7 +965,7 @@ class ScriptEngineTest {
 
         assertEquals(ScriptStatus.FAILED, result.status)
         assertEquals("UNSAFE_CONTROL_FLOW_RESUME", result.error)
-        assertTrue(host.notifications.isEmpty(), "An ambiguous loop checkpoint must never replay external side effects")
+        assertTrue("An ambiguous loop checkpoint must never replay external side effects", host.notifications.isEmpty())
     }
 
     @Test
