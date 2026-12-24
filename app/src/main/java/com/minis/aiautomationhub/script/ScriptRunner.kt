@@ -20,13 +20,15 @@ internal fun isExecutionCancellationRequested(cancelFlag: AtomicBoolean, executi
  * failure (for example a missing secret) does not silently destroy the user's decision.
  */
 internal fun shouldRestorePendingConfirmationAfterApproval(result: ExecutionResult): Boolean =
-    result.error in setOf(
-        "ALREADY_RUNNING",
-        "MISSING_SECRETS",
-        "SECRET_PREFLIGHT_FAILED",
-        "VALIDATION_FAILED",
-        "RESUME_CHECKPOINT_MISSING_OR_INVALID"
-    )
+    result.error?.let { error ->
+        error in setOf(
+            "ALREADY_RUNNING",
+            "MISSING_SECRETS",
+            "SECRET_PREFLIGHT_FAILED",
+            "VALIDATION_FAILED",
+            "RESUME_CHECKPOINT_MISSING_OR_INVALID"
+        )
+    } == true
 
 /**
  * Запуск сценария с записью результата в историю, защитой от дублей,
