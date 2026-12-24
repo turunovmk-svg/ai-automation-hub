@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -182,6 +183,22 @@ fun GraphEditor(
         // This keeps centering tied to the actual viewport and avoids implicit-receiver ambiguity.
         val viewportWidth = maxWidth.value
         val viewportHeight = maxHeight.value
+
+        // Fit the initial graph (and structural graph changes) into the real viewport.
+        // Keep the user's zoom/pan while nodes are dragged or links are edited: layout
+        // positions are deliberately not a key for this effect.
+        LaunchedEffect(script.id, graph.nodes.map { it.stepId }, viewportWidth, viewportHeight, density) {
+            val fitted = fitGraphViewport(
+                layout = layout,
+                viewportWidthDp = viewportWidth,
+                viewportHeightDp = viewportHeight,
+                density = density
+            )
+            if (fitted != null) {
+                scale = fitted.scale
+                pan = Offset(fitted.pan.xPx, fitted.pan.yPx)
+            }
+        }
 
         // Слой соединений
         androidx.compose.foundation.Canvas(
