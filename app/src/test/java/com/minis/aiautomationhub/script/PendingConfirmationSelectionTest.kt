@@ -40,9 +40,9 @@ class PendingConfirmationSelectionTest {
     @Test
     fun legacyCallerWithoutIdStillSelectsFirstUnresolvedMatchingScript() {
         val resolved = pending("pending-a", "script-1", confirmed = false)
-        val pending = pending("pending-b", "script-1")
+        val secondPending = pending("pending-b", "script-1")
         assertEquals(
-            pending,
+            secondPending,
             findPendingConfirmationForDecision(listOf(resolved, pending), "script-1")
         )
     }
