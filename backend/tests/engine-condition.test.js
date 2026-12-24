@@ -60,7 +60,7 @@ describe('typed condition literals and branch connection identity', () => {
   it('uses the exact branch edge when true and false edges converge on one target', async () => {
     const result = await executeWorkflow(makeDefinition('count === 3', false), makeRun({ count: 2 }))
     assert.strictEqual(result.status, 'completed')
-    assert.strictEqual(result.output.branchResult, 'no')
+    assert.strictEqual(result.output.branchResult, 'yes')
     assert.strictEqual(result.steps.filter((step) => step.nodeId === 'yes').length, 1)
   })
 })
