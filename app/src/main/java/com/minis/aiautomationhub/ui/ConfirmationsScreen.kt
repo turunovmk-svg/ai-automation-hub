@@ -19,6 +19,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +73,18 @@ fun ConfirmationsScreen(
     var refreshKey by remember { mutableStateOf(0) }
     var busyScriptIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var decisionFeedback by remember { mutableStateOf<String?>(null) }
+
+    // Background workers can create confirmations while this screen is stopped.
+    // Refresh at the lifecycle boundary instead of polling continuously or showing stale actions.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, repository) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshKey++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     val pending = remember(refreshKey) { repository.listPendingConfirmations() }
     val scripts = remember(refreshKey) {
         repository.getScripts().associateBy { it.id }

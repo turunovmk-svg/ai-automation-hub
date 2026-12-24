@@ -42,6 +42,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.ScriptPreflight
@@ -224,7 +226,8 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = HubSpacing.screenPadding, top = 12.dp, end = HubSpacing.screenPadding)
-                        .clickable { onOpenConfirmations() }
+                        .clickable(role = Role.Button) { onOpenConfirmations() }
+                        .semantics(mergeDescendants = true) {}
                         .background(colors.warning.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
