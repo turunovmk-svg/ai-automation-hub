@@ -4,9 +4,9 @@ This is the compact entry point for continuing implementation. The requirements 
 
 ## Current development checkpoint — 2026-12-24
 
-- Latest functional implementation SHA: `50b760cca8df9a53c0f79db79dfd08362b5a8900`. Exact-head GitHub Actions run [#51584132069](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51584132069) passed Android Kotlin compilation/JVM unit tests and backend checks/tests; APK packaging was skipped.
+- Latest functional implementation SHA: `427c31b5f96780d6ec52b5d65b92b409f0c0e5fd`. Exact-head GitHub Actions run [#51588126326](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51588126326) has backend checks/tests passed; Android compile/unit tests are still running. This SHA is not fully verified until the Android job completes; APK packaging is skipped.
 - Runtime approval safety: one-time pending approvals are restored only after known pre-execution failures; ambiguous execution outcomes do not trigger automatic approval replay. Regression tests cover the recovery policy.
-- Confirmation UX: actions remain disabled while a decision is executing; the queue refreshes after completion, displays safe failure feedback, and clears busy state on exception/cancellation. It does not show execution logs in feedback.
+- Confirmation UX: decisions are bound to exact pending IDs, actions remain disabled while executing, and safe failure feedback avoids execution logs. Orphaned approvals for deleted scripts now expose a cleanup action; it clears the checkpoint first and refuses to remove the row if safe checkpoint cleanup fails. Regression CI is pending.
 - Home screen pending-confirmation banner now displays the real count and uses a width-aware label for narrow phones.
 - Existing implementation: bounded/cancellable AI generation, quote-aware JSON extraction, durable checkpoint invalidation tombstones, graph validation and budgets, SSRF defenses, page-bound browser write confirmation, account/sync ownership checks and version conflict handling.
 - Design remains “Оперативный лист”: graphite `#0A0B0C`, lime `#C6F24E`, paper `#F3F0E8`, Archivo + IBM Plex Mono; no duplicate design system or standalone Llama Diagnostic APK.
