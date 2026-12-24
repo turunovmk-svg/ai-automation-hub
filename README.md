@@ -14,8 +14,8 @@ Use this order at the start of every work session:
 ## Current repository status
 
 - Development branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Latest functional implementation SHA: `50b760cca8df9a53c0f79db79dfd08362b5a8900`; exact-head GitHub Actions run [#51584132069](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51584132069) passed Android Kotlin compilation/JVM unit tests and backend checks/tests. APK packaging was skipped.
-- Approval decisions now remain visibly busy until execution completes, duplicate taps are blocked per scenario, and safe failure feedback is shown without exposing execution logs. The Home dashboard displays the real pending-confirmation count and adapts the label to narrow widths.
+- Latest functional implementation SHA: `427c31b5f96780d6ec52b5d65b92b409f0c0e5fd`; exact-head GitHub Actions run [#51588126326](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51588126326) is running Android Kotlin compilation/JVM unit tests; backend checks/tests passed. Do not treat this SHA as fully verified until the Android job completes. APK packaging is not part of normal CI.
+- Approval decisions are bound to the exact pending ID; actions remain busy until completion and failures show safe feedback without execution logs. The Home dashboard displays the real pending-confirmation count and adapts the label to narrow widths. The confirmation queue now exposes a safe cleanup action for orphaned rows after a script is deleted; cleanup requires successful checkpoint removal and fails closed.
 - Existing AI bounds/cancellation, checkpoint invalidation, graph preflight, browser write confirmation, SSRF defenses and account/sync ownership checks remain in place.
 - This is not a release-ready or device-tested claim. Iteration-aware process-death recovery, durable workflow dispatch, production backend ownership/configuration, managed browser agent loop, native Llama inference and provider/social integrations remain incomplete.
 
