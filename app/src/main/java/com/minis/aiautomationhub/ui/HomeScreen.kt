@@ -154,13 +154,17 @@ fun HomeScreen(
         if (pendingRunScript?.id == script.id) pendingRunPreflight = result
     }
 
-    // Телеметрия из реальной истории выполнения
+    // Метрики учитывают только завершившиеся запуски: queued/running и
+    // ожидающие подтверждения не должны искусственно занижать успех или время.
     val completed = executions.count { it.status == ScriptStatus.COMPLETED }
     val failed = executions.count { it.status == ScriptStatus.FAILED }
+    val terminalExecutions = executions.filter { isTerminalHomeExecution(it.status) }
     val total = executions.size
-    val successRate = if (total > 0) "%.1f%%".format(completed * 100.0 / total) else "—"
-    val avgDuration = if (total > 0) {
-        val avgMs = executions.map { it.durationMs }.average()
+    val successRate = if (terminalExecutions.isNotEmpty()) {
+        "%.1f%%".format(completed * 100.0 / terminalExecutions.size)
+    } else "—"
+    val avgDuration = if (terminalExecutions.isNotEmpty()) {
+        val avgMs = terminalExecutions.map { it.durationMs }.average()
         if (avgMs >= 1000) "%.1fs".format(avgMs / 1000.0) else "${avgMs.toInt()}ms"
     } else "—"
 
@@ -417,4 +421,11 @@ internal fun selectNextHomeScript(
     }
     return available.firstOrNull { it.status == ScriptStatus.QUEUED }
         ?: available.firstOrNull()
+}
+
+
+/** Only final outcomes contribute to success and duration metrics. */
+internal fun isTerminalHomeExecution(status: ScriptStatus): Boolean = when (status) {
+    ScriptStatus.COMPLETED, ScriptStatus.FAILED, ScriptStatus.CANCELLED -> true
+    ScriptStatus.QUEUED, ScriptStatus.RUNNING, ScriptStatus.WAITING_CONFIRMATION -> false
 }
