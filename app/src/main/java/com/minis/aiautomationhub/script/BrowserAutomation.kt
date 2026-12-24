@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.script
 
 import java.net.URI
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
@@ -47,10 +48,27 @@ enum class BrowserOperation(val wireName: String) {
 
     companion object {
         fun fromWireName(value: String): BrowserOperation =
-            values().firstOrNull { it.wireName == value.lowercase() }
+            values().firstOrNull { it.wireName == value.lowercase(Locale.ROOT) }
                 ?: throw IllegalArgumentException("Unsupported browser operation")
     }
 }
+
+/**
+ * A write confirmation is valid only for the exact document snapshot it described.
+ * Same-origin navigation and same-URL reloads must invalidate an outstanding approval.
+ */
+internal fun isBrowserConfirmationStillValid(
+    expectedUrl: String,
+    actualUrl: String,
+    expectedGeneration: Int,
+    actualGeneration: Int,
+    expectedOrigin: String?,
+    actualOrigin: String?
+): Boolean = expectedUrl.isNotBlank() &&
+    expectedUrl == actualUrl &&
+    expectedGeneration == actualGeneration &&
+    !expectedOrigin.isNullOrBlank() &&
+    expectedOrigin == actualOrigin
 
 /** Mutating browser operations must never run silently from a workflow. */
 fun BrowserOperation.requiresExplicitConfirmation(): Boolean = this != BrowserOperation.READ_TEXT

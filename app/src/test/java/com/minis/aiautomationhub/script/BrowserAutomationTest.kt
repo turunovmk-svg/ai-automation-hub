@@ -47,6 +47,30 @@ class BrowserAutomationTest {
     }
 
     @Test
+    fun `write confirmation is invalidated by same-origin navigation`() {
+        assertFalse(isBrowserConfirmationStillValid(
+            "https://example.com/account", "https://example.com/pay", 4, 4,
+            "https://example.com", "https://example.com"
+        ))
+    }
+
+    @Test
+    fun `write confirmation is invalidated by reload of the same URL`() {
+        assertFalse(isBrowserConfirmationStillValid(
+            "https://example.com/account", "https://example.com/account", 4, 5,
+            "https://example.com", "https://example.com"
+        ))
+    }
+
+    @Test
+    fun `write confirmation remains valid only for unchanged document snapshot`() {
+        assertTrue(isBrowserConfirmationStillValid(
+            "https://example.com/account", "https://example.com/account", 4, 4,
+            "https://example.com", "https://example.com"
+        ))
+    }
+
+    @Test
     fun `only read operation can run without explicit confirmation`() {
         assertFalse(BrowserOperation.READ_TEXT.requiresExplicitConfirmation())
         assertTrue(BrowserOperation.FILL.requiresExplicitConfirmation())

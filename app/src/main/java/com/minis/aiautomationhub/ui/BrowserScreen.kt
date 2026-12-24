@@ -49,6 +49,7 @@ import com.minis.aiautomationhub.script.BrowserNavigationValidationGate
 import com.minis.aiautomationhub.script.confirmationPrompt
 import com.minis.aiautomationhub.script.requiresExplicitConfirmation
 import com.minis.aiautomationhub.script.isSecureBrowserUrl
+import com.minis.aiautomationhub.script.isBrowserConfirmationStillValid
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.maskUrlForLog
 import com.minis.aiautomationhub.script.ScriptRepository
@@ -343,7 +344,10 @@ fun BrowserScreen() {
                 } else executeBrowserRequestWithNavigationWait(request)
             } else {
                 val deferred = CompletableDeferred<Boolean>()
-                val origin = secureOrigin(browser.url.orEmpty()) ?: "неизвестный сайт"
+                val (confirmedUrl, confirmedGeneration) = withContext(Dispatchers.Main.immediate) {
+                    browser.url.orEmpty() to pageGeneration
+                }
+                val origin = secureOrigin(confirmedUrl) ?: "неизвестный сайт"
                 withContext(Dispatchers.Main.immediate) {
                     if (confirmationDecision != null) deferred.complete(false)
                     else {
@@ -352,10 +356,24 @@ fun BrowserScreen() {
                     }
                 }
                 try {
-                    if (!deferred.await()) BrowserActionResult(false, "Действие отклонено пользователем")
-                    else if (withContext(Dispatchers.Main.immediate) { secureOrigin(browser.url.orEmpty()) } != origin) {
-                        BrowserActionResult(false, "Страница изменилась после подтверждения. Действие отменено.")
-                    } else executeBrowserRequestWithNavigationWait(request)
+                    if (!deferred.await()) {
+                        BrowserActionResult(false, "Действие отклонено пользователем")
+                    } else {
+                        val stillSameDocument = withContext(Dispatchers.Main.immediate) {
+                            val actualUrl = browser.url.orEmpty()
+                            isBrowserConfirmationStillValid(
+                                expectedUrl = confirmedUrl,
+                                actualUrl = actualUrl,
+                                expectedGeneration = confirmedGeneration,
+                                actualGeneration = pageGeneration,
+                                expectedOrigin = origin,
+                                actualOrigin = secureOrigin(actualUrl)
+                            )
+                        }
+                        if (!stillSameDocument) {
+                            BrowserActionResult(false, "Страница изменилась после подтверждения. Действие отменено.")
+                        } else executeBrowserRequestWithNavigationWait(request)
+                    }
                 } finally {
                     withContext(Dispatchers.Main.immediate) {
                         if (confirmationDecision === deferred) {
