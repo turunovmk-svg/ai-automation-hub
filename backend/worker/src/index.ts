@@ -93,6 +93,16 @@ export async function verifyToken(token: string, secret: string): Promise<Claims
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   try {
+    // Pin the accepted JWT algorithm before verifying the signature. The verifier
+    // must never infer an algorithm from untrusted token metadata.
+    const header = JSON.parse(new TextDecoder().decode(decodeBase64url(parts[0]))) as {
+      alg?: unknown;
+      typ?: unknown;
+    };
+    if (!header || typeof header !== "object" || Array.isArray(header) || header.alg !== "HS256" ||
+        (header.typ !== undefined &&
+          (typeof header.typ !== "string" || header.typ.toUpperCase() !== "JWT"))) return null;
+
     const input = `${parts[0]}.${parts[1]}`;
     const key = await crypto.subtle.importKey(
       "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"],

@@ -48,6 +48,25 @@ test("JWT verifier rejects future activation/issue times and excessive token lif
 });
 
 
+test("JWT verifier pins HS256 and rejects unsupported token headers", async () => {
+  const secret = "Q8!mZ4#rV2@pL9$xT6^wN3&bK7*eH5?s";
+  const now = Math.floor(Date.now() / 1000);
+  const claims = { sub: "user-a", exp: now + 300 };
+
+  for (const header of [
+    { alg: "none", typ: "JWT" },
+    { alg: "HS384", typ: "JWT" },
+    { typ: "JWT" },
+    { alg: "HS256", typ: "application/json" },
+  ]) {
+    const token = await signedTestToken(secret, claims, header);
+    assert.equal(await verifyToken(token, secret), null, `unexpectedly accepted header ${JSON.stringify(header)}`);
+  }
+
+  assert.equal((await verifyToken(await signedTestToken(secret, claims, { alg: "HS256" }), secret))?.sub, "user-a");
+});
+
+
 test("TikTok OAuth requires server-side credentials and an HTTPS callback URI", () => {
   assert.equal(tiktokOAuthConfigurationIsValid({ AUTH_SECRET: "x".repeat(40) }), false);
   assert.equal(tiktokOAuthConfigurationIsValid({
