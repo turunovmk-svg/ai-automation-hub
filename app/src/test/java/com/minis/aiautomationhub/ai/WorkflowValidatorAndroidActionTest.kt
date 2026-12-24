@@ -62,13 +62,11 @@ class WorkflowValidatorAndroidActionTest {
         }
     }
 
-
-
     @Test
     fun extractJsonObjectIgnoresBracesInsideStringsAndHandlesEscapes() {
         val response = """Модель ответила:
             ```json
-            {"id":"ai-braces","name":"Click {Continue}","version":1,"steps":[{"type":"delay","id":"step-1","ms":1,"note":"quote: \\" and brace }"}]}
+            {"id":"ai-braces","name":"Click {Continue}","version":1,"steps":[{"type":"delay","id":"step-1","ms":1,"note":"quote: \" and brace }"}]}
             ```
         """.trimIndent()
         val extracted = WorkflowValidator.extractJsonObject(response)
