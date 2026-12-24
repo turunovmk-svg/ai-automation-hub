@@ -33,3 +33,15 @@ class WorkflowValidatorAndroidActionTest {
         }
     }
 }
+
+
+    @Test
+    fun aiWorkflowMustPassTheSameGraphValidationAsManualAndImportedWorkflows() {
+        val invalidTarget = """{"id":"ai-invalid-target","name":"Invalid target","version":1,"steps":[{"type":"android-app-action","operation":"wait-for-text","targetPackage":"com.example.app","selector":"Continue","timeoutMs":5000,"requireConfirmation":true,"allowPasswordField":false,"sensitiveOutput":true}]}"""
+        val missingSelector = """{"id":"ai-missing-selector","name":"Missing selector","version":1,"steps":[{"type":"android-app-action","operation":"wait-for-text","targetPackage":"com.example.target","selector":"","timeoutMs":5000,"requireConfirmation":true,"allowPasswordField":false,"sensitiveOutput":true}]}"""
+
+        listOf(invalidTarget, missingSelector).forEach { json ->
+            val rejected = runCatching { WorkflowValidator.validate(json, emptySet()) }.exceptionOrNull()
+            assertTrue("Invalid graph must be rejected by AI validation", rejected is IllegalArgumentException)
+        }
+    }

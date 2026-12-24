@@ -1,6 +1,8 @@
 package com.minis.aiautomationhub.ai
 
 import com.minis.aiautomationhub.script.ScriptDefinition
+import com.minis.aiautomationhub.script.ScriptGraphValidator
+import com.minis.aiautomationhub.script.Severity
 import com.minis.aiautomationhub.script.ModelGson
 import java.util.UUID
 
@@ -52,6 +54,13 @@ object WorkflowValidator {
         val parsed = ScriptDefinition.fromJsonSafe(ModelGson.gson, json)
             ?: throw IllegalArgumentException("Некорректная структура сценария (нужны id, name, version, steps)")
         validateAiSafety(parsed.steps)
+        // Treat model output like an imported workflow: reject invalid graph/runtime
+        // contracts before the draft can reach the editor or be saved.
+        val graphErrors = ScriptGraphValidator.validate(parsed)
+            .filter { it.severity == Severity.ERROR }
+        require(graphErrors.isEmpty()) {
+            "AI-сценарий не прошёл проверку: ${graphErrors.first().message}"
+        }
         if (parsed.name.isBlank()) {
             throw IllegalArgumentException("AI вернул сценарий без имени")
         }
