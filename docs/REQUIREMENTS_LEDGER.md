@@ -1,28 +1,23 @@
-## Current implementation checkpoint — 2026-12-24 (verified AI lifecycle + runtime recovery batch)
+## Current implementation checkpoint — 2026-12-24 (approval recovery + confirmation UX)
 
-- Latest source HEAD `2a810a28b63548323a87f0698801c3b548efb977`; exact-head GitHub Actions run [#51539131549](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51539131549) passed Android Kotlin compilation/JVM unit tests and backend checks/tests. No APK packaging.
-- AI request limits: description max 8,000 characters, model name max 200, endpoint max 2,048. Tests verify oversized values are rejected before API-key lookup/network request.
-- AI cancellation is now propagated through `AiWorkflowProvider.generate(isCancelled)`, `AiScreen`, `HttpAiProvider` and `HttpEngine.execute`. Leaving the screen can cancel in-flight blocking network I/O; cancellation is propagated instead of converted into a normal provider error. A regression test covers preflight cancellation.
-- `ExecutionCheckpoint` has a durable `invalidated` tombstone. `ScriptEngine` rejects invalidated resume state. `ScriptRunner` attempts to persist this tombstone if a completed run's checkpoint cannot be deleted, and invalidates checkpoint state before removing a rejected pending confirmation. Regression test confirms invalidated checkpoints cannot replay external side effects.
-- `WorkflowValidator.extractJsonObject()` handles braces and escaped quotes inside JSON strings rather than treating them as object boundaries. Tests cover full-object extraction and malformed unterminated strings.
-- Existing branch hardening retained: AI-generated workflows pass graph validation and iterative budgets (100 steps / nesting depth 5); Worker sync skips malformed stored rows and enforces owner isolation; stale/concurrent workflow writes are rejected.
-- Design remains the Compose “Оперативный лист” system: graphite `#0A0B0C`, lime `#C6F24E`, paper `#F3F0E8`, Archivo + IBM Plex Mono, thin rules and no gradients.
-- PR #23 remains open/draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, POCO M5 device test, merge, deployment or release.
-- Overall readiness estimate: `~49%`; remaining work `~51%`. This is a planning estimate, not release readiness.
+- Latest functional implementation SHA: `50b760cca8df9a53c0f79db79dfd08362b5a8900`. Exact-head GitHub Actions run [#51584132069](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51584132069) passed Android Kotlin compilation/JVM unit tests and backend checks/tests. Normal CI did not package an APK.
+- Approval recovery: `ScriptRunner.approvePending()` restores a consumed one-time confirmation only for known failures before execution begins (already-running, missing/unreadable secrets, graph validation failure, or invalid resume checkpoint). Ambiguous failures after engine entry do not automatically restore approval, avoiding unsafe side-effect replay. Regression coverage was added.
+- Confirmation UX: the queue now disables both actions for a scenario while its decision is running, refreshes only after the runner completes, and surfaces safe error codes/messages instead of silently refreshing immediately while the async action is still pending. Exception/cancellation paths clear the busy state; execution logs are not shown in the feedback message.
+- Home dashboard: the pending-confirmation banner shows the actual pending count and allows its main label to shrink/ellipsize on narrow layouts.
+- Tests added: confirmation decision feedback policy tests cover successful completion/re-pause, safe failure feedback without execution-log disclosure, and persisted rejection outcomes.
+- Existing safety work remains: bounded/cancellable AI requests, quote-aware JSON extraction, invalidated checkpoint tombstones, graph validation before execution, browser write confirmation bound to page/action state, SSRF guards, owner-scoped account/sync APIs and stale-version conflict handling.
+- Design remains the existing Compose “Оперативный лист”: graphite `#0A0B0C`, lime `#C6F24E`, paper `#F3F0E8`, Archivo + IBM Plex Mono, restrained motion and no gradients.
+- Branch `fix/p0-main-kotlin-compile-2026-12-22`; PR #23 remains open/draft/unmerged. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- No APK packaging, POCO M5 device testing, merge, deployment or release. Overall readiness remains a rough planning estimate of `~49%`; remaining work `~51%`. This is not a release-readiness certification.
 
 ### План следующих действий
 
-1. Implement durable backend dispatch/status/idempotency and owner-scoped persistence; production execution remains blocked until real Worker/D1/auth configuration is verified.
-2. Complete iteration-aware checkpoints/resume and cancellation while preventing replay of completed side effects.
-3. Complete managed browser plan-act-observe-verify safety: URL/SSRF policy, prompt-injection isolation, document-bound write confirmation and secret-safe logs.
+1. Implement and verify durable workflow dispatch/status/idempotency against real authenticated owner-scoped persistence; production backend activation stays blocked until deployed Worker/D1/auth configuration is verified.
+2. Complete iteration-aware Loop/Foreach checkpoint recovery and cancellation without replaying completed side effects.
+3. Complete the managed browser plan-act-observe-verify loop, including prompt-injection isolation, URL/SSRF policy, document-bound write confirmation and secret-safe logs.
 4. Verify provider/social integration contracts and native Llama Diagnostic inference inside the single `:app` module.
 5. Review professional/beginner UX, accessibility, large fonts and narrow-screen layout; device validation remains separately gated.
-6. Keep PR #23 draft and `main` unchanged; no APK/device tests/merge/deploy/release without explicit approval.
-
----
-
-
-
+6. Keep PR #23 draft and `main` unchanged; no APK, device test, merge, deployment or release without explicit approval.
 ## Current implementation checkpoint — 2026-12-23, source HEAD `b8e53cea3882a02a6bca9f29eface64e09811dc7`
 
 - Exact-head CI run [#1088](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51442277795) was in progress at checkpoint creation. Do not mark this SHA verified until both jobs complete.
