@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.ScriptPreflight
@@ -230,14 +231,18 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     androidx.compose.material3.Text(
-                        text = "ОЖИДАЮТ ПОДТВЕРЖДЕНИЯ: ",
+                        text = "ОЖИДАЮТ ПОДТВЕРЖДЕНИЯ: $pendingCount",
+                        modifier = Modifier.weight(1f),
                         style = typography.monoMedium,
-                        color = colors.warning
+                        color = colors.warning,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     androidx.compose.material3.Text(
                         text = "ОТКРЫТЬ →",
                         style = typography.monoSmall,
-                        color = colors.warning
+                        color = colors.warning,
+                        maxLines = 1
                     )
                 }
             }

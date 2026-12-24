@@ -47,6 +47,7 @@ import com.minis.aiautomationhub.script.ScriptRunner
 import com.minis.aiautomationhub.script.ScheduleManager
 import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptStatus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
@@ -139,16 +140,25 @@ fun AppNavigator(activity: ComponentActivity) {
     val confirmDecision: (ScriptDefinition, Boolean, (String?) -> Unit) -> Unit =
         { script, approved, onComplete ->
             scope.launch {
-                val runner = ScriptRunner(context)
-                val error = if (approved) {
-                    confirmationDecisionError(approved = true, result = runner.approvePending(script))
-                } else {
-                    confirmationDecisionError(
-                        approved = false,
-                        rejectionSaved = runner.rejectPending(script)
-                    )
+                var feedback: String? = null
+                try {
+                    val runner = ScriptRunner(context)
+                    feedback = if (approved) {
+                        confirmationDecisionError(approved = true, result = runner.approvePending(script))
+                    } else {
+                        confirmationDecisionError(
+                            approved = false,
+                            rejectionSaved = runner.rejectPending(script)
+                        )
+                    }
+                } catch (cancelled: CancellationException) {
+                    feedback = "Операция прервана. Проверьте состояние сценария перед повторным решением."
+                    throw cancelled
+                } catch (_: Exception) {
+                    feedback = "Не удалось завершить решение. Обновите экран и проверьте состояние сценария."
+                } finally {
+                    onComplete(feedback)
                 }
-                onComplete(error)
             }
         }
 
