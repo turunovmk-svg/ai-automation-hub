@@ -1,5 +1,25 @@
 package com.minis.aiautomationhub.ui
 
+/**
+ * Keep decision failures visible to the operator instead of silently refreshing a stale queue.
+ * Error codes are safe diagnostics; execution logs may contain user-authored content.
+ */
+internal fun confirmationDecisionError(
+    approved: Boolean,
+    result: com.minis.aiautomationhub.script.ExecutionResult? = null,
+    rejectionSaved: Boolean = false
+): String? = if (approved) {
+    when {
+        result == null -> "Не удалось получить результат подтверждения. Обновите экран и проверьте состояние сценария."
+        result.status == com.minis.aiautomationhub.script.ScriptStatus.FAILED ->
+            "Не удалось продолжить сценарий (${result.error ?: result.status.name}). Подтверждение не повторяйте автоматически."
+        else -> null
+    }
+} else {
+    if (rejectionSaved) null else "Не удалось сохранить отклонение. Подтверждение осталось без изменений."
+}
+
+
 import android.content.Context
 import androidx.compose.foundation.background
 import com.minis.aiautomationhub.ui.hubColors
@@ -40,14 +60,16 @@ import com.minis.aiautomationhub.script.ScriptRepository
 @Composable
 fun ConfirmationsScreen(
     context: Context,
-    onApprove: (ScriptDefinition) -> Unit = {},
-    onReject: (ScriptDefinition) -> Unit = {},
+    onApprove: (ScriptDefinition, (String?) -> Unit) -> Unit = { _, done -> done(null) },
+    onReject: (ScriptDefinition, (String?) -> Unit) -> Unit = { _, done -> done(null) },
 ) {
     val colors = hubColors()
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
 
     var refreshKey by remember { mutableStateOf(0) }
+    var busyScriptIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var decisionFeedback by remember { mutableStateOf<String?>(null) }
     val pending = remember(refreshKey) { repository.listPendingConfirmations() }
     val scripts = remember(refreshKey) {
         repository.getScripts().associateBy { it.id }
@@ -62,6 +84,17 @@ fun ConfirmationsScreen(
                 title = "Подтверждения",
                 subtitle = if (pending.isEmpty()) "ОЖИДАЮЩИХ НЕТ" else "ОЖИДАЮТ: ${pending.size}"
             )
+
+            decisionFeedback?.let { message ->
+                Text(
+                    text = message,
+                    style = typography.bodySmall,
+                    color = colors.error,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = HubSpacing.screenPadding, vertical = 10.dp)
+                )
+            }
 
             if (pending.isEmpty()) {
                 commonEmptyState(
@@ -100,9 +133,18 @@ fun ConfirmationsScreen(
                     ) {
                         Button(
                             onClick = {
-                                script?.let(onApprove)
-                                refreshKey++
+                                val target = script ?: return@Button
+                                if (target.id !in busyScriptIds) {
+                                    busyScriptIds = busyScriptIds + target.id
+                                    decisionFeedback = null
+                                    onApprove(target) { error ->
+                                        busyScriptIds = busyScriptIds - target.id
+                                        decisionFeedback = error
+                                        refreshKey++
+                                    }
+                                }
                             },
+                            enabled = script != null && script.id !in busyScriptIds,
                             modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.plot,
@@ -110,13 +152,22 @@ fun ConfirmationsScreen(
                             ),
                             shape = HubShape.none
                         ) {
-                            Text("ПОДТВЕРДИТЬ", style = typography.monoMedium, color = colors.plotInverse)
+                            Text(if (script?.id in busyScriptIds) "ОБРАБОТКА…" else "ПОДТВЕРДИТЬ", style = typography.monoMedium, color = colors.plotInverse)
                         }
                         Button(
                             onClick = {
-                                script?.let(onReject)
-                                refreshKey++
+                                val target = script ?: return@Button
+                                if (target.id !in busyScriptIds) {
+                                    busyScriptIds = busyScriptIds + target.id
+                                    decisionFeedback = null
+                                    onReject(target) { error ->
+                                        busyScriptIds = busyScriptIds - target.id
+                                        decisionFeedback = error
+                                        refreshKey++
+                                    }
+                                }
                             },
+                            enabled = script != null && script.id !in busyScriptIds,
                             modifier = Modifier.weight(1f).height(HubComponent.ghostButtonHeight),
                             colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                             shape = HubShape.none

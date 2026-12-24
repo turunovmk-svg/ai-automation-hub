@@ -136,16 +136,21 @@ fun AppNavigator(activity: ComponentActivity) {
         }
     }
 
-    val confirmDecision: (ScriptDefinition, Boolean) -> Unit = { script, approved ->
-        scope.launch {
-            val runner = ScriptRunner(context)
-            if (approved) {
-                runner.approvePending(script)
-            } else {
-                runner.rejectPending(script)
+    val confirmDecision: (ScriptDefinition, Boolean, (String?) -> Unit) -> Unit =
+        { script, approved, onComplete ->
+            scope.launch {
+                val runner = ScriptRunner(context)
+                val error = if (approved) {
+                    confirmationDecisionError(approved = true, result = runner.approvePending(script))
+                } else {
+                    confirmationDecisionError(
+                        approved = false,
+                        rejectionSaved = runner.rejectPending(script)
+                    )
+                }
+                onComplete(error)
             }
         }
-    }
 
     HubTheme(themeMode = themeMode.value) {
         if (isTablet) {
@@ -194,7 +199,7 @@ private fun TabletLayout(
     onRunScript: (ScriptDefinition) -> Unit,
     onThemeSwitch: () -> Unit,
     onSettingsRestored: () -> Unit,
-    onConfirmDecision: (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
+    onConfirmDecision: (ScriptDefinition, Boolean, (String?) -> Unit) -> Unit = { _, _, done -> done(null) },
     prefs: SharedPreferences
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
@@ -245,7 +250,7 @@ private fun PhoneLayout(
     onRunScript: (ScriptDefinition) -> Unit,
     onThemeSwitch: () -> Unit,
     onSettingsRestored: () -> Unit,
-    onConfirmDecision: (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
+    onConfirmDecision: (ScriptDefinition, Boolean, (String?) -> Unit) -> Unit = { _, _, done -> done(null) },
     prefs: SharedPreferences
 ) {
     Scaffold(
@@ -299,7 +304,7 @@ private fun ScreenContent(
     onRunScript: (ScriptDefinition) -> Unit,
     onThemeSwitch: () -> Unit,
     onSettingsRestored: () -> Unit,
-    onConfirmDecision: (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
+    onConfirmDecision: (ScriptDefinition, Boolean, (String?) -> Unit) -> Unit = { _, _, done -> done(null) },
     prefs: SharedPreferences
 ) {
     val colors = hubColors()
@@ -689,8 +694,8 @@ private fun ScreenContent(
             ) {
                 ConfirmationsScreen(
                     context = context,
-                    onApprove = { script -> onConfirmDecision(script, true) },
-                    onReject = { script -> onConfirmDecision(script, false) }
+                    onApprove = { script, done -> onConfirmDecision(script, true, done) },
+                    onReject = { script, done -> onConfirmDecision(script, false, done) }
                 )
             }
         }
