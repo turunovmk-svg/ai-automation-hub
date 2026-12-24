@@ -138,7 +138,7 @@ fun AppNavigator(activity: ComponentActivity) {
     }
 
     val confirmDecision: (ScriptDefinition, String, Boolean, (String?) -> Unit) -> Unit =
-        { script, approved, onComplete ->
+        { script, pendingConfirmationId, approved, onComplete ->
             scope.launch {
                 var feedback: String? = null
                 try {
