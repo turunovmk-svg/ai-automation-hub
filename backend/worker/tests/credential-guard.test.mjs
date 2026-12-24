@@ -31,7 +31,7 @@ async function signedTestToken(secret, claims, header = { alg: "HS256", typ: "JW
 
 const TEST_AUTH_SECRET = "Q8!mZ4#rV2@pL9$xT6^wN3&bK7*eH5?s";
 
-function workflowWriteEnv(initialScripts = []) {
+function workflowWriteEnv(initialScripts = [], hooks = {}) {
   const scripts = new Map();
   const tombstones = new Map();
   for (const { userId = "user-a", script } of initialScripts) {
@@ -89,6 +89,7 @@ function workflowWriteEnv(initialScripts = []) {
                 async run() {
                   if (sql.includes("INSERT INTO scripts")) {
                     const [userId, id, name, version, scriptJson, updatedAt] = args;
+                    hooks.beforeScriptInsert?.({ scripts, args });
                     const key = `${userId}:${id}`;
                     const current = scripts.get(key);
                     if (!current || version > current.version) {
@@ -478,6 +479,38 @@ test("single-workflow API accepts a strictly newer version", async () => {
   const stored = fixture.scripts.get("user-a:versioned-2");
   assert.equal(stored.version, 2);
   assert.equal(JSON.parse(stored.script_json).name, "Updated");
+});
+
+test("single-workflow API detects a concurrent newer save after preflight", async () => {
+  const current = { id: "race-versioned", name: "Initial", version: 1, steps: [] };
+  const concurrent = validateScript({
+    id: current.id, name: "Concurrent newer copy", version: 3, steps: [],
+  });
+  assert.ok(concurrent);
+  let injected = false;
+  const fixture = workflowWriteEnv([{ script: current }], {
+    beforeScriptInsert({ scripts }) {
+      if (injected) return;
+      injected = true;
+      scripts.set("user-a:race-versioned", {
+        user_id: "user-a",
+        script_id: "race-versioned",
+        name: concurrent.name,
+        version: concurrent.version,
+        script_json: concurrent.json,
+        updated_at: "concurrent",
+      });
+    },
+  });
+  const response = await postSingleWorkflow(fixture.env, {
+    id: current.id, name: "Stale concurrent edit", version: 2, steps: [],
+  });
+
+  assert.equal(response.status, 409);
+  assert.match((await response.json()).error, /concurrent save/i);
+  const stored = fixture.scripts.get("user-a:race-versioned");
+  assert.equal(stored.version, 3);
+  assert.equal(stored.name, "Concurrent newer copy");
 });
 
 test("single-workflow API rejects equal-version divergent edits", async () => {
