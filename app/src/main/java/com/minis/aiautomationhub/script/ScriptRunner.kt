@@ -369,6 +369,30 @@ class ScriptRunner(private val context: Context) {
         return true
     }
 
+    /**
+     * Remove an orphaned approval only after its checkpoint is durably removed.
+     * This is intentionally unavailable for existing scripts: a live workflow must use
+     * the normal reject path so its exact checkpoint can be invalidated with its fingerprint.
+     */
+    fun discardOrphanedPendingConfirmation(pendingConfirmationId: String, scriptId: String): Boolean {
+        if (scriptId.isBlank() || ScriptRepository.getInstance(context).getScriptById(scriptId) != null) {
+            return false
+        }
+        val repository = ScriptRepository.getInstance(context)
+        val pending = findPendingConfirmationForDecision(
+            repository.listPendingConfirmations(),
+            scriptId,
+            pendingConfirmationId
+        ) ?: return false
+
+        // The script is gone, so there is no trustworthy definition from which to create
+        // a fingerprinted tombstone. Deletion must therefore succeed before the orphan row
+        // is removed; otherwise leave the row visible and fail closed.
+        if (!clearCheckpoint(scriptId)) return false
+        if (repository.getScriptById(scriptId) != null) return false
+        return repository.deletePendingConfirmation(pending.id)
+    }
+
     // --- Checkpoints (SharedPreferences + Gson) ---
 
     private fun saveCheckpoint(
