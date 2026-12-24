@@ -1,21 +1,20 @@
-## Current implementation checkpoint — 2026-12-24 (latest verified baseline + active batch)
+## Current implementation checkpoint — 2026-12-24 (verified runtime recovery + AI parsing batch)
 
-- Last fully verified source baseline: `3f78ac7c2debbbbd8935dd8a3116b9c046b9278b`; exact-head GitHub Actions run [#51536541136](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51536541136) passed backend checks/tests and Android Kotlin compilation/JVM unit tests; APK packaging was skipped.
-- AI validation now runs `ScriptGraphValidator` before returning a generated draft. Regression tests cover invalid Android target packages and missing selectors.
-- Worker `GET /api/v1/scripts` now skips malformed/non-object stored JSON rows instead of failing the entire response; the regression test also asserts owner isolation. Backend checks/tests passed for the source containing this fix.
-- The idempotency test that asserts HTTP 202 for an in-flight duplicate request was timing-sensitive at 100 ms under CI load; its delay is now 1000 ms. The exact-head CI for the earlier batch failed because the new AI regression method was accidentally outside its JUnit class; that test placement was corrected in commit `3f78ac7c2debbbbd8935dd8a3116b9c046b9278b`, and run #51536541136 passed.
-- Current unverified batch adds iterative AI output budgets matching the provider prompt: maximum 100 total nested steps and maximum nesting depth 5. Tests cover both limits. Exact-head CI for this batch is pending.
+- Latest source HEAD `d5406240ba9e64e57ff865ad5a3d7003fb67530b`; exact-head GitHub Actions run [#51537780911](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51537780911) passed Android Kotlin compilation/JVM unit tests and backend checks/tests. No APK packaging.
+- `ExecutionCheckpoint` has a durable `invalidated` tombstone. `ScriptEngine` rejects invalidated resume state. `ScriptRunner` now attempts to persist this tombstone if a completed run's checkpoint cannot be deleted, and invalidates checkpoint state before deleting a rejected pending confirmation. A regression test proves invalidated checkpoints cannot replay external side effects.
+- `WorkflowValidator.extractJsonObject()` handles braces and escaped quotes inside JSON strings rather than treating them as object boundaries. Tests cover full-object extraction and malformed unterminated strings.
+- Prior verified baseline `c18d5471f0f3c0b1a796682e91664359f55fc08e` passed run [#51537084708](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51537084708). This branch also contains graph validation for AI-generated workflows, iterative AI output limits (100 total steps / nesting depth 5), Worker corrupt-row tolerance, owner isolation tests and the concurrency-test timing fix.
 - Design remains the Compose “Оперативный лист” system: graphite `#0A0B0C`, lime `#C6F24E`, paper `#F3F0E8`, Archivo + IBM Plex Mono, thin rules and no gradients.
 - PR #23 remains open/draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, POCO M5 device test, merge, deployment or release.
 - Overall readiness estimate: `~49%`; remaining work `~51%`. This is a planning estimate, not release readiness.
 
 ### План следующих действий
 
-1. Verify the exact head for AI output bounds; fix any compile/test failure immediately.
-2. Implement iteration-aware durable checkpoints/resume, cancellation and idempotency without weakening fail-closed behavior for side effects.
-3. Verify Worker/D1 owner isolation, dispatch/status and persistent execution semantics before enabling production routes.
-4. Continue managed browser-agent safety and plan-act-observe-verify behavior.
-5. Finish provider/social integration contracts and native Llama Diagnostic validation within the single `:app` module.
+1. Implement durable backend dispatch/status/idempotency and owner-scoped persistence; production execution remains blocked until real Worker/D1/auth configuration is verified.
+2. Implement iteration-aware checkpoint/resume and cancellation while preventing replay of completed side effects.
+3. Complete managed browser plan-act-observe-verify safety: URL/SSRF policy, prompt-injection isolation, document-bound write confirmation and secret-safe logs.
+4. Verify provider/social integration contracts and native Llama Diagnostic inference inside the single `:app` module.
+5. Review professional/beginner UX, accessibility, large fonts and narrow-screen layout; device validation remains separately gated.
 6. Keep PR #23 draft and `main` unchanged; no APK/device tests/merge/deploy/release without explicit approval.
 
 ---
