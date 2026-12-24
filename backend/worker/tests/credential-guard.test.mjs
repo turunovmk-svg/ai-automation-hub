@@ -29,6 +29,93 @@ async function signedTestToken(secret, claims, header = { alg: "HS256", typ: "JW
   return input + "." + Buffer.from(signature).toString("base64url");
 }
 
+const TEST_AUTH_SECRET = "Q8!mZ4#rV2@pL9$xT6^wN3&bK7*eH5?s";
+
+function workflowWriteEnv(initialScripts = []) {
+  const scripts = new Map();
+  const tombstones = new Map();
+  for (const { userId = "user-a", script } of initialScripts) {
+    const validated = validateScript(script);
+    assert.ok(validated, "test fixture must be a valid workflow");
+    scripts.set(`${userId}:${script.id}`, {
+      user_id: userId,
+      script_id: script.id,
+      name: validated.name,
+      version: validated.version,
+      script_json: validated.json,
+      updated_at: "fixture",
+    });
+  }
+
+  return {
+    env: {
+      AUTH_SECRET: TEST_AUTH_SECRET,
+      DB: {
+        prepare(sql) {
+          return {
+            bind(...args) {
+              return {
+                async first() {
+                  if (sql.includes("FROM deleted_scripts") && sql.includes("SELECT version")) {
+                    const row = tombstones.get(`${args[0]}:${args[1]}`);
+                    return row ? { version: row.version } : null;
+                  }
+                  if (sql.includes("FROM scripts") && sql.includes("SELECT version, script_json")) {
+                    const row = scripts.get(`${args[0]}:${args[1]}`);
+                    return row ? { version: row.version, script_json: row.script_json } : null;
+                  }
+                  if (sql.includes("FROM scripts") && sql.includes("SELECT version")) {
+                    const row = scripts.get(`${args[0]}:${args[1]}`);
+                    return row ? { version: row.version } : null;
+                  }
+                  throw new Error(`Unexpected test SQL first(): ${sql}`);
+                },
+                async run() {
+                  if (sql.includes("INSERT INTO scripts")) {
+                    const [userId, id, name, version, scriptJson, updatedAt] = args;
+                    const key = `${userId}:${id}`;
+                    const current = scripts.get(key);
+                    if (!current || version > current.version) {
+                      scripts.set(key, {
+                        user_id: userId, script_id: id, name, version,
+                        script_json: scriptJson, updated_at: updatedAt,
+                      });
+                    }
+                    return { success: true };
+                  }
+                  if (sql.includes("DELETE FROM deleted_scripts")) {
+                    const [userId, id, version] = args;
+                    const key = `${userId}:${id}`;
+                    const current = tombstones.get(key);
+                    if (current && current.version < version) tombstones.delete(key);
+                    return { success: true };
+                  }
+                  throw new Error(`Unexpected test SQL run(): ${sql}`);
+                },
+              };
+            },
+          };
+        },
+      },
+    },
+    scripts,
+    tombstones,
+  };
+}
+
+async function postSingleWorkflow(env, script) {
+  const now = Math.floor(Date.now() / 1000);
+  const token = await signedTestToken(TEST_AUTH_SECRET, { sub: "user-a", exp: now + 300 });
+  return worker.fetch(new Request("https://worker.example/api/v1/scripts", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ script }),
+  }), env);
+}
+
 test("JWT verifier rejects future activation/issue times and excessive token lifetimes", async () => {
   const secret = "Q8!mZ4#rV2@pL9$xT6^wN3&bK7*eH5?s";
   const now = Math.floor(Date.now() / 1000);
@@ -325,6 +412,45 @@ test("stale single-workflow saves are rejected instead of silently succeeding", 
   assert.equal(isStaleWorkflowWrite(2, 2), false);
   assert.equal(isStaleWorkflowWrite(3, 2), false);
   assert.equal(isStaleWorkflowWrite(1, null), false);
+});
+
+test("single-workflow API rejects stale versions and preserves the newer server copy", async () => {
+  const current = { id: "versioned-1", name: "Current", version: 2, steps: [] };
+  const fixture = workflowWriteEnv([{ script: current }]);
+  const response = await postSingleWorkflow(fixture.env, {
+    id: current.id, name: "Stale edit", version: 1, steps: [],
+  });
+
+  assert.equal(response.status, 409);
+  assert.match((await response.json()).error, /newer workflow version/i);
+  const stored = fixture.scripts.get("user-a:versioned-1");
+  assert.equal(stored.version, 2);
+  assert.equal(JSON.parse(stored.script_json).name, "Current");
+});
+
+test("single-workflow API accepts a strictly newer version", async () => {
+  const current = { id: "versioned-2", name: "Old", version: 1, steps: [] };
+  const fixture = workflowWriteEnv([{ script: current }]);
+  const response = await postSingleWorkflow(fixture.env, {
+    id: current.id, name: "Updated", version: 2, steps: [],
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).success, true);
+  const stored = fixture.scripts.get("user-a:versioned-2");
+  assert.equal(stored.version, 2);
+  assert.equal(JSON.parse(stored.script_json).name, "Updated");
+});
+
+test("single-workflow API rejects equal-version divergent edits", async () => {
+  const current = { id: "versioned-3", name: "Server copy", version: 2, steps: [] };
+  const fixture = workflowWriteEnv([{ script: current }]);
+  const response = await postSingleWorkflow(fixture.env, {
+    id: current.id, name: "Other device copy", version: 2, steps: [],
+  });
+
+  assert.equal(response.status, 409);
+  assert.equal(fixture.scripts.get("user-a:versioned-3").name, "Server copy");
 });
 
 test("sync rejects duplicate live workflow identities before mutation", () => {
