@@ -95,10 +95,6 @@ function deepMerge(target: Record<string, unknown>, source: Record<string, unkno
 }
 
 /**
- * Создаёт объект ошибки шага.
- */
-
-/**
  * Parse a comparison literal without coercing workflow values to strings.
  * Quoted values remain strings; JSON primitive literals retain their types.
  * Other unquoted tokens preserve the legacy string-comparison behavior.
@@ -120,7 +116,7 @@ function parseConditionLiteral(rawValue: string): unknown {
   if (value === 'true' || value === 'false' || value === 'null') {
     return JSON.parse(value) as boolean | null
   }
-  if (/^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$/.test(value)) {
+  if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(value)) {
     const numeric = Number(value)
     if (Number.isFinite(numeric)) return numeric
   }
