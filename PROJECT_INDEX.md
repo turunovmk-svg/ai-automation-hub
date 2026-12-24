@@ -2,19 +2,26 @@
 
 This is the compact entry point for continuing implementation. The requirements ledger is canonical for feature-level acceptance criteria; older dated entries there are historical checkpoints, not current status.
 
-## Current development checkpoint — 2026-12-24
+## Current development checkpoint — 2026-12-24, latest source commit `7f23f58979a82a60b2760fc9faadaf417237c5f9`
 
-- Repository: `turunovmk-svg/ai-automation-hub`
-- Active branch: `fix/p0-main-kotlin-compile-2026-12-22`
-- Latest source change: `5f252be44ceb8f5e96d9e0d660b129fc407c9b32`; exact-head Android CI is still running.
-- Last confirmed green source: `fd6627d10dcb68148674cd9e5f674764a03fd16c`, [run #51451047848](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51451047848). New exact-head run [#51453234226](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51453234226): backend passed; Android compilation/unit tests pending at last check. No APK packaging.
-- Runtime: fixed repeated nested Loop/Foreach execution, added unsafe-loop-resume coverage, made the loop-resume guard linear-time, reset repeated-execution depth at execution start, and serialized shared ScriptEngine calls with a coroutine Mutex plus an isolation regression test.
-- Design: MagicPath “Оперативный лист” prototype built and type-checked; responsive graphite/lime dashboard with Archivo + IBM Plex Mono. It is not yet integrated into Compose.
-- PR #23 remains open/draft/unmerged. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
-- No device test, merge, deploy, release or APK packaging. Major gaps: Compose visual integration/accessibility review; durable process-death resume; production Worker/D1 owner isolation and dispatch; managed browser agent loop; provider/social integration; native Llama Diagnostic inference validation.
-- Overall readiness remains a rough ~49% planning estimate, not release readiness. The remaining work is not realistically guaranteed to fit into one day; prioritize safe end-to-end core workflows rather than inflating completion claims.
+- Repository: `turunovmk-svg/ai-automation-hub`; branch: `fix/p0-main-kotlin-compile-2026-12-22`; PR #23 remains open/draft/unmerged: https://github.com/turunovmk-svg/ai-automation-hub/pull/23.
+- `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No merge, deploy, release, APK packaging or POCO M5 device test.
+- CI finding: run [#51453451148](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51453451148) passed backend checks but Android failed at unit-test Kotlin compilation, not production source compilation. The exact compiler error was JUnit `assertTrue` arguments reversed in the new unsafe-loop-resume regression assertion (`ScriptEngineTest.kt:968`). Fixed in commit `7f23f58979a82a60b2760fc9faadaf417237c5f9` by putting the message first. This fix is **not yet verified by an exact-head CI run**; do not claim green.
+- Runtime batch now includes repeated nested Loop/Foreach execution fixes, fail-closed loop resume, linear-time resume guard, execution-scope reset and a coroutine mutex plus shared-engine state-isolation regression test.
+- The “Оперативный лист” graphite/lime visual language and Archivo + IBM Plex Mono are already present in the Android Home screen/theme/graph work. The separate MagicPath prototype remains a reference, not the production Android UI.
+- Overall readiness is a rough `~49%`; remaining work `~51%`. This is a planning estimate, not release readiness. Highest-value gaps: exact-head CI recovery, iteration-aware durable resume/cancellation/idempotency, end-to-end Worker/D1 owner-scoped dispatch/status, broader Compose/accessibility integration, managed browser agent loop, provider/social integrations and native Llama Diagnostic inference verification.
 
+### План следующих действий
 
+1. Confirm GitHub Actions on exact source SHA `7f23f58979a82a60b2760fc9faadaf417237c5f9`; repair any failure immediately without APK packaging.
+2. Harden execution resume/cancellation and external side-effect idempotency; preserve fail-closed behavior when iteration identity is unavailable.
+3. Continue one coherent Android UX batch across Home, scenario detail and graph editor using the existing “Оперативный лист” system; check mobile layout/accessibility.
+4. Verify Worker/D1 authentication, owner isolation, durable dispatch/status/idempotency and retry semantics; production routes stay fail-closed until proven.
+5. Continue browser URL/SSRF, prompt-injection and secret-redaction boundaries, then provider/social integration contracts.
+6. Keep Llama Diagnostic inside the single Android `:app` product.
+7. Keep PR #23 open/draft and `main` unchanged; no APK, device test, merge, deploy or release without explicit approval.
+
+---
 
 ## Mandatory continuation routine
 
