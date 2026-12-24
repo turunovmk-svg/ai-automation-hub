@@ -63,4 +63,27 @@ class WorkflowValidatorAndroidActionTest {
     }
 
 
+
+    @Test
+    fun extractJsonObjectIgnoresBracesInsideStringsAndHandlesEscapes() {
+        val response = """Модель ответила:
+            ```json
+            {"id":"ai-braces","name":"Click {Continue}","version":1,"steps":[{"type":"delay","id":"step-1","ms":1,"note":"quote: \\" and brace }"}]}
+            ```
+        """.trimIndent()
+        val extracted = WorkflowValidator.extractJsonObject(response)
+        assertTrue(extracted.startsWith("{"))
+        assertTrue(extracted.endsWith("}"))
+        assertTrue(extracted.contains("Click {Continue}"))
+        assertTrue(extracted.contains("brace }"))
+    }
+
+    @Test
+    fun extractJsonObjectRejectsUnterminatedJsonString() {
+        val error = runCatching {
+            WorkflowValidator.extractJsonObject("""{"name":"unfinished }""")
+        }.exceptionOrNull()
+        assertTrue(error is IllegalArgumentException)
+        assertTrue(error?.message?.contains("незакрытая строка") == true)
+    }
 }
