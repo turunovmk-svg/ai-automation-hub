@@ -34,6 +34,9 @@ internal fun shouldRestorePendingConfirmationAfterApproval(result: ExecutionResu
  * Select the exact pending confirmation shown in the UI. The optional ID preserves
  * source compatibility for non-UI callers while UI decisions are always ID-bound.
  */
+internal fun isOrphanedConfirmationDiscardable(scriptExists: Boolean, pending: PendingConfirmation?, pendingId: String, scriptId: String): Boolean =
+    !scriptExists && pending != null && pending.id == pendingId && pending.scriptId == scriptId && pending.confirmed == null
+
 internal fun findPendingConfirmationForDecision(
     pending: List<PendingConfirmation>,
     scriptId: String,
