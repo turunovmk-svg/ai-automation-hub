@@ -1,9 +1,11 @@
-name = "ai-automation-hub-backend"
+# Prototype only: do not deploy until the shared D1 ID and AUTH_SECRET are configured and the security suite passes.
+# Production workflow routes require a valid account JWT and owner-scoped D1 queries; missing auth configuration fails closed.
+name = "ai-automation-hub-workflow-api-prototype"
 main = "src/index.ts"
 compatibility_date = "2026-11-21"
 
 [vars]
-ENVIRONMENT = "development"
+ENVIRONMENT = "production"
 LOG_LEVEL = "info"
 
 [[workflows]]
@@ -13,8 +15,9 @@ class_name = "TestWorkflow"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "ai-automation-hub-db"
+database_name = "ai-automation-hub"
 database_id = ""
+migrations_dir = "migrations"
 
 [observability]
 enabled = true

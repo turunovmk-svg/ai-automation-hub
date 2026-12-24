@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.content.Context
+import android.widget.Toast
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
@@ -100,6 +101,9 @@ fun DiagnosticsScreen(
                     }.getOrDefault(true)
                 }
                 val corruptedSecrets = runCatching { AppSecrets.corruptedNames().size }.getOrDefault(-1)
+                val nativeRuntimeLibrary = runCatching {
+                    java.io.File(context.applicationInfo.nativeLibraryDir, "libllama-diagnostic.so").isFile
+                }.getOrDefault(false)
                 listOf(
                     DiagnosticItem(
                         "Устройство",
@@ -143,9 +147,13 @@ fun DiagnosticsScreen(
                     ),
                     DiagnosticItem(
                         "Локальный Llama runtime",
-                        "Не подключён",
-                        "В исходниках этой версии не обнаружен встроенный движок GGUF/llama.cpp; диагностика не выдаёт HTTP-модель за локальную.",
-                        false
+                        if (nativeRuntimeLibrary) "Библиотека найдена" else "Native runtime не собран",
+                        if (nativeRuntimeLibrary) {
+                            "Нативная библиотека обнаружена. Полная готовность инференса подтверждается только загрузкой GGUF-модели и успешным тестовым запуском."
+                        } else {
+                            "Экран диагностики встроен в :app, но для локальной генерации нужна опциональная сборка с LLAMA_CPP_DIR и совместимым llama.cpp. HTTP-модель не выдаётся за локальную."
+                        },
+                        nativeRuntimeLibrary
                     ),
                     DiagnosticItem(
                         "Защищённый Browser Manager",
@@ -196,7 +204,6 @@ fun DiagnosticsScreen(
     LaunchedEffect(Unit) { runDiagnostics() }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        commonStatusBar()
         commonSheet(scrollable = true) {
             commonMarginalia("LLAMA DIAGNOSTIC · HUB/07")
             commonMasthead(
@@ -264,7 +271,7 @@ fun DiagnosticsScreen(
                 Button(
                     onClick = {
                         runCatching {
-                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }
                     },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp),
@@ -292,6 +299,18 @@ fun DiagnosticsScreen(
                     shape = HubShape.none
                 ) { Text("НАСТРОЙКИ") }
             }
+            Button(
+                onClick = {
+                    runCatching {
+                        context.startActivity(Intent().setClassName(context.packageName, "com.minis.llama.diagnostic.LlamaDiagnosticActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }.onFailure {
+                        Toast.makeText(context, "Не удалось открыть Llama Diagnostic: ${it.message}", Toast.LENGTH_LONG).show()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.plotContainer, contentColor = colors.onSurface),
+                shape = HubShape.none
+            ) { Text("ЛОКАЛЬНАЯ МОДЕЛЬ · LLAMA DIAGNOSTIC") }
         }
     }
 }

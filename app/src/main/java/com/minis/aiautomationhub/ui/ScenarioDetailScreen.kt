@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.script.ExecutionRecord
 import com.minis.aiautomationhub.script.ExecutionResult
 import com.minis.aiautomationhub.script.ScriptDefinition
+import com.minis.aiautomationhub.script.AppSecrets
+import com.minis.aiautomationhub.script.ScriptPreflight
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.script.ScriptStep
@@ -42,10 +44,10 @@ fun ScenarioDetailScreen(
     val colors = hubColors()
     val typography = hubTypography()
     val repository = remember(context) { ScriptRepository.getInstance(context) }
-    val script = remember(scenarioId) { repository.getScriptById(scenarioId) }
+    var refreshVersion by remember(scenarioId) { mutableStateOf(0) }
+    val script = remember(scenarioId, refreshVersion) { repository.getScriptById(scenarioId) }
     val scope = rememberCoroutineScope()
     var isRunning by remember(scenarioId) { mutableStateOf(false) }
-    var refreshVersion by remember(scenarioId) { mutableStateOf(0) }
     var runMessage by remember(scenarioId) { mutableStateOf<String?>(null) }
     val records = remember(scenarioId, refreshVersion) {
         repository.getExecutionHistory().filter { it.scriptId == scenarioId }.take(30)
@@ -53,7 +55,6 @@ fun ScenarioDetailScreen(
     val latest = records.firstOrNull()
 
     Column(modifier = Modifier.fillMaxSize()) {
-        commonStatusBar()
         commonSheet(scrollable = true) {
             commonMarginalia("ЛИСТ 014 · ИСТОРИЯ СЦЕНАРИЯ · HUB/07")
             commonMasthead(
@@ -77,7 +78,7 @@ fun ScenarioDetailScreen(
                 )
             } else {
                 Text(
-                    text = "ИДЕНТИФИКАТОР  ${script.id}",
+                    text = "ЗАПИСЬ СЦЕНАРИЯ · ВЕРСИЯ ${script.version}",
                     style = typography.monoSmall,
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
@@ -90,6 +91,95 @@ fun ScenarioDetailScreen(
                         modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp)
                     )
                 }
+                val availableSecretNames = remember(scenarioId, refreshVersion) {
+                    runCatching {
+                        com.minis.aiautomationhub.script.ScriptSecretRequirements.usableNames(
+                            AppSecrets.names().toSet(),
+                            AppSecrets.corruptedNames()
+                        )
+                    }.getOrDefault(emptySet())
+                }
+                val preflight = remember(scenarioId, refreshVersion, script.id, script.version, script.steps, availableSecretNames) {
+                    ScriptPreflight.inspect(script, availableSecretNames)
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
+                        .background(colors.surfaceElevated, RoundedCornerShape(2.dp))
+                        .padding(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("ПРОВЕРКА ПЕРЕД ЗАПУСКОМ", style = typography.monoSmall, color = colors.onSurfaceVariant)
+                        Button(
+                            onClick = { refreshVersion++ },
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.background),
+                            shape = RoundedCornerShape(2.dp)
+                        ) {
+                            Text("ОБНОВИТЬ", style = typography.monoSmall, color = colors.onSurface)
+                        }
+                    }
+                    Text(
+                        text = "${preflight.stepCount} шагов · ${preflight.warningCount} предупреждений",
+                        style = typography.monoMedium,
+                        color = colors.onSurface,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                    Text(
+                        text = if (preflight.canRun) "Ошибок, блокирующих запуск, не найдено. Внешние действия всё равно могут требовать подтверждения."
+                               else "Запуск заблокирован: исправьте ошибки ниже.",
+                        style = typography.monoSmall,
+                        color = if (preflight.canRun) colors.onSurfaceVariant else Color(0xFFFF6A55),
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                    if (preflight.missingSecrets.isNotEmpty()) {
+                        Text(
+                            text = "НЕ ХВАТАЕТ СЕКРЕТОВ: ${preflight.missingSecrets.joinToString(", ")}. Добавьте их в разделе «Секреты».",
+                            style = typography.monoSmall,
+                            color = Color(0xFFFF6A55),
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
+                    preflight.validationIssues.take(5).forEach { issue ->
+                        val stepNumber = issue.stepId?.let { stepId ->
+                            preflight.actions.firstOrNull { it.stepId == stepId }?.index
+                        }
+                        Text(
+                            text = "${if (issue.severity.name == "ERROR") "ОШИБКА" else "ПРЕДУПРЕЖДЕНИЕ"}${stepNumber?.let { " · ШАГ $it" } ?: ""}: ${issue.message}",
+                            style = typography.monoSmall,
+                            color = if (issue.severity.name == "ERROR") Color(0xFFFF6A55) else colors.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 5.dp)
+                        )
+                    }
+                    if (preflight.validationIssues.size > 5) {
+                        Text(
+                            text = "Ещё проблем: ${preflight.validationIssues.size - 5}",
+                            style = typography.monoSmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                    preflight.actions.take(12).forEach { action ->
+                        Text(
+                            text = "${action.index.toString().padStart(2, '0')} · ${action.label} — ${action.effect}${if (action.requiresConfirmation) " · подтверждение" else ""}",
+                            style = typography.monoSmall,
+                            color = colors.onSurface,
+                            modifier = Modifier.padding(top = 5.dp)
+                        )
+                    }
+                    if (preflight.actions.size > 12) {
+                        Text(
+                            text = "Показаны первые 12 действий из ${preflight.actions.size}.",
+                            style = typography.monoSmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -110,7 +200,7 @@ fun ScenarioDetailScreen(
                                 }
                             }
                         },
-                        enabled = !isRunning,
+                        enabled = !isRunning && preflight.canRun,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.plot),
                         shape = RoundedCornerShape(2.dp)
@@ -209,15 +299,6 @@ fun ScenarioDetailScreen(
                 }
             }
         }
-        commonDock(
-            items = listOf(
-                DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
-                DockItem(icon = commonIcons.dockRoutes, label = "Маршруты", active = false),
-                DockItem(icon = commonIcons.dockJournal, label = "Журнал", active = true),
-                DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = false),
-                DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = false)
-            )
-        )
     }
 }
 

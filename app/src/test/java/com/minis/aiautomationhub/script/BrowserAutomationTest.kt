@@ -13,8 +13,62 @@ class BrowserAutomationTest {
         assertFalse(isSecureBrowserUrl("javascript:alert(1)"))
         assertFalse(isSecureBrowserUrl("file:///etc/passwd"))
         assertFalse(isSecureBrowserUrl("not a url"))
+        assertFalse(isSecureBrowserUrl("https:example.com"))
+        assertFalse(isSecureBrowserUrl("https:///example.com"))
+        assertFalse(isSecureBrowserUrl("https://user:pass@example.com"))
+        assertFalse(isSecureBrowserUrl("https://127.0.0.1/"))
+        assertFalse(isSecureBrowserUrl("https://localhost/"))
+        assertFalse(isSecureBrowserUrl("https://example.com:99999/"))
+        assertTrue(isSecureBrowserUrl("https://example.com:8443/secure"))
     }
 
+
+    @Test
+    fun `wire operation parser rejects unknown and whitespace-padded values`() {
+        assertTrue(BrowserOperation.fromWireName("read-text") == BrowserOperation.READ_TEXT)
+        assertTrue(BrowserOperation.fromWireName("SUBMIT") == BrowserOperation.SUBMIT)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            BrowserOperation.fromWireName("submit ")
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            BrowserOperation.fromWireName("execute-script")
+        }
+    }
+
+    @Test
+    fun `newer navigation invalidates older pending URL validation`() {
+        val gate = BrowserNavigationValidationGate()
+        val first = gate.beginValidation()
+        val second = gate.beginValidation()
+        assertFalse(gate.isCurrent(first))
+        assertTrue(gate.isCurrent(second))
+        gate.invalidate()
+        assertFalse(gate.isCurrent(second))
+    }
+
+    @Test
+    fun `write confirmation is invalidated by same-origin navigation`() {
+        assertFalse(isBrowserConfirmationStillValid(
+            "https://example.com/account", "https://example.com/pay", 4, 4,
+            "https://example.com", "https://example.com"
+        ))
+    }
+
+    @Test
+    fun `write confirmation is invalidated by reload of the same URL`() {
+        assertFalse(isBrowserConfirmationStillValid(
+            "https://example.com/account", "https://example.com/account", 4, 5,
+            "https://example.com", "https://example.com"
+        ))
+    }
+
+    @Test
+    fun `write confirmation remains valid only for unchanged document snapshot`() {
+        assertTrue(isBrowserConfirmationStillValid(
+            "https://example.com/account", "https://example.com/account", 4, 4,
+            "https://example.com", "https://example.com"
+        ))
+    }
 
     @Test
     fun `only read operation can run without explicit confirmation`() {

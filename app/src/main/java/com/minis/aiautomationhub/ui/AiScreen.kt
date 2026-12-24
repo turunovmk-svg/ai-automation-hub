@@ -34,6 +34,8 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
@@ -98,7 +100,6 @@ fun AiScreen(
     Column(modifier = Modifier
         .fillMaxSize()
         .verticalScroll(rememberScrollState())) {
-        commonStatusBar()
 
         commonSheet(fillAvailableHeight = false) {
             commonMarginalia("ЛИСТ 014 · AI-ГЕНЕРАЦИЯ · HUB/07")
@@ -230,7 +231,12 @@ fun AiScreen(
                         val job = scope.launch {
                             val result = try {
                                 withContext(Dispatchers.IO) {
-                                    provider.generate(description, repository.getScripts().map { it.id }.toSet())
+                                    val generationJob = currentCoroutineContext()[Job]
+                                    provider.generate(
+                                        description,
+                                        repository.getScripts().map { it.id }.toSet(),
+                                        isCancelled = { generationJob?.isActive == false }
+                                    )
                                 }
                             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                                 throw e
@@ -319,15 +325,6 @@ fun AiScreen(
             }
         }
 
-        commonDock(
-            items = listOf(
-                DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
-                DockItem(icon = commonIcons.dockRoutes, label = "Маршруты", active = false),
-                DockItem(icon = commonIcons.dockJournal, label = "Журнал", active = false),
-                DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = false),
-                DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = true)
-            )
-        )
     }
 }
 
@@ -344,6 +341,7 @@ internal fun stepLabel(step: ScriptStep): String = when (step) {
     is ScriptStep.LaunchApp -> "Запуск: ${step.packageName}"
     is ScriptStep.XPublishText -> "Публикация в X: ${step.text.take(30)}"
     is ScriptStep.AndroidAppAction -> "Android: ${step.operation.wireName} · ${step.targetPackage}"
+    is ScriptStep.BrowserAction -> "Действие браузера"
     is ScriptStep.OpenUrl -> "URL: ${step.url.take(40)}"
     is ScriptStep.Log -> "Лог: ${step.message.take(30)}"
 }

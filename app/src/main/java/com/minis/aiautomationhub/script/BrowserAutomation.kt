@@ -1,12 +1,44 @@
 package com.minis.aiautomationhub.script
 
 import java.net.URI
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 
-/** Browser sessions may carry credentials; reject cleartext and non-web schemes. */
-internal fun isSecureBrowserUrl(url: String): Boolean =
-    runCatching { URI(url).scheme.equals("https", ignoreCase = true) }.getOrDefault(false)
+/**
+ * Accept only absolute HTTPS web URLs with a real host and no embedded credentials.
+ * Keep the syntax/private-address policy aligned with HTTP actions; DNS and the
+ * actual socket route still require their separate runtime validation.
+ */
+internal fun isSecureBrowserUrl(url: String): Boolean {
+    if (!UrlGuard.checkSyntax(url).valid) return false
+    return runCatching {
+        val uri = URI(url)
+        uri.isAbsolute &&
+            !uri.isOpaque &&
+            uri.scheme.equals("https", ignoreCase = true) &&
+            !uri.host.isNullOrBlank() &&
+            uri.rawUserInfo == null &&
+            (uri.port == -1 || uri.port in 1..65535)
+    }.getOrDefault(false)
+}
+
+/**
+ * Prevent an older asynchronous URL validation from winning a race against a
+ * newer navigation request or a document that has already started loading.
+ */
+internal class BrowserNavigationValidationGate {
+    private val latestTicket = AtomicLong(0L)
+
+    fun beginValidation(): Long = latestTicket.incrementAndGet()
+
+    fun invalidate() {
+        latestTicket.incrementAndGet()
+    }
+
+    fun isCurrent(ticket: Long): Boolean = latestTicket.get() == ticket
+}
 
 enum class BrowserOperation(val wireName: String) {
     READ_TEXT("read-text"),
@@ -16,10 +48,27 @@ enum class BrowserOperation(val wireName: String) {
 
     companion object {
         fun fromWireName(value: String): BrowserOperation =
-            values().firstOrNull { it.wireName == value.lowercase() }
+            values().firstOrNull { it.wireName == value.lowercase(Locale.ROOT) }
                 ?: throw IllegalArgumentException("Unsupported browser operation")
     }
 }
+
+/**
+ * A write confirmation is valid only for the exact document snapshot it described.
+ * Same-origin navigation and same-URL reloads must invalidate an outstanding approval.
+ */
+internal fun isBrowserConfirmationStillValid(
+    expectedUrl: String,
+    actualUrl: String,
+    expectedGeneration: Int,
+    actualGeneration: Int,
+    expectedOrigin: String?,
+    actualOrigin: String?
+): Boolean = expectedUrl.isNotBlank() &&
+    expectedUrl == actualUrl &&
+    expectedGeneration == actualGeneration &&
+    !expectedOrigin.isNullOrBlank() &&
+    expectedOrigin == actualOrigin
 
 /** Mutating browser operations must never run silently from a workflow. */
 fun BrowserOperation.requiresExplicitConfirmation(): Boolean = this != BrowserOperation.READ_TEXT

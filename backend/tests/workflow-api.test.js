@@ -32,6 +32,102 @@ async function jsonBody(response) {
   return await response.json()
 }
 
+describe('Persistent workflow API security gate', () => {
+  it('fails closed for persistent workflow/run routes even if a bearer token is supplied', async () => {
+    const env = { ENVIRONMENT: 'production', DB: {} };
+    const routes = [
+      ['GET', 'http://localhost/workflows'],
+      ['POST', 'http://localhost/workflows'],
+      ['GET', 'http://localhost/workflows/wf_private'],
+      ['POST', 'http://localhost/workflows/wf_private/runs'],
+      ['GET', 'http://localhost/runs/run_private'],
+      ['GET', 'http://localhost/runs/run_private/steps'],
+      ['GET', 'http://localhost/workflows/test/run_private'],
+    ];
+
+    for (const [method, url] of routes) {
+      const request = new Request(url, {
+        method,
+        headers: { authorization: 'Bearer unverified-token' },
+      });
+      const response = await handler.fetch(request, env);
+      assert.strictEqual(response.status, 503, `${method} ${new URL(url).pathname}`);
+      const body = await jsonBody(response);
+      assert.strictEqual(body.error.code, 'WORKFLOW_API_AUTH_NOT_CONFIGURED');
+      assert.strictEqual(body.error.retryable, false);
+    }
+  });
+
+  it('fails closed in production even when the D1 binding is missing', async () => {
+    const response = await handler.fetch(
+      new Request('http://localhost/workflows'),
+      { ENVIRONMENT: 'production' },
+    );
+    assert.strictEqual(response.status, 503);
+    const body = await jsonBody(response);
+    assert.strictEqual(body.error.code, 'WORKFLOW_API_AUTH_NOT_CONFIGURED');
+  });
+
+  it('disables in-memory simulated test-trigger routes in production even when auth is configured', async () => {
+    // The gate runs before token parsing, so this test only needs to prove that
+    // a configured production deployment cannot claim a simulated trigger succeeded.
+    const env = {
+      ENVIRONMENT: 'production',
+      DB: {},
+      AUTH_SECRET: 'test-only-secret-value-long-enough-for-config-check',
+    };
+    const routes = [
+      ['POST', 'http://localhost/workflows/test'],
+      ['GET', 'http://localhost/workflows/test/example-run'],
+    ];
+
+    for (const [method, url] of routes) {
+      const response = await handler.fetch(new Request(url, {
+        method,
+        headers: method === 'POST' ? { 'content-type': 'application/json' } : {},
+        body: method === 'POST' ? '{}' : null,
+      }), env);
+      assert.strictEqual(response.status, 503, `${method} ${new URL(url).pathname}`);
+      const body = await jsonBody(response);
+      assert.strictEqual(body.error.code, 'WORKFLOW_TRIGGER_NOT_IMPLEMENTED');
+      assert.strictEqual(body.error.retryable, false);
+    }
+  });
+
+  it('validates legacy test-trigger content type and JSON object body', async () => {
+    const wrongType = await handler.fetch(new Request('http://localhost/workflows/test', {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain' },
+      body: '{}',
+    }), {});
+    assert.strictEqual(wrongType.status, 400);
+    assert.strictEqual((await jsonBody(wrongType)).error.code, 'INVALID_CONTENT_TYPE');
+
+    const invalidJson = await handler.fetch(new Request('http://localhost/workflows/test', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{broken',
+    }), {});
+    assert.strictEqual(invalidJson.status, 400);
+    const invalidJsonBody = await jsonBody(invalidJson);
+    assert.strictEqual(invalidJsonBody.error.code, 'INVALID_JSON');
+    assert.strictEqual(JSON.stringify(invalidJsonBody).includes('Unexpected'), false);
+
+    const arrayBody = await handler.fetch(new Request('http://localhost/workflows/test', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '[]',
+    }), {});
+    assert.strictEqual(arrayBody.status, 400);
+    assert.strictEqual((await jsonBody(arrayBody)).error.code, 'INVALID_REQUEST_BODY');
+  });
+
+  it('keeps health check available while persistent workflow routes are closed', async () => {
+    const response = await handler.fetch(new Request('http://localhost/health'), { DB: {} });
+    assert.strictEqual(response.status, 200);
+  });
+});
+
 describe('Workflow CRUD API', () => {
   describe('GET /workflows — список определений', () => {
     it('возвращает пустой список при отсутствии определений', async () => {

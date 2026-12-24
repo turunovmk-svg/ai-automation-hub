@@ -5,6 +5,7 @@ import type {
 
 interface __BaseEnv_Env {
   DB: D1Database
+  AUTH_SECRET?: string
   ENVIRONMENT: 'development'
   LOG_LEVEL: 'info'
   TEST_WORKFLOW: Workflow<

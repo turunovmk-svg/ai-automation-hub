@@ -13,7 +13,7 @@ type UserRow = {
   password_hash: string;
 };
 
-type Claims = { sub: string; exp: number };
+type Claims = { sub: string; exp: number; iat?: number; nbf?: number };
 
 const encoder = new TextEncoder();
 const MAX_BODY_BYTES = 1_000_000;
@@ -88,10 +88,21 @@ async function signToken(userId: string, secret: string): Promise<string> {
   return `${input}.${base64url(signature)}`;
 }
 
-async function verifyToken(token: string, secret: string): Promise<Claims | null> {
+/** Exported for direct unit coverage of the same verifier used by every protected route. */
+export async function verifyToken(token: string, secret: string): Promise<Claims | null> {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   try {
+    // Pin the accepted JWT algorithm before verifying the signature. The verifier
+    // must never infer an algorithm from untrusted token metadata.
+    const header = JSON.parse(new TextDecoder().decode(decodeBase64url(parts[0]))) as {
+      alg?: unknown;
+      typ?: unknown;
+    };
+    if (!header || typeof header !== "object" || Array.isArray(header) || header.alg !== "HS256" ||
+        (header.typ !== undefined &&
+          (typeof header.typ !== "string" || header.typ.toUpperCase() !== "JWT"))) return null;
+
     const input = `${parts[0]}.${parts[1]}`;
     const key = await crypto.subtle.importKey(
       "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"],
@@ -99,7 +110,18 @@ async function verifyToken(token: string, secret: string): Promise<Claims | null
     const valid = await crypto.subtle.verify("HMAC", key, decodeBase64url(parts[2]), encoder.encode(input));
     if (!valid) return null;
     const claims = JSON.parse(new TextDecoder().decode(decodeBase64url(parts[1]))) as Claims;
-    if (typeof claims.sub !== "string" || !Number.isFinite(claims.exp) || claims.exp <= Date.now() / 1000) return null;
+    const now = Date.now() / 1000;
+    const clockSkewSeconds = 60;
+    if (typeof claims.sub !== "string" || !claims.sub ||
+        typeof claims.exp !== "number" || !Number.isFinite(claims.exp) ||
+        claims.exp <= now || claims.exp > now + TOKEN_TTL_SECONDS + clockSkewSeconds) return null;
+    if (claims.nbf !== undefined &&
+        (typeof claims.nbf !== "number" || !Number.isFinite(claims.nbf) ||
+         claims.nbf > now + clockSkewSeconds || claims.nbf > claims.exp)) return null;
+    if (claims.iat !== undefined &&
+        (typeof claims.iat !== "number" || !Number.isFinite(claims.iat) ||
+         claims.iat > now + clockSkewSeconds || claims.iat > claims.exp ||
+         claims.exp - claims.iat > TOKEN_TTL_SECONDS + clockSkewSeconds)) return null;
     return claims;
   } catch {
     return null;
@@ -155,6 +177,17 @@ async function authorizedUser(request: Request, env: Env): Promise<string | null
   if (!claims) return null;
   const user = await env.DB.prepare("SELECT id FROM users WHERE id = ?").bind(claims.sub).first<{ id: string }>();
   return user?.id || null;
+}
+
+/** Parse a persisted workflow defensively so one damaged legacy row cannot break account sync. */
+function parseStoredWorkflow(raw: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    return value as Record<string, unknown>;
+  } catch {
+    return null;
+  }
 }
 
 /** Stable serialization prevents property-order-only false sync conflicts.
@@ -400,6 +433,21 @@ async function hasDeletionConflict(
     "SELECT version FROM deleted_scripts WHERE user_id = ? AND script_id = ?",
   ).bind(userId, script.id).first<{ version: number }>();
   return !!tombstone && script.version <= tombstone.version;
+}
+
+export function isStaleWorkflowWrite(incomingVersion: number, storedVersion: number | null): boolean {
+  return storedVersion !== null && storedVersion > incomingVersion;
+}
+
+async function hasNewerWorkflowVersion(
+  env: Env,
+  userId: string,
+  script: { id: string; version: number },
+): Promise<boolean> {
+  const existing = await env.DB.prepare(
+    "SELECT version FROM scripts WHERE user_id = ? AND script_id = ?",
+  ).bind(userId, script.id).first<{ version: number }>();
+  return isStaleWorkflowWrite(script.version, existing?.version ?? null);
 }
 
 async function hasVersionConflict(
@@ -1171,7 +1219,11 @@ export default {
           const rows = await env.DB.prepare(
             "SELECT script_json FROM scripts WHERE user_id = ? ORDER BY updated_at DESC",
           ).bind(userId).all<{ script_json: string }>();
-          response = json({ success: true, scripts: (rows.results || []).map((row) => JSON.parse(row.script_json)) });
+          // A single damaged legacy row must not take down the entire workflow list.
+          const scripts = (rows.results || [])
+            .map((row) => parseStoredWorkflow(row.script_json))
+            .filter((script): script is Record<string, unknown> => script !== null);
+          response = json({ success: true, scripts });
         }
       } else if (request.method === "POST" && url.pathname === "/api/v1/scripts") {
         const userId = await authorizedUser(request, env);
@@ -1186,6 +1238,12 @@ export default {
               error: "Workflow was deleted on another device. Create a new workflow or restore it with a higher version.",
               conflictId: script.id,
             }, 409);
+          } else if (await hasNewerWorkflowVersion(env, userId, script)) {
+            response = json({
+              success: false,
+              error: "A newer workflow version already exists on the server. Sync before saving this copy.",
+              conflictId: script.id,
+            }, 409);
           } else if (await hasVersionConflict(env, userId, script)) {
             response = json({
               success: false,
@@ -1196,14 +1254,24 @@ export default {
             await env.DB.prepare(
               `INSERT INTO scripts (user_id, script_id, name, version, script_json, updated_at)
                VALUES (?, ?, ?, ?, ?, ?)
-               ON CONFLICT(user_id, script_id) DO UPDATE SET
+               ON CONFLICT(user_id,script_id) DO UPDATE SET
                  name = excluded.name, version = excluded.version, script_json = excluded.script_json, updated_at = excluded.updated_at
                WHERE excluded.version > scripts.version`,
             ).bind(userId, script.id, script.name, script.version, script.json, new Date().toISOString()).run();
-            await env.DB.prepare(
-              "DELETE FROM deleted_scripts WHERE user_id = ? AND script_id = ? AND version < ?",
-            ).bind(userId, script.id, script.version).run();
-            response = json({ success: true });
+            // Re-read after the conditional upsert: another device may have advanced
+            // the row between preflight and mutation. Never report success for a stale save.
+            if (await hasNewerWorkflowVersion(env, userId, script)) {
+              response = json({
+                success: false,
+                error: "A newer workflow version won the concurrent save. Sync before retrying.",
+                conflictId: script.id,
+              }, 409);
+            } else {
+              await env.DB.prepare(
+                "DELETE FROM deleted_scripts WHERE user_id = ? AND script_id = ? AND version < ?",
+              ).bind(userId, script.id, script.version).run();
+              response = json({ success: true });
+            }
           }
         }
       } else {

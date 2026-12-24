@@ -264,7 +264,6 @@ fun SecretsScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        commonStatusBar()
 
         // Основное полотно
         commonSheet(scrollable = true) {
@@ -418,11 +417,17 @@ fun SecretsScreen(
                         } else if (!name.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) {
                             message = "Имя: латиница, цифры, _, начинается с буквы"
                         } else {
-                            AppSecrets.put(name, newValue)
-                            newName = ""
-                            newValue = ""
-                            namesVersion++
-                            message = "Секрет сохранён"
+                            try {
+                                AppSecrets.put(name, newValue)
+                                newName = ""
+                                newValue = ""
+                                namesVersion++
+                                message = "Секрет сохранён"
+                            } catch (_: Exception) {
+                                // Keystore/crypto/persistence failures must stay in the UI;
+                                // do not crash the Compose screen or claim the secret was saved.
+                                message = "Не удалось сохранить секрет. Проверьте защищённое хранилище и повторите попытку"
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(HubComponent.buttonHeight),
@@ -493,9 +498,15 @@ fun SecretsScreen(
                             }
                         }
                         IconButton(onClick = {
-                            AppSecrets.delete(name)
-                            namesVersion++
-                            message = "Секрет удалён"
+                            try {
+                                AppSecrets.delete(name)
+                                namesVersion++
+                                message = "Секрет удалён"
+                            } catch (_: Exception) {
+                                // A Keystore or persistence failure must not crash the screen
+                                // or report deletion when the secret may still exist.
+                                message = "Не удалось удалить секрет. Проверьте защищённое хранилище и повторите попытку"
+                            }
                         }) {
                             Icon(Icons.Filled.Delete, contentDescription = "Удалить", tint = colors.error)
                         }
@@ -510,15 +521,6 @@ fun SecretsScreen(
             }
         }
 
-        commonDock(
-            items = listOf(
-                DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
-                DockItem(icon = commonIcons.dockRoutes, label = "Маршруты", active = false),
-                DockItem(icon = commonIcons.dockJournal, label = "Журнал", active = false),
-                DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = false),
-                DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = true)
-            )
-        )
     }
 
     if (showVaultUploadConfirm) {

@@ -1,6 +1,10 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi::class)
 package com.minis.aiautomationhub.ui
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 
 
 import android.content.Context
@@ -65,8 +69,21 @@ fun AccountScreen(
     val repository = ScriptRepository.getInstance(context)
     val scope = rememberCoroutineScope()
 
-    val scripts by remember { mutableStateOf(repository.getScripts()) }
+    var scripts by remember { mutableStateOf(repository.getScripts()) }
     var isAuthenticated by remember { mutableStateOf(repository.isBackendAuthenticated()) }
+
+    // Sync/login can finish in another screen or while the app is backgrounded.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, repository) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                scripts = repository.getScripts()
+                isAuthenticated = repository.isBackendAuthenticated()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Состояние входа
     var loginUsername by remember { mutableStateOf("") }
@@ -86,7 +103,6 @@ fun AccountScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
-        commonStatusBar()
 
         // Основное полотно
         commonSheet(scrollable = true) {
@@ -457,15 +473,6 @@ fun AccountScreen(
         }
 
         // Фиксированный док
-        commonDock(
-            items = listOf(
-                DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
-                DockItem(icon = commonIcons.dockRoutes, label = "Маршруты", active = false),
-                DockItem(icon = commonIcons.dockJournal, label = "Журнал", active = false),
-                DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = false),
-                DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = true)
-            )
-        )
     }
 }
 

@@ -1,5 +1,9 @@
 package com.minis.aiautomationhub.ui
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,12 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,9 +33,7 @@ import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
-import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.ui.RouteStep
-import com.minis.aiautomationhub.ui.CommonIcons
 
 /**
  * Экран «Журнал» — реальная история выполнения сценариев.
@@ -52,16 +51,30 @@ fun HistoryScreen(
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
 
-    val scripts by remember { mutableStateOf(repository.getScripts()) }
-    val executionHistory by remember { mutableStateOf(repository.getExecutionHistory()) }
+    var scripts by remember { mutableStateOf(repository.getScripts()) }
+    var executionHistory by remember { mutableStateOf(repository.getExecutionHistory()) }
+
+    // Repository snapshots are not observable: refresh when returning to the app.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, repository) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                scripts = repository.getScripts()
+                executionHistory = repository.getExecutionHistory()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var selectedRecordId by remember { mutableStateOf<String?>(null) }
-    val recent = executionHistory.firstOrNull { it.id == selectedRecordId }
-        ?: executionHistory.firstOrNull()
+    var historyFilter by remember { mutableStateOf(ExecutionHistoryFilter.ALL) }
+    val filteredHistory = filterExecutionHistory(executionHistory, historyFilter)
+    val recent = filteredHistory.firstOrNull { it.id == selectedRecordId }
+        ?: filteredHistory.firstOrNull()
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
-        commonStatusBar()
 
         // Основное полотно
         commonSheet {
@@ -72,20 +85,45 @@ fun HistoryScreen(
                 subtitle = if (executionHistory.isEmpty()) "ЗАПУСКОВ НЕТ" else "ЗАПУСКОВ: ${executionHistory.size}"
             )
 
-            // TASK G: список ВСЕХ записей (выбор = детали)
-            if (executionHistory.size > 1) {
+            // Compact filters keep long journals usable without hiding the source data.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = historyFilter == ExecutionHistoryFilter.ALL,
+                    onClick = { historyFilter = ExecutionHistoryFilter.ALL; selectedRecordId = null },
+                    label = { Text("Все " + executionHistory.size, style = typography.labelMedium) }
+                )
+                FilterChip(
+                    selected = historyFilter == ExecutionHistoryFilter.SUCCESS,
+                    onClick = { historyFilter = ExecutionHistoryFilter.SUCCESS; selectedRecordId = null },
+                    label = { Text("Успешно", style = typography.labelMedium) }
+                )
+                FilterChip(
+                    selected = historyFilter == ExecutionHistoryFilter.ATTENTION,
+                    onClick = { historyFilter = ExecutionHistoryFilter.ATTENTION; selectedRecordId = null },
+                    label = { Text("Внимание", style = typography.labelMedium) }
+                )
+            }
+
+            // Filtered persisted records; selecting one opens its real details.
+            if (filteredHistory.size > 1) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = HubSpacing.screenPadding, top = 12.dp, end = HubSpacing.screenPadding)
                 ) {
                     Text(
-                        text = "ЗАПИСИ (${executionHistory.size})",
+                        text = "ЗАПИСИ (${filteredHistory.size})",
                         style = typography.monoSmall,
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 6.dp)
                     )
-                    executionHistory.take(20).forEach { record ->
+                    filteredHistory.take(20).forEach { record ->
                         val statusColor = when (record.status) {
                             ScriptStatus.COMPLETED -> colors.plot
                             ScriptStatus.FAILED -> colors.error
@@ -118,9 +156,9 @@ fun HistoryScreen(
                             )
                         }
                     }
-                    if (executionHistory.size > 20) {
+                    if (filteredHistory.size > 20) {
                         Text(
-                            text = "… и ещё ${executionHistory.size - 20}",
+                            text = "… и ещё ${filteredHistory.size - 20}",
                             style = typography.monoSmall,
                             color = colors.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 4.dp)
@@ -174,8 +212,12 @@ fun HistoryScreen(
                 }
             } else {
                 commonEmptyState(
-                    title = "Журнал пуст",
-                    subtitle = "Запустите сценарий в разделе Маршруты, и здесь появится история выполнения."
+                    title = if (executionHistory.isEmpty()) "Журнал пуст" else "Нет записей по фильтру",
+                    subtitle = if (executionHistory.isEmpty()) {
+                        "Запустите сценарий в разделе Маршруты, и здесь появится история выполнения."
+                    } else {
+                        "Выберите другой фильтр, чтобы посмотреть остальные операции."
+                    }
                 )
             }
 
@@ -204,15 +246,6 @@ fun HistoryScreen(
         }
 
         // Фиксированный док
-        commonDock(
-            items = listOf(
-                DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
-                DockItem(icon = commonIcons.dockRoutes, label = "Маршруты", active = false),
-                DockItem(icon = commonIcons.dockJournal, label = "Журнал", active = true),
-                DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = false),
-                DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = false)
-            )
-        )
     }
 }
 
@@ -249,4 +282,19 @@ private fun executionStepLabels(record: ExecutionRecord): List<RouteStep> {
                 active = false
             )
         }
+}
+
+internal enum class ExecutionHistoryFilter { ALL, SUCCESS, ATTENTION }
+
+internal fun filterExecutionHistory(
+    records: List<ExecutionRecord>,
+    filter: ExecutionHistoryFilter
+): List<ExecutionRecord> = when (filter) {
+    ExecutionHistoryFilter.ALL -> records
+    ExecutionHistoryFilter.SUCCESS -> records.filter { it.status == ScriptStatus.COMPLETED }
+    ExecutionHistoryFilter.ATTENTION -> records.filter {
+        it.status == ScriptStatus.FAILED ||
+            it.status == ScriptStatus.CANCELLED ||
+            it.status == ScriptStatus.WAITING_CONFIRMATION
+    }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.minis.aiautomationhub.android.AndroidSecretStore
 
 /**
  * Фоновый исполнитель сценария (WorkManager).
@@ -24,6 +25,11 @@ class ScriptRunnerWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        // WorkManager may start the process after reboot without MainActivity ever
+        // being created. Install the persistent Keystore-backed store before any
+        // workflow can resolve secrets; otherwise AppSecrets would still be in-memory.
+        AppSecrets.init(AndroidSecretStore(applicationContext))
+
         val scriptId = inputData.getString(KEY_SCRIPT_ID)
             ?: return Result.failure(workDataOf(KEY_ERROR to "scriptId отсутствует"))
 
@@ -41,7 +47,14 @@ class ScriptRunnerWorker(
         ScheduleManager(applicationContext).markExecutionStarted(scriptId)
 
         val runner = ScriptRunner(applicationContext)
-        val result = runner.run(script, resume = resume, confirmationHandler = null)
+        val result = try {
+            runner.run(script, resume = resume, confirmationHandler = null)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            // CoroutineWorker.onStopped() is final in the current WorkManager API.
+            // Propagate cancellation into the engine before rethrowing cancellation.
+            runner.cancel(scriptId)
+            throw cancelled
+        }
 
         return when (result.status) {
             ScriptStatus.COMPLETED -> Result.success(
@@ -64,11 +77,6 @@ class ScriptRunnerWorker(
             }
             else -> Result.failure(workDataOf(KEY_ERROR to "Неожиданный статус: ${result.status}"))
         }
-    }
-
-    override fun onStopped() {
-        inputData.getString(KEY_SCRIPT_ID)?.let { ScriptRunner(applicationContext).cancel(it) }
-        super.onStopped()
     }
 
     /** Уведомление «Требуется подтверждение» с переходом в приложение. */

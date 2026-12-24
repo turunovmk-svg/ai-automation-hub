@@ -3,7 +3,20 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val llamaCppDir: String? = project.findProperty("llama.cpp.dir") as String? ?: System.getenv("LLAMA_CPP_DIR")
+if (llamaCppDir != null && !file(llamaCppDir).isDirectory) throw GradleException("llama.cpp source not found at '$llamaCppDir'")
+if (llamaCppDir != null && !file("$llamaCppDir/common/common.cpp").isFile) throw GradleException("llama.cpp checkout at '$llamaCppDir' is incomplete")
+
 android {
+    if (llamaCppDir != null) {
+        ndkVersion = "29.0.13113456"
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.31.6"
+            }
+        }
+    }
     namespace = "com.minis.aiautomationhub"
     compileSdk = 34
 
@@ -14,6 +27,14 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        if (llamaCppDir != null) {
+            ndk { abiFilters += listOf("arm64-v8a") }
+            externalNativeBuild {
+                cmake {
+                    arguments += listOf("-DLLAMA_CPP_DIR=$llamaCppDir")
+                }
+            }
+        }
     }
 
     buildTypes {
@@ -74,8 +95,16 @@ implementation("androidx.compose.material3:material3-window-size-class:1.2.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
     testImplementation("org.json:json:20231013")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test:runner:1.5.2")
     androidTestImplementation("androidx.work:work-testing:2.9.0")
+}
+
+// Robolectric downloads its instrumented Android runtime at test execution time.
+// Use Maven Central's canonical hostname to avoid repo1.maven.org HTTP 429 throttling
+// observed in GitHub Actions; this affects JVM tests only, not the Android app runtime.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
 }

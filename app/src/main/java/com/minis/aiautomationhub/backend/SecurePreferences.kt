@@ -27,36 +27,43 @@ class SecurePreferences private constructor(context: Context) {
         }
     }
 
-    private val prefs: SharedPreferences
-
-    init {
+    // Keystore-backed initialization can fail on damaged keys or some OEM builds.
+    // Never let that exception crash a screen during composition, and never fall back
+    // to plaintext SharedPreferences for credentials.
+    private val prefs: SharedPreferences? = runCatching {
         val masterKey = MasterKey.Builder(context)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
             .build()
 
-        prefs = EncryptedSharedPreferences.create(
+        EncryptedSharedPreferences.create(
             context,
             "ai_automation_hub_secure",
             masterKey,
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
-    }
+    }.getOrNull()
+
+    /** False means secure storage could not be initialized; writes must not be treated as saved. */
+    val isAvailable: Boolean get() = prefs != null
 
     fun getString(key: String, defaultValue: String?): String? =
-        prefs.getString(key, defaultValue) ?: defaultValue
+        runCatching { prefs?.getString(key, defaultValue) }.getOrNull() ?: defaultValue
 
     fun putString(key: String, value: String) {
-        prefs.edit().putString(key, value).apply()
+        val store = prefs ?: throw IllegalStateException("Secure storage unavailable; value was not saved")
+        store.edit().putString(key, value).apply()
     }
 
     /** Synchronous write for execution checkpoints that must persist before continuing. */
     fun putStringSync(key: String, value: String): Boolean =
-        prefs.edit().putString(key, value).commit()
+        runCatching { prefs?.edit()?.putString(key, value)?.commit() ?: false }.getOrDefault(false)
 
     fun remove(key: String) {
-        prefs.edit().remove(key).apply()
+        val store = prefs ?: throw IllegalStateException("Secure storage unavailable; value was not deleted")
+        store.edit().remove(key).apply()
     }
 
-    fun removeSync(key: String): Boolean = prefs.edit().remove(key).commit()
+    fun removeSync(key: String): Boolean =
+        runCatching { prefs?.edit()?.remove(key)?.commit() ?: false }.getOrDefault(false)
 }

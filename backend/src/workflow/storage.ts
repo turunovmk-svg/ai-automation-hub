@@ -37,13 +37,13 @@ export class WorkflowConflictError extends Error {
 
 export interface WorkflowStorage {
   /** Получить все определения workflow (списком без узлов и соединений) */
-  list(): Promise<WorkflowListItem[]>
+  list(ownerId?: string): Promise<WorkflowListItem[]>
 
   /** Получить определение по ID или undefined, если не найдено */
-  getById(id: string): Promise<WorkflowDefinition | undefined>
+  getById(id: string, ownerId?: string): Promise<WorkflowDefinition | undefined>
 
   /** Создать новое определение. Генерирует id, version=1, временные отметки. */
-  create(request: CreateWorkflowRequest): Promise<WorkflowDefinition>
+  create(request: CreateWorkflowRequest, ownerId?: string): Promise<WorkflowDefinition>
 
   /** Обновить существующее определение.
    * Увеличивает version на 1, обновляет updatedAt.
@@ -52,7 +52,7 @@ export interface WorkflowStorage {
    * Реализации с постоянным хранилищем могут бросать WorkflowConflictError,
    * если запись изменилась между чтением и записью (optimistic concurrency).
    */
-  update(id: string, request: UpdateWorkflowRequest): Promise<WorkflowDefinition | undefined>
+  update(id: string, request: UpdateWorkflowRequest, ownerId?: string): Promise<WorkflowDefinition | undefined>
 }
 
 /**
@@ -66,22 +66,23 @@ export interface RunStorage {
     workflowVersion: number
     workflowDefinitionSnapshot?: WorkflowDefinition
     input?: unknown
+    ownerId?: string
   }): Promise<WorkflowRun>
 
   /** Получить запуск по ID или undefined, если не найден */
-  getById(id: string): Promise<WorkflowRun | undefined>
+  getById(id: string, ownerId?: string): Promise<WorkflowRun | undefined>
 
   /** Получить все запуски конкретного workflow */
-  listByWorkflow(workflowId: string): Promise<WorkflowRun[]>
+  listByWorkflow(workflowId: string, ownerId?: string): Promise<WorkflowRun[]>
 
   /** Обновить запуск (статус, шаги, результат, ошибка). */
-  updateRun(id: string, updates: Partial<WorkflowRun>): Promise<WorkflowRun | undefined>
+  updateRun(id: string, updates: Partial<WorkflowRun>, ownerId?: string): Promise<WorkflowRun | undefined>
 
   /**
    * Найти запись идемпотентности по ключу.
    * Возвращает undefined, если ключ не зарегистрирован.
    */
-  findIdempotencyKey(key: string): Promise<IdempotencyRecord | undefined>
+  findIdempotencyKey(key: string, ownerId?: string): Promise<IdempotencyRecord | undefined>
 
   /**
    * Атомарно зарезервировать idempotency key, создать связанный run.
@@ -102,6 +103,7 @@ export interface RunStorage {
       input?: unknown
       attempt?: number
       maxAttempts?: number
+      ownerId?: string
     }
   ): Promise<{ created: true; run: WorkflowRun } | { created: false; record: IdempotencyRecord }>
 
@@ -127,6 +129,7 @@ export interface RunStorage {
       input?: unknown
       attempt?: number
       maxAttempts?: number
+      ownerId?: string
     },
     outboxPayload: unknown
   ): Promise<{ created: true; run: WorkflowRun; outboxId: string } | { created: false; record: IdempotencyRecord }>
@@ -181,6 +184,7 @@ export interface RunStorage {
 /** Запись идемпотентности: связь ключа с run и отпечатком запроса. */
 export interface IdempotencyRecord {
   key: string
+  ownerId?: string
   runId: string
   workflowId: string
   requestHash: string
@@ -194,6 +198,7 @@ export interface IdempotencyRecord {
  */
 export class InMemoryRunStorage implements RunStorage {
   private runs = new Map<string, WorkflowRun>()
+  private runOwners = new Map<string, string | undefined>()
   private idempotencyKeys = new Map<string, IdempotencyRecord>()
   private outbox = new Map<string, OutboxRecord>()
 
@@ -202,9 +207,11 @@ export class InMemoryRunStorage implements RunStorage {
     workflowVersion: number
     workflowDefinitionSnapshot?: WorkflowDefinition
     input?: unknown
+    ownerId?: string
   }): Promise<WorkflowRun> {
     const run = this.buildRun(runData)
     this.runs.set(run.id, run)
+    this.runOwners.set(run.id, runData.ownerId)
     return run
   }
 
@@ -220,6 +227,7 @@ export class InMemoryRunStorage implements RunStorage {
     input?: unknown
     attempt?: number
     maxAttempts?: number
+    ownerId?: string
   }): WorkflowRun {
     const now = new Date().toISOString()
     const id = `run_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`
@@ -244,17 +252,19 @@ export class InMemoryRunStorage implements RunStorage {
     }
   }
 
-  async getById(id: string): Promise<WorkflowRun | undefined> {
+  async getById(id: string, ownerId?: string): Promise<WorkflowRun | undefined> {
+    if (ownerId !== undefined && this.runOwners.get(id) !== ownerId) return undefined
     return this.runs.get(id)
   }
 
-  async listByWorkflow(workflowId: string): Promise<WorkflowRun[]> {
+  async listByWorkflow(workflowId: string, ownerId?: string): Promise<WorkflowRun[]> {
     return Array.from(this.runs.values()).filter(
-      (r) => r.workflowId === workflowId
+      (r) => r.workflowId === workflowId && (ownerId === undefined || this.runOwners.get(r.id) === ownerId)
     )
   }
 
-  async updateRun(id: string, updates: Partial<WorkflowRun>): Promise<WorkflowRun | undefined> {
+  async updateRun(id: string, updates: Partial<WorkflowRun>, ownerId?: string): Promise<WorkflowRun | undefined> {
+    if (ownerId !== undefined && this.runOwners.get(id) !== ownerId) return undefined
     const existing = this.runs.get(id)
     if (!existing) {
       return undefined
@@ -264,8 +274,9 @@ export class InMemoryRunStorage implements RunStorage {
     return updated
   }
 
-  async findIdempotencyKey(key: string): Promise<IdempotencyRecord | undefined> {
-    return this.idempotencyKeys.get(key)
+  async findIdempotencyKey(key: string, ownerId?: string): Promise<IdempotencyRecord | undefined> {
+    const record = this.idempotencyKeys.get(`${ownerId ?? ''}:${key}`)
+    return record && (ownerId === undefined || record.ownerId === ownerId) ? record : undefined
   }
 
   async createRunWithIdempotencyKey(
@@ -278,25 +289,29 @@ export class InMemoryRunStorage implements RunStorage {
       input?: unknown
       attempt?: number
       maxAttempts?: number
+      ownerId?: string
     }
   ): Promise<{ created: true; run: WorkflowRun } | { created: false; record: IdempotencyRecord }> {
     // Атомарность: между проверкой ключа и его записью нет await —
     // вся операция выполняется в одном синхронном участке, поэтому
     // два "конкурентных" вызова в одном isolate не могут вклиниться.
-    const existing = this.idempotencyKeys.get(key)
+    const scopedKey = `${runData.ownerId ?? ''}:${key}`
+    const existing = this.idempotencyKeys.get(scopedKey)
     if (existing) {
       return { created: false, record: existing }
     }
     const run = this.buildRun(runData)
     this.runs.set(run.id, run)
+    this.runOwners.set(run.id, runData.ownerId)
     const record: IdempotencyRecord = {
       key,
+      ownerId: runData.ownerId,
       runId: run.id,
       workflowId: run.workflowId,
       requestHash,
       createdAt: run.createdAt,
     }
-    this.idempotencyKeys.set(key, record)
+    this.idempotencyKeys.set(scopedKey, record)
     return { created: true, run }
   }
 
@@ -310,6 +325,7 @@ export class InMemoryRunStorage implements RunStorage {
       input?: unknown
       attempt?: number
       maxAttempts?: number
+      ownerId?: string
     },
     outboxPayload: unknown
   ): Promise<{ created: true; run: WorkflowRun; outboxId: string } | { created: false; record: IdempotencyRecord }> {
@@ -445,9 +461,10 @@ export class InMemoryRunStorage implements RunStorage {
  */
 export class InMemoryWorkflowStorage implements WorkflowStorage {
   private workflows = new Map<string, WorkflowDefinition>()
+  private workflowOwners = new Map<string, string | undefined>()
 
-  async list(): Promise<WorkflowListItem[]> {
-    return Array.from(this.workflows.values()).map((w) => ({
+  async list(ownerId?: string): Promise<WorkflowListItem[]> {
+    return Array.from(this.workflows.values()).filter(w => ownerId === undefined || this.workflowOwners.get(w.id) === ownerId).map((w) => ({
       id: w.id,
       name: w.name,
       version: w.version,
@@ -456,11 +473,12 @@ export class InMemoryWorkflowStorage implements WorkflowStorage {
     }))
   }
 
-  async getById(id: string): Promise<WorkflowDefinition | undefined> {
+  async getById(id: string, ownerId?: string): Promise<WorkflowDefinition | undefined> {
+    if (ownerId !== undefined && this.workflowOwners.get(id) !== ownerId) return undefined
     return this.workflows.get(id)
   }
 
-  async create(request: CreateWorkflowRequest): Promise<WorkflowDefinition> {
+  async create(request: CreateWorkflowRequest, ownerId?: string): Promise<WorkflowDefinition> {
     const now = new Date().toISOString()
     const id = `wf_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`
 
@@ -475,11 +493,12 @@ export class InMemoryWorkflowStorage implements WorkflowStorage {
     }
 
     this.workflows.set(id, definition)
+    this.workflowOwners.set(id, ownerId)
     return definition
   }
 
-  async update(id: string, request: UpdateWorkflowRequest): Promise<WorkflowDefinition | undefined> {
-    const existing = this.workflows.get(id)
+  async update(id: string, request: UpdateWorkflowRequest, ownerId?: string): Promise<WorkflowDefinition | undefined> {
+    const existing = await this.getById(id, ownerId)
     if (!existing) {
       return undefined
     }

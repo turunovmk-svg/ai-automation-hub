@@ -32,4 +32,57 @@ class WorkflowValidatorAndroidActionTest {
             assertTrue(rejected is IllegalArgumentException)
         }
     }
+
+    @Test
+    fun aiWorkflowMustPassTheSameGraphValidationAsManualAndImportedWorkflows() {
+        val invalidTarget = """{"id":"ai-invalid-target","name":"Invalid target","version":1,"steps":[{"type":"android-app-action","operation":"wait-for-text","targetPackage":"com.example.app","selector":"Continue","timeoutMs":5000,"requireConfirmation":true,"allowPasswordField":false,"sensitiveOutput":true}]}"""
+        val missingSelector = """{"id":"ai-missing-selector","name":"Missing selector","version":1,"steps":[{"type":"android-app-action","operation":"wait-for-text","targetPackage":"com.example.target","selector":"","timeoutMs":5000,"requireConfirmation":true,"allowPasswordField":false,"sensitiveOutput":true}]}"""
+
+        listOf(invalidTarget, missingSelector).forEach { json ->
+            val rejected = runCatching { WorkflowValidator.validate(json, emptySet()) }.exceptionOrNull()
+            assertTrue("Invalid graph must be rejected by AI validation", rejected is IllegalArgumentException)
+        }
+    }
+    @Test
+    fun aiWorkflowEnforcesPromptStepCountAndNestingLimits() {
+        val tooManySteps = (0..100).joinToString(",") { index ->
+            """{"type":"delay","id":"delay-$index","ms":1}"""
+        }
+        val oversized = """{"id":"ai-many","name":"Too many steps","version":1,"steps":[$tooManySteps]}"""
+
+        var nested = """{"type":"delay","id":"leaf","ms":1}"""
+        repeat(6) { depth ->
+            nested = """{"type":"loop","id":"loop-$depth","count":1,"body":[$nested]}"""
+        }
+        val tooDeep = """{"id":"ai-deep","name":"Too deep","version":1,"steps":[$nested]}"""
+
+        listOf(oversized, tooDeep).forEach { json ->
+            val rejected = runCatching { WorkflowValidator.validate(json, emptySet()) }.exceptionOrNull()
+            assertTrue("AI output must respect its documented size/depth budget", rejected is IllegalArgumentException)
+        }
+    }
+
+    @Test
+    fun extractJsonObjectIgnoresBracesInsideStringsAndHandlesEscapes() {
+        val response = """Модель ответила:
+            ```json
+            {"id":"ai-braces","name":"Click {Continue}","version":1,"steps":[{"type":"delay","id":"step-1","ms":1,"note":"quote: \" and brace }"}]}
+            ```
+        """.trimIndent()
+        val extracted = WorkflowValidator.extractJsonObject(response)
+        assertEquals(response.substring(response.indexOf('{'), response.lastIndexOf('}') + 1), extracted)
+        assertTrue(extracted.startsWith("{"))
+        assertTrue(extracted.endsWith("}"))
+        assertTrue(extracted.contains("Click {Continue}"))
+        assertTrue(extracted.contains("brace }"))
+    }
+
+    @Test
+    fun extractJsonObjectRejectsUnterminatedJsonString() {
+        val error = runCatching {
+            WorkflowValidator.extractJsonObject("""{"name":"unfinished }""")
+        }.exceptionOrNull()
+        assertTrue(error is IllegalArgumentException)
+        assertTrue(error?.message?.contains("незакрытая строка") == true)
+    }
 }

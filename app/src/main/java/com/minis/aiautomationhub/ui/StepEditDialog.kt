@@ -165,12 +165,49 @@ fun StepEditDialog(
                         var trueSteps by remember { mutableStateOf(step.onTrue) }
                         var falseSteps by remember { mutableStateOf(step.onFalse) }
                         LabeledField("Левое значение ({{var}} или число)", left, { left = it }, fieldColors())
-                        LabeledField("Оператор (>= <= > < == !=)", operator, { operator = it.trim() }, fieldColors())
+                        Text("Оператор условия", style = typography.bodyMedium, color = colors.onSurface)
+                        var operatorMenuExpanded by remember { mutableStateOf(false) }
+                        val conditionOperators = listOf(
+                            ">=" to "Больше или равно",
+                            "<=" to "Меньше или равно",
+                            ">" to "Больше",
+                            "<" to "Меньше",
+                            "==" to "Равно",
+                            "!=" to "Не равно",
+                            "contains" to "Содержит текст",
+                            "!contains" to "Не содержит текст",
+                            "startsWith" to "Начинается с",
+                            "endsWith" to "Заканчивается на"
+                        )
+                        Button(
+                            onClick = { operatorMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.surfaceElevated,
+                                contentColor = colors.onSurface
+                            )
+                        ) {
+                            Text(conditionOperators.firstOrNull { it.first == operator }?.let { "${it.first} — ${it.second}" } ?: "== — Равно")
+                        }
+                        DropdownMenu(
+                            expanded = operatorMenuExpanded,
+                            onDismissRequest = { operatorMenuExpanded = false }
+                        ) {
+                            conditionOperators.forEach { (value, label) ->
+                                DropdownMenuItem(
+                                    text = { Text("$value — $label") },
+                                    onClick = {
+                                        operator = value
+                                        operatorMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
                         LabeledField("Правое значение", right, { right = it }, fieldColors())
                         NestedStepsEditor("ВЕТВЬ TRUE", trueSteps, { trueSteps = it })
                         NestedStepsEditor("ВЕТВЬ FALSE", falseSteps, { falseSteps = it })
                         SaveAction {
-                            val op = if (operator in setOf(">=", "<=", ">", "<", "==", "!=")) operator else "=="
+                            val op = if (operator in setOf(">=", "<=", ">", "<", "==", "!=", "contains", "!contains", "startsWith", "endsWith")) operator else "=="
                             onSave(
                                 step.copy(
                                     left = left.toScriptValue(),
@@ -257,7 +294,7 @@ fun StepEditDialog(
                             "Действия выполняются только в выбранном приложении, когда оно на переднем плане. Подтверждение включено по умолчанию.",
                             style = typography.bodySmall, color = colors.onSurfaceVariant
                         )
-                        Text("Операция", style = typography.titleSmall, color = colors.onSurface)
+                        Text("Операция", style = typography.bodyMedium, color = colors.onSurface)
                         Button(
                             onClick = { operationMenuExpanded = true },
                             colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface)

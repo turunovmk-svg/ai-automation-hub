@@ -26,7 +26,10 @@ data class ScriptDefinition(
     val steps: List<ScriptStep> = emptyList(),
     val status: ScriptStatus = ScriptStatus.QUEUED,
     val layout: Map<String, NodePosition>? = null,
-    val connections: Map<String, List<String>> = emptyMap()
+    /** Legacy source-to-target map retained for old exports and sync clients. */
+    val connections: Map<String, List<String>> = emptyMap(),
+    /** Port-aware edges preserve TRUE/FALSE and other named output ports. */
+    val connectionPorts: Map<String, Map<String, List<String>>> = emptyMap()
 ) {
     companion object {
         /**
@@ -40,6 +43,95 @@ data class ScriptDefinition(
          */
         private const val MAX_SERIALIZED_SCRIPT_CHARS = 1_000_000
         private const val MAX_JSON_NESTING_DEPTH = 64
+        private const val MAX_SERIALIZED_STEP_COUNT = MAX_STEPS_PER_RUN
+
+        /**
+         * Validate every nested step list iteratively before returning a parsed workflow.
+         * Gson bypasses Kotlin constructors, so malformed nested lists can otherwise contain
+         * nulls or unexpected values despite their non-null Kotlin declarations. The same
+         * pass bounds total nodes so a small but extremely wide workflow cannot overwhelm
+         * graph construction before the execution engine applies its run budget.
+         */
+        private fun safeStepIds(root: List<ScriptStep>): Set<String>? {
+            val pending = java.util.ArrayDeque<List<ScriptStep>>()
+            val ids = HashSet<String>()
+            pending.addLast(root)
+            var count = 0
+
+            fun enqueue(value: Any?): Boolean {
+                val nested = value as? List<*> ?: return false
+                if (nested.any { it !is ScriptStep }) return false
+                @Suppress("UNCHECKED_CAST")
+                pending.addLast(nested as List<ScriptStep>)
+                return true
+            }
+
+            while (pending.isNotEmpty()) {
+                for (step in pending.removeLast()) {
+                    if (step !is ScriptStep || ++count > MAX_SERIALIZED_STEP_COUNT) return null
+                    if (step.id.isBlank() || !ids.add(step.id)) return null
+                    when (step) {
+                        is ScriptStep.Condition ->
+                            if (!enqueue(step.onTrue) || !enqueue(step.onFalse)) return null
+                        is ScriptStep.Foreach ->
+                            if (!enqueue(step.body)) return null
+                        is ScriptStep.Loop ->
+                            if (!enqueue(step.body)) return null
+                        is ScriptStep.UserConfirmation ->
+                            if (!enqueue(step.onConfirm) || !enqueue(step.onCancel)) return null
+                        else -> Unit
+                    }
+                }
+            }
+            return ids
+        }
+
+        /**
+         * Imported editor metadata must refer to real nodes and use finite, bounded geometry.
+         * Bad edges can otherwise break graph traversal; non-finite coordinates can poison
+         * layout/centering calculations and make the editor unusable after opening an export.
+         */
+        private fun hasSafeGraphMetadata(
+            parsed: ScriptDefinition,
+            stepIds: Set<String>
+        ): Boolean {
+            val rawConnections = parsed.connections as? Map<*, *> ?: return false
+            for ((source, rawTargets) in rawConnections) {
+                if (source !is String || source !in stepIds) return false
+                val targets = rawTargets as? List<*> ?: return false
+                if (targets.any { it !is String || it !in stepIds }) return false
+            }
+
+            val rawPortConnections = parsed.connectionPorts as? Map<*, *> ?: return false
+            for ((source, rawPorts) in rawPortConnections) {
+                if (source !is String || source !in stepIds) return false
+                val ports = rawPorts as? Map<*, *> ?: return false
+                for ((port, rawTargets) in ports) {
+                    if (port !is String || port.isBlank()) return false
+                    val targets = rawTargets as? List<*> ?: return false
+                    if (targets.any { it !is String || it !in stepIds }) return false
+                }
+            }
+
+            val rawLayout = parsed.layout ?: return true
+            for ((rawId, rawPosition) in rawLayout as Map<*, *>) {
+                if (rawId !is String || rawId.isBlank()) return false
+                val position = rawPosition as? NodePosition ?: return false
+                if (!position.x.isFinite() || !position.y.isFinite() ||
+                    !position.width.isFinite() || !position.height.isFinite()
+                ) return false
+                if (kotlin.math.abs(position.x) > MAX_LAYOUT_COORDINATE ||
+                    kotlin.math.abs(position.y) > MAX_LAYOUT_COORDINATE ||
+                    position.width !in MIN_LAYOUT_SIZE..MAX_LAYOUT_SIZE ||
+                    position.height !in MIN_LAYOUT_SIZE..MAX_LAYOUT_SIZE
+                ) return false
+            }
+            return true
+        }
+
+        private const val MAX_LAYOUT_COORDINATE = 1_000_000f
+        private const val MIN_LAYOUT_SIZE = 1f
+        private const val MAX_LAYOUT_SIZE = 10_000f
 
         /**
          * A byte/character limit alone does not stop a small, adversarially deeply nested
@@ -80,20 +172,23 @@ data class ScriptDefinition(
             return try {
                 val parsed = gson.fromJson(json, ScriptDefinition::class.java) ?: return null
                 val steps = parsed.steps ?: emptyList()
-                // Gson can populate a Kotlin List<ScriptStep> with null elements even
-                // though the declared element type is non-null. Reject corruption before
-                // ScriptRunner can dereference a missing step.
-                if (steps.any { it == null }) return null
+                // Reject malformed nested branches and excessive node counts before any
+                // UI graph builder or background execution path can consume the workflow.
+                val stepIds = safeStepIds(steps) ?: return null
                 val connections = parsed.connections ?: emptyMap()
+                val connectionPorts = parsed.connectionPorts ?: emptyMap()
                 val version = if (parsed.version <= 0) 1 else parsed.version
                 val status = parsed.status ?: ScriptStatus.QUEUED
                 if (parsed.id.isNullOrBlank() || parsed.name.isNullOrBlank()) return null
-                parsed.copy(
+                val normalized = parsed.copy(
                     steps = steps,
                     connections = connections,
+                    connectionPorts = connectionPorts,
                     version = version,
                     status = status
                 )
+                if (!hasSafeGraphMetadata(normalized, stepIds)) return null
+                normalized
             } catch (e: Exception) {
                 null
             }
@@ -596,6 +691,11 @@ sealed class ScriptStep {
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            // Enforce the credential policy on stored templates before substitution.
+            // Otherwise a literal token or a placeholder resolving to a literal could bypass it.
+            if (HeaderSecretValidator.hasUnsafeSensitiveHeaders(headers, ctx::isSecretDerived)) {
+                throw ScriptExecutionException("Unsafe sensitive HTTP header value; use a secret or secret-derived variable")
+            }
             val resolvedUrl = ctx.resolve(url)
             val resolvedBody = body?.let { ctx.resolve(it) }
             val resolvedHeaders = headers.mapValues { ctx.resolve(it.value) }
@@ -714,6 +814,19 @@ sealed class ScriptStep {
  * иначе — как строки).
  */
 internal fun compareScriptValues(left: ScriptValue, operator: String, right: ScriptValue): Boolean {
+    // Text operators must stay textual even when both strings happen to look numeric.
+    if (operator in setOf("contains", "!contains", "startsWith", "endsWith")) {
+        val leftStr = left.toLogString()
+        val rightStr = right.toLogString()
+        return when (operator) {
+            "contains" -> leftStr.contains(rightStr)
+            "!contains" -> !leftStr.contains(rightStr)
+            "startsWith" -> leftStr.startsWith(rightStr)
+            "endsWith" -> leftStr.endsWith(rightStr)
+            else -> throw ScriptExecutionException("Неизвестный оператор: $operator")
+        }
+    }
+
     val leftNum = left.toNumberOrNull()
     val rightNum = right.toNumberOrNull()
     return if (leftNum != null && rightNum != null) {

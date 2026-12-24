@@ -3,10 +3,49 @@ package com.minis.aiautomationhub.script
 import android.content.Context
 import com.minis.aiautomationhub.backend.SecurePreferences
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+
+/** Combines explicit stop requests with structured coroutine cancellation. */
+internal fun isExecutionCancellationRequested(cancelFlag: AtomicBoolean, executionJob: Job?): Boolean =
+    cancelFlag.get() || executionJob?.isActive == false
+
+/**
+ * Approval is consumed before resume to prevent replay. Restore it only when the runner
+ * proves it stopped before entering the execution engine, so a temporary preflight
+ * failure (for example a missing secret) does not silently destroy the user's decision.
+ */
+internal fun shouldRestorePendingConfirmationAfterApproval(result: ExecutionResult): Boolean =
+    result.error?.let { error ->
+        error in setOf(
+            "ALREADY_RUNNING",
+            "MISSING_SECRETS",
+            "SECRET_PREFLIGHT_FAILED",
+            "VALIDATION_FAILED",
+            "RESUME_CHECKPOINT_MISSING_OR_INVALID"
+        )
+    } == true
+
+/**
+ * Select the exact pending confirmation shown in the UI. The optional ID preserves
+ * source compatibility for non-UI callers while UI decisions are always ID-bound.
+ */
+internal fun isOrphanedConfirmationDiscardable(scriptExists: Boolean, pending: PendingConfirmation?, pendingId: String, scriptId: String): Boolean =
+    !scriptExists && pending != null && pending.id == pendingId && pending.scriptId == scriptId && pending.confirmed == null
+
+internal fun findPendingConfirmationForDecision(
+    pending: List<PendingConfirmation>,
+    scriptId: String,
+    pendingConfirmationId: String? = null
+): PendingConfirmation? = pending.firstOrNull { item ->
+    item.scriptId == scriptId &&
+        item.confirmed == null &&
+        (pendingConfirmationId == null || item.id == pendingConfirmationId)
+}
 
 /**
  * Запуск сценария с записью результата в историю, защитой от дублей,
@@ -61,6 +100,39 @@ class ScriptRunner(private val context: Context) {
         resume: Boolean = false,
         confirmationHandler: UserConfirmationHandler? = null
     ): ExecutionResult = withContext(Dispatchers.IO) {
+        // Keep the actual execution Job visible to the engine. WorkManager may cancel
+        // this coroutine while ScriptRunner's running-map entry is removed in finally;
+        // relying on a later runner.cancel() alone can therefore lose the stop signal.
+        val executionJob = currentCoroutineContext()[Job]
+
+        // Fail before any external side effect if a referenced credential is absent or
+        // unreadable. Checking names only avoids putting credential values in logs.
+        val missingSecrets = runCatching {
+            ScriptSecretRequirements.missingNames(
+                script,
+                ScriptSecretRequirements.usableNames(
+                    AppSecrets.names().toSet(),
+                    AppSecrets.corruptedNames()
+                )
+            )
+        }.getOrNull()
+        if (missingSecrets == null || missingSecrets.isNotEmpty()) {
+            val blocked = ExecutionResult(
+                status = ScriptStatus.FAILED,
+                log = listOf(
+                    if (missingSecrets == null) {
+                        "Запуск остановлен до выполнения: не удалось проверить ссылки на секреты"
+                    } else {
+                        "Запуск остановлен до выполнения: отсутствуют или недоступны секреты: ${missingSecrets.joinToString(", ")}"
+                    }
+                ),
+                durationMs = 0,
+                error = if (missingSecrets == null) "SECRET_PREFLIGHT_FAILED" else "MISSING_SECRETS"
+            )
+            recordExecution(script, blocked)
+            return@withContext blocked
+        }
+
         // Validate at the execution boundary too: imports, schedules and background workers
         // must not bypass the editor's validation gate.
         val validationIssues = runCatching { ScriptGraphValidator.validate(script) }.getOrNull()
@@ -100,21 +172,57 @@ class ScriptRunner(private val context: Context) {
             val engine = ScriptEngine(
                 host = host,
                 confirmationHandler = confirmationHandler,
-                isCancelled = { cancelFlag.get() },
+                isCancelled = { isExecutionCancellationRequested(cancelFlag, executionJob) },
                 checkpointStateListener = { index, vars, completed, secretDerived ->
-                    saveCheckpoint(script.id, index, vars, completed, secretDerived)
+                    saveCheckpoint(script, index, vars, completed, secretDerived)
                 },
                 maxHttpTimeoutMs = maxHttpTimeoutMs
             )
 
             val checkpoint = if (resume) loadCheckpoint(script) else null
+            if (resume && checkpoint == null) {
+                return@withContext recordExecution(
+                    script,
+                    ExecutionResult(
+                        status = ScriptStatus.FAILED,
+                        log = listOf("Контрольная точка отсутствует, устарела или относится к другой версии сценария; повторный запуск с начала запрещён"),
+                        durationMs = 0,
+                        error = "RESUME_CHECKPOINT_MISSING_OR_INVALID"
+                    )
+                )
+            }
             // Чекпоинт НЕ удаляем заранее: если возобновлённый запуск упадёт,
             // он должен остаться для следующего resume.
-            val result = engine.execute(script, resumeFrom = checkpoint)
+            var result = engine.execute(script, resumeFrom = checkpoint)
 
-            // Успешное завершение — чекпоинт больше не нужен
+            // A failed checkpoint write means the previous persisted checkpoint may
+            // describe an earlier program counter. Invalidate it before exposing failure,
+            // otherwise a later "resume" could replay an already executed side effect.
+            if (result.error == "CHECKPOINT_PERSISTENCE_FAILED" &&
+                !clearCheckpoint(script.id) && !invalidateCheckpoint(script)
+            ) {
+                result = result.copy(
+                    error = "CHECKPOINT_INVALIDATION_FAILED",
+                    log = result.log + "Не удалось удалить или пометить недействительной контрольную точку; не возобновляйте этот сценарий автоматически"
+                )
+            }
+
+            // A stale pre-final-step checkpoint must never be resumable after completion.
+            // If removal fails, persist a tombstone into the same key before reporting success.
             if (result.status == ScriptStatus.COMPLETED) {
-                clearCheckpoint(script.id)
+                if (!clearCheckpoint(script.id)) {
+                    if (invalidateCheckpoint(script)) {
+                        result = result.copy(
+                            log = result.log + "Контрольная точка удалена логически: повторное возобновление заблокировано"
+                        )
+                    } else {
+                        result = result.copy(
+                            status = ScriptStatus.FAILED,
+                            error = "CHECKPOINT_CLEANUP_FAILED",
+                            log = result.log + "Действия могли завершиться, но состояние возобновления не удалось безопасно очистить; не запускайте сценарий повторно автоматически"
+                        )
+                    }
+                }
             }
 
             return@withContext recordExecution(script, result)
@@ -171,10 +279,13 @@ class ScriptRunner(private val context: Context) {
      *
      * @return реальный результат возобновлённого выполнения (не фиктивный COMPLETED).
      */
-    suspend fun approvePending(script: ScriptDefinition): ExecutionResult {
+    suspend fun approvePending(script: ScriptDefinition, pendingConfirmationId: String? = null): ExecutionResult {
         val repository = ScriptRepository.getInstance(context)
-        val pending = repository.listPendingConfirmations()
-            .firstOrNull { it.scriptId == script.id && it.confirmed == null }
+        val pending = findPendingConfirmationForDecision(
+            repository.listPendingConfirmations(),
+            script.id,
+            pendingConfirmationId
+        )
             ?: return ExecutionResult(
                 status = ScriptStatus.FAILED,
                 log = listOf("Нет ожидающего подтверждения"),
@@ -220,26 +331,36 @@ class ScriptRunner(private val context: Context) {
                 else throw ConfirmationRequiredException(prompt, stepId)
             }
         )
-        if (result.error == "ALREADY_RUNNING" && !repository.savePendingConfirmation(pending)) {
+        // Preflight failures occur before the engine can execute an action. Restore the
+        // consumed one-time approval so fixing a missing secret or invalid workflow does
+        // not silently erase the user's pending decision. Never restore after an ambiguous
+        // engine failure: an external side effect may already have happened.
+        if (shouldRestorePendingConfirmationAfterApproval(result) &&
+            !repository.savePendingConfirmation(pending)
+        ) {
             return result.copy(
                 status = ScriptStatus.FAILED,
                 error = "PENDING_CONFIRMATION_RESTORE_FAILED",
-                log = result.log + "Не удалось восстановить подтверждение: сценарий уже выполнялся, автоматическое действие не запускалось"
+                log = result.log + "Не удалось восстановить ожидающее подтверждение; автоматический повтор запрещён"
             )
         }
         return result
     }
 
     /** Отклонить ожидающее действие: сценарий завершается как CANCELLED. */
-    fun rejectPending(script: ScriptDefinition): Boolean {
+    fun rejectPending(script: ScriptDefinition, pendingConfirmationId: String? = null): Boolean {
         val repository = ScriptRepository.getInstance(context)
-        val pending = repository.listPendingConfirmations()
-            .firstOrNull { it.scriptId == script.id && it.confirmed == null }
+        val pending = findPendingConfirmationForDecision(
+            repository.listPendingConfirmations(),
+            script.id,
+            pendingConfirmationId
+        )
             ?: return false
-        // Keep both the pending record and checkpoint if the rejection cannot be
-        // durably recorded; otherwise a stale approval could survive a reported cancel.
+        // Invalidate the checkpoint first. If storage cannot remove it, write a
+        // durable tombstone so a stale checkpoint cannot later replay the rejected action.
+        // A pending approval left behind by a failed delete will then fail closed on resume.
+        if (!clearCheckpoint(script.id) && !invalidateCheckpoint(script)) return false
         if (!repository.deletePendingConfirmation(pending.id)) return false
-        clearCheckpoint(script.id)
         recordExecution(
             script,
             ExecutionResult(
@@ -251,20 +372,48 @@ class ScriptRunner(private val context: Context) {
         return true
     }
 
+    /**
+     * Remove an orphaned approval only after its checkpoint is durably removed.
+     * This is intentionally unavailable for existing scripts: a live workflow must use
+     * the normal reject path so its exact checkpoint can be invalidated with its fingerprint.
+     */
+    fun discardOrphanedPendingConfirmation(pendingConfirmationId: String, scriptId: String): Boolean {
+        if (scriptId.isBlank()) return false
+        val repository = ScriptRepository.getInstance(context)
+        val scriptExists = repository.getScriptById(scriptId) != null
+        val pending = repository.listPendingConfirmations().firstOrNull { it.id == pendingConfirmationId }
+        if (!isOrphanedConfirmationDiscardable(scriptExists, pending, pendingConfirmationId, scriptId)) return false
+        pending ?: return false
+
+        // The script is gone, so there is no trustworthy definition from which to create
+        // a fingerprinted tombstone. Deletion must therefore succeed before the orphan row
+        // is removed; otherwise leave the row visible and fail closed.
+        if (!clearCheckpoint(scriptId)) return false
+        if (repository.getScriptById(scriptId) != null) return false
+        return repository.deletePendingConfirmation(pending.id)
+    }
+
     // --- Checkpoints (SharedPreferences + Gson) ---
 
     private fun saveCheckpoint(
-        scriptId: String,
+        script: ScriptDefinition,
         stepIndex: Int,
         variables: Map<String, ScriptValue>,
         completed: Set<String>,
         secretDerivedVariables: Set<String>
     ) {
-        val checkpoint = ExecutionCheckpoint(scriptId, stepIndex, variables, completed, secretDerivedVariables)
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = stepIndex,
+            variables = variables,
+            completedStepIds = completed,
+            secretDerivedVariables = secretDerivedVariables,
+            workflowFingerprint = executionFingerprint(script)
+        )
         // Continuing after a failed durable checkpoint would make "resume" skip or repeat
         // actions unpredictably. Fail the run rather than pretending progress was persisted.
-        if (!prefs.putStringSync("cp_$scriptId", gson.toJson(checkpoint))) {
-            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+        if (!prefs.putStringSync("cp_${script.id}", gson.toJson(checkpoint))) {
+            throw CheckpointPersistenceException()
         }
     }
 
@@ -273,16 +422,29 @@ class ScriptRunner(private val context: Context) {
         return try {
             val checkpoint = gson.fromJson(json, ExecutionCheckpoint::class.java) ?: return null
             // A parseable checkpoint is not necessarily a valid checkpoint. Bind it to
-            // this exact workflow and a real top-level step before any resume can skip
+            // this exact workflow and a valid continuation position before any resume can skip
             // or repeat side effects.
-            if (checkpoint.scriptId != script.id ||
-                checkpoint.stepIndex !in script.steps.indices ||
+            val hasManualGraph = script.connections.values.any { it.isNotEmpty() } ||
+                script.connectionPorts.values.any { ports -> ports.values.any { it.isNotEmpty() } }
+            val terminalConditionalGraphCheckpoint = hasManualGraph &&
+                script.steps.any { it is ScriptStep.Condition } &&
+                checkpoint.stepIndex == script.steps.size &&
+                script.steps.any { step ->
+                    checkpoint.completedStepIds?.contains(step.id) == true &&
+                        script.connections[step.id].orEmpty().isEmpty() &&
+                        script.connectionPorts[step.id].orEmpty().values.all { it.isEmpty() }
+                }
+            if (checkpoint.invalidated ||
+                checkpoint.scriptId != script.id ||
+                checkpoint.workflowFingerprint == null ||
+                checkpoint.workflowFingerprint != executionFingerprint(script) ||
+                (checkpoint.stepIndex !in script.steps.indices && !terminalConditionalGraphCheckpoint) ||
                 checkpoint.variables == null ||
                 checkpoint.completedStepIds == null ||
                 checkpoint.secretDerivedVariables == null ||
                 checkpoint.variables.keys.any { it.isBlank() } ||
                 !checkpoint.variables.keys.containsAll(checkpoint.secretDerivedVariables) ||
-                !collectKnownStepIds(script.steps).containsAll(checkpoint.completedStepIds)
+                !collectKnownStepIdsIterative(script.steps).containsAll(checkpoint.completedStepIds)
             ) return null
             checkpoint
         } catch (_: Exception) {
@@ -290,36 +452,27 @@ class ScriptRunner(private val context: Context) {
         }
     }
 
-    /** Collect valid IDs recursively so corrupt checkpoints cannot skip real steps. */
-    private fun collectKnownStepIds(steps: List<ScriptStep>): Set<String> {
-        val ids = linkedSetOf<String>()
-        fun visit(items: List<ScriptStep>) {
-            for (step in items) {
-                ids += step.id
-                when (step) {
-                    is ScriptStep.Condition -> {
-                        visit(step.onTrue)
-                        visit(step.onFalse)
-                    }
-                    is ScriptStep.Foreach -> visit(step.body)
-                    is ScriptStep.Loop -> visit(step.body)
-                    is ScriptStep.UserConfirmation -> {
-                        visit(step.onConfirm)
-                        visit(step.onCancel)
-                    }
-                    else -> Unit
-                }
-            }
-        }
-        visit(steps)
-        return ids
-    }
-
-    fun clearCheckpoint(scriptId: String) {
+    fun clearCheckpoint(scriptId: String): Boolean =
         prefs.removeSync("cp_$scriptId")
+
+    fun hasCheckpoint(scriptId: String): Boolean {
+        val json = prefs.getString("cp_$scriptId", null) ?: return false
+        return runCatching {
+            gson.fromJson(json, ExecutionCheckpoint::class.java)
+                ?.let { it.scriptId == scriptId && !it.invalidated }
+                ?: false
+        }.getOrDefault(false)
     }
 
-    fun hasCheckpoint(scriptId: String): Boolean = prefs.getString("cp_$scriptId", null) != null
+    /** Replace an undeletable checkpoint with a durable, non-resumable tombstone. */
+    private fun invalidateCheckpoint(script: ScriptDefinition): Boolean {
+        val tombstone = ExecutionCheckpoint(
+            scriptId = script.id,
+            workflowFingerprint = executionFingerprint(script),
+            invalidated = true
+        )
+        return prefs.putStringSync("cp_${script.id}", gson.toJson(tombstone))
+    }
 
     private fun formatTimestamp(epochMs: Long): String {
         val format = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)

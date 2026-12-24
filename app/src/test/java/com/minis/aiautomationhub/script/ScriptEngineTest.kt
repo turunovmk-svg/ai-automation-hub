@@ -1,5 +1,7 @@
 package com.minis.aiautomationhub.script
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,6 +44,25 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `checkpoint persistence failure is explicit and never reported as generic error`() = runTest {
+        val script = ScriptDefinition(
+            id = "checkpoint-failure",
+            name = "Checkpoint failure",
+            steps = listOf(ScriptStep.Log("must not run", id = "log"))
+        )
+        val result = ScriptEngine(
+            host = host,
+            checkpointStateListener = { _, _, _, _ ->
+                throw CheckpointPersistenceException()
+            }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("CHECKPOINT_PERSISTENCE_FAILED", result.error)
+        assertTrue(result.log.any { it.contains("контрольная точка не сохранена") })
+    }
+
+    @Test
     fun `condition true branch executes`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Условие TRUE",
@@ -80,6 +101,365 @@ class ScriptEngineTest {
         )
         ScriptEngine(host).execute(script)
         assertEquals("не пройден", host.notifications.first().second)
+    }
+
+    @Test
+    fun `conditional graph checkpoint resumes from selected successor without replaying prior effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "conditional-resume-path",
+            name = "Conditional resume path",
+            steps = listOf(
+                ScriptStep.Notification("Before", "already sent", id = "before"),
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(),
+                    onFalse = emptyList(),
+                    id = "condition"
+                ),
+                ScriptStep.Notification("Branch", "true path", id = "true-notify"),
+                ScriptStep.Notification("Branch", "false path", id = "false-notify")
+            ),
+            connectionPorts = mapOf(
+                "before" to mapOf("out" to listOf("condition")),
+                "condition" to mapOf("true" to listOf("true-notify"), "false" to listOf("false-notify"))
+            )
+        )
+        var branchCheckpoint: ExecutionCheckpoint? = null
+        var terminalCheckpoint: ExecutionCheckpoint? = null
+        val first = ScriptEngine(
+            host,
+            checkpointStateListener = { index, variables, completed, secretDerived ->
+                val saved = ExecutionCheckpoint(
+                    scriptId = script.id,
+                    stepIndex = index,
+                    variables = variables,
+                    completedStepIds = completed,
+                    secretDerivedVariables = secretDerived,
+                    workflowFingerprint = executionFingerprint(script)
+                )
+                if ("condition" in completed && "true-notify" !in completed && "false-notify" !in completed) {
+                    branchCheckpoint = saved
+                }
+                if (index == script.steps.size) terminalCheckpoint = saved
+            }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, first.status)
+        val checkpoint = requireNotNull(branchCheckpoint)
+        assertEquals(2, checkpoint.stepIndex)
+        assertTrue("before" in checkpoint.completedStepIds)
+        assertTrue("condition" in checkpoint.completedStepIds)
+
+        val resumedHost = FakeScriptHost()
+        val resumed = ScriptEngine(resumedHost).execute(script, resumeFrom = checkpoint)
+        assertEquals(ScriptStatus.COMPLETED, resumed.status)
+        assertEquals(listOf("true path"), resumedHost.notifications.map { it.second })
+
+        val terminal = requireNotNull(terminalCheckpoint)
+        assertEquals(script.steps.size, terminal.stepIndex)
+        val afterTerminal = FakeScriptHost()
+        val terminalResume = ScriptEngine(afterTerminal).execute(script, resumeFrom = terminal)
+        assertEquals(ScriptStatus.COMPLETED, terminalResume.status)
+        assertTrue("A terminal checkpoint must not replay any node", afterTerminal.notifications.isEmpty())
+    }
+
+    @Test
+    fun `manual conditional resume follows the persisted false successor`() = runTest {
+        val script = ScriptDefinition(
+            id = "conditional-resume-false",
+            name = "Conditional false resume",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(2.0),
+                    onTrue = emptyList(), onFalse = emptyList(), id = "condition"
+                ),
+                ScriptStep.Notification("Branch", "true path", id = "true-notify"),
+                ScriptStep.Notification("Branch", "false path", id = "false-notify")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf("true" to listOf("true-notify"), "false" to listOf("false-notify"))
+            )
+        )
+        var checkpoint: ExecutionCheckpoint? = null
+        val first = ScriptEngine(
+            host,
+            checkpointStateListener = { index, variables, completed, secretDerived ->
+                if ("condition" in completed && "true-notify" !in completed && "false-notify" !in completed) {
+                    checkpoint = ExecutionCheckpoint(
+                        scriptId = script.id,
+                        stepIndex = index,
+                        variables = variables,
+                        completedStepIds = completed,
+                        secretDerivedVariables = secretDerived,
+                        workflowFingerprint = executionFingerprint(script)
+                    )
+                }
+            }
+        ).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, first.status)
+        assertEquals(2, requireNotNull(checkpoint).stepIndex)
+
+        val resumedHost = FakeScriptHost()
+        val resumed = ScriptEngine(resumedHost).execute(script, resumeFrom = checkpoint)
+        assertEquals(ScriptStatus.COMPLETED, resumed.status)
+        assertEquals(listOf("false path"), resumedHost.notifications.map { it.second })
+    }
+
+    @Test
+    fun `empty conditional terminal branch cannot be resumed from an ambiguous checkpoint`() = runTest {
+        val script = ScriptDefinition(
+            id = "conditional-empty-terminal",
+            name = "Empty terminal branch",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(), onFalse = emptyList(), id = "condition"
+                ),
+                ScriptStep.Notification("Branch", "must not run", id = "notify")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf("true" to emptyList(), "false" to listOf("notify"))
+            )
+        )
+        var checkpoint: ExecutionCheckpoint? = null
+        val first = ScriptEngine(
+            host,
+            checkpointStateListener = { index, variables, completed, secretDerived ->
+                checkpoint = ExecutionCheckpoint(
+                    scriptId = script.id,
+                    stepIndex = index,
+                    variables = variables,
+                    completedStepIds = completed,
+                    secretDerivedVariables = secretDerived,
+                    workflowFingerprint = executionFingerprint(script)
+                )
+            }
+        ).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, first.status)
+        val saved = requireNotNull(checkpoint)
+        assertEquals(0, saved.stepIndex)
+        val resumedHost = FakeScriptHost()
+        val resumed = ScriptEngine(resumedHost).execute(script, resumeFrom = saved)
+        assertEquals(ScriptStatus.FAILED, resumed.status)
+        assertEquals("UNSAFE_CONDITIONAL_GRAPH_RESUME", resumed.error)
+        assertTrue(resumedHost.notifications.isEmpty())
+    }
+
+    @Test
+    fun `legacy conditional graph checkpoint fails closed when its program counter is ambiguous`() = runTest {
+        val script = ScriptDefinition(
+            id = "conditional-resume-legacy",
+            name = "Legacy conditional resume",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(),
+                    onFalse = emptyList(),
+                    id = "condition"
+                ),
+                ScriptStep.Notification("Resume", "must not replay", id = "notify")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf("true" to listOf("notify"), "false" to emptyList())
+            )
+        )
+        val legacyCheckpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            completedStepIds = setOf("condition"),
+            workflowFingerprint = executionFingerprint(script)
+        )
+        val result = ScriptEngine(host).execute(script, resumeFrom = legacyCheckpoint)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("UNSAFE_CONDITIONAL_GRAPH_RESUME", result.error)
+        assertTrue(host.notifications.isEmpty())
+    }
+
+    @Test
+    fun `manual condition graph follows true port only`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-condition-true",
+            name = "Manual condition true route",
+            steps = listOf(
+                ScriptStep.SetVariable("score", ScriptValue.Num(50.0), id = "score"),
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("{{score}}"),
+                    operator = ">=",
+                    right = ScriptValue.Num(30.0),
+                    onTrue = emptyList(),
+                    onFalse = emptyList(),
+                    id = "condition"
+                ),
+                ScriptStep.Notification("Route", "true branch", id = "true-notify"),
+                ScriptStep.Notification("Route", "false branch", id = "false-notify")
+            ),
+            connectionPorts = mapOf(
+                "score" to mapOf("out" to listOf("condition")),
+                "condition" to mapOf("true" to listOf("true-notify"), "false" to listOf("false-notify")),
+                "true-notify" to mapOf("out" to emptyList()),
+                "false-notify" to mapOf("out" to emptyList())
+            ),
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(listOf("true branch"), host.notifications.map { it.second })
+    }
+
+    @Test
+    fun `manual condition graph follows false port only`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-condition-false",
+            name = "Manual condition false route",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(2.0),
+                    onTrue = emptyList(),
+                    onFalse = emptyList(),
+                    id = "condition"
+                ),
+                ScriptStep.Notification("Route", "true branch", id = "true-notify"),
+                ScriptStep.Notification("Route", "false branch", id = "false-notify")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf("true" to listOf("true-notify"), "false" to listOf("false-notify"))
+            )
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(listOf("false branch"), host.notifications.map { it.second })
+    }
+
+    @Test
+    fun `manual condition graph rejects unreachable nodes before side effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-condition-orphan",
+            name = "Manual graph with orphan",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(), onFalse = emptyList(), id = "condition"
+                ),
+                ScriptStep.Notification("Route", "reachable", id = "reachable"),
+                ScriptStep.Notification("Route", "orphan must not run", id = "orphan")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf("true" to listOf("reachable"), "false" to emptyList())
+            )
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue("Unreachable graph nodes must fail preflight before side effects", host.notifications.isEmpty())
+    }
+
+    @Test
+    fun `manual condition graph rejects cycles before side effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-condition-cycle",
+            name = "Manual condition cycle",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(), onFalse = emptyList(), id = "condition"
+                ),
+                ScriptStep.Notification("Route", "must not run", id = "notify")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf("true" to listOf("notify"), "false" to emptyList()),
+                "notify" to mapOf("out" to listOf("condition"))
+            )
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(host.notifications.isEmpty())
+    }
+
+    @Test
+    fun `manual condition graph rejects multiple targets before side effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-condition-fanout",
+            name = "Manual condition fanout",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(), onFalse = emptyList(), id = "condition"
+                ),
+                ScriptStep.Notification("Route", "first", id = "first"),
+                ScriptStep.Notification("Route", "second", id = "second"),
+                ScriptStep.Notification("Route", "false", id = "false")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf(
+                    "true" to listOf("first", "second"),
+                    "false" to listOf("false")
+                )
+            )
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue("Malformed graph must be rejected before notifications", host.notifications.isEmpty())
+    }
+
+    @Test
+    fun `manual condition graph rejects branch joins before side effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-condition-join",
+            name = "Manual condition join",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0), operator = "==", right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(), onFalse = emptyList(), id = "condition"
+                ),
+                ScriptStep.Notification("Route", "shared node", id = "shared")
+            ),
+            connectionPorts = mapOf(
+                "condition" to mapOf("true" to listOf("shared"), "false" to listOf("shared"))
+            )
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue("Ambiguous join must be rejected before notifications", host.notifications.isEmpty())
+    }
+
+    @Test
+    fun `manual graph with structured control fails before any side effect`() = runTest {
+        val script = ScriptDefinition(
+            id = "manual-structured-guard",
+            name = "Manual graph with condition",
+            steps = listOf(
+                ScriptStep.Notification("Test", "must not run", id = "notify-before-guard"),
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(),
+                    onFalse = emptyList(),
+                    id = "structured-condition"
+                )
+            ),
+            connections = mapOf("notify-before-guard" to listOf("structured-condition"))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("UNSUPPORTED_STRUCTURED_GRAPH", result.error)
+        assertTrue("A rejected graph must fail closed before host side effects", host.notifications.isEmpty())
+    }
+
+    @Test
+    fun `string condition operators compare text without numeric coercion`() {
+        assertTrue(compareScriptValues(ScriptValue.Str("order-12345-ready"), "contains", ScriptValue.Str("123")))
+        assertTrue(compareScriptValues(ScriptValue.Str("order-12345-ready"), "!contains", ScriptValue.Str("blocked")))
+        assertTrue(compareScriptValues(ScriptValue.Str("order-12345-ready"), "startsWith", ScriptValue.Str("order-")))
+        assertTrue(compareScriptValues(ScriptValue.Str("order-12345-ready"), "endsWith", ScriptValue.Str("-ready")))
+        assertFalse(compareScriptValues(ScriptValue.Str("12345"), "contains", ScriptValue.Str("9")))
+        assertTrue(compareScriptValues(ScriptValue.Str("12345"), "contains", ScriptValue.Str("23")))
     }
 
     @Test
@@ -185,6 +565,96 @@ class ScriptEngineTest {
         assertEquals(ScriptStatus.FAILED, result.status)
         assertFalse(result.log.any { it.contains(sensitiveDetail) })
         assertFalse(result.error.orEmpty().contains(sensitiveDetail))
+    }
+
+    @Test
+    fun `http rejects unsafe sensitive headers before sending request`() = runTest {
+        val script = ScriptDefinition(
+            id = "unsafe-header",
+            name = "Unsafe header",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api",
+                    headers = mapOf("Authorization" to "Bearer hardcoded-token"),
+                    id = "unsafe-header-step"
+                )
+            )
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(host.httpCalls.isEmpty())
+        assertTrue(result.error.orEmpty().contains("Unsafe sensitive HTTP header"))
+    }
+
+    @Test
+    fun `missing secret in sensitive HTTP header fails before network request`() = runTest {
+        val script = ScriptDefinition(
+            id = "missing-auth-secret",
+            name = "Missing auth secret",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET",
+                url = "https://example.com/api",
+                headers = mapOf("Authorization" to "Bearer {{secret:MISSING_API_TOKEN}}"),
+                id = "missing-auth-secret-step"
+            ))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error.orEmpty().contains("MISSING_API_TOKEN"))
+        assertTrue(host.httpCalls.isEmpty())
+    }
+
+    @Test
+    fun `sensitive headers require secret or secret-derived variable placeholders`() = runTest {
+        val literalCustomKey = ScriptDefinition(
+            id = "literal-custom-key",
+            name = "Literal custom key",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET",
+                url = "https://example.com/api",
+                headers = mapOf("X-Account-Key" to "hardcoded-token"),
+                id = "literal-custom-key-step"
+            ))
+        )
+        val blocked = ScriptEngine(host).execute(literalCustomKey)
+        assertEquals(ScriptStatus.FAILED, blocked.status)
+        assertTrue(host.httpCalls.isEmpty())
+
+        val variableButUntrusted = literalCustomKey.copy(
+            id = "variable-custom-key",
+            steps = listOf(
+                ScriptStep.SetVariable("credential", ScriptValue.Str("hardcoded-token"), id = "set-credential"),
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api",
+                    headers = mapOf("X-Account-Key" to "{{credential}}"),
+                    id = "variable-custom-key-step"
+                )
+            )
+        )
+        val variableBlocked = ScriptEngine(host).execute(variableButUntrusted)
+        assertEquals(ScriptStatus.FAILED, variableBlocked.status)
+        assertTrue(host.httpCalls.isEmpty())
+
+        AppSecrets.put("TEST_API_KEY", "encrypted-secret-value")
+        val protected = ScriptDefinition(
+            id = "secret-custom-key",
+            name = "Secret custom key",
+            steps = listOf(ScriptStep.HttpRequest(
+                method = "GET",
+                url = "https://example.com/api",
+                headers = mapOf("X-Account-Key" to "{{secret:TEST_API_KEY}}"),
+                id = "secret-custom-key-step"
+            ))
+        )
+        val allowed = ScriptEngine(host).execute(protected)
+        assertEquals(ScriptStatus.COMPLETED, allowed.status)
+        assertEquals("encrypted-secret-value", host.httpCalls.single().headers["X-Account-Key"])
     }
 
     @Test
@@ -355,13 +825,18 @@ class ScriptEngineTest {
     }
 
     @Test
-    fun `unknown secret resolves to empty string`() = runTest {
+    fun `unknown secret fails closed without sending a notification`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Нет секрета",
             steps = listOf(ScriptStep.Notification("T", "token={{secret:MISSING}}", id = "n1"))
         )
-        ScriptEngine(host).execute(script)
-        assertEquals("token=", host.notifications.first().second)
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error.orEmpty().contains("MISSING"))
+        assertTrue(result.error.orEmpty().contains("не задан"))
+        assertTrue(host.notifications.isEmpty())
     }
 
     @Test
@@ -429,6 +904,68 @@ class ScriptEngineTest {
         assertEquals(3, host.notifications.size)
         assertEquals("=a", host.notifications[0].second)
         assertEquals("=c", host.notifications[2].second)
+    }
+
+    @Test
+    fun `repeated loop executes nested condition body on every iteration`() = runTest {
+        val script = ScriptDefinition(
+            id = "loop-nested-condition",
+            name = "Loop with nested condition",
+            steps = listOf(
+                ScriptStep.Loop(
+                    count = 3,
+                    body = listOf(
+                        ScriptStep.Condition(
+                            left = ScriptValue.Num(1.0),
+                            operator = "==",
+                            right = ScriptValue.Num(1.0),
+                            onTrue = listOf(
+                                ScriptStep.Notification("iteration", "still runs", id = "repeated-notification")
+                            ),
+                            onFalse = emptyList(),
+                            id = "repeated-condition"
+                        )
+                    ),
+                    id = "repeated-loop"
+                )
+            )
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals("Nested branch steps inside repeated loop bodies must run every iteration", 3, host.notifications.size)
+    }
+
+    @Test
+    fun `resume inside unfinished loop fails closed before repeating side effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "unsafe-loop-resume",
+            name = "Unsafe loop resume",
+            steps = listOf(
+                ScriptStep.Loop(
+                    count = 3,
+                    body = listOf(
+                        ScriptStep.Notification("iteration", "publish", id = "loop-side-effect")
+                    ),
+                    id = "loop-to-resume"
+                )
+            )
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            variables = emptyMap(),
+            completedStepIds = emptySet(),
+            secretDerivedVariables = emptySet(),
+            workflowFingerprint = executionFingerprint(script)
+        )
+
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("UNSAFE_CONTROL_FLOW_RESUME", result.error)
+        assertTrue("An ambiguous loop checkpoint must never replay external side effects", host.notifications.isEmpty())
     }
 
     @Test
@@ -520,6 +1057,47 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `nested side effect is checkpointed before cancellation is observed`() = runTest {
+        val script = ScriptDefinition(
+            id = "nested-cancel-resume",
+            name = "Nested cancel resume",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = listOf(ScriptStep.Notification("Test", "send once", id = "nested-notification")),
+                    onFalse = emptyList(),
+                    id = "condition"
+                )
+            )
+        )
+        var checkpoint: ExecutionCheckpoint? = null
+        val first = ScriptEngine(
+            host,
+            isCancelled = { host.notifications.isNotEmpty() },
+            checkpointStateListener = { index, variables, completed, secretDerived ->
+                checkpoint = ExecutionCheckpoint(
+                    scriptId = script.id,
+                    stepIndex = index,
+                    variables = variables,
+                    completedStepIds = completed,
+                    secretDerivedVariables = secretDerived,
+                    workflowFingerprint = executionFingerprint(script)
+                )
+            }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.CANCELLED, first.status)
+        assertEquals(1, host.notifications.size)
+        assertTrue(checkpoint?.completedStepIds?.contains("nested-notification") == true)
+
+        val resumed = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+        assertEquals(ScriptStatus.COMPLETED, resumed.status)
+        assertEquals("A successfully returned nested side effect must not replay after resume", 1, host.notifications.size)
+    }
+
+    @Test
     fun `resume from checkpoint skips executed steps`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Resume",
@@ -532,7 +1110,8 @@ class ScriptEngineTest {
         val checkpoint = ExecutionCheckpoint(
             scriptId = "s1",
             stepIndex = 2, // два шага уже выполнены
-            variables = emptyMap()
+            variables = emptyMap(),
+            workflowFingerprint = executionFingerprint(script)
         )
         val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
         assertEquals(ScriptStatus.COMPLETED, result.status)
@@ -658,6 +1237,37 @@ class ScriptEngineTest {
         val result = ScriptEngine(host, isCancelled = { cancelled }).execute(script)
         assertEquals(ScriptStatus.CANCELLED, result.status)
         assertEquals(1, host.httpCalls.size)
+    }
+
+
+    @Test
+    fun `concurrent calls on one engine keep execution state isolated`() = runTest {
+        val engine = ScriptEngine(host)
+        val firstScript = ScriptDefinition(
+            id = "concurrent-first",
+            name = "First concurrent workflow",
+            steps = listOf(
+                ScriptStep.Log("first-start", id = "first-start"),
+                ScriptStep.Delay(25L, id = "first-wait"),
+                ScriptStep.Log("first-end", id = "first-end")
+            )
+        )
+        val secondScript = ScriptDefinition(
+            id = "concurrent-second",
+            name = "Second concurrent workflow",
+            steps = listOf(ScriptStep.Log("second-only", id = "second-only"))
+        )
+
+        val results = listOf(
+            async { engine.execute(firstScript) },
+            async { engine.execute(secondScript) }
+        ).awaitAll()
+
+        assertTrue(results.all { it.status == ScriptStatus.COMPLETED })
+        assertTrue("First run must retain its own start log", results[0].log.any { it.contains("first-start") })
+        assertTrue("First run must retain its own completion log", results[0].log.any { it.contains("first-end") })
+        assertTrue("Second run must retain its own log", results[1].log.any { it.contains("second-only") })
+        assertFalse("First result must not contain the second run's state", results[0].log.any { it.contains("second-only") })
     }
 
 }

@@ -76,21 +76,90 @@ object UrlGuard {
         }
         val lowerHost = host.lowercase()
         val unbracketedHost = lowerHost.removePrefix("[").removeSuffix("]")
+        // Scoped IPv6 literals depend on a local interface identifier and are not
+        // valid remote destinations for this engine. Reject them before DNS/socket use.
+        if (unbracketedHost.contains('%')) {
+            return UrlCheck(false, "IPv6 zone identifiers are blocked")
+        }
         // IPv6 literals beginning with :: are unspecified, loopback, mapped, or
         // deprecated IPv4-compatible forms; do not accept them as network targets.
         if (unbracketedHost.startsWith("::")) {
             return UrlCheck(false, "IPv4-compatible or mapped IPv6 destinations are blocked")
         }
-        if (lowerHost in BLOCKED_HOSTNAMES) {
+        // ACTION_VIEW and other syntax-only callers cannot rely on HttpEngine's
+        // later DNS validation. Browsers may interpret integer, octal, hexadecimal,
+        // or abbreviated numeric hosts as IPv4, so reject non-canonical forms here.
+        // WHATWG URL parsers can treat a trailing-dot numeric host as an IPv4
+        // literal too (for example, 127.0.0.1.). Reject that non-canonical spelling
+        // before ACTION_VIEW can hand it to a browser.
+        val numericHost = unbracketedHost.trimEnd('.')
+        val numericIpLike = numericHost.matches(
+            Regex("""(?i)(?:[0-9]+|0x[0-9a-f]+)(?:[.](?:[0-9]+|0x[0-9a-f]+)){0,3}""")
+        )
+        if (numericIpLike) {
+            if (numericHost != unbracketedHost) {
+                return UrlCheck(false, "Non-canonical numeric IP address is blocked")
+            }
+            val octets = numericHost.split('.')
+            val canonicalIpv4 = octets.size == 4 && octets.all { part ->
+                part.matches(Regex("[0-9]{1,3}")) &&
+                    (part == "0" || !part.startsWith('0')) &&
+                    part.toIntOrNull()?.let { it in 0..255 } == true
+            }
+            if (!canonicalIpv4) return UrlCheck(false, "Non-canonical numeric IP address is blocked")
+            val literalAddress = runCatching { InetAddress.getByName(numericHost) }.getOrNull()
+                ?: return UrlCheck(false, "Invalid numeric IP address")
+            if (literalAddress !is Inet4Address || isBlockedAddress(literalAddress)) {
+                return UrlCheck(false, "Access to private or reserved IP address is blocked")
+            }
+        }
+
+        // Syntax-only callers (notably ACTION_VIEW) must also reject private
+        // IPv6 literals because they bypass HttpEngine's resolved-address check.
+        if (unbracketedHost.contains(':')) {
+            val literalAddress = runCatching { InetAddress.getByName(unbracketedHost) }.getOrNull()
+                ?: return UrlCheck(false, "Invalid IPv6 address")
+            if (literalAddress !is Inet6Address || isBlockedAddress(literalAddress)) {
+                return UrlCheck(false, "Access to private or reserved IPv6 address is blocked")
+            }
+        }
+        // DNS treats a trailing dot as the absolute form of the same hostname.
+        // Normalize it for local-name policy checks so "router.local." cannot bypass
+        // the syntax-stage block applied to "router.local".
+        val canonicalHost = lowerHost.trimEnd('.')
+        if (canonicalHost in BLOCKED_HOSTNAMES) {
             return UrlCheck(false, "Access to local host '$host' is blocked")
         }
         for (suffix in BLOCKED_HOST_SUFFIXES) {
-            if (lowerHost.endsWith(suffix)) {
+            if (canonicalHost.endsWith(suffix)) {
                 return UrlCheck(false, "Access to local network host '$host' is blocked")
             }
         }
         val port = if (uri.port > 0) uri.port else if (scheme == "https") 443 else 80
         return UrlCheck(true, null, scheme, lowerHost, port)
+    }
+
+
+    /**
+     * Defense-in-depth preflight for URLs handed to an external browser.
+     * Unlike HttpEngine, ACTION_VIEW cannot pin the browser's eventual DNS result,
+     * so this rejects known private/reserved answers but is not a substitute for pinning.
+     */
+    fun checkExternalUrlTarget(
+        url: String,
+        dnsResolver: (String) -> List<InetAddress> = { host -> InetAddress.getAllByName(host).toList() }
+    ): UrlCheck {
+        val syntax = checkSyntax(url)
+        if (!syntax.valid) return syntax
+        val host = syntax.host?.removePrefix("[")?.removeSuffix("]")
+            ?.takeIf { it.isNotBlank() } ?: return UrlCheck(false, "URL must contain a host")
+        val addresses = try {
+            dnsResolver(host)
+        } catch (_: Exception) {
+            return UrlCheck(false, "Host could not be resolved")
+        }
+        val addressError = checkResolvedAddresses(host, addresses)
+        return if (addressError != null) UrlCheck(false, addressError) else syntax
     }
 
     /**
@@ -126,6 +195,19 @@ object UrlGuard {
         if (address is Inet6Address) {
             // IPv4-mapped (::ffff:a.b.c.d) разворачиваем в IPv4
             if (bytes.size == 16) {
+                // IPv6 discard-only (100::/64), IETF protocol assignments (2001::/23),
+                // and the documentation prefix (3fff::/20) are not automation targets.
+                val isDiscardOnly = bytes[0] == 0x01.toByte() && bytes[1] == 0x00.toByte() &&
+                    (2..7).all { bytes[it] == 0.toByte() }
+                if (isDiscardOnly) return true
+                val isIetfProtocolAssignments = bytes[0] == 0x20.toByte() &&
+                    bytes[1] == 0x01.toByte() && bytes[2] == 0.toByte() &&
+                    (bytes[3].toInt() and 0xFE) == 0
+                if (isIetfProtocolAssignments) return true
+                val isDocumentationPrefix = bytes[0] == 0x3F.toByte() &&
+                    bytes[1] == 0xFF.toByte() && (bytes[2].toInt() and 0xF0) == 0
+                if (isDocumentationPrefix) return true
+
                 val isMapped = bytes[10] == 0xFF.toByte() && bytes[11] == 0xFF.toByte()
                 if (isMapped) {
                     val v4 = ByteArray(4) { bytes[12 + it] }

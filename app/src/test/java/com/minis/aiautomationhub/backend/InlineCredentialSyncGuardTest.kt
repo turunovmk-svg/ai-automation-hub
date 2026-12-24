@@ -61,14 +61,48 @@ class InlineCredentialSyncGuardTest {
     }
 
     @Test
+    fun `detects custom auth key credential and session headers`() {
+        val unsafe = mapOf("headers" to mapOf(
+            "X-Auth-Key" to "pasted-auth-key",
+            "X-Client-Credential" to "pasted-credential",
+            "X-Session-Id" to "pasted-session",
+            "X-Feature-Flag" to "enabled"
+        ))
+        assertTrue(containsInlineSensitiveHeader(unsafe))
+    }
+
+    @Test
+    fun `allows whole placeholders for custom sensitive headers`() {
+        val safe = mapOf("headers" to mapOf(
+            "X-Auth-Key" to "{{secret:AUTH_KEY}}",
+            "X-Client-Credential" to "{{credentialVar}}",
+            "X-Session-Id" to "{{sessionId}}"
+        ))
+        assertFalse(containsInlineSensitiveHeader(safe))
+    }
+
+    @Test
     fun `ignores ordinary non-sensitive headers`() {
         val script = mapOf(
             "steps" to listOf(mapOf(
-                "headers" to mapOf("Content-Type" to "application/json", "Accept" to "*/*")
+                "headers" to mapOf("Content-Type" to "application/json", "Accept" to "*/*", "Idempotency-Key" to "retry-123")
             ))
         )
         assertFalse(containsInlineSensitiveHeader(script))
     }
+    @Test
+    fun `rejects authorization secret placeholders without Bearer scheme`() {
+        assertTrue(containsInlineSensitiveHeader(mapOf(
+            "headers" to mapOf("Authorization" to "{{secret:API_TOKEN}}")
+        )))
+        assertTrue(containsInlineSensitiveHeader(mapOf(
+            "headers" to mapOf("Proxy-Authorization" to "{{secret:PROXY_TOKEN}}")
+        )))
+        assertFalse(containsInlineSensitiveHeader(mapOf(
+            "headers" to mapOf("Authorization" to "Bearer {{secret:API_TOKEN}}")
+        )))
+    }
+
     @Test
     fun `rejects ordinary variable placeholders in sensitive headers`() {
         val script = mapOf("headers" to mapOf("Authorization" to "{{tokenVar}}"))

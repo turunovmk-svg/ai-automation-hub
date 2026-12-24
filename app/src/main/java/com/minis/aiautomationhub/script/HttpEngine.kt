@@ -52,10 +52,12 @@ internal fun shouldBlockCrossOriginBodyRedirect(
 internal fun stripSensitiveHeadersOnCrossOriginRedirect(headers: MutableMap<String, String>) {
     headers.keys.filter { key ->
         val name = key.lowercase()
-        name == "host" || name == "cookie" || name == "proxy-authorization" ||
-            name == "authorization" || name.contains("token") ||
-            name.contains("secret") || name.contains("api-key") ||
-            name.contains("api_key") || name.contains("auth")
+        name == "host" || (name != "idempotency-key" && (
+            name.contains("cookie") || name.contains("authorization") ||
+                name.contains("token") || name.contains("secret") || name.contains("key") ||
+                name.contains("auth") || name.contains("credential") || name.contains("password") ||
+                name.contains("session")
+            ))
     }.toList().forEach(headers::remove)
 }
 
@@ -109,14 +111,13 @@ class HttpEngine(
             try {
                 // Pin this hop to the exact validated addresses. Never allow a
                 // second resolver lookup for the target host before connecting.
-                val pinnedDns = Dns { requestedHost ->
-                    if (requestedHost.equals(host, ignoreCase = true)) {
-                        checkedAddresses
-                    } else {
-                        val resolved = dnsResolver(requestedHost)
-                        addressChecker(requestedHost, resolved)?.let { throw UnknownHostException(it) }
+                val pinnedDns = object : Dns {
+                    override fun lookup(hostname: String): List<InetAddress> {
+                        if (hostname.equals(host, ignoreCase = true)) return checkedAddresses
+                        val resolved = dnsResolver(hostname)
+                        addressChecker(hostname, resolved)?.let { throw UnknownHostException(it) }
                         if (resolved.isEmpty()) throw UnknownHostException("Host could not be resolved")
-                        resolved
+                        return resolved
                     }
                 }
                 val client = OkHttpClient.Builder()

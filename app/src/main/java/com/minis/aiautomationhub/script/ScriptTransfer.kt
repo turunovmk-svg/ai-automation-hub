@@ -17,25 +17,122 @@ import com.google.gson.reflect.TypeToken
  * ```
  * Принимается также одиночный сценарий (объект с id/name/version/steps).
  *
- * Импорт валидируется через [ScriptDefinition.fromJsonSafe] — битые
- * записи отбрасываются. Экспорт содержит только валидные сценарии.
+ * Импорт валидируется через [ScriptDefinition.fromJsonSafe]. Если хотя бы одна
+ * запись повреждена, весь документ отклоняется, чтобы не допустить тихой частичной потери данных.
+ * Экспорт содержит только валидные сценарии.
  */
 object ScriptTransfer {
 
     const val APP_ID = "ai-automation-hub"
     const val FORMAT_VERSION = 1
+    const val MAX_IMPORT_CHARS = 5_000_000
+    const val MAX_SCRIPTS_PER_DOCUMENT = 500
+    private const val MAX_JSON_NESTING_DEPTH = 66 // script limit 64 plus wrapper object/array
 
     private val gson = ModelGson.gson
 
+    /** Bound nesting and reject unbalanced JSON before Gson allocates the wrapper object graph. */
+    private fun hasSafeJsonNesting(json: String): Boolean {
+        var depth = 0
+        var inString = false
+        var escaped = false
+        for (char in json) {
+            if (inString) {
+                when {
+                    escaped -> escaped = false
+                    char == '\\' -> escaped = true
+                    char == '"' -> inString = false
+                }
+                continue
+            }
+            when (char) {
+                '"' -> inString = true
+                '{', '[' -> {
+                    depth++
+                    if (depth > MAX_JSON_NESTING_DEPTH) return false
+                }
+                '}', ']' -> {
+                    depth--
+                    if (depth < 0) return false
+                }
+            }
+        }
+        return depth == 0 && !inString
+    }
+
+    /**
+     * Bounds JSON output while Gson writes it, avoiding an unbounded temporary String
+     * for a single oversized workflow before the aggregate document-size check.
+     */
+    private class BoundedAppendable(private val maxChars: Int) : Appendable {
+        private val output = StringBuilder(minOf(maxChars.coerceAtLeast(0), 8192))
+
+        private fun checkBudget(additional: Int) {
+            require(additional <= maxChars - output.length) {
+                "Документ экспорта слишком большой"
+            }
+        }
+
+        override fun append(csq: CharSequence?): Appendable {
+            val value = csq ?: "null"
+            checkBudget(value.length)
+            output.append(value)
+            return this
+        }
+
+        override fun append(csq: CharSequence?, start: Int, end: Int): Appendable {
+            val value = csq ?: "null"
+            require(start >= 0 && end >= start && end <= value.length) { "Invalid append range" }
+            checkBudget(end - start)
+            output.append(value, start, end)
+            return this
+        }
+
+        override fun append(c: Char): Appendable {
+            checkBudget(1)
+            output.append(c)
+            return this
+        }
+
+        override fun toString(): String = output.toString()
+    }
+
+    private fun serializeWithinLimit(script: ScriptDefinition, maxChars: Int): String {
+        require(maxChars > 0) { "Документ экспорта слишком большой" }
+        val output = BoundedAppendable(maxChars)
+        gson.toJson(script, ScriptDefinition::class.java, output)
+        return output.toString()
+    }
+
     /** Сформировать документ экспорта. */
     fun export(scripts: List<ScriptDefinition>, exportedAt: Long = System.currentTimeMillis()): String {
+        require(scripts.size <= MAX_SCRIPTS_PER_DOCUMENT) {
+            "В одном документе можно экспортировать не более $MAX_SCRIPTS_PER_DOCUMENT сценариев"
+        }
+        val scriptMaps = ArrayList<Map<*, *>>(scripts.size)
+        val scriptIds = mutableSetOf<String>()
+        var serializedChars = 256 // reserve room for the envelope and JSON punctuation
+        for (script in scripts) {
+            val serialized = serializeWithinLimit(script, MAX_IMPORT_CHARS - serializedChars - 1)
+            val validated = ScriptDefinition.fromJsonSafe(gson, serialized)
+                ?: throw IllegalArgumentException("Экспорт содержит некорректный сценарий")
+            require(scriptIds.add(validated.id)) {
+                "Экспорт содержит повторяющиеся идентификаторы сценариев"
+            }
+            serializedChars += serialized.length + 1
+            val parsed = gson.fromJson<Map<*, *>>(serialized, Map::class.java)
+                ?: throw IllegalArgumentException("Не удалось сериализовать сценарий")
+            scriptMaps.add(parsed)
+        }
         val doc = mapOf(
             "app" to APP_ID,
             "version" to FORMAT_VERSION,
             "exportedAt" to exportedAt,
-            "scripts" to scripts.map { gson.fromJson(gson.toJson(it), Map::class.java) }
+            "scripts" to scriptMaps
         )
-        return gson.toJson(doc)
+        val json = gson.toJson(doc)
+        require(json.length <= MAX_IMPORT_CHARS) { "Документ экспорта слишком большой" }
+        return json
     }
 
     /**
@@ -46,6 +143,12 @@ object ScriptTransfer {
         if (json.isBlank()) {
             throw IllegalArgumentException("Импортируемый документ пуст")
         }
+        require(json.length <= MAX_IMPORT_CHARS) {
+            "Импортируемый документ слишком большой"
+        }
+        if (!hasSafeJsonNesting(json)) {
+            throw IllegalArgumentException("Некорректная или слишком глубоко вложенная структура JSON")
+        }
 
         val root = ScriptDefinition.fromJsonSafe(gson, json)
         if (root != null) {
@@ -54,29 +157,46 @@ object ScriptTransfer {
         }
 
         val map: Map<*, *> = try {
-            gson.fromJson(json, object : TypeToken<Map<*, *>>() {}.type)
+            gson.fromJson<Map<*, *>>(json, object : TypeToken<Map<*, *>>() {}.type)
+                ?: throw IllegalArgumentException("Некорректный JSON")
         } catch (e: Exception) {
             throw IllegalArgumentException("Некорректный JSON")
         }
 
         val app = map["app"]
         if (app != null && app != APP_ID) {
-            throw IllegalArgumentException("Документ от другого приложения: $app")
+            // Imported metadata is untrusted; never echo it into user-visible errors.
+            throw IllegalArgumentException("Документ создан другим приложением")
         }
-        val version = (map["version"] as? Number)?.toInt() ?: FORMAT_VERSION
-        if (version > FORMAT_VERSION) {
-            throw IllegalArgumentException("Версия формата $version не поддерживается (максимум $FORMAT_VERSION)")
+        val version = when (val rawVersion = map["version"]) {
+            null -> FORMAT_VERSION
+            is Number -> {
+                val numeric = rawVersion.toDouble()
+                if (numeric != numeric.toLong().toDouble() || numeric < 1 || numeric > FORMAT_VERSION) {
+                    throw IllegalArgumentException("Версия формата не поддерживается")
+                }
+                numeric.toInt()
+            }
+            else -> throw IllegalArgumentException("Некорректная версия формата")
         }
 
-        @Suppress("UNCHECKED_CAST")
-        val scriptsRaw = map["scripts"] as? List<Map<String, Any>>
+        val scriptsRaw = map["scripts"] as? List<*>
             ?: throw IllegalArgumentException("Документ не содержит массива scripts")
-
-        val parsed = scriptsRaw.mapNotNull { raw ->
-            ScriptDefinition.fromJsonSafe(gson, gson.toJson(raw))
+        require(scriptsRaw.size <= MAX_SCRIPTS_PER_DOCUMENT) {
+            "В одном документе можно импортировать не более $MAX_SCRIPTS_PER_DOCUMENT сценариев"
         }
-        if (parsed.isEmpty()) {
-            throw IllegalArgumentException("В документе нет валидных сценариев")
+
+        // Reject the whole document on any malformed entry. Silently skipping records
+        // makes a successful-looking import lose user data without an explicit warning.
+        val parsed = scriptsRaw.map { raw ->
+            val scriptMap = raw as? Map<*, *>
+                ?: throw IllegalArgumentException("Документ содержит некорректную запись сценария")
+            ScriptDefinition.fromJsonSafe(gson, gson.toJson(scriptMap))
+                ?: throw IllegalArgumentException("Документ содержит некорректный сценарий")
+        }
+        require(parsed.isNotEmpty()) { "В документе нет сценариев" }
+        if (parsed.map { it.id }.toSet().size != parsed.size) {
+            throw IllegalArgumentException("Документ содержит повторяющиеся идентификаторы сценариев")
         }
         return parsed
     }
