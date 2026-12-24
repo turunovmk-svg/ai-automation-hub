@@ -1,9 +1,11 @@
-## Current implementation checkpoint — 2026-12-24 (verified runtime recovery + AI parsing batch)
+## Current implementation checkpoint — 2026-12-24 (verified AI lifecycle + runtime recovery batch)
 
-- Latest source HEAD `d5406240ba9e64e57ff865ad5a3d7003fb67530b`; exact-head GitHub Actions run [#51537780911](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51537780911) passed Android Kotlin compilation/JVM unit tests and backend checks/tests. No APK packaging.
-- `ExecutionCheckpoint` has a durable `invalidated` tombstone. `ScriptEngine` rejects invalidated resume state. `ScriptRunner` now attempts to persist this tombstone if a completed run's checkpoint cannot be deleted, and invalidates checkpoint state before deleting a rejected pending confirmation. A regression test proves invalidated checkpoints cannot replay external side effects.
+- Latest source HEAD `2a810a28b63548323a87f0698801c3b548efb977`; exact-head GitHub Actions run [#51539131549](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51539131549) passed Android Kotlin compilation/JVM unit tests and backend checks/tests. No APK packaging.
+- AI request limits: description max 8,000 characters, model name max 200, endpoint max 2,048. Tests verify oversized values are rejected before API-key lookup/network request.
+- AI cancellation is now propagated through `AiWorkflowProvider.generate(isCancelled)`, `AiScreen`, `HttpAiProvider` and `HttpEngine.execute`. Leaving the screen can cancel in-flight blocking network I/O; cancellation is propagated instead of converted into a normal provider error. A regression test covers preflight cancellation.
+- `ExecutionCheckpoint` has a durable `invalidated` tombstone. `ScriptEngine` rejects invalidated resume state. `ScriptRunner` attempts to persist this tombstone if a completed run's checkpoint cannot be deleted, and invalidates checkpoint state before removing a rejected pending confirmation. Regression test confirms invalidated checkpoints cannot replay external side effects.
 - `WorkflowValidator.extractJsonObject()` handles braces and escaped quotes inside JSON strings rather than treating them as object boundaries. Tests cover full-object extraction and malformed unterminated strings.
-- Prior verified baseline `c18d5471f0f3c0b1a796682e91664359f55fc08e` passed run [#51537084708](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51537084708). This branch also contains graph validation for AI-generated workflows, iterative AI output limits (100 total steps / nesting depth 5), Worker corrupt-row tolerance, owner isolation tests and the concurrency-test timing fix.
+- Existing branch hardening retained: AI-generated workflows pass graph validation and iterative budgets (100 steps / nesting depth 5); Worker sync skips malformed stored rows and enforces owner isolation; stale/concurrent workflow writes are rejected.
 - Design remains the Compose “Оперативный лист” system: graphite `#0A0B0C`, lime `#C6F24E`, paper `#F3F0E8`, Archivo + IBM Plex Mono, thin rules and no gradients.
 - PR #23 remains open/draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, POCO M5 device test, merge, deployment or release.
 - Overall readiness estimate: `~49%`; remaining work `~51%`. This is a planning estimate, not release readiness.
@@ -11,7 +13,7 @@
 ### План следующих действий
 
 1. Implement durable backend dispatch/status/idempotency and owner-scoped persistence; production execution remains blocked until real Worker/D1/auth configuration is verified.
-2. Implement iteration-aware checkpoint/resume and cancellation while preventing replay of completed side effects.
+2. Complete iteration-aware checkpoints/resume and cancellation while preventing replay of completed side effects.
 3. Complete managed browser plan-act-observe-verify safety: URL/SSRF policy, prompt-injection isolation, document-bound write confirmation and secret-safe logs.
 4. Verify provider/social integration contracts and native Llama Diagnostic inference inside the single `:app` module.
 5. Review professional/beginner UX, accessibility, large fonts and narrow-screen layout; device validation remains separately gated.

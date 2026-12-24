@@ -4,21 +4,22 @@ This is the compact entry point for continuing implementation. The requirements 
 
 ## Current development checkpoint — 2026-12-24
 
-- Latest source HEAD: `d5406240ba9e64e57ff865ad5a3d7003fb67530b`. Exact-head GitHub Actions run [#51537780911](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51537780911) passed both Android Kotlin compilation/JVM unit tests and backend checks/tests. APK packaging was skipped.
-- Runtime recovery hardening: checkpoints now support a durable invalidation tombstone. If successful-run cleanup cannot remove a stale pre-final-step checkpoint, the runner attempts to overwrite it with a non-resumable tombstone; resume rejects invalidated state. Pending-action rejection invalidates the checkpoint before removing the pending confirmation, so a leftover approval cannot resume stale state. Regression test confirms an invalidated checkpoint does not replay a side effect.
-- AI response parsing: `WorkflowValidator.extractJsonObject()` now respects JSON string quoting and escapes, so braces inside model-generated text do not truncate the extracted object. Regression tests cover braces, escaped quotes, full-object extraction and unterminated strings.
-- Previous verified source baseline `c18d5471f0f3c0b1a796682e91664359f55fc08e` passed run [#51537084708](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51537084708). Earlier changes retained in this branch include AI graph validation, output limits (100 steps / nesting depth 5), corrupt-row tolerance in Worker sync and owner-isolation tests.
+- Latest source HEAD: `2a810a28b63548323a87f0698801c3b548efb977`. Exact-head GitHub Actions run [#51539131549](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51539131549) passed Android Kotlin compilation/JVM unit tests and backend checks/tests. APK packaging was skipped.
+- AI provider safety/lifecycle: caller-controlled generation input is bounded (description 8,000 chars, model 200 chars, endpoint 2,048 chars). `AiWorkflowProvider.generate()` now accepts a cancellation signal; `AiScreen` passes its coroutine lifecycle into `HttpAiProvider` and `HttpEngine`, so leaving the screen can cancel blocking network I/O rather than only cancelling UI updates. Regression tests cover oversized inputs and cancellation before credential lookup/network I/O.
+- Runtime recovery: checkpoints support a durable invalidation tombstone. If successful-run cleanup cannot remove a stale pre-final-step checkpoint, the runner attempts to overwrite it with a non-resumable tombstone; resume rejects invalidated state. Pending-action rejection invalidates checkpoint state before removing the pending confirmation.
+- AI response parsing: `WorkflowValidator.extractJsonObject()` respects JSON string quoting and escapes, so braces inside model-generated text do not truncate the extracted object. Tests cover braces, escaped quotes, full-object extraction and unterminated strings.
+- Backend sync hardening retained: stale workflow saves/conflicting versions are rejected; corrupt/non-object persisted JSON rows no longer break the full list response; owner-isolation and concurrency regressions are covered. AI-generated drafts pass `ScriptGraphValidator` and iterative output limits (100 total steps / nesting depth 5).
 - Design remains the existing Compose “Оперативный лист”: graphite `#0A0B0C`, lime `#C6F24E`, paper `#F3F0E8`, Archivo + IBM Plex Mono, no gradients. No duplicate screen or design system introduced.
 - Repository `turunovmk-svg/ai-automation-hub`; branch `fix/p0-main-kotlin-compile-2026-12-22`; PR #23 open/draft/unmerged. `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
 - No APK packaging, POCO M5 test, merge, deployment or release. Readiness remains a rough planning estimate of `~49%`, remaining work `~51%`; this is not a release-readiness certification.
 
 ### План следующих действий
 
-1. Continue with a substantial runtime/backend slice: durable dispatch and status semantics, owner-scoped persistence and idempotent start requests; keep production execution fail-closed until configured and verified.
-2. Implement the managed browser plan-act-observe-verify loop with URL/SSRF policy, prompt-injection isolation, explicit write approval bound to the current document and secret-safe logs.
-3. Complete structured graph execution/recovery, including iteration-aware Loop/Foreach checkpoints and cancellation, without claiming exactly-once side effects where the destination API cannot guarantee them.
+1. Implement durable backend dispatch/status/idempotency and owner-scoped persistence; production execution remains blocked until real Worker/D1/auth configuration is verified.
+2. Complete structured graph execution/recovery, including iteration-aware Loop/Foreach checkpoints and cancellation, without claiming exactly-once side effects where the destination API cannot guarantee them.
+3. Implement the managed browser plan-act-observe-verify loop with URL/SSRF policy, prompt-injection isolation, document-bound write approval and secret-safe logs.
 4. Verify provider/social integration contracts and native Llama Diagnostic inference inside the single `:app` module.
-5. Perform a professional + beginner UX/accessibility review, including large font/narrow-screen behavior; actual-device review remains separately gated.
+5. Perform a professional + beginner UX/accessibility review, including large-font/narrow-screen behavior; actual-device review remains separately gated.
 6. Keep PR #23 draft and `main` unchanged; no APK, device test, merge, deploy or release without explicit approval.
 
 ---
