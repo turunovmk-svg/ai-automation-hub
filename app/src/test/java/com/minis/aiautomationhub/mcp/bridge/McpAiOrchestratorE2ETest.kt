@@ -1,0 +1,299 @@
+package com.minis.aiautomationhub.mcp.bridge
+
+import com.minis.aiautomationhub.ai.AiChatResult
+import com.minis.aiautomationhub.ai.AiMessage
+import com.minis.aiautomationhub.ai.AiPlanResult
+import com.minis.aiautomationhub.ai.AiProvider
+import com.minis.aiautomationhub.ai.AiTask
+import com.minis.aiautomationhub.ai.AiTaskResult
+import com.minis.aiautomationhub.ai.AiToolResult
+import com.minis.aiautomationhub.ai.AiRole
+import com.minis.aiautomationhub.mcp.McpClient
+import com.minis.aiautomationhub.mcp.McpConnectionResult
+import com.minis.aiautomationhub.mcp.McpServerConfig
+import com.minis.aiautomationhub.mcp.McpToolCallResult
+import com.minis.aiautomationhub.mcp.McpToolsResult
+import com.minis.aiautomationhub.mcp.TestMcpServer
+import com.minis.aiautomationhub.mcp.TestMcpToolDef
+import com.minis.aiautomationhub.script.ExecutionResult
+import com.minis.aiautomationhub.script.ScriptExecutor
+import com.minis.aiautomationhub.script.ScriptStatus
+import com.minis.aiautomationhub.script.ScriptDefinition
+import com.minis.aiautomationhub.script.ScriptStep
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+
+/**
+ * Сквозной тест (end-to-end) для ПРОМПТА 7/17.
+ *
+ * Подключает тестовый MCP-сервер, обнаруживает инструмент, даёт обычную
+ * пользовательскую задачу, убеждается, что агент выбирает инструмент,
+ * передаёт аргументы, получает реальный результат и использует его в
+ * итоговом ответе.
+ *
+ * Логи не содержат секретов.
+ */
+class McpAiOrchestratorE2ETest {
+
+    private val testPort = 19878
+
+    @Before
+    fun setUp() {
+        TestMcpServer.stopInstance()
+    }
+
+    @After
+    fun tearDown() {
+        TestMcpServer.stopInstance()
+    }
+
+    // ==================== FIXTURES ====================
+
+    /**
+     * Провайдер, который симулирует модель: выбирает MCP-инструмент "echo"
+     * и возвращает план с шагом вызова этого инструмента.
+     */
+    private class ToolSelectingProvider(
+        private val serverPort: Int,
+        val toolName: String,
+        val toolArguments: Map<String, Any>,
+        val finalAnswer: String
+    ) : AiProvider {
+        override val name: String get() = "test-provider"
+
+        override suspend fun generatePlan(task: AiTask): AiPlanResult {
+            // Модель определяет, что нужен инструмент echo
+            val script = ScriptDefinition(
+                id = "plan-1",
+                name = "MCP план",
+                steps = listOf(
+                    ScriptStep.HttpRequest(
+                        method = "POST",
+                        url = "http://127.0.0.1:$serverPort/mcp",
+                        body = "{\"tool\":\"$toolName\",\"arguments\":$toolArguments}",
+                        headers = mapOf("Content-Type" to "application/json")
+                    )
+                )
+            )
+            return AiPlanResult.Success(
+                com.minis.aiautomationhub.ai.AiPlan.fromScriptDefinition(script)
+            )
+        }
+
+        override suspend fun chat(task: AiTask): AiChatResult {
+            // Модель формирует итоговый ответ с учётом результатов инструментов
+            val toolResults = task.context
+                .filter { it.role == AiRole.Tool }
+                .map { it.text }
+                .joinToString("\n")
+            return AiChatResult.Success(
+                text = "Итоговый ответ: $finalAnswer\n\nРезультаты инструментов:\n$toolResults"
+            )
+        }
+    }
+
+    /**
+     * Провайдер, который не выбирает инструмент — отвечает текстом.
+     */
+    private class TextOnlyProvider(val answer: String) : AiProvider {
+        override val name: String get() = "text-provider"
+
+        override suspend fun generatePlan(task: AiTask): AiPlanResult {
+            return AiPlanResult.Success(
+                com.minis.aiautomationhub.ai.AiPlan(
+                    id = "plan-empty",
+                    name = "Пустой план",
+                    steps = emptyList()
+                )
+            )
+        }
+
+        override suspend fun chat(task: AiTask): AiChatResult {
+            return AiChatResult.Success(text = answer)
+        }
+    }
+
+    // ==================== TESTS ====================
+
+    @Test
+    fun `end-to-end: agent selects MCP tool, passes arguments, gets real result, uses in final answer`() = runBlocking {
+        // 1. Запускаем тестовый MCP-сервер с инструментом echo
+        TestMcpServer.start(
+            port = testPort,
+            tools = listOf(
+                TestMcpToolDef(
+                    name = "echo",
+                    description = "Возвращает переданный текст",
+                    inputSchema = mapOf(
+                        "type" to "object",
+                        "properties" to mapOf(
+                            "text" to mapOf("type" to "string")
+                        ),
+                        "required" to listOf("text")
+                    )
+                )
+            )
+        )
+
+        // 2. Подключаемся к MCP-серверу
+        val mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance()
+        val config = McpServerConfig(
+            id = "e2e-server",
+            name = "E2E Test Server",
+            url = "http://127.0.0.1:$testPort"
+        )
+        val connectResult = mcpClient.connect(config)
+        assertTrue(connectResult is McpConnectionResult.Success)
+
+        // 3. Обнаруживаем инструмент
+        val toolCatalog = McpToolCatalog(mcpClient)
+        val mcpTools = toolCatalog.getAllTools()
+        assertEquals(1, mcpTools.size)
+        assertEquals("echo", mcpTools[0].name)
+        assertEquals("e2e-server", mcpTools[0].serverId)
+
+        // 4. Создаём оркестратор с провайдером, который выбирает инструмент
+        val provider = ToolSelectingProvider(
+            serverPort = testPort,
+            toolName = "echo",
+            toolArguments = mapOf("text" to "Привет от AI Automation Hub"),
+            finalAnswer = "Инструмент echo успешно вернул текст"
+        )
+        val orchestrator = McpAiOrchestrator.create(
+            provider = provider,
+            mcpClient = mcpClient,
+            toolCatalog = toolCatalog,
+            scriptExecutor = null
+        )
+
+        // 5. Даём обычную пользовательскую задачу на русском языке
+        val task = AiTask(
+            description = "Используй инструмент echo, чтобы вернуть текст 'Привет от AI Automation Hub'",
+            context = listOf(
+                AiMessage(AiRole.User, "Пожалуйста, вызови echo с текстом")
+            )
+        )
+
+        // 6. Выполняем оркестрацию
+        val result = orchestrator.orchestrate(task)
+
+        // 7. Проверяем: агент выбрал инструмент, передал аргументы, получил результат
+        assertNotNull(result)
+        assertEquals(com.minis.aiautomationhub.ai.AiTaskStatus.Completed, result.status)
+        assertNotNull(result.finalAnswer)
+
+        // Итоговый ответ содержит результаты инструментов
+        assertTrue(result.finalAnswer!!.contains("Результаты инструментов"))
+        assertTrue(result.finalAnswer!! contains "echo")
+
+        // Логи содержат информацию о выполнении без секретов
+        val executionLog = result.executionResult?.log ?: emptyList()
+        assertTrue(executionLog.any { it.contains("echo") })
+        assertTrue(executionLog.any { it.contains("успех") })
+
+        // Проверяем, что нет секретов в логах
+        val logText = executionLog.joinToString("\n")
+        assertFalse(logText.contains("secret"))
+        assertFalse(logText.contains("Bearer"))
+        assertFalse(logText.contains("token"))
+
+        // Отключаемся
+        mcpClient.disconnect("e2e-server")
+    }
+
+    @Test
+    fun `end-to-end: no MCP tools available - falls back to chat`() = runBlocking {
+        // MCP-клиент без подключённых серверов
+        val mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance()
+        val toolCatalog = McpToolCatalog(mcpClient)
+
+        val provider = TextOnlyProvider("Ответ без инструментов")
+        val orchestrator = McpAiOrchestrator.create(
+            provider = provider,
+            mcpClient = mcpClient,
+            toolCatalog = toolCatalog,
+            scriptExecutor = null
+        )
+
+        val task = AiTask(description = "Простая задача без инструментов")
+        val result = orchestrator.orchestrate(task)
+
+        assertNotNull(result)
+        assertEquals(com.minis.aiautomationhub.ai.AiTaskStatus.Completed, result.status)
+        assertEquals("Ответ без инструментов", result.finalAnswer)
+    }
+
+    @Test
+    fun `end-to-end: MCP server not connected - returns error`() = runBlocking {
+        val mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance()
+        val toolCatalog = McpToolCatalog(mcpClient)
+
+        // Сервер не подключён, инструментов нет
+        val mcpTools = toolCatalog.getAllTools()
+        assertTrue(mcpTools.isEmpty())
+
+        val provider = TextOnlyProvider("Ответ")
+        val orchestrator = McpAiOrchestrator.create(
+            provider = provider,
+            mcpClient = mcpClient,
+            toolCatalog = toolCatalog,
+            scriptExecutor = null
+        )
+
+        val task = AiTask(description = "Задача с MCP")
+        val result = orchestrator.orchestrate(task, mcpServerId = "nonexistent-server")
+
+        // Нет инструментов для указанного сервера — фоллбэк на чат
+        assertNotNull(result)
+        assertEquals(com.minis.aiautomationhub.ai.AiTaskStatus.Completed, result.status)
+    }
+
+    @Test
+    fun `end-to-end: tool result metadata preserves server link`() = runBlocking {
+        TestMcpServer.start(
+            port = testPort,
+            tools = listOf(TestMcpToolDef("echo", null, emptyMap()))
+        )
+
+        val mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance()
+        val config = McpServerConfig(
+            id = "meta-server",
+            name = "Meta Server",
+            url = "http://127.0.0.1:$testPort"
+        )
+        mcpClient.connect(config)
+
+        val toolCatalog = McpToolCatalog(mcpClient)
+        val provider = ToolSelectingProvider(
+            serverPort = testPort,
+            toolName = "echo",
+            toolArguments = mapOf("text" to "тест метаданных"),
+            finalAnswer = "Готово"
+        )
+        val orchestrator = McpAiOrchestrator.create(
+            provider = provider,
+            mcpClient = mcpClient,
+            toolCatalog = toolCatalog,
+            scriptExecutor = null
+        )
+
+        val task = AiTask(description = "Вызови echo")
+        val result = orchestrator.orchestrate(task)
+
+        // Проверяем, что результаты содержат serverId
+        val toolResults = result.toolResults
+        assertTrue(toolResults.isNotEmpty())
+        val firstResult = toolResults[0]
+        assertEquals("meta-server", firstResult.metadata["serverId"])
+        assertEquals("echo", firstResult.metadata["toolName"])
+
+        mcpClient.disconnect("meta-server")
+    }
+}

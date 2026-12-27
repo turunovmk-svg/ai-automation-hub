@@ -278,8 +278,8 @@ object TikTokPublisher {
         val client = OkHttpClient.Builder()
             .dns(object : Dns {
                 override fun lookup(hostname: String): List<InetAddress> {
-                    if (hostname.equals(host, ignoreCase = true)) return addresses
-                    throw UnknownHostException("Unexpected upload host")
+                    return if (hostname.equals(host, ignoreCase = true)) addresses
+                    else throw UnknownHostException("Unexpected upload host")
                 }
             })
             .followRedirects(false)

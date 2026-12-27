@@ -1,0 +1,145 @@
+package com.minis.aiautomationhub.integration.connectors
+
+import com.minis.aiautomationhub.script.HttpResult
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import kotlinx.coroutines.runBlocking
+
+class AiEndpointConnectorTest {
+
+    private lateinit var connector: TestAiEndpointConnector
+
+    @Before
+    fun setUp() {
+        connector = TestAiEndpointConnector()
+    }
+
+    @Test
+    fun `connector properties`() {
+        assertEquals("ai-endpoint", connector.id)
+        assertEquals("AI Endpoint", connector.name)
+        assertEquals(ConnectorType.REST_API, connector.type)
+        assertTrue(connector.capabilities.contains(ConnectorCapability.READ))
+        assertFalse(connector.capabilities.contains(ConnectorCapability.WRITE))
+        assertFalse(connector.requiresPermission)
+        assertEquals(listOf("checkHealth"), connector.availableActions)
+    }
+
+    @Test
+    fun `test connection with base URL`() = runBlocking {
+        connector.config = connector.config.copy(baseUrl = "https://api.example.com/generate")
+        connector.setMakeRequestResult(
+            url = "https://api.example.com/generate",
+            result = HttpResult(
+                success = true,
+                statusCode = 200,
+                body = "OK",
+                errorMessage = null
+            )
+        )
+
+        val result = connector.testConnection()
+        assertTrue(result.success)
+        assertTrue(result.detail.contains("ответил"))
+    }
+
+    @Test
+    fun `test connection no base URL`() = runBlocking {
+        connector.config = connector.config.copy(baseUrl = null)
+
+        val result = connector.testConnection()
+        assertFalse(result.success)
+        assertTrue(result.detail.contains("не настроен"))
+    }
+
+    @Test
+    fun `test connection invalid URL`() = runBlocking {
+        connector.config = connector.config.copy(baseUrl = "not-a-url")
+
+        val result = connector.testConnection()
+        assertFalse(result.success)
+        assertTrue(result.detail.contains("Некорректный"))
+    }
+
+    @Test
+    fun `test connection 500 error`() = runBlocking {
+        connector.config = connector.config.copy(baseUrl = "https://api.example.com/generate")
+        connector.setMakeRequestResult(
+            url = "https://api.example.com/generate",
+            result = HttpResult(
+                success = false,
+                statusCode = 500,
+                body = "",
+                errorMessage = "Internal Server Error"
+            )
+        )
+
+        val result = connector.testConnection()
+        assertFalse(result.success)
+        val error = result as ConnectorResult.Error
+        assertTrue(error.retryable) // 500 is retryable
+    }
+
+    @Test
+    fun `call checkHealth delegates to testEndpoint`() = runBlocking {
+        connector.config = connector.config.copy(baseUrl = "https://api.example.com/generate")
+        connector.setMakeRequestResult(
+            url = "https://api.example.com/generate",
+            result = HttpResult(
+                success = true,
+                statusCode = 200,
+                body = "OK",
+                errorMessage = null
+            )
+        )
+
+        val result = connector.call(action = "checkHealth", params = emptyMap())
+        assertTrue(result is ConnectorResult.Success)
+        assertEquals("healthy", (result as ConnectorResult.Success).data)
+    }
+
+    @Test
+    fun `call unsupported action`() = runBlocking {
+        val result = connector.call(action = "generateText", params = emptyMap())
+        assertTrue(result is ConnectorResult.Error)
+        assertTrue(result.message.contains("не поддерживается"))
+    }
+
+    // ==================== TEST DOUBLE ====================
+
+    private class TestAiEndpointConnector : AiEndpointConnector(
+        secretStore = TestSecretStore(),
+        httpEngine = com.minis.aiautomationhub.script.HttpEngine()
+    ) {
+        private val makeRequestResults = mutableMapOf<String, HttpResult>()
+
+        fun setMakeRequestResult(url: String, result: HttpResult) {
+            makeRequestResults[url] = result
+        }
+
+        override suspend fun makeRequest(
+            method: String,
+            url: String,
+            headers: Map<String, String> = emptyMap(),
+            body: String? = null,
+            isCancelled: () -> Boolean = { false }
+        ): com.minis.aiautomationhub.script.HttpResult {
+            return makeRequestResults[url] ?: super.makeRequest(method, url, headers, body, isCancelled)
+        }
+    }
+
+    private class TestSecretStore : com.minis.aiautomationhub.script.SecretStore {
+        val values = mutableMapOf<String, String>()
+
+        override fun get(name: String): String? = values[name]
+        override fun put(name: String, value: String) { values[name] = value }
+        override fun delete(name: String) { values.remove(name) }
+        override fun names(): List<String> = values.keys.toList()
+        override fun replaceAll(values: Map<String, String>) { this.values.clear(); this.values.putAll(values) }
+        override fun corruptedNames(): Set<String> = emptySet()
+    }
+}

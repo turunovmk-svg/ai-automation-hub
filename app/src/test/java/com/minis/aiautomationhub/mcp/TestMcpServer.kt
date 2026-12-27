@@ -1,0 +1,252 @@
+package com.minis.aiautomationhub.mcp
+
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.OutputStream
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Встроенный тестовый MCP-сервер для интеграционных тестов.
+ *
+ * Реализует минимальный набор MCP методов:
+ * - initialize → возвращает InitializeResult
+ * - notifications/initialized → подтверждение
+ * - tools/list → возвращает список инструментов
+ * - tools/call → возвращает результат вызова
+ *
+ * Сервер проверяет Bearer токен в заголовке Authorization, если задан expectedBearerToken.
+ * Не используется в продакшене — только для тестов.
+ */
+class TestMcpServer private constructor(
+    private val port: Int,
+    private val expectedBearerToken: String?,
+    private val tools: List<InternalTestMcpTool>
+) {
+
+    private val serverSocket: ServerSocket = ServerSocket(port)
+    private val running = AtomicBoolean(true)
+    private val executor = Executors.newSingleThreadExecutor()
+
+    private data class InternalTestMcpTool(
+        val name: String,
+        val description: String?,
+        val inputSchema: Map<String, Any>
+    )
+
+    init {
+        executor.execute { acceptLoop() }
+    }
+
+    private fun acceptLoop() {
+        while (running.get()) {
+            try {
+                val client = serverSocket.accept()
+                executor.execute { handleClient(client) }
+            } catch (e: Exception) {
+                if (running.get()) throw e
+            }
+        }
+    }
+
+    private fun handleClient(client: Socket) {
+        client.use {
+            val reader = BufferedReader(InputStreamReader(client.getInputStream()))
+            val requestLine = reader.readLine() ?: return
+            if (!requestLine.startsWith("POST")) {
+                sendError(client, 405, "Method Not Allowed")
+                return
+            }
+
+            // Read headers
+            var contentLength = 0
+            var authHeader: String? = null
+            var line: String?
+            while (true) {
+                line = reader.readLine()
+                if (line.isNullOrBlank()) break
+                if (line.startsWith("Content-Length:")) {
+                    contentLength = line.substringAfter(":").trim().toInt()
+                }
+                if (line.startsWith("Authorization:")) {
+                    authHeader = line.substringAfter(":").trim()
+                }
+            }
+
+            // Check bearer token
+            if (expectedBearerToken != null) {
+                val expected = "Bearer $expectedBearerToken"
+                if (authHeader != expected) {
+                    sendError(client, 401, "Unauthorized")
+                    return
+                }
+            }
+
+            // Read body
+            val body = if (contentLength > 0) {
+                val buf = CharArray(contentLength)
+                reader.read(buf, 0, contentLength)
+                String(buf)
+            } else ""
+
+            // Parse JSON-RPC
+            val response = try {
+                val obj = org.json.JSONObject(body)
+                val method = obj.optString("method", null)
+                val id = obj.opt("id")
+                val params = obj.optJSONObject("params")
+
+                when (method) {
+                    "initialize" -> {
+                        JSONObject().apply {
+                            put("jsonrpc", "2.0")
+                            put("id", id)
+                            put("result", JSONObject().apply {
+                                put("protocolVersion", "2024-11-05")
+                                put("serverInfo", JSONObject().apply {
+                                    put("name", "Test MCP Server")
+                                    put("version", "1.0.0")
+                                })
+                                put("capabilities", JSONObject().apply {
+                                    put("tools", JSONObject())
+                                })
+                            })
+                        }
+                    }
+                    "notifications/initialized" -> null // no response for notification
+                    "tools/list" -> {
+                        JSONObject().apply {
+                            put("jsonrpc", "2.0")
+                            put("id", id)
+                            put("result", JSONObject().apply {
+                                put("tools", JSONArray().apply {
+                                    tools.forEach { tool ->
+                                        put(JSONObject().apply {
+                                            put("name", tool.name)
+                                            tool.description?.let { put("description", it) }
+                                            put("inputSchema", org.json.JSONObject(tool.inputSchema))
+                                        })
+                                    }
+                                })
+                            })
+                        }
+                    }
+                    "tools/call" -> {
+                        val toolName = params?.optString("name", null)
+                        val args = params?.optJSONObject("arguments")?.toMap() ?: emptyMap()
+                        val tool = tools.find { it.name == toolName }
+                        if (tool == null) {
+                            JSONObject().apply {
+                                put("jsonrpc", "2.0")
+                                put("id", id)
+                                put("error", JSONObject().apply {
+                                    put("code", -32602)
+                                    put("message", "Unknown tool: $toolName")
+                                })
+                            }
+                        } else {
+                            JSONObject().apply {
+                                put("jsonrpc", "2.0")
+                                put("id", id)
+                                put("result", JSONObject().apply {
+                                    put("content", JSONArray().apply {
+                                        put(JSONObject().apply {
+                                            put("type", "text")
+                                            put("text", "Result from ${tool.name} with args: $args")
+                                        })
+                                    })
+                                    put("isError", false)
+                                })
+                            }
+                        }
+                    }
+                    else -> {
+                        JSONObject().apply {
+                            put("jsonrpc", "2.0")
+                            put("id", id)
+                            put("error", JSONObject().apply {
+                                put("code", -32601)
+                                put("message", "Method not found: $method")
+                            })
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                JSONObject().apply {
+                    put("jsonrpc", "2.0")
+                    put("id", org.json.JSONObject.NULL)
+                    put("error", JSONObject().apply {
+                        put("code", -32700)
+                        put("message", "Parse error: ${e.message}")
+                    })
+                }
+            }
+
+            if (response != null) {
+                val responseBody = response.toString()
+                client.getOutputStream().use { output: OutputStream ->
+                    output.write(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${responseBody.length}\r\n\r\n".toByteArray()
+                    )
+                    output.write(responseBody.toByteArray())
+                    output.flush()
+                }
+            } else {
+                // Notification - just acknowledge
+                client.getOutputStream().use { output: OutputStream ->
+                    output.write("HTTP/1.1 204 No Content\r\n\r\n".toByteArray())
+                    output.flush()
+                }
+            }
+        }
+    }
+
+    private fun sendError(client: Socket, statusCode: Int, message: String) {
+        val body = "{\"error\":\"$message\"}"
+        client.getOutputStream().use { output: OutputStream ->
+            output.write(
+                "HTTP/1.1 $statusCode $message\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\n\r\n".toByteArray()
+            )
+            output.write(body.toByteArray())
+            output.flush()
+        }
+    }
+
+    fun stop() {
+        running.set(false)
+        try { serverSocket.close() } catch (e: Exception) {}
+        executor.shutdownNow()
+    }
+
+    companion object {
+        @Volatile private var instance: TestMcpServer? = null
+
+        fun start(
+            port: Int = 9876,
+            bearerToken: String? = null,
+            tools: List<TestMcpToolDef> = emptyList()
+        ): TestMcpServer {
+            val internalTools = tools.map { InternalTestMcpTool(it.name, it.description, it.inputSchema) }
+            instance?.stop()
+            return TestMcpServer(port, bearerToken, internalTools).also { instance = it }
+        }
+
+        fun stopInstance() {
+            instance?.stop()
+            instance = null
+        }
+    }
+}
+
+/**
+ * Описание инструмента для тестового сервера.
+ */
+data class TestMcpToolDef(
+    val name: String,
+    val description: String?,
+    val inputSchema: Map<String, Any>
+)

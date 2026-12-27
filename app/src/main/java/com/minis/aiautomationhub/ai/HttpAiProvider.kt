@@ -5,7 +5,6 @@ import com.minis.aiautomationhub.script.HttpRequestSpec
 import com.minis.aiautomationhub.script.SecretStore
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.CancellationException
 
 /**
  * AI-провайдер через OpenAI-совместимый HTTP API (/chat/completions).
@@ -31,7 +30,9 @@ class HttpAiProvider(
     private val secretStore: SecretStore,
     private val httpEngine: HttpEngine = HttpEngine(),
     private val timeoutMs: Long = 60_000
-) : AiWorkflowProvider {
+) : AiProvider {
+
+    override val name: String get() = "http-ai"
 
     /**
      * Suggest one next action using page text explicitly supplied by the user.
@@ -45,8 +46,6 @@ class HttpAiProvider(
         require(pageUrl.startsWith("https://", ignoreCase = true)) { "Для AI-действий нужен HTTPS-сайт" }
         require(pageText.isNotBlank()) { "Сначала прочитайте текст страницы" }
         require(pageText.length <= 12_000) { "Текст страницы слишком большой" }
-        require(baseUrl.length <= MAX_BASE_URL_CHARS) { "AI endpoint слишком длинный" }
-        require(model.length <= MAX_MODEL_NAME_CHARS) { "Название модели слишком длинное" }
         require(baseUrl.isNotBlank() && model.isNotBlank()) { "Не заданы endpoint или модель AI-провайдера" }
         val endpoint = runCatching { java.net.URI(baseUrl.trim()) }.getOrNull()
         require(endpoint != null && endpoint.scheme.equals("https", ignoreCase = true) &&
@@ -72,7 +71,7 @@ class HttpAiProvider(
                 put(JSONObject().put("role", "user").put("content", userPrompt))
             })
         }.toString()
-        if (isCancelled()) throw CancellationException("AI request cancelled")
+        if (isCancelled()) throw IllegalStateException("AI-запрос отменён")
         val response = httpEngine.execute(
             HttpRequestSpec(
                 method = "POST",
@@ -88,28 +87,12 @@ class HttpAiProvider(
         }
         val content = JSONObject(response.body).getJSONArray("choices")
             .getJSONObject(0).getJSONObject("message").getString("content")
-        if (isCancelled()) throw CancellationException("AI request cancelled")
         return parseBrowserActionSuggestion(content)
     }
 
-    override fun generate(
-        description: String,
-        existingScriptIds: Set<String>,
-        isCancelled: () -> Boolean
-    ): AiResult {
-        if (isCancelled()) throw CancellationException("AI request cancelled")
+    fun generate(description: String, existingScriptIds: Set<String>): AiResult {
         if (description.isBlank()) {
             return AiResult.Error("Введите описание сценария")
-        }
-        // Bound caller-controlled prompt/config size before allocating request JSON or reading credentials.
-        if (description.length > MAX_DESCRIPTION_CHARS) {
-            return AiResult.Error("Описание слишком длинное (максимум 8000 символов)")
-        }
-        if (baseUrl.length > MAX_BASE_URL_CHARS) {
-            return AiResult.Error("AI endpoint слишком длинный")
-        }
-        if (model.length > MAX_MODEL_NAME_CHARS) {
-            return AiResult.Error("Название модели слишком длинное")
         }
         if (baseUrl.isBlank() || model.isBlank()) {
             return AiResult.Error("Не заданы endpoint или модель AI-провайдера")
@@ -151,8 +134,7 @@ class HttpAiProvider(
             timeoutMs = timeoutMs
         )
 
-        val response = httpEngine.execute(spec, isCancelled)
-        if (isCancelled()) throw CancellationException("AI request cancelled")
+        val response = httpEngine.execute(spec)
         if (!response.success) {
             // Не показываем произвольные сетевые ошибки: они могут содержать
             // фрагменты запроса, заголовки или другие пользовательские данные.
@@ -173,16 +155,135 @@ class HttpAiProvider(
             val script = WorkflowValidator.validate(scriptJson, existingScriptIds)
             AiResult.Success(script)
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             AiResult.Error("AI вернул некорректный ответ")
         }
     }
 
-    companion object {
-        internal const val MAX_DESCRIPTION_CHARS = 8_000
-        internal const val MAX_MODEL_NAME_CHARS = 200
-        internal const val MAX_BASE_URL_CHARS = 2_048
+    /**
+     * Единый метод генерации плана через интерфейс [AiProvider].
+     * Переиспользует существующую логику [generate] и оборачивает результат в [AiPlan].
+     */
+    override suspend fun generatePlan(task: AiTask): AiPlanResult {
+        val existingIds = emptySet<String>()
+        val result = generate(task.description, existingIds)
+        return when (result) {
+            is AiResult.Success -> {
+                AiPlanResult.Success(AiPlan.fromScriptDefinition(result.script))
+            }
+            is AiResult.Error -> {
+                AiPlanResult.Error(message = result.message, provider = name)
+            }
+        }
+    }
 
+    /**
+     * Чат-режим: отвечает текстом без создания плана.
+     * Используется, когда инструменты не нужны. Не требует JSON-схемы в ответе.
+     */
+    override suspend fun chat(task: AiTask): AiChatResult {
+        if (baseUrl.isBlank() || model.isBlank()) {
+            return AiChatResult.Error(
+                message = "Не заданы endpoint или модель AI-провайдера",
+                provider = name
+            )
+        }
+        val endpoint = runCatching { java.net.URI(baseUrl.trim()) }.getOrNull()
+        if (endpoint == null || !endpoint.scheme.equals("https", ignoreCase = true) ||
+            endpoint.host.isNullOrBlank() || endpoint.userInfo != null ||
+            endpoint.query != null || endpoint.fragment != null
+        ) {
+            return AiChatResult.Error(
+                message = "AI endpoint должен быть корректным HTTPS URL без встроенных учётных данных",
+                provider = name
+            )
+        }
+        val apiKey = secretStore.get(apiKeySecretName)
+            ?: return AiChatResult.Error(
+                message = "Секрет '$apiKeySecretName' не найден. Добавьте его на экране «Секреты».",
+                provider = name
+            )
+
+        val systemPrompt = task.systemInstruction ?: """
+            Ты — полезный ассистент AI Automation Hub. Отвечай на русском языке кратко и по существу.
+            Не обещай выполнить действия, которые не можешь выполнить. Не включай секреты, пароли,
+            API-ключи или другие конфиденциальные данные в свои ответы. Если пользователь просит
+            сделать что-то, что требует доступа к устройству или сети, объясни, что для этого
+            нужно создать сценарий автоматизации.
+        """.trimIndent()
+
+        val historyText = task.context.joinToString("\n") { msg ->
+            "${msg.role}: ${msg.text}"
+        }
+
+        val userPrompt = """
+            ${if (historyText.isNotBlank()) "История диалога:\n$historyText\n\n" else ""}
+            Запрос пользователя: ${task.description}
+        """.trimIndent()
+
+        val body = JSONObject().apply {
+            put("model", model)
+            put("temperature", 0.3)
+            put("messages", JSONArray().apply {
+                put(JSONObject().apply {
+                    put("role", "system")
+                    put("content", systemPrompt)
+                })
+                put(JSONObject().apply {
+                    put("role", "user")
+                    put("content", userPrompt)
+                })
+            })
+        }.toString()
+
+        val url = baseUrl.trim().trimEnd('/') + "/chat/completions"
+        val spec = HttpRequestSpec(
+            method = "POST",
+            url = url,
+            headers = mapOf(
+                "Authorization" to "Bearer $apiKey",
+                "Content-Type" to "application/json"
+            ),
+            body = body,
+            timeoutMs = timeoutMs
+        )
+
+        val response = httpEngine.execute(spec)
+        if (!response.success) {
+            return AiChatResult.Error(
+                message = "Ошибка запроса к AI-провайдеру (HTTP ${response.statusCode})",
+                provider = name
+            )
+        }
+        if (response.statusCode >= 400) {
+            return AiChatResult.Error(
+                message = "AI-провайдер вернул HTTP ${response.statusCode}",
+                provider = name
+            )
+        }
+
+        return try {
+            val root = JSONObject(response.body)
+            val content = root.getJSONArray("choices")
+                .getJSONObject(0)
+                .getJSONObject("message")
+                .getString("content")
+            if (content.isBlank()) {
+                AiChatResult.Error(
+                    message = "AI вернул пустой ответ",
+                    provider = name
+                )
+            } else {
+                AiChatResult.Success(text = content)
+            }
+        } catch (e: Exception) {
+            AiChatResult.Error(
+                message = "AI вернул некорректный ответ",
+                provider = name
+            )
+        }
+    }
+
+    companion object {
         /**
          * Промпт со схемой формата. Не содержит никаких секретов приложения.
          */

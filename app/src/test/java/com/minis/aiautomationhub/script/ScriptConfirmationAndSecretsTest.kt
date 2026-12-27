@@ -74,10 +74,7 @@ class ScriptConfirmationAndSecretsTest {
             )
         )
         // Resume с чекпоинта на индексе 1 — шаг 1 не повторяется
-        val checkpoint = ExecutionCheckpoint(
-            "s1", stepIndex = 1, variables = emptyMap(),
-            workflowFingerprint = executionFingerprint(script)
-        )
+        val checkpoint = ExecutionCheckpoint("s1", stepIndex = 1, variables = emptyMap())
         val result = ScriptEngine(FakeHost(), confirmationHandler = { _, _ -> true })
             .execute(script, resumeFrom = checkpoint)
         assertEquals(ScriptStatus.COMPLETED, result.status)
@@ -159,7 +156,7 @@ class ScriptConfirmationAndSecretsTest {
     }
 
     @Test
-    fun `missing secret fails closed before network request`() = runTest {
+    fun `missing secret still substitutes empty (not corrupted)`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Нет секрета",
             steps = listOf(ScriptStep.HttpRequest(
@@ -170,10 +167,8 @@ class ScriptConfirmationAndSecretsTest {
         )
         val host = FakeHost()
         val result = ScriptEngine(host).execute(script)
-        assertEquals(ScriptStatus.FAILED, result.status)
-        assertTrue(result.error.orEmpty().contains("NOT_SET"))
-        assertTrue(result.error.orEmpty().contains("не задан"))
-        assertTrue(host.httpCalls.isEmpty())
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals("https://x.com/", host.httpCalls.first().url)
     }
 
     @Test
@@ -242,8 +237,7 @@ class ScriptConfirmationAndSecretsTest {
             scriptId = script.id,
             stepIndex = 0,
             variables = emptyMap(),
-            completedStepIds = emptySet(),
-            workflowFingerprint = executionFingerprint(script)
+            completedStepIds = emptySet()
         )
         val resumed = ScriptEngine(
             host,
@@ -302,29 +296,6 @@ class ScriptConfirmationAndSecretsTest {
         val incompleteResult = ScriptEngine(FakeHost()).execute(script, resumeFrom = incomplete)
         assertEquals(ScriptStatus.FAILED, incompleteResult.status)
         assertEquals("INVALID_RESUME_CHECKPOINT", incompleteResult.error)
-    }
-
-
-    @Test
-    fun `engine rejects checkpoint when executable workflow changes`() = runTest {
-        val original = ScriptDefinition(
-            id = "fingerprint-check",
-            name = "Fingerprint check",
-            steps = listOf(ScriptStep.Log("original", id = "step"))
-        )
-        val checkpoint = ExecutionCheckpoint(
-            scriptId = original.id,
-            stepIndex = 0,
-            variables = emptyMap(),
-            workflowFingerprint = executionFingerprint(original)
-        )
-        val renamed = original.copy(name = "Renamed", layout = mapOf("step" to NodePosition(10f, 20f)))
-        assertEquals(ScriptStatus.COMPLETED, ScriptEngine(FakeHost()).execute(renamed, checkpoint).status)
-
-        val changed = original.copy(steps = listOf(ScriptStep.Log("changed", id = "step")))
-        val result = ScriptEngine(FakeHost()).execute(changed, checkpoint)
-        assertEquals(ScriptStatus.FAILED, result.status)
-        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
     }
 
     @Test

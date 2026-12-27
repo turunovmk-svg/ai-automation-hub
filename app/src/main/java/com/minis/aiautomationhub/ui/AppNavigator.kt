@@ -5,7 +5,6 @@ package com.minis.aiautomationhub.ui
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -39,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.minis.aiautomationhub.script.NodePosition
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.script.ScriptDefinition
@@ -46,8 +46,12 @@ import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptRunner
 import com.minis.aiautomationhub.script.ScheduleManager
 import com.minis.aiautomationhub.script.ScriptStep
+import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ScriptStatus
-import kotlinx.coroutines.CancellationException
+import com.minis.aiautomationhub.mcp.McpClientImpl
+import com.minis.aiautomationhub.mcp.McpServerConfig
+import com.minis.aiautomationhub.security.AuthorizationChecker
+import com.minis.aiautomationhub.security.SecurityGuard
 import kotlinx.coroutines.launch
 
 /**
@@ -75,10 +79,7 @@ fun AppNavigator(activity: ComponentActivity) {
 
     // P0-fix PC-01: prefs должен быть объявлен ДО использования в startRoute
     val prefs: SharedPreferences = context.getSharedPreferences("ai_automation_hub_app", Context.MODE_PRIVATE)
-    // One unified experience: first launch opens the same Home screen as every later launch.
-    if (prefs.getBoolean("first_run", true)) {
-        prefs.edit().putBoolean("first_run", false).apply()
-    }
+    var firstRun by remember { mutableStateOf(prefs.getBoolean("first_run", true)) }
 
     val startRoute = remember {
         when (prefs.getString("start_route", null)) {
@@ -109,6 +110,65 @@ fun AppNavigator(activity: ComponentActivity) {
     var scenarioIdToView by remember { mutableStateOf<String?>(null) }
     var currentEditingScript by remember { mutableStateOf<ScriptDefinition?>(null) }
 
+    fun ensureWelcomeDemo(): ScriptDefinition? {
+        val repository = ScriptRepository.getInstance(context)
+        val demoId = "demo-welcome"
+        repository.getScriptById(demoId)?.let { return it }
+        val demo = ScriptDefinition(
+            id = demoId,
+            name = "Демо: проверка условия",
+            version = 1,
+            steps = listOf(
+                ScriptStep.SetVariable("score", ScriptValue.Num(42.0), id = "demo-v1"),
+                ScriptStep.Condition(
+                    left = ScriptValue.Str("{{score}}"),
+                    operator = ">=",
+                    right = ScriptValue.Num(30.0),
+                    onTrue = listOf(
+                        ScriptStep.Notification("Демо", "Порог пройден: {{score}}", id = "demo-t1")
+                    ),
+                    onFalse = listOf(
+                        ScriptStep.Notification("Демо", "Порог не пройден: {{score}}", id = "demo-f1")
+                    ),
+                    id = "demo-c1"
+                )
+            ),
+            layout = mapOf(
+                "demo-v1" to NodePosition(24f, 24f),
+                "demo-c1" to NodePosition(24f, 150f),
+                "demo-t1" to NodePosition(280f, 240f),
+                "demo-f1" to NodePosition(24f, 340f)
+            )
+        )
+        return if (repository.saveScript(demo)) demo else repository.getScriptById(demoId)
+    }
+
+    if (firstRun) {
+        OnboardingScreen(
+            onRunDemo = {
+                prefs.edit().putBoolean("first_run", false).commit()
+                firstRun = false
+                val demo = ensureWelcomeDemo()
+                if (demo != null) scope.launch { ScriptRunner(context).run(demo) }
+                selectedRoute = HubScreenRoute.Home
+            },
+            onOpenScenario = {
+                val demo = ensureWelcomeDemo()
+                if (demo != null) {
+                    prefs.edit().putBoolean("first_run", false).commit()
+                    firstRun = false
+                    scenarioIdToView = demo.id
+                    selectedRoute = HubScreenRoute.History
+                }
+            },
+            onSkip = {
+                prefs.edit().putBoolean("first_run", false).commit()
+                firstRun = false
+            }
+        )
+        return
+    }
+
     val runScript: (ScriptDefinition) -> Unit = { script ->
         scope.launch {
             val runner = ScriptRunner(context)
@@ -137,30 +197,16 @@ fun AppNavigator(activity: ComponentActivity) {
         }
     }
 
-    val confirmDecision: (ScriptDefinition, String, Boolean, (String?) -> Unit) -> Unit =
-        { script, pendingConfirmationId, approved, onComplete ->
-            scope.launch {
-                var feedback: String? = null
-                try {
-                    val runner = ScriptRunner(context)
-                    feedback = if (approved) {
-                        confirmationDecisionError(approved = true, result = runner.approvePending(script, pendingConfirmationId))
-                    } else {
-                        confirmationDecisionError(
-                            approved = false,
-                            rejectionSaved = runner.rejectPending(script, pendingConfirmationId)
-                        )
-                    }
-                } catch (cancelled: CancellationException) {
-                    feedback = "Операция прервана. Проверьте состояние сценария перед повторным решением."
-                    throw cancelled
-                } catch (_: Exception) {
-                    feedback = "Не удалось завершить решение. Обновите экран и проверьте состояние сценария."
-                } finally {
-                    onComplete(feedback)
-                }
+    val confirmDecision: (ScriptDefinition, Boolean) -> Unit = { script, approved ->
+        scope.launch {
+            val runner = ScriptRunner(context)
+            if (approved) {
+                runner.approvePending(script)
+            } else {
+                runner.rejectPending(script)
             }
         }
+    }
 
     HubTheme(themeMode = themeMode.value) {
         if (isTablet) {
@@ -209,7 +255,7 @@ private fun TabletLayout(
     onRunScript: (ScriptDefinition) -> Unit,
     onThemeSwitch: () -> Unit,
     onSettingsRestored: () -> Unit,
-    onConfirmDecision: (ScriptDefinition, String, Boolean, (String?) -> Unit) -> Unit = { _, _, _, done -> done(null) },
+    onConfirmDecision: (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
     prefs: SharedPreferences
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
@@ -260,7 +306,7 @@ private fun PhoneLayout(
     onRunScript: (ScriptDefinition) -> Unit,
     onThemeSwitch: () -> Unit,
     onSettingsRestored: () -> Unit,
-    onConfirmDecision: (ScriptDefinition, String, Boolean, (String?) -> Unit) -> Unit = { _, _, _, done -> done(null) },
+    onConfirmDecision: (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
     prefs: SharedPreferences
 ) {
     Scaffold(
@@ -314,7 +360,7 @@ private fun ScreenContent(
     onRunScript: (ScriptDefinition) -> Unit,
     onThemeSwitch: () -> Unit,
     onSettingsRestored: () -> Unit,
-    onConfirmDecision: (ScriptDefinition, String, Boolean, (String?) -> Unit) -> Unit = { _, _, _, done -> done(null) },
+    onConfirmDecision: (ScriptDefinition, Boolean) -> Unit = { _, _ -> },
     prefs: SharedPreferences
 ) {
     val colors = hubColors()
@@ -360,12 +406,9 @@ private fun ScreenContent(
                             steps = emptyList(),
                             layout = null
                         )
-                        val saved = runCatching { repository.saveScript(newScript) }.getOrDefault(false)
-                        if (saved) {
+                        if (repository.saveScript(newScript)) {
                             onEditingScriptChange(newScript)
                             onRouteChange(HubScreenRoute.Scenarios)
-                        } else {
-                            showScenarioPersistenceFailure(context, "создать сценарий")
                         }
                     },
                     onScriptClick = { script ->
@@ -413,21 +456,15 @@ private fun ScreenContent(
                             steps = emptyList(),
                             layout = null
                         )
-                        val saved = runCatching { repository.saveScript(newScript) }.getOrDefault(false)
-                        if (saved) {
+                        if (repository.saveScript(newScript)) {
                             onEditingScriptChange(newScript)
-                        } else {
-                            showScenarioPersistenceFailure(context, "создать сценарий")
                         }
                     },
                     onSaveRoute = {
                         val repository = ScriptRepository.getInstance(context)
                         val scriptToSave = currentEditingScript
                         if (scriptToSave != null) {
-                            val saved = runCatching {
-                                repository.saveScript(scriptToSave, overwrite = true)
-                            }.getOrDefault(false)
-                            if (!saved) showScenarioPersistenceFailure(context, "сохранить сценарий")
+                            repository.saveScript(scriptToSave, overwrite = true)
                         }
                     },                    onAiGenerate = { onRouteChange(HubScreenRoute.AiGenerate) },
                     onAddStep = {
@@ -439,13 +476,8 @@ private fun ScreenContent(
                                 steps = scriptToEdit.steps + newStep,
                                 version = scriptToEdit.version + 1
                             )
-                            val saved = runCatching {
-                                repository.saveScript(updatedScript, overwrite = true)
-                            }.getOrDefault(false)
-                            if (saved) {
+                            if (repository.saveScript(updatedScript, overwrite = true)) {
                                 onEditingScriptChange(updatedScript)
-                            } else {
-                                showScenarioPersistenceFailure(context, "добавить шаг")
                             }
                         }
                     }
@@ -482,21 +514,15 @@ private fun ScreenContent(
                             steps = emptyList(),
                             layout = null
                         )
-                        val saved = runCatching { repository.saveScript(newScript) }.getOrDefault(false)
-                        if (saved) {
+                        if (repository.saveScript(newScript)) {
                             onEditingScriptChange(newScript)
-                        } else {
-                            showScenarioPersistenceFailure(context, "создать сценарий")
                         }
                     },
                     onSaveRoute = {
                         val repository = ScriptRepository.getInstance(context)
                         val scriptToSave = currentEditingScript
                         if (scriptToSave != null) {
-                            val saved = runCatching {
-                                repository.saveScript(scriptToSave, overwrite = true)
-                            }.getOrDefault(false)
-                            if (!saved) showScenarioPersistenceFailure(context, "сохранить сценарий")
+                            repository.saveScript(scriptToSave, overwrite = true)
                         }
                     },                    onAiGenerate = { onRouteChange(HubScreenRoute.AiGenerate) },
                     onAddStep = {
@@ -508,13 +534,8 @@ private fun ScreenContent(
                                 steps = scriptToEdit.steps + newStep,
                                 version = scriptToEdit.version + 1
                             )
-                            val saved = runCatching {
-                                repository.saveScript(updatedScript, overwrite = true)
-                            }.getOrDefault(false)
-                            if (saved) {
+                            if (repository.saveScript(updatedScript, overwrite = true)) {
                                 onEditingScriptChange(updatedScript)
-                            } else {
-                                showScenarioPersistenceFailure(context, "добавить шаг")
                             }
                         }
                     }
@@ -529,11 +550,12 @@ private fun ScreenContent(
             ) {
                 TemplatesScreen(
                     context = context,
-                    // TemplatesScreen persists the scenario before invoking this callback.
-                    // Saving the same ID a second time returned false and stranded the user.
                     onCreateFromTemplate = { script ->
-                        onEditingScriptChange(script)
-                        onRouteChange(HubScreenRoute.Scenarios)
+                        val repository = ScriptRepository.getInstance(context)
+                        if (repository.saveScript(script)) {
+                            onEditingScriptChange(script)
+                            onRouteChange(HubScreenRoute.Scenarios)
+                        }
                     }
                 )
             }
@@ -704,13 +726,90 @@ private fun ScreenContent(
             ) {
                 ConfirmationsScreen(
                     context = context,
-                    onApprove = { script, pendingId, done -> onConfirmDecision(script, pendingId, true, done) },
-                    onReject = { script, pendingId, done -> onConfirmDecision(script, pendingId, false, done) }
+                    onApprove = { script -> onConfirmDecision(script, true) },
+                    onReject = { script -> onConfirmDecision(script, false) }
                 )
             }
         }
         HubScreenRoute.Browser -> {
             BrowserScreen()
+        }
+        HubScreenRoute.McpTools -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)),
+                exit = fadeOut(animationSpec = tween(200))
+            ) {
+                McpToolsScreen(
+                    context = context,
+                    mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance(),
+                    onToolClick = { tool ->
+                        // На будущее: вызов инструмента через AI Runtime
+                    },
+                    onRefresh = {},
+                    onConnectServer = { onRouteChange(HubScreenRoute.Connections) }
+                )
+            }
+        }
+        HubScreenRoute.Connections -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)),
+                exit = fadeOut(animationSpec = tween(200))
+            ) {
+                ConnectionsScreen(
+                    context = context,
+                    mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance(),
+                    credentialStore = com.minis.aiautomationhub.script.AppSecrets,
+                    onAddMcpServer = {},
+                    onTestConnection = { config ->
+                        scope.launch {
+                            val result = mcpClient.connect(config)
+                            when (result) {
+                                is com.minis.aiautomationhub.mcp.McpConnectionResult.Success -> {
+                                    // Успех
+                                }
+                                is com.minis.aiautomationhub.mcp.McpConnectionResult.AuthFailed -> {
+                                    // Ошибка авторизации
+                                }
+                                is com.minis.aiautomationhub.mcp.McpConnectionResult.Error -> {
+                                    // Ошибка подключения
+                                }
+                            }
+                        }
+                    },
+                    onRemoveServer = { serverId ->
+                        scope.launch {
+                            mcpClient.removeServer(serverId)
+                        }
+                    }
+                )
+            }
+        }
+        HubScreenRoute.Permissions -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)),
+                exit = fadeOut(animationSpec = tween(200))
+            ) {
+                PermissionsScreen(
+                    context = context,
+                    securityGuard = com.minis.aiautomationhub.security.SecurityGuard(
+                        authorizationChecker = com.minis.aiautomationhub.security.AuthorizationChecker(
+                            credentialStore = com.minis.aiautomationhub.script.AppSecrets,
+                            mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance(),
+                            connectorRegistry = null
+                        )
+                    ),
+                    authorizationChecker = com.minis.aiautomationhub.security.AuthorizationChecker(
+                        credentialStore = com.minis.aiautomationhub.script.AppSecrets,
+                        mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance(),
+                        connectorRegistry = null
+                    ),
+                    onRequestPermission = {},
+                    onRevokePermission = {}
+                )
+            }
         }
         HubScreenRoute.Account -> {
             AnimatedVisibility(
@@ -845,14 +944,4 @@ private fun modeFromPrefs(value: String?): ThemeMode {
     if (value == "light") return ThemeMode.Light
     if (value == "dark") return ThemeMode.Dark
     return ThemeMode.System
-}
-
- 
-/** Show a recoverable, user-visible message instead of silently dropping failed writes. */
-private fun showScenarioPersistenceFailure(context: Context, action: String) {
-    Toast.makeText(
-        context,
-        "Не удалось $action. Изменения не подтверждены — повторите попытку.",
-        Toast.LENGTH_LONG
-    ).show()
 }

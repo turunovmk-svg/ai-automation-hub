@@ -166,17 +166,19 @@ internal fun xTokenResponseConfirmsUser(statusCode: Int, body: String): Boolean 
         val root = com.minis.aiautomationhub.script.ModelGson.gson.fromJson(body, Map::class.java)
         val data = root?.get("data") as? Map<*, *>
         val id = data?.get("id") as? String
-        id?.isNotBlank() == true
+        !id.isNullOrBlank()
     }.getOrDefault(false)
 }
 
 internal fun tikTokTokenResponseConfirmsUser(statusCode: Int, body: String): Boolean {
     if (statusCode != 200) return false
     return runCatching {
-        val root = com.minis.aiautomationhub.script.ModelGson.gson.fromJson(body, Map::class.java)
+        val root = com.minis.aiautomationhub.script.ModelGson.gson.fromJson(body, Map::class.java) as? Map<*, *>
         val data = root?.get("data") as? Map<*, *>
         val user = data?.get("user") as? Map<*, *>
         val error = root?.get("error") as? Map<*, *>
-        (user?.get("open_id") as? String).isNullOrBlank().not() && error?.get("code") == "ok"
+        val openId = user?.get("open_id") as? String
+        val errorCode = error?.get("code") as? String
+        !openId.isNullOrBlank() && errorCode == "ok"
     }.getOrDefault(false)
 }
