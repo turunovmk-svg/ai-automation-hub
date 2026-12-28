@@ -573,6 +573,34 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `malformed legacy graph checkpoint fails closed without throwing`() = runTest {
+        val script = ScriptDefinition(
+            id = "legacy-graph-checkpoint",
+            name = "Malformed legacy graph checkpoint",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(),
+                    onFalse = emptyList(),
+                    id = "condition"
+                ),
+                ScriptStep.Log("must not run", id = "after-condition")
+            ),
+            connections = mapOf("condition" to listOf("after-condition"))
+        )
+        val malformedJson = """{"scriptId":"${script.id}","stepIndex":0,"variables":{},"workflowFingerprint":"${executionFingerprint(script)}"}"""
+        val checkpoint = ModelGson.gson.fromJson(malformedJson, ExecutionCheckpoint::class.java)
+
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertFalse(result.log.contains("must not run"))
+    }
+
+    @Test
     fun `manual graph persists in-flight marker before executing node`() = runTest {
         val script = ScriptDefinition(
             id = "graph-checkpoint", name = "Граф контрольной точки",
