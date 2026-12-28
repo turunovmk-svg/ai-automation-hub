@@ -239,6 +239,6 @@ class HttpMcpTransport(
 
 class McpRpcErrorException(
     val code: Int,
-    val message: String,
+    override val message: String,
     val data: Any? = null
 ) : Exception(message)
