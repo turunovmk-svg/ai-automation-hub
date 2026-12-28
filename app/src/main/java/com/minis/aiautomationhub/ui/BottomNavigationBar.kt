@@ -84,14 +84,21 @@ enum class HubScreenRoute(
 }
 
 @Composable
+internal fun primaryNavigationRoutes(): List<HubScreenRoute> =
+    HubScreenRoute.values().take(5)
+
+internal fun overflowNavigationRoutes(): List<HubScreenRoute> =
+    HubScreenRoute.values().drop(5)
+
+@Composable
 fun BottomNavigationBar(
     selectedRoute: HubScreenRoute,
     onRouteSelected: (HubScreenRoute) -> Unit,
 ) {
     val colors = hubColors()
-    // Показываем первые 5 разделов + «Ещё» для остальных
-    val visible = HubScreenRoute.values().take(5)
-    val hidden = HubScreenRoute.values().drop(5)
+    // Пять основных разделов + доступный список всех оставшихся разделов.
+    val visible = primaryNavigationRoutes()
+    val hidden = overflowNavigationRoutes()
     var moreExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
