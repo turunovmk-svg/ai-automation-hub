@@ -237,4 +237,23 @@ class HttpEngineTest {
         }
     }
 
+    @Test fun queryParametersAreInsertedBeforeUrlFragments() {
+        assertEquals(
+            "https://example.test/path?token=a+b#section",
+            appendQuery("https://example.test/path#section", mapOf("token" to "a b"))
+        )
+        assertEquals(
+            "https://example.test/path?existing=1&next=two#part?client-only",
+            appendQuery(
+                "https://example.test/path?existing=1#part?client-only",
+                mapOf("next" to "two")
+            )
+        )
+        assertEquals(
+            "https://example.test/path?next=two",
+            appendQuery("https://example.test/path#client-only?ignored", mapOf("next" to "two"))
+                .substringBefore('#')
+        )
+    }
+
 }
