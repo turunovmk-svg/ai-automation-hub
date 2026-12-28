@@ -8,7 +8,7 @@ GitHub API read-only аудит refs и файлов, плюс документ�
 - backup-unique-changes / feat/browser-agent-persistent-context-engine: `108c831662aca297c61cb06c5d273d81e5927a25`.
 - fix/context-engine-compile-from-108c831: `165edee0a41cfa134515ca43488bf33f4def99c3`.
 - fix/audit-browser-agent-context-engine: `5c106f9fd3865a91c90df92b3b9e6eaa9528ea37`.
-- PR #23: open=true, draft=true, head `b1801fabb0dcd7a8aa31571453701aa870b73a00`, base main `991d9fb1...`.
+- PR #23: open=true, draft=true, head `8d858b45722b552542bc5a349dbbfd530709d2e9` (проверено 2026-12-28; предыдущая запись `b1801f...` устарела), base main `991d9fb1...`.
 
 ## Результат проверки происхождения compiler log
 MiniS сообщил:
@@ -27,6 +27,15 @@ GitHub API подтвердил, что пять файлов существую
 Commit `08cdcf0c21c60d4fb287f9117a388b251bd82363` имеет сообщение `fix: batch Kotlin compilation fixes - AiAgent, HttpAiProvider, IntegrationChecker`. GitHub compare показывает, что актуальная ветка fix на 226 коммитов впереди этого коммита. Compare между `108c831...` и актуальной веткой fix показывает `diverged`, 720 commits ahead / 1 behind, merge-base `991d9fb...`.
 
 **Интерпретация:** список путей из лога согласуется с линией `fix/p0-main-kotlin-compile-2026-12-22`, но не с checkout `108c831...`, если его состояние действительно не менялось. Точный commit, на котором запускалась компиляция, не установлен: в отчёте сказано, что в логе нет SHA/ветки, а ветка fix содержит много более поздних коммитов. Не объявлять `08cdcf0` точным источником лога без дополнительных доказательств.
+
+## Дополнительная проверка существующего CI
+
+Для подтверждённого PR HEAD `8d858b45722b552542bc5a349dbbfd530709d2e9` GitHub Actions run `51528657747` показывает:
+- Android compile (`:app:compileDebugKotlin`) и compile тестов прошли; job упал только на `:app:testDebugUnitTest`.
+- `445 tests completed, 18 failed`; в тестах `ScriptRepositoryBatchPersistenceTest` и `ScriptStoreMigrationTest` стек указывает на `MavenArtifactFetcher.java:129`, `ExecutionException` и `IOException` во время загрузки артефактов. Это отдельная проблема тестового запуска, не подтверждение 59 Kotlin compile errors из локального отчёта.
+- Backend job успешен; APK packaging/upload пропущены.
+
+Это существующий CI, не запуск из текущей сессии. Он показывает, что compiler log не соответствует состоянию PR HEAD, где Kotlin compile проходит. Точный SHA исходного локального лога по-прежнему не установлен, поэтому исходники по сводке не менялись.
 
 ## Другие подтверждённые расхождения
 - Compare `108c831...` → `165edee...`: 13 commits ahead, 0 behind.
