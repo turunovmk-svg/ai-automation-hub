@@ -13,7 +13,7 @@ import org.json.JSONObject
  *
  * Токен OAuth хранится в Android Keystore.
  */
-class TikTokConnector(
+open class TikTokConnector(
     secretStore: SecretStore,
     httpEngine: HttpEngine = HttpEngine()
 ) : RestApiConnector(secretStore, httpEngine) {
