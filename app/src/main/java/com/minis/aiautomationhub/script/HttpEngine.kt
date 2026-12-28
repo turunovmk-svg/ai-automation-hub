@@ -54,7 +54,7 @@ internal fun stripSensitiveHeadersOnCrossOriginRedirect(headers: MutableMap<Stri
     }.toList().forEach(headers::remove)
 }
 
-class HttpEngine(
+open class HttpEngine(
     private val addressChecker: (host: String, addresses: List<InetAddress>) -> String? =
         { host, addresses -> UrlGuard.checkResolvedAddresses(host, addresses) },
     private val dnsResolver: (String) -> List<InetAddress> = { host ->
@@ -70,7 +70,7 @@ class HttpEngine(
         .retryOnConnectionFailure(false)
         .build()
 
-    fun execute(request: HttpRequestSpec, isCancelled: () -> Boolean = { false }): HttpResult {
+    open fun execute(request: HttpRequestSpec, isCancelled: () -> Boolean = { false }): HttpResult {
         if (requiresHttpsForSensitiveHttpRequest(
                 request.url, request.body, request.headers, request.query,
                 containsSecretDerivedSubstitution = request.containsSecretDerivedSubstitution
