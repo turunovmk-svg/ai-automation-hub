@@ -39,4 +39,25 @@ describe('D1RunStorage.createRunStep SQL', () => {
     assert.deepEqual(step.input, input)
     assert.equal(step.status, 'running')
   })
+  it('preserves falsey JSON inputs instead of storing SQL NULL', async () => {
+    for (const input of [false, 0, '']) {
+      let boundValues = []
+      const db = {
+        prepare() {
+          return {
+            bind(...values) {
+              boundValues = values
+              return { async run() { return { meta: { changes: 1 } } } }
+            },
+          }
+        },
+      }
+
+      const storage = new D1RunStorage(db)
+      const step = await storage.createRunStep('run-a', 'node-a', input)
+      assert.equal(boundValues[3], JSON.stringify(input))
+      assert.equal(step.input, input)
+    }
+  })
+
 })
