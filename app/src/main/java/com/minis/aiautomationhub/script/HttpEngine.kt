@@ -12,6 +12,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.InetAddress
 import java.net.URI
+import java.net.URLDecoder
 import java.net.URLEncoder
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
@@ -237,8 +238,19 @@ fun requiresHttpsForSensitiveHttpRequest(
 
     val sensitiveHeader = headers.keys.any(::sensitiveName)
     val sensitiveQuery = query?.keys?.any(::sensitiveName) == true
+    // Callers may supply query parameters directly in the URL instead of the
+    // structured query map. Decode parameter names before applying the same policy.
+    val sensitiveUrlQuery = try {
+        URI(url).rawQuery?.split('&')?.any { component ->
+            val rawName = component.substringBefore('=')
+            val decodedName = runCatching { URLDecoder.decode(rawName, "UTF-8") }.getOrDefault(rawName)
+            sensitiveName(decodedName)
+        } == true
+    } catch (_: Exception) {
+        false // URL syntax validation reports malformed URLs separately.
+    }
     val sensitiveBody = body?.contains(Regex(
         """(?i)(\{\{\s*secret:|["']?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|credential)["']?\s*:)"""
     )) == true
-    return containsSecretDerivedSubstitution || sensitiveHeader || sensitiveQuery || sensitiveBody
+    return containsSecretDerivedSubstitution || sensitiveHeader || sensitiveQuery || sensitiveUrlQuery || sensitiveBody
 }
