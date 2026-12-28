@@ -77,6 +77,16 @@ class XConnectorTest {
     }
 
     @Test
+    fun `publishText requires explicit user confirmation`() = runBlocking {
+        connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
+        val result = connector.call(
+            action = "publishText",
+            params = mapOf("text" to "Тест")
+        )
+        assertTrue(result is ConnectorResult.RequiresConfirmation)
+    }
+
+    @Test
     fun `call publishText success`() = runBlocking {
         connector.setMakeRequestResult(
             url = "https://api.x.com/2/tweets",
@@ -89,7 +99,7 @@ class XConnectorTest {
         )
         connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
 
-        val result = connector.call(
+        val result = connector.callEndpointForTest(
             action = "publishText",
             params = mapOf("text" to "Привет из AI Automation Hub")
         )
@@ -101,7 +111,7 @@ class XConnectorTest {
     @Test
     fun `call publishText text too long`() = runBlocking {
         val longText = "A".repeat(281)
-        val result = connector.call(
+        val result = connector.callEndpointForTest(
             action = "publishText",
             params = mapOf("text" to longText)
         )
@@ -111,7 +121,7 @@ class XConnectorTest {
 
     @Test
     fun `call publishText empty text`() = runBlocking {
-        val result = connector.call(
+        val result = connector.callEndpointForTest(
             action = "publishText",
             params = mapOf("text" to "")
         )
@@ -132,7 +142,7 @@ class XConnectorTest {
         )
         connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
 
-        val result = connector.call(
+        val result = connector.callEndpointForTest(
             action = "publishText",
             params = mapOf("text" to "Тест")
         )
@@ -153,7 +163,7 @@ class XConnectorTest {
         )
         connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
 
-        val result = connector.call(
+        val result = connector.callEndpointForTest(
             action = "publishText",
             params = mapOf("text" to "Тест")
         )
@@ -176,6 +186,9 @@ class XConnectorTest {
         fun setMakeRequestResult(url: String, result: HttpResult) {
             makeRequestResults[url] = result
         }
+
+        suspend fun callEndpointForTest(action: String, params: Map<String, Any>): ConnectorResult =
+            callEndpoint(action, params) { false }
 
         override suspend fun makeRequest(
             method: String,
