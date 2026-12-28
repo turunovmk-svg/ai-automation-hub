@@ -72,7 +72,7 @@ object ContextCompiler {
                 includedRecords.add(scored.record)
                 selectionLogicItems.add(SelectionLogicItem(
                     recordId = scored.record.id,
-                    whyIncluded = scoredSelectionReasons(scored),
+                    whyIncluded = scoredSelectionReasons(scored, normalizedQuery),
                     whyExcluded = emptyList()
                 ))
             }
@@ -144,6 +144,10 @@ object ContextCompiler {
 
     /** Check if record passes access filter */
     private fun passesAccessFilter(record: ContextRecord, filter: ContextQuery?): Boolean {
+        // No caller identity/authorization context is available here. Fail closed:
+        // only PRIVATE records may enter a model prompt until explicit access
+        // principal support exists.
+        if (record.accessLevel != ContextAccessLevel.PRIVATE) return false
         if (filter == null) return true
         if (filter.types != null && record.type !in filter.types) return false
         val recordLayer = when (record.type) {
@@ -163,19 +167,25 @@ object ContextCompiler {
         if (filter.dateFrom != null && record.updatedAt < filter.dateFrom) return false
         if (filter.dateTo != null && record.updatedAt > filter.dateTo) return false
         if (filter.isActive != null && record.isActive != filter.isActive) return false
-        return record.accessLevel == ContextAccessLevel.PRIVATE
+        return true
     }
 
     /** Build selection reasons for included records */
-    private fun scoredSelectionReasons(scored: ScoredRecord): List<SelectionReason> {
+    private fun scoredSelectionReasons(scored: ScoredRecord, query: String): List<SelectionReason> {
         val reasons = mutableListOf<SelectionReason>()
         val record = scored.record
-        val query = ""
 
         if (record.type == ContextRecordType.IDENTITY) reasons.add(SelectionReason.LAYER_PRIORITY)
         if (record.confidence > 0.7f) reasons.add(SelectionReason.CONFIDENCE_THRESHOLD)
         if (!record.isStale()) reasons.add(SelectionReason.FRESHNESS)
-        reasons.add(SelectionReason.KEYWORD_MATCH)
+        if (query.isNotBlank()) {
+            val searchableText = listOfNotNull(
+                record.content, record.subtype, record.tags.joinToString(" "), record.type.name
+            ).joinToString(" ").lowercase()
+            if (query.split(Regex("\\s+")).any { searchableText.contains(it) }) {
+                reasons.add(SelectionReason.KEYWORD_MATCH)
+            }
+        }
         return reasons
     }
 
