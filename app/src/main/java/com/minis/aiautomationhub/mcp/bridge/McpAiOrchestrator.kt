@@ -13,7 +13,7 @@ import com.minis.aiautomationhub.mcp.McpConnectionState
 import com.minis.aiautomationhub.mcp.McpToolCallResult
 import com.minis.aiautomationhub.mcp.McpToolsResult
 import com.minis.aiautomationhub.script.ExecutionResult
-import com.minis.aiautomationhub.script.ScriptExecutor
+import com.minis.aiautomationhub.script.automation.ScriptExecutor
 import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.script.ScriptStep
 import kotlinx.coroutines.CancellationException
