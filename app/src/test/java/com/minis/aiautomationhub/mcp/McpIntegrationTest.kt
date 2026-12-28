@@ -129,7 +129,7 @@ class McpIntegrationTest {
         assertNotNull(tools[0].inputSchema)
         assertEquals("discovery-1", tools[0].serverId)
         assertEquals("reverse", tools[1].name)
-        assertEquals("Reverse text", tools[1].description)
+        assertEquals("Reverses text", tools[1].description)
 
         // Original names preserved (no translation)
         assertTrue(tools.any { it.name == "echo" })
