@@ -212,6 +212,7 @@ class ScriptEngine(
                 resumeFrom.variables == null ||
                 resumeFrom.completedStepIds == null ||
                 resumeFrom.secretDerivedVariables == null ||
+                resumeFrom.inFlightStepIds == null ||
                 resumeFrom.variables.keys.any { it.isBlank() } ||
                 !resumeFrom.variables.keys.containsAll(resumeFrom.secretDerivedVariables) ||
                 !collectKnownStepIdsIterative(script.steps).containsAll(resumeFrom.completedStepIds)
