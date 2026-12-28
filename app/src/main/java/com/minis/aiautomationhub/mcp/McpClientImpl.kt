@@ -71,7 +71,7 @@ class McpClientImpl(
         } catch (e: McpTransportException) {
             val state = if (e.code in 401..403) McpConnectionState.AUTH_FAILED else McpConnectionState.ERROR
             states[config.id] = state
-            errors[config.id] = e.message
+            errors[config.id] = e.message ?: e.javaClass.simpleName
             transports.remove(config.id)
             if (state == McpConnectionState.AUTH_FAILED) {
                 McpConnectionResult.AuthFailed(serverId = config.id, message = e.message)
@@ -120,7 +120,7 @@ class McpClientImpl(
         } catch (e: McpTransportException) {
             val state = if (e.code in 401..403) McpConnectionState.AUTH_FAILED else McpConnectionState.ERROR
             states[serverId] = state
-            errors[serverId] = e.message
+            errors[serverId] = e.message ?: e.javaClass.simpleName
             if (state == McpConnectionState.AUTH_FAILED) {
                 McpToolsResult.AuthFailed(message = e.message)
             } else {
@@ -254,7 +254,7 @@ class McpClientImpl(
 
 class McpTransportException(
     val code: Int,
-    val message: String,
+    override val message: String,
     val data: Any? = null
 ) : Exception(message)
 
