@@ -1,5 +1,6 @@
 package com.minis.aiautomationhub.script
 
+import okhttp3.Dns
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -118,7 +119,20 @@ open class HttpEngine(
                 .method(currentMethod, requestBody)
             currentHeaders.forEach { (k, v) -> httpRequest.addHeader(k, v) }
 
-            val call = client.newCall(httpRequest.build())
+            // Pin the socket connection to the exact addresses that passed UrlGuard.
+            // A second, independent DNS lookup here would reopen a DNS-rebinding SSRF gap.
+            val pinnedClient = client.newBuilder()
+                .dns(Dns { requestedHost ->
+                    if (!requestedHost.equals(host, ignoreCase = true)) {
+                        throw UnknownHostException("Unexpected host lookup blocked")
+                    }
+                    checkedAddresses
+                })
+                .connectTimeout(request.timeoutMs.coerceIn(1L, 300_000L), TimeUnit.MILLISECONDS)
+                .readTimeout(request.timeoutMs.coerceIn(1L, 300_000L), TimeUnit.MILLISECONDS)
+                .callTimeout(request.timeoutMs.coerceIn(1L, 300_000L), TimeUnit.MILLISECONDS)
+                .build()
+            val call = pinnedClient.newCall(httpRequest.build())
             val finished = AtomicBoolean(false)
             val cancellationWatcher = Thread {
                 while (!finished.get()) {
