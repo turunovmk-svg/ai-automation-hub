@@ -25,10 +25,10 @@ class ContextModelsTest {
 
     @Test
     fun `ContextRecord natural key is computed`() {
-        val record = ContextRecord(type = ContextRecordType.TASK, version = 5L)
-        val naturalKey = record.getNaturalKey()
-        assertTrue(naturalKey.contains("TASK"))
-        assertTrue(naturalKey.contains("5"))
+        val record = ContextRecord(type = ContextRecordType.TASK, naturalKey = "task:current", version = 5L)
+        assertEquals("task:current", record.getNaturalKey())
+        val another = ContextRecord(type = ContextRecordType.TASK)
+        assertNotEquals(record.getNaturalKey(), another.getNaturalKey())
     }
 
     @Test
@@ -77,14 +77,14 @@ class ContextModelsTest {
 
     @Test
     fun `ContextResult.Success works`() {
-        val result: ContextResult<String> = ContextResult.Success("test")
+        val result = ContextResult.Success("test")
         assertEquals("test", result.data)
     }
 
     @Test
     fun `ContextResult.Error has correct code`() {
         val result: ContextResult<Nothing> = ContextResult.Error(ContextError.NotFound)
-        assertEquals(404, result.code)
+        assertEquals(404, result.code.code)
         assertTrue(result.message.contains("not found"))
     }
 
@@ -113,7 +113,7 @@ class ContextModelsTest {
         assertNull(query.tags)
         assertNull(query.dateFrom)
         assertNull(query.dateTo)
-        assertTrue(query.isActive == true)  // default true
+        assertNull(query.isActive)
     }
 
     @Test
