@@ -31,7 +31,7 @@ object IntegrationChecker {
         val botToken = AppSecrets.get("BOT_TOKEN") ?: return Result.Error("Not configured")
         val chatId = AppSecrets.get("CHAT_ID")
         if (chatId == null) {
-            return Result.Error<Boolean>("Not configured")
+            return Result.Error("Not configured")
         }
         return checkTelegramConnection(botToken, chatId)
     }
@@ -49,12 +49,12 @@ object IntegrationChecker {
         val result = engine.execute(request)
         return when (result.statusCode) {
             200 -> Result.Success(true)
-            else -> Result.Error<Boolean>("HTTP ${result.statusCode}")
+            else -> Result.Error("HTTP ${result.statusCode}")
         }
     }
 
     fun checkX(): Result<Boolean> {
-        val token = AppSecrets.get("X_ACCESS_TOKEN") ?: return Result.Error<Boolean>("Not configured")
+        val token = AppSecrets.get("X_ACCESS_TOKEN") ?: return Result.Error("Not configured")
         return checkXConnection(token)
     }
 
@@ -71,12 +71,12 @@ object IntegrationChecker {
         val result = engine.execute(request)
         return when (result.statusCode) {
             200 -> Result.Success(true)
-            else -> Result.Error<Boolean>("HTTP ${result.statusCode}")
+            else -> Result.Error("HTTP ${result.statusCode}")
         }
     }
 
     fun checkTikTok(): Result<Boolean> {
-        val token = AppSecrets.get("TIKTOK_ACCESS_TOKEN") ?: return Result.Error<Boolean>("Not configured")
+        val token = AppSecrets.get("TIKTOK_ACCESS_TOKEN") ?: return Result.Error("Not configured")
         return checkTikTokConnection(token)
     }
 
@@ -93,14 +93,14 @@ object IntegrationChecker {
         val result = engine.execute(request)
         return when (result.statusCode) {
             200 -> Result.Success(true)
-            else -> Result.Error<Boolean>("HTTP ${result.statusCode}")
+            else -> Result.Error("HTTP ${result.statusCode}")
         }
     }
 
     fun checkAiEndpoint(baseUrl: String = "", secretName: String = "AI_API_KEY"): Result<Boolean> {
-        if (baseUrl.isBlank()) return Result.Error<Boolean>("URL AI endpoint не настроен")
+        if (baseUrl.isBlank()) return Result.Error("URL AI endpoint не настроен")
         val apiKey = AppSecrets.get(secretName)
-            ?: return Result.Error<Boolean>("Не найден секрет $secretName")
+            ?: return Result.Error("Не найден секрет $secretName")
         val engine = HttpEngine()
         val url = baseUrl.trim().trimEnd('/')
         val request = HttpRequestSpec(
@@ -113,7 +113,7 @@ object IntegrationChecker {
         val result = engine.execute(request)
         return when (result.statusCode) {
             in 200..299 -> Result.Success(true)
-            else -> Result.Error<Boolean>("HTTP ${result.statusCode}")
+            else -> Result.Error("HTTP ${result.statusCode}")
         }
     }
 
