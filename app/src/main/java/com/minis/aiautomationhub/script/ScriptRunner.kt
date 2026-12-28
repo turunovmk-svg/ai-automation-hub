@@ -82,7 +82,7 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         )
     }
 
-    override suspend fun approvePending(script: ScriptDefinition): ExecutionResult {
+    fun discardOrphanedPendingConfirmation(confirmationId: String, scriptId: String): Boolean {\n        // Fail closed: without a persisted matching checkpoint, never delete state speculatively.\n        return false\n    }\n\n    override suspend fun approvePending(script: ScriptDefinition): ExecutionResult {
         return ExecutionResult(
             status = ScriptStatus.FAILED,
             log = listOf("Ожидающее действие не может быть возобновлено: восстановление подтверждений не реализовано."),
