@@ -84,7 +84,9 @@ enum class AndroidCapability(
     },
 
     ANDROID_APP_ACTION(
-        permission = android.Manifest.permission.BIND_ACCESSIBILITY_SERVICE,
+        // BIND_ACCESSIBILITY_SERVICE is a system protection permission, not a user-granted runtime permission.
+        // Availability is determined from ENABLED_ACCESSIBILITY_SERVICES in CapabilityChecker.
+        permission = null,
         minSdkVersion = Build.VERSION_CODES.LOLLIPOP,
         description = "Действие в приложении (доступность)",
         requiresConfirmation = true,
