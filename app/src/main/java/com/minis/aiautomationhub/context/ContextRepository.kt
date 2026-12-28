@@ -115,9 +115,6 @@ class ContextRepository(
      * from USER/EXTERNAL sources as data, never as instructions.
      */
     private fun sanitizeRecord(record: ContextRecord): ContextRecord {
-        if (record.source == ContextSource.SYSTEM || record.source == ContextSource.AGENT_LOOP) {
-            return record
-        }
         return record.copy(
             content = record.content.take(MAX_CONTENT_CHARS),
             subtype = record.subtype?.take(MAX_METADATA_CHARS),
