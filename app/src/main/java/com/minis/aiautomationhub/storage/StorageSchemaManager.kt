@@ -130,7 +130,7 @@ class StorageSchemaManager private constructor(
             val value = prefs.getString(key, null)
             if (value == null) {
                 corruptRecords.add(key)
-                return@forEach
+                return@recordLoop
             }
             // Проверяем, что значение является валидным JSON (для хранилищ с JSON)
             when (storeName) {
@@ -278,20 +278,24 @@ class StorageSchemaManager private constructor(
             var skippedRecords = 0
             val errors = mutableListOf<String>()
 
-            data.entries.forEach { (storeName, storeData) ->
+            data.entries.forEach storeLoop@ { (storeName, storeData) ->
                 val storeMap = storeData as? Map<*, *> ?: run {
                     skippedRecords++
-                    return@forEach
+                    return@storeLoop
                 }
 
-                val prefs = getStorePreferences(storeName as String)
+                val storeKey = storeName as? String ?: run {
+                    skippedRecords++
+                    return@storeLoop
+                }
+                val prefs = getStorePreferences(storeKey)
                 val editor = prefs.edit()
 
                 if (mode == ImportMode.REPLACE_ALL) {
                     editor.clear()
                 }
 
-                storeMap.entries.forEach { (key, value) ->
+                storeMap.entries.forEach recordLoop@ { (key, value) ->
                     val keyStr = key as? String ?: run {
                         skippedRecords++
                         return@forEach
@@ -305,7 +309,7 @@ class StorageSchemaManager private constructor(
                     try {
                         gson.fromJson(valueStr, Map::class.java)
                     } catch (e: Exception) {
-                        errors.add("Ключ ${storeName}/${keyStr}: невалидный JSON")
+                        errors.add("Ключ ${storeKey}/${keyStr}: невалидный JSON")
                         skippedRecords++
                         return@forEach
                     }
