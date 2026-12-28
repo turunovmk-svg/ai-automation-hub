@@ -130,7 +130,7 @@ class StorageSchemaManager private constructor(
             val value = prefs.getString(key, null)
             if (value == null) {
                 corruptRecords.add(key)
-                return@recordLoop
+                return@forEach
             }
             // Проверяем, что значение является валидным JSON (для хранилищ с JSON)
             when (storeName) {
