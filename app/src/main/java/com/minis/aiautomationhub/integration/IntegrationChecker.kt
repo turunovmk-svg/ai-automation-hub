@@ -52,6 +52,21 @@ internal fun tikTokTokenResponseConfirmsUser(statusCode: Int, body: String): Boo
         (error?.get("code") as? String) == "ok"
 }
 
+
+/** Map the real X users/me response to the same result contract used by connection checks. */
+internal fun xConnectionResult(statusCode: Int, body: String): Result<Boolean> = when {
+    xTokenResponseConfirmsUser(statusCode, body) -> Result.Success(true)
+    statusCode == 200 -> Result.Error("X API: ответ не подтвердил пользователя", statusCode = 200)
+    else -> Result.Error(sanitizedIntegrationFailure("X API", statusCode), statusCode = statusCode)
+}
+
+/** Map the real TikTok user-info response to the same result contract used by connection checks. */
+internal fun tikTokConnectionResult(statusCode: Int, body: String): Result<Boolean> = when {
+    tikTokTokenResponseConfirmsUser(statusCode, body) -> Result.Success(true)
+    statusCode == 200 -> Result.Error("TikTok API: ответ не подтвердил пользователя", statusCode = 200)
+    else -> Result.Error(sanitizedIntegrationFailure("TikTok API", statusCode), statusCode = statusCode)
+}
+
 object IntegrationChecker {
 
     fun checkTelegram(): Result<Boolean> {
@@ -96,11 +111,7 @@ object IntegrationChecker {
             timeoutMs = 10_000L
         )
         val result = engine.execute(request)
-        return when {
-            xTokenResponseConfirmsUser(result.statusCode, result.body) -> Result.Success(true)
-            result.statusCode == 200 -> Result.Error("X API: ответ не подтвердил пользователя", statusCode = 200)
-            else -> Result.Error(sanitizedIntegrationFailure("X API", result.statusCode), statusCode = result.statusCode)
-        }
+        return xConnectionResult(result.statusCode, result.body)
     }
 
     fun checkTikTok(): Result<Boolean> {
@@ -119,11 +130,7 @@ object IntegrationChecker {
             timeoutMs = 10_000L
         )
         val result = engine.execute(request)
-        return when {
-            tikTokTokenResponseConfirmsUser(result.statusCode, result.body) -> Result.Success(true)
-            result.statusCode == 200 -> Result.Error("TikTok API: ответ не подтвердил пользователя", statusCode = 200)
-            else -> Result.Error(sanitizedIntegrationFailure("TikTok API", result.statusCode), statusCode = result.statusCode)
-        }
+        return tikTokConnectionResult(result.statusCode, result.body)
     }
 
     fun checkAiEndpoint(baseUrl: String = "", secretName: String = "AI_API_KEY"): Result<Boolean> {
