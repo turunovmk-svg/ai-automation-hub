@@ -2,6 +2,9 @@ package com.minis.aiautomationhub.script.scheduling
 
 import android.content.Context
 import com.minis.aiautomationhub.script.ScriptRepository
+import com.minis.aiautomationhub.script.ScriptStep
+import com.minis.aiautomationhub.script.ScriptValue
+import com.minis.aiautomationhub.script.BrowserOperation
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,5 +54,31 @@ class SchedulerServiceTest {
         assertEquals(15L, clampScheduleIntervalMinutes(5L))
         assertEquals(60L, clampScheduleIntervalMinutes(60L))
         assertEquals(10_080L, clampScheduleIntervalMinutes(20_000L))
+    }
+
+    @Test
+    fun nestedBrowserActionsAreRejectedForBackgroundScheduling() {
+        val nested = listOf(
+            ScriptStep.Condition(
+                left = ScriptValue.Num(1.0),
+                operator = "==",
+                right = ScriptValue.Num(1.0),
+                onTrue = listOf(
+                    ScriptStep.Loop(
+                        count = 1,
+                        body = listOf(ScriptStep.BrowserAction(operation = BrowserOperation.READ_TEXT))
+                    )
+                ),
+                onFalse = listOf(
+                    ScriptStep.UserConfirmation(
+                        prompt = "continue?",
+                        onConfirm = listOf(ScriptStep.BrowserAction(operation = BrowserOperation.READ_TEXT)),
+                        onCancel = emptyList()
+                    )
+                )
+            )
+        )
+        assertTrue(containsForegroundBrowserAction(nested))
+        assertFalse(containsForegroundBrowserAction(listOf(ScriptStep.Log("no browser action"))))
     }
 }
