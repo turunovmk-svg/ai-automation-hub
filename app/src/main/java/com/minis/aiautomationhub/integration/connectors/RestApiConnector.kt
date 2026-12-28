@@ -25,7 +25,9 @@ abstract class RestApiConnector(
 
     override val type: ConnectorType = ConnectorType.REST_API
 
-    private val rateLimiter = RateLimiter.create(config.rateLimitPerMinute)
+    // Resolve the subclass configuration lazily: accessing an open/overridden property
+    // from a base-class initializer runs before the subclass has initialized its config.
+    private val rateLimiter by lazy { RateLimiter.create(config.rateLimitPerMinute) }
 
     override val requiresPermission: Boolean
         get() = ConnectorCapability.REQUIRES_PERMISSION in capabilities
