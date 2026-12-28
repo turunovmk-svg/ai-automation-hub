@@ -169,7 +169,7 @@ class HttpEngineTest {
                         val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
                         while (reader.readLine()?.isNotEmpty() == true) { }
                         val body = "0123456789abcdef"
-                        val response = "HTTP/1.1 200 OK\\r\\nContent-Length: ${body.length}\\r\\nConnection: close\\r\\n\\r\\n$body"
+                        val response = "HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body"
                         socket.getOutputStream().write(response.toByteArray(Charsets.UTF_8))
                         socket.getOutputStream().flush()
                     }
