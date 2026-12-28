@@ -84,6 +84,7 @@ class HttpEngineTest {
         })
         listOf(
             "http://public.example/v1?api_key=secret-value",
+            "http://public.example/v1?key=secret-value",
             "http://public.example/v1?%61pi%5Fkey=secret-value"
         ).forEach { url ->
             val result = engine.execute(request(url))
