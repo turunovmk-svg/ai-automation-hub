@@ -49,6 +49,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -133,6 +135,7 @@ fun BottomNavigationBar(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = HubSpacing.minTouchTarget)
+                        .semantics { selected = selectedRoute in hidden }
                         .clickable(role = Role.Button) { moreExpanded = true }
                         .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -196,7 +199,8 @@ private fun androidx.compose.foundation.layout.RowScope.NavigationItem(
     Column(
         modifier = Modifier
             .weight(1f)
-            .clickable { onClick() }
+            .semantics { selected = selected }
+            .clickable(role = Role.Tab) { onClick() }
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
