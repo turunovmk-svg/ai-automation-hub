@@ -35,7 +35,7 @@ enum class AuthMethod {
 data class ConnectorConfig(
     val id: String,
     val name: String,
-    val description: String?,
+    val description: String? = null,
     val type: ConnectorType,
     val baseUrl: String? = null,
     val authMethod: AuthMethod = AuthMethod.NONE,
