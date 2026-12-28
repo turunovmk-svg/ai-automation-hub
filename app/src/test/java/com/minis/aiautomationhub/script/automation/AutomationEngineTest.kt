@@ -399,7 +399,7 @@ class AutomationEngineTest {
             maxRetries = 3
         )
         assertFalse(decision.shouldRetry)
-        assertTrue(decision.reason?.contains("не разрешён") == true)
+        assertTrue(decision.reason?.contains("запрещён") == true)
     }
 
     @Test
