@@ -34,7 +34,7 @@ class AiAgent(
             return AiTaskResult.failed(taskId = jobId, error = "Тайм-аут генерации плана")
         }
         return when (val result = planResult) {
-            is AiPlanResult.Error -> chatFallback(task, result, start)
+            is AiPlanResult.Error -> chatFallback(task, result)
             is AiPlanResult.Success -> {
                 val plan = result.plan
                 if (plan.steps.isEmpty()) {
@@ -94,12 +94,13 @@ class AiAgent(
         if (chatResult == null) {
             return AiTaskResult.failed(taskId = jobId, error = "Тайм-аут чат-ответа")
         }
-        when (val result = chatResult) {
+        return when (val result = chatResult) {
             is AiChatResult.Success -> AiTaskResult.completed(taskId = jobId, finalAnswer = result.text)
             is AiChatResult.Error -> AiTaskResult.failed(
                 taskId = jobId,
                 error = "Ошибка провайдера ${result.provider ?: "неизвестен"}: ${result.message}"
             )
+            else -> AiTaskResult.failed(taskId = jobId, error = "Неизвестный ответ")
         }
     }
 

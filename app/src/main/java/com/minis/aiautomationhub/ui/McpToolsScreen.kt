@@ -17,6 +17,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -25,22 +28,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.mcp.McpClient
-import com.minis.aiautomationhub.mcp.McpTool
+import com.minis.aiautomationhub.mcp.McpClientImpl
+import com.minis.aiautomationhub.mcp.McpConnectionResult
+import com.minis.aiautomationhub.mcp.McpConnectionState
+import com.minis.aiautomationhub.mcp.McpServerConfig
 import com.minis.aiautomationhub.mcp.McpToolsResult
+import com.minis.aiautomationhub.mcp.McpTool
+import com.minis.aiautomationhub.mcp.TransportType
 import com.minis.aiautomationhub.mcp.bridge.McpToolCatalog
-import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 
-/**
- * Экран «Инструменты» — каталог обнаруженных MCP-инструментов и других доступных действий.
- *
- * Все данные реальные: инструменты запрашиваются у подключённых MCP-серверов
- * через [McpToolCatalog]. Если серверов нет или инструментов не обнаружено —
- * показывается пустое состояние с пояснением.
- *
- * Никаких фиктивных инструментов и имитации готовности.
- */
 @Composable
 fun McpToolsScreen(
     context: Context,
@@ -79,7 +77,6 @@ fun McpToolsScreen(
         }
     }
 
-    // Загружаем инструменты при первом показе
     LaunchedEffect(Unit) {
         refreshTools()
     }
@@ -95,7 +92,6 @@ fun McpToolsScreen(
                 subtitle = "МСР · АВТОМАТИЗАЦИЯ · ДЕЙСТВИЯ"
             )
 
-            // Кнопка подключения сервера, если нет подключённых серверов
             val connectedCount = connections.count { it.state == com.minis.aiautomationhub.mcp.McpConnectionState.CONNECTED }
             if (connectedCount == 0) {
                 Button(
@@ -108,7 +104,6 @@ fun McpToolsScreen(
                 }
             }
 
-            // Сообщение об ошибке
             errorMessage?.let { msg ->
                 Text(
                     text = msg,
@@ -118,7 +113,6 @@ fun McpToolsScreen(
                 )
             }
 
-            // Инструменты
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -190,7 +184,6 @@ fun McpToolsScreen(
                                         tint = colors.plot
                                     )
                                 }
-                                // Схема аргументов
                                 val schema = tool.inputSchema ?: emptyMap()
                                 if (schema.isNotEmpty()) {
                                     Column(
@@ -241,9 +234,4 @@ fun McpToolsScreen(
             )
         )
     }
-}
-
-/** Неиспользуемый импорт для совместимости с существующим кодом. */
-private fun unusedPlaceholder() {
-    val _ = ScriptStep::class.java
 }

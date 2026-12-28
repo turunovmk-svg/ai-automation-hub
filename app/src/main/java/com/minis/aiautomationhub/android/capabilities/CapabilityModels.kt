@@ -1,24 +1,8 @@
 package com.minis.aiautomationhub.android.capabilities
 
-import android.content.ContextCompat
+import androidx.core.content.ContextCompat
 import android.os.Build
 
-/**
- * Перечень локальных действий Android, которые реально можно реализовать
- * с текущим SDK и deklarированными в манифесте разрешениями.
- *
- * Каждое действие имеет:
- * - [permission] — необходимое разрешение (или null, если не требуется)
- * - [minSdkVersion] — минимальная версия Android
- * - [description] — описание для пользователя на русском языке
- * - [requiresConfirmation] — требует ли явного подтверждения перед выполнением
- * - [isAvailable] — доступно ли на текущем устройстве
- *
- * Действия, которые НЕ могут быть безопасно реализованы (чтение экрана без
- * AccessibilityService, отправка SMS, изменение системных настроек без
- * разрешения и т.д.) НЕ добавляются в этот перечень — для них нет
- * фиктивных кнопок в интерфейсе.
- */
 enum class AndroidCapability(
     val permission: String?,
     val minSdkVersion: Int,
@@ -26,10 +10,6 @@ enum class AndroidCapability(
     val requiresConfirmation: Boolean,
     val explanation: String
 ) {
-    /**
-     * Запуск установленного приложения по имени пакета.
-     * Разрешение не требуется, но приложение должно быть установлено.
-     */
     LAUNCH_APP(
         permission = null,
         minSdkVersion = Build.VERSION_CODES.LOLLIPOP,
@@ -38,15 +18,11 @@ enum class AndroidCapability(
         explanation = "Приложение откроется на экране устройства. Подтвердите, чтобы продолжить."
     ) {
         override fun isAvailable(context: android.content.Context): Boolean {
-            return context.packageManager.getLaunchIntentForPackage(targetPackage) != null
+            return targetPackage != null && context.packageManager.getLaunchIntentForPackage(targetPackage) != null
         }
         val targetPackage: String? = null
     },
 
-    /**
-     * Открытие URL во внешнем браузере.
-     * Разрешение не требуется. Проверяется UrlGuard (SSRF-защита).
-     */
     OPEN_URL(
         permission = null,
         minSdkVersion = Build.VERSION_CODES.LOLLIPOP,
@@ -61,10 +37,6 @@ enum class AndroidCapability(
         val targetUrl: String? = null
     },
 
-    /**
-     * Показ системного уведомления.
-     * Требует POST_NOTIFICATIONS (Android 13+).
-     */
     POST_NOTIFICATION(
         permission = android.Manifest.permission.POST_NOTIFICATIONS,
         minSdkVersion = Build.VERSION_CODES.LOLLIPOP,
@@ -83,10 +55,6 @@ enum class AndroidCapability(
         val channelId: String? = null
     },
 
-    /**
-     * Выполнение HTTP-запроса.
-     * Требует INTERNET (уже deklarировано в манифесте).
-     */
     EXECUTE_HTTP(
         permission = android.Manifest.permission.INTERNET,
         minSdkVersion = Build.VERSION_CODES.LOLLIPOP,
@@ -102,10 +70,6 @@ enum class AndroidCapability(
         val targetUrl: String? = null
     },
 
-    /**
-     * Публикация текста в X (Twitter).
-     * Требует OAuth-токена и явного подтверждения пользователя.
-     */
     PUBLISH_X_TEXT(
         permission = null,
         minSdkVersion = Build.VERSION_CODES.LOLLIPOP,
@@ -114,16 +78,11 @@ enum class AndroidCapability(
         explanation = "Текст будет опубликован в вашем аккаунте X. Требуется вход через X и явное подтверждение публикации."
     ) {
         override fun isAvailable(context: android.content.Context): Boolean {
-            // Проверяется наличие токена через AppSecrets
             return com.minis.aiautomationhub.script.AppSecrets.has("X_ACCESS_TOKEN")
         }
         val text: String? = null
     },
 
-    /**
-     * Выполнение действия в другом Android-приложении через AccessibilityService.
-     * Требует явного включения AccessibilityService пользователем в настройках Android.
-     */
     ANDROID_APP_ACTION(
         permission = android.Manifest.permission.BIND_ACCESSIBILITY_SERVICE,
         minSdkVersion = Build.VERSION_CODES.LOLLIPOP,
@@ -139,30 +98,19 @@ enum class AndroidCapability(
         }
         val targetPackage: String? = null
         val operation: String? = null
-    }
+    };
 
     abstract fun isAvailable(context: android.content.Context): Boolean
 }
 
-/**
- * Статус возможности на текущем устройстве.
- */
 enum class CapabilityStatus {
-    /** Возможность доступна и готова к использованию. */
     AVAILABLE,
-    /** Разрешение не выдано пользователем. */
     PERMISSION_DENIED,
-    /** Возможность недоступна на этой версии Android. */
     UNSUPPORTED_SDK,
-    /** Возможность недоступна из-за состояния устройства (например, AccessibilityService выключен). */
     DEVICE_UNAVAILABLE,
-    /** Возможность требует подтверждения пользователя перед выполнением. */
     REQUIRES_CONFIRMATION
 }
 
-/**
- * Информация о возможности для отображения в интерфейсе.
- */
 data class CapabilityInfo(
     val capability: AndroidCapability,
     val status: CapabilityStatus,
@@ -170,13 +118,9 @@ data class CapabilityInfo(
     val sdkVersion: Int,
     val minSdkVersion: Int,
     val explanation: String,
-    /** Человекочитаемое сообщение о причине недоступности (если status != AVAILABLE). */
     val unavailableReason: String? = null
 )
 
-/**
- * Результат выполнения действия.
- */
 sealed class CapabilityResult {
     data class Success(val message: String, val metadata: Map<String, Any> = emptyMap()) : CapabilityResult()
     data class Error(val message: String, val code: String? = null) : CapabilityResult()
@@ -184,9 +128,6 @@ sealed class CapabilityResult {
     data class UserDeclined(val message: String = "Пользователь отклонил действие") : CapabilityResult()
 }
 
-/**
- * Требование к подтверждению для действия с внешними последствиями.
- */
 data class ConfirmationRequest(
     val capability: AndroidCapability,
     val actionDescription: String,
@@ -196,12 +137,6 @@ data class ConfirmationRequest(
     val text: String? = null
 )
 
-/**
- * Проверка, требует ли действие явного подтверждения пользователя.
- */
 fun AndroidCapability.requiresUserConfirmation(): Boolean = this.requiresConfirmation
 
-/**
- * Проверяет, выполнено ли действие через подтверждение (нельзя выполнять скрытно).
- */
 fun AndroidCapability.mustNeverRunSilently(): Boolean = this.requiresConfirmation

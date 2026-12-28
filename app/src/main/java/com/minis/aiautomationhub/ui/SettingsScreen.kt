@@ -41,14 +41,9 @@ import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
+import com.minis.aiautomationhub.R
+import androidx.compose.foundation.stringResource
 
-/**
- * Экран «Настройки».
- *
- * Значения читаются из SharedPreferences("ai_automation_hub_settings")
- * — те же ключи, которые пишут обработчики в AppNavigator
- * (cycleTheme / setNotificationsEnabled / cycleLanguage / cycleTimeout / toggleBackground).
- */
 @Composable
 fun SettingsScreen(
     context: Context,
@@ -71,7 +66,6 @@ fun SettingsScreen(
 
     val scripts by remember { mutableStateOf(repository.getScripts()) }
 
-    // Реальные значения настроек из SharedPreferences
     val prefs = remember {
         context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
     }
@@ -101,10 +95,8 @@ fun SettingsScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Статус-бар
         commonStatusBar()
 
-        // Основное полотно
         commonSheet(scrollable = true) {
             commonMarginalia("ЛИСТ 014 · НАСТРОЙКИ · HUB/07")
 
@@ -119,7 +111,6 @@ fun SettingsScreen(
                 onClick = onDiagnosticsClick
             )
 
-            // --- Основные настройки ---
             SettingsSection(title = stringResource(R.string.settings_section_general))
 
             SettingRow(
@@ -148,8 +139,6 @@ fun SettingsScreen(
                 }
             )
 
-            // TASK K: полная локализация вне объёма итерации; не имитируем
-            // поддержку — честно показываем единственный доступный язык.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -187,7 +176,6 @@ fun SettingsScreen(
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
             )
 
-            // --- Режим интерфейса: один движок, разная глубина управления ---
             SettingsSection(title = "Режим работы")
 
             SettingRow(
@@ -209,7 +197,6 @@ fun SettingsScreen(
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
             )
 
-            // --- Исполнение ---
             SettingsSection(title = stringResource(R.string.settings_section_execution))
 
             SwitchRow(
@@ -297,7 +284,6 @@ fun SettingsScreen(
                 )
             }
 
-            // --- Дополнительно ---
             SettingsSection(title = stringResource(R.string.settings_section_advanced))
 
             SettingRow(
@@ -311,7 +297,6 @@ fun SettingsScreen(
                 onClick = onSchedulesClick
             )
 
-            // --- Аккаунт ---
             SettingsSection(title = stringResource(R.string.settings_section_account))
 
             SettingRow(
@@ -340,145 +325,5 @@ fun SettingsScreen(
                 )
             }
         }
-
-        commonDock(
-            items = listOf(
-                DockItem(icon = commonIcons.dockPulse, label = stringResource(R.string.dock_pulse), active = false),
-                DockItem(icon = commonIcons.dockRoutes, label = stringResource(R.string.dock_routes), active = false),
-                DockItem(icon = commonIcons.dockJournal, label = stringResource(R.string.dock_journal), active = false),
-                DockItem(icon = commonIcons.dockIntegrations, label = stringResource(R.string.dock_integrations), active = false),
-                DockItem(icon = commonIcons.dockSettings, label = stringResource(R.string.dock_settings), active = true)
-            )
-        )
-    }
-    
-    if (showClearHistoryConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearHistoryConfirm = false },
-            containerColor = colors.surface,
-            title = { Text("Очистить историю выполнения?", color = colors.onSurface, style = typography.titleLarge) },
-            text = {
-                Text(
-                    "Удалятся только записи о запусках. Сценарии, секреты, расписания и настройки останутся на устройстве.",
-                    color = colors.onSurfaceVariant,
-                    style = typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val cleared = runCatching { onClearCache() }.getOrDefault(false)
-                    clearHistoryMessage = if (cleared) "История выполнения очищена." else "Ошибка: историю выполнения не удалось полностью очистить."
-                    showClearHistoryConfirm = false
-                }) { Text("Очистить", color = colors.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearHistoryConfirm = false }) {
-                    Text(stringResource(R.string.common_cancel), color = colors.onSurfaceVariant)
-                }
-            }
-        )
-    }
-
-}
-
-/** Заголовок секции настроек. */
-private fun isAccessibilityServiceEnabled(context: Context): Boolean {
-    val expected = ComponentName(context, AutomationAccessibilityService::class.java).flattenToString()
-    val enabledServices = Settings.Secure.getString(
-        context.contentResolver,
-        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-    ).orEmpty()
-    return enabledServices.split(':').any { flattened ->
-        ComponentName.unflattenFromString(flattened)?.flattenToString() == expected
-    }
-}
-
-@Composable
-private fun SettingsSection(title: String) {
-    val colors = hubColors()
-    val typography = hubTypography()
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = HubSpacing.screenPadding, top = 20.dp, end = HubSpacing.screenPadding)
-    ) {
-        Text(
-            text = title.uppercase(),
-            style = typography.monoMedium,
-            color = colors.plot,
-            modifier = Modifier.padding(bottom = 6.dp)
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(colors.outlineVariant)
-        )
-    }
-}
-
-/** Строка настройки с текущим значением. */
-@Composable
-private fun SettingRow(
-    label: String,
-    value: String,
-    onClick: () -> Unit
-) {
-    val colors = hubColors()
-    val typography = hubTypography()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(start = HubSpacing.screenPadding, top = 14.dp, end = HubSpacing.screenPadding, bottom = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = typography.bodyLarge,
-            color = colors.onSurface,
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            text = value,
-            style = typography.monoMedium,
-            color = colors.plot,
-            modifier = Modifier.padding(start = 12.dp)
-        )
-    }
-}
-
-/** Строка-переключатель. */
-@Composable
-private fun SwitchRow(
-    label: String,
-    value: Boolean,
-    onChange: (Boolean) -> Unit
-) {
-    val colors = hubColors()
-    val typography = hubTypography()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = HubSpacing.screenPadding, top = 14.dp, end = HubSpacing.screenPadding, bottom = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = typography.bodyLarge,
-            color = colors.onSurface,
-            modifier = Modifier.weight(1f)
-        )
-        Switch(
-            checked = value,
-            onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = colors.plotInverse,
-                checkedTrackColor = colors.plot,
-                uncheckedTrackColor = colors.surfaceElevated
-            )
-        )
     }
 }

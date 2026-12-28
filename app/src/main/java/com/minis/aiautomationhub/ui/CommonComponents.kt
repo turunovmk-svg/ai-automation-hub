@@ -222,6 +222,21 @@ object commonIcons {
     val theme = Icons.Filled.AutoAwesome
     val trash = Icons.Filled.Delete
     val sync = Icons.Filled.Sync
+    val dockPulse = Icons.Filled.Poll
+    val dockRoutes = Icons.Filled.Directions
+    val dockJournal = Icons.Filled.History
+    val dockIntegrations = Icons.Filled.Integration
+
+
+/**
+ * Item for the bottom dock navigation.
+ */
+data class DockItem(
+    val icon: ImageVector,
+    val label: String,
+    val active: Boolean
+)
+    val dockSettings = Icons.Filled.Settings
 }
 
 /**
@@ -360,7 +375,49 @@ fun commonTelemetryBlock(items: List<TelemetryItem>) {
  * Реальная лента последних запусков. Никаких синтетических графиков:
  * пустое состояние явно говорит, что история ещё не накоплена.
  */
+
+
+/**
+ * Bottom dock navigation bar.
+ * Shows a row of DockItem icons at the bottom of the screen.
+ */
 @Composable
+fun commonDock(
+    items: List<DockItem>,
+    modifier: Modifier = Modifier
+) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = HubSpacing.s),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        items.forEach { dockItem ->
+            Box(modifier = Modifier.clickable { }) {
+                Icon(
+                    imageVector = dockItem.icon,
+                    contentDescription = dockItem.label,
+                    tint = when (dockItem.active) {
+                        colors.plot -> colors.plotInverse
+                        else -> colors.onSurface
+                    }
+                )
+                Text(
+                    text = dockItem.label,
+                    style = typography.caption,
+                    color = when (dockItem.active) {
+                        colors.plot -> colors.plotInverse
+                        else -> colors.onSurfaceVariant
+                    },
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+        }
+    }
+}@Composable
 fun commonRecentExecutions(
     records: List<ExecutionRecord>,
     onOpenHistory: () -> Unit

@@ -93,9 +93,10 @@ fun IntegrationsScreen(
         mutableStateOf(if (backendUrl.isBlank()) IntegrationChecker.State.NOT_CONFIGURED else IntegrationChecker.State.NOT_VERIFIED)
     }
     // PC-15: хранение состояний, а не мгновенных «есть/нет»
-    val checker = remember { IntegrationChecker(AppSecretsStoreAdapter) }
+    val checker = remember { IntegrationChecker }
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("ai_automation_hub_ai", Context.MODE_PRIVATE) }
+    // AppSecretsStoreAdapter no longer needed for IntegrationChecker
     val aiSecretName = prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY"
     var checkingTelegram by remember { mutableStateOf(false) }
     var checkingAi by remember { mutableStateOf(false) }
@@ -957,10 +958,3 @@ private fun IntegrationRow(
  * PC-15: адаптер [AppSecrets] к интерфейсу [com.minis.aiautomationhub.script.SecretStore].
  * Значения секретов не извлекаются в вызывающий код — только через checker.
  */
-private object AppSecretsStoreAdapter : com.minis.aiautomationhub.script.SecretStore {
-    override fun get(name: String): String? = AppSecrets.get(name)
-    override fun put(name: String, value: String) = AppSecrets.put(name, value)
-    override fun delete(name: String) = AppSecrets.delete(name)
-    override fun names(): List<String> = AppSecrets.names()
-    override fun replaceAll(values: Map<String, String>) = AppSecrets.replaceAll(values)
-}
