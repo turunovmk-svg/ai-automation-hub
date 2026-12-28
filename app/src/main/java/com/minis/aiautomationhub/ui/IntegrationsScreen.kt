@@ -1,5 +1,7 @@
 package com.minis.aiautomationhub.ui
 
+import android.net.Uri
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,6 +57,7 @@ import com.minis.aiautomationhub.integration.XOAuthManager
 import com.minis.aiautomationhub.integration.TikTokOAuthManager
 import com.minis.aiautomationhub.integration.TikTokPublisher
 import com.minis.aiautomationhub.script.AppSecrets
+import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ModelGson
 import com.minis.aiautomationhub.ui.IndexStatus
 import com.minis.aiautomationhub.ui.RouteStep
@@ -360,7 +363,7 @@ fun IntegrationsScreen(
 
             IntegrationRow(
                 label = "Событийные триггеры",
-                value = "триггеров: ${repository.listEventTriggers().size}",
+                value = "триггеров: ${ScriptRepository.getInstance(context).listEventTriggers().size}",
                 status = IndexStatus.Ok,
                 icon = commonIcons.routeCheck
             )
