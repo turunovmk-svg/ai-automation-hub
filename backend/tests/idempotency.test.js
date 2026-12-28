@@ -439,7 +439,7 @@ class MockStatement {
 
 
 
-    if (sql.startsWith('select id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at from workflow_runs where id')) {
+    if (sql.startsWith('select id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at, attempt, max_attempts from workflow_runs where id')) {
 
 
 
