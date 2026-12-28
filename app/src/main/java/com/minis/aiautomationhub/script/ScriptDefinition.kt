@@ -739,8 +739,17 @@ sealed class ScriptStep {
                 attempt++
                 ctx.log("HTTP $method ${maskUrlForLog(ctx.resolveMasked(url))} (попытка $attempt)")
                 lastResult = ctx.host.executeHttp(spec) { ctx.isCancelled() }
-                val retryableStatus = !lastResult.success &&
-                    (lastResult.statusCode == 0 || lastResult.statusCode == 429 || lastResult.statusCode in 500..599)
+                // Status 0 also represents permanent preflight/security failures
+                // (invalid URL, blocked cleartext, DNS/host validation). Retrying those
+                // only burns attempts and can obscure the real reason. Only transport
+                // failures explicitly surfaced by HttpEngine as network errors are
+                // candidates for a status-0 retry.
+                val retryableStatus = !lastResult.success && (
+                    lastResult.statusCode == 429 ||
+                        lastResult.statusCode in 500..599 ||
+                        (lastResult.statusCode == 0 &&
+                            lastResult.errorMessage?.startsWith("Network error:", ignoreCase = true) == true)
+                    )
                 // Retrying a non-idempotent request after a lost response can duplicate a
                 // payment/post/publish side effect. POST/PATCH retries require an explicit
                 // Idempotency-Key; safe/idempotent HTTP methods may use bounded retries.
