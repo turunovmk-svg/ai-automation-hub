@@ -23,7 +23,7 @@ open class AiEndpointConnector(
 
     override val authState: ConnectorAuthState = ConnectorAuthState.CONNECTED
 
-    override val config: ConnectorConfig = ConnectorConfig(
+    open override val config: ConnectorConfig = ConnectorConfig(
         id = "ai-endpoint",
         name = "AI Endpoint",
         description = description,
