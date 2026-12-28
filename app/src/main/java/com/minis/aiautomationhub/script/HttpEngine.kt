@@ -77,8 +77,12 @@ open class HttpEngine(
         .build()
 
     open fun execute(request: HttpRequestSpec, isCancelled: () -> Boolean = { false }): HttpResult {
+        // Apply the cleartext credential policy to the exact URL that will be sent,
+        // including query parameters supplied separately by the caller. This avoids
+        // policy drift between structured query parameters and a URL-embedded query.
+        val preflightUrl = appendQuery(request.url, request.query)
         if (requiresHttpsForSensitiveHttpRequest(
-                request.url, request.body, request.headers, request.query,
+                preflightUrl, request.body, request.headers, null,
                 containsSecretDerivedSubstitution = request.containsSecretDerivedSubstitution
             )
         ) {
