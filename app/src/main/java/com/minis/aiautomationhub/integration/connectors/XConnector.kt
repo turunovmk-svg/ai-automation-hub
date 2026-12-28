@@ -134,7 +134,7 @@ class XConnector(
                 }
                 ConnectorResult.Success(
                     data = "Публикация создана в X",
-                    metadata = mapOf("postId" to postId, "statusCode" to response.statusCode)
+                    metadata = mapOf("postId" to (postId ?: ""), "statusCode" to response.statusCode)
                 )
             }
         }
