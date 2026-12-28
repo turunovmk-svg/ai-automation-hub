@@ -546,6 +546,29 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `manual graph persists in-flight marker before executing node`() = runTest {
+        val script = ScriptDefinition(
+            id = "graph-checkpoint", name = "Граф контрольной точки",
+            steps = listOf(
+                ScriptStep.Log("узел 1", id = "g1"),
+                ScriptStep.Log("узел 2", id = "g2")
+            ),
+            connections = mapOf("g1" to listOf("g2"))
+        )
+        val snapshots = mutableListOf<Set<String>>()
+
+        val result = ScriptEngine(
+            host,
+            checkpointStateListener = { _, _, _, _, inFlight -> snapshots.add(inFlight) }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertTrue(snapshots.any { "g1" in it })
+        assertTrue(snapshots.any { "g2" in it })
+        assertTrue(snapshots.any { it.isEmpty() })
+    }
+
+    @Test
     fun `resume fails closed when a step outcome is ambiguous`() = runTest {
         val script = ScriptDefinition(
             id = "ambiguous-resume", name = "Неоднозначное восстановление",
