@@ -28,8 +28,8 @@ describe('D1RunStorage.createRunStep SQL', () => {
     const step = await storage.createRunStep('run-a', 'node-a', input)
 
     assert.match(preparedSql, /INSERT INTO workflow_run_steps/)
-    assert.match(preparedSql, /VALUES \\(\\?, \\?, \\?, 'running', 1, \\?, \\?\\)/)
-    assert.equal((preparedSql.match(/\\?/g) ?? []).length, boundValues.length)
+    assert.ok(preparedSql.includes("VALUES (?, ?, ?, 'running', 1, ?, ?)"))
+    assert.equal(preparedSql.split('?').length - 1, boundValues.length)
     assert.equal(boundValues.length, 5)
     assert.equal(boundValues[1], 'run-a')
     assert.equal(boundValues[2], 'node-a')
