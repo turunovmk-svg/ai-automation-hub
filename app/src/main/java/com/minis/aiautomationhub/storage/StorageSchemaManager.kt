@@ -69,9 +69,9 @@ class StorageSchemaManager private constructor(
         // Snapshot the original preferences so a failed migration can be rolled back.
         val storePrefs = getStorePreferences(storeName)
         val originalValues = storePrefs.all.toMap()
-        createPreMigrationBackup(storeName, currentVersion)
-
         return try {
+            // The backup must be durably written before any migration mutation begins.
+            createPreMigrationBackup(storeName, currentVersion)
             val recordsMigrated = when (storeName) {
                 "scripts" -> migrateScripts(currentVersion, expectedVersion)
                 "schedules" -> migrateSchedules(currentVersion, expectedVersion)
@@ -609,7 +609,9 @@ class StorageSchemaManager private constructor(
 
     private fun writeStoredVersion(storeName: String, version: Int) {
         val prefs = context.getSharedPreferences("ai_automation_hub_schema", Context.MODE_PRIVATE)
-        prefs.edit().putInt("schema_version_${storeName}", version).apply()
+        check(prefs.edit().putInt("schema_version_${storeName}", version).commit()) {
+            "Не удалось сохранить версию схемы для ${storeName}"
+        }
     }
 
     private fun createPreMigrationBackup(storeName: String, currentVersion: Int): String {
@@ -623,7 +625,9 @@ class StorageSchemaManager private constructor(
         )
         val backupId = java.util.UUID.randomUUID().toString().take(8)
         val backupPrefs = context.getSharedPreferences("ai_automation_hub_backups", Context.MODE_PRIVATE)
-        backupPrefs.edit().putString("backup_${backupId}", gson.toJson(backupData)).apply()
+        check(backupPrefs.edit().putString("backup_${backupId}", gson.toJson(backupData)).commit()) {
+            "Не удалось сохранить резервную копию хранилища ${storeName}"
+        }
         return backupId
     }
 
@@ -667,7 +671,9 @@ class StorageSchemaManager private constructor(
                                     connections = script.connections ?: emptyMap(),
                                     status = script.status ?: "QUEUED"
                                 )
-                                prefs.edit().putString(key, gson.toJson(updated)).apply()
+                                check(prefs.edit().putString(key, gson.toJson(updated)).commit()) {
+                                    "Не удалось сохранить мигрированную запись ${key}"
+                                }
                                 migrated++
                             }
                         } catch (e: Exception) {
