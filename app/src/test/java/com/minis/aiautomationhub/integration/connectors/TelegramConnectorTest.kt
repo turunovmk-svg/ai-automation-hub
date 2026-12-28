@@ -40,7 +40,7 @@ class TelegramConnectorTest {
                 errorMessage = null
             )
         )
-        connector.secretStore.values["BOT_TOKEN"] = "fake-token"
+        connector.testSecrets.values["BOT_TOKEN"] = "fake-token"
 
         val result = connector.testConnection()
         assertTrue(result.success)
@@ -49,7 +49,7 @@ class TelegramConnectorTest {
 
     @Test
     fun `test connection token not configured`() = runBlocking {
-        connector.secretStore.values.remove("BOT_TOKEN")
+        connector.testSecrets.values.remove("BOT_TOKEN")
 
         val result = connector.testConnection()
         assertFalse(result.success)
@@ -67,7 +67,7 @@ class TelegramConnectorTest {
                 errorMessage = "Unauthorized"
             )
         )
-        connector.secretStore.values["BOT_TOKEN"] = "fake-token"
+        connector.testSecrets.values["BOT_TOKEN"] = "fake-token"
 
         val result = connector.testConnection()
         assertFalse(result.success)
@@ -85,7 +85,7 @@ class TelegramConnectorTest {
                 errorMessage = null
             )
         )
-        connector.secretStore.values["BOT_TOKEN"] = "fake-token"
+        connector.testSecrets.values["BOT_TOKEN"] = "fake-token"
 
         val result = connector.call(action = "getMe", params = emptyMap())
         assertTrue(result is ConnectorResult.Success)
@@ -100,10 +100,13 @@ class TelegramConnectorTest {
 
     // ==================== TEST DOUBLE ====================
 
-    private class TestTelegramConnector : TelegramConnector(
-        secretStore = TestSecretStore(),
+    private class TestTelegramConnector(
+        val testSecrets: TestSecretStore = TestSecretStore()
+    ) : TelegramConnector(
+        secretStore = testSecrets,
         httpEngine = com.minis.aiautomationhub.script.HttpEngine()
     ) {
+        override var config: ConnectorConfig = super.config
         private val makeRequestResults = mutableMapOf<String, HttpResult>()
 
         fun setMakeRequestResult(url: String, result: HttpResult) {
