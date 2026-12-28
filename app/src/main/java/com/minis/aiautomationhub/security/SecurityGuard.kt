@@ -181,7 +181,7 @@ class SecurityGuard(
             val secretPattern = java.util.regex.Pattern.compile("""\{\{\s*secret:([A-Za-z0-9_.-]+)\s*}}""")
             val matcher = secretPattern.matcher(valueStr)
             while (matcher.find()) {
-                secretNames.add(matcher.group(1))
+                secretNames.add(matcher.group(1) ?: continue)
             }
         }
         return authorizationChecker.sanitizeParameters(parameters, secretNames)
@@ -293,7 +293,7 @@ class ConnectionIsolation {
             val connPattern = java.util.regex.Pattern.compile("""connection[_-]?id["']?\s*[:=]\s*["']([^"']+)["']""", java.util.regex.Pattern.CASE_INSENSITIVE)
             val matcher = connPattern.matcher(valueStr)
             while (matcher.find()) {
-                val referencedConnId = matcher.group(1)
+                val referencedConnId = matcher.group(1) ?: continue
                 if (currentConnectionId != null && referencedConnId != currentConnectionId) {
                     return IsolationResult(
                         isolated = false,
