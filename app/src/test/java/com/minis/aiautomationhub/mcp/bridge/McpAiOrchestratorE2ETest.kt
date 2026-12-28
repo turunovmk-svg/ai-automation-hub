@@ -16,7 +16,7 @@ import com.minis.aiautomationhub.mcp.McpToolsResult
 import com.minis.aiautomationhub.mcp.TestMcpServer
 import com.minis.aiautomationhub.mcp.TestMcpToolDef
 import com.minis.aiautomationhub.script.ExecutionResult
-import com.minis.aiautomationhub.script.ScriptExecutor
+import com.minis.aiautomationhub.script.automation.ScriptExecutor
 import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptStep
@@ -123,7 +123,7 @@ class McpAiOrchestratorE2ETest {
     // ==================== TESTS ====================
 
     @Test
-    fun `end-to-end: agent selects MCP tool, passes arguments, gets real result, uses in final answer`() = runBlocking {
+    fun `end-to-end — agent selects MCP tool, passes arguments, gets real result, uses in final answer`() = runBlocking {
         // 1. Запускаем тестовый MCP-сервер с инструментом echo
         TestMcpServer.start(
             port = testPort,
@@ -209,7 +209,7 @@ class McpAiOrchestratorE2ETest {
     }
 
     @Test
-    fun `end-to-end: no MCP tools available - falls back to chat`() = runBlocking {
+    fun `end-to-end — no MCP tools available - falls back to chat`() = runBlocking {
         // MCP-клиент без подключённых серверов
         val mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance()
         val toolCatalog = McpToolCatalog(mcpClient)
@@ -231,7 +231,7 @@ class McpAiOrchestratorE2ETest {
     }
 
     @Test
-    fun `end-to-end: MCP server not connected - returns error`() = runBlocking {
+    fun `end-to-end — MCP server not connected - returns error`() = runBlocking {
         val mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance()
         val toolCatalog = McpToolCatalog(mcpClient)
 
@@ -256,7 +256,7 @@ class McpAiOrchestratorE2ETest {
     }
 
     @Test
-    fun `end-to-end: tool result metadata preserves server link`() = runBlocking {
+    fun `end-to-end — tool result metadata preserves server link`() = runBlocking {
         TestMcpServer.start(
             port = testPort,
             tools = listOf(TestMcpToolDef("echo", null, emptyMap()))
