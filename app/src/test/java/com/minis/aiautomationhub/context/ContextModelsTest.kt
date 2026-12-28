@@ -89,7 +89,7 @@ class ContextModelsTest {
 
     @Test
     fun `ContextResult.Error has correct code`() {
-        val result: ContextResult<Nothing> = ContextResult.Error(ContextError.NotFound)
+        val result = ContextResult.Error(ContextError.NotFound)
         assertEquals(404, result.code)
         assertTrue(result.message.contains("not found"))
     }
