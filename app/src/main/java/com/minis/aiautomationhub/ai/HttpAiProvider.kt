@@ -16,7 +16,7 @@ data class BrowserActionSuggestion(
 
 /** Parse an untrusted model proposal without executing it. */
 internal fun parseBrowserActionSuggestion(raw: String): BrowserActionSuggestion {
-    val json = raw.trim().removePrefix("\`\`\`json").removePrefix("\`\`\`").removeSuffix("\`\`\`").trim()
+    val json = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
     val parsed = JSONObject(json)
     val selector = parsed.optString("selector").trim()
     val operation = parsed.optString("operation").trim().lowercase()
@@ -220,7 +220,7 @@ class HttpAiProvider(
         val response = httpEngine.execute(spec, isCancelled)
         if (isCancelled()) throw java.util.concurrent.CancellationException("Генерация отменена")
         if (!response.success) {
-            return AiResult.Error("Ошибка запроса к AI-провайдеру (HTTP \${response.statusCode})")
+            return AiResult.Error("Ошибка запроса к AI-провайдеру (HTTP ${response.statusCode})")
         }
 
         return try {
