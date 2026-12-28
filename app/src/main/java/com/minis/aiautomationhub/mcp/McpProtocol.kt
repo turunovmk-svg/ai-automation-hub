@@ -3,17 +3,10 @@ package com.minis.aiautomationhub.mcp
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * JSON-RPC 2.0 сообщение (база протокола MCP).
- *
- * MCP построен поверх JSON-RPC 2.0: запросы, уведомления, ответы и ошибки
- * имеют единую структуру с полем jsonrpc = "2.0".
- */
 sealed class McpMessage {
     abstract val jsonrpc: String
 }
 
-/** Запрос с id и ожиданием ответа. */
 data class McpRequest(
     override val jsonrpc: String = "2.0",
     val id: String,
@@ -21,33 +14,24 @@ data class McpRequest(
     val params: Map<String, Any>? = null
 ) : McpMessage()
 
-/** Уведомление без id и без ожидания ответа. */
 data class McpNotification(
     override val jsonrpc: String = "2.0",
     val method: String,
     val params: Map<String, Any>? = null
 ) : McpMessage()
 
-/** Успешный ответ. */
 data class McpResponse(
     override val jsonrpc: String = "2.0",
     val id: String,
     val result: Any?
 ) : McpMessage()
 
-/** Ошибка JSON-RPC. */
 data class McpRpcError(
     override val jsonrpc: String = "2.0",
     val id: String?,
     val error: McpError
 ) : McpMessage()
 
-/**
- * Сериализация/десериализация JSON-RPC сообщений.
- *
- * Gson уже есть в зависимостях проекта; здесь используется org.json для
- * совместимости с существующим кодом (HttpAiProvider использует JSONObject).
- */
 object McpJson {
 
     fun requestToJson(request: McpRequest): String {
@@ -75,26 +59,6 @@ object McpJson {
             }
         }
         return obj.toString()
-    }
-
-    fun responseToJson(response: McpResponse): String {
-        return JSONObject().apply {
-            put("jsonrpc", response.jsonrpc)
-            put("id", response.id)
-            put("result", toJsonValue(response.result))
-        }.toString()
-    }
-
-    fun errorToJson(error: McpRpcError): String {
-        return JSONObject().apply {
-            put("jsonrpc", error.jsonrpc)
-            error.id?.let { put("id", it) }
-            put("error", JSONObject().apply {
-                put("code", error.error.code)
-                put("message", error.error.message)
-                error.data?.let { put("data", toJsonValue(it)) }
-            })
-        }.toString()
     }
 
     fun parseMessage(json: String): McpMessage {

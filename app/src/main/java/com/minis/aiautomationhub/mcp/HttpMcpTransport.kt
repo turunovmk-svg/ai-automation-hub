@@ -9,22 +9,9 @@ import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.suspendCancellableCoroutine
 
-const val JSON_MEDIA_TYPE = MediaType.get("application/json; charset=utf-8")
+const val JSON_MEDIA_TYPE = MediaType.get("application/json; charset=utf-8")!!
 const val MCP_SESSION_ID_HEADER = "Mcp-Session-Id"
 
-/**
- * HTTP-транспорт MCP (Streamable HTTP).
- *
- * Использует OkHttp (уже есть в зависимостях проекта).
- * Поддерживает:
- * - Bearer токен в Authorization заголовке,
- * - Произвольные extra headers,
- * - Mcp-Session-Id для сессии,
- * - Тайм-ауты соединения и чтения,
- * - Отмену через корутины.
- *
- * stdio не поддерживается — только HTTP.
- */
 class HttpMcpTransport(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
@@ -45,15 +32,11 @@ class HttpMcpTransport(
         isCancelled: () -> Boolean
     ): McpConnectionResult.Success {
         baseUrl = config.url.trimEnd('/')
-
-        // Проверяем URL перед подключением (без сетевого вызова)
         McpValidator.checkUrl(config.url)?.let {
             throw IllegalArgumentException(it)
         }
-
         if (isCancelled()) throw McpCancellationException("Подключение отменено")
 
-        // Отправляем initialize запрос
         val requestId = java.util.UUID.randomUUID().toString()
         val initParams = mapOf(
             "protocolVersion" to "2024-11-05",
@@ -76,7 +59,6 @@ class HttpMcpTransport(
             isCancelled = isCancelled
         ) ?: throw IllegalStateException("Пустой ответ от MCP-сервера при handshake")
 
-        // Парсим ответ initialize
         val resultObj = when (val r = result) {
             is org.json.JSONObject -> r
             else -> throw IllegalStateException("Ожидался JSON-объект в ответе initialize")
@@ -95,7 +77,6 @@ class HttpMcpTransport(
             logging = capabilitiesObj?.optJSONObject("logging") != null
         )
 
-        // Отправляем уведомление initialized (не требует ответа)
         sendNotificationRaw(
             method = "notifications/initialized",
             params = null,
@@ -143,8 +124,6 @@ class HttpMcpTransport(
         baseUrl = ""
     }
 
-    // ==================== PRIVATE ====================
-
     private fun getCurrentConfig(): McpServerConfig {
         return McpServerConfig(
             id = "temp",
@@ -170,7 +149,6 @@ class HttpMcpTransport(
                 override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
                     cont.resume(CancellationException("Network error: ${e.message}"))
                 }
-
                 override fun onResponse(call: okhttp3.Call, response: Response) {
                     response.body?.string()?.let { body ->
                         cont.resume(parseResponseBody(body, requestId))
@@ -184,7 +162,6 @@ class HttpMcpTransport(
             if (result is CancellationException) throw result
             result
         }.also {
-            // Check for cancellation after network call
             if (isCancelled()) throw McpCancellationException("Операция отменена после ответа сервера")
         }
     }
@@ -205,7 +182,6 @@ class HttpMcpTransport(
                 override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
                     cont.resume(CancellationException("Network error: ${e.message}"))
                 }
-
                 override fun onResponse(call: okhttp3.Call, response: Response) {
                     response.close()
                     cont.resume(Unit)
@@ -225,25 +201,17 @@ class HttpMcpTransport(
     ): Request {
         val url = config.url
         val headersBuilder = okhttp3.Headers.Builder()
-
-        // Session id if we have one
         sessionId?.let { headersBuilder.add(MCP_SESSION_ID_HEADER, it) }
-
-        // Bearer token
         config.bearerToken?.let {
             headersBuilder.add("Authorization", "Bearer $it")
         }
-
-        // Extra headers
         config.extraHeaders.forEach { (k, v) ->
             if (!k.equals("authorization", ignoreCase = true)) {
                 headersBuilder.add(k, v)
             }
         }
-
         headersBuilder.add("Content-Type", "application/json")
         headersBuilder.add("Accept", "application/json, text/event-stream")
-
         return Request.Builder()
             .url(url)
             .headers(headersBuilder.build())
@@ -254,17 +222,20 @@ class HttpMcpTransport(
     private fun parseResponseBody(body: String, requestId: String): Any? {
         val trimmed = body.trim()
         if (trimmed.isEmpty()) return null
-
-        // Handle SSE format (data: {...})
         val jsonPayload = if (trimmed.startsWith("data:")) {
             trimmed.substringAfter("data:").trim()
         } else trimmed
-
         val message = McpJson.parseMessage(jsonPayload)
         return when (message) {
             is McpResponse -> message.result
-            is McpRpcError -> throw McpError(message.error.code, message.error.message, message.error.data)
+            is McpRpcError -> throw McpRpcErrorException(message.error.code, message.error.message, message.error.data)
             else -> throw IllegalStateException("Unexpected message type: ${message::class.simpleName}")
         }
     }
 }
+
+class McpRpcErrorException(
+    val code: Int,
+    val message: String,
+    val data: Any? = null
+) : Exception(message)

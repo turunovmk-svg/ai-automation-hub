@@ -19,6 +19,7 @@ class TelegramConnector(
 
     override val id: String = "telegram"
     override val name: String = "Telegram"
+    override val authState: ConnectorAuthState = ConnectorAuthState.CONNECTED
     override val description: String? = "Проверка подключения к Telegram Bot API (read-only)"
     override val capabilities: List<ConnectorCapability> = listOf(ConnectorCapability.READ)
     override val availableActions: List<String> = listOf("getMe")

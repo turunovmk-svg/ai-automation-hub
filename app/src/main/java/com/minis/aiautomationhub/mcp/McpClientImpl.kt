@@ -4,18 +4,6 @@ import kotlinx.coroutines.CancellationException
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Реализация [McpClient].
- *
- * Управляет жизненным циклом подключений к MCP-серверам:
- * - транспорт (HttpMcpTransport) на сервер,
- * - состояние подключения (McpConnectionState),
- * - кэш найденных инструментов,
- * - отмена операций.
- *
- * Не хранит значения секретов — токены передаются через McpServerConfig.bearerToken,
- * который должен быть получен из CredentialStore (Android Keystore) перед вызовом.
- */
 class McpClientImpl(
     private val transportFactory: (McpServerConfig) -> McpTransport = {
         HttpMcpTransport()
@@ -34,7 +22,6 @@ class McpClientImpl(
         get() = defaultTimeoutMs
 
     override suspend fun connect(config: McpServerConfig): McpConnectionResult {
-        // Проверяем валидность URL и транспорта
         McpValidator.checkUrl(config.url)?.let {
             return McpConnectionResult.Error(
                 serverId = config.id,
@@ -51,7 +38,6 @@ class McpClientImpl(
             )
         }
 
-        // Сохраняем конфигурацию
         configs[config.id] = config
         states[config.id] = McpConnectionState.CONNECTING
         errors.remove(config.id)
@@ -65,10 +51,8 @@ class McpClientImpl(
                 timeoutMs = connectTimeoutMs,
                 isCancelled = { Thread.interrupted() }
             )
-
             states[config.id] = McpConnectionState.CONNECTED
             errors.remove(config.id)
-
             McpConnectionResult.Success(
                 serverId = config.id,
                 protocolVersion = handshake.protocolVersion,
@@ -84,22 +68,15 @@ class McpClientImpl(
                 message = "Подключение отменено",
                 state = McpConnectionState.DISCONNECTED
             )
-        } catch (e: McpTransportError) {
+        } catch (e: McpTransportException) {
             val state = if (e.code in 401..403) McpConnectionState.AUTH_FAILED else McpConnectionState.ERROR
             states[config.id] = state
             errors[config.id] = e.message
             transports.remove(config.id)
             if (state == McpConnectionState.AUTH_FAILED) {
-                McpConnectionResult.AuthFailed(
-                    serverId = config.id,
-                    message = e.message
-                )
+                McpConnectionResult.AuthFailed(serverId = config.id, message = e.message)
             } else {
-                McpConnectionResult.Error(
-                    serverId = config.id,
-                    message = e.message,
-                    state = state
-                )
+                McpConnectionResult.Error(serverId = config.id, message = e.message, state = state)
             }
         } catch (e: Exception) {
             states[config.id] = McpConnectionState.ERROR
@@ -126,13 +103,8 @@ class McpClientImpl(
             message = "Сервер не подключён",
             state = states[serverId] ?: McpConnectionState.DISCONNECTED
         )
-
         val transport = transports[serverId]
-            ?: return McpToolsResult.Error(
-            message = "Транспорт не найден",
-            state = McpConnectionState.ERROR
-        )
-
+            ?: return McpToolsResult.Error(message = "Транспорт не найден", state = McpConnectionState.ERROR)
         return try {
             val result = transport.sendRequest(
                 method = "tools/list",
@@ -140,17 +112,12 @@ class McpClientImpl(
                 timeoutMs = connectTimeoutMs,
                 isCancelled = { Thread.interrupted() }
             )
-
             val tools = parseToolsResult(result, serverId)
             toolsCache[serverId] = tools
-
             McpToolsResult.Success(tools = tools)
         } catch (e: McpCancellationException) {
-            McpToolsResult.Error(
-                message = "Операция отменена",
-                state = McpConnectionState.DISCONNECTED
-            )
-        } catch (e: McpTransportError) {
+            McpToolsResult.Error(message = "Операция отменена", state = McpConnectionState.DISCONNECTED)
+        } catch (e: McpTransportException) {
             val state = if (e.code in 401..403) McpConnectionState.AUTH_FAILED else McpConnectionState.ERROR
             states[serverId] = state
             errors[serverId] = e.message
@@ -162,10 +129,7 @@ class McpClientImpl(
         } catch (e: Exception) {
             states[serverId] = McpConnectionState.ERROR
             errors[serverId] = e.message
-            McpToolsResult.Error(
-                message = "Ошибка получения инструментов: ${e.message}",
-                state = McpConnectionState.ERROR
-            )
+            McpToolsResult.Error(message = "Ошибка получения инструментов: ${e.message}", state = McpConnectionState.ERROR)
         }
     }
 
@@ -178,47 +142,25 @@ class McpClientImpl(
             message = "Сервер не подключён",
             state = states[serverId] ?: McpConnectionState.DISCONNECTED
         )
-
-        // Валидируем имя инструмента (только исходное имя из протокола)
         McpValidator.checkToolName(toolName)?.let {
-            return McpToolCallResult.Error(
-                message = it,
-                state = McpConnectionState.ERROR
-            )
+            return McpToolCallResult.Error(message = it, state = McpConnectionState.ERROR)
         }
-
-        // Валидируем размер аргументов
         McpValidator.checkArgumentsSize(arguments, maxToolsSize)?.let {
-            return McpToolCallResult.Error(
-                message = it,
-                state = McpConnectionState.ERROR
-            )
+            return McpToolCallResult.Error(message = it, state = McpConnectionState.ERROR)
         }
-
         val transport = transports[serverId]
-            ?: return McpToolCallResult.Error(
-            message = "Транспорт не найден",
-            state = McpConnectionState.ERROR
-        )
-
+            ?: return McpToolCallResult.Error(message = "Транспорт не найден", state = McpConnectionState.ERROR)
         return try {
             val result = transport.sendRequest(
                 method = "tools/call",
-                params = mapOf(
-                    "name" to toolName,
-                    "arguments" to arguments
-                ),
+                params = mapOf("name" to toolName, "arguments" to arguments),
                 timeoutMs = connectTimeoutMs,
                 isCancelled = { Thread.interrupted() }
             )
-
             McpToolCallResult.Success(output = result)
         } catch (e: McpCancellationException) {
-            McpToolCallResult.Error(
-                message = "Операция отменена",
-                state = McpConnectionState.DISCONNECTED
-            )
-        } catch (e: McpTransportError) {
+            McpToolCallResult.Error(message = "Операция отменена", state = McpConnectionState.DISCONNECTED)
+        } catch (e: McpTransportException) {
             val state = if (e.code in 401..403) McpConnectionState.AUTH_FAILED else McpConnectionState.ERROR
             states[serverId] = state
             errors[serverId] = e.message
@@ -230,10 +172,7 @@ class McpClientImpl(
         } catch (e: Exception) {
             states[serverId] = McpConnectionState.ERROR
             errors[serverId] = e.message
-            McpToolCallResult.Error(
-                message = "Ошибка вызова инструмента: ${e.message}",
-                state = McpConnectionState.ERROR
-            )
+            McpToolCallResult.Error(message = "Ошибка вызова инструмента: ${e.message}", state = McpConnectionState.ERROR)
         }
     }
 
@@ -257,9 +196,7 @@ class McpClientImpl(
         }
     }
 
-    override fun getServerConfig(serverId: String): McpServerConfig? {
-        return configs[serverId]
-    }
+    override fun getServerConfig(serverId: String): McpServerConfig? = configs[serverId]
 
     override fun updateServerConfig(config: McpServerConfig) {
         configs[config.id] = config
@@ -273,11 +210,8 @@ class McpClientImpl(
         errors.remove(serverId)
     }
 
-    // ==================== PRIVATE ====================
-
     private fun ensureConnected(serverId: String): Boolean {
-        val state = states[serverId]
-        return state == McpConnectionState.CONNECTED
+        return states[serverId] == McpConnectionState.CONNECTED
     }
 
     private fun parseToolsResult(result: Any?, serverId: String): List<McpTool> {
@@ -285,10 +219,7 @@ class McpClientImpl(
             is org.json.JSONObject -> r
             else -> throw IllegalStateException("Ожидался JSON-объект в ответе tools/list")
         }
-
-        val toolsArray = resultObj.optJSONArray("tools")
-            ?: return emptyList()
-
+        val toolsArray = resultObj.optJSONArray("tools") ?: return emptyList()
         val tools = mutableListOf<McpTool>()
         for (i in 0 until toolsArray.length()) {
             val toolObj = toolsArray.getJSONObject(i)
@@ -297,24 +228,13 @@ class McpClientImpl(
             val description = toolObj.optString("description", null)
             val inputSchemaObj = toolObj.optJSONObject("inputSchema")
             val inputSchema = if (inputSchemaObj != null) inputSchemaObj.toMap() else null
-
-            tools.add(
-                McpTool(
-                    name = name,
-                    description = description,
-                    inputSchema = inputSchema,
-                    serverId = serverId
-                )
-            )
+            tools.add(McpTool(name = name, description = description, inputSchema = inputSchema, serverId = serverId))
         }
-
         return tools
     }
 
     fun shutdown() {
-        transports.keys.toList().forEach { id ->
-            transports[id]?.close()
-        }
+        transports.keys.toList().forEach { id -> transports[id]?.close() }
         transports.clear()
         states.clear()
         configs.clear()
@@ -324,7 +244,6 @@ class McpClientImpl(
 
     companion object {
         @Volatile private var instance: McpClientImpl? = null
-
         fun getInstance(): McpClientImpl {
             return instance ?: synchronized(this) {
                 instance ?: McpClientImpl().also { instance = it }
@@ -333,9 +252,12 @@ class McpClientImpl(
     }
 }
 
-/**
- * Расширение JSONObject для удобного преобразования в Map.
- */
+class McpTransportException(
+    val code: Int,
+    val message: String,
+    val data: Any? = null
+) : Exception(message)
+
 private fun org.json.JSONObject.toMap(): Map<String, Any> {
     val map = mutableMapOf<String, Any>()
     val keys = keys()
@@ -359,12 +281,3 @@ private fun fromJsonValue(any: Any?): Any {
         else -> any
     }
 }
-
-/**
- * Исключение для ошибок протокола MCP с кодом HTTP-статуса.
- */
-class McpTransportError(
-    val code: Int,
-    val message: String,
-    val data: Any? = null
-) : Exception(message)

@@ -43,7 +43,7 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         script: ScriptDefinition,
         resume: Boolean = false,
         confirmationHandler: UserConfirmationHandler? = null
-    ): ExecutionResult = withContext(Dispatchers.IO) {
+    ): ExecutionResult {
         val validationIssues = runCatching { ScriptGraphValidator.validate(script) }.getOrNull()
         val validationErrors = validationIssues?.filter { it.severity == Severity.ERROR }.orEmpty()
         if (validationIssues == null || validationErrors.isNotEmpty()) {

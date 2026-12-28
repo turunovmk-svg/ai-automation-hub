@@ -20,6 +20,7 @@ class TikTokConnector(
 
     override val id: String = "tiktok"
     override val name: String = "TikTok"
+    override val authState: ConnectorAuthState = ConnectorAuthState.CONNECTED
     override val description: String? = "Авторизация и публикация в TikTok (OAuth 2.0 PKCE)"
     override val capabilities: List<ConnectorCapability> = listOf(
         ConnectorCapability.READ,

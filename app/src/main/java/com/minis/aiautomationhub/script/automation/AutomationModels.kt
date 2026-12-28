@@ -131,7 +131,6 @@ object AutomationRunStatusHelper {
                 ScriptStatus.CANCELLED -> StepStatus.SKIPPED
                 ScriptStatus.WAITING_CONFIRMATION -> StepStatus.WAITING_CONFIRMATION
                 ScriptStatus.QUEUED -> StepStatus.PLANNED
-
                 else -> StepStatus.SKIPPED
             }
             val tr = if (index < result.toolResults.size) result.toolResults[index] else null

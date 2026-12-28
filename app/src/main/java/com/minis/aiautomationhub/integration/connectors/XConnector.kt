@@ -21,6 +21,7 @@ class XConnector(
 
     override val id: String = "x"
     override val name: String = "X (Twitter)"
+    override val authState: ConnectorAuthState = ConnectorAuthState.CONNECTED
     override val description: String? = "Авторизация и публикация текстов в X (OAuth 2.0 PKCE)"
     override val capabilities: List<ConnectorCapability> = listOf(
         ConnectorCapability.READ,

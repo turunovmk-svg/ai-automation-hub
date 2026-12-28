@@ -29,7 +29,7 @@ class HttpAiProvider(
     private val apiKeySecretName: String,
     private val secretStore: SecretStore,
     private val httpEngine: HttpEngine = HttpEngine(),
-    private val timeoutMs: Int = 60000
+    private val timeoutMs: Long = 60000L
 ) : AiProvider {
 
     override val name: String get() = "http-ai"
