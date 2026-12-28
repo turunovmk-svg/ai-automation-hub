@@ -96,9 +96,10 @@ object IntegrationChecker {
             timeoutMs = 10_000L
         )
         val result = engine.execute(request)
-        return when (result.statusCode) {
-            200 -> Result.Success(true)
-            else -> Result.Error("HTTP ${result.statusCode}")
+        return when {
+            xTokenResponseConfirmsUser(result.statusCode, result.body) -> Result.Success(true)
+            result.statusCode == 200 -> Result.Error("X API: ответ не подтвердил пользователя", statusCode = 200)
+            else -> Result.Error(sanitizedIntegrationFailure("X API", result.statusCode), statusCode = result.statusCode)
         }
     }
 
@@ -118,9 +119,10 @@ object IntegrationChecker {
             timeoutMs = 10_000L
         )
         val result = engine.execute(request)
-        return when (result.statusCode) {
-            200 -> Result.Success(true)
-            else -> Result.Error("HTTP ${result.statusCode}")
+        return when {
+            tikTokTokenResponseConfirmsUser(result.statusCode, result.body) -> Result.Success(true)
+            result.statusCode == 200 -> Result.Error("TikTok API: ответ не подтвердил пользователя", statusCode = 200)
+            else -> Result.Error(sanitizedIntegrationFailure("TikTok API", result.statusCode), statusCode = result.statusCode)
         }
     }
 
@@ -144,22 +146,4 @@ object IntegrationChecker {
         }
     }
 
-    private fun xTokenResponseConfirmsUser(statusCode: Int, body: String): Boolean {
-        if (statusCode != 200) return false
-        val root = com.minis.aiautomationhub.script.ModelGson.gson.fromJson(body, Map::class.java) as? Map<*, *>
-        val data = root?.get("data") as? Map<*, *>
-        val id = data?.get("id") as? String
-        return id?.isNotBlank() == true
-    }
-
-    private fun tikTokTokenResponseConfirmsUser(statusCode: Int, body: String): Boolean {
-        if (statusCode != 200) return false
-        val root = com.minis.aiautomationhub.script.ModelGson.gson.fromJson(body, Map::class.java) as? Map<*, *>
-        val data = root?.get("data") as? Map<*, *>
-        val user = data?.get("user") as? Map<*, *>
-        val error = root?.get("error") as? Map<*, *>
-        val openId = user?.get("open_id") as? String
-        val errorCode = error?.get("code") as? String
-        return openId?.isNotBlank() == true && errorCode == "ok"
-    }
 }
