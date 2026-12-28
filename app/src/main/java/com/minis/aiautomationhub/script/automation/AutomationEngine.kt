@@ -146,7 +146,7 @@ class AutomationEngine(
                         script = script,
                         startedAt = startedAt
                     )
-                    AutomationRunResult.Completed(run = run)
+                    AutomationRunResult.Queued(run = run)
                 }
                 else -> {
                     AutomationRunResult.Failed(
