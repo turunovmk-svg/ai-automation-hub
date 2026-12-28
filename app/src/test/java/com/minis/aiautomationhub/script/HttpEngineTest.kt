@@ -161,6 +161,32 @@ class HttpEngineTest {
         assertTrue(headers.containsKey("Content-Type"))
     }
 
+    @Test fun responseBodyIsRejectedWhenItExceedsConfiguredLimit() {
+        ServerSocket(0).use { server ->
+            val serverThread = Thread {
+                try {
+                    server.accept().use { socket ->
+                        val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                        while (reader.readLine()?.isNotEmpty() == true) { }
+                        val body = "0123456789abcdef"
+                        val response = "HTTP/1.1 200 OK\\r\\nContent-Length: ${body.length}\\r\\nConnection: close\\r\\n\\r\\n$body"
+                        socket.getOutputStream().write(response.toByteArray(Charsets.UTF_8))
+                        socket.getOutputStream().flush()
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            val engine = HttpEngine(
+                addressChecker = { _, _ -> null },
+                dnsResolver = { listOf(InetAddress.getByName("127.0.0.1")) },
+                maxResponseBytes = 8
+            )
+            val result = engine.execute(request("http://public.example:${server.localPort}/bounded"))
+            assertFalse(result.success)
+            assertEquals("Response body exceeds size limit", result.errorMessage)
+            serverThread.join(1000)
+        }
+    }
+
     @Test fun cancellationInterruptsAnInFlightHttpCall() {
         ServerSocket(0).use { server ->
             server.soTimeout = 3000
