@@ -157,7 +157,7 @@ class McpAiOrchestratorE2ETest {
         // 3. Обнаруживаем инструмент
         val toolCatalog = McpToolCatalog(mcpClient)
         val mcpTools = toolCatalog.getAllTools()
-        assertEquals(1, mcpTools.size)
+        assertEquals("MCP tool catalog failed: $mcpTools", 1, mcpTools.size)
         assertEquals("echo", mcpTools[0].name)
         assertEquals("e2e-server", mcpTools[0].serverId)
 

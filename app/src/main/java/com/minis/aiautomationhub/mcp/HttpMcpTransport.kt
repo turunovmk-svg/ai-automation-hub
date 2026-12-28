@@ -27,6 +27,7 @@ class HttpMcpTransport(
     override val name: String = "http"
 
     @Volatile private var sessionId: String? = null
+    @Volatile private var activeConfig: McpServerConfig? = null
     private var baseUrl: String = ""
 
     override suspend fun connect(
@@ -35,6 +36,7 @@ class HttpMcpTransport(
         isCancelled: () -> Boolean
     ): McpConnectionResult.Success {
         baseUrl = config.url.trimEnd('/')
+        activeConfig = config
         McpValidator.checkUrl(config.url)?.let {
             throw IllegalArgumentException(it)
         }
@@ -128,11 +130,15 @@ class HttpMcpTransport(
 
     override suspend fun close() {
         sessionId = null
+        activeConfig = null
         baseUrl = ""
     }
 
     private fun getCurrentConfig(): McpServerConfig {
-        return McpServerConfig(
+        // Keep authentication and caller-supplied headers for tools/list and tools/call.
+        // Rebuilding a URL-only config here silently dropped the Bearer token after
+        // initialize, causing servers to reject every subsequent JSON-RPC request.
+        return activeConfig ?: McpServerConfig(
             id = "temp",
             name = "temp",
             url = baseUrl

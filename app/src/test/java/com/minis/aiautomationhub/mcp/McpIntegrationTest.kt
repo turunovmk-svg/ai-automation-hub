@@ -121,7 +121,7 @@ class McpIntegrationTest {
         assertTrue("MCP connect failed: $connectResult", connectResult is McpConnectionResult.Success)
 
         val toolsResult = client.listTools("discovery-1")
-        assertTrue(toolsResult is McpToolsResult.Success)
+        assertTrue("tools/list failed: $toolsResult", toolsResult is McpToolsResult.Success)
         val tools = (toolsResult as McpToolsResult.Success).tools
         assertEquals(2, tools.size)
         assertEquals("echo", tools[0].name)
@@ -161,7 +161,7 @@ class McpIntegrationTest {
 
         // Tool call should succeed with valid token
         val callResult = client.callTool("auth-1", "echo", mapOf("text" to "hello"))
-        assertTrue(callResult is McpToolCallResult.Success)
+        assertTrue("tools/call failed: $callResult", callResult is McpToolCallResult.Success)
 
         client.disconnect("auth-1")
     }
