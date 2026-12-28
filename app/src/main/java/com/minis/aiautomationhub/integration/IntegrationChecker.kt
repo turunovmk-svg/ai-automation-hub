@@ -165,8 +165,8 @@ internal fun xTokenResponseConfirmsUser(statusCode: Int, body: String): Boolean 
     return runCatching {
         val root = com.minis.aiautomationhub.script.ModelGson.gson.fromJson(body, Map::class.java)
         val data = root?.get("data") as? Map<*, *>
-        val id = data?.get("id") as? String
-        id?.isNotBlank() == true
+        val userId = data?.get("id") as? String
+        userId?.isNotBlank() == true
     }.getOrDefault(false)
 }
 
