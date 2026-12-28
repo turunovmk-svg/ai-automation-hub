@@ -42,7 +42,7 @@ class ScriptResumeRegressionTest {
         val host1 = CountingHost()
         var checkpoint: ExecutionCheckpoint? = null
         ScriptEngine(host1, checkpointListener = { idx, vars, completed ->
-            checkpoint = ExecutionCheckpoint("s1", idx, vars, completed)
+            checkpoint = ExecutionCheckpoint("s1", idx, vars, completed, workflowFingerprint = executionFingerprint(script))
         }, isCancelled = { host1.sent.size >= 1 }).execute(script)
         assertEquals(1, host1.sent.size)
         checkNotNull(checkpoint)
@@ -82,7 +82,7 @@ class ScriptResumeRegressionTest {
         val host1 = CountingHost()
         var checkpoint: ExecutionCheckpoint? = null
         ScriptEngine(host1, checkpointListener = { idx, vars, completed ->
-            checkpoint = ExecutionCheckpoint("s2", idx, vars, completed)
+            checkpoint = ExecutionCheckpoint("s2", idx, vars, completed, workflowFingerprint = executionFingerprint(script))
         }, isCancelled = { host1.sent.size >= 2 }).execute(script)
         assertEquals("v1 и t1 должны быть доставлены", 2, host1.sent.size)
         assertTrue("t1 в чекпоинте", checkpoint!!.completedStepIds.contains("t1"))
@@ -121,7 +121,7 @@ class ScriptResumeRegressionTest {
         var checkpoint: ExecutionCheckpoint? = null
         // Падаем после 2-го уведомления (1-е — SetVariable, 2-е — body)
         ScriptEngine(host1, checkpointListener = { idx, vars, completed ->
-            checkpoint = ExecutionCheckpoint("s3", idx, vars, completed)
+            checkpoint = ExecutionCheckpoint("s3", idx, vars, completed, workflowFingerprint = executionFingerprint(script))
         }, isCancelled = { host1.sent.size >= 2 }).execute(script)
 
         val host2 = CountingHost()
@@ -139,7 +139,8 @@ class ScriptResumeRegressionTest {
             stepIndex = 2,
             variables = mapOf("score" to ScriptValue.Num(42.0), "name" to ScriptValue.Str("abc")),
             completedStepIds = setOf("a", "b", "t1"),
-            secretDerivedVariables = setOf("token")
+            secretDerivedVariables = setOf("token"),
+            workflowFingerprint = executionFingerprint(script)
         )
         val json = ModelGson.gson.toJson(original)
         val back = ModelGson.gson.fromJson(json, ExecutionCheckpoint::class.java)
