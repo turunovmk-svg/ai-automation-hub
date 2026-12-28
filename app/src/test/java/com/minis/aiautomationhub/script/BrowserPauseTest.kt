@@ -33,7 +33,7 @@ class BrowserPauseTest {
             id = 12345L,
             reason = "CAPTCHA challenge",
             pageSnapshot = snapshot,
-            deferred = kotlin.coroutines.CompletableDeferred()  // simplified
+            deferred = kotlinx.coroutines.CompletableDeferred()  // simplified
         )
         
         assertTrue(pause.id == 12345L)
