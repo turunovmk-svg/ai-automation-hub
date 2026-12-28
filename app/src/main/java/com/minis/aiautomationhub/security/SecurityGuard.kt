@@ -325,3 +325,17 @@ fun SecurityGuard.registerCancellable(
 }
 
 class SecurityCancellationException(message: String) : CancellationException(message)
+
+    fun registerCancellable(
+    operationId: String,
+    context: SecurityContext,
+    cancellationHandler: () -> Unit
+) {
+    val activeOp = ActiveOperation(
+        id = operationId,
+        context = context,
+        startedAt = Instant.now(),
+        parameters = emptyMap()
+    )
+    activeOperations[operationId] = activeOp
+}

@@ -31,11 +31,12 @@ object IntegrationChecker {
             method = "GET",
             url = url,
             headers = emptyMap(),
-            body = null
+            body = null,
+            timeoutMs = 10_000L
         )
         val result = engine.execute(request)
-        return when {
-            result.statusCode == 200 -> Result.Success(true)
+        return when (result.statusCode) {
+            200 -> Result.Success(true)
             else -> Result.Error<Boolean>("HTTP ${result.statusCode}")
         }
     }
@@ -52,11 +53,12 @@ object IntegrationChecker {
             method = "GET",
             url = url,
             headers = mapOf("Authorization" to "Bearer $token"),
-            body = null
+            body = null,
+            timeoutMs = 10_000L
         )
         val result = engine.execute(request)
-        return when {
-            result.statusCode == 200 -> Result.Success(true)
+        return when (result.statusCode) {
+            200 -> Result.Success(true)
             else -> Result.Error<Boolean>("HTTP ${result.statusCode}")
         }
     }
@@ -73,11 +75,12 @@ object IntegrationChecker {
             method = "GET",
             url = url,
             headers = mapOf("Authorization" to "Bearer $token"),
-            body = null
+            body = null,
+            timeoutMs = 10_000L
         )
         val result = engine.execute(request)
-        return when {
-            result.statusCode == 200 -> Result.Success(true)
+        return when (result.statusCode) {
+            200 -> Result.Success(true)
             else -> Result.Error<Boolean>("HTTP ${result.statusCode}")
         }
     }
@@ -89,11 +92,12 @@ object IntegrationChecker {
             method = "GET",
             url = url,
             headers = emptyMap(),
-            body = null
+            body = null,
+            timeoutMs = 10_000L
         )
         val result = engine.execute(request)
-        return when {
-            result.statusCode == 200 -> Result.Success(true)
+        return when (result.statusCode) {
+            200 -> Result.Success(true)
             else -> Result.Error<Boolean>("HTTP ${result.statusCode}")
         }
     }
