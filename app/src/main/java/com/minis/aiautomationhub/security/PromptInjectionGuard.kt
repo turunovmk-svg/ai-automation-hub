@@ -30,7 +30,7 @@ object PromptInjectionGuard {
             val matcher = pattern.matcher(text)
             while (matcher.find()) {
                 matchCount++
-                detectedPatterns.add(pattern.pattern)
+                detectedPatterns.add(pattern.pattern())
                 if (matchCount >= MAX_SUSPICIOUS_PATTERNS) {
                     break
                 }
