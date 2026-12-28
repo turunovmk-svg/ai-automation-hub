@@ -416,8 +416,11 @@ class StorageSchemaManager private constructor(
             }
             for ((prefs, editor) in pendingEditors) {
                 if (!editor.commit()) {
-                    val rollbackSucceeded = snapshots.all { (targetPrefs, snapshot) ->
-                        restoreStoreSnapshot(targetPrefs, snapshot)
+                    var rollbackSucceeded = true
+                    snapshots.forEach { (targetPrefs, snapshot) ->
+                        if (!restoreStoreSnapshot(targetPrefs, snapshot)) {
+                            rollbackSucceeded = false
+                        }
                     }
                     return ImportResult(
                         success = false,
