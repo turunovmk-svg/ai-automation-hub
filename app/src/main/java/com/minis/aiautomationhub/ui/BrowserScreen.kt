@@ -300,7 +300,18 @@ fun BrowserScreen() {
             ownerToken = browser,
             currentOrigin = { secureOrigin(currentUrl) }
         ) { request ->
-            if (!proxyReady || !proxyVerified) {
+            // Page text is untrusted input: detection may only stop automation, never
+            // issue instructions or authorize an action. The user completes the challenge
+            // in this WebView and reruns the stopped step; no automatic bypass is attempted.
+            val humanIntervention = pageText.takeIf { it.isNotBlank() }
+                ?.let(BrowserDetection::detectHumanIntervention)
+            if (humanIntervention != null) {
+                BrowserActionResult(
+                    false,
+                    "Обнаружена проверка, требующая участия человека ($humanIntervention). " +
+                        "Автоматизация остановлена. Пройдите проверку в этом окне и повторите шаг."
+                )
+            } else if (!proxyReady || !proxyVerified) {
                 BrowserActionResult(false, "Закреплённый сетевой путь текущей страницы не подтверждён; действие не выполнено.")
             } else if (!request.operation.requiresExplicitConfirmation()) {
                 executeBrowserRequestWithNavigationWait(request)
