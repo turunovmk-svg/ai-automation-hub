@@ -1,15 +1,18 @@
 package com.minis.aiautomationhub.mcp
 
 import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.Response
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
-import kotlin.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
-const val JSON_MEDIA_TYPE = MediaType.get("application/json; charset=utf-8")!!
+val JSON_MEDIA_TYPE: MediaType = "application/json; charset=utf-8".toMediaType()
 const val MCP_SESSION_ID_HEADER = "Mcp-Session-Id"
 
 class HttpMcpTransport(
@@ -215,7 +218,7 @@ class HttpMcpTransport(
         return Request.Builder()
             .url(url)
             .headers(headersBuilder.build())
-            .post(RequestBody.create(bodyJson, JSON_MEDIA_TYPE))
+            .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
             .build()
     }
 
