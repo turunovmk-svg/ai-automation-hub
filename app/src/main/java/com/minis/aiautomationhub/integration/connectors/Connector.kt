@@ -39,7 +39,7 @@ class RateLimiter private constructor(
         }
     }
 
-    synchronized fun canProceed(): Boolean {
+    @Synchronized fun canProceed(): Boolean {
         if (maxRequestsPerMinute <= 0) return true
         val now = System.currentTimeMillis()
         val oneMinuteAgo = now - 60_000L
@@ -47,12 +47,12 @@ class RateLimiter private constructor(
         return timestamps.size < maxRequestsPerMinute
     }
 
-    synchronized fun recordRequest() {
+    @Synchronized fun recordRequest() {
         if (maxRequestsPerMinute <= 0) return
         timestamps.add(System.currentTimeMillis())
     }
 
-    synchronized fun waitTimeMs(): Long {
+    @Synchronized fun waitTimeMs(): Long {
         if (maxRequestsPerMinute <= 0) return 0
         val now = System.currentTimeMillis()
         val oneMinuteAgo = now - 60_000L
