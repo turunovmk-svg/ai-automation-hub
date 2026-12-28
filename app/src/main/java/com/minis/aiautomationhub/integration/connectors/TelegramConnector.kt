@@ -12,7 +12,7 @@ import org.json.JSONObject
  *
  * Секретный токен хранится в Android Keystore и никогда не попадает в логи.
  */
-class TelegramConnector(
+open class TelegramConnector(
     secretStore: SecretStore,
     httpEngine: HttpEngine = HttpEngine()
 ) : RestApiConnector(secretStore, httpEngine) {
