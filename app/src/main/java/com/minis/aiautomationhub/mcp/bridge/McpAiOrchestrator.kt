@@ -132,6 +132,7 @@ class McpAiOrchestrator(
                     // 5. Выполняем шаги плана — для MCP-инструментов вызываем McpClient
                     var stepResults = mutableListOf<AiToolResult>()
                     var allStepsSuccess = true
+                    var userDeniedAction = false
 
                     for ((index, step) in plan.steps.withIndex()) {
                         if (Thread.interrupted()) throw CancellationException("Оркестрация отменена")
@@ -143,6 +144,7 @@ class McpAiOrchestrator(
 
                             // Проверка подтверждения пользователя
                             if (!userConfirmed(toolName, arguments)) {
+                                userDeniedAction = true
                                 executionLog.add("Шаг $index: отклонено пользователем — $toolName")
                                 stepResults.add(
                                     AiToolResult.error(
@@ -245,7 +247,7 @@ class McpAiOrchestrator(
                     }
 
                     // Если есть ошибки, но мы не превысили лимит итераций — пробуем ещё раз
-                    val needsMoreIterations = !allStepsSuccess && iteration < maxIterations
+                    val needsMoreIterations = !allStepsSuccess && !userDeniedAction && iteration < maxIterations
                     if (!needsMoreIterations) break
                 }
             }
