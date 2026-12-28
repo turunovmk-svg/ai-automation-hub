@@ -41,8 +41,8 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
 
     override suspend fun run(
         script: ScriptDefinition,
-        resume: Boolean = false,
-        confirmationHandler: UserConfirmationHandler? = null
+        resume: Boolean,
+        confirmationHandler: UserConfirmationHandler?
     ): ExecutionResult {
         val validationIssues = runCatching { ScriptGraphValidator.validate(script) }.getOrNull()
         val validationErrors = validationIssues?.filter { it.severity == Severity.ERROR }.orEmpty()
@@ -82,11 +82,14 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         )
     }
 
-    override fun approvePending(confirmationId: String, approved: Boolean): Boolean {
-        return true
+    override suspend fun approvePending(script: ScriptDefinition): ExecutionResult {
+        return ExecutionResult(
+            status = ScriptStatus.FAILED,
+            log = listOf("Ожидающее действие не может быть возобновлено: восстановление подтверждений не реализовано."),
+            durationMs = 0,
+            error = "PENDING_RESUME_UNSUPPORTED"
+        )
     }
 
-    override fun rejectPending(confirmationId: String): Boolean {
-        return true
-    }
+    override fun rejectPending(script: ScriptDefinition): Boolean = false
 }
