@@ -403,6 +403,43 @@ class AutomationEngineTest {
     }
 
     @Test
+    fun `non-idempotent POST is not retried after ambiguous timeout`() {
+        val step = ScriptStep.HttpRequest(
+            method = "POST",
+            url = "https://api.example.com/submit",
+            body = "{\"payment\": true}"
+        )
+        val decision = engine.decideRetry(
+            step = step,
+            lastError = "Connection timeout",
+            retryCount = 0,
+            maxRetries = 3
+        )
+
+        assertFalse(decision.shouldRetry)
+        assertEquals(0L, decision.retryDelayMs)
+        assertTrue(decision.reason?.contains("неоднозначен") == true)
+    }
+
+    @Test
+    fun `idempotent GET is not retried for non-transient validation error`() {
+        val step = ScriptStep.HttpRequest(
+            method = "GET",
+            url = "https://api.example.com/data"
+        )
+        val decision = engine.decideRetry(
+            step = step,
+            lastError = "Invalid response schema",
+            retryCount = 0,
+            maxRetries = 3
+        )
+
+        assertFalse(decision.shouldRetry)
+        assertEquals(0L, decision.retryDelayMs)
+        assertTrue(decision.reason?.contains("временной сетевой") == true)
+    }
+
+    @Test
     fun `retry limit exceeded`() {
         val step = ScriptStep.HttpRequest(
             method = "GET",
