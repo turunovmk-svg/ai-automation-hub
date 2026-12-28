@@ -244,6 +244,12 @@ class SchedulerService private constructor(
         if (script == null) {
             return SchedulerResult.Failed("Сценарий не найден: $scriptId", "SCRIPT_NOT_FOUND")
         }
+        if (containsForegroundBrowserAction(script.steps)) {
+            return SchedulerResult.Failed(
+                "Сценарий содержит действия браузера, которые требуют foreground и не могут выполняться в фоне.",
+                "FOREGROUND_REQUIRED"
+            )
+        }
 
         // Записываем planned execution
         val plannedTime = Instant.now()
@@ -265,6 +271,12 @@ class SchedulerService private constructor(
         val script = ScriptRepository.getInstance(context).getScriptById(scriptId)
         if (script == null) {
             return SchedulerResult.Failed("Сценарий не найден: $scriptId", "SCRIPT_NOT_FOUND")
+        }
+        if (containsForegroundBrowserAction(script.steps)) {
+            return SchedulerResult.Failed(
+                "Сценарий содержит действия браузера, которые требуют foreground и не могут выполняться в фоне.",
+                "FOREGROUND_REQUIRED"
+            )
         }
 
         val plannedTime = Instant.now()
