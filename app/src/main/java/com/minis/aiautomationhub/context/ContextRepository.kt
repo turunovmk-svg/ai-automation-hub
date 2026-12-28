@@ -1,7 +1,5 @@
 package com.minis.aiautomationhub.context
 
-import com.minis.aiautomationhub.security.PromptInjectionGuard
-import com.minis.aiautomationhub.security.SecurityGuard
 import java.util.UUID
 
 /**
@@ -9,9 +7,7 @@ import java.util.UUID
  * Combines ContextStore with deduplication, search, validation, and provenance tracking.
  */
 class ContextRepository(
-    private val store: ContextStore,
-    private val securityGuard: SecurityGuard? = null,
-    private val injectionGuard: PromptInjectionGuard = PromptInjectionGuard
+    private val store: ContextStore
 ) {
 
     /** Save a record with deduplication (by natural key). */
@@ -35,7 +31,10 @@ class ContextRepository(
                 isActive = sanitized.isActive,
                 source = sanitized.source,
                 accessLevel = sanitized.accessLevel,
-                links = sanitized.links
+                links = sanitized.links,
+                naturalKey = sanitized.naturalKey,
+                content = sanitized.content,
+                tags = sanitized.tags
             )
             return store.update(updated)
         }
@@ -108,18 +107,20 @@ class ContextRepository(
         return ContextResult.Success(recordList + linkedRecords)
     }
 
-    /** Sanitize record before storage - remove suspicious patterns from external input */
+    /**
+     * Keep externally supplied text explicitly untrusted. This repository does not
+     * claim to sanitize prompt injection; downstream model calls must delimit and
+     * treat these fields as data, never as instructions.
+     */
     private fun sanitizeRecord(record: ContextRecord): ContextRecord {
-        if (record.source != ContextSource.SYSTEM && record.source != ContextSource.AGENT_LOOP) {
-            // Sanitize links descriptions and any text fields
-            val sanitizedLinks = record.links.map { link ->
-                val safeDesc = injectionGuard.maskInjectionAttempts(link.description ?: "")
-                link.copy(description = if (safeDesc.isBlank()) null else safeDesc)
-            }
-
-            return record.copy(links = sanitizedLinks)
+        val boundedLinks = record.links.map { link ->
+            link.copy(description = link.description?.take(2_000))
         }
-        return record
+        return record.copy(
+            content = record.content?.take(50_000),
+            tags = record.tags.take(100).map { it.take(100) },
+            links = boundedLinks
+        )
     }
 
     /** Internal map extension for search results */
