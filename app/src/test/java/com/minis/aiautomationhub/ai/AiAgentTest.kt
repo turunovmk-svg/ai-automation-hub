@@ -152,9 +152,10 @@ class AiAgentTest {
             executor = null
         )
         val result = agent.run(AiTask(description = "без исполнителя"))
-        assertEquals(AiTaskStatus.Completed, result.status)
+        assertEquals(AiTaskStatus.Failed, result.status)
         assertNotNull(result.executionResult)
-        assertFalse(result.executionResult!!.toolResults.isNotEmpty()) // пустой, т.к. нет exécuteur
+        assertTrue(result.toolResults.isEmpty())
+        assertTrue((result.error ?: "").contains("не настроен"))
         assertTrue((result.executionResult!!.error ?: "").contains("не настроен"))
     }
 
