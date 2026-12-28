@@ -27,7 +27,7 @@ typealias UserConfirmationHandler = suspend (stepId: String, prompt: String) -> 
  * Вызывается перед каждым шагом верхнего уровня с текущим индексом и переменными.
  */
 typealias CheckpointListener = (stepIndex: Int, variables: Map<String, ScriptValue>, completedStepIds: Set<String>) -> Unit
-typealias CheckpointStateListener = (stepIndex: Int, variables: Map<String, ScriptValue>, completedStepIds: Set<String>, secretDerivedVariables: Set<String>) -> Unit
+typealias CheckpointStateListener = (stepIndex: Int, variables: Map<String, ScriptValue>, completedStepIds: Set<String>, secretDerivedVariables: Set<String>, inFlightStepIds: Set<String>) -> Unit
 
 /**
  * Чекпоинт выполнения для восстановления (resume).
@@ -47,7 +47,9 @@ data class ExecutionCheckpoint(
     /** Fingerprint of executable workflow configuration; null means legacy/untrusted checkpoint. */
     val workflowFingerprint: String? = null,
     /** Durable tombstone: this checkpoint must never be resumed, even if deletion failed. */
-    val invalidated: Boolean = false
+    val invalidated: Boolean = false,
+    /** Steps whose outcome may be ambiguous if the process stopped mid-execution. */
+    val inFlightStepIds: Set<String> = emptySet()
 )
 
 /** Результат исполнения сценария. */
@@ -80,6 +82,8 @@ class ScriptEngine(
     private var stepCount = 0
     private var currentTopIndex = 0
     private val completedStepIds = mutableSetOf<String>()
+    /** Persisted before invoking each step; non-empty checkpoints fail closed on resume. */
+    private val inFlightStepIds = mutableSetOf<String>()
     /** Nested controls inside a repeated body must inherit its non-resumable iteration scope. */
     private var repeatedExecutionDepth = 0
     /** Переменные, значение которых получено из секрета — маскируются в логах/выводе. */
@@ -149,6 +153,7 @@ class ScriptEngine(
         toolResults.clear()
         stepCount = 0
         completedStepIds.clear()
+        inFlightStepIds.clear()
         // Keep reusable engine instances from inheriting a stale nested-loop scope.
         repeatedExecutionDepth = 0
 
@@ -246,6 +251,14 @@ class ScriptEngine(
             variables.putAll(resumeFrom.variables)
             completedStepIds.addAll(resumeFrom.completedStepIds)
             secretDerivedVars.addAll(resumeFrom.secretDerivedVariables)
+            if (resumeFrom.inFlightStepIds.isNotEmpty()) {
+                return ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = listOf("Возобновление остановлено: исход одного или нескольких шагов не подтверждён; возможен внешний побочный эффект."),
+                    durationMs = System.currentTimeMillis() - startTime,
+                    error = "AMBIGUOUS_IN_FLIGHT_STEP"
+                )
+            }
             log("Возобновление: завершено шагов ${resumeFrom.completedStepIds.size}")
         }
         val startIndex = resumeFrom?.stepIndex ?: 0
@@ -573,7 +586,10 @@ class ScriptEngine(
             if (stepCount > MAX_STEPS_PER_RUN) {
                 throw ScriptExecutionException("Превышен лимит шагов за запуск ($MAX_STEPS_PER_RUN)")
             }
+            inFlightStepIds.add(id)
+            notifyCheckpoint()
             executeStep(steps[currentTopIndex])
+            inFlightStepIds.remove(id)
             completedStepIds.add(id)
             notifyCheckpoint()
             if (isCancelled()) throw CancellationException("Выполнение отменено")
@@ -585,7 +601,9 @@ class ScriptEngine(
         val vars = variables.toMap()
         val completed = completedStepIds.toSet()
         checkpointListener?.invoke(currentTopIndex, vars, completed)
-        checkpointStateListener?.invoke(currentTopIndex, vars, completed, secretDerivedVars.toSet())
+        checkpointStateListener?.invoke(
+            currentTopIndex, vars, completed, secretDerivedVars.toSet(), inFlightStepIds.toSet()
+        )
     }
 
     private suspend fun executeSteps(
@@ -610,7 +628,10 @@ class ScriptEngine(
             if (isCancelled()) {
                 throw kotlinx.coroutines.CancellationException("Выполнение отменено")
             }
+            inFlightStepIds.add(step.id)
+            notifyCheckpoint()
             executeStep(step)
+            inFlightStepIds.remove(step.id)
             if (isBranch) {
                 // executeStep вернул управление успешно: побочный эффект шага уже завершён.
                 // Сначала фиксируем его в checkpoint, затем реагируем на отмену. Иначе
