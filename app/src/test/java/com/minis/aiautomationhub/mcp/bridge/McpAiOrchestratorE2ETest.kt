@@ -79,7 +79,7 @@ class McpAiOrchestratorE2ETest {
                     ScriptStep.HttpRequest(
                         method = "POST",
                         url = "http://127.0.0.1:$serverPort/mcp",
-                        body = "{\"tool\":\"$toolName\",\"arguments\":$toolArguments}",
+                        body = JSONObject().put("tool", toolName).put("arguments", JSONObject(toolArguments)).toString(),
                         headers = mapOf("Content-Type" to "application/json")
                     )
                 )
