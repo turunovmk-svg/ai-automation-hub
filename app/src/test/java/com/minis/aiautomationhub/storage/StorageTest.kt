@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.storage
 
 import android.content.Context
+import kotlinx.coroutines.runBlocking
 import com.minis.aiautomationhub.script.SecretStore
 import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptValue
