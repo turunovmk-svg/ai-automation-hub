@@ -58,25 +58,30 @@ data class BrowserActionResult(
 object BrowserAutomationCoordinator {
     @Volatile private var owner: Any? = null
     @Volatile private var originProvider: (() -> String?)? = null
+    @Volatile private var generationProvider: (() -> Int)? = null
     @Volatile private var executor: (suspend (BrowserActionRequest) -> BrowserActionResult)? = null
 
     @Synchronized
     fun register(
         ownerToken: Any,
         currentOrigin: () -> String? = { null },
+        currentGeneration: () -> Int = { 0 },
         actionExecutor: suspend (BrowserActionRequest) -> BrowserActionResult
     ) {
         owner = ownerToken
         originProvider = currentOrigin
+        generationProvider = currentGeneration
         executor = actionExecutor
     }
 
     fun currentOrigin(): String? = runCatching { originProvider?.invoke() }.getOrNull()
+    fun currentGeneration(): Int? = runCatching { generationProvider?.invoke() }.getOrNull()
     @Synchronized
     fun unregister(ownerToken: Any) {
         if (owner === ownerToken) {
             executor = null
             originProvider = null
+            generationProvider = null
             owner = null
         }
     }
