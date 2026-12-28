@@ -141,6 +141,15 @@ class StorageTest {
     }
 
     @Test
+    fun purgeStoreRejectsUnknownStoreWithoutTouchingIt() {
+        val unrelated = context.getSharedPreferences("attacker_store", Context.MODE_PRIVATE)
+        unrelated.edit().putString("keep", "value").commit()
+
+        assertFalse(schema.purgeStore("attacker_store"))
+        assertEquals("value", unrelated.getString("keep", null))
+    }
+
+    @Test
     fun importAndBackupRestoreConfiguration() {
         schema.migrateStore("settings")
         val json = """{"formatVersion":1,"data":{"settings":{"theme_mode":"\"dark\""}}}"""
