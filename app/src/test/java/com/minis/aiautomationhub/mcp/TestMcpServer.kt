@@ -239,7 +239,10 @@ class TestMcpServer private constructor(
             } else {
                 // Notification - just acknowledge
                 client.getOutputStream().use { output: OutputStream ->
-                    output.write("HTTP/1.1 204 No Content\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
+                    // The fixture closes this socket after responding. Advertise that
+                    // explicitly so OkHttp never reuses the closed notification socket
+                    // for the next tools/list or tools/call request.
+                    output.write("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
                     output.flush()
                 }
             }
@@ -261,7 +264,7 @@ class TestMcpServer private constructor(
         val body = "{\"error\":\"$message\"}"
         client.getOutputStream().use { output: OutputStream ->
             output.write(
-                "HTTP/1.1 $statusCode $message\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\n\r\n".toByteArray()
+                "HTTP/1.1 $statusCode $message\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray(StandardCharsets.UTF_8).size}\r\nConnection: close\r\n\r\n".toByteArray(StandardCharsets.US_ASCII)
             )
             output.write(body.toByteArray(StandardCharsets.UTF_8))
             output.flush()
