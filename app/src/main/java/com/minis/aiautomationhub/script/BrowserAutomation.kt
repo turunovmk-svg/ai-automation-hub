@@ -20,7 +20,8 @@ internal fun isSecureBrowserUrl(url: String): Boolean {
             uri.scheme.equals("https", ignoreCase = true) &&
             !uri.host.isNullOrBlank() &&
             uri.rawUserInfo == null &&
-            (uri.port == -1 || uri.port in 1..65535)
+            // PinnedWebViewProxy deliberately supports CONNECT port 443 only.
+            (uri.port == -1 || uri.port == 443)
     }.getOrDefault(false)
 }
 
