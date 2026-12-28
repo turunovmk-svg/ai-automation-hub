@@ -42,7 +42,7 @@ class XConnectorTest {
                 errorMessage = null
             )
         )
-        connector.secretStore.values["X_ACCESS_TOKEN"] = "fake-token"
+        connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
 
         val result = connector.testConnection()
         assertTrue(result.success)
@@ -51,7 +51,7 @@ class XConnectorTest {
 
     @Test
     fun `test connection token not configured`() = runBlocking {
-        connector.secretStore.values.remove("X_ACCESS_TOKEN")
+        connector.testSecrets.values.remove("X_ACCESS_TOKEN")
 
         val result = connector.testConnection()
         assertFalse(result.success)
@@ -69,7 +69,7 @@ class XConnectorTest {
                 errorMessage = "Too Many Requests"
             )
         )
-        connector.secretStore.values["X_ACCESS_TOKEN"] = "fake-token"
+        connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
 
         val result = connector.testConnection()
         assertFalse(result.success)
@@ -87,7 +87,7 @@ class XConnectorTest {
                 errorMessage = null
             )
         )
-        connector.secretStore.values["X_ACCESS_TOKEN"] = "fake-token"
+        connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
 
         val result = connector.call(
             action = "publishText",
@@ -130,7 +130,7 @@ class XConnectorTest {
                 errorMessage = "Unauthorized"
             )
         )
-        connector.secretStore.values["X_ACCESS_TOKEN"] = "fake-token"
+        connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
 
         val result = connector.call(
             action = "publishText",
@@ -151,7 +151,7 @@ class XConnectorTest {
                 errorMessage = "Too Many Requests"
             )
         )
-        connector.secretStore.values["X_ACCESS_TOKEN"] = "fake-token"
+        connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
 
         val result = connector.call(
             action = "publishText",
@@ -164,8 +164,10 @@ class XConnectorTest {
 
     // ==================== TEST DOUBLE ====================
 
-    private class TestXConnector : XConnector(
-        secretStore = TestSecretStore(),
+    private class TestXConnector(
+        val testSecrets: TestSecretStore = TestSecretStore()
+    ) : XConnector(
+        secretStore = testSecrets,
         httpEngine = com.minis.aiautomationhub.script.HttpEngine()
     ) {
         private val makeRequestResults = mutableMapOf<String, HttpResult>()
