@@ -17,10 +17,14 @@ data class ContextRecord(
     val isActive: Boolean = true,
     val source: ContextSource = ContextSource.SYSTEM,
     val accessLevel: ContextAccessLevel = ContextAccessLevel.PRIVATE,
-    val links: List<ContextLink> = emptyList()
+    val links: List<ContextLink> = emptyList(),
+    val subtype: String? = null,
+    val naturalKey: String? = null,
+    val content: String? = null,
+    val tags: List<String> = emptyList()
 ) {
     /** Natural key for deduplication */
-    fun getNaturalKey(): String = "$type$version"
+    fun getNaturalKey(): String = naturalKey?.takeIf { it.isNotBlank() } ?: subtype?.takeIf { it.isNotBlank() }?.let { "$type:${it.trim().lowercase()}" } ?: "$type:$id"
 
     /** Check if record is stale (past expiry) */
     fun isStale(): Boolean = expiresAt?.let { it < System.currentTimeMillis() } ?: false
