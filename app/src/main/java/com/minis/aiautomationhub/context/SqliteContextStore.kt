@@ -187,7 +187,7 @@ internal class SqliteContextStore(private val appContext: Context) :
     override suspend fun checkIntegrity(): ContextResult<Boolean> {
         return try {
             val db = readableDatabase
-            db.query("PRAGMA integrity_check", arrayOf(), null, null, null, null, null).use { cursor ->
+            db.rawQuery("PRAGMA integrity_check", null).use { cursor ->
                 val result = if (cursor.moveToFirst()) cursor.getString(0) == "ok" else false
                 ContextResult.Success(result)
             }
