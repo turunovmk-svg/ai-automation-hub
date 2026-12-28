@@ -9,6 +9,9 @@ import java.util.UUID
 data class ContextRecord(
     val id: UUID = UUID.randomUUID(),
     val type: ContextRecordType = ContextRecordType.IDENTITY,
+    val subtype: String? = null,
+    val content: String? = null,
+    val tags: List<String> = emptyList(),
     val version: Long = 0L,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
@@ -20,7 +23,7 @@ data class ContextRecord(
     val links: List<ContextLink> = emptyList()
 ) {
     /** Natural key for deduplication */
-    fun getNaturalKey(): String = "$type$version"
+    fun getNaturalKey(): String = subtype?.trim()?.takeIf { it.isNotEmpty() }?.let { "$type:$it" } ?: "$type:$id"
 
     /** Check if record is stale (past expiry) */
     fun isStale(): Boolean = expiresAt?.let { it < System.currentTimeMillis() } ?: false
