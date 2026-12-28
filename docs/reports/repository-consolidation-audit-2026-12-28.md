@@ -37,6 +37,24 @@ Commit `08cdcf0c21c60d4fb287f9117a388b251bd82363` имеет сообщение 
 
 Это существующий CI, не запуск из текущей сессии. Он показывает, что compiler log не соответствует состоянию PR HEAD, где Kotlin compile проходит. Точный SHA исходного локального лога по-прежнему не установлен, поэтому исходники по сводке не менялись.
 
+## Построчная привязка пока невозможна: дополнительная статическая сверка
+
+Сверены blob SHA на коммите `08cdcf0c21c60d4fb287f9117a388b251bd82363` и на ref `fix/p0-main-kotlin-compile-2026-12-22`:
+
+| Исходник | Blob SHA на `08cdcf0` | Blob SHA на текущем ref fix | Статус |
+|---|---|---|---|
+| `AiAgent.kt` | `747f0473943140eb9ec4599ac0e4588315a57089` | `a6e6d99ec975aeadd884ada4c25a1fbba6093375` | изменён |
+| `AiToolRegistry.kt` | `4ef19beff76e7dbbc1b5743a5247404613cbb2cc` | `4ef19beff76e7dbbc1b5743a5247404613cbb2cc` | идентичен |
+| `CapabilityModels.kt` | `b8209f6764c15d51d5b9b1e7fc448e4547a5f0e0` | `b8209f6764c15d51d5b9b1e7fc448e4547a5f0e0` | идентичен |
+| `CapabilityChecker.kt` | `dae41ac061ff838ddaaec23ea512b56c67658dc0` | `dae41ac061ff838ddaaec23ea512b56c67658dc0` | идентичен |
+| `AiRuntimeModels.kt` | `666896a48042197290e242cfbfedd6ec752c453d` | `666896a48042197290e242cfbfedd6ec752c453d` | идентичен |
+| `IntegrationChecker.kt` | `03e809d58416488a4f52f04f814b2a263e2c8804` | `48b0cda321ad1e89b58e224fb02f5c11d0f65670` | изменён |
+| `VaultCrypto.kt` | `00d9f7593bface7bc662e3250c31ac349c484a82` | `00d9f7593bface7bc662e3250c31ac349c484a82` | идентичен |
+
+`ScriptStep` объявлен как `sealed class` внутри `ScriptDefinition.kt` (blob `6e0b7a86ffc2be3b35619e5760a122f5fb905834` на текущем ref fix); отдельный `ScriptStep.kt` по предполагаемому пути не найден. Поэтому сообщение `ScriptStep unresolved` нельзя интерпретировать без исходного compiler output: возможны неверный импорт, несовпадающая ревизия или ошибка в другом символе/контексте.
+
+Эта таблица подтверждает только тождество/различие файлов между двумя Git refs, не состояние компиляции. Номера строк исходного лога и SHA сборки всё ещё отсутствуют.
+
 ## Другие подтверждённые расхождения
 - Compare `108c831...` → `165edee...`: 13 commits ahead, 0 behind.
 - Compare `108c831...` → `5c106f9...`: 34 commits ahead, 0 behind.
