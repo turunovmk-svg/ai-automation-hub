@@ -88,7 +88,7 @@ abstract class RestApiConnector(
             )
         }
 
-        if (requiresPermission) {
+        if (requiresConfirmationForAction(action)) {
             return ConnectorResult.RequiresConfirmation(
                 message = "Требуется подтверждение пользователя для действия $action",
                 action = action,
@@ -144,6 +144,9 @@ abstract class RestApiConnector(
         params: Map<String, Any>,
         isCancelled: () -> Boolean
     ): ConnectorResult
+
+    /** Per-action approval policy: connectors may keep read-only actions usable without confirmation. */
+    protected open fun requiresConfirmationForAction(action: String): Boolean = requiresPermission
 
     /**
      * Получить значение секрета из хранилища.
