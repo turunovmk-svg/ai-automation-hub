@@ -3,6 +3,7 @@ package com.minis.aiautomationhub.integration.connectors
 import com.minis.aiautomationhub.script.SecretStore
 import com.minis.aiautomationhub.script.HttpEngine
 import org.json.JSONObject
+import kotlinx.coroutines.CancellationException
 
 /**
  * Коннектор X (Twitter).
@@ -42,7 +43,10 @@ class XConnector(
     )
 
     override suspend fun testEndpoint(): ConnectorTestResult {
-        val token = getSecret("X_ACCESS_TOKEN") ?: return errorResult("Токен X_ACCESS_TOKEN не настроен")
+        val token = getSecret("X_ACCESS_TOKEN") ?: return ConnectorTestResult(
+            success = false,
+            detail = "Токен X_ACCESS_TOKEN не настроен"
+        )
         val url = "https://api.x.com/2/users/me"
 
         val response = makeRequest(
@@ -53,12 +57,14 @@ class XConnector(
         )
 
         return if (response.statusCode == 200) {
-            successResult(data = "X подтвердил пользовательский токен", metadata = mapOf("statusCode" to 200))
+            ConnectorTestResult(
+                success = true,
+                detail = "X подтвердил пользовательский токен"
+            )
         } else {
-            errorResult(
-                message = "X API не подтвердил токен (HTTP ${response.statusCode})",
-                statusCode = response.statusCode,
-                retryable = response.statusCode == 429 || response.statusCode in 500..599
+            ConnectorTestResult(
+                success = false,
+                detail = "X API не подтвердил токен (HTTP ${response.statusCode})"
             )
         }
     }
@@ -70,20 +76,23 @@ class XConnector(
     ): ConnectorResult {
         when (action) {
             "verifyCredentials" -> {
-                return testEndpoint().let { result ->
-                    if (result.success) successResult(data = "verified") else errorResult(result.detail)
+                val result = testEndpoint()
+                return if (result.success) {
+                    ConnectorResult.Success(data = "verified")
+                } else {
+                    ConnectorResult.Error(message = result.detail)
                 }
             }
             "publishText" -> {
                 val text = params["text"] as? String
-                    ?: return errorResult(message = "Параметр 'text' обязателен для publishText")
+                    ?: return ConnectorResult.Error(message = "Параметр 'text' обязателен для publishText")
                 if (text.isEmpty() || text.length > 280) {
-                    return errorResult(message = "Текст должен содержать от 1 до 280 символов")
+                    return ConnectorResult.Error(message = "Текст должен содержать от 1 до 280 символов")
                 }
                 return publishText(text, isCancelled)
             }
             else -> {
-                return errorResult(message = "Действие '$action' не поддерживается X коннектором")
+                return ConnectorResult.Error(message = "Действие '$action' не поддерживается X коннектором")
             }
         }
     }
@@ -92,8 +101,8 @@ class XConnector(
         text: String,
         isCancelled: () -> Boolean
     ): ConnectorResult {
-        val token = getSecret("X_ACCESS_TOKEN") ?: return errorResult("Токен X_ACCESS_TOKEN не настроен")
-        if (isCancelled()) throw new CancellationException("Отменено")
+        val token = getSecret("X_ACCESS_TOKEN") ?: return ConnectorResult.Error(message = "Токен X_ACCESS_TOKEN не настроен")
+        if (isCancelled()) throw CancellationException("Отменено")
 
         val body = JSONObject().put("text", text).toString()
         val url = "https://api.x.com/2/tweets"
@@ -108,13 +117,13 @@ class XConnector(
 
         return when {
             response.statusCode == 401 || response.statusCode == 403 -> {
-                errorResult(message = "X отклонил токен или разрешение на публикацию", statusCode = response.statusCode)
+                ConnectorResult.Error(message = "X отклонил токен или разрешение на публикацию", statusCode = response.statusCode)
             }
             response.statusCode == 429 -> {
-                errorResult(message = "X ограничил частоту запросов. Попробуйте позже.", statusCode = 429, retryable = true)
+                ConnectorResult.Error(message = "X ограничил частоту запросов. Попробуйте позже.", statusCode = 429, retryable = true)
             }
             !response.success || response.statusCode !in 200..299 -> {
-                errorResult(message = "Публикация в X не подтверждена (HTTP ${response.statusCode})", statusCode = response.statusCode)
+                ConnectorResult.Error(message = "Публикация в X не подтверждена (HTTP ${response.statusCode})", statusCode = response.statusCode)
             }
             else -> {
                 val postId = try {
@@ -122,13 +131,11 @@ class XConnector(
                 } catch (_: Exception) {
                     null
                 }
-                successResult(
+                ConnectorResult.Success(
                     data = "Публикация создана в X",
                     metadata = mapOf("postId" to postId, "statusCode" to response.statusCode)
                 )
             }
         }
     }
-
-    private class CancellationException(message: String) : kotlin.concurrent.CancellationException(message)
 }

@@ -37,13 +37,19 @@ class AiEndpointConnector(
     )
 
     override suspend fun testEndpoint(): ConnectorTestResult {
-        val baseUrl = config.baseUrl ?: return errorResult("Базовый URL AI endpoint не настроен")
+        val baseUrl = config.baseUrl ?: return ConnectorTestResult(
+            success = false,
+            detail = "Базовый URL AI endpoint не настроен"
+        )
         val trimmed = baseUrl.trim().trimEnd('/')
 
         try {
             java.net.URI(trimmed)
         } catch (_: Exception) {
-            return errorResult(message = "Некорректный URL AI endpoint")
+            return ConnectorTestResult(
+                success = false,
+                detail = "Некорректный URL AI endpoint"
+            )
         }
 
         val response = makeRequest(
@@ -54,15 +60,14 @@ class AiEndpointConnector(
         )
 
         return if (response.statusCode in 200..499) {
-            successResult(
-                data = "Endpoint ответил (HTTP ${response.statusCode})",
-                metadata = mapOf("statusCode" to response.statusCode)
+            ConnectorTestResult(
+                success = true,
+                detail = "Endpoint ответил (HTTP ${response.statusCode})"
             )
         } else {
-            errorResult(
-                message = "AI endpoint недоступен (HTTP ${response.statusCode})",
-                statusCode = response.statusCode,
-                retryable = response.statusCode in 500..599
+            ConnectorTestResult(
+                success = false,
+                detail = "AI endpoint недоступен (HTTP ${response.statusCode})"
             )
         }
     }
@@ -74,12 +79,15 @@ class AiEndpointConnector(
     ): ConnectorResult {
         when (action) {
             "checkHealth" -> {
-                return testEndpoint().let { result ->
-                    if (result.success) successResult(data = "healthy") else errorResult(result.detail)
+                val result = testEndpoint()
+                return if (result.success) {
+                    ConnectorResult.Success(data = "healthy")
+                } else {
+                    ConnectorResult.Error(message = result.detail)
                 }
             }
             else -> {
-                return errorResult(message = "Действие '$action' не поддерживается AI Endpoint коннектором")
+                return ConnectorResult.Error(message = "Действие '$action' не поддерживается AI Endpoint коннектором")
             }
         }
     }

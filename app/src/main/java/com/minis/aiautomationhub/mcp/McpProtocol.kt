@@ -10,7 +10,7 @@ import org.json.JSONObject
  * имеют единую структуру с полем jsonrpc = "2.0".
  */
 sealed class McpMessage {
-    abstract val jsonrpc: String = "2.0"
+    abstract val jsonrpc: String
 }
 
 /** Запрос с id и ожиданием ответа. */
@@ -119,7 +119,7 @@ object McpJson {
                 error = McpError(
                     code = errObj.optInt("code", -32603),
                     message = errObj.optString("message", "Unknown error"),
-                    data = fromJsonValue(errObj.opt("data"))
+                    data = errObj.opt("data")
                 )
             )
         }

@@ -42,7 +42,10 @@ class TikTokConnector(
     )
 
     override suspend fun testEndpoint(): ConnectorTestResult {
-        val token = getSecret("TIKTOK_ACCESS_TOKEN") ?: return errorResult("Токен TIKTOK_ACCESS_TOKEN не настроен")
+        val token = getSecret("TIKTOK_ACCESS_TOKEN") ?: return ConnectorTestResult(
+            success = false,
+            detail = "Токен TIKTOK_ACCESS_TOKEN не настроен"
+        )
         val url = "https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name"
 
         val response = makeRequest(
@@ -53,12 +56,14 @@ class TikTokConnector(
         )
 
         return if (response.statusCode == 200) {
-            successResult(data = "TikTok подтвердил OAuth-токен", metadata = mapOf("statusCode" to 200))
+            ConnectorTestResult(
+                success = true,
+                detail = "TikTok подтвердил OAuth-токен"
+            )
         } else {
-            errorResult(
-                message = "TikTok API не подтвердил токен (HTTP ${response.statusCode})",
-                statusCode = response.statusCode,
-                retryable = response.statusCode == 429 || response.statusCode in 500..599
+            ConnectorTestResult(
+                success = false,
+                detail = "TikTok API не подтвердил токен (HTTP ${response.statusCode})"
             )
         }
     }
@@ -70,15 +75,18 @@ class TikTokConnector(
     ): ConnectorResult {
         when (action) {
             "verifyUser" -> {
-                return testEndpoint().let { result ->
-                    if (result.success) successResult(data = "verified") else errorResult(result.detail)
+                val result = testEndpoint()
+                return if (result.success) {
+                    ConnectorResult.Success(data = "verified")
+                } else {
+                    ConnectorResult.Error(message = result.detail)
                 }
             }
             "publishText" -> {
-                return errorResult(message = "Прямая публикация текста в TikTok не поддерживается. Используйте загрузку видео через интерфейс приложения.")
+                return ConnectorResult.Error(message = "Прямая публикация текста в TikTok не поддерживается. Используйте загрузку видео через интерфейс приложения.")
             }
             else -> {
-                return errorResult(message = "Действие '$action' не поддерживается TikTok коннектором")
+                return ConnectorResult.Error(message = "Действие '$action' не поддерживается TikTok коннектором")
             }
         }
     }

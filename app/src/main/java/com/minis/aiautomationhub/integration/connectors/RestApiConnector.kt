@@ -6,6 +6,7 @@ import com.minis.aiautomationhub.script.SecretStore
 import com.minis.aiautomationhub.script.UrlGuard
 import java.net.URI
 import kotlin.concurrent.withLock
+import kotlinx.coroutines.CancellationException
 
 /**
  * Базовый REST API-коннектор.
@@ -68,7 +69,7 @@ abstract class RestApiConnector(
     override suspend fun call(
         action: String,
         params: Map<String, Any>,
-        isCancelled: () -> Boolean = { false }
+        isCancelled: () -> Boolean
     ): ConnectorResult {
         if (isCancelled()) throw CancellationException("Отменено")
 
@@ -152,8 +153,9 @@ abstract class RestApiConnector(
     /**
      * Выполнить HTTP-запрос с применением политик безопасности.
      *
-     * Проверяет URL через UrlGuard, добавляет авторизационный заголовок
-     * согласно authMethod, ограничивает размер тела.
+     * Проверяет URL через UrlGuard (SSRF-защита, блок credentials в URL),
+     * добавляет авторизационный заголовок согласно authMethod,
+     * ограничивает размер тела.
      */
     protected open suspend fun makeRequest(
         method: String,
@@ -245,8 +247,8 @@ abstract class RestApiConnector(
         }
 
         // Проверка размера тела запроса
-        val bodyBytes = body?.toByteArray().size ?: 0
-        if (bodyBytes > config.maxRequestBytes) {
+        val bodyBytes = body?.toByteArray()?.size ?: 0
+        if (bodyBytes > config.maxRequestBytes.toInt()) {
             return com.minis.aiautomationhub.script.HttpResult(
                 success = false,
                 statusCode = 0,
@@ -260,7 +262,7 @@ abstract class RestApiConnector(
             url = url,
             headers = requestHeaders,
             body = body,
-            timeoutMs = config.readTimeoutMs
+            timeoutMs = config.readTimeoutMs.toInt()
         )
 
         return httpEngine.execute(spec, isCancelled)

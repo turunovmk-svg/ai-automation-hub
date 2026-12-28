@@ -125,7 +125,7 @@ class RateLimiter private constructor(
         val oneMinuteAgo = now - 60_000L
         timestamps.removeAll { it < oneMinuteAgo }
         if (timestamps.size < maxRequestsPerMinute) return 0
-        val oldest = timestamps.minOrNull ?: 0L
+        val oldest = timestamps.minOrNull() ?: 0L
         return (oldest + 60_000L - now).coerceAtLeast(0)
     }
 }

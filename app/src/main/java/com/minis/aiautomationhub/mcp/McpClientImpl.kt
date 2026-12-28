@@ -84,7 +84,7 @@ class McpClientImpl(
                 message = "Подключение отменено",
                 state = McpConnectionState.DISCONNECTED
             )
-        } catch (e: McpError) {
+        } catch (e: McpTransportError) {
             val state = if (e.code in 401..403) McpConnectionState.AUTH_FAILED else McpConnectionState.ERROR
             states[config.id] = state
             errors[config.id] = e.message
@@ -150,7 +150,7 @@ class McpClientImpl(
                 message = "Операция отменена",
                 state = McpConnectionState.DISCONNECTED
             )
-        } catch (e: McpError) {
+        } catch (e: McpTransportError) {
             val state = if (e.code in 401..403) McpConnectionState.AUTH_FAILED else McpConnectionState.ERROR
             states[serverId] = state
             errors[serverId] = e.message
@@ -218,7 +218,7 @@ class McpClientImpl(
                 message = "Операция отменена",
                 state = McpConnectionState.DISCONNECTED
             )
-        } catch (e: McpError) {
+        } catch (e: McpTransportError) {
             val state = if (e.code in 401..403) McpConnectionState.AUTH_FAILED else McpConnectionState.ERROR
             states[serverId] = state
             errors[serverId] = e.message
@@ -359,3 +359,12 @@ private fun fromJsonValue(any: Any?): Any {
         else -> any
     }
 }
+
+/**
+ * Исключение для ошибок протокола MCP с кодом HTTP-статуса.
+ */
+class McpTransportError(
+    val code: Int,
+    val message: String,
+    val data: Any? = null
+) : Exception(message)

@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap
 class ConnectorRegistry {
 
     private val connectors = ConcurrentHashMap<String, Connector>()
-    private authStates = ConcurrentHashMap<String, ConnectorAuthState>()
+    private val authStates = ConcurrentHashMap<String, ConnectorAuthState>()
 
     /**
      * Зарегистрировать коннектор.

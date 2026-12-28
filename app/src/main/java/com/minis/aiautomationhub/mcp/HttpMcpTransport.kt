@@ -1,10 +1,10 @@
 package com.minis.aiautomationhub.mcp
 
-import com.squareup.okhttp3.MediaType
-import com.squareup.okhttp3.OkHttpClient
-import com.squareup.okhttp3.Request
-import com.squareup.okhttp3.RequestBody
-import com.squareup.okhttp3.Response
+import okhttp3.MediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.Response
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.suspendCancellableCoroutine
@@ -78,7 +78,7 @@ class HttpMcpTransport(
 
         // Парсим ответ initialize
         val resultObj = when (val r = result) {
-            is JSONObject -> r
+            is org.json.JSONObject -> r
             else -> throw IllegalStateException("Ожидался JSON-объект в ответе initialize")
         }
 
@@ -166,12 +166,12 @@ class HttpMcpTransport(
 
         return suspendCancellableCoroutine<Any?> { cont ->
             val httpRequest = buildRequest(config, bodyJson, isNotification = false)
-            client.newCall(httpRequest).enqueue(object : com.squareup.okhttp3.Callback {
-                override fun onFailure(call: com.squareup.okhttp3.Call, e: IOException) {
+            client.newCall(httpRequest).enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
                     cont.resume(CancellationException("Network error: ${e.message}"))
                 }
 
-                override fun onResponse(call: com.squareup.okhttp3.Call, response: Response) {
+                override fun onResponse(call: okhttp3.Call, response: Response) {
                     response.body?.string()?.let { body ->
                         cont.resume(parseResponseBody(body, requestId))
                     } ?: run {
@@ -201,12 +201,12 @@ class HttpMcpTransport(
 
         suspendCancellableCoroutine<Unit> { cont ->
             val httpRequest = buildRequest(config, bodyJson, isNotification = true)
-            client.newCall(httpRequest).enqueue(object : com.squareup.okhttp3.Callback {
-                override fun onFailure(call: com.squareup.okhttp3.Call, e: IOException) {
+            client.newCall(httpRequest).enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
                     cont.resume(CancellationException("Network error: ${e.message}"))
                 }
 
-                override fun onResponse(call: com.squareup.okhttp3.Call, response: Response) {
+                override fun onResponse(call: okhttp3.Call, response: Response) {
                     response.close()
                     cont.resume(Unit)
                 }
@@ -224,7 +224,7 @@ class HttpMcpTransport(
         isNotification: Boolean
     ): Request {
         val url = config.url
-        val headersBuilder = com.squareup.okhttp3.Headers.Builder()
+        val headersBuilder = okhttp3.Headers.Builder()
 
         // Session id if we have one
         sessionId?.let { headersBuilder.add(MCP_SESSION_ID_HEADER, it) }

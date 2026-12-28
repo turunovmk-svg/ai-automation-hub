@@ -37,7 +37,10 @@ class TelegramConnector(
     )
 
     override suspend fun testEndpoint(): ConnectorTestResult {
-        val token = getSecret("BOT_TOKEN") ?: return errorResult("Токен BOT_TOKEN не настроен")
+        val token = getSecret("BOT_TOKEN") ?: return ConnectorTestResult(
+            success = false,
+            detail = "Токен BOT_TOKEN не настроен"
+        )
         val url = "https://api.telegram.org/bot$token/getMe"
 
         val response = makeRequest(
@@ -48,12 +51,14 @@ class TelegramConnector(
         )
 
         return if (response.statusCode == 200 && response.body.contains("\"ok\":true", ignoreCase = true)) {
-            successResult(data = "Telegram getMe подтвердил токен", metadata = mapOf("statusCode" to 200))
+            ConnectorTestResult(
+                success = true,
+                detail = "Telegram getMe подтвердил токен"
+            )
         } else {
-            errorResult(
-                message = "Telegram API не подтвердил токен (HTTP ${response.statusCode})",
-                statusCode = response.statusCode,
-                retryable = response.statusCode == 429 || response.statusCode in 500..599
+            ConnectorTestResult(
+                success = false,
+                detail = "Telegram API не подтвердил токен (HTTP ${response.statusCode})"
             )
         }
     }
@@ -65,12 +70,15 @@ class TelegramConnector(
     ): ConnectorResult {
         when (action) {
             "getMe" -> {
-                return testEndpoint().let { result ->
-                    if (result.success) successResult(data = "OK") else errorResult(result.detail)
+                val result = testEndpoint()
+                return if (result.success) {
+                    ConnectorResult.Success(data = "OK")
+                } else {
+                    ConnectorResult.Error(message = result.detail)
                 }
             }
             else -> {
-                return errorResult(message = "Действие '$action' не поддерживается Telegram коннектором")
+                return ConnectorResult.Error(message = "Действие '$action' не поддерживается Telegram коннектором")
             }
         }
     }
