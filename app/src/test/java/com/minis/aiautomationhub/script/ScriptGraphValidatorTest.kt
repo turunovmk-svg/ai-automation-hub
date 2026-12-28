@@ -116,17 +116,17 @@ class ScriptGraphValidatorTest {
     }
 
     @Test
-    fun `broken connection to missing step produces warning`() {
+    fun `broken connection to missing step is rejected as an error`() {
         val script = ScriptDefinition(
             id = "s1",
             name = "Битая связь",
             steps = listOf(delay("d1")),
             connections = mapOf("d1" to listOf("missing-step"))
         )
-        val warnings = ScriptGraphValidator.validate(script)
-            .filter { it.severity == Severity.WARNING }
-        assertTrue("Ожидалось предупреждение о битой связи, получено: $warnings",
-            warnings.any { it.message.contains("неизвестный", ignoreCase = true) })
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue("Ожидалась ошибка о битой связи, получено: $errors",
+            errors.any { it.message.contains("неизвестный", ignoreCase = true) })
     }
 
     @Test
