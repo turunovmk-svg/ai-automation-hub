@@ -916,7 +916,7 @@ fun RoutesScreen(
 
                 // A checkpoint may contain completed-step state from a workflow that
                 // already caused external effects. Reset is explicit and never auto-runs.
-                if (editing?.let { runner.hasCheckpoint(it.id) } == true) {
+                if (editing?.let { it.id != runningScriptId && !runner.isRunning(it.id) && runner.hasCheckpoint(it.id) } == true) {
                     Button(
                         onClick = { showCheckpointResetDialog = true },
                         modifier = Modifier
@@ -983,6 +983,10 @@ fun RoutesScreen(
                             val target = editing
                             showCheckpointResetDialog = false
                             if (target != null) {
+                                if (target.id == runningScriptId || runner.isRunning(target.id)) {
+                                    validationMessage = "Нельзя сбросить контрольную точку во время выполнения сценария."
+                                    return@TextButton
+                                }
                                 runScope.launch {
                                     val cleared = withContext(Dispatchers.IO) {
                                         runner.clearCheckpoint(target.id)
@@ -996,7 +1000,7 @@ fun RoutesScreen(
                             }
                         }
                     ) {
-                        Text("СБРОСИТЬ И НАЧАТЬ ЗАНОВО", color = colors.error)
+                        Text("СБРОСИТЬ КОНТРОЛЬНУЮ ТОЧКУ", color = colors.error)
                     }
                 },
                 dismissButton = {
