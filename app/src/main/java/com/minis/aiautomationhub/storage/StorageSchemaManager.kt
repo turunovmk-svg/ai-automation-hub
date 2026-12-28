@@ -662,22 +662,24 @@ class StorageSchemaManager private constructor(
             prefs.all.keys.forEach { key ->
                 if (key.startsWith("script_")) {
                     prefs.getString(key, null)?.let { json ->
-                        try {
-                            val script = gson.fromJson(json, ScriptDefinitionData::class.java)
-                            if (script != null) {
-                                // Добавляем отсутствующие поля
-                                val updated = script.copy(
-                                    layout = script.layout ?: emptyMap(),
-                                    connections = script.connections ?: emptyMap(),
-                                    status = script.status ?: "QUEUED"
-                                )
-                                check(prefs.edit().putString(key, gson.toJson(updated)).commit()) {
-                                    "Не удалось сохранить мигрированную запись ${key}"
-                                }
-                                migrated++
-                            }
+                        // Malformed legacy records may be skipped, but persistence failures
+                        // must escape so the enclosing migration can roll back.
+                        val script = try {
+                            gson.fromJson(json, ScriptDefinitionData::class.java)
                         } catch (e: Exception) {
-                            // Пропускаем битые записи
+                            null
+                        }
+                        if (script != null) {
+                            // Добавляем отсутствующие поля
+                            val updated = script.copy(
+                                layout = script.layout ?: emptyMap(),
+                                connections = script.connections ?: emptyMap(),
+                                status = script.status ?: "QUEUED"
+                            )
+                            check(prefs.edit().putString(key, gson.toJson(updated)).commit()) {
+                                "Не удалось сохранить мигрированную запись ${key}"
+                            }
+                            migrated++
                         }
                     }
                 }
