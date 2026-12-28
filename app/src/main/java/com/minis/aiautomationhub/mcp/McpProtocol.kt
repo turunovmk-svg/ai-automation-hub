@@ -128,7 +128,7 @@ object McpJson {
                 }
                 list
             }
-            else -> any
+            else -> any ?: JSONObject.NULL
         }
     }
 
