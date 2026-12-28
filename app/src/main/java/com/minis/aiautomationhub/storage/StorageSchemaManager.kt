@@ -66,8 +66,10 @@ class StorageSchemaManager private constructor(
             return MigrationResult.NotNeeded(currentVersion)
         }
 
-        // Создаем резервную копию перед миграцией
-        val backupId = createPreMigrationBackup(storeName, currentVersion)
+        // Snapshot the original preferences so a failed migration can be rolled back.
+        val storePrefs = getStorePreferences(storeName)
+        val originalValues = storePrefs.all.toMap()
+        createPreMigrationBackup(storeName, currentVersion)
 
         return try {
             val recordsMigrated = when (storeName) {
@@ -94,13 +96,15 @@ class StorageSchemaManager private constructor(
 
             MigrationResult.Success(recordsMigrated)
         } catch (e: Exception) {
+            val rollbackSucceeded = restoreStoreSnapshot(storePrefs, originalValues)
+            runCatching { writeStoredVersion(storeName, currentVersion) }
             val record = MigrationRecord(
                 storeName = storeName,
                 fromVersion = currentVersion,
                 toVersion = expectedVersion,
                 migratedAt = Instant.now(),
                 success = false,
-                errorMessage = e.message
+                errorMessage = listOfNotNull(e.message, if (!rollbackSucceeded) "rollback failed" else null).joinToString("; ")
             )
             migrationRecords.getOrPut(storeName) { mutableListOf() }.add(record)
 
@@ -131,9 +135,10 @@ class StorageSchemaManager private constructor(
         val errors = mutableListOf<String>()
 
         allKeys.forEach { key ->
-            val value = prefs.getString(key, null)
+            val value = prefs.all[key] as? String
             if (value == null) {
                 corruptRecords.add(key)
+                errors.add("Ключ ${key}: ожидалась строковая JSON-запись")
                 return@forEach
             }
             // Проверяем, что значение является валидным JSON (для хранилищ с JSON)
@@ -569,10 +574,7 @@ class StorageSchemaManager private constructor(
 
     private fun createPreMigrationBackup(storeName: String, currentVersion: Int): String {
         val prefs = getStorePreferences(storeName)
-        val allData = mutableMapOf<String, Any>()
-        prefs.all.keys.forEach { key ->
-            prefs.getString(key, null)?.let { allData[key] = it }
-        }
+        val allData = prefs.all.mapValues { (_, value) -> value ?: "" }
         val backupData = mapOf(
             "storeName" to storeName,
             "version" to currentVersion,
@@ -583,6 +585,29 @@ class StorageSchemaManager private constructor(
         val backupPrefs = context.getSharedPreferences("ai_automation_hub_backups", Context.MODE_PRIVATE)
         backupPrefs.edit().putString("backup_${backupId}", gson.toJson(backupData)).apply()
         return backupId
+    }
+
+    private fun restoreStoreSnapshot(
+        prefs: SharedPreferences,
+        snapshot: Map<String, *>
+    ): Boolean {
+        val editor = prefs.edit().clear()
+        snapshot.forEach { (key, value) ->
+            when (value) {
+                is String -> editor.putString(key, value)
+                is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putInt(key, value)
+                is Long -> editor.putLong(key, value)
+                is Float -> editor.putFloat(key, value)
+                is Set<*> -> {
+                    if (value.all { it is String }) {
+                        @Suppress("UNCHECKED_CAST")
+                        editor.putStringSet(key, value as Set<String>)
+                    }
+                }
+            }
+        }
+        return editor.commit()
     }
 
     private fun migrateScripts(fromVersion: Int, toVersion: Int): Int {
