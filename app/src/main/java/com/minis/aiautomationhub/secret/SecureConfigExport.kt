@@ -1,6 +1,5 @@
 package com.minis.aiautomationhub.secret
 
-import com.minis.aiautomationhub.secret.CredentialModels.AppConfig
 
 /**
  * Экспорт конфигурации: только несекретные данные.

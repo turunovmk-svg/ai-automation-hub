@@ -121,6 +121,7 @@ object AutomationRunStatusHelper {
         var index = 0
         for (step in script.steps) {
             val stepStatus = when (result.status) {
+                else -> StepStatus.SKIPPED
                 ScriptStatus.COMPLETED -> StepStatus.EXECUTED
                 ScriptStatus.FAILED -> {
                     if (index < result.toolResults.size) {
@@ -141,7 +142,7 @@ object AutomationRunStatusHelper {
                     result = tr,
                     error = if (stepStatus == StepStatus.ERROR) tr?.error else null,
                     executedAt = if (stepStatus == StepStatus.EXECUTED || stepStatus == StepStatus.ERROR) {
-                        result.finishedAt?.let { Instant.ofEpochMilli(it) }
+                        Instant.now()
                     } else null
                 )
             )
@@ -169,7 +170,7 @@ object AutomationRunStatusHelper {
             status = result.status,
             stepStatuses = stepStatuses,
             startedAt = startedAt,
-            finishedAt = if (result.finishedAt != null) Instant.ofEpochMilli(result.finishedAt) else null,
+            finishedAt = Instant.now(),
             durationMs = result.durationMs,
             error = result.error,
             stopReason = stopReason,

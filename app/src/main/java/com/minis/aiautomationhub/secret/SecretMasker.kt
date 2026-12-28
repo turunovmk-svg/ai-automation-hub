@@ -1,4 +1,5 @@
 package com.minis.aiautomationhub.secret
+import com.minis.aiautomationhub.script.SecretStore
 
 import java.util.regex.Pattern
 

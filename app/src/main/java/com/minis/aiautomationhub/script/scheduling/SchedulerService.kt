@@ -211,7 +211,7 @@ class SchedulerService private constructor(
             nextRun = nextRun,
             lastRun = lastRun,
             requiresNetwork = config.requiresNetwork,
-            canRunInBackground = !status.eq(ScheduleStatus.PAUSED) && config.enabled,
+            canRunInBackground = status != ScheduleStatus.PAUSED && config.enabled,
             limitationsDescription = limitations
         )
     }

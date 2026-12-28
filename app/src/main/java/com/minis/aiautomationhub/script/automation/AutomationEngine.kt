@@ -148,6 +148,19 @@ class AutomationEngine(
                     )
                     AutomationRunResult.Completed(run = run)
                 }
+                else -> {
+                    AutomationRunResult.Failed(
+                        run = AutomationRunStatusHelper.automationRunFromExecutionResult(
+                            id = runId,
+                            result = result,
+                            script = script,
+                            startedAt = startedAt,
+                            stopReason = "UNKNOWN_STATUS"
+                        ),
+                        stopReason = "UNKNOWN_STATUS",
+                        error = "Неизвестный статус выполнения: ${result.status}"
+                    )
+                }
             }
         } catch (e: CancellationException) {
             val finishedAt = Instant.now()
@@ -349,7 +362,7 @@ class AutomationEngine(
             for (step in steps) {
                 // Проверяем текстовые поля шага на {{secret:NAME}}
                 val textFields = when (step) {
-                    is com.minis.aiautomationhub.script.ScriptStep.HttpRequest -> listOf(step.url, step.body.orElse(""))
+                    is com.minis.aiautomationhub.script.ScriptStep.HttpRequest -> listOf(step.url, step.body ?: "")
                     is com.minis.aiautomationhub.script.ScriptStep.XPublishText -> listOf(step.text)
                     is com.minis.aiautomationhub.script.ScriptStep.Notification -> listOf(step.title, step.text)
                     is com.minis.aiautomationhub.script.ScriptStep.Log -> listOf(step.message)

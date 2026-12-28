@@ -139,7 +139,7 @@ object CredentialMigration {
         expectedNames: List<String>
     ): Map<String, Boolean> {
         return expectedNames.associate { name ->
-            keystore.get(name) != null && !keystore.corruptedNames().contains(name)
+            name to (keystore.get(name) != null && !keystore.corruptedNames().contains(name))
         }
     }
 }

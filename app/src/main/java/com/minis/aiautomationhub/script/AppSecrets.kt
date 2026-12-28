@@ -9,7 +9,7 @@ package com.minis.aiautomationhub.script
  *
  * Значения не логируются: в лог попадают только имена.
  */
-object AppSecrets {
+object AppSecrets : SecretStore {
     @Volatile private var delegate: SecretStore = InMemorySecretStore()
 
     /** Инициализировать постоянным хранилищем (вызывать один раз из MainActivity). */
@@ -17,13 +17,13 @@ object AppSecrets {
         delegate = store
     }
 
-    fun get(name: String): String? = delegate.get(name)
+    override fun get(name: String): String? = delegate.get(name)
 
-    fun put(name: String, value: String) {
+    override fun put(name: String, value: String) {
         delegate.put(name, value)
     }
 
-    fun delete(name: String) {
+    override fun delete(name: String) {
         delegate.delete(name)
     }
 

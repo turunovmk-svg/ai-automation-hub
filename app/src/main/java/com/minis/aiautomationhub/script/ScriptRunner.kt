@@ -44,10 +44,10 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
     }
 
     /** Проверить, выполняется ли сценарий прямо сейчас. */
-    fun isRunning(scriptId: String): Boolean = running.containsKey(scriptId)
+    override fun isRunning(scriptId: String): Boolean = running.containsKey(scriptId)
 
     /** Отменить выполнение сценария. */
-    fun cancel(scriptId: String) {
+    override fun cancel(scriptId: String) {
         running[scriptId]?.set(true)
     }
 
@@ -57,7 +57,7 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
      * @param resume true — восстановить с последнего чекпоинта, если есть
      * @param confirmationHandler обработчик подтверждений (null в фоне)
      */
-    suspend fun run(
+    override suspend fun run(
         script: ScriptDefinition,
         resume: Boolean = false,
         confirmationHandler: UserConfirmationHandler? = null
@@ -232,7 +232,7 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
     }
 
     /** Отклонить ожидающее действие: сценарий завершается как CANCELLED. */
-    fun rejectPending(script: ScriptDefinition): Boolean {
+    override fun rejectPending(script: ScriptDefinition): Boolean {
         val repository = ScriptRepository.getInstance(context)
         val pending = repository.listPendingConfirmations()
             .firstOrNull { it.scriptId == script.id && it.confirmed == null }

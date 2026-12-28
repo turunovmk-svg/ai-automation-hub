@@ -182,6 +182,15 @@ object StandardPermissionRequirements {
         riskLevel = RiskLevel.READ,
         description = "Чтение данных",
         requiresExplicitConfirmation = false
+    val rules: Map<String, SecurityRule> = mapOf(
+        HTTP_REQUEST.toolName to HTTP_REQUEST,
+        LAUNCH_APP.toolName to LAUNCH_APP,
+        ANDROID_ACTION.toolName to ANDROID_ACTION,
+        X_PUBLISH.toolName to X_PUBLISH,
+        DELAY.toolName to DELAY,
+        LOG.toolName to LOG
+    )
+
     )
 
     val WRITE_DATA = PermissionRequirement(
@@ -189,6 +198,15 @@ object StandardPermissionRequirements {
         riskLevel = RiskLevel.REVERSIBLE_CHANGE,
         description = "Изменение данных",
         requiresExplicitConfirmation = true
+    val rules: Map<String, SecurityRule> = mapOf(
+        HTTP_REQUEST.toolName to HTTP_REQUEST,
+        LAUNCH_APP.toolName to LAUNCH_APP,
+        ANDROID_ACTION.toolName to ANDROID_ACTION,
+        X_PUBLISH.toolName to X_PUBLISH,
+        DELAY.toolName to DELAY,
+        LOG.toolName to LOG
+    )
+
     )
 
     val NETWORK_ACCESS = PermissionRequirement(
@@ -196,6 +214,15 @@ object StandardPermissionRequirements {
         riskLevel = RiskLevel.EXTERNAL_ACTION,
         description = "Сетевой доступ",
         requiresExplicitConfirmation = true
+    val rules: Map<String, SecurityRule> = mapOf(
+        HTTP_REQUEST.toolName to HTTP_REQUEST,
+        LAUNCH_APP.toolName to LAUNCH_APP,
+        ANDROID_ACTION.toolName to ANDROID_ACTION,
+        X_PUBLISH.toolName to X_PUBLISH,
+        DELAY.toolName to DELAY,
+        LOG.toolName to LOG
+    )
+
     )
 
     val DEVICE_ACCESS = PermissionRequirement(
@@ -203,6 +230,15 @@ object StandardPermissionRequirements {
         riskLevel = RiskLevel.EXTERNAL_ACTION,
         description = "Доступ к устройству",
         requiresExplicitConfirmation = true
+    val rules: Map<String, SecurityRule> = mapOf(
+        HTTP_REQUEST.toolName to HTTP_REQUEST,
+        LAUNCH_APP.toolName to LAUNCH_APP,
+        ANDROID_ACTION.toolName to ANDROID_ACTION,
+        X_PUBLISH.toolName to X_PUBLISH,
+        DELAY.toolName to DELAY,
+        LOG.toolName to LOG
+    )
+
     )
 
     val ACCOUNT_ACCESS = PermissionRequirement(
@@ -210,6 +246,15 @@ object StandardPermissionRequirements {
         riskLevel = RiskLevel.EXTERNAL_ACTION,
         description = "Доступ к аккаунту",
         requiresExplicitConfirmation = true
+    val rules: Map<String, SecurityRule> = mapOf(
+        HTTP_REQUEST.toolName to HTTP_REQUEST,
+        LAUNCH_APP.toolName to LAUNCH_APP,
+        ANDROID_ACTION.toolName to ANDROID_ACTION,
+        X_PUBLISH.toolName to X_PUBLISH,
+        DELAY.toolName to DELAY,
+        LOG.toolName to LOG
+    )
+
     )
 
     val CRITICAL = PermissionRequirement(
@@ -217,6 +262,15 @@ object StandardPermissionRequirements {
         riskLevel = RiskLevel.DESTRUCTIVE,
         description = "Критическое действие",
         requiresExplicitConfirmation = true
+    val rules: Map<String, SecurityRule> = mapOf(
+        HTTP_REQUEST.toolName to HTTP_REQUEST,
+        LAUNCH_APP.toolName to LAUNCH_APP,
+        ANDROID_ACTION.toolName to ANDROID_ACTION,
+        X_PUBLISH.toolName to X_PUBLISH,
+        DELAY.toolName to DELAY,
+        LOG.toolName to LOG
+    )
+
     )
 }
 
@@ -233,6 +287,15 @@ object StandardSecurityRules {
         maxCallsPerHour = 1000,
         maxDataSizeBytes = 1_000_000,
         timeoutMs = 30_000
+    val rules: Map<String, SecurityRule> = mapOf(
+        HTTP_REQUEST.toolName to HTTP_REQUEST,
+        LAUNCH_APP.toolName to LAUNCH_APP,
+        ANDROID_ACTION.toolName to ANDROID_ACTION,
+        X_PUBLISH.toolName to X_PUBLISH,
+        DELAY.toolName to DELAY,
+        LOG.toolName to LOG
+    )
+
     )
 
     val LAUNCH_APP = SecurityRule(
@@ -242,6 +305,15 @@ object StandardSecurityRules {
         maxCallsPerSession = 50,
         maxCallsPerHour = 200,
         timeoutMs = 10_000
+    val rules: Map<String, SecurityRule> = mapOf(
+        HTTP_REQUEST.toolName to HTTP_REQUEST,
+        LAUNCH_APP.toolName to LAUNCH_APP,
+        ANDROID_ACTION.toolName to ANDROID_ACTION,
+        X_PUBLISH.toolName to X_PUBLISH,
+        DELAY.toolName to DELAY,
+        LOG.toolName to LOG
+    )
+
     )
 
     val ANDROID_ACTION = SecurityRule(
@@ -251,6 +323,15 @@ object StandardSecurityRules {
         maxCallsPerSession = 100,
         maxCallsPerHour = 500,
         timeoutMs = 10_000
+    val rules: Map<String, SecurityRule> = mapOf(
+        HTTP_REQUEST.toolName to HTTP_REQUEST,
+        LAUNCH_APP.toolName to LAUNCH_APP,
+        ANDROID_ACTION.toolName to ANDROID_ACTION,
+        X_PUBLISH.toolName to X_PUBLISH,
+        DELAY.toolName to DELAY,
+        LOG.toolName to LOG
+    )
+
     )
 
     val X_PUBLISH = SecurityRule(
@@ -261,6 +342,15 @@ object StandardSecurityRules {
         maxCallsPerHour = 50,
         maxDataSizeBytes = 280,
         timeoutMs = 20_000
+    val rules: Map<String, SecurityRule> = mapOf(
+        HTTP_REQUEST.toolName to HTTP_REQUEST,
+        LAUNCH_APP.toolName to LAUNCH_APP,
+        ANDROID_ACTION.toolName to ANDROID_ACTION,
+        X_PUBLISH.toolName to X_PUBLISH,
+        DELAY.toolName to DELAY,
+        LOG.toolName to LOG
+    )
+
     )
 
     val DELAY = SecurityRule(
@@ -270,6 +360,15 @@ object StandardSecurityRules {
         maxCallsPerSession = 1000,
         maxCallsPerHour = 10000,
         timeoutMs = 300_000
+    val rules: Map<String, SecurityRule> = mapOf(
+        HTTP_REQUEST.toolName to HTTP_REQUEST,
+        LAUNCH_APP.toolName to LAUNCH_APP,
+        ANDROID_ACTION.toolName to ANDROID_ACTION,
+        X_PUBLISH.toolName to X_PUBLISH,
+        DELAY.toolName to DELAY,
+        LOG.toolName to LOG
+    )
+
     )
 
     val LOG = SecurityRule(
@@ -280,5 +379,14 @@ object StandardSecurityRules {
         maxCallsPerHour = 10000,
         maxDataSizeBytes = 10_000,
         timeoutMs = 1000
+    val rules: Map<String, SecurityRule> = mapOf(
+        HTTP_REQUEST.toolName to HTTP_REQUEST,
+        LAUNCH_APP.toolName to LAUNCH_APP,
+        ANDROID_ACTION.toolName to ANDROID_ACTION,
+        X_PUBLISH.toolName to X_PUBLISH,
+        DELAY.toolName to DELAY,
+        LOG.toolName to LOG
+    )
+
     )
 }
