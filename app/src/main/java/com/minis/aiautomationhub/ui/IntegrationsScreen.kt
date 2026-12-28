@@ -175,6 +175,7 @@ fun IntegrationsScreen(
         State.NOT_VERIFIED -> if (chatId) "секрет сохранён, не проверено" else "нужен BOT_TOKEN и CHAT_ID"
         State.CONNECTED -> if (chatId) "бот активен (getMe ok)" else "бот активен, нет CHAT_ID"
         State.FAILED -> "ошибка: $telegramDetail"
+        State.DENIED -> "доступ запрещён"
     }
 
 
@@ -308,6 +309,7 @@ fun IntegrationsScreen(
                     State.NOT_VERIFIED -> "URL задан, соединение не проверено"
                     State.CONNECTED -> "health endpoint отвечает"
                     State.FAILED -> "сервер недоступен или вернул неверный ответ"
+                    State.DENIED -> "доступ запрещён"
                 },
                 status = when (backendState) {
                     State.CONNECTED -> IndexStatus.Ok
@@ -323,6 +325,7 @@ fun IntegrationsScreen(
                     State.NOT_VERIFIED -> if (aiKey) "не проверено" else "нужен AI_API_KEY"
                     State.CONNECTED -> "соединение проверено"
                     State.FAILED -> "ошибка: $aiDetail"
+                    State.DENIED -> "доступ запрещён"
                 },
                 status = when (aiState) { State.CONNECTED -> IndexStatus.Ok; State.FAILED -> IndexStatus.Error; else -> IndexStatus.Warn },
                 icon = commonIcons.routeAi
@@ -334,6 +337,7 @@ fun IntegrationsScreen(
                     State.NOT_VERIFIED -> "токен сохранён · не проверен"
                     State.CONNECTED -> "пользовательский токен подтверждён"
                     State.FAILED -> "ошибка: $xDetail"
+                    State.DENIED -> "доступ запрещён"
                 },
                 status = when (xState) { State.CONNECTED -> IndexStatus.Ok; State.FAILED -> IndexStatus.Error; else -> IndexStatus.Warn },
                 icon = commonIcons.routeApi
@@ -345,6 +349,7 @@ fun IntegrationsScreen(
                     State.NOT_VERIFIED -> "токен сохранён · не проверен"
                     State.CONNECTED -> "OAuth-токен подтверждён"
                     State.FAILED -> "ошибка: $tikTokDetail"
+                    State.DENIED -> "доступ запрещён"
                 },
                 status = when (tikTokState) { State.CONNECTED -> IndexStatus.Ok; State.FAILED -> IndexStatus.Error; else -> IndexStatus.Warn },
                 icon = commonIcons.routeApi
