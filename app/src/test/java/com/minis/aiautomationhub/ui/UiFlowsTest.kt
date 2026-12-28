@@ -1,5 +1,6 @@
 package com.minis.aiautomationhub.ui
 
+import kotlinx.coroutines.runBlocking
 import com.minis.aiautomationhub.mcp.McpClient
 import com.minis.aiautomationhub.mcp.McpClientImpl
 import com.minis.aiautomationhub.mcp.McpConnectionResult
