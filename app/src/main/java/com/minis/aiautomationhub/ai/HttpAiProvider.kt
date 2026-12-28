@@ -137,7 +137,7 @@ class HttpAiProvider(
         if (isCancelled()) throw java.util.concurrent.CancellationException("Запрос отменён")
         val content = JSONObject(response.body).getJSONArray("choices").getJSONObject(0)
             .getJSONObject("message").getString("content").trim()
-        val json = content.removePrefix("\\u0060\\u0060\\u0060json").removePrefix("\\u0060\\u0060\\u0060").removeSuffix("\\u0060\\u0060\\u0060").trim()
+        val json = content.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
         val parsed = JSONObject(json)
         val selector = parsed.optString("selector").trim()
         val operation = parsed.optString("operation").trim().lowercase()
