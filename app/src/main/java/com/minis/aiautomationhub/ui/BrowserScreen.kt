@@ -298,7 +298,8 @@ fun BrowserScreen() {
     DisposableEffect(browser) {
         BrowserAutomationCoordinator.register(
             ownerToken = browser,
-            currentOrigin = { secureOrigin(currentUrl) }
+            currentOrigin = { secureOrigin(currentUrl) },
+            currentGeneration = { pageGeneration }
         ) { request ->
             if (!proxyReady || !proxyVerified) {
                 BrowserActionResult(false, "Закреплённый сетевой путь текущей страницы не подтверждён; действие не выполнено.")
