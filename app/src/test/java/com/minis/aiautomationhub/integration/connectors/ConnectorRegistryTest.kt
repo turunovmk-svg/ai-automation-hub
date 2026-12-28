@@ -276,7 +276,7 @@ class ConnectorRegistryTest {
         override suspend fun call(
             action: String,
             params: Map<String, Any>,
-            isCancelled: () -> Boolean = { false }
+            isCancelled: () -> Boolean
         ): ConnectorResult {
             return ConnectorResult.Success(data = "called $action")
         }
