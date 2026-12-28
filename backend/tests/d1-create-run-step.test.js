@@ -60,4 +60,45 @@ describe('D1RunStorage.createRunStep SQL', () => {
     }
   })
 
+  it('selects retry counters and scopes run reads to the owner', async () => {
+    let runSelectSql = ''
+    let runSelectValues = []
+    const db = {
+      prepare(sql) {
+        if (sql.includes('FROM workflow_runs')) runSelectSql = sql
+        return {
+          bind(...values) {
+            if (sql.includes('FROM workflow_runs')) runSelectValues = values
+            return {
+              async first() {
+                return {
+                  id: 'run-a',
+                  workflow_id: 'wf-a',
+                  workflow_version: 1,
+                  workflow_definition_snapshot: null,
+                  input: null,
+                  output: null,
+                  error: null,
+                  status: 'queued',
+                  created_at: '2026-01-01T00:00:00.000Z',
+                  started_at: null,
+                  finished_at: null,
+                  attempt: 2,
+                  max_attempts: 5,
+                }
+              },
+              async all() { return { results: [] } },
+            }
+          },
+        }
+      },
+    }
+
+    const run = await new D1RunStorage(db).getById('run-a', 'user-a')
+    assert.match(runSelectSql, /attempt, max_attempts FROM workflow_runs/)
+    assert.deepEqual(runSelectValues, ['run-a', 'user-a', 'user-a'])
+    assert.equal(run.attempt, 2)
+    assert.equal(run.maxAttempts, 5)
+  })
+
 })
