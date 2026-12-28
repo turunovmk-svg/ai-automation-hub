@@ -64,6 +64,10 @@ open class HttpEngine(
     private val maxRedirects: Int = 3
 ) {
     private val client = OkHttpClient.Builder()
+        // Redirects must not be followed by OkHttp behind the URL/SSRF guard.
+        // This engine currently fails closed on redirects instead of bypassing revalidation.
+        .followRedirects(false)
+        .followSslRedirects(false)
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
