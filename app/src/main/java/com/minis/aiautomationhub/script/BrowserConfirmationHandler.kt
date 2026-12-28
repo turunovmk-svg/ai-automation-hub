@@ -78,10 +78,9 @@ object BrowserConfirmationHandler {
         val origin = BrowserAutomationCoordinator.currentOrigin()
             ?: return BrowserActionResult(false, "Browser Manager has no active HTTPS page")
 
-        val prompt = BrowserOperation.confirmationPrompt(
-            origin.take(200),
-            request.selector.take(300)
-        )
+        val prompt = with(request.operation) {
+            confirmationPrompt(origin.take(200), request.selector.take(300))
+        }
 
         // Security: prompt intentionally omits page content values
         // as per the security model - page content is untrusted
