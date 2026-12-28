@@ -2,6 +2,8 @@ package com.minis.aiautomationhub.ui
 
 import android.content.Context
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons.Default.Add
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -95,7 +98,7 @@ fun McpToolsScreen(
             val connectedCount = connections.count { it.state == com.minis.aiautomationhub.mcp.McpConnectionState.CONNECTED }
             if (connectedCount == 0) {
                 Button(
-                    onClick = { onConnectServer(); refreshTools() },
+                    onClick = { onConnectServer(); scope.launch { refreshTools() } },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
                     shape = HubShape.none
@@ -144,8 +147,7 @@ fun McpToolsScreen(
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 6.dp)
                     )
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
+                    LazyColumn(modifier = Modifier.fillMaxWidth()) {
                         items(items = tools, key = { it.name }) { tool ->
                             Column(
                                 modifier = Modifier
@@ -179,7 +181,7 @@ fun McpToolsScreen(
                                         )
                                     }
                                     Icon(
-                                        imageVector = Add,
+                                        imageVector = Icons.Default.Add,
                                         contentDescription = "Выбрать инструмент",
                                         tint = colors.plot
                                     )
@@ -219,7 +221,7 @@ fun McpToolsScreen(
                                 }
                             }
                         }
-                    )
+                    }
                 }
             }
         }
