@@ -43,9 +43,17 @@ open class AiEndpointConnector(
         )
         val trimmed = baseUrl.trim().trimEnd('/')
 
-        try {
-            java.net.URI(trimmed)
+        val uri = try {
+            URI(trimmed)
         } catch (_: Exception) {
+            null
+        }
+        // URI accepts relative references such as "not-a-url"; connectivity checks
+        // must only send absolute HTTP(S) URLs with a host.
+        if (uri == null || !uri.isAbsolute ||
+            uri.scheme?.lowercase() !in setOf("http", "https") ||
+            uri.host.isNullOrBlank()
+        ) {
             return ConnectorTestResult(
                 success = false,
                 detail = "Некорректный URL AI endpoint"
