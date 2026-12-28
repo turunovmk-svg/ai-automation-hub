@@ -18,6 +18,7 @@ import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.script.ScriptStep
 import kotlinx.coroutines.CancellationException
 import java.time.Instant
+import org.json.JSONObject
 
 /**
  * Оркестратор связи между AI Runtime и MCP-клиентом.
