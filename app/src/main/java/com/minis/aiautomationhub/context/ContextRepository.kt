@@ -18,7 +18,8 @@ class ContextRepository(
 
         // Check for existing record by natural key (dedup)
         val existing = store.getByNaturalKey(sanitized.getNaturalKey())
-        val existingRecord = if (existing is ContextResult.Success) existing.data else null
+        if (existing is ContextResult.Error) return existing
+        val existingRecord = (existing as ContextResult.Success).data
 
         if (existingRecord != null) {
             // Update existing record (increment version, preserve original id and createdAt)
@@ -91,18 +92,18 @@ class ContextRepository(
     /** Get links from/to a record */
     suspend fun getLinkedRecords(recordId: UUID): ContextResult<List<ContextRecord>> {
         val record = store.get(recordId)
-        val recordList = if (record is ContextResult.Success) record.data?.let { listOf(it) } ?: emptyList() else emptyList()
-        val linkIds = recordList.flatMap { it.links.map { it.targetRecordId } }
+        if (record is ContextResult.Error) return record
+        val recordList = (record as ContextResult.Success).data?.let { listOf(it) } ?: emptyList()
+        val linkIds = recordList.flatMap { it.links.map { link -> link.targetRecordId } }.distinct()
 
         if (linkIds.isEmpty()) return ContextResult.Success(recordList)
 
-        // Fetch each linked record
         val linkedRecords = mutableListOf<ContextRecord>()
         for (id in linkIds) {
             val result = store.get(id)
-            if (result is ContextResult.Success && result.data != null) {
-                linkedRecords.add(result.data!!)
-            }
+            if (result is ContextResult.Error) return result
+            val linked = (result as ContextResult.Success).data
+            if (linked != null) linkedRecords.add(linked)
         }
 
         return ContextResult.Success(recordList + linkedRecords)
