@@ -193,8 +193,20 @@ open class HttpEngine(
 
 fun appendQuery(url: String, query: Map<String, String>?): String {
     if (query == null || query.isEmpty()) return url
-    val encoded = query.entries.joinToString("&") { "${URLEncoder.encode(it.key, "UTF-8")}=${URLEncoder.encode(it.value, "UTF-8")}" }
-    return if (url.contains("?")) "$url&$encoded" else "$url?$encoded"
+    val encoded = query.entries.joinToString("&") {
+        "${URLEncoder.encode(it.key, "UTF-8")}=${URLEncoder.encode(it.value, "UTF-8")}"
+    }
+    // A fragment is client-side only; query parameters must be inserted before it.
+    // Check for an existing query only in the URL portion before the fragment.
+    val fragmentIndex = url.indexOf('#')
+    val baseUrl = if (fragmentIndex >= 0) url.substring(0, fragmentIndex) else url
+    val fragment = if (fragmentIndex >= 0) url.substring(fragmentIndex) else ""
+    val separator = when {
+        !baseUrl.contains('?') -> "?"
+        baseUrl.endsWith('?') || baseUrl.endsWith('&') -> ""
+        else -> "&"
+    }
+    return "$baseUrl$separator$encoded$fragment"
 }
 
 fun requiresHttpsForSensitiveHttpRequest(
