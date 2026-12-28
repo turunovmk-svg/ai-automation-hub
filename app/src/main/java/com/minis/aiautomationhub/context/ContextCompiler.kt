@@ -48,8 +48,10 @@ object ContextCompiler {
         }
 
         // Step 3: Sort by relevance score (descending), then by recency
-        val sortedRecords = scoredRecords.sortedByDescending { it.relevanceScore }
-            .thenByDescending { it.record.updatedAt }
+        val sortedRecords = scoredRecords.sortedWith(
+            compareByDescending<ScoredRecord> { it.relevanceScore }
+                .thenByDescending { it.record.updatedAt }
+        )
 
         // Step 4: Build result with budget enforcement
         val includedRecords = mutableListOf<ContextRecord>()
