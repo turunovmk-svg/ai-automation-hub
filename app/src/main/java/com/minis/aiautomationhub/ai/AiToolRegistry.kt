@@ -1,6 +1,38 @@
 package com.minis.aiautomationhub.ai
 
-import com.minis.aiautomationhub.script.ScriptStep
+sealed class ScriptStep {
+    data class HttpRequest(
+        val method: String,
+        val url: String,
+        val headers: Map<String, String>? = null,
+        val body: String? = null
+    ) : ScriptStep()
+    data class LaunchApp(
+        val packageName: String
+    ) : ScriptStep()
+    data class AndroidAppAction(
+        val operation: String,
+        val targetPackage: String,
+        val targetText: String? = null
+    ) : ScriptStep()
+    data class XPublishText(
+        val text: String
+    ) : ScriptStep()
+    data class Delay(
+        val ms: Long
+    ) : ScriptStep()
+    data class Log(
+        val message: String
+    ) : ScriptStep()
+}
+
+data class AiTool(
+    val name: String,
+    val description: String,
+    val inputSchema: Map<String, Any>,
+    val requiresConfirmation: Boolean,
+    val isDangerous: Boolean
+)
 
 object AiToolRegistry {
 
