@@ -18,11 +18,13 @@ class McpIntegrationTest {
     @Before
     fun setUp() {
         TestMcpServer.stopInstance()
+        McpClientImpl.getInstance().shutdown()
     }
 
     @After
     fun tearDown() {
         TestMcpServer.stopInstance()
+        McpClientImpl.getInstance().shutdown()
     }
 
     // ==================== HANDSHAKE ====================
