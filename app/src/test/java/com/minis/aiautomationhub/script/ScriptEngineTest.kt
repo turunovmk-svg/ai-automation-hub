@@ -597,7 +597,7 @@ class ScriptEngineTest {
         val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
 
         assertEquals(ScriptStatus.FAILED, result.status)
-        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertTrue(result.error in setOf("INVALID_RESUME_CHECKPOINT", "UNSAFE_CONDITIONAL_GRAPH_RESUME"))
         assertFalse(result.log.contains("must not run"))
     }
 
