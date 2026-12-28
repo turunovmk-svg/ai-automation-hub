@@ -199,7 +199,7 @@ private fun androidx.compose.foundation.layout.RowScope.NavigationItem(
     Column(
         modifier = Modifier
             .weight(1f)
-            .semantics { selected = selected }
+            .semantics { this.selected = selected }
             .clickable(role = Role.Tab) { onClick() }
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
