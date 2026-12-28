@@ -6,9 +6,9 @@ This is the compact entry point for continuing implementation. The requirements 
 ## Canonical design handoff — 2026-12-28
 
 - Read `docs/design/DESIGN_MASTER_BRIEF.md` before creating, redesigning, or implementing any UI. It is the durable design source for the mobile-first direction, design tokens, screen/state architecture, accessibility and narrow-screen acceptance criteria, MagicPath IDs/links, and ChatGPT/MiniS continuity protocol.
-- Current lead visual exploration: **Agent OS — Mobile First** at https://designs.magicpath.ai/v1/gently-soil-1984 (MagicPath project `488366624609542144`, component `488368363186302976`, revision `488368363186302977`). This is a demo prototype, not connected to Android runtime state; do not call it production implementation.
+- Current lead visual exploration: **Agent OS — Mobile First** at https://designs.magicpath.ai/v1/gently-soil-1984 (MagicPath project `488366624609542144`, component `488368363186302976`, latest revision `488370028287238144` (initial revision `488368363186302977`)). This is a demo prototype, not connected to Android runtime state; do not call it production implementation.
 - Preserve the established “Оперативный лист” identity: graphite `#0A0B0C`, lime `#C6F24E`, paper `#F3F0E8`, Archivo + IBM Plex Mono. Mobile phone layout is the source of truth; larger layouts adapt from it.
-- Design brief commit: `0b99cd7f48c6da9a7bcde21bb93bfb22d6d964c6`. The brief is a documentation checkpoint only and does not establish UI integration or device-level validation.
+- Design handoff: `docs/design/DESIGN_MASTER_BRIEF.md`; source-level audit and decisions: `docs/design/MOBILE_UX_AUDIT.md`. Latest documentation commits: `363d9097880558632611bbb2510f9bc868ddab6d` (audit), preceded by `d8a7b70a8ba0bbd71ef183d9ff7fe32662440b7d` (prototype revision recorded). These are documentation/design checkpoints only; they do not establish UI integration or device-level validation.
 
 ## Current development checkpoint — 2026-12-24
 
