@@ -29,3 +29,10 @@ Baseline HEAD before the documentation/safety commit: `27447efa78715e2df82d09989
 
 ## Progress accounting
 No percentage is asserted here because the full acceptance checklist has not yet been scored against evidence. CI-green means source checks pass, not that device-level behavior or all release gates are complete.
+
+
+## Latest verified stage — 2026-12-28
+- Commit `643f53286b47200bf4940eca90b0d302ce56db98` serializes pending-confirmation approval/rejection decisions per workflow and claims the same execution slot during rejection.
+- CI #52356127802 passed both jobs on this exact SHA: Android compile/JVM unit tests and backend checks/tests. APK packaging and artifact upload were skipped.
+- The transition is fail-closed: rejection preserves the pending row when checkpoint deletion cannot be verified; approval requires a valid checkpoint and a concrete pending step ID.
+- Follow-up audit still needs dedicated concurrency regression coverage and a review of lock lifecycle. This stage does not constitute device-level or production verification.
