@@ -74,16 +74,16 @@ class McpClientImpl(
         } catch (e: McpTransportException) {
             val state = if (e.code in 401..403) McpConnectionState.AUTH_FAILED else McpConnectionState.ERROR
             states[config.id] = state
-            errors[config.id] = e.message ?: e.javaClass.simpleName
+            errors[config.id] = e.message ?: e.javaClass.simpleName ?: e.javaClass.simpleName
             transports.remove(config.id)
             if (state == McpConnectionState.AUTH_FAILED) {
-                McpConnectionResult.AuthFailed(serverId = config.id, message = e.message)
+                McpConnectionResult.AuthFailed(serverId = config.id, message = e.message ?: e.javaClass.simpleName)
             } else {
                 McpConnectionResult.Error(serverId = config.id, message = e.message, state = state)
             }
         } catch (e: Exception) {
             states[config.id] = McpConnectionState.ERROR
-            errors[config.id] = e.message
+            errors[config.id] = e.message ?: e.javaClass.simpleName
             transports.remove(config.id)
             McpConnectionResult.Error(
                 serverId = config.id,
@@ -123,15 +123,15 @@ class McpClientImpl(
         } catch (e: McpTransportException) {
             val state = if (e.code in 401..403) McpConnectionState.AUTH_FAILED else McpConnectionState.ERROR
             states[serverId] = state
-            errors[serverId] = e.message ?: e.javaClass.simpleName
+            errors[serverId] = e.message ?: e.javaClass.simpleName ?: e.javaClass.simpleName
             if (state == McpConnectionState.AUTH_FAILED) {
-                McpToolsResult.AuthFailed(message = e.message)
+                McpToolsResult.AuthFailed(message = e.message ?: e.javaClass.simpleName)
             } else {
                 McpToolsResult.Error(message = e.message, state = state)
             }
         } catch (e: Exception) {
             states[serverId] = McpConnectionState.ERROR
-            errors[serverId] = e.message
+            errors[serverId] = e.message ?: e.javaClass.simpleName
             McpToolsResult.Error(message = "Ошибка получения инструментов: ${e.message}", state = McpConnectionState.ERROR)
         }
     }
@@ -166,15 +166,15 @@ class McpClientImpl(
         } catch (e: McpTransportException) {
             val state = if (e.code in 401..403) McpConnectionState.AUTH_FAILED else McpConnectionState.ERROR
             states[serverId] = state
-            errors[serverId] = e.message
+            errors[serverId] = e.message ?: e.javaClass.simpleName
             if (state == McpConnectionState.AUTH_FAILED) {
-                McpToolCallResult.AuthFailed(message = e.message)
+                McpToolCallResult.AuthFailed(message = e.message ?: e.javaClass.simpleName)
             } else {
                 McpToolCallResult.Error(message = e.message, state = state)
             }
         } catch (e: Exception) {
             states[serverId] = McpConnectionState.ERROR
-            errors[serverId] = e.message
+            errors[serverId] = e.message ?: e.javaClass.simpleName
             McpToolCallResult.Error(message = "Ошибка вызова инструмента: ${e.message}", state = McpConnectionState.ERROR)
         }
     }
