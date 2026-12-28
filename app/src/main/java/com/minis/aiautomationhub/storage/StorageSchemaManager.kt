@@ -298,11 +298,11 @@ class StorageSchemaManager private constructor(
                 storeMap.entries.forEach recordLoop@ { (key, value) ->
                     val keyStr = key as? String ?: run {
                         skippedRecords++
-                        return@forEach
+                        return@recordLoop
                     }
                     val valueStr = value as? String ?: run {
                         skippedRecords++
-                        return@forEach
+                        return@recordLoop
                     }
 
                     // Валидация JSON значения
@@ -311,12 +311,12 @@ class StorageSchemaManager private constructor(
                     } catch (e: Exception) {
                         errors.add("Ключ ${storeKey}/${keyStr}: невалидный JSON")
                         skippedRecords++
-                        return@forEach
+                        return@recordLoop
                     }
 
                     if (mode == ImportMode.ADD_ONLY && prefs.contains(keyStr)) {
                         skippedRecords++
-                        return@forEach
+                        return@recordLoop
                     }
 
                     editor.putString(keyStr, valueStr)
