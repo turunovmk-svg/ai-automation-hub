@@ -119,8 +119,16 @@ class ContextRepository(
                 val safeDesc = injectionGuard.maskInjectionAttempts(link.description ?: "")
                 link.copy(description = if (safeDesc.isBlank()) null else safeDesc)
             }
+            val safeContent = injectionGuard.maskInjectionAttempts(record.content)
+            val safeSubtype = record.subtype?.let(injectionGuard::maskInjectionAttempts)
+            val safeTags = record.tags.map(injectionGuard::maskInjectionAttempts).filter { it.isNotBlank() }
 
-            return record.copy(links = sanitizedLinks)
+            return record.copy(
+                content = safeContent,
+                subtype = safeSubtype,
+                tags = safeTags,
+                links = sanitizedLinks
+            )
         }
         return record
     }
