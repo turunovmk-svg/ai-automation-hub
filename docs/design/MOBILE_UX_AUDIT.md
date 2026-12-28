@@ -55,6 +55,14 @@ Bundled font assets exist at `app/src/main/res/font/archivo_variable.ttf` and `i
 - Build completed; rendered visual review remains incomplete.
 - Prototype-only actions and sample state must not be mistaken for connected Android functionality.
 
+## Implemented navigation correction (2026-12-28)
+
+- The mobile dock previously rendered five routes and a sixth item labelled «Ещё», but that item navigated directly to Settings; the computed overflow list was unused. This made the remaining declared destinations inaccessible from the dock itself.
+- «Ещё» now opens a real Material 3 dropdown containing every overflow route, with the current overflow destination highlighted. Primary destinations expose their selected state through Compose semantics; menu entries retain at least a 48 dp minimum height.
+- Navigation partitioning is extracted into `primaryNavigationRoutes()` and `overflowNavigationRoutes()`. `BottomNavigationRoutesTest` asserts that all enum destinations appear exactly once and that advanced routes remain reachable.
+- Source change commits: `97ead222f9b99c2c655db4f5674bd87c44110105`, `590357500457587d8def95f849a29232a7c10dc8`, `ec97ecefe3ce84769b9ae7ef0d6ece6e73529a64`, `ed18f97a9f35fa90ee2118debd2b17f9dd47d194`.
+- Validation is source/CI-only. No emulator screenshots, device tests, APK packaging, installation, or deployment are claimed.
+
 ## Guardrails
 
 Keep PR #23 open, Draft, and unmerged. Preserve base `main` SHA `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. Keep one Android app in `:app`. No merge, release, deployment, APK packaging/upload, installation, or device testing without explicit approval.
