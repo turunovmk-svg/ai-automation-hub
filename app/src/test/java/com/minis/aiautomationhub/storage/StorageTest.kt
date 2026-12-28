@@ -61,29 +61,41 @@ class StorageTest {
     fun plainExportIncludesConfigurationButMarksSecretsExcluded() {
         schema.migrateStore("settings")
         context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
-            .edit().putString("theme_mode", "\"dark\"").commit()
+            .edit()
+            .putString("theme_mode", "\"dark\"")
+            .putString("api_token", "\"secret-value-123\"")
+            .commit()
 
         val result = data.exportConfiguration(includeSecrets = false)
         assertTrue(result.success)
         assertTrue(result.secretsExcluded)
         assertNotNull(result.exportJson)
         assertTrue(result.exportJson!!.contains("theme_mode"))
+        assertFalse(result.exportJson!!.contains("api_token"))
         assertFalse(result.exportJson!!.contains("secret-value-123"))
+
+        val encrypted = schema.exportAll(format = ExportFormat.JSON_ENCRYPTED, includeSecrets = true, passphrase = "test")
+        assertFalse(encrypted.success)
+        assertTrue(encrypted.secretsExcluded)
     }
 
     @Test
     fun importRejectsMalformedJsonAndUnsupportedFormatVersion() {
         assertFalse(data.importConfiguration("not valid json").success)
-        val unsupported = data.importAll("""{"formatVersion":99,"data":{}}""")
+        val unsupported = data.importConfiguration("""{"formatVersion":99,"data":{}}""")
         assertFalse(unsupported.success)
         assertTrue((unsupported.error ?: unsupported.errors.joinToString()).contains("версию формата"))
+
+        val unknownStore = data.importConfiguration("""{"formatVersion":1,"data":{"attacker_store":{"x":"{}"}}}""")
+        assertFalse(unknownStore.success)
+        assertTrue(unknownStore.errors.any { it.contains("Неизвестное хранилище") })
     }
 
     @Test
     fun importAndBackupRestoreConfiguration() {
         schema.migrateStore("settings")
         val json = """{"formatVersion":1,"data":{"settings":{"theme_mode":"\"dark\""}}}"""
-        val imported = data.importAll(json, mode = ImportMode.REPLACE_ALL)
+        val imported = data.importConfiguration(json, mode = ImportMode.REPLACE_ALL)
         assertTrue(imported.success)
         assertTrue(data.exportConfiguration().exportJson!!.contains("theme_mode"))
 
@@ -94,7 +106,7 @@ class StorageTest {
             .edit().clear().commit()
         val restored = data.restoreFromBackup(backup.backupJson!!)
         assertTrue(restored.success)
-        assertTrue(data.exportAll().exportJson!!.contains("theme_mode"))
+        assertTrue(data.exportConfiguration().exportJson!!.contains("theme_mode"))
     }
 
     @Test
