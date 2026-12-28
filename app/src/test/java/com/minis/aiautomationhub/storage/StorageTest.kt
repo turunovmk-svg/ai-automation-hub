@@ -123,6 +123,24 @@ class StorageTest {
     }
 
     @Test
+    fun importSkipsSecretLikeKeysAndRejectsNonObjectRecords() {
+        val secretImport = data.importConfiguration(
+            """{"formatVersion":1,"data":{"settings":{"api_token":"\"do-not-store\"","theme_mode":"\"dark\""}}}"""
+        )
+        assertTrue(secretImport.success)
+        assertTrue(secretImport.skippedRecords > 0)
+        val settings = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+        assertFalse(settings.contains("api_token"))
+        assertTrue(settings.contains("theme_mode"))
+
+        val nullRecord = data.importConfiguration(
+            """{"formatVersion":1,"data":{"settings":{"null_record":"null"}}}"""
+        )
+        assertFalse(nullRecord.success)
+        assertTrue(nullRecord.errors.any { it.contains("ожидался JSON-объект") })
+    }
+
+    @Test
     fun importAndBackupRestoreConfiguration() {
         schema.migrateStore("settings")
         val json = """{"formatVersion":1,"data":{"settings":{"theme_mode":"\"dark\""}}}"""
