@@ -44,13 +44,15 @@ class AiAgent(
                 } else {
                     token.throwIfCancelled()
                     if (executor == null) {
-                        AiTaskResult.completedWithTools(
+                        val executionResult = com.minis.aiautomationhub.script.ExecutionResult(
+                            status = com.minis.aiautomationhub.script.ScriptStatus.FAILED,
+                            error = "Исполнитель не настроен. План ${plan.id} создан, но не выполнен."
+                        )
+                        AiTaskResult(
+                            status = AiTaskStatus.Failed,
                             taskId = jobId,
-                            toolResults = emptyList(),
-                            executionResult = com.minis.aiautomationhub.script.ExecutionResult(
-                                status = com.minis.aiautomationhub.script.ScriptStatus.FAILED,
-                                error = "Исполнитель не настроен. План ${plan.id} создан, но не выполнен."
-                            )
+                            error = executionResult.error,
+                            executionResult = executionResult
                         )
                     } else {
                         val execResult = withTimeoutOrNull(effectiveTimeout) { executor.execute(toScriptDefinition(plan)) }
