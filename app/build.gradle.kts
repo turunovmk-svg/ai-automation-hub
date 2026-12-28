@@ -103,9 +103,9 @@ implementation("androidx.compose.material3:material3-window-size-class:1.2.0")
     androidTestImplementation("androidx.work:work-testing:2.9.0")
 }
 
-// Robolectric downloads its instrumented Android runtime at test execution time.
-// Use Maven Central's canonical hostname to avoid repo1.maven.org HTTP 429 throttling
-// observed in GitHub Actions; this affects JVM tests only, not the Android app runtime.
+// Robolectric downloads instrumented Android runtimes at test execution time.
+// Use Google's public Maven Central mirror to avoid intermittent HTTP 429 throttling
+// from repo.maven.apache.org on GitHub-hosted runners. This affects JVM tests only.
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
-    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+    systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
 }
