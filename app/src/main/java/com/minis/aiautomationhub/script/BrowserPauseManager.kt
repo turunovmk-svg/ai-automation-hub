@@ -29,7 +29,9 @@ object BrowserPauseManager {
             // Re-read the active origin after the user responds. Never resume a
             // workflow if navigation changed the page while confirmation was open.
             val currentOrigin = BrowserAutomationCoordinator.currentOrigin() ?: return false
+            val currentGeneration = BrowserAutomationCoordinator.currentGeneration() ?: return false
             if (!currentOrigin.equals(pageSnapshot.url, ignoreCase = true)) return false
+            if (currentGeneration != pageSnapshot.generation) return false
 
             true
         } finally {
