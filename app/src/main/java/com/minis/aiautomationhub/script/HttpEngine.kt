@@ -137,8 +137,27 @@ open class HttpEngine(
             try {
                 val response = call.execute()
                 response.use {
-                    val body = it.body?.string() ?: ""
                     val statusCode = it.code
+                    val responseBody = it.body
+                    val output = ByteArrayOutputStream(minOf(maxResponseBytes.coerceAtLeast(0), 8192))
+                    val buffer = ByteArray(8192)
+                    var totalBytes = 0
+                    responseBody?.byteStream()?.use { input ->
+                        while (true) {
+                            // Read at most one byte beyond the configured limit to detect overflow
+                            // without buffering an attacker-controlled response in memory.
+                            val remainingWithSentinel = maxResponseBytes.coerceAtLeast(0) - totalBytes + 1
+                            val count = input.read(buffer, 0, minOf(buffer.size, remainingWithSentinel))
+                            if (count < 0) break
+                            totalBytes += count
+                            if (totalBytes > maxResponseBytes.coerceAtLeast(0)) {
+                                return HttpResult(false, statusCode, "", "Response body exceeds size limit")
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                    val charset = responseBody?.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
+                    val body = output.toByteArray().toString(charset)
                     if (statusCode in 301..308 && shouldBlockCrossOriginBodyRedirect(
                             URI(currentUrl), URI(it.header("Location") ?: ""),
                             statusCode, currentMethod, currentBody != null
