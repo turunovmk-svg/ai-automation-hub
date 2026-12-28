@@ -50,7 +50,7 @@ object BrowserConfirmationHandler {
                 reason = pauseReason,
                 pageSnapshot = snapshot
             ) { reason ->
-                val actionPrompt = request.operation.confirmationPrompt(snapshot.url, request.selector) +
+                val actionPrompt = with(request.operation) { confirmationPrompt(snapshot.url, request.selector) } +
                     "\n\nТребуется ручное вмешательство: $reason. Если вы завершили его в браузере и хотите выполнить это действие, подтвердите продолжение."
                 userConfirmationHandler(request.operation.wireName, actionPrompt)
             }
@@ -66,7 +66,7 @@ object BrowserConfirmationHandler {
             }
         } else {
             // No special pause needed - execute with standard confirmation
-            executeStandardConfirmation(request, userConfirmationHandler)
+            return executeStandardConfirmation(request, userConfirmationHandler)
         }
     }
 
