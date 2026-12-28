@@ -88,18 +88,9 @@ class SchedulerService private constructor(
             return SchedulerResult.Failed("Сценарий не найден: $scriptId", "SCRIPT_NOT_FOUND")
         }
 
-        // Проверяем, что сценарий может выполняться в фоне (не требуетforeground браузера)
-        val steps = script.steps
-        val requiresForegroundBrowser = steps.any { step ->
-            when (step) {
-                is ScriptStep.BrowserAction -> true
-                is ScriptStep.Condition -> steps.any { it is ScriptStep.BrowserAction }
-                is ScriptStep.UserConfirmation -> steps.any { it is ScriptStep.BrowserAction }
-                is ScriptStep.Loop -> step.body.any { it is ScriptStep.BrowserAction }
-                is ScriptStep.Foreach -> step.body.any { it is ScriptStep.BrowserAction }
-                else -> false
-            }
-        }
+        // Browser actions require the visible Browser Manager. Inspect every nested
+        // branch iteratively; a shallow scan could schedule browser work in the background.
+        val requiresForegroundBrowser = containsForegroundBrowserAction(script.steps)
         if (requiresForegroundBrowser) {
             return SchedulerResult.Failed(
                 "Сценарий содержит действия браузера, которые требуют foreground и не могут выполняться в фоне.",
