@@ -345,6 +345,34 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `transient network failures with status zero use bounded retries`() = runTest {
+        host.nextHttpResult = HttpResult(
+            success = false,
+            statusCode = 0,
+            body = "",
+            errorMessage = "Network error: connection reset",
+            retryableNetworkError = true
+        )
+        val script = ScriptDefinition(
+            id = "retry-transient-network", name = "Retry transient network failure",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api",
+                    maxRetries = 2,
+                    retryDelayMs = 0,
+                    id = "network-step"
+                )
+            )
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals(3, host.httpCalls.size)
+    }
+
+    @Test
     fun `HTTP preflight failures with status zero are not retried`() = runTest {
         host.nextHttpResult = HttpResult(
             success = false,
