@@ -304,15 +304,29 @@ class ScriptEngine(
                 toolResults = toolResults.toList()
             )
         } catch (e: ConfirmationRequiredException) {
-            log("Ожидается подтверждение: ${e.prompt}")
-            ExecutionResult(
-                status = ScriptStatus.WAITING_CONFIRMATION,
-                log = logLines.toList(),
-                durationMs = System.currentTimeMillis() - startTime,
-                error = e.prompt,
-                toolResults = toolResults.toList(),
-                confirmationStepId = e.stepId
-            )
+            if (inFlightStepIds.isNotEmpty()) {
+                // A nested control-flow parent is still in-flight. Reporting a resumable
+                // confirmation would create an approval that cannot safely resume. Fail
+                // closed and require the user to restructure/restart the workflow.
+                log("Подтверждение внутри незавершённой ветки не может быть безопасно возобновлено")
+                ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = logLines.toList(),
+                    durationMs = System.currentTimeMillis() - startTime,
+                    error = "AMBIGUOUS_IN_FLIGHT_STEP",
+                    toolResults = toolResults.toList()
+                )
+            } else {
+                log("Ожидается подтверждение: ${e.prompt}")
+                ExecutionResult(
+                    status = ScriptStatus.WAITING_CONFIRMATION,
+                    log = logLines.toList(),
+                    durationMs = System.currentTimeMillis() - startTime,
+                    error = e.prompt,
+                    toolResults = toolResults.toList(),
+                    confirmationStepId = e.stepId
+                )
+            }
         } catch (e: Exception) {
             // Unexpected host/adapter exceptions must become a recorded failure,
             // not escape the coroutine or leak exception text that may contain secrets.
