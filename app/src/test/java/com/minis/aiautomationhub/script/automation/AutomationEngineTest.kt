@@ -382,7 +382,7 @@ class AutomationEngineTest {
             maxRetries = 3
         )
         assertTrue(decision.shouldRetry)
-        assertTrue(decision.reason.contains("разрешён"))
+        assertTrue(decision.reason?.contains("разрешён") == true)
     }
 
     @Test
@@ -399,7 +399,7 @@ class AutomationEngineTest {
             maxRetries = 3
         )
         assertFalse(decision.shouldRetry)
-        assertTrue(decision.reason.contains("не разрешён"))
+        assertTrue(decision.reason?.contains("не разрешён") == true)
     }
 
     @Test
@@ -415,7 +415,7 @@ class AutomationEngineTest {
             maxRetries = 3
         )
         assertFalse(decision.shouldRetry)
-        assertTrue(decision.reason.contains("лимит"))
+        assertTrue(decision.reason?.contains("лимит") == true)
     }
 
     // ==================== STEP STATUS TRACKING ====================
@@ -474,8 +474,8 @@ class AutomationEngineTest {
 
         override suspend fun run(
             script: ScriptDefinition,
-            resume: Boolean = false,
-            confirmationHandler: UserConfirmationHandler? = null
+            resume: Boolean,
+            confirmationHandler: UserConfirmationHandler?
         ): ExecutionResult {
             return presetResult ?: ExecutionResult(
                 status = ScriptStatus.FAILED,
