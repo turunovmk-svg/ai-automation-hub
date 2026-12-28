@@ -108,7 +108,7 @@ class AiAgentTest {
         )
         val result = agent.run(AiTask(description = "слишком много шагов"))
         assertEquals(AiTaskStatus.Failed, result.status)
-        assertTrue(result.error ?: "" contains "превышает лимит")
+        assertTrue(result.error ?: "").contains("превышает лимит")
     }
 
     @Test
