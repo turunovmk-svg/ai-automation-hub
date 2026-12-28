@@ -189,7 +189,7 @@ fun requiresHttpsForSensitiveHttpRequest(
     val sensitiveHeader = headers.keys.any(::sensitiveName)
     val sensitiveQuery = query?.keys?.any(::sensitiveName) == true
     val sensitiveBody = body?.contains(Regex(
-        """(?i)(\\{\\{\\s*secret:|["']?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|credential)["']?\\s*:)"""
+        """(?i)(\{\{\s*secret:|["']?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|credential)["']?\s*:)"""
     )) == true
     return containsSecretDerivedSubstitution || sensitiveHeader || sensitiveQuery || sensitiveBody
 }
