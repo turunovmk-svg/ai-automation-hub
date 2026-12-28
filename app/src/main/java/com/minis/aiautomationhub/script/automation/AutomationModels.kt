@@ -36,6 +36,11 @@ data class StepExecutionStatus(
  * Содержит как общий статус, так и детальный статус каждого шага.
  */
 sealed class AutomationRunResult {
+    /** The script is queued but has not executed; never report it as completed. */
+    data class Queued(
+        val run: AutomationRun
+    ) : AutomationRunResult()
+
     data class Completed(
         val run: AutomationRun
     ) : AutomationRunResult()
