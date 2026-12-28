@@ -47,9 +47,6 @@ class ScriptRunnerWorker(
         val script = repository.getScriptById(scriptId)
             ?: return Result.failure(workDataOf(KEY_ERROR to "Сценарий $scriptId не найден"))
 
-        // PC-04: после фактического старта ожидание сети завершено
-        ScheduleManager(applicationContext).markExecutionStarted(scriptId)
-
         val runner = ScriptRunner(applicationContext)
         // WorkManager can rerun a Worker after process death. Never interpret that retry
         // as a fresh run when an earlier checkpoint exists: require explicit resume so
@@ -62,6 +59,10 @@ class ScriptRunnerWorker(
                 )
             )
         }
+
+        // PC-04: update the visible schedule state only after this worker passed
+        // the recovery gate and is actually about to execute the workflow.
+        ScheduleManager(applicationContext).markExecutionStarted(scriptId)
         val result = try {
             runner.run(script, resume = resume, confirmationHandler = null)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
