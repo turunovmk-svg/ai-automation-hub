@@ -123,7 +123,9 @@ class IdempotencyMockD1 {
 
     this.batchCalls = 0
 
-
+    // D1 batch is atomic and serializable for this test model. Queue concurrent
+    // batches so an awaited statement cannot interleave with another transaction.
+    this.batchQueue = Promise.resolve()
 
     // Инъекция неисправности: при true любой batch, содержащий вставку шагов,
 
