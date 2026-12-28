@@ -13,7 +13,7 @@ import org.json.JSONObject
 
 class McpIntegrationTest {
 
-    private val testPort = 19877
+    private val testPort = java.net.ServerSocket(0).use { it.localPort }
 
     @Before
     fun setUp() {
