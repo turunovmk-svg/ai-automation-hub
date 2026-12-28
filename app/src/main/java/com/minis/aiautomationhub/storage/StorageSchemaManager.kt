@@ -145,8 +145,13 @@ class StorageSchemaManager private constructor(
             when (storeName) {
                 "scripts", "schedules", "settings", "ai_settings", "checkpoints" -> {
                     try {
-                        gson.fromJson(value, Map::class.java)
-                        validCount++
+                        val parsedRecord = gson.fromJson(value, Map::class.java)
+                        if (parsedRecord is Map<*, *>) {
+                            validCount++
+                        } else {
+                            corruptRecords.add(key)
+                            errors.add("Ключ ${key}: ожидался JSON-объект")
+                        }
                     } catch (e: Exception) {
                         corruptRecords.add(key)
                         errors.add("Ключ ${key}: невалидный JSON: ${e.message}")
@@ -347,11 +352,20 @@ class StorageSchemaManager private constructor(
                         return@recordLoop
                     }
 
-                    // Валидация JSON значения
-                    try {
+                    // Never import credentials into ordinary, unencrypted preferences.
+                    if (SECRET_KEY_PATTERN.containsMatchIn(keyStr)) {
+                        skippedRecords++
+                        return@recordLoop
+                    }
+
+                    // Each record must be a JSON object, not a primitive, array, or null.
+                    val parsedRecord = try {
                         gson.fromJson(valueStr, Map::class.java)
                     } catch (e: Exception) {
-                        errors.add("Ключ ${storeKey}/${keyStr}: невалидный JSON")
+                        null
+                    }
+                    if (parsedRecord !is Map<*, *>) {
+                        errors.add("Ключ ${storeKey}/${keyStr}: ожидался JSON-объект")
                         skippedRecords++
                         return@recordLoop
                     }
