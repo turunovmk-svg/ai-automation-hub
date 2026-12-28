@@ -1,6 +1,8 @@
 package com.minis.aiautomationhub.script
 
 import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
@@ -102,8 +104,8 @@ class HttpEngine(
                 return HttpResult(false, 0, "", "DNS resolution failed for $host")
             }
 
-            val jsonMediaType = MediaType.get("application/json; charset=utf-8")
-            val requestBody = if (currentBody == null) null else RequestBody.create(currentBody, jsonMediaType)
+            val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+            val requestBody = if (currentBody == null) null else currentBody.toRequestBody(jsonMediaType)
             val httpRequest = Request.Builder()
                 .url(currentUrl)
                 .method(currentMethod, requestBody)
