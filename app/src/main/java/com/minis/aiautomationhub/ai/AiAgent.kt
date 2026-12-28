@@ -72,11 +72,11 @@ class AiAgent(
                                     AiTaskResult.cancelled(taskId = jobId)
                                 }
                                 else -> {
-                                    AiTaskResult.failed(
-                                        taskId = jobId,
-                                        error = "План выполнен с ошибками: ${execResult.error ?: "неизвестная ошибка"}",
-                                        executionResult = execResult
-                                    )
+                                    AiTaskResult(
+                                AiTaskStatus.Failed, jobId,
+                                error = "План выполнен с ошибками: ${execResult.error ?: "неизвестная ошибка"}",
+                                executionResult = execResult
+                            )
                                 }
                             }
                         }

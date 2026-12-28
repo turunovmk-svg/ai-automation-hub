@@ -9,13 +9,13 @@ enum class State {
 }
 
 sealed class Result<out T> {
-    data class Success(val data: T) : Result<T>()
-    data class Error(val message: String, val statusCode: Int? = null, val retryable: Boolean = false) : Result<Nothing>()
+    data class Success<T>(val data: T) : Result<T>()
+    data class Error<T>(val message: String, val statusCode: Int? = null, val retryable: Boolean = false) : Result<Nothing>()
 }
 
-fun Result<Nothing>.toResult(): Result<Nothing> = Result.Success(Unit)
+fun <T> Result<T>.toResult(): Result<T> = Result.Success(takeIf { true } ?: run { this@toResult })
 
-fun Result<Boolean>.toResult(): Result<Boolean> = Result.Success(true)
+fun <T> Result<Boolean>.toResult(): Result<Boolean> = Result.Success(true)
 
 object IntegrationChecker {
 
@@ -105,10 +105,11 @@ object IntegrationChecker {
     private fun xTokenResponseConfirmsUser(statusCode: Int, body: String): Boolean {
         if (statusCode != 200) return false
         return runCatching {
-            val root = com.minis.aiautomationhub.script.ModelGson.gson.fromJson(body, Map::class.java)
+            val root = com.minis.aiautomationhub.script.ModelGson.gson.fromJson(body, Map::class.java) as? Map<*, *>
             val data = root?.get("data") as? Map<*, *>
             val id = data?.get("id") as? String
-            !id.isNullOrBlank()
+            if (id?.isNotBlank() != true) return false
+            true
         }.getOrDefault(false)
     }
 
@@ -121,7 +122,7 @@ object IntegrationChecker {
             val error = root?.get("error") as? Map<*, *>
             val openId = user?.get("open_id") as? String
             val errorCode = error?.get("code") as? String
-            !openId.isNullOrBlank() && errorCode == "ok"
+            return@runCatching !openId.isNullOrBlank() && errorCode == "ok"
         }.getOrDefault(false)
     }
 }

@@ -71,7 +71,7 @@ class HttpAiProvider(
                 put(JSONObject().put("role", "user").put("content", userPrompt))
             })
         }.toString()
-        if (isCancelled()) throw IllegalStateException("AI-запрос отменён")
+        if (Thread.interrupted()) throw InterruptedException("AI request cancelled")
         val response = httpEngine.execute(
             HttpRequestSpec(
                 method = "POST",
@@ -91,6 +91,7 @@ class HttpAiProvider(
     }
 
     fun generate(description: String, existingScriptIds: Set<String>): AiResult {
+        val timeoutMs: Long = 60_000
         if (description.isBlank()) {
             return AiResult.Error("Введите описание сценария")
         }
