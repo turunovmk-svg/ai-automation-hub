@@ -66,4 +66,8 @@ class SecurePreferences private constructor(context: Context) {
 
     fun removeSync(key: String): Boolean =
         runCatching { prefs?.edit()?.remove(key)?.commit() ?: false }.getOrDefault(false)
+
+    /** Clears encrypted credentials synchronously so callers can report failure accurately. */
+    fun clearSync(): Boolean =
+        runCatching { prefs?.edit()?.clear()?.commit() ?: false }.getOrDefault(false)
 }
