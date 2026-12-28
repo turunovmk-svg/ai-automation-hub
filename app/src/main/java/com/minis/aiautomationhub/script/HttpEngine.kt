@@ -11,6 +11,10 @@ import okhttp3.Response
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.InetAddress
+import java.net.ConnectException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import javax.net.ssl.SSLException
 import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -189,7 +193,16 @@ open class HttpEngine(
                 }
             } catch (e: IOException) {
                 if (isCancelled()) return HttpResult(false, 0, "", "Request cancelled")
-                return HttpResult(false, 0, "", "Network error: ${e.message}")
+                // Retry only known transient transport failures. TLS/certificate,
+                // protocol and other IO failures must not be inferred retryable from text.
+                val retryableNetworkError = e !is SSLException && (
+                    e is SocketTimeoutException || e is ConnectException ||
+                        e is SocketException
+                    )
+                return HttpResult(
+                    false, 0, "", "Network error: ${e.message}",
+                    retryableNetworkError = retryableNetworkError
+                )
             } finally {
                 finished.set(true)
                 cancellationWatcher.interrupt()
