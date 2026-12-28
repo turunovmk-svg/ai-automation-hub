@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.ai
 
 import com.minis.aiautomationhub.script.HttpEngine
+import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.HttpRequestSpec
 import com.minis.aiautomationhub.script.SecretStore
 import org.json.JSONArray
@@ -12,7 +13,7 @@ class HttpAiProvider(
     private val apiKeySecretName: String,
     private val secretStore: SecretStore,
     private val httpEngine: HttpEngine = HttpEngine()
-) : AiProvider {
+) : AiProvider, AiWorkflowProvider {
 
     override val name: String get() = "http-ai"
 
@@ -90,7 +91,7 @@ class HttpAiProvider(
         }
     }
 
-    fun generate(description: String, existingScriptIds: Set<String>): AiResult {
+    override fun generate(description: String, existingScriptIds: Set<String>, isCancelled: () -> Boolean): AiResult {
         if (description.isBlank()) {
             return AiResult.Error("Введите описание сценария")
         }
@@ -125,7 +126,8 @@ class HttpAiProvider(
             timeoutMs = 60000L
         )
 
-        val response = httpEngine.execute(spec)
+        if (isCancelled()) return AiResult.Error("Генерация отменена")
+        val response = httpEngine.execute(spec, isCancelled)
         if (!response.success) {
             return AiResult.Error("Ошибка запроса к AI-провайдеру (HTTP ${response.statusCode})")
         }
