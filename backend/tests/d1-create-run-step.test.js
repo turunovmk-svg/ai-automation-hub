@@ -1,0 +1,42 @@
+import { describe, it } from 'node:test'
+import { strict as assert } from 'node:assert'
+import { D1RunStorage } from '../dist/workflow/d1-storage.js'
+
+describe('D1RunStorage.createRunStep SQL', () => {
+  it('binds exactly one parameter for each SQL placeholder', async () => {
+    let preparedSql = ''
+    let boundValues = []
+
+    const db = {
+      prepare(sql) {
+        preparedSql = sql
+        return {
+          bind(...values) {
+            boundValues = values
+            return {
+              async run() {
+                return { meta: { changes: 1 } }
+              },
+            }
+          },
+        }
+      },
+    }
+
+    const input = { value: 42 }
+    const storage = new D1RunStorage(db)
+    const step = await storage.createRunStep('run-a', 'node-a', input)
+
+    assert.match(preparedSql, /INSERT INTO workflow_run_steps/)
+    assert.match(preparedSql, /VALUES \\(\\?, \\?, \\?, 'running', 1, \\?, \\?\\)/)
+    assert.equal((preparedSql.match(/\\?/g) ?? []).length, boundValues.length)
+    assert.equal(boundValues.length, 5)
+    assert.equal(boundValues[1], 'run-a')
+    assert.equal(boundValues[2], 'node-a')
+    assert.equal(boundValues[3], JSON.stringify(input))
+    assert.equal(step.runId, 'run-a')
+    assert.equal(step.nodeId, 'node-a')
+    assert.deepEqual(step.input, input)
+    assert.equal(step.status, 'running')
+  })
+})
