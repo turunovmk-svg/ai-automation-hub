@@ -44,9 +44,9 @@ class StorageTest {
 
     @Test
     fun migrationUpdatesVersionAndIsIdempotent() {
-        assertEquals(0, schema.readStoredVersion("settings"))
+        assertEquals(0, schema.getStorageStatus("settings").currentVersion)
         assertTrue(schema.migrateStore("settings") is MigrationResult.Success)
-        assertEquals(1, schema.readStoredVersion("settings"))
+        assertEquals(1, schema.getStorageStatus("settings").currentVersion)
         assertTrue(schema.migrateStore("settings") is MigrationResult.NotNeeded)
     }
 
@@ -63,7 +63,7 @@ class StorageTest {
         context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
             .edit().putString("theme_mode", "\"dark\"").commit()
 
-        val result = data.exportAll(includeSecrets = false)
+        val result = data.exportConfiguration(includeSecrets = false)
         assertTrue(result.success)
         assertTrue(result.secretsExcluded)
         assertNotNull(result.exportJson)
@@ -73,7 +73,7 @@ class StorageTest {
 
     @Test
     fun importRejectsMalformedJsonAndUnsupportedFormatVersion() {
-        assertFalse(data.importAll("not valid json").success)
+        assertFalse(data.importConfiguration("not valid json").success)
         val unsupported = data.importAll("""{"formatVersion":99,"data":{}}""")
         assertFalse(unsupported.success)
         assertTrue((unsupported.error ?: unsupported.errors.joinToString()).contains("версию формата"))
@@ -85,7 +85,7 @@ class StorageTest {
         val json = """{"formatVersion":1,"data":{"settings":{"theme_mode":"\"dark\""}}}"""
         val imported = data.importAll(json, mode = ImportMode.REPLACE_ALL)
         assertTrue(imported.success)
-        assertTrue(data.exportAll().exportJson!!.contains("theme_mode"))
+        assertTrue(data.exportConfiguration().exportJson!!.contains("theme_mode"))
 
         val backup = data.createBackup(includeSecrets = false)
         assertTrue(backup.success)
