@@ -362,21 +362,65 @@ class McpAiOrchestrator(
         step: ScriptStep,
         mcpTools: List<McpToolDescriptor>
     ): Triple<String, String, Map<String, Any>>? {
-        if (step is com.minis.aiautomationhub.script.ScriptStep.HttpRequest) {
-            // Ищем MCP-сервер, чей URL совпадает с URL шага
-            val mcpTool = mcpTools.firstOrNull { tool ->
-                step.url.contains(tool.serverId) || step.url.contains("mcp", ignoreCase = true)
-            }
-            if (mcpTool != null) {
-                val arguments = mutableMapOf<String, Any>()
-                step.body?.let { arguments["body"] = it }
-                step.headers.forEach { (k, v) -> arguments[k] = v }
-                return Triple(mcpTool.name, mcpTool.serverId, arguments)
-            }
+        if (step !is ScriptStep.HttpRequest || !step.method.equals("POST", ignoreCase = true)) {
             return null
         }
 
-        return null
+        // MCP dispatch must be explicit. Never route an arbitrary request merely because
+        // its URL contains the word "mcp"; require a valid tool name and JSON arguments.
+        val requestUri = runCatching { java.net.URI(step.url) }.getOrNull() ?: return null
+        val body = step.body ?: return null
+        val requestJson = runCatching { JSONObject(body) }.getOrNull() ?: return null
+        val toolName = requestJson.optString("tool").takeIf { it.isNotBlank() } ?: return null
+        val argsObject = requestJson.optJSONObject("arguments") ?: return null
+        val arguments = jsonArguments(argsObject)
+
+        val tool = mcpTools.firstOrNull { descriptor ->
+            if (descriptor.name != toolName) return@firstOrNull false
+            val config = mcpClient.getServerConfig(descriptor.serverId) ?: return@firstOrNull false
+            val serverUri = runCatching { java.net.URI(config.url) }.getOrNull() ?: return@firstOrNull false
+            sameEndpoint(requestUri, serverUri)
+        } ?: return null
+
+        return Triple(tool.name, tool.serverId, arguments)
+    }
+
+    /** Match the configured MCP server by origin and configured base path, not a substring. */
+    private fun sameEndpoint(request: java.net.URI, configured: java.net.URI): Boolean {
+        if (!request.scheme.equals(configured.scheme, ignoreCase = true) ||
+            !request.host.equals(configured.host, ignoreCase = true) ||
+            effectivePort(request) != effectivePort(configured)
+        ) return false
+
+        val basePath = configured.path.orEmpty().trimEnd('/')
+        val requestPath = request.path.orEmpty()
+        return basePath.isEmpty() || requestPath == basePath || requestPath.startsWith("$basePath/")
+    }
+
+    private fun effectivePort(uri: java.net.URI): Int = when {
+        uri.port >= 0 -> uri.port
+        uri.scheme.equals("https", ignoreCase = true) -> 443
+        uri.scheme.equals("http", ignoreCase = true) -> 80
+        else -> -1
+    }
+
+    private fun jsonArguments(obj: JSONObject): Map<String, Any> {
+        val result = linkedMapOf<String, Any>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            result[key] = jsonArgumentValue(obj.get(key))
+        }
+        return result
+    }
+
+    private fun jsonArgumentValue(value: Any): Any = when (value) {
+        is JSONObject -> jsonArguments(value)
+        is org.json.JSONArray -> (0 until value.length()).map { index ->
+            jsonArgumentValue(value.get(index))
+        }
+        JSONObject.NULL -> JSONObject.NULL
+        else -> value
     }
 
     companion object {
