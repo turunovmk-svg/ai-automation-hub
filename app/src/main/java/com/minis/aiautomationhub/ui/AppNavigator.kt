@@ -808,13 +808,13 @@ private fun ScreenContent(
                     context = context,
                     securityGuard = com.minis.aiautomationhub.security.SecurityGuard(
                         authorizationChecker = com.minis.aiautomationhub.security.AuthorizationChecker(
-                            credentialStore = com.minis.aiautomationhub.script.AppSecrets,
+                            credentialStore = CredentialStore.getInstance(context),
                             mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance(),
                             connectorRegistry = null
                         )
                     ),
                     authorizationChecker = com.minis.aiautomationhub.security.AuthorizationChecker(
-                        credentialStore = com.minis.aiautomationhub.script.AppSecrets,
+                        credentialStore = CredentialStore.getInstance(context),
                         mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance(),
                         connectorRegistry = null
                     ),
