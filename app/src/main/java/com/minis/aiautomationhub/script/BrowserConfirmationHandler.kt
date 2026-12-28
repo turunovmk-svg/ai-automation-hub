@@ -1,113 +1,66 @@
 package com.minis.aiautomationhub.script
 
-import com.minis.aiautomationhub.ui.BrowserScreen
-import com.minis.aiautomationhub.script.BrowserPauseManager
-import com.minis.aiautomationhub.security.PromptInjectionGuard
-import kotlin.coroutines.resume
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.suspendCancellableCoroutine
-
 /**
- * Handler for browser action confirmations.
- * Integrates with the BrowserScreen UI confirmation system
- * and the BrowserPauseManager for pause/resume flow.
- *
- * Security model:
- * - Page content is UNTRUSTED (marked by PromptInjectionGuard)
- * - Never act on detected patterns without explicit user confirmation
- * - Always re-validate page state before resuming
- * - Prompt omits page content values (security requirement)
+ * Routes sensitive browser actions through explicit user approval.
+ * Page content is untrusted and used only to detect possible intervention screens.
  */
 object BrowserConfirmationHandler {
-
-    /** Handle a browser operation requiring confirmation */
     suspend fun handleConfirmation(
         request: BrowserActionRequest,
         pageText: String?,
-        confirmationDeferred: CompletableDeferred<Boolean>?,
+        confirmationDeferred: kotlinx.coroutines.CompletableDeferred<Boolean>?,
         userConfirmationHandler: suspend (stepId: String, prompt: String) -> Boolean
     ): BrowserActionResult {
-        // Security: page text is untrusted - only use for detection, not for decision logic
-        val detection = pageText?.let { BrowserDetection.detectHumanIntervention(it) }
+        val originBefore = BrowserAutomationCoordinator.currentOrigin()
+            ?: return BrowserActionResult(false, "Нет активной HTTPS-страницы в Browser Manager")
 
-        // If we detected something requiring human intervention, we need to pause
-        val shouldPause = when {
-            detection == "CAPTCHA challenge" -> true
-            detection == "MFA / Two-factor authentication" -> true
-            detection == "Password re-entry required" -> true
-            detection == "Account recovery flow" -> true
-            request.operation.requiresExplicitConfirmation() && confirmationDeferred == null -> true
-            else -> false
-        }
-
-        if (shouldPause) {
-            // Pause execution and wait for user
+        val detection = pageText?.let(BrowserDetection::detectHumanIntervention)
+        if (detection != null) {
             val snapshot = BrowserPageSnapshot(
-                url = BrowserAutomationCoordinator.currentOrigin() ?: "unknown",
-                generation = BrowserScreen().pageGeneration,  // Will be fixed in actual implementation
-                urlHash = pageText?.hashCode() ?: 0
+                url = originBefore,
+                generation = 0,
+                urlHash = originBefore.hashCode().toLong()
             )
-
-            val pauseResult = BrowserPauseManager.requestPause(
-                reason = detection ?: "Требуется подтверждение действия",
+            val resumed = BrowserPauseManager.requestPause(
+                reason = detection,
                 pageSnapshot = snapshot
-            )
-
-            // Wait for user confirmation via the provided handler
-            return if (pauseResult) {
-                // User confirmed - resume and execute the action
-                executeAfterConfirmation(request, pageText, userConfirmationHandler)
-            } else {
-                // User cancelled
-                BrowserActionResult(false, "Действие отменено пользователем")
+            ) { pause ->
+                userConfirmationHandler(
+                    "browser-intervention",
+                    "Требуется действие пользователя: ${pause.reason}.\n" +
+                        "Заверши проверку вручную в открытом браузере, затем подтверди продолжение.\n" +
+                        "Сайт: ${pause.pageSnapshot.url}"
+                )
             }
-        } else {
-            // No special pause needed - execute with standard confirmation
-            executeStandardConfirmation(request, userConfirmationHandler)
+            if (!resumed) return BrowserActionResult(false, "Действие приостановлено или отменено пользователем")
+            val currentOrigin = BrowserAutomationCoordinator.currentOrigin()
+            if (currentOrigin.isNullOrBlank() || !currentOrigin.equals(originBefore, ignoreCase = true)) {
+                return BrowserActionResult(false, "Страница изменилась после проверки человека. Запусти шаг заново.")
+            }
         }
-    }
 
-    /** Execute action after user confirmed pause. */
-    private suspend fun executeAfterConfirmation(
-        request: BrowserActionRequest,
-        pageText: String?,
-        userConfirmationHandler: suspend (stepId: String, prompt: String) -> Boolean
-    ): BrowserActionResult {
-        // Re-fetch current page state for validation
-        // In real implementation, would get current page text from BrowserScreen
-        val currentPageText = null  // Placeholder - UI provides this
-
-        // Execute the browser action with standard confirmation
-        return executeStandardConfirmation(request, userConfirmationHandler)
-    }
-
-    /** Standard explicit confirmation flow. */
-    private suspend fun executeStandardConfirmation(
-        request: BrowserActionRequest,
-        userConfirmationHandler: suspend (stepId: String, prompt: String) -> Boolean
-    ): BrowserActionResult {
-        val origin = BrowserAutomationCoordinator.currentOrigin()
-            ?: return BrowserActionResult(false, "Browser Manager has no active HTTPS page")
-
-        val prompt = BrowserOperation.confirmationPrompt(
-            origin.take(200),
-            request.selector.take(300)
-        )
-
-        // Security: prompt intentionally omits page content values
-        // as per the security model - page content is untrusted
-
-        // Delegate to the user confirmation handler (BrowserScreen UI)
-        val confirmed = userConfirmationHandler(
-            request.operation.wireName,
-            prompt
-        )
-
-        if (confirmed) {
-            // Execute the browser action
-            return BrowserAutomationCoordinator.execute(request)
+        // If the caller already provided a confirmation deferred, honor it without
+        // displaying a second prompt; otherwise use the same in-app confirmation UI.
+        val confirmed = if (confirmationDeferred != null) {
+            confirmationDeferred.await()
+        } else if (request.operation.requiresExplicitConfirmation()) {
+            val prompt = request.operation.confirmationPrompt(originBefore, request.selector)
+            userConfirmationHandler(request.operation.wireName, prompt)
         } else {
-            return BrowserActionResult(false, "Действие отменено пользователем")
+            true
         }
+        if (!confirmed) return BrowserActionResult(false, "Действие отменено пользователем")
+
+        val currentOrigin = BrowserAutomationCoordinator.currentOrigin()
+        if (currentOrigin.isNullOrBlank() || !currentOrigin.equals(originBefore, ignoreCase = true)) {
+            return BrowserActionResult(false, "Страница изменилась после подтверждения. Действие отменено.")
+        }
+
+        return BrowserAutomationCoordinator.execute(
+            request.copy(
+                confirmationAlreadyGranted = request.operation.requiresExplicitConfirmation(),
+                confirmedOrigin = if (request.operation.requiresExplicitConfirmation()) originBefore else null
+            )
+        )
     }
 }
