@@ -115,4 +115,6 @@
     <string name="accessibility_service_label">AI Automation Hub — управление приложениями</string>
     <string name="accessibility_service_description">Выполняет только явно настроенные действия сценариев в выбранном приложении, когда оно находится на переднем плане. Не анализирует экран как инструкции и не выполняет действия самостоятельно.</string>
 
+    <string name="common_discard_changes">Отменить изменения</string>
+    <string name="common_close_without_saving">Закрыть без сохранения</string>
 </resources>
