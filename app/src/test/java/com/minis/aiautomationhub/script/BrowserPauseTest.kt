@@ -1,54 +1,56 @@
 package com.minis.aiautomationhub.script
 
-import org.junit.jupiter.api.Test
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+import org.junit.Test
+import kotlin.test.*
 
 class BrowserPauseTest {
-
     @Test
-    fun `requestPause creates pause state`() {
-        // This tests the pause manager structure
+    fun `pause resumes only after confirmation on the same origin`() = runBlocking {
         val snapshot = BrowserPageSnapshot(
             url = "https://example.com",
             generation = 1,
-            urlHash = "example".hashCode().toLong()
+            urlHash = "https://example.com".hashCode().toLong()
         )
-        
-        // Verify snapshot creation works
-        assertTrue(snapshot.url == "https://example.com")
-        assertTrue(snapshot.generation == 1)
-        assertTrue(snapshot.urlHash != 0L)
-    }
-
-    @Test
-    fun `BrowserPause data class holds required fields`() {
-        val snapshot = BrowserPageSnapshot(
-            url = "https://test.com",
-            generation = 2,
-            urlHash = "test".hashCode().toLong()
-        )
-        
-        val pause = BrowserPause(
-            id = 12345L,
+        val accepted = BrowserPauseManager.requestPause(
             reason = "CAPTCHA challenge",
             pageSnapshot = snapshot,
-            deferred = kotlin.coroutines.CompletableDeferred()  // simplified
+            confirmUser = { true },
+            currentUrl = { "https://example.com" }
         )
-        
-        assertTrue(pause.id == 12345L)
-        assertTrue(pause.reason == "CAPTCHA challenge")
-        assertTrue(pause.pageSnapshot.url == "https://test.com")
+        assertTrue(accepted)
+        assertFalse(BrowserPauseManager.hasPendingPause())
     }
 
     @Test
-    fun `BrowserPageSnapshot defaults work`() {
-        // Test that snapshot can be created with minimal data
+    fun `pause rejects denied confirmation`() = runBlocking {
+        val snapshot = BrowserPageSnapshot("https://example.com", 1, 123L)
+        val accepted = BrowserPauseManager.requestPause(
+            reason = "MFA",
+            pageSnapshot = snapshot,
+            confirmUser = { false },
+            currentUrl = { "https://example.com" }
+        )
+        assertFalse(accepted)
+    }
+
+    @Test
+    fun `pause rejects origin change after confirmation`() = runBlocking {
+        val snapshot = BrowserPageSnapshot("https://example.com", 1, 123L)
+        val accepted = BrowserPauseManager.requestPause(
+            reason = "CAPTCHA",
+            pageSnapshot = snapshot,
+            confirmUser = { true },
+            currentUrl = { "https://attacker.example" }
+        )
+        assertFalse(accepted)
+    }
+
+    @Test
+    fun `snapshot defaults timestamp`() {
+        val before = System.currentTimeMillis()
         val snapshot = BrowserPageSnapshot(url = "", generation = 0, urlHash = 0L)
-        
-        // Fields should have default/initial values
-        assertTrue(snapshot.url.isNotBlank() == false)
+        assertTrue(snapshot.timestamp >= before)
         assertTrue(snapshot.generation == 0)
-        assertTrue(snapshot.urlHash == 0L)
     }
 }
