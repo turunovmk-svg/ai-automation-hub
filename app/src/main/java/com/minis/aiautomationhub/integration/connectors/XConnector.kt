@@ -30,6 +30,9 @@ open class XConnector(
     )
     override val availableActions: List<String> = listOf("verifyCredentials", "publishText")
 
+    // Credential verification is read-only; only publishing mutates the remote account.
+    override fun requiresConfirmationForAction(action: String): Boolean = action == "publishText"
+
     open override val config: ConnectorConfig = ConnectorConfig(
         id = "x",
         name = "X (Twitter)",
