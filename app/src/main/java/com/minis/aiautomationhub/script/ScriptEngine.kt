@@ -658,13 +658,11 @@ class ScriptEngine(
             try {
                 executeStep(step)
             } catch (confirmation: ConfirmationRequiredException) {
-                // A confirmation pause is a known, side-effect-free boundary: the action
-                // has not run, so persist a resumable checkpoint without this step marked
-                // in-flight. Nested parent controls remain in-flight and still fail closed.
-                if (step is ScriptStep.UserConfirmation) {
-                    inFlightStepIds.remove(step.id)
-                    notifyCheckpoint()
-                }
+                // ConfirmationRequiredException is raised before the requested action
+                // runs. Clear this action's marker so a top-level confirmation can resume;
+                // any still-active parent control-flow markers remain and fail closed.
+                inFlightStepIds.remove(step.id)
+                notifyCheckpoint()
                 throw confirmation
             }
             inFlightStepIds.remove(step.id)
