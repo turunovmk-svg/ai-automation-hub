@@ -293,7 +293,7 @@ class ConnectionIsolation {
             val connPattern = java.util.regex.Pattern.compile("""connection[_-]?id["']?\s*[:=]\s*["']([^"']+)["']""", java.util.regex.Pattern.CASE_INSENSITIVE)
             val matcher = connPattern.matcher(valueStr)
             while (matcher.find()) {
-                val referencedConnId = matcher.groupValues[1]
+                val referencedConnId = matcher.group(1)
                 if (currentConnectionId != null && referencedConnId != currentConnectionId) {
                     return IsolationResult(
                         isolated = false,
