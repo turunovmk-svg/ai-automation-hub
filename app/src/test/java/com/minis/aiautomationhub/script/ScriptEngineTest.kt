@@ -344,6 +344,33 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `HTTP preflight failures with status zero are not retried`() = runTest {
+        host.nextHttpResult = HttpResult(
+            success = false,
+            statusCode = 0,
+            body = "",
+            errorMessage = "Cleartext HTTP blocked for credential-bearing request"
+        )
+        val script = ScriptDefinition(
+            id = "no-retry-preflight", name = "Не повторять отказ проверки",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api",
+                    maxRetries = 3,
+                    retryDelayMs = 0,
+                    id = "preflight-step"
+                )
+            )
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals(1, host.httpCalls.size)
+    }
+
+    @Test
     fun `secret placeholders are resolved from AppSecrets`() = runTest {
         AppSecrets.put("BOT_TOKEN", "12345:secret")
         val script = ScriptDefinition(
