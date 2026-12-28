@@ -1,7 +1,7 @@
 # Progress — AI Automation Hub
 
 Updated: 2026-12-28 (UTC)
-Baseline HEAD before this documentation/safety commit: `27447efa78715e2df82d09989563d53077fd9378`
+Baseline HEAD before the documentation/safety commit: `27447efa78715e2df82d09989563d53077fd9378`; intermediate documentation HEAD: `0a653b6a8fd905d7a817cbe7cd78f0d5a5c13680`.
 
 ## Verified acceptance evidence
 - [CI #52349610925](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52349610925): Android source checks and JVM unit tests passed.
@@ -13,10 +13,11 @@ Baseline HEAD before this documentation/safety commit: `27447efa78715e2df82d0998
 - Added regression guard preventing a WorkManager process-death retry from silently starting over when a checkpoint exists.
 - Added explicit-resume policy tests.
 - Audited checkpoint validation and foreground browser background-scheduling gates.
-- Found and fixed a schedule-state ordering issue: the worker previously marked a pending-network schedule as started before checking whether a checkpoint requires explicit resume. A blocked retry could therefore update visible state despite not executing the workflow. The state update now occurs after the recovery gate.
+- Found and fixed a schedule-state ordering issue: the worker previously marked a pending-network schedule as started before checking whether a checkpoint requires explicit resume. The update now occurs after the recovery gate.
+- Further audit found that the foreground Routes UI calls `ScriptRunner.run(script)` directly and could bypass the worker-only checkpoint guard. Added the same fail-closed policy at the shared `ScriptRunner.run` boundary, so a fresh foreground run cannot silently replay a workflow with an existing checkpoint. Exact-head CI for this newest change is not yet available.
 
 ## Remaining work (not yet accepted as complete)
-1. Audit user-visible recovery/reset path for invalid checkpoints and pending confirmations.
+1. Implement/test a user-visible, explicit recovery/reset path for invalid checkpoints and pending confirmations without unsafe replay.
 2. Continue focused audit of process death, scheduling, browser/provider workflows, and side-effect replay.
 3. Fix confirmed issues in coherent batches; run exact-head CI each time.
 4. Update PR description with current SHA and latest evidence.

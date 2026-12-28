@@ -97,6 +97,21 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         val cancelFlag = running[script.id]!!
 
         try {
+            // Enforce checkpoint recovery at the shared execution boundary, not only in
+            // WorkManager. Foreground UI calls runner.run(script) too; silently treating
+            // an existing checkpoint as a fresh run could repeat completed external effects.
+            if (shouldRequireExplicitResume(hasCheckpoint(script.id), resume)) {
+                val blockedFreshRun = ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = listOf(
+                        "Нельзя начать сценарий заново: найдена контрольная точка. Явно возобновите сценарий или безопасно сбросьте состояние."
+                    ),
+                    durationMs = 0,
+                    error = "CHECKPOINT_REQUIRES_EXPLICIT_RESUME"
+                )
+                return@withContext recordExecution(script, blockedFreshRun)
+            }
+
             val host = AndroidScriptHost(context)
             val maxHttpTimeoutMs = context
                 .getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)

@@ -14,7 +14,7 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - GitHub is the source of truth for remote code and CI. Do not claim access to MiniS local filesystem.
 
 ## Current verified state
-- HEAD at checkpoint start: `27447efa78715e2df82d09989563d53077fd9378`.
+- Latest verified CI HEAD: `27447efa78715e2df82d09989563d53077fd9378`; current working HEAD is tracked in `docs/STATE.json`.
 - CI run #52349610925: https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52349610925
 - Android source checks and JVM unit tests: success.
 - Backend type-check/build/tests, account/sync tests, SQL idempotency check, and HTTP smoke tests: success.
@@ -28,7 +28,7 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - Preserve planned Persistent Mode (long-running multi-step agent with checkpoints, limits, approvals, pause/stop/resume) and Persistent Context Engine (layered, evidence-backed memory and task-state/context compilation).
 
 ## Recent safety changes already in HEAD
-- WorkManager workers with existing checkpoints refuse implicit fresh replay and require explicit resume.
+- Both WorkManager and the shared `ScriptRunner.run` execution boundary refuse implicit fresh replay when a checkpoint exists; explicit resume is required.
 - Checkpoint resume fails closed for malformed, invalidated, in-flight, fingerprint-mismatched, or structurally invalid checkpoints.
 - Nested foreground browser actions are rejected for background scheduling.
 - SchedulerService reports `FOREGROUND_REQUIRED` instead of false success for unsupported background browser workflows.
@@ -36,7 +36,7 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - HTTP retries are bounded and status-zero retries require explicit transient transport classification; POST/PATCH require an idempotency key.
 
 ## Open audit work
-1. Audit manual recovery/reset UX for invalid checkpoints. Never automatically clear a checkpoint if that could repeat external side effects; provide an explicit, clearly surfaced recovery path only if safe.
+1. Implement and test a user-visible, explicit recovery/reset path for invalid checkpoints; do not clear automatically or risk replaying side effects. Never automatically clear a checkpoint if that could repeat external side effects; provide an explicit, clearly surfaced recovery path only if safe.
 2. Continue review of process-death, confirmation, scheduling, and background execution invariants.
 3. Review provider/browser flows and remaining P1/P2 security/UX issues.
 4. After every change, run CI on the exact HEAD and fix failures before calling the stage verified.

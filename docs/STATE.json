@@ -28,9 +28,18 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Audit explicit recovery/reset UX for invalid checkpoints without unsafe replay.",
+    "Add and test explicit recovery/reset UX for invalid checkpoints without unsafe replay.",
+    "Verify central ScriptRunner checkpoint guard on exact-head Android CI.",
     "Continue process-death, confirmation, scheduling, and background execution audit.",
     "Review provider/browser flows and remaining P1/P2 issues.",
     "Run CI on exact HEAD after each change and re-verify PR/base constraints."
-  ]
+  ],
+  "current_working_head_before_next_commit": "0a653b6a8fd905d7a817cbe7cd78f0d5a5c13680",
+  "pending_ci": {
+    "run_id": 52350399616,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52350399616",
+    "head_sha": "0a653b6a8fd905d7a817cbe7cd78f0d5a5c13680",
+    "status": "in_progress_at_last_check",
+    "note": "This run covers the schedule-state ordering fix but not the new central ScriptRunner checkpoint guard."
+  }
 }
