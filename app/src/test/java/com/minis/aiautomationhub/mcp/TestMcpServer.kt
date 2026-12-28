@@ -1,8 +1,10 @@
 package com.minis.aiautomationhub.mcp
 
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.io.OutputStream
+import java.io.EOFException
 import java.nio.charset.StandardCharsets
 import java.net.ServerSocket
 import java.net.Socket
@@ -57,8 +59,8 @@ class TestMcpServer private constructor(
 
     private fun handleClient(client: Socket) {
         client.use {
-            val reader = BufferedReader(InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8))
-            val requestLine = reader.readLine() ?: return
+            val input = BufferedInputStream(client.getInputStream())
+            val requestLine = readHttpLine(input) ?: return
             if (!requestLine.startsWith("POST")) {
                 sendError(client, 405, "Method Not Allowed")
                 return
@@ -69,7 +71,7 @@ class TestMcpServer private constructor(
             var authHeader: String? = null
             var line: String?
             while (true) {
-                line = reader.readLine()
+                line = readHttpLine(input)
                 if (line.isNullOrBlank()) break
                 if (line.startsWith("Content-Length:")) {
                     contentLength = line.substringAfter(":").trim().toInt()
@@ -90,9 +92,14 @@ class TestMcpServer private constructor(
 
             // Read body
             val body = if (contentLength > 0) {
-                val buf = CharArray(contentLength)
-                reader.read(buf, 0, contentLength)
-                String(buf)
+                val bytes = ByteArray(contentLength)
+                var offset = 0
+                while (offset < bytes.size) {
+                    val count = input.read(bytes, offset, bytes.size - offset)
+                    if (count < 0) throw EOFException("Unexpected end of MCP request body")
+                    offset += count
+                }
+                String(bytes, StandardCharsets.UTF_8)
             } else ""
 
             // Parse JSON-RPC
@@ -206,6 +213,17 @@ class TestMcpServer private constructor(
                 }
             }
         }
+    }
+
+    private fun readHttpLine(input: InputStream): String? {
+        val bytes = ByteArrayOutputStream()
+        while (true) {
+            val value = input.read()
+            if (value < 0) return if (bytes.size() == 0) null else String(bytes.toByteArray(), StandardCharsets.UTF_8)
+            if (value == '\n'.code) break
+            if (value != '\r'.code) bytes.write(value)
+        }
+        return String(bytes.toByteArray(), StandardCharsets.UTF_8)
     }
 
     private fun sendError(client: Socket, statusCode: Int, message: String) {
