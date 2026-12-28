@@ -92,11 +92,18 @@ object BrowserConfirmationHandler {
             prompt
         )
 
-        if (confirmed) {
-            // Execute the browser action
-            return BrowserAutomationCoordinator.execute(request)
-        } else {
+        if (!confirmed) {
             return BrowserActionResult(false, "Действие отменено пользователем")
         }
+
+        // The page may navigate while the confirmation dialog is open. Bind the
+        // approval to the original origin and let the UI adapter re-check it.
+        val currentOrigin = BrowserAutomationCoordinator.currentOrigin()
+        if (currentOrigin == null || !currentOrigin.equals(origin, ignoreCase = true)) {
+            return BrowserActionResult(false, "Страница изменилась после подтверждения. Действие отменено.")
+        }
+        return BrowserAutomationCoordinator.execute(
+            request.copy(confirmationAlreadyGranted = true, confirmedOrigin = origin)
+        )
     }
 }
