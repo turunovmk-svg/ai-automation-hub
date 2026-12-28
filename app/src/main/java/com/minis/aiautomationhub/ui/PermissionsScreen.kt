@@ -203,7 +203,7 @@ fun PermissionsScreen(
                                     }
                                     Column(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.End
+                                        horizontalAlignment = Alignment.End
                                     ) {
                                         val (statusText, statusColor) = when (event.decision) {
                                             is SecurityDecision.Allowed -> "РАЗРЕШЕНО" to colors.plot
