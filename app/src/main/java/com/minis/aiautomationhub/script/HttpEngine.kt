@@ -157,7 +157,7 @@ open class HttpEngine(
                         }
                     }
                     val charset = responseBody?.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
-                    val body = output.toByteArray().toString(charset)
+                    val body = String(output.toByteArray(), charset)
                     if (statusCode in 301..308 && shouldBlockCrossOriginBodyRedirect(
                             URI(currentUrl), URI(it.header("Location") ?: ""),
                             statusCode, currentMethod, currentBody != null
