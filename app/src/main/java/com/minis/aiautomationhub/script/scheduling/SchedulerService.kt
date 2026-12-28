@@ -34,6 +34,30 @@ import java.util.UUID
 internal fun clampScheduleIntervalMinutes(intervalMinutes: Long): Long =
     intervalMinutes.coerceIn(15L, 10_080L)
 
+/** Stack-safe scan for browser actions, including arbitrarily nested control-flow branches. */
+internal fun containsForegroundBrowserAction(steps: List<ScriptStep>): Boolean {
+    val pending = java.util.ArrayDeque<ScriptStep>()
+    steps.asReversed().forEach(pending::addLast)
+    while (pending.isNotEmpty()) {
+        val step = pending.removeLast()
+        if (step is ScriptStep.BrowserAction) return true
+        when (step) {
+            is ScriptStep.Condition -> {
+                step.onTrue.asReversed().forEach(pending::addLast)
+                step.onFalse.asReversed().forEach(pending::addLast)
+            }
+            is ScriptStep.Loop -> step.body.asReversed().forEach(pending::addLast)
+            is ScriptStep.Foreach -> step.body.asReversed().forEach(pending::addLast)
+            is ScriptStep.UserConfirmation -> {
+                step.onConfirm.asReversed().forEach(pending::addLast)
+                step.onCancel.asReversed().forEach(pending::addLast)
+            }
+            else -> Unit
+        }
+    }
+    return false
+}
+
 class SchedulerService private constructor(
     private val context: Context,
     private val scheduleManager: ScheduleManager,
