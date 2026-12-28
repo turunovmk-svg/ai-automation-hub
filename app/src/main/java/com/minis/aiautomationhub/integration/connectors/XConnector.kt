@@ -30,7 +30,7 @@ open class XConnector(
     )
     override val availableActions: List<String> = listOf("verifyCredentials", "publishText")
 
-    override val config: ConnectorConfig = ConnectorConfig(
+    open override val config: ConnectorConfig = ConnectorConfig(
         id = "x",
         name = "X (Twitter)",
         description = description,
