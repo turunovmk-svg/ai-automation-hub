@@ -588,7 +588,8 @@ class ScriptEngineTest {
                 ),
                 ScriptStep.Log("must not run", id = "after-condition")
             ),
-            connections = mapOf("condition" to listOf("after-condition"))
+            connections = mapOf("condition" to listOf("after-condition")),
+            connectionPorts = mapOf("condition" to mapOf("true" to emptyList(), "false" to emptyList()))
         )
         val malformedJson = """{"scriptId":"${script.id}","stepIndex":0,"variables":{},"workflowFingerprint":"${executionFingerprint(script)}"}"""
         val checkpoint = ModelGson.gson.fromJson(malformedJson, ExecutionCheckpoint::class.java)
