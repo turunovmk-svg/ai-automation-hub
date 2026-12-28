@@ -41,7 +41,7 @@ object BrowserConfirmationHandler {
             // Pause execution and wait for user
             val snapshot = BrowserPageSnapshot(
                 url = BrowserAutomationCoordinator.currentOrigin() ?: "unknown",
-                generation = 0, // The coordinator exposes origin, not a Compose-owned generation counter.
+                generation = BrowserAutomationCoordinator.currentGeneration() ?: -1,
                 urlHash = (pageText?.hashCode() ?: 0).toLong()
             )
 
