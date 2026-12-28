@@ -78,13 +78,13 @@ class ScriptResumeRegressionTest {
             )
         )
 
-        // 1) Запуск доставляет v1 + t1, затем падает (имитация через отмену после 2уведомлений)
+        // 1) Запуск доставляет t1, затем отменяется сразу после его фиксации в checkpoint.
         val host1 = CountingHost()
         var checkpoint: ExecutionCheckpoint? = null
         ScriptEngine(host1, checkpointListener = { idx, vars, completed ->
             checkpoint = ExecutionCheckpoint("s2", idx, vars, completed, workflowFingerprint = executionFingerprint(script))
-        }, isCancelled = { host1.sent.size >= 2 }).execute(script)
-        assertEquals("v1 и t1 должны быть доставлены", 2, host1.sent.size)
+        }, isCancelled = { host1.sent.size >= 1 }).execute(script)
+        assertEquals("Первое уведомление должно быть доставлено", 1, host1.sent.size)
         assertTrue("t1 в чекпоинте", checkpoint!!.completedStepIds.contains("t1"))
         assertFalse("t2 НЕ в чекпоинте", checkpoint!!.completedStepIds.contains("t2"))
 
@@ -97,7 +97,7 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
-    fun `foreach body progress survives resume`() = runTest {
+    fun `resume inside foreach fails closed instead of replaying side effects`() = runTest {
         // Цикл по 3 элементам: body — Notification. Падение после 2-й итерации.
         val script = ScriptDefinition(
             id = "s3", name = "Перебор",
@@ -124,12 +124,14 @@ class ScriptResumeRegressionTest {
             checkpoint = ExecutionCheckpoint("s3", idx, vars, completed, workflowFingerprint = executionFingerprint(script))
         }, isCancelled = { host1.sent.size >= 2 }).execute(script)
 
+        assertEquals("Две первые итерации выполнены до отмены", 2, host1.sent.size)
         val host2 = CountingHost()
         val result = ScriptEngine(host2).execute(script, resumeFrom = checkpoint)
-        assertEquals(ScriptStatus.COMPLETED, result.status)
-        // Осталась ровно одна итерация (c)
-        assertTrue(host2.sent.size >= 1)
-        assertTrue("Повторных доставок нет", host2.sent.toSet().size == host2.sent.size)
+        // Checkpoint не содержит номер итерации. Fail closed безопаснее,
+        // чем повторно отправлять уже выполненные уведомления из тела цикла.
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("UNSAFE_CONTROL_FLOW_RESUME", result.error)
+        assertTrue("При небезопасном resume новые эффекты не запускаются", host2.sent.isEmpty())
     }
 
     @Test
