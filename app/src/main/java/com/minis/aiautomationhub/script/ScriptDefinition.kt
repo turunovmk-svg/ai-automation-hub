@@ -747,8 +747,7 @@ sealed class ScriptStep {
                 val retryableStatus = !lastResult.success && (
                     lastResult.statusCode == 429 ||
                         lastResult.statusCode in 500..599 ||
-                        (lastResult.statusCode == 0 &&
-                            lastResult.errorMessage?.startsWith("Network error:", ignoreCase = true) == true)
+                        (lastResult.statusCode == 0 && lastResult.retryableNetworkError)
                     )
                 // Retrying a non-idempotent request after a lost response can duplicate a
                 // payment/post/publish side effect. POST/PATCH retries require an explicit
