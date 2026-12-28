@@ -41,7 +41,13 @@ class ScriptRunnerWorker(
         ScheduleManager(applicationContext).markExecutionStarted(scriptId)
 
         val runner = ScriptRunner(applicationContext)
-        val result = runner.run(script, resume = resume, confirmationHandler = null)
+        val result = try {
+            runner.run(script, resume = resume, confirmationHandler = null)
+        } finally {
+            // WorkManager's onStopped() is final; use the coroutine's finally path
+            // to propagate worker cancellation to the running scenario.
+            if (isStopped) runner.cancel(scriptId)
+        }
 
         return when (result.status) {
             ScriptStatus.COMPLETED -> Result.success(
@@ -64,11 +70,6 @@ class ScriptRunnerWorker(
             }
             else -> Result.failure(workDataOf(KEY_ERROR to "Неожиданный статус: ${result.status}"))
         }
-    }
-
-    override fun onStopped() {
-        inputData.getString(KEY_SCRIPT_ID)?.let { ScriptRunner(applicationContext).cancel(it) }
-        super.onStopped()
     }
 
     /** Уведомление «Требуется подтверждение» с переходом в приложение. */
