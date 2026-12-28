@@ -28,6 +28,9 @@ class ContextRepository(
             val updated = existingRecord.copy(
                 type = sanitized.type,
                 subtype = sanitized.subtype,
+                naturalKey = sanitized.naturalKey,
+                content = sanitized.content,
+                tags = sanitized.tags,
                 version = sanitized.version + 1,
                 updatedAt = sanitized.updatedAt,
                 expiresAt = sanitized.expiresAt,
@@ -122,15 +125,7 @@ class ContextRepository(
         return record
     }
 
-    /** Internal map extension for search results */
-    private inline fun <R> ContextResult<R>.map(transform: (R) -> R): ContextResult<R> {
-        return when (this) {
-            is ContextResult.Success -> ContextResult.Success(transform(data))
-            is ContextResult.Error -> ContextResult.Error(code, message)
-        }
-    }
-
-    /** Internal map extension */
+    /** Map successful results without changing the error contract. */
     private inline fun <R, T> ContextResult<R>.map(transform: (R) -> T): ContextResult<T> {
         return when (this) {
             is ContextResult.Success -> ContextResult.Success(transform(data))
