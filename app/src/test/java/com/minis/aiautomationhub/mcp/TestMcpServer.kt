@@ -50,7 +50,18 @@ class TestMcpServer private constructor(
         while (running.get()) {
             try {
                 val client = serverSocket.accept()
-                executor.execute { handleClient(client) }
+                executor.execute {
+                    try {
+                        handleClient(client)
+                    } catch (error: Exception) {
+                        // Keep fixture failures visible in the JUnit/Gradle logs instead
+                        // of silently closing the socket and surfacing only "unexpected end of stream".
+                        System.err.println(
+                            "TestMcpServer handler failure: ${error.javaClass.simpleName}: ${error.message}"
+                        )
+                        runCatching { client.close() }
+                    }
+                }
             } catch (e: Exception) {
                 if (running.get()) throw e
             }
@@ -102,7 +113,11 @@ class TestMcpServer private constructor(
                 var offset = 0
                 while (offset < bytes.size) {
                     val count = input.read(bytes, offset, bytes.size - offset)
-                    if (count < 0) throw EOFException("Unexpected end of MCP request body")
+                    if (count < 0) {
+                        throw EOFException(
+                            "Unexpected end of MCP request body: expected ${bytes.size} bytes, received ${offset}"
+                        )
+                    }
                     offset += count
                 }
                 String(bytes, StandardCharsets.UTF_8)
