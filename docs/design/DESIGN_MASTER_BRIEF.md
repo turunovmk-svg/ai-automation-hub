@@ -84,7 +84,7 @@ These are design references, not production screens:
 - **Agent OS — Mobile First** (current mobile concept; four tabs: Главная, План, Память, История; includes explicit demo-mode labeling): https://designs.magicpath.ai/v1/gently-soil-1984
   - MagicPath project ID: `488366624609542144`
   - Component ID: `488368363186302976`
-  - Revision ID: `488368363186302977`
+  - Revision ID: `488370028287238144` (latest mobile-first pass, build completed 2026-12-28)
 - **Command Center** (broader dashboard exploration): https://designs.magicpath.ai/v1/dreamily-ground-9906
   - Component ID: `488367080165486592`
   - Revision ID: `488367080165486593`
@@ -95,7 +95,7 @@ These are design references, not production screens:
 - MagicPath project ID is `488366624609542144`. Open the project/components from these URLs if a session must be recovered. If a URL no longer works, search MagicPath by the stored project/component IDs; do not recreate blindly.
 
 ## Current truth / not yet proven
-- The mobile-first MagicPath prototype build completed. It is a visual prototype with demo data and demo interactions; it is **not** wired to the Android app's real runner, checkpoint store, approval queue, or memory engine.
+- The mobile-first MagicPath prototype has a new design pass at revision `488370028287238144` (build completed 2026-12-28). Changes: clearer task state and progress hierarchy, explicit prototype/demo-data warning, approval details disclosure, more coherent plan/memory/audit screens, responsive 320–360 dp adjustments, safe-area-aware bottom navigation, focus states, and reduced-motion handling. This is a visual prototype with demo data and demo interactions; it is **not** wired to the Android app's real runner, checkpoint store, approval queue, or memory engine.
 - The Android repository already has a Compose operator UI and bundled Archivo / IBM Plex Mono. The final design should refine and unify existing screens, not introduce a parallel UI framework or duplicate design system.
 - A prior index says actual narrow-device and large-font visual review is still unverified. Do not report device-level UX as passed based on source CI or a MagicPath screenshot.
 - The app's runtime/backend readiness and CI status are tracked separately in `PROJECT_INDEX.md`, `docs/REQUIREMENTS_LEDGER.md`, and `docs/CONTINUITY.md`. Read those for current engineering truth; this brief is not a substitute for them.
