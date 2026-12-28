@@ -70,9 +70,17 @@ internal class SqliteContextStore(private val appContext: Context) :
                     put(COLUMN_LINKS, gson.toJson(record.links))
                     put(COLUMN_PAYLOAD, gson.toJson(record))
                 }
-                db.insertWithOnConflict(TABLE_RECORDS, null, row, SQLiteDatabase.CONFLICT_REPLACE)
+                val rowId = db.insertWithOnConflict(
+                    TABLE_RECORDS, null, row, SQLiteDatabase.CONFLICT_REPLACE
+                )
+                if (rowId == -1L) {
+                    return ContextResult.Error(
+                        ContextError.NotInitialized,
+                        "Save failed: SQLite did not write the context record"
+                    )
+                }
                 db.setTransactionSuccessful()
-                return ContextResult.Success(record.copy(updatedAt = record.updatedAt))
+                return ContextResult.Success(record)
             } finally {
                 db.endTransaction()
             }
@@ -170,7 +178,25 @@ internal class SqliteContextStore(private val appContext: Context) :
                 while (cursor.moveToNext()) {
                     records.add(gson.fromJson(cursor.getString(0), ContextRecord::class.java))
                 }
-                ContextResult.Success(records)
+
+                // Fields embedded in the JSON payload cannot be safely expressed as
+                // ordinary indexed columns. Apply these residual filters to decoded
+                // records so every ContextQuery field has consistent semantics.
+                val filtered = records.filter { record ->
+                    val layer = record.type.toContextLayer()
+                    val matchesLayers = filter?.layers.isNullOrEmpty() ||
+                        layer in filter!!.layers!!
+                    val matchesTags = filter?.tags.isNullOrEmpty() ||
+                        filter!!.tags!!.any { requested ->
+                            record.tags.any { actual -> actual.equals(requested, ignoreCase = true) }
+                        }
+                    val matchesLinkTarget = filter?.linkTarget == null ||
+                        record.links.any { it.targetRecordId == filter.linkTarget }
+                    val matchesLinkType = filter?.linkType == null ||
+                        record.links.any { it.linkType == filter.linkType }
+                    matchesLayers && matchesTags && matchesLinkTarget && matchesLinkType
+                }
+                ContextResult.Success(filtered)
             }
         } catch (e: Exception) {
             ContextResult.Error(ContextError.NotInitialized, "Search failed: ${e.message}")
@@ -199,6 +225,15 @@ internal class SqliteContextStore(private val appContext: Context) :
         } catch (e: Exception) {
             ContextResult.Error(ContextError.NotInitialized, "Integrity check failed: ${e.message}")
         }
+    }
+
+    private fun ContextRecordType.toContextLayer(): ContextLayer = when (this) {
+        ContextRecordType.IDENTITY -> ContextLayer.IDENTITY
+        ContextRecordType.KNOWLEDGE -> ContextLayer.KNOWLEDGE
+        ContextRecordType.TASK -> ContextLayer.TASK
+        ContextRecordType.EVENT -> ContextLayer.EVENT
+        ContextRecordType.LINK -> ContextLayer.LINK
+        ContextRecordType.SKILL -> ContextLayer.SKILL
     }
 
     companion object {
