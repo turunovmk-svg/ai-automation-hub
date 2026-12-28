@@ -11,6 +11,18 @@ enum class State {
 sealed class Result<out T> {
     data class Success<T>(val data: T) : Result<T>()
     data class Error<T>(val message: String, val statusCode: Int? = null, val retryable: Boolean = false) : Result<Nothing>()
+
+    val state: State
+        get() = when (this) {
+            is Success -> State.CONNECTED
+            is Error -> if (message == "Not configured") State.NOT_CONFIGURED else State.FAILED
+        }
+
+    val detail: String
+        get() = when (this) {
+            is Success -> "Проверка пройдена"
+            is Error -> message
+        }
 }
 
 object IntegrationChecker {
@@ -85,19 +97,22 @@ object IntegrationChecker {
         }
     }
 
-    fun checkAiEndpoint(): Result<Boolean> {
+    fun checkAiEndpoint(baseUrl: String = "", secretName: String = "AI_API_KEY"): Result<Boolean> {
+        if (baseUrl.isBlank()) return Result.Error<Boolean>("URL AI endpoint не настроен")
+        val apiKey = AppSecrets.get(secretName)
+            ?: return Result.Error<Boolean>("Не найден секрет $secretName")
         val engine = HttpEngine()
-        val url = "https://example.com/health"
+        val url = baseUrl.trim().trimEnd('/')
         val request = HttpRequestSpec(
             method = "GET",
             url = url,
-            headers = emptyMap(),
+            headers = mapOf("Authorization" to "Bearer $apiKey"),
             body = null,
             timeoutMs = 10_000L
         )
         val result = engine.execute(request)
         return when (result.statusCode) {
-            200 -> Result.Success(true)
+            in 200..299 -> Result.Success(true)
             else -> Result.Error<Boolean>("HTTP ${result.statusCode}")
         }
     }
