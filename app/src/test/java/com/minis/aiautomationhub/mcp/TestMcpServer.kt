@@ -3,6 +3,7 @@ package com.minis.aiautomationhub.mcp
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.OutputStream
+import java.nio.charset.StandardCharsets
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.Executors
@@ -56,7 +57,7 @@ class TestMcpServer private constructor(
 
     private fun handleClient(client: Socket) {
         client.use {
-            val reader = BufferedReader(InputStreamReader(client.getInputStream()))
+            val reader = BufferedReader(InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8))
             val requestLine = reader.readLine() ?: return
             if (!requestLine.startsWith("POST")) {
                 sendError(client, 405, "Method Not Allowed")
@@ -189,17 +190,18 @@ class TestMcpServer private constructor(
 
             if (response != null) {
                 val responseBody = response.toString()
+                val responseBytes = responseBody.toByteArray(StandardCharsets.UTF_8)
                 client.getOutputStream().use { output: OutputStream ->
                     output.write(
-                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${responseBody.length}\r\n\r\n".toByteArray()
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${responseBytes.size}\r\n\r\n".toByteArray(StandardCharsets.US_ASCII)
                     )
-                    output.write(responseBody.toByteArray())
+                    output.write(responseBytes)
                     output.flush()
                 }
             } else {
                 // Notification - just acknowledge
                 client.getOutputStream().use { output: OutputStream ->
-                    output.write("HTTP/1.1 204 No Content\r\n\r\n".toByteArray())
+                    output.write("HTTP/1.1 204 No Content\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
                     output.flush()
                 }
             }
@@ -212,7 +214,7 @@ class TestMcpServer private constructor(
             output.write(
                 "HTTP/1.1 $statusCode $message\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\n\r\n".toByteArray()
             )
-            output.write(body.toByteArray())
+            output.write(body.toByteArray(StandardCharsets.UTF_8))
             output.flush()
         }
     }
