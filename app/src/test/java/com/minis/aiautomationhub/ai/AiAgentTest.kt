@@ -10,9 +10,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlinx.coroutines.CancellationException
 import kotlin.concurrent.withLock
-import kotlin.test.assertFailsWith
 
 class AiAgentTest {
 
@@ -237,10 +235,11 @@ class AiAgentTest {
     }
 
     @Test
-    fun `ai provider error is cancellation exception`() {
+    fun `ai provider error remains a provider failure not cancellation`() {
         val err = AiProviderError("тест", "провайдер")
-        assertFailsWith<CancellationException> { throw err }
         assertEquals("тест", err.message)
+        assertEquals("провайдер", err.provider)
+        assertFalse(err is kotlinx.coroutines.CancellationException)
     }
 
     // ==================== HELPERS ====================
