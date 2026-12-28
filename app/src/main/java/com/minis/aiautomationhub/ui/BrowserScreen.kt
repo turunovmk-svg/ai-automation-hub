@@ -39,6 +39,7 @@ import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.SecretStore
 import com.minis.aiautomationhub.script.PinnedWebViewProxy
 import com.minis.aiautomationhub.script.BrowserActionRequest
+import com.minis.aiautomationhub.script.BrowserDetection
 import com.minis.aiautomationhub.script.BrowserActionResult
 import com.minis.aiautomationhub.script.BrowserAutomationCoordinator
 import com.minis.aiautomationhub.script.BrowserOperation
