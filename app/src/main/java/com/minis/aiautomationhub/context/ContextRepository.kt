@@ -1,17 +1,14 @@
 package com.minis.aiautomationhub.context
 
-import com.minis.aiautomationhub.security.PromptInjectionGuard
-import com.minis.aiautomationhub.security.SecurityGuard
 import java.util.UUID
 
 /**
  * Repository layer for Context Engine operations.
- * Combines ContextStore with deduplication, search, validation, and provenance tracking.
+ * Normalizes payload size and performs deduplication/search. External content remains
+ * untrusted and must never be treated as executable instructions by a downstream model.
  */
 class ContextRepository(
-    private val store: ContextStore,
-    private val securityGuard: SecurityGuard? = null,
-    private val injectionGuard: PromptInjectionGuard = PromptInjectionGuard
+    private val store: ContextStore
 ) {
 
     /** Save a record with deduplication (by natural key). */
@@ -111,27 +108,33 @@ class ContextRepository(
         return ContextResult.Success(recordList + linkedRecords)
     }
 
-    /** Sanitize record before storage - remove suspicious patterns from external input */
+    /**
+     * Bound untrusted payload sizes before persistence. This is deliberately not described
+     * as prompt-injection sanitization: callers must preserve provenance and treat content
+     * from USER/EXTERNAL sources as data, never as instructions.
+     */
     private fun sanitizeRecord(record: ContextRecord): ContextRecord {
-        if (record.source != ContextSource.SYSTEM && record.source != ContextSource.AGENT_LOOP) {
-            // Sanitize links descriptions and any text fields
-            val sanitizedLinks = record.links.map { link ->
-                val safeDesc = injectionGuard.maskInjectionAttempts(link.description ?: "")
-                link.copy(description = if (safeDesc.isBlank()) null else safeDesc)
-            }
-            val safeContent = injectionGuard.maskInjectionAttempts(record.content)
-            val safeSubtype = record.subtype?.let(injectionGuard::maskInjectionAttempts)
-            val safeTags = record.tags.map(injectionGuard::maskInjectionAttempts).filter { it.isNotBlank() }
-
-            return record.copy(
-                content = safeContent,
-                subtype = safeSubtype,
-                tags = safeTags,
-                links = sanitizedLinks
-            )
+        if (record.source == ContextSource.SYSTEM || record.source == ContextSource.AGENT_LOOP) {
+            return record
         }
-        return record
+        return record.copy(
+            content = record.content.take(MAX_CONTENT_CHARS),
+            subtype = record.subtype?.take(MAX_METADATA_CHARS),
+            naturalKey = record.naturalKey?.take(MAX_METADATA_CHARS),
+            tags = record.tags.take(MAX_TAGS).map { it.take(MAX_METADATA_CHARS) },
+            links = record.links.take(MAX_LINKS).map { link ->
+                link.copy(description = link.description?.take(MAX_METADATA_CHARS))
+            }
+        )
     }
+
+    private companion object {
+        const val MAX_CONTENT_CHARS = 20_000
+        const val MAX_METADATA_CHARS = 300
+        const val MAX_TAGS = 50
+        const val MAX_LINKS = 100
+    }
+
 
     /** Map successful results without changing the error contract. */
     private inline fun <R, T> ContextResult<R>.map(transform: (R) -> T): ContextResult<T> {
