@@ -4,7 +4,10 @@ import android.content.Context
 import androidx.core.content.ContextCompat
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
+import android.content.ComponentName
 import android.view.accessibility.AccessibilityManager
+import com.minis.aiautomationhub.android.AutomationAccessibilityService
 import com.minis.aiautomationhub.script.AppSecrets
 
 object CapabilityChecker {
@@ -45,7 +48,15 @@ object CapabilityChecker {
                 val manager = context.getSystemService(
                     Context.ACCESSIBILITY_SERVICE
                 ) as AccessibilityManager
-                if (!manager.isEnabled) {
+                val enabledServices = Settings.Secure.getString(
+                    context.contentResolver,
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+                )
+                val serviceComponent = ComponentName(
+                    context,
+                    AutomationAccessibilityService::class.java
+                ).flattenToString()
+                if (!manager.isEnabled || !accessibilityServiceComponentEnabled(enabledServices, serviceComponent)) {
                     return CapabilityInfo(
                         capability = capability,
                         status = CapabilityStatus.DEVICE_UNAVAILABLE,
@@ -111,4 +122,11 @@ object CapabilityChecker {
             else -> permission
         }
     }
+}
+
+
+/** True only when the exact component appears in Android's colon-separated enabled-services setting. */
+internal fun accessibilityServiceComponentEnabled(enabledServices: String?, componentName: String): Boolean {
+    if (componentName.isBlank()) return false
+    return enabledServices?.split(':')?.any { it.equals(componentName, ignoreCase = true) } == true
 }
