@@ -26,7 +26,7 @@ class HttpMcpTransport(
 
     override val name: String = "http"
 
-    private var sessionId: String? = null
+    @Volatile private var sessionId: String? = null
     private var baseUrl: String = ""
 
     override suspend fun connect(
@@ -164,6 +164,9 @@ class HttpMcpTransport(
                                     message = "MCP HTTP ${it.code}"
                                 )
                             }
+                            // Streamable HTTP servers may assign a session during initialize.
+                            // Preserve it for notifications and subsequent JSON-RPC requests.
+                            sessionId = it.header(MCP_SESSION_ID_HEADER) ?: sessionId
                             val body = it.body?.string()
                                 ?: throw IllegalStateException("Пустой ответ MCP-сервера")
                             val result = parseResponseBody(body, requestId)
