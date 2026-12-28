@@ -640,7 +640,18 @@ class ScriptEngine(
             }
             inFlightStepIds.add(step.id)
             notifyCheckpoint()
-            executeStep(step)
+            try {
+                executeStep(step)
+            } catch (confirmation: ConfirmationRequiredException) {
+                // A confirmation pause is a known, side-effect-free boundary: the action
+                // has not run, so persist a resumable checkpoint without this step marked
+                // in-flight. Nested parent controls remain in-flight and still fail closed.
+                if (step is ScriptStep.UserConfirmation) {
+                    inFlightStepIds.remove(step.id)
+                    notifyCheckpoint()
+                }
+                throw confirmation
+            }
             inFlightStepIds.remove(step.id)
             if (isBranch) {
                 // executeStep вернул управление успешно: побочный эффект шага уже завершён.
