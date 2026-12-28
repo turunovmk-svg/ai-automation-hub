@@ -385,7 +385,7 @@ class AutomationEngine(
                         matches.add(matcher.toMatchResult())
                     }
                     for (match in matches) {
-                        names.add(match.groupValues[1])
+                        names.add(match.group(1))
                     }
                 }
 
