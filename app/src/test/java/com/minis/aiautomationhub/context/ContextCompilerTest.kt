@@ -1,19 +1,20 @@
 package com.minis.aiautomationhub.context
 
-import org.junit.jupiter.api.Test
+import org.junit.Test
+import kotlin.test.*
 import kotlin.test.assertTrue
 
 class ContextCompilerTest {
 
     @Test
     fun `ContextCompiler defaultMaxTokens`() {
-        val compiler = ContextCompiler()
+        val compiler = ContextCompiler
         assertEquals(4000, compiler.defaultMaxTokens())
     }
 
     @Test
     fun `ContextCompiler estimates tokens`() {
-        val compiler = ContextCompiler()
+        val compiler = ContextCompiler
 
         val records = listOf(
             ContextRecord(type = ContextRecordType.IDENTITY),
@@ -26,7 +27,7 @@ class ContextCompilerTest {
 
     @Test
     fun `ContextCompiler excludes records when budget exceeded`() {
-        val compiler = ContextCompiler()
+        val compiler = ContextCompiler
 
         // Create many records to exceed budget
         val manyRecords = List(10) { 
@@ -45,7 +46,7 @@ class ContextCompilerTest {
 
     @Test
     fun `ContextCompiler includes records within budget`() {
-        val compiler = ContextCompiler()
+        val compiler = ContextCompiler
 
         val records = listOf(
             ContextRecord(type = ContextRecordType.IDENTITY, confidence = 1.0f)
@@ -67,7 +68,7 @@ class ContextCompilerTest {
 
     @Test
     fun `ContextCompiler has selection logic when records included`() {
-        val compiler = ContextCompiler()
+        val compiler = ContextCompiler
 
         val records = listOf(
             ContextRecord(type = ContextRecordType.TASK, confidence = 1.0f)
@@ -84,7 +85,7 @@ class ContextCompilerTest {
 
     @Test
     fun `ContextCompiler selection logic has reason items`() {
-        val compiler = ContextCompiler()
+        val compiler = ContextCompiler
 
         val records = listOf(
             ContextRecord(type = ContextRecordType.TASK, confidence = 1.0f)
@@ -104,7 +105,7 @@ class ContextCompilerTest {
 
     @Test
     fun `ContextCompiler with keyword query`() {
-        val compiler = ContextCompiler()
+        val compiler = ContextCompiler
 
         val records = listOf(
             ContextRecord(
@@ -132,7 +133,7 @@ class ContextCompilerTest {
 
     @Test
     fun `ContextCompiler with stale records are filtered`() {
-        val compiler = ContextCompiler()
+        val compiler = ContextCompiler
 
         val staleRecord = ContextRecord(
             type = ContextRecordType.TASK,
@@ -158,7 +159,7 @@ class ContextCompilerTest {
 
     @Test
     fun `ContextCompiler has correct totalTokens`() {
-        val compiler = ContextCompiler()
+        val compiler = ContextCompiler
 
         val records = listOf(
             ContextRecord(type = ContextRecordType.IDENTITY),
@@ -178,7 +179,7 @@ class ContextCompilerTest {
 
     @Test
     fun `ContextCompiler with access filter`() {
-        val compiler = ContextCompiler()
+        val compiler = ContextCompiler
 
         val privateRecord = ContextRecord(
             type = ContextRecordType.IDENTITY,
@@ -205,7 +206,7 @@ class ContextCompilerTest {
 
     @Test
     fun `ContextCompiler with confidence threshold`() {
-        val compiler = ContextCompiler()
+        val compiler = ContextCompiler
 
         val highConfidence = ContextRecord(type = ContextRecordType.TASK, confidence = 0.95f)
         val lowConfidence = ContextRecord(type = ContextRecordType.TASK, confidence = 0.1f)
