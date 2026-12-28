@@ -152,7 +152,7 @@ class McpAiOrchestratorE2ETest {
             url = "http://127.0.0.1:$testPort"
         )
         val connectResult = mcpClient.connect(config)
-        assertTrue(connectResult is McpConnectionResult.Success)
+        assertTrue("MCP connect failed: $connectResult", connectResult is McpConnectionResult.Success)
 
         // 3. Обнаруживаем инструмент
         val toolCatalog = McpToolCatalog(mcpClient)
@@ -222,7 +222,8 @@ class McpAiOrchestratorE2ETest {
             name = "Approval Test Server",
             url = "http://127.0.0.1:$testPort"
         )
-        assertTrue(mcpClient.connect(config) is McpConnectionResult.Success)
+        val connectResult = mcpClient.connect(config)
+        assertTrue("MCP connect failed: $connectResult", connectResult is McpConnectionResult.Success)
         val toolCatalog = McpToolCatalog(mcpClient)
         val provider = ToolSelectingProvider(
             serverPort = testPort,
@@ -305,7 +306,8 @@ class McpAiOrchestratorE2ETest {
             name = "Meta Server",
             url = "http://127.0.0.1:$testPort"
         )
-        mcpClient.connect(config)
+        val connectResult = mcpClient.connect(config)
+        assertTrue("MCP connect failed: $connectResult", connectResult is McpConnectionResult.Success)
 
         val toolCatalog = McpToolCatalog(mcpClient)
         val provider = ToolSelectingProvider(
