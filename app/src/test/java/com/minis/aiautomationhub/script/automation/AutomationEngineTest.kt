@@ -436,7 +436,7 @@ class AutomationEngineTest {
 
         assertFalse(decision.shouldRetry)
         assertEquals(0L, decision.retryDelayMs)
-        assertTrue(decision.reason?.contains("временной сетевой") == true)
+        assertTrue(decision.reason?.contains("временная сетевая") == true)
     }
 
     @Test
