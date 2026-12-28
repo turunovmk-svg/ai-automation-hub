@@ -146,9 +146,10 @@ fun BrowserScreen() {
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val target = request.url.toString()
-                    val scheme = request.url.scheme?.lowercase()
-                    if (scheme != "http" && scheme != "https") {
-                        error = "Разрешены только HTTP(S)-адреса"
+                    // The pinned proxy intentionally supports HTTPS CONNECT on port 443 only.
+                    // Reject HTTP before WebView can attempt a request that the proxy cannot pin.
+                    if (!isSecureBrowserUrl(target)) {
+                        error = "Разрешены только корректные HTTPS-адреса без встроенных учётных данных"
                         return true
                     }
                     // Installation readiness permits a navigation attempt; transport proof
@@ -180,8 +181,8 @@ fun BrowserScreen() {
                     // and frames—not only top-level navigation. Otherwise a public page
                     // could still probe routers or cloud metadata through embedded requests.
                     val target = request.url.toString()
-                    val scheme = request.url.scheme?.lowercase()
-                    if (scheme != "http" && scheme != "https") {
+                    // Subresources use the same HTTPS-only policy as top-level navigation.
+                    if (!isSecureBrowserUrl(target)) {
                         return android.webkit.WebResourceResponse(
                             "text/plain", "utf-8", 403, "Forbidden",
                             mapOf("Cache-Control" to "no-store"),
