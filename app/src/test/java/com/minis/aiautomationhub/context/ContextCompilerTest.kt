@@ -209,4 +209,57 @@ class ContextCompilerTest {
         // Higher confidence should be preferred
         assertTrue(compiled.totalTokens >= 0)
     }
+
+    @Test
+    fun `ContextCompiler excludes non-private records even without a filter`() {
+        val privateRecord = ContextRecord(
+            type = ContextRecordType.KNOWLEDGE,
+            accessLevel = ContextAccessLevel.PRIVATE,
+            confidence = 1.0f,
+            content = "private note"
+        )
+        val teamRecord = ContextRecord(
+            type = ContextRecordType.KNOWLEDGE,
+            accessLevel = ContextAccessLevel.TEAM,
+            confidence = 1.0f,
+            content = "team note"
+        )
+        val organizationRecord = ContextRecord(
+            type = ContextRecordType.KNOWLEDGE,
+            accessLevel = ContextAccessLevel.ORGANIZATION,
+            confidence = 1.0f,
+            content = "organization note"
+        )
+
+        val compiled = ContextCompiler.compileContext(
+            taskType = ContextRecordType.KNOWLEDGE,
+            maxTokens = 1000,
+            records = listOf(privateRecord, teamRecord, organizationRecord)
+        )
+
+        assertEquals(listOf(privateRecord.id), compiled.records.map { it.id })
+    }
+
+    @Test
+    fun `ContextCompiler reports keyword reason only when query matches`() {
+        val record = ContextRecord(
+            type = ContextRecordType.TASK,
+            confidence = 1.0f,
+            content = "launcher automation"
+        )
+        val withoutQuery = ContextCompiler.compileContext(
+            taskType = ContextRecordType.TASK,
+            maxTokens = 100,
+            records = listOf(record)
+        )
+        val withQuery = ContextCompiler.compileContext(
+            taskType = ContextRecordType.TASK,
+            maxTokens = 100,
+            records = listOf(record),
+            query = "launcher"
+        )
+
+        assertTrue(SelectionReason.KEYWORD_MATCH !in withoutQuery.selectionLogic.single().whyIncluded)
+        assertTrue(SelectionReason.KEYWORD_MATCH in withQuery.selectionLogic.single().whyIncluded)
+    }
 }
