@@ -1,11 +1,10 @@
 package com.minis.aiautomationhub.script
 
-import okhttp3.Dns
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.InetAddress
@@ -62,6 +61,13 @@ class HttpEngine(
     private val maxResponseBytes: Int = 2 * 1024 * 1024,
     private val maxRedirects: Int = 3
 ) {
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(false)
+        .build()
+
     fun execute(request: HttpRequestSpec, isCancelled: () -> Boolean = { false }): HttpResult {
         if (requiresHttpsForSensitiveHttpRequest(
                 request.url, request.body, request.headers, request.query,
@@ -82,7 +88,7 @@ class HttpEngine(
             val syntax = UrlGuard.checkSyntax(currentUrl)
             if (!syntax.valid) return HttpResult(false, 0, "", syntax.error)
 
-            val host = syntax.host!!
+            val host = syntax.host ?: return HttpResult(false, 0, "", "No host in URL")
             val checkedAddresses: List<InetAddress>
             try {
                 checkedAddresses = dnsResolver(host)
@@ -96,13 +102,15 @@ class HttpEngine(
                 return HttpResult(false, 0, "", "DNS resolution failed for $host")
             }
 
-            val requestBuilder = Request.Builder()
+            val jsonMediaType = MediaType.get("application/json; charset=utf-8")
+            val requestBody = if (currentBody == null) null else RequestBody.create(currentBody, jsonMediaType)
+            val httpRequest = Request.Builder()
                 .url(currentUrl)
-                .method(currentMethod, if (currentBody == null) null else RequestBody.create(currentBody, MediaType.Companion.toMediaTypeOrNull("application/json; charset=utf-8")!!))
-            currentHeaders.forEach { (k, v) -> requestBuilder.addHeader(k, v) }
+                .method(currentMethod, requestBody)
+            currentHeaders.forEach { (k, v) -> httpRequest.addHeader(k, v) }
 
             try {
-                val response = client.newCall(requestBuilder.build()).execute()
+                val response = httpRequest.build().let { client.newCall(it).execute() }
                 val body = response.body?.string() ?: ""
                 val statusCode = response.code
                 response.close()
@@ -121,13 +129,6 @@ class HttpEngine(
         }
     }
 }
-
-private val client = OkHttpClient.Builder()
-    .connectTimeout(30, TimeUnit.SECONDS)
-    .readTimeout(60, TimeUnit.SECONDS)
-    .writeTimeout(30, TimeUnit.SECONDS)
-    .retryOnConnectionFailure(false)
-    .build()
 
 fun appendQuery(url: String, query: Map<String, String>?): String {
     if (query == null || query.isEmpty()) return url

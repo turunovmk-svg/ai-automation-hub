@@ -121,7 +121,6 @@ object AutomationRunStatusHelper {
         var index = 0
         for (step in script.steps) {
             val stepStatus = when (result.status) {
-                else -> StepStatus.SKIPPED
                 ScriptStatus.COMPLETED -> StepStatus.EXECUTED
                 ScriptStatus.FAILED -> {
                     if (index < result.toolResults.size) {
@@ -132,6 +131,8 @@ object AutomationRunStatusHelper {
                 ScriptStatus.CANCELLED -> StepStatus.SKIPPED
                 ScriptStatus.WAITING_CONFIRMATION -> StepStatus.WAITING_CONFIRMATION
                 ScriptStatus.QUEUED -> StepStatus.PLANNED
+
+                else -> StepStatus.SKIPPED
             }
             val tr = if (index < result.toolResults.size) result.toolResults[index] else null
             stepStatuses.add(

@@ -379,7 +379,11 @@ class AutomationEngine(
                     else -> emptyList()
                 }
                 for (text in textFields) {
-                    val matches = SECRET_PATTERN.findAll(text)
+                    val matcher = SECRET_PATTERN.matcher(text)
+                    val matches = mutableListOf<java.util.regex.MatchResult>()
+                    while (matcher.find()) {
+                        matches.add(matcher.toMatchResult())
+                    }
                     for (match in matches) {
                         names.add(match.groupValues[1])
                     }
