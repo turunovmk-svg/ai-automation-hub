@@ -989,7 +989,7 @@ fun RoutesScreen(
                                 }
                                 runScope.launch {
                                     val cleared = withContext(Dispatchers.IO) {
-                                        runner.clearCheckpoint(target.id)
+                                        runner.clearCheckpointIfIdle(target.id)
                                     }
                                     validationMessage = if (cleared) {
                                         "Контрольная точка удалена. Следующий запуск начнётся с начала; проверьте, не повторятся ли внешние действия."
