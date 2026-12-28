@@ -76,6 +76,23 @@ class HttpEngineTest {
         assertTrue(result.errorMessage?.contains("Cleartext HTTP blocked") == true)
     }
 
+    @Test fun blocksSensitiveJsonBodyOverCleartextHttpBeforeDnsLookup() {
+        var lookups = 0
+        val engine = HttpEngine(dnsResolver = {
+            lookups++
+            listOf(InetAddress.getByName("8.8.8.8"))
+        })
+        val result = engine.execute(
+            request("http://public.example/v1").copy(
+                method = "POST",
+                body = """{"api_key":"secret-value"}"""
+            )
+        )
+        assertFalse(result.success)
+        assertEquals(0, lookups)
+        assertTrue(result.errorMessage?.contains("Cleartext HTTP blocked") == true)
+    }
+
     @Test fun blocksSecretDerivedHttpRequestsAtTheTransportBoundary() {
         var lookups = 0
         val engine = HttpEngine(dnsResolver = {
