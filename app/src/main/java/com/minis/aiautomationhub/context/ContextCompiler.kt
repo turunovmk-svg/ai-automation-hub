@@ -150,16 +150,19 @@ object ContextCompiler {
     /** Apply the same supported filters as the repository/store query API. */
     private fun passesQueryFilter(record: ContextRecord, filter: ContextQuery?): Boolean {
         if (filter == null) return true
-        if (!filter.types.isNullOrEmpty() && record.type !in filter.types) return false
-        if (!filter.layers.isNullOrEmpty() && filter.layers.none { it.name == record.type.name }) return false
-        if (filter.confidenceMin != null && record.confidence < filter.confidenceMin) return false
-        if (filter.confidenceMax != null && record.confidence > filter.confidenceMax) return false
-        if (filter.isActive != null && record.isActive != filter.isActive) return false
-        if (filter.dateFrom != null && record.updatedAt < filter.dateFrom) return false
-        if (filter.dateTo != null && record.updatedAt > filter.dateTo) return false
-        if (!filter.tags.isNullOrEmpty() && !filter.tags.all { wanted -> record.tags.any { it.equals(wanted, true) } }) return false
-        if (filter.linkTarget != null && record.links.none { it.targetRecordId == filter.linkTarget }) return false
-        if (filter.linkType != null && record.links.none { it.linkType == filter.linkType }) return false
+        val types = filter.types.orEmpty()
+        val layers = filter.layers.orEmpty()
+        val tags = filter.tags.orEmpty()
+        if (types.isNotEmpty() && record.type !in types) return false
+        if (layers.isNotEmpty() && layers.none { it.name == record.type.name }) return false
+        filter.confidenceMin?.let { if (record.confidence < it) return false }
+        filter.confidenceMax?.let { if (record.confidence > it) return false }
+        filter.isActive?.let { if (record.isActive != it) return false }
+        filter.dateFrom?.let { if (record.updatedAt < it) return false }
+        filter.dateTo?.let { if (record.updatedAt > it) return false }
+        if (tags.isNotEmpty() && !tags.all { wanted -> record.tags.any { it.equals(wanted, true) } }) return false
+        filter.linkTarget?.let { target -> if (record.links.none { it.targetRecordId == target }) return false }
+        filter.linkType?.let { type -> if (record.links.none { it.linkType == type }) return false }
         return true
     }
 
