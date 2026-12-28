@@ -103,6 +103,37 @@ class ScriptConfirmationAndSecretsTest {
     }
 
     @Test
+    fun `nested confirmation fails closed instead of creating an unresumable approval`() = runTest {
+        val script = ScriptDefinition(
+            id = "nested-confirmation",
+            name = "Confirmation inside condition",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = listOf(
+                        ScriptStep.UserConfirmation(
+                            prompt = "Approve nested action?",
+                            onConfirm = listOf(ScriptStep.Log("approved", id = "nested-effect")),
+                            onCancel = emptyList(),
+                            id = "nested-confirm"
+                        )
+                    ),
+                    onFalse = emptyList(),
+                    id = "condition"
+                )
+            )
+        )
+
+        val result = ScriptEngine(FakeHost()).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("AMBIGUOUS_IN_FLIGHT_STEP", result.error)
+        assertFalse(result.log.any { it.contains("Ожидается подтверждение") })
+    }
+
+    @Test
     fun `pending confirmation model is idempotent by null decision`() {
         val pending = PendingConfirmation(
             id = "p1",
