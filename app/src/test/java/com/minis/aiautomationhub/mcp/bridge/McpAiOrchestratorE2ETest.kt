@@ -191,7 +191,7 @@ class McpAiOrchestratorE2ETest {
 
         // Итоговый ответ содержит результаты инструментов
         assertTrue(result.finalAnswer!!.contains("Результаты инструментов"))
-        assertTrue(result.finalAnswer!! contains "echo")
+        assertTrue(result.finalAnswer!!.contains("echo"))
 
         // Логи содержат информацию о выполнении без секретов
         val executionLog = result.executionResult?.log ?: emptyList()
