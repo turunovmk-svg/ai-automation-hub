@@ -24,7 +24,7 @@ open class TelegramConnector(
     override val capabilities: List<ConnectorCapability> = listOf(ConnectorCapability.READ)
     override val availableActions: List<String> = listOf("getMe")
 
-    override val config: ConnectorConfig = ConnectorConfig(
+    open override val config: ConnectorConfig = ConnectorConfig(
         id = "telegram",
         name = "Telegram",
         description = description,
