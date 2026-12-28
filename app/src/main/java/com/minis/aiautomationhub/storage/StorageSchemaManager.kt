@@ -279,8 +279,10 @@ class StorageSchemaManager private constructor(
             val errors = mutableListOf<String>()
 
             data.entries.forEach { (storeName, storeData) ->
-                val storeMap = storeData as? Map<*, *>
-                    ?: { skippedRecords++; return@forEach }
+                val storeMap = storeData as? Map<*, *> ?: run {
+                    skippedRecords++
+                    return@forEach
+                }
 
                 val prefs = getStorePreferences(storeName as String)
                 val editor = prefs.edit()
@@ -290,10 +292,14 @@ class StorageSchemaManager private constructor(
                 }
 
                 storeMap.entries.forEach { (key, value) ->
-                    val keyStr = key as? String
-                        ?: { skippedRecords++; return@forEach }
-                    val valueStr = value as? String
-                        ?: { skippedRecords++; return@forEach }
+                    val keyStr = key as? String ?: run {
+                        skippedRecords++
+                        return@forEach
+                    }
+                    val valueStr = value as? String ?: run {
+                        skippedRecords++
+                        return@forEach
+                    }
 
                     // Валидация JSON значения
                     try {
