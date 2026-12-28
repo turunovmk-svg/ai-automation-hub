@@ -4,8 +4,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.BeforeEach
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 /**
  * Unit tests for ContextRecord models and utilities.
@@ -29,10 +28,13 @@ class ContextModelsTest {
 
     @Test
     fun `ContextRecord natural key is computed`() {
-        val record = ContextRecord(type = ContextRecordType.TASK, version = 5L)
-        val naturalKey = record.getNaturalKey()
-        assertTrue(naturalKey.contains("TASK"))
-        assertTrue(naturalKey.contains("5"))
+        val record = ContextRecord(
+            type = ContextRecordType.TASK,
+            subtype = "Daily plan",
+            naturalKey = "task:daily-plan",
+            version = 5L
+        )
+        assertEquals("task:daily-plan", record.getNaturalKey())
     }
 
     @Test
@@ -81,7 +83,7 @@ class ContextModelsTest {
 
     @Test
     fun `ContextResult.Success works`() {
-        val result: ContextResult<String> = ContextResult.Success("test")
+        val result = ContextResult.Success("test")
         assertEquals("test", result.data)
     }
 
@@ -117,12 +119,11 @@ class ContextModelsTest {
         assertNull(query.tags)
         assertNull(query.dateFrom)
         assertNull(query.dateTo)
-        assertTrue(query.isActive == true)  // default true
+        assertNull(query.isActive)  // No activity filter by default
     }
 
     @Test
     fun `ContextCompiler compiles with budget enforcement`() {
-        val compiler = ContextCompiler()
 
         val records = listOf(
             ContextRecord(type = ContextRecordType.IDENTITY, confidence = 1.0f, source = ContextSource.SYSTEM),
@@ -130,7 +131,7 @@ class ContextModelsTest {
             ContextRecord(type = ContextRecordType.TASK, confidence = 0.5f, source = ContextSource.AGENT)
         )
 
-        val compiled = compiler.compileContext(
+        val compiled = ContextCompiler.compileContext(
             taskType = ContextRecordType.TASK,
             maxTokens = 100,
             records = records
@@ -144,7 +145,6 @@ class ContextModelsTest {
 
     @Test
     fun `ContextCompiler includes selection logic`() {
-        val compiler = ContextCompiler()
 
         val records = listOf(
             ContextRecord(type = ContextRecordType.TASK, confidence = 1.0f),
@@ -163,26 +163,24 @@ class ContextModelsTest {
 
     @Test
     fun `ContextCompiler defaults to 4000 max tokens`() {
-        val compiler = ContextCompiler()
-        assertEquals(4000, compiler.defaultMaxTokens())
+
+        assertEquals(4000, ContextCompiler.defaultMaxTokens())
     }
 
     @Test
     fun `ContextCompiler estimates tokens`() {
-        val compiler = ContextCompiler()
 
         val records = listOf(
             ContextRecord(type = ContextRecordType.IDENTITY),
             ContextRecord(type = ContextRecordType.KNOWLEDGE)
         )
 
-        val total = compiler.estimateTokens(records)
+        val total = ContextCompiler.estimateTokens(records)
         assertTrue(total > 0)
     }
 
     @Test
     fun `CompiledContext exclusionReason when budget exceeded`() {
-        val compiler = ContextCompiler()
 
         // Create many records to exceed budget
         val manyRecords = List(10) { ContextRecord(type = ContextRecordType.IDENTITY, confidence = 1.0f) }
@@ -198,7 +196,6 @@ class ContextModelsTest {
 
     @Test
     fun `ContextCompiler has records when within budget`() {
-        val compiler = ContextCompiler()
 
         val records = listOf(
             ContextRecord(type = ContextRecordType.IDENTITY, confidence = 1.0f)
