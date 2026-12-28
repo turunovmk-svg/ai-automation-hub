@@ -25,18 +25,20 @@ class McpClientImpl(
         get() = defaultTimeoutMs
 
     override suspend fun connect(config: McpServerConfig): McpConnectionResult {
-        McpValidator.checkUrl(config.url)?.let {
-            return McpConnectionResult.Error(
-                serverId = config.id,
-                message = it,
-                state = McpConnectionState.ERROR
-            )
-        }
-
+        // Reject unsupported transports before validating their transport-specific URL.
+        // A stdio command is not an HTTP URL, so URL validation must not mask the real reason.
         if (config.transport == McpTransportType.STDIO_UNSUPPORTED) {
             return McpConnectionResult.Error(
                 serverId = config.id,
                 message = "Транспорт stdio не поддерживается на Android. Используйте HTTP.",
+                state = McpConnectionState.ERROR
+            )
+        }
+
+        McpValidator.checkUrl(config.url)?.let {
+            return McpConnectionResult.Error(
+                serverId = config.id,
+                message = it,
                 state = McpConnectionState.ERROR
             )
         }
