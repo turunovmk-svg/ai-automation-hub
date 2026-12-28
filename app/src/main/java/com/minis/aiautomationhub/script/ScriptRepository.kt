@@ -425,6 +425,29 @@ data class PendingConfirmation(
     val stepId: String? = null
 )
 
+/** Select only an unresolved confirmation belonging to the requested script and row. */
+internal fun findPendingConfirmationForDecision(
+    pending: List<PendingConfirmation>,
+    scriptId: String,
+    confirmationId: String? = null
+): PendingConfirmation? = pending.firstOrNull { item ->
+    item.scriptId == scriptId &&
+        item.confirmed == null &&
+        (confirmationId == null || item.id == confirmationId)
+}
+
+/** A stale confirmation can be discarded only when its workflow is gone and the exact row is unresolved. */
+internal fun isOrphanedConfirmationDiscardable(
+    scriptExists: Boolean,
+    item: PendingConfirmation?,
+    confirmationId: String,
+    scriptId: String
+): Boolean = !scriptExists &&
+    item != null &&
+    item.id == confirmationId &&
+    item.scriptId == scriptId &&
+    item.confirmed == null
+
 /** Статус выполнения шага/сценария. */
 /**
  * PC-04: состояние запланированного запуска (диагностика ожидания сети).
