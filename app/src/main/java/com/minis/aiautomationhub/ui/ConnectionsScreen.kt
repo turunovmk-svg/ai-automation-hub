@@ -4,7 +4,11 @@ import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
@@ -24,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -223,7 +228,7 @@ fun ConnectionsScreen(
                                             }
                                         } else if (conn.state == McpConnectionState.DISCONNECTED) {
                                             Button(
-                                                onClick = { onTestConnection(mcpClient.getServerConfig(conn.serverId) ?: McpServerConfig(conn.serverId, conn.name, transport = TransportType.HTTP, url = conn.url)) },
+                                                onClick = { onTestConnection(mcpClient.getServerConfig(conn.serverId) ?: McpServerConfig(conn.serverId, conn.name, transport = McpTransportType.HTTP, url = conn.url)) },
                                                 modifier = Modifier.height(HubComponent.ghostButtonHeight),
                                                 colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                                                 shape = HubShape.none
