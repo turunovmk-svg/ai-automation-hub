@@ -123,11 +123,13 @@ open class HttpEngine(
             // Pin the socket connection to the exact addresses that passed UrlGuard.
             // A second, independent DNS lookup here would reopen a DNS-rebinding SSRF gap.
             val pinnedClient = client.newBuilder()
-                .dns(Dns { requestedHost ->
-                    if (!requestedHost.equals(host, ignoreCase = true)) {
-                        throw UnknownHostException("Unexpected host lookup blocked")
+                .dns(object : Dns {
+                    override fun lookup(requestedHost: String): List<InetAddress> {
+                        if (!requestedHost.equals(host, ignoreCase = true)) {
+                            throw UnknownHostException("Unexpected host lookup blocked")
+                        }
+                        return checkedAddresses
                     }
-                    checkedAddresses
                 })
                 .connectTimeout(request.timeoutMs.coerceIn(1L, 300_000L), TimeUnit.MILLISECONDS)
                 .readTimeout(request.timeoutMs.coerceIn(1L, 300_000L), TimeUnit.MILLISECONDS)
