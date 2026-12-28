@@ -75,6 +75,17 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         script: ScriptDefinition,
         resume: Boolean,
         confirmationHandler: UserConfirmationHandler?
+    ): ExecutionResult = runInternal(script, resume, confirmationHandler, reservedExecution = null)
+
+    /**
+     * Internal execution entry point. Approval can reserve the per-script running slot
+     * before consuming a pending confirmation, closing the gap between decision and resume.
+     */
+    private suspend fun runInternal(
+        script: ScriptDefinition,
+        resume: Boolean,
+        confirmationHandler: UserConfirmationHandler?,
+        reservedExecution: AtomicBoolean?
     ): ExecutionResult = withContext(Dispatchers.IO) {
         // Validate at the execution boundary too: imports, schedules and background workers
         // must not bypass the editor's validation gate.
@@ -89,6 +100,7 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
                 error = "VALIDATION_FAILED"
             )
             recordExecution(script, invalid)
+            if (reservedExecution != null) running.remove(script.id, reservedExecution)
             return@withContext invalid
         }
 
@@ -96,15 +108,29 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         // Any existing entry means another invocation owns this script ID.
         // Checking only the existing flag allowed two callers to run concurrently
         // while the first invocation had not yet requested cancellation.
-        if (running.putIfAbsent(script.id, AtomicBoolean(false)) != null) {
-            return@withContext ExecutionResult(
-                status = ScriptStatus.FAILED,
-                log = listOf("Сценарий уже выполняется"),
-                durationMs = 0,
-                error = "ALREADY_RUNNING"
-            )
+        val cancelFlag = if (reservedExecution == null) {
+            val newGuard = AtomicBoolean(false)
+            if (running.putIfAbsent(script.id, newGuard) != null) {
+                return@withContext ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = listOf("Сценарий уже выполняется"),
+                    durationMs = 0,
+                    error = "ALREADY_RUNNING"
+                )
+            }
+            newGuard
+        } else {
+            // A reserved invocation must still own the exact slot claimed by approval.
+            if (running[script.id] !== reservedExecution) {
+                return@withContext ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = listOf("Резерв выполнения потерян; действие не запускалось"),
+                    durationMs = 0,
+                    error = "EXECUTION_RESERVATION_LOST"
+                )
+            }
+            reservedExecution
         }
-        val cancelFlag = running[script.id]!!
 
         try {
             // Enforce checkpoint recovery at the shared execution boundary, not only in
@@ -160,7 +186,7 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
 
             return@withContext recordExecution(script, result)
         } finally {
-            running.remove(script.id)
+            running.remove(script.id, cancelFlag)
         }
     }
 
@@ -216,9 +242,11 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         val repository = ScriptRepository.getInstance(context)
         var pendingForResume: PendingConfirmation? = null
         var approvedStepIdForResume: String? = null
+        var reservedExecution: AtomicBoolean? = null
 
-        // Approval consumption and rejection share one decision lock. This prevents a
-        // stale approval object from being consumed concurrently with a rejection.
+        // Approval/rejection decisions are serialized. Approval also reserves the run slot
+        // before consuming the one-shot record, so neither a fresh run nor rejection can
+        // slip into the gap before checkpoint resume begins.
         synchronized(confirmationDecisionLock(script.id)) {
             val pending = repository.listPendingConfirmations()
                 .firstOrNull { it.scriptId == script.id && it.confirmed == null }
@@ -229,16 +257,12 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
                     error = "NO_PENDING_CONFIRMATION"
                 )
 
-            // Old pending records without a step ID cannot be safely matched to a specific
-            // action. Fail closed instead of potentially approving unrelated operations.
             val approvedStepId = pending.stepId ?: return ExecutionResult(
                 status = ScriptStatus.FAILED,
                 log = listOf("Ожидающее подтверждение не связано с конкретным шагом; отклоните его и запустите сценарий заново"),
                 durationMs = 0,
                 error = "PENDING_CONFIRMATION_STEP_UNKNOWN"
             )
-            // Approval must resume from the exact saved execution state. Falling back to
-            // a fresh run could repeat earlier side effects before reaching the approved step.
             if (loadCheckpoint(script) == null) {
                 return ExecutionResult(
                     status = ScriptStatus.FAILED,
@@ -247,9 +271,18 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
                     error = "RESUME_CHECKPOINT_MISSING_OR_INVALID"
                 )
             }
-            // Consume this one-time approval durably before resuming. Deleting it only
-            // after execution leaves a replay window if persistence fails after side effects.
+
+            val reservation = AtomicBoolean(false)
+            if (running.putIfAbsent(script.id, reservation) != null) {
+                return ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = listOf("Сценарий уже выполняется; подтверждение не использовано"),
+                    durationMs = 0,
+                    error = "ALREADY_RUNNING"
+                )
+            }
             if (!repository.deletePendingConfirmation(pending.id)) {
+                running.remove(script.id, reservation)
                 return ExecutionResult(
                     status = ScriptStatus.FAILED,
                     log = listOf("Не удалось надёжно использовать одноразовое подтверждение; действие не запускалось"),
@@ -259,26 +292,21 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
             }
             pendingForResume = pending
             approvedStepIdForResume = approvedStepId
+            reservedExecution = reservation
         }
 
         val pending = checkNotNull(pendingForResume)
         val approvedStepId = checkNotNull(approvedStepIdForResume)
-        val result = run(
+        val reservation = checkNotNull(reservedExecution)
+        return runInternal(
             script,
             resume = true,
             confirmationHandler = { stepId, prompt ->
                 if (stepId == approvedStepId) true
                 else throw ConfirmationRequiredException(prompt, stepId)
-            }
+            },
+            reservedExecution = reservation
         )
-        if (result.error == "ALREADY_RUNNING" && !repository.savePendingConfirmation(pending)) {
-            return result.copy(
-                status = ScriptStatus.FAILED,
-                error = "PENDING_CONFIRMATION_RESTORE_FAILED",
-                log = result.log + "Не удалось восстановить подтверждение: сценарий уже выполнялся, автоматическое действие не запускалось"
-            )
-        }
-        return result
     }
 
     /** Отклонить ожидающее действие: сценарий завершается как CANCELLED. */
