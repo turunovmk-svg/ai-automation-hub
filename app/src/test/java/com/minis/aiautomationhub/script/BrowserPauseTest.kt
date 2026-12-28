@@ -1,5 +1,6 @@
 package com.minis.aiautomationhub.script
 
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -7,48 +8,53 @@ import kotlin.test.assertTrue
 class BrowserPauseTest {
 
     @Test
-    fun `requestPause creates pause state`() {
-        // This tests the pause manager structure
+    fun `page snapshot preserves page identity fields`() {
         val snapshot = BrowserPageSnapshot(
             url = "https://example.com",
             generation = 1,
             urlHash = "example".hashCode().toLong()
         )
-        
-        // Verify snapshot creation works
+
         assertTrue(snapshot.url == "https://example.com")
         assertTrue(snapshot.generation == 1)
         assertTrue(snapshot.urlHash != 0L)
     }
 
     @Test
-    fun `BrowserPause data class holds required fields`() {
-        val snapshot = BrowserPageSnapshot(
-            url = "https://test.com",
-            generation = 2,
-            urlHash = "test".hashCode().toLong()
-        )
-        
-        val pause = BrowserPause(
-            id = 12345L,
-            reason = "CAPTCHA challenge",
-            pageSnapshot = snapshot,
-            deferred = kotlin.coroutines.CompletableDeferred()  // simplified
-        )
-        
-        assertTrue(pause.id == 12345L)
-        assertTrue(pause.reason == "CAPTCHA challenge")
-        assertTrue(pause.pageSnapshot.url == "https://test.com")
+    fun `pause fails closed when active origin is unknown`() = runBlocking {
+        val snapshot = BrowserPageSnapshot(url = "unknown", generation = 0, urlHash = 0L)
+        var askedForConfirmation = false
+
+        val result = BrowserPauseManager.requestPause("CAPTCHA challenge", snapshot) {
+            askedForConfirmation = true
+            true
+        }
+
+        assertFalse(result)
+        assertFalse(askedForConfirmation)
     }
 
     @Test
-    fun `BrowserPageSnapshot defaults work`() {
-        // Test that snapshot can be created with minimal data
-        val snapshot = BrowserPageSnapshot(url = "", generation = 0, urlHash = 0L)
-        
-        // Fields should have default/initial values
-        assertTrue(snapshot.url.isNotBlank() == false)
-        assertTrue(snapshot.generation == 0)
-        assertTrue(snapshot.urlHash == 0L)
+    fun `pause requires confirmation and matching origin`() = runBlocking {
+        val owner = Any()
+        BrowserAutomationCoordinator.register(
+            ownerToken = owner,
+            currentOrigin = { "https://test.com" },
+            actionExecutor = { BrowserActionResult(true, "ok") }
+        )
+        try {
+            val snapshot = BrowserPageSnapshot(
+                url = "https://test.com",
+                generation = 2,
+                urlHash = 123L
+            )
+            val accepted = BrowserPauseManager.requestPause("MFA", snapshot) { true }
+            val declined = BrowserPauseManager.requestPause("MFA", snapshot) { false }
+
+            assertTrue(accepted)
+            assertFalse(declined)
+        } finally {
+            BrowserAutomationCoordinator.unregister(owner)
+        }
     }
 }
