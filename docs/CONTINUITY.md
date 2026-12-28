@@ -14,12 +14,12 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - GitHub is the source of truth for remote code and CI. Do not claim access to MiniS local filesystem.
 
 ## Current verified state
-- Latest verified CI HEAD: `27447efa78715e2df82d09989563d53077fd9378`; current working HEAD is tracked in `docs/STATE.json`.
-- CI run #52349610925: https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52349610925
+- Latest verified CI HEAD: `643f53286b47200bf4940eca90b0d302ce56db98`.
+- CI run #52356127802: https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52356127802
 - Android source checks and JVM unit tests: success.
 - Backend type-check/build/tests, account/sync tests, SQL idempotency check, and HTTP smoke tests: success.
 - APK packaging and artifact upload steps were skipped, as required.
-- PR base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- PR #23 remains open and Draft, unmerged; base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
 
 ## Product and design
 - Android package: `com.minis.aiautomationhub`; minSdk 26, target/compileSdk 34.
@@ -37,11 +37,11 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - HTTP retries are bounded and status-zero retries require explicit transient transport classification; POST/PATCH require an idempotency key.
 
 ## Open audit work
-1. Verify the explicit recovery/reset UX and durable-clear behavior on exact-head CI; never clear automatically or risk replaying side effects. Never automatically clear a checkpoint if that could repeat external side effects; provide an explicit, clearly surfaced recovery path only if safe.
+1. Add focused regression coverage for concurrent approval/rejection and active-run races where a reliable test seam can be introduced without weakening the execution boundary.
 2. Continue review of process-death, confirmation, scheduling, and background execution invariants.
-3. Review provider/browser flows and remaining P1/P2 security/UX issues.
+3. Review provider/browser flows and remaining P1/P2 security/UX issues, including the known WebView actual-socket IP pinning limitation.
 4. After every change, run CI on the exact HEAD and fix failures before calling the stage verified.
-5. Re-verify PR is open/Draft/unmerged and base SHA is unchanged.
+5. Update PR description with current SHA and latest evidence; re-verify PR is open/Draft/unmerged and base SHA is unchanged.
 
 ## Reporting rules
 - Respond in Russian.
