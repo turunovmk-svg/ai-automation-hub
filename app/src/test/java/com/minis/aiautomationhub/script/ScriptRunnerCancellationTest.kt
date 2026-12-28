@@ -35,4 +35,19 @@ class ScriptRunnerCancellationTest {
     fun missingExecutionJobDoesNotImplyCancellation() {
         assertFalse(isExecutionCancellationRequested(AtomicBoolean(false), null))
     }
+
+    @Test
+    fun existingCheckpointBlocksImplicitFreshWorkManagerRetry() {
+        assertTrue(shouldRequireExplicitResume(hasCheckpoint = true, resumeRequested = false))
+    }
+
+    @Test
+    fun explicitResumeMayValidateAndRestoreExistingCheckpoint() {
+        assertFalse(shouldRequireExplicitResume(hasCheckpoint = true, resumeRequested = true))
+    }
+
+    @Test
+    fun freshRunWithoutCheckpointIsAllowed() {
+        assertFalse(shouldRequireExplicitResume(hasCheckpoint = false, resumeRequested = false))
+    }
 }
