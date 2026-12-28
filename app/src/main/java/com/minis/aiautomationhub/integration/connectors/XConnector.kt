@@ -14,7 +14,7 @@ import kotlinx.coroutines.CancellationException
  *
  * Токен OAuth хранится в Android Keystore. Используется PKCE для авторизации.
  */
-class XConnector(
+open class XConnector(
     secretStore: SecretStore,
     httpEngine: HttpEngine = HttpEngine()
 ) : RestApiConnector(secretStore, httpEngine) {
