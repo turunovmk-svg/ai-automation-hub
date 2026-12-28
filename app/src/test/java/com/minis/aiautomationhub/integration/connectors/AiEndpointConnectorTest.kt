@@ -80,8 +80,7 @@ class AiEndpointConnectorTest {
 
         val result = connector.testConnection()
         assertFalse(result.success)
-        val error = result as ConnectorResult.Error
-        assertTrue(error.retryable) // 500 is retryable
+        assertTrue(result.detail.contains("HTTP 500"))
     }
 
     @Test
