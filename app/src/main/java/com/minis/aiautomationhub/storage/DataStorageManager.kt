@@ -222,13 +222,13 @@ class DataStorageManager private constructor(
      * - Все токены в SecurePreferences
      */
     fun purgeAllIncludingSecrets(): Boolean {
-        val success = schemaManager.purgeAll()
-
-        // Очищаем секреты из CredentialStore
-        val secretNames = credentialStore.secretNames()
-        credentialStore.removeConnection(secretNames)
-
-        return success
+        // Attempt both regular stores and encrypted credentials; never report success
+        // if either half of the purge failed.
+        val regularStoresPurged = schemaManager.purgeAll()
+        val credentialsPurged = runCatching {
+            credentialStore.purgeAllCredentials()
+        }.getOrDefault(false)
+        return regularStoresPurged && credentialsPurged
     }
 
     /**
