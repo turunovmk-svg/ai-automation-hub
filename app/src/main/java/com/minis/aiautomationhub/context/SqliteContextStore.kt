@@ -151,16 +151,16 @@ internal class SqliteContextStore(private val appContext: Context) :
                 val searchable = (record.content + " " + record.subtype.orEmpty() + " " +
                     record.tags.joinToString(" ") + " " + record.type.name).lowercase()
                 (normalizedQuery.isEmpty() || searchable.contains(normalizedQuery)) &&
-                    (f?.types.isNullOrEmpty() || record.type in f!!.types!!) &&
-                    (f?.layers.isNullOrEmpty() || f!!.layers!!.any { it.name == record.type.name }) &&
-                    (f?.confidenceMin == null || record.confidence >= f.confidenceMin) &&
-                    (f?.confidenceMax == null || record.confidence <= f.confidenceMax) &&
-                    (f?.isActive == null || record.isActive == f.isActive) &&
-                    (f?.dateFrom == null || record.updatedAt >= f.dateFrom) &&
-                    (f?.dateTo == null || record.updatedAt <= f.dateTo) &&
-                    (f?.tags.isNullOrEmpty() || f!!.tags!!.all { tag -> record.tags.any { it.equals(tag, true) } }) &&
-                    (f?.linkTarget == null || record.links.any { it.targetRecordId == f.linkTarget }) &&
-                    (f?.linkType == null || record.links.any { it.linkType == f.linkType })
+                    (f?.types.isNullOrEmpty() || f?.types?.contains(record.type) == true) &&
+                    (f?.layers.isNullOrEmpty() || f?.layers?.any { it.name == record.type.name } == true) &&
+                    (f?.confidenceMin?.let { record.confidence >= it } ?: true) &&
+                    (f?.confidenceMax?.let { record.confidence <= it } ?: true) &&
+                    (f?.isActive?.let { record.isActive == it } ?: true) &&
+                    (f?.dateFrom?.let { record.updatedAt >= it } ?: true) &&
+                    (f?.dateTo?.let { record.updatedAt <= it } ?: true) &&
+                    (f?.tags.isNullOrEmpty() || f?.tags?.all { tag -> record.tags.any { it.equals(tag, true) } } == true) &&
+                    (f?.linkTarget?.let { target -> record.links.any { it.targetRecordId == target } } ?: true) &&
+                    (f?.linkType?.let { type -> record.links.any { it.linkType == type } } ?: true)
             }
             ContextResult.Success(filtered)
         } catch (e: Exception) {
