@@ -267,27 +267,36 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
 
     /** Отклонить ожидающее действие: сценарий завершается как CANCELLED. */
     override fun rejectPending(script: ScriptDefinition): Boolean {
-        val repository = ScriptRepository.getInstance(context)
-        val pending = repository.listPendingConfirmations()
-            .firstOrNull { it.scriptId == script.id && it.confirmed == null }
-            ?: return false
-        // Remove the pending approval first, then require a verified checkpoint clear.
-        // If the checkpoint cannot be cleared, restore the approval record and report
-        // failure; never claim rejection while a resumable checkpoint may still exist.
-        if (!repository.deletePendingConfirmation(pending.id)) return false
-        if (!clearCheckpoint(script.id)) {
-            repository.savePendingConfirmation(pending)
-            return false
-        }
-        recordExecution(
-            script,
-            ExecutionResult(
-                status = ScriptStatus.CANCELLED,
-                log = listOf("Отклонено пользователем: ${pending.prompt}"),
-                durationMs = 0
+        // Claim the same per-script execution slot used by run(). A plain isRunning()
+        // check has a TOCTOU window in which a fresh/resumed run could start immediately
+        // after the check and race checkpoint deletion.
+        val rejectionGuard = AtomicBoolean(false)
+        if (running.putIfAbsent(script.id, rejectionGuard) != null) return false
+        try {
+            val repository = ScriptRepository.getInstance(context)
+            val pending = repository.listPendingConfirmations()
+                .firstOrNull { it.scriptId == script.id && it.confirmed == null }
+                ?: return false
+
+            // Clear the checkpoint before consuming the approval. If durable deletion
+            // fails, the pending row remains recoverable. If consuming the row fails
+            // after a successful clear, approval still fails closed because no valid
+            // checkpoint exists; the user can retry rejection without replaying effects.
+            if (!clearCheckpoint(script.id)) return false
+            if (!repository.deletePendingConfirmation(pending.id)) return false
+
+            recordExecution(
+                script,
+                ExecutionResult(
+                    status = ScriptStatus.CANCELLED,
+                    log = listOf("Отклонено пользователем: ${pending.prompt}"),
+                    durationMs = 0
+                )
             )
-        )
-        return true
+            return true
+        } finally {
+            running.remove(script.id, rejectionGuard)
+        }
     }
 
     /**
