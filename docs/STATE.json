@@ -34,6 +34,6 @@
     "Review provider/browser flows and remaining P1/P2 issues.",
     "Run CI on exact HEAD after each change and re-verify PR/base constraints."
   ],
-  "current_working_head_before_next_commit": "643f53286b47200bf4940eca90b0d302ce56db98",
+  "current_working_head_before_next_commit": "592342f610ff8dbd85372130fc94b00352794485",
   "pending_ci": null
 }
