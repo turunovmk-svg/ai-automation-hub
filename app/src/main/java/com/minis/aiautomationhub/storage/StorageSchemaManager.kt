@@ -558,21 +558,31 @@ class StorageSchemaManager private constructor(
         editor.remove("enabled_${connectionId}")
         editor.remove("interval_${connectionId}")
 
+        val scheduleSnapshot = prefs.all
         val success = editor.commit()
 
-        // Удаляем связанные чекпоинты
+        // Удаляем связанные чекпоинты и учитываем результат обеих операций.
         val checkpointPrefs = getStorePreferences("checkpoints")
-        checkpointPrefs.edit().remove(connectionId).commit()
+        val checkpointSnapshot = checkpointPrefs.all
+        val checkpointSuccess = checkpointPrefs.edit().remove(connectionId).commit()
 
-        return success
+        if (success && checkpointSuccess) return true
+
+        // Best-effort rollback prevents reporting a successful removal after a partial write.
+        val scheduleRollback = restoreStoreSnapshot(prefs, scheduleSnapshot)
+        val checkpointRollback = restoreStoreSnapshot(checkpointPrefs, checkpointSnapshot)
+        return success && checkpointSuccess && scheduleRollback && checkpointRollback
     }
 
     /**
      * Очищает все данные приложения (кроме секретов в Keystore).
      */
     fun purgeAll(): Boolean {
-        val success = SchemaVersion.CURRENT.keys.all { storeName ->
-            purgeStore(storeName)
+        // Do not use all { ... }: it short-circuits at the first failed store,
+        // leaving later stores untouched while making the partial purge hard to diagnose.
+        var success = true
+        SchemaVersion.CURRENT.keys.forEach { storeName ->
+            if (!purgeStore(storeName)) success = false
         }
         return success
     }
