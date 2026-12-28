@@ -387,8 +387,12 @@ class McpAiOrchestrator(
 
     /** Match the configured MCP server by origin and configured base path, not a substring. */
     private fun sameEndpoint(request: java.net.URI, configured: java.net.URI): Boolean {
-        if (!request.scheme.equals(configured.scheme, ignoreCase = true) ||
-            !request.host.equals(configured.host, ignoreCase = true) ||
+        val requestScheme = request.scheme ?: return false
+        val configuredScheme = configured.scheme ?: return false
+        val requestHost = request.host?.takeIf { it.isNotBlank() } ?: return false
+        val configuredHost = configured.host?.takeIf { it.isNotBlank() } ?: return false
+        if (!requestScheme.equals(configuredScheme, ignoreCase = true) ||
+            !requestHost.equals(configuredHost, ignoreCase = true) ||
             effectivePort(request) != effectivePort(configured)
         ) return false
 
