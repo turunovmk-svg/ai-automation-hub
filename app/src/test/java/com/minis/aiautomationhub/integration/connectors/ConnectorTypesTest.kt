@@ -72,7 +72,7 @@ class ConnectorTypesTest {
             type = ConnectorType.MCP
         )
         assertEquals(AuthMethod.NONE, config.authMethod)
-        assertEquals(emptyMap(), config.allowedHeaders)
+        assertEquals(emptyMap<String, String>(), config.allowedHeaders)
         assertEquals(10_000L, config.connectTimeoutMs)
         assertEquals(15_000L, config.readTimeoutMs)
         assertEquals(100_000L, config.maxRequestBytes)
