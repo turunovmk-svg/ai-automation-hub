@@ -222,10 +222,13 @@ class McpClientImpl(
     }
 
     private fun parseToolsResult(result: Any?, serverId: String): List<McpTool> {
+        // McpProtocol converts nested JSON objects to Maps and arrays to Lists.
+        // Normalize that representation before reading the tools/list payload.
         val resultObj = when (val r = result) {
             is org.json.JSONObject -> r
-            else -> throw IllegalStateException("Ожидался JSON-объект в ответе tools/list")
-        }
+            is Map<*, *> -> r.toJsonValue() as? org.json.JSONObject
+            else -> null
+        } ?: throw IllegalStateException("Ожидался JSON-объект в ответе tools/list")
         val toolsArray = resultObj.optJSONArray("tools") ?: return emptyList()
         val tools = mutableListOf<McpTool>()
         for (i in 0 until toolsArray.length()) {
@@ -289,5 +292,20 @@ private fun fromJsonValue(any: Any?): Any {
             list
         }
         else -> any
+    }
+}
+
+private fun Any?.toJsonValue(): Any {
+    return when (this) {
+        null -> org.json.JSONObject.NULL
+        is Map<*, *> -> org.json.JSONObject().apply {
+            this@toJsonValue.forEach { (key, value) ->
+                if (key is String) put(key, value.toJsonValue())
+            }
+        }
+        is Iterable<*> -> org.json.JSONArray().apply {
+            this@toJsonValue.forEach { put(it.toJsonValue()) }
+        }
+        else -> this
     }
 }

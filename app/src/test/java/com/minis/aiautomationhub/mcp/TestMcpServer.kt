@@ -73,11 +73,17 @@ class TestMcpServer private constructor(
             while (true) {
                 line = readHttpLine(input)
                 if (line.isNullOrBlank()) break
-                if (line.startsWith("Content-Length:")) {
-                    contentLength = line.substringAfter(":").trim().toInt()
-                }
-                if (line.startsWith("Authorization:")) {
-                    authHeader = line.substringAfter(":").trim()
+                // HTTP header names are case-insensitive; do not make the test
+                // server depend on the exact casing chosen by OkHttp.
+                val headerName = line.substringBefore(':').trim()
+                val headerValue = line.substringAfter(':', "").trim()
+                when {
+                    headerName.equals("Content-Length", ignoreCase = true) -> {
+                        contentLength = headerValue.toIntOrNull() ?: 0
+                    }
+                    headerName.equals("Authorization", ignoreCase = true) -> {
+                        authHeader = headerValue
+                    }
                 }
             }
 

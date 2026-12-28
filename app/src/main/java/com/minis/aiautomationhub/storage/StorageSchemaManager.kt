@@ -372,11 +372,24 @@ class StorageSchemaManager private constructor(
                     }
 
                     // Each record must be a JSON object, not a primitive, array, or null.
-                    val parsedRecord = try {
-                        JsonParser.parseString(valueStr)
-                    } catch (e: Exception) {
-                        null
+                    val trimmedValue = valueStr.trim()
+                    // Gson's parser is lenient and can treat bare text such as
+                    // "not-json" as an unquoted string. Reject invalid literals
+                    // before parsing, while still allowing valid JSON scalar values.
+                    val validLiteral = when {
+                        trimmedValue.startsWith("n") -> trimmedValue == "null"
+                        trimmedValue.startsWith("t") -> trimmedValue == "true"
+                        trimmedValue.startsWith("f") -> trimmedValue == "false"
+                        trimmedValue.firstOrNull()?.isLetter() == true -> false
+                        else -> true
                     }
+                    val parsedRecord = if (validLiteral) {
+                        try {
+                            JsonParser.parseString(trimmedValue)
+                        } catch (e: Exception) {
+                            null
+                        }
+                    } else null
                     if (parsedRecord == null || parsedRecord.isJsonNull || parsedRecord.isJsonArray) {
                         errors.add("Ключ ${storeKey}/${keyStr}: ожидался JSON-объект или скалярное значение")
                         skippedRecords++
