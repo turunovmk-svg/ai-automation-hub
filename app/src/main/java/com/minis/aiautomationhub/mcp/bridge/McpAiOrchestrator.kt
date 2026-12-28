@@ -17,6 +17,8 @@ import com.minis.aiautomationhub.script.automation.ScriptExecutor
 import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.script.ScriptStep
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import java.time.Instant
 import org.json.JSONObject
 
@@ -155,7 +157,18 @@ class McpAiOrchestrator(
 
                             // 6. Выполняем настоящий MCP-вызов
                             executionLog.add("Шаг $index: вызов MCP-инструмента $toolName на сервере $serverId")
-                            val callResult = mcpClient.callTool(serverId, toolName, arguments)
+                            val callResult = try {
+                                withTimeout(maxCallTimeoutMs) {
+                                    mcpClient.callTool(serverId, toolName, arguments)
+                                }
+                            } catch (_: TimeoutCancellationException) {
+                                McpToolCallResult.Error("Истекло время ожидания ответа MCP-инструмента")
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                // Do not expose transport exceptions that may contain endpoint or credential data.
+                                McpToolCallResult.Error("Внутренняя ошибка при вызове MCP-инструмента")
+                            }
 
                             when (val cr = callResult) {
                                 is McpToolCallResult.Success -> {
