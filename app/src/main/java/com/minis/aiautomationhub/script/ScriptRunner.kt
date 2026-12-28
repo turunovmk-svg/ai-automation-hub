@@ -263,12 +263,24 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
                 durationMs = 0,
                 error = "PENDING_CONFIRMATION_STEP_UNKNOWN"
             )
-            if (loadCheckpoint(script) == null) {
+            val checkpoint = loadCheckpoint(script)
+            if (checkpoint == null) {
                 return ExecutionResult(
                     status = ScriptStatus.FAILED,
                     log = listOf("Нет корректной контрольной точки для безопасного продолжения; подтверждение сохранено без выполнения"),
                     durationMs = 0,
                     error = "RESUME_CHECKPOINT_MISSING_OR_INVALID"
+                )
+            }
+            // A valid checkpoint for this workflow is not enough: bind the one-shot
+            // approval to the exact top-level step at the saved resume index. Otherwise a
+            // stale/mismatched pending row could be consumed and turn into a second prompt.
+            if (script.steps.getOrNull(checkpoint.stepIndex)?.id != approvedStepId) {
+                return ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = listOf("Подтверждение не соответствует шагу контрольной точки; действие не запускалось"),
+                    durationMs = 0,
+                    error = "PENDING_CONFIRMATION_CHECKPOINT_MISMATCH"
                 )
             }
 
