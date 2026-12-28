@@ -306,16 +306,12 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         // Resume already rejects missing or invalidated checkpoints.
         if (!prefs.putStringSync(checkpointKey, gson.toJson(checkpoint))) {
             val removed = prefs.removeSync(checkpointKey) && prefs.getString(checkpointKey, null) == null
-            val tombstoneSaved = !removed && prefs.putStringSync(
-                checkpointKey,
-                gson.toJson(checkpoint.copy(invalidated = true))
-            )
+            if (!removed) {
+                prefs.putStringSync(checkpointKey, gson.toJson(checkpoint.copy(invalidated = true)))
+            }
             // If storage is completely unavailable neither invalidation strategy can be
             // guaranteed; still stop execution and surface a typed checkpoint failure.
             // Never misreport this as a successful checkpoint write.
-            if (!removed && !tombstoneSaved) {
-                throw CheckpointPersistenceException()
-            }
             throw CheckpointPersistenceException()
         }
     }
