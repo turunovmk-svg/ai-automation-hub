@@ -81,19 +81,24 @@ class ScriptResumeRegressionTest {
         // 1) Запуск доставляет t1, затем отменяется сразу после его фиксации в checkpoint.
         val host1 = CountingHost()
         var checkpoint: ExecutionCheckpoint? = null
-        ScriptEngine(host1, checkpointListener = { idx, vars, completed ->
-            checkpoint = ExecutionCheckpoint("s2", idx, vars, completed, workflowFingerprint = executionFingerprint(script))
+        ScriptEngine(host1, checkpointStateListener = { idx, vars, completed, secretDerived, inFlight ->
+            checkpoint = ExecutionCheckpoint(
+                "s2", idx, vars, completed,
+                secretDerivedVariables = secretDerived,
+                workflowFingerprint = executionFingerprint(script),
+                inFlightStepIds = inFlight
+            )
         }, isCancelled = { host1.sent.size >= 1 }).execute(script)
         assertEquals("Первое уведомление должно быть доставлено", 1, host1.sent.size)
-        assertTrue("t1 в чекпоинте", checkpoint!!.completedStepIds.contains("t1"))
-        assertFalse("t2 НЕ в чекпоинте", checkpoint!!.completedStepIds.contains("t2"))
+        assertTrue("Родительская ветка остаётся в полёте до фиксации результата", checkpoint!!.inFlightStepIds.contains("c1"))
+        assertTrue("Неоднозначный checkpoint не объявляет ветку завершённой", "c1" !in checkpoint!!.completedStepIds)
 
-        // 2) Resume: t1 НЕ повторяется, t2 выполняется ровно один раз
+        // 2) Вложенный checkpoint неоднозначен: безопаснее остановиться, чем повторить эффект.
         val host2 = CountingHost()
         val result = ScriptEngine(host2).execute(script, resumeFrom = checkpoint)
-        assertEquals(ScriptStatus.COMPLETED, result.status)
-        assertEquals(1, host2.sent.size)
-        assertEquals("Доклад|часть2", host2.sent.first())
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("AMBIGUOUS_IN_FLIGHT_STEP", result.error)
+        assertTrue("При небезопасном resume новые эффекты не запускаются", host2.sent.isEmpty())
     }
 
     @Test
@@ -120,17 +125,23 @@ class ScriptResumeRegressionTest {
         val host1 = CountingHost()
         var checkpoint: ExecutionCheckpoint? = null
         // Падаем после 2-го уведомления (1-е — SetVariable, 2-е — body)
-        ScriptEngine(host1, checkpointListener = { idx, vars, completed ->
-            checkpoint = ExecutionCheckpoint("s3", idx, vars, completed, workflowFingerprint = executionFingerprint(script))
+        ScriptEngine(host1, checkpointStateListener = { idx, vars, completed, secretDerived, inFlight ->
+            checkpoint = ExecutionCheckpoint(
+                "s3", idx, vars, completed,
+                secretDerivedVariables = secretDerived,
+                workflowFingerprint = executionFingerprint(script),
+                inFlightStepIds = inFlight
+            )
         }, isCancelled = { host1.sent.size >= 2 }).execute(script)
 
         assertEquals("Две первые итерации выполнены до отмены", 2, host1.sent.size)
+        assertTrue("Незавершённый цикл помечен как выполняющийся", checkpoint!!.inFlightStepIds.contains("fe1"))
         val host2 = CountingHost()
         val result = ScriptEngine(host2).execute(script, resumeFrom = checkpoint)
         // Checkpoint не содержит номер итерации. Fail closed безопаснее,
         // чем повторно отправлять уже выполненные уведомления из тела цикла.
         assertEquals(ScriptStatus.FAILED, result.status)
-        assertEquals("UNSAFE_CONTROL_FLOW_RESUME", result.error)
+        assertEquals("AMBIGUOUS_IN_FLIGHT_STEP", result.error)
         assertTrue("При небезопасном resume новые эффекты не запускаются", host2.sent.isEmpty())
     }
 
