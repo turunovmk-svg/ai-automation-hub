@@ -29,7 +29,7 @@ open class TikTokConnector(
     )
     override val availableActions: List<String> = listOf("verifyUser", "publishText")
 
-    override val config: ConnectorConfig = ConnectorConfig(
+    open override val config: ConnectorConfig = ConnectorConfig(
         id = "tiktok",
         name = "TikTok",
         description = description,
