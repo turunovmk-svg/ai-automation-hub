@@ -122,9 +122,9 @@ class TikTokConnectorTest {
         override suspend fun makeRequest(
             method: String,
             url: String,
-            headers: Map<String, String> = emptyMap(),
-            body: String? = null,
-            isCancelled: () -> Boolean = { false }
+            headers: Map<String, String>,
+            body: String?,
+            isCancelled: () -> Boolean
         ): com.minis.aiautomationhub.script.HttpResult {
             return makeRequestResults[url] ?: super.makeRequest(method, url, headers, body, isCancelled)
         }
