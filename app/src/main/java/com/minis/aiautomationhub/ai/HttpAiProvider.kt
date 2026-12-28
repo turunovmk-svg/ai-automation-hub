@@ -29,7 +29,7 @@ class HttpAiProvider(
     private val apiKeySecretName: String,
     private val secretStore: SecretStore,
     private val httpEngine: HttpEngine = HttpEngine(),
-    private val timeoutMs: Long = 60_000
+    private val timeoutMs: Int = 60000
 ) : AiProvider {
 
     override val name: String get() = "http-ai"
@@ -91,7 +91,7 @@ class HttpAiProvider(
     }
 
     fun generate(description: String, existingScriptIds: Set<String>): AiResult {
-        val timeoutMs: Long = 60_000
+        val timeoutMs: Int = 60000
         if (description.isBlank()) {
             return AiResult.Error("Введите описание сценария")
         }
