@@ -546,6 +546,27 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `resume fails closed when a step outcome is ambiguous`() = runTest {
+        val script = ScriptDefinition(
+            id = "ambiguous-resume", name = "Неоднозначное восстановление",
+            steps = listOf(ScriptStep.Log("не повторять автоматически", id = "side-effect"))
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            completedStepIds = emptySet(),
+            workflowFingerprint = executionFingerprint(script),
+            inFlightStepIds = setOf("side-effect")
+        )
+
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("AMBIGUOUS_IN_FLIGHT_STEP", result.error)
+        assertTrue(result.log.any { it.contains("исход") && it.contains("не подтверждён") })
+    }
+
+    @Test
     fun `numeric comparison across operators`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Числа",
