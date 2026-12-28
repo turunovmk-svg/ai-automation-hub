@@ -252,6 +252,21 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         return true
     }
 
+    /**
+     * Remove a stale approval only when its exact record belongs to a deleted workflow.
+     * The checkpoint is cleared first so a failed record deletion can be retried safely.
+     */
+    fun discardOrphanedPendingConfirmation(confirmationId: String, scriptId: String): Boolean {
+        val repository = ScriptRepository.getInstance(context)
+        if (repository.getScriptById(scriptId) != null) return false
+        val pending = repository.listPendingConfirmations()
+            .firstOrNull { it.id == confirmationId && it.scriptId == scriptId && it.confirmed == null }
+            ?: return false
+        clearCheckpoint(scriptId)
+        if (hasCheckpoint(scriptId)) return false
+        return repository.deletePendingConfirmation(pending.id)
+    }
+
     // --- Checkpoints (SharedPreferences + Gson) ---
 
     private fun saveCheckpoint(
