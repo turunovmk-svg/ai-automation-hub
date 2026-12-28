@@ -6,6 +6,10 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.minis.aiautomationhub.android.AndroidSecretStore
 
+/** A fresh WorkManager retry must not ignore a checkpoint and replay earlier side effects. */
+internal fun shouldRequireExplicitResume(hasCheckpoint: Boolean, resumeRequested: Boolean): Boolean =
+    hasCheckpoint && !resumeRequested
+
 /**
  * Фоновый исполнитель сценария (WorkManager).
  *
@@ -47,6 +51,17 @@ class ScriptRunnerWorker(
         ScheduleManager(applicationContext).markExecutionStarted(scriptId)
 
         val runner = ScriptRunner(applicationContext)
+        // WorkManager can rerun a Worker after process death. Never interpret that retry
+        // as a fresh run when an earlier checkpoint exists: require explicit resume so
+        // invalid/in-flight checkpoints fail closed instead of repeating remote effects.
+        if (shouldRequireExplicitResume(runner.hasCheckpoint(scriptId), resume)) {
+            return Result.failure(
+                workDataOf(
+                    KEY_ERROR to "CHECKPOINT_REQUIRES_EXPLICIT_RESUME",
+                    KEY_STATUS to "resume_required"
+                )
+            )
+        }
         val result = try {
             runner.run(script, resume = resume, confirmationHandler = null)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
