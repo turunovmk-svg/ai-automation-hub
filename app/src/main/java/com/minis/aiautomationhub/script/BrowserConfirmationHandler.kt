@@ -2,6 +2,7 @@ package com.minis.aiautomationhub.script
 
 import com.minis.aiautomationhub.ui.BrowserScreen
 import com.minis.aiautomationhub.script.BrowserPauseManager
+import kotlinx.coroutines.CompletableDeferred
 
 /**
  * Handler for browser action confirmations.
