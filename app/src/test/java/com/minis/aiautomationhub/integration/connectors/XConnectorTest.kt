@@ -170,6 +170,7 @@ class XConnectorTest {
         secretStore = testSecrets,
         httpEngine = com.minis.aiautomationhub.script.HttpEngine()
     ) {
+        override var config: ConnectorConfig = super.config
         private val makeRequestResults = mutableMapOf<String, HttpResult>()
 
         fun setMakeRequestResult(url: String, result: HttpResult) {
