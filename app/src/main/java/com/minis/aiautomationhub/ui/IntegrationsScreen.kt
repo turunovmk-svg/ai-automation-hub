@@ -56,6 +56,7 @@ import com.minis.aiautomationhub.integration.TikTokOAuthManager
 import com.minis.aiautomationhub.integration.TikTokPublisher
 import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.ModelGson
+import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.ui.IndexStatus
 import com.minis.aiautomationhub.ui.RouteStep
 import com.minis.aiautomationhub.ui.CommonIcons
@@ -79,6 +80,7 @@ fun IntegrationsScreen(
 ) {
     val colors = hubColors()
     val typography = hubTypography()
+    val repository = ScriptRepository.getInstance(context)
     // Реальные проверки состояния
     val secure = SecurePreferences.getInstance(context)
 
