@@ -106,8 +106,8 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
                 host = host,
                 confirmationHandler = confirmationHandler,
                 isCancelled = { cancelFlag.get() },
-                checkpointStateListener = { index, vars, completed, secretDerived ->
-                    saveCheckpoint(script, index, vars, completed, secretDerived)
+                checkpointStateListener = { index, vars, completed, secretDerived, inFlight ->
+                    saveCheckpoint(script, index, vars, completed, secretDerived, inFlight)
                 },
                 maxHttpTimeoutMs = maxHttpTimeoutMs
             )
@@ -289,7 +289,8 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         stepIndex: Int,
         variables: Map<String, ScriptValue>,
         completed: Set<String>,
-        secretDerivedVariables: Set<String>
+        secretDerivedVariables: Set<String>,
+        inFlightStepIds: Set<String>
     ) {
         val checkpoint = ExecutionCheckpoint(
             scriptId = script.id,
@@ -297,7 +298,8 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
             variables = variables,
             completedStepIds = completed,
             secretDerivedVariables = secretDerivedVariables,
-            workflowFingerprint = executionFingerprint(script)
+            workflowFingerprint = executionFingerprint(script),
+            inFlightStepIds = inFlightStepIds
         )
         val checkpointKey = "cp_${script.id}"
         // Continuing after a failed durable checkpoint is unsafe. The previous checkpoint
@@ -325,6 +327,7 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
             // or repeat side effects.
             if (checkpoint.scriptId != script.id ||
                 checkpoint.invalidated ||
+                checkpoint.inFlightStepIds.isNotEmpty() ||
                 checkpoint.workflowFingerprint != executionFingerprint(script) ||
                 checkpoint.stepIndex !in script.steps.indices ||
                 checkpoint.variables == null ||
