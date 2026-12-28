@@ -9,7 +9,7 @@ class BrowserConfirmationTest {
     @Test
     fun `explicit confirmation required for mutating operations`() {
         // BrowserOperation.READ_TEXT should NOT require confirmation
-        assertFalse(BrowserOperation.REQUIRES_EXPLICIT_CONFIRMATION_INLINE_READ_TEXT)
+        assertFalse(BrowserOperation.READ_TEXT.requiresExplicitConfirmation())
 
         // Other operations SHOULD require confirmation
         assertTrue(BrowserOperation.FILL.requiresExplicitConfirmation())
