@@ -298,13 +298,21 @@ class AutomationEngine(
                 lastError.contains("429", ignoreCase = true)
         )
 
-        val shouldRetry = isIdempotent || isNetworkError
+        // A network timeout does not prove that a remote side effect did not happen.
+        // Retry only when the HTTP method is idempotent AND the failure is transient.
+        // In particular, never automatically replay POST after an ambiguous outcome.
+        val shouldRetry = isIdempotent && isNetworkError
         val delayMs = if (shouldRetry) (1000L * (retryCount + 1)) else 0L
 
         return RetryDecision(
             shouldRetry = shouldRetry,
             retryDelayMs = delayMs,
-            reason = if (shouldRetry) "Повтор разрешён (идемпотентный/сетевая ошибка)" else "Повтор не разрешён (неидемпотентная операция)"
+            reason = when {
+                shouldRetry -> "Повтор разрешён (идемпотентный метод и временная сетевая ошибка)"
+                !isIdempotent && isNetworkError -> "Повтор запрещён: результат неидемпотентной операции неоднозначен"
+                isIdempotent -> "Повтор запрещён: ошибка не распознана как временная сетевая"
+                else -> "Повтор запрещён: неидемпотентная операция"
+            }
         )
     }
 
