@@ -39,7 +39,7 @@ class TikTokConnectorTest {
                 errorMessage = null
             )
         )
-        connector.secretStore.values["TIKTOK_ACCESS_TOKEN"] = "fake-token"
+        connector.testSecrets.values["TIKTOK_ACCESS_TOKEN"] = "fake-token"
 
         val result = connector.testConnection()
         assertTrue(result.success)
@@ -48,7 +48,7 @@ class TikTokConnectorTest {
 
     @Test
     fun `test connection token not configured`() = runBlocking {
-        connector.secretStore.values.remove("TIKTOK_ACCESS_TOKEN")
+        connector.testSecrets.values.remove("TIKTOK_ACCESS_TOKEN")
 
         val result = connector.testConnection()
         assertFalse(result.success)
@@ -66,7 +66,7 @@ class TikTokConnectorTest {
                 errorMessage = "Unauthorized"
             )
         )
-        connector.secretStore.values["TIKTOK_ACCESS_TOKEN"] = "fake-token"
+        connector.testSecrets.values["TIKTOK_ACCESS_TOKEN"] = "fake-token"
 
         val result = connector.testConnection()
         assertFalse(result.success)
@@ -84,7 +84,7 @@ class TikTokConnectorTest {
                 errorMessage = null
             )
         )
-        connector.secretStore.values["TIKTOK_ACCESS_TOKEN"] = "fake-token"
+        connector.testSecrets.values["TIKTOK_ACCESS_TOKEN"] = "fake-token"
 
         val result = connector.call(action = "verifyUser", params = emptyMap())
         assertTrue(result is ConnectorResult.Success)
@@ -109,10 +109,13 @@ class TikTokConnectorTest {
 
     // ==================== TEST DOUBLE ====================
 
-    private class TestTikTokConnector : TikTokConnector(
-        secretStore = TestSecretStore(),
+    private class TestTikTokConnector(
+        val testSecrets: TestSecretStore = TestSecretStore()
+    ) : TikTokConnector(
+        secretStore = testSecrets,
         httpEngine = com.minis.aiautomationhub.script.HttpEngine()
     ) {
+        override var config: ConnectorConfig = super.config
         private val makeRequestResults = mutableMapOf<String, HttpResult>()
 
         fun setMakeRequestResult(url: String, result: HttpResult) {
