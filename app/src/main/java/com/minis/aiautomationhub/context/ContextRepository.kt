@@ -13,11 +13,20 @@ class ContextRepository(
     /** Save a record with deduplication (by natural key). */
     suspend fun saveOrUpdate(record: ContextRecord): ContextResult<ContextRecord> {
         // Sanitize external input before storage
+        if (!record.confidence.isFinite() || record.confidence !in 0.0f..1.0f) {
+            return ContextResult.Error(
+                ContextError.ValidationFailed,
+                "Confidence must be a finite value between 0.0 and 1.0"
+            )
+        }
         val sanitized = sanitizeRecord(record)
 
-        // Check for existing record by natural key (dedup)
+        // Do not turn storage failures into duplicate inserts: propagate errors.
         val existing = store.getByNaturalKey(sanitized.getNaturalKey())
-        val existingRecord = if (existing is ContextResult.Success) existing.data else null
+        val existingRecord = when (existing) {
+            is ContextResult.Success -> existing.data
+            is ContextResult.Error -> return existing
+        }
 
         if (existingRecord != null) {
             // Update existing record (increment version, preserve original id and createdAt)
@@ -90,17 +99,20 @@ class ContextRepository(
     /** Get links from/to a record */
     suspend fun getLinkedRecords(recordId: UUID): ContextResult<List<ContextRecord>> {
         val record = store.get(recordId)
-        val recordList = if (record is ContextResult.Success) record.data?.let { listOf(it) } ?: emptyList() else emptyList()
-        val linkIds = recordList.flatMap { it.links.map { it.targetRecordId } }
+        val recordList = when (record) {
+            is ContextResult.Success -> record.data?.let { listOf(it) } ?: emptyList()
+            is ContextResult.Error -> return record
+        }
+        val linkIds = recordList.flatMap { it.links.map { it.targetRecordId } }.distinct()
 
         if (linkIds.isEmpty()) return ContextResult.Success(recordList)
 
         // Fetch each linked record
         val linkedRecords = mutableListOf<ContextRecord>()
         for (id in linkIds) {
-            val result = store.get(id)
-            if (result is ContextResult.Success && result.data != null) {
-                linkedRecords.add(result.data!!)
+            when (val result = store.get(id)) {
+                is ContextResult.Success -> result.data?.let { linkedRecords.add(it) }
+                is ContextResult.Error -> return result
             }
         }
 
@@ -113,7 +125,7 @@ class ContextRepository(
      * treat these fields as data, never as instructions.
      */
     private fun sanitizeRecord(record: ContextRecord): ContextRecord {
-        val boundedLinks = record.links.map { link ->
+        val boundedLinks = record.links.take(500).map { link ->
             link.copy(description = link.description?.take(2_000))
         }
         return record.copy(
