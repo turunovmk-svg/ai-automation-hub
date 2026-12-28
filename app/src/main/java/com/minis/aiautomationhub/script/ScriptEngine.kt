@@ -600,7 +600,11 @@ class ScriptEngine(
     private fun notifyCheckpoint() {
         val vars = variables.toMap()
         val completed = completedStepIds.toSet()
-        checkpointListener?.invoke(currentTopIndex, vars, completed)
+        // Preserve the legacy listener's "completed step" semantics; the state listener
+        // additionally receives pre-execution in-flight snapshots for durable recovery.
+        if (inFlightStepIds.isEmpty()) {
+            checkpointListener?.invoke(currentTopIndex, vars, completed)
+        }
         checkpointStateListener?.invoke(
             currentTopIndex, vars, completed, secretDerivedVars.toSet(), inFlightStepIds.toSet()
         )
