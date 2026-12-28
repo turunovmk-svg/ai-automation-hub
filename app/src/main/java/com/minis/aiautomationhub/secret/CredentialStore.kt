@@ -110,6 +110,27 @@ class CredentialStore private constructor(
     }
 
     /**
+     * Removes all Keystore secrets and encrypted tokens/configuration.
+     * Every item is attempted even if another removal fails.
+     */
+    fun purgeAllCredentials(): Boolean {
+        var success = true
+        val names = runCatching { keystore.names() }.getOrElse {
+            success = false
+            emptyList()
+        }
+        for (name in names) {
+            val removed = runCatching {
+                keystore.delete(name)
+                true
+            }.getOrDefault(false)
+            if (!removed) success = false
+        }
+        if (!securePrefs.clearSync()) success = false
+        return success
+    }
+
+    /**
      * Получает SecretValue с проверкой на повреждение.
      * Если_secret повреждён — возвращает null и не пытается восстановить.
      */
