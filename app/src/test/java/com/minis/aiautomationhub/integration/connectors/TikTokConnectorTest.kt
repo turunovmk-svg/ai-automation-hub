@@ -23,9 +23,10 @@ class TikTokConnectorTest {
         assertEquals("TikTok", connector.name)
         assertEquals(ConnectorType.REST_API, connector.type)
         assertTrue(connector.capabilities.contains(ConnectorCapability.READ))
-        assertTrue(connector.capabilities.contains(ConnectorCapability.WRITE))
-        assertTrue(connector.capabilities.contains(ConnectorCapability.REQUIRES_PERMISSION))
-        assertTrue(connector.requiresPermission)
+        assertFalse(connector.capabilities.contains(ConnectorCapability.WRITE))
+        assertFalse(connector.capabilities.contains(ConnectorCapability.REQUIRES_PERMISSION))
+        assertFalse(connector.requiresPermission)
+        assertFalse(connector.availableActions.contains("publishText"))
     }
 
     @Test
