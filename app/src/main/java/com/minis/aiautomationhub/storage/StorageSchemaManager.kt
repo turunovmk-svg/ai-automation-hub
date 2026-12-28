@@ -317,7 +317,7 @@ class StorageSchemaManager private constructor(
             var totalRecords = 0
             var skippedRecords = 0
             val errors = mutableListOf<String>()
-            val pendingEditors = mutableListOf<SharedPreferences.Editor>()
+            val pendingEditors = mutableListOf<Pair<SharedPreferences, SharedPreferences.Editor>>()
 
             data.entries.forEach storeLoop@ { (storeName, storeData) ->
                 val storeMap = storeData as? Map<*, *> ?: run {
@@ -380,7 +380,7 @@ class StorageSchemaManager private constructor(
                 }
 
                 if (!validateOnly) {
-                    pendingEditors.add(editor)
+                    pendingEditors.add(prefs to editor)
                 }
             }
 
@@ -408,15 +408,27 @@ class StorageSchemaManager private constructor(
                 )
             }
 
-            pendingEditors.forEach { editor ->
+            // Snapshot affected stores so a failed commit cannot leave a partial import.
+            val snapshots = pendingEditors.associate { (prefs, _) ->
+                prefs to prefs.all.mapValues { (_, value) ->
+                    if (value is Set<*>) value.toSet() else value
+                }
+            }
+            for ((prefs, editor) in pendingEditors) {
                 if (!editor.commit()) {
+                    val rollbackSucceeded = snapshots.all { (targetPrefs, snapshot) ->
+                        restoreStoreSnapshot(targetPrefs, snapshot)
+                    }
                     return ImportResult(
                         success = false,
                         importedAt = importedAt,
                         storeCount = data.size,
-                        totalRecords = totalRecords,
+                        totalRecords = 0,
                         skippedRecords = skippedRecords,
-                        errors = listOf("Не удалось сохранить импортированные данные")
+                        errors = listOf(
+                            "Не удалось сохранить импортированные данные" +
+                                if (rollbackSucceeded) "; изменения отменены" else "; откат выполнен не полностью"
+                        )
                     )
                 }
             }
@@ -520,6 +532,7 @@ class StorageSchemaManager private constructor(
      * Удаляет все данные указанного хранилища (включая связанные секреты).
      */
     fun purgeStore(storeName: String): Boolean {
+        if (storeName !in SchemaVersion.CURRENT) return false
         val prefs = getStorePreferences(storeName)
         return prefs.edit().clear().commit()
     }
