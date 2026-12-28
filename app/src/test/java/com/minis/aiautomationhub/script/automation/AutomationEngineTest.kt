@@ -118,10 +118,10 @@ class AutomationEngineTest {
                     operator = ">=",
                     right = com.minis.aiautomationhub.script.ScriptValue.Num(80.0),
                     onTrue = listOf(
-                        ScriptStep.Notification(title = "Успех", message = "Балл высокий")
+                        ScriptStep.Notification(title = "Успех", text = "Балл высокий")
                     ),
                     onFalse = listOf(
-                        ScriptStep.Notification(title = "Предупреждение", message = "Балл низкий")
+                        ScriptStep.Notification(title = "Предупреждение", text = "Балл низкий")
                     )
                 )
             )
