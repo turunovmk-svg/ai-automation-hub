@@ -42,7 +42,7 @@ import org.json.JSONObject
  */
 class McpAiOrchestratorE2ETest {
 
-    private val testPort = 19878
+    private val testPort = java.net.ServerSocket(0).use { it.localPort }
 
     @Before
     fun setUp() {
