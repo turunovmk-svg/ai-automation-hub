@@ -109,6 +109,17 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
             )
 
             val checkpoint = if (resume) loadCheckpoint(script) else null
+            if (resume && checkpoint == null) {
+                // Never turn a failed/invalid resume into a fresh run: that could repeat
+                // external side effects that completed before the checkpoint was lost.
+                val invalidResume = ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = listOf("Невозможно безопасно продолжить: контрольная точка отсутствует или не соответствует сценарию."),
+                    durationMs = 0,
+                    error = "RESUME_CHECKPOINT_MISSING_OR_INVALID"
+                )
+                return@withContext recordExecution(script, invalidResume)
+            }
             // Чекпоинт НЕ удаляем заранее: если возобновлённый запуск упадёт,
             // он должен остаться для следующего resume.
             val result = engine.execute(script, resumeFrom = checkpoint)
