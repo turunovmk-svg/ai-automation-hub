@@ -4,7 +4,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.BeforeEach
-
+import java.util.UUID
+import kotlin.test.*
 /**
  * Unit tests for ContextStore interface and SqliteContextStore implementation.
  * Tests verify CRUD operations, deduplication, search, and integrity checking.
