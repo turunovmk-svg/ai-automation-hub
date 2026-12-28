@@ -10,7 +10,7 @@ import java.net.URI
  * Проверяет только connectivity к базовому URL (GET корня) без отправки API-ключа.
  * Не выполняет никаких операций с моделью.
  */
-class AiEndpointConnector(
+open class AiEndpointConnector(
     secretStore: SecretStore,
     httpEngine: HttpEngine = HttpEngine()
 ) : RestApiConnector(secretStore, httpEngine) {
