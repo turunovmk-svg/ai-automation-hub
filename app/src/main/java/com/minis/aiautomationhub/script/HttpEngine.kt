@@ -227,7 +227,8 @@ fun requiresHttpsForSensitiveHttpRequest(
     fun sensitiveName(name: String): Boolean {
         val normalized = name.lowercase().replace("-", "").replace("_", "")
         return normalized.contains("authorization") ||
-            normalized.contains("key") ||
+            (normalized == "key" || normalized.contains("apikey") || normalized.contains("privatekey") ||
+                normalized.contains("clientkey") || normalized.contains("subscriptionkey") || normalized.contains("accesskey")) ||
             normalized.contains("token") ||
             normalized.contains("secret") ||
             normalized.contains("password") ||
