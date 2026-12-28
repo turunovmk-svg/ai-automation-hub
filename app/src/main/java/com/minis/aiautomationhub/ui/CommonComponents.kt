@@ -67,6 +67,17 @@ fun androidx.compose.foundation.layout.ColumnScope.commonSheet(
 }
 
 @Composable
+fun commonStatusBar() {
+    val colors = hubColors()
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(3.dp)
+            .background(colors.plot)
+    )
+}
+
+@Composable
 fun commonMarginalia(text: String = "AI AUTOMATION HUB · WORKSPACE") {
     val colors = hubColors()
     val typography = hubTypography()
