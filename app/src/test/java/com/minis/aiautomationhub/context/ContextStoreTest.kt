@@ -1,9 +1,8 @@
 package com.minis.aiautomationhub.context
 
-import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertDoesNotThrow
-import org.junit.jupiter.api.assertThrows
-import org.junit.jupiter.api.BeforeEach
+import org.junit.Test
+import org.junit.Assert.*
+import java.util.UUID
 
 /**
  * Unit tests for ContextStore interface and SqliteContextStore implementation.
