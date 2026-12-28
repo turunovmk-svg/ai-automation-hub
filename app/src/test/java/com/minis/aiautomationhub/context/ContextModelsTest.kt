@@ -1,11 +1,7 @@
 package com.minis.aiautomationhub.context
 
-import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertDoesNotThrow
-import org.junit.jupiter.api.assertThrows
-import org.junit.jupiter.api.BeforeEach
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import org.junit.Test
+import kotlin.test.*
 
 /**
  * Unit tests for ContextRecord models and utilities.
@@ -122,7 +118,7 @@ class ContextModelsTest {
 
     @Test
     fun `ContextCompiler compiles with budget enforcement`() {
-        val compiler = ContextCompiler()
+        val compiler = ContextCompiler
 
         val records = listOf(
             ContextRecord(type = ContextRecordType.IDENTITY, confidence = 1.0f, source = ContextSource.SYSTEM),
@@ -144,7 +140,7 @@ class ContextModelsTest {
 
     @Test
     fun `ContextCompiler includes selection logic`() {
-        val compiler = ContextCompiler()
+        val compiler = ContextCompiler
 
         val records = listOf(
             ContextRecord(type = ContextRecordType.TASK, confidence = 1.0f),
@@ -163,13 +159,13 @@ class ContextModelsTest {
 
     @Test
     fun `ContextCompiler defaults to 4000 max tokens`() {
-        val compiler = ContextCompiler()
+        val compiler = ContextCompiler
         assertEquals(4000, compiler.defaultMaxTokens())
     }
 
     @Test
     fun `ContextCompiler estimates tokens`() {
-        val compiler = ContextCompiler()
+        val compiler = ContextCompiler
 
         val records = listOf(
             ContextRecord(type = ContextRecordType.IDENTITY),
@@ -182,7 +178,7 @@ class ContextModelsTest {
 
     @Test
     fun `CompiledContext exclusionReason when budget exceeded`() {
-        val compiler = ContextCompiler()
+        val compiler = ContextCompiler
 
         // Create many records to exceed budget
         val manyRecords = List(10) { ContextRecord(type = ContextRecordType.IDENTITY, confidence = 1.0f) }
@@ -198,7 +194,7 @@ class ContextModelsTest {
 
     @Test
     fun `ContextCompiler has records when within budget`() {
-        val compiler = ContextCompiler()
+        val compiler = ContextCompiler
 
         val records = listOf(
             ContextRecord(type = ContextRecordType.IDENTITY, confidence = 1.0f)
