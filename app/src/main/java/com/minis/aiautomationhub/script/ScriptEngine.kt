@@ -658,15 +658,12 @@ class ScriptEngine(
             try {
                 executeStep(step)
             } catch (confirmation: ConfirmationRequiredException) {
-                // ConfirmationRequiredException is raised before the requested action
-                // runs. Clear this action's marker so a top-level confirmation can resume;
-                // any still-active parent control-flow markers remain and fail closed.
-                if (step is ScriptStep.UserConfirmation) {
-                    // Only the confirmation step itself is known not to have executed.
-                    // A parent condition/loop is still active and must remain ambiguous.
-                    inFlightStepIds.remove(step.id)
-                    notifyCheckpoint()
-                }
+                // This exception is the contract that the requested action has not
+                // run yet, including publish steps that request their own approval.
+                // Remove only this step's marker. Any active parent control-flow marker
+                // remains and forces a fail-closed result instead of unsafe resume.
+                inFlightStepIds.remove(step.id)
+                notifyCheckpoint()
                 throw confirmation
             }
             inFlightStepIds.remove(step.id)
