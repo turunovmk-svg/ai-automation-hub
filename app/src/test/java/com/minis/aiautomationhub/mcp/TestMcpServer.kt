@@ -226,13 +226,16 @@ class TestMcpServer private constructor(
                 System.err.println(
                     "TestMcpServer response: status=200, bytes=${responseBytes.size}, bodyPrefix=${responseBody.take(100)}"
                 )
-                client.getOutputStream().use { output: OutputStream ->
-                    output.write(
-                        "HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${responseBytes.size}\r\nConnection: close\r\n\r\n".toByteArray(StandardCharsets.US_ASCII)
-                    )
-                    output.write(responseBytes)
-                    output.flush()
-                }
+                val responseHeaders =
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${responseBytes.size}\r\nConnection: close\r\n\r\n"
+                        .toByteArray(StandardCharsets.US_ASCII)
+                val completeResponse = responseHeaders + responseBytes
+                // Send the complete framed response in one write before half-closing
+                // the socket. This avoids the fixture closing the stream between
+                // the HTTP headers and body, which can surface as OkHttp EOF failures.
+                client.getOutputStream().write(completeResponse)
+                client.getOutputStream().flush()
+                client.shutdownOutput()
             } else {
                 // Notification - just acknowledge
                 client.getOutputStream().use { output: OutputStream ->
