@@ -183,7 +183,7 @@ abstract class RestApiConnector(
             val host = uri.host ?: ""
             val lowerHost = host.lowercase()
             val localAllowed = setOf("localhost", "127.0.0.1", "::1")
-            if (!lowerHost in localAllowed &&
+            if (lowerHost !in localAllowed &&
                 !lowerHost.startsWith("192.168.") &&
                 !lowerHost.startsWith("10.") &&
                 !lowerHost.startsWith("172.")
@@ -262,7 +262,7 @@ abstract class RestApiConnector(
             url = url,
             headers = requestHeaders,
             body = body,
-            timeoutMs = config.readTimeoutMs.toInt()
+            timeoutMs = config.readTimeoutMs.toLong()
         )
 
         return httpEngine.execute(spec, isCancelled)
