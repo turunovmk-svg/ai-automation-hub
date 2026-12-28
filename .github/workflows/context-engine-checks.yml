@@ -1,6 +1,6 @@
 name: Context Engine and Browser Agent Checks
 
-on:
+"on":
   push:
     branches:
       - fix/audit-browser-agent-context-engine
