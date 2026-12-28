@@ -141,7 +141,7 @@ class ScriptResumeRegressionTest {
         // Checkpoint не содержит номер итерации. Fail closed безопаснее,
         // чем повторно отправлять уже выполненные уведомления из тела цикла.
         assertEquals(ScriptStatus.FAILED, result.status)
-        assertEquals("AMBIGUOUS_IN_FLIGHT_STEP", result.error)
+        assertEquals("UNSAFE_CONTROL_FLOW_RESUME", result.error)
         assertTrue("При небезопасном resume новые эффекты не запускаются", host2.sent.isEmpty())
     }
 
