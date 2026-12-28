@@ -16,7 +16,7 @@ class ContextRepository(
         val sanitized = sanitizeRecord(record)
 
         // Check for existing record by natural key (dedup)
-        val existing = store.getByNaturalKey(record.getNaturalKey())
+        val existing = store.getByNaturalKey(sanitized.getNaturalKey())
         val existingRecord = if (existing is ContextResult.Success) existing.data else null
 
         if (existingRecord != null) {
@@ -24,7 +24,7 @@ class ContextRepository(
             val updated = existingRecord.copy(
                 type = sanitized.type,
                 subtype = sanitized.subtype,
-                version = sanitized.version + 1,
+                version = existingRecord.version + 1,
                 updatedAt = sanitized.updatedAt,
                 expiresAt = sanitized.expiresAt,
                 confidence = sanitized.confidence,
@@ -117,8 +117,10 @@ class ContextRepository(
             link.copy(description = link.description?.take(2_000))
         }
         return record.copy(
+            subtype = record.subtype?.take(200),
+            naturalKey = record.naturalKey?.take(500),
             content = record.content?.take(50_000),
-            tags = record.tags.take(100).map { it.take(100) },
+            tags = record.tags.take(100).map { it.take(100) }.distinct(),
             links = boundedLinks
         )
     }
