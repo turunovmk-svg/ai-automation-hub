@@ -140,7 +140,7 @@ class ScriptResumeRegressionTest {
             variables = mapOf("score" to ScriptValue.Num(42.0), "name" to ScriptValue.Str("abc")),
             completedStepIds = setOf("a", "b", "t1"),
             secretDerivedVariables = setOf("token"),
-            workflowFingerprint = executionFingerprint(script)
+            workflowFingerprint = "test-fingerprint"
         )
         val json = ModelGson.gson.toJson(original)
         val back = ModelGson.gson.fromJson(json, ExecutionCheckpoint::class.java)
@@ -155,17 +155,18 @@ class ScriptResumeRegressionTest {
     @Test
     fun resumePreservesSecretTaintAndMasksRestoredValuesInLogs() = runTest {
         val secretValue = "server-issued-token-987"
+        val script = ScriptDefinition(
+            id = "secret-resume",
+            name = "Secret resume",
+            steps = listOf(ScriptStep.Log("token={{token}}", id = "log-token"))
+        )
         val checkpoint = ExecutionCheckpoint(
             scriptId = "secret-resume",
             stepIndex = 0,
             variables = mapOf("token" to ScriptValue.Str(secretValue)),
             completedStepIds = emptySet(),
-            secretDerivedVariables = setOf("token")
-        )
-        val script = ScriptDefinition(
-            id = "secret-resume",
-            name = "Secret resume",
-            steps = listOf(ScriptStep.Log("token={{token}}", id = "log-token"))
+            secretDerivedVariables = setOf("token"),
+            workflowFingerprint = executionFingerprint(script)
         )
 
         val json = ModelGson.gson.toJson(checkpoint)
