@@ -220,4 +220,59 @@ class ContextCompilerTest {
         // Higher confidence should be preferred
         assertTrue(compiled.totalTokens >= 0)
     }
+
+    @Test
+    fun `compiler applies type tag and active filters`() {
+        val matching = ContextRecord(
+            type = ContextRecordType.KNOWLEDGE,
+            content = "browser workflow policy",
+            tags = listOf("browser", "security"),
+            isActive = true,
+            confidence = 0.9f
+        )
+        val wrongType = ContextRecord(
+            type = ContextRecordType.TASK,
+            content = "browser task",
+            tags = listOf("browser"),
+            isActive = true,
+            confidence = 0.9f
+        )
+        val inactive = matching.copy(id = java.util.UUID.randomUUID(), isActive = false)
+
+        val result = ContextCompiler.compileContext(
+            taskType = null,
+            maxTokens = 1000,
+            records = listOf(matching, wrongType, inactive),
+            filter = ContextQuery(
+                types = listOf(ContextRecordType.KNOWLEDGE),
+                tags = listOf("security"),
+                isActive = true
+            )
+        )
+
+        assertEquals(listOf(matching.id), result.records.map { it.id })
+    }
+
+    @Test
+    fun `compiler excludes non-private records without an access principal`() {
+        val privateRecord = ContextRecord(
+            type = ContextRecordType.KNOWLEDGE,
+            content = "private",
+            accessLevel = ContextAccessLevel.PRIVATE
+        )
+        val teamRecord = ContextRecord(
+            type = ContextRecordType.KNOWLEDGE,
+            content = "team",
+            accessLevel = ContextAccessLevel.TEAM
+        )
+
+        val result = ContextCompiler.compileContext(
+            taskType = null,
+            maxTokens = 1000,
+            records = listOf(privateRecord, teamRecord)
+        )
+
+        assertEquals(listOf(privateRecord.id), result.records.map { it.id })
+    }
+
 }
