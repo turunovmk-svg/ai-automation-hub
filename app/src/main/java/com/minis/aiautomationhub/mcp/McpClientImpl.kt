@@ -1,6 +1,9 @@
 package com.minis.aiautomationhub.mcp
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
@@ -203,7 +206,9 @@ class McpClientImpl(
     }
 
     override fun removeServer(serverId: String) {
-        disconnect(serverId)
+        transports.remove(serverId)?.let { transport ->
+            CoroutineScope(Dispatchers.IO).launch { runCatching { transport.close() } }
+        }
         configs.remove(serverId)
         states.remove(serverId)
         toolsCache.remove(serverId)
@@ -234,7 +239,9 @@ class McpClientImpl(
     }
 
     fun shutdown() {
-        transports.keys.toList().forEach { id -> transports[id]?.close() }
+        transports.values.toList().forEach { transport ->
+            CoroutineScope(Dispatchers.IO).launch { runCatching { transport.close() } }
+        }
         transports.clear()
         states.clear()
         configs.clear()
