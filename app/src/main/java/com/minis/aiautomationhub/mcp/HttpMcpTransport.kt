@@ -158,6 +158,12 @@ class HttpMcpTransport(
                 override fun onResponse(call: okhttp3.Call, response: Response) {
                     response.use {
                         try {
+                            if (!it.isSuccessful) {
+                                throw McpTransportException(
+                                    code = it.code,
+                                    message = "MCP HTTP ${it.code}"
+                                )
+                            }
                             val body = it.body?.string()
                                 ?: throw IllegalStateException("Пустой ответ MCP-сервера")
                             val result = parseResponseBody(body, requestId)
