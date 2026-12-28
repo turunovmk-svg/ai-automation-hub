@@ -362,7 +362,7 @@ class AutomationEngine(
             for (step in steps) {
                 // Проверяем текстовые поля шага на {{secret:NAME}}
                 val textFields = when (step) {
-                    is com.minis.aiautomationhub.script.ScriptStep.HttpRequest -> listOf(step.url, step.body ?: "")
+                    is com.minis.aiautomationhub.script.ScriptStep.HttpRequest -> listOf(step.url, step.body ?: "") + step.headers.values + step.query.values
                     is com.minis.aiautomationhub.script.ScriptStep.XPublishText -> listOf(step.text)
                     is com.minis.aiautomationhub.script.ScriptStep.Notification -> listOf(step.title, step.text)
                     is com.minis.aiautomationhub.script.ScriptStep.Log -> listOf(step.message)
