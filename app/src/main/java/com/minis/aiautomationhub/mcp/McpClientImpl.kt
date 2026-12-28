@@ -277,6 +277,7 @@ private fun org.json.JSONObject.toMap(): Map<String, Any> {
 
 private fun fromJsonValue(any: Any?): Any {
     return when (any) {
+        null -> org.json.JSONObject.NULL
         is org.json.JSONObject -> any.toMap()
         is org.json.JSONArray -> {
             val list = mutableListOf<Any>()
