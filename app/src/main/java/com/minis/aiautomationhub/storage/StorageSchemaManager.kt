@@ -4,9 +4,14 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
+import com.google.gson.JsonParser
 import com.minis.aiautomationhub.script.ModelGson
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
+
+private val SECRET_KEY_PATTERN = Regex(
+    "(?i)(secret|token|api[_-]?key|authorization|password|credential|cookie)"
+)
 
 /**
  * Менеджер схем хранения данных AI Automation Hub.
@@ -62,10 +67,12 @@ class StorageSchemaManager private constructor(
             return MigrationResult.NotNeeded(currentVersion)
         }
 
-        // Создаем резервную копию перед миграцией
-        val backupId = createPreMigrationBackup(storeName, currentVersion)
-
+        // Snapshot the original preferences so a failed migration can be rolled back.
+        val storePrefs = getStorePreferences(storeName)
+        val originalValues = storePrefs.all.toMap()
         return try {
+            // The backup must be durably written before any migration mutation begins.
+            createPreMigrationBackup(storeName, currentVersion)
             val recordsMigrated = when (storeName) {
                 "scripts" -> migrateScripts(currentVersion, expectedVersion)
                 "schedules" -> migrateSchedules(currentVersion, expectedVersion)
@@ -90,17 +97,29 @@ class StorageSchemaManager private constructor(
 
             MigrationResult.Success(recordsMigrated)
         } catch (e: Exception) {
+            val rollbackSucceeded = restoreStoreSnapshot(storePrefs, originalValues)
+            val versionRollbackSucceeded = runCatching {
+                writeStoredVersion(storeName, currentVersion)
+            }.isSuccess
+            val rollbackErrors = buildList {
+                e.message?.let(::add)
+                if (!rollbackSucceeded) add("rollback of store data failed")
+                if (!versionRollbackSucceeded) add("rollback of schema version failed")
+            }
+            val errorMessage = rollbackErrors.joinToString("; ").ifBlank { "unknown migration error" }
             val record = MigrationRecord(
                 storeName = storeName,
                 fromVersion = currentVersion,
                 toVersion = expectedVersion,
                 migratedAt = Instant.now(),
                 success = false,
-                errorMessage = e.message
+                errorMessage = errorMessage
             )
             migrationRecords.getOrPut(storeName) { mutableListOf() }.add(record)
 
-            MigrationResult.Failed("Миграция ${storeName} с ${currentVersion} на ${expectedVersion} не удалась: ${e.message}")
+            MigrationResult.Failed(
+                "Миграция ${storeName} с ${currentVersion} на ${expectedVersion} не удалась: ${errorMessage}"
+            )
         }
     }
 
@@ -127,17 +146,25 @@ class StorageSchemaManager private constructor(
         val errors = mutableListOf<String>()
 
         allKeys.forEach { key ->
-            val value = prefs.getString(key, null)
+            val value = prefs.all[key] as? String
             if (value == null) {
                 corruptRecords.add(key)
+                errors.add("Ключ ${key}: ожидалась строковая JSON-запись")
                 return@forEach
             }
             // Проверяем, что значение является валидным JSON (для хранилищ с JSON)
             when (storeName) {
                 "scripts", "schedules", "settings", "ai_settings", "checkpoints" -> {
                     try {
-                        gson.fromJson(value, Map::class.java)
-                        validCount++
+                        val parsedRecord = JsonParser.parseString(value)
+                        if (!parsedRecord.isJsonNull && !parsedRecord.isJsonArray) {
+                            // SharedPreferences values may be JSON strings, numbers, booleans,
+                            // or objects. Null and arrays are not supported configuration records.
+                            validCount++
+                        } else {
+                            corruptRecords.add(key)
+                            errors.add("Ключ ${key}: ожидался JSON-объект или скалярное значение")
+                        }
                     } catch (e: Exception) {
                         corruptRecords.add(key)
                         errors.add("Ключ ${key}: невалидный JSON: ${e.message}")
@@ -201,6 +228,29 @@ class StorageSchemaManager private constructor(
         passphrase: String? = null
     ): ExportResult {
         val exportedAt = Instant.now()
+        // Never label plaintext JSON as encrypted or include secrets in a plaintext export.
+        // Encryption must be implemented and tested before this format can be enabled.
+        if (format == ExportFormat.JSON_ENCRYPTED) {
+            return ExportResult(
+                success = false,
+                exportedAt = exportedAt,
+                storeCount = 0,
+                totalRecords = 0,
+                secretsExcluded = true,
+                error = "Зашифрованный экспорт пока не поддерживается"
+            )
+        }
+        if (includeSecrets) {
+            return ExportResult(
+                success = false,
+                exportedAt = exportedAt,
+                storeCount = 0,
+                totalRecords = 0,
+                secretsExcluded = true,
+                error = "Секреты нельзя экспортировать в незашифрованном формате"
+            )
+        }
+
         var totalRecords = 0
         val allData = mutableMapOf<String, Any>()
 
@@ -209,6 +259,9 @@ class StorageSchemaManager private constructor(
                 val prefs = getStorePreferences(storeName)
                 val storeData = mutableMapOf<String, Any>()
                 prefs.all.keys.forEach { key ->
+                    // Defence in depth: configuration records with secret-like keys
+                    // must not leak through a plain JSON export.
+                    if (SECRET_KEY_PATTERN.containsMatchIn(key)) return@forEach
                     val value = prefs.getString(key, null)
                     if (value != null) {
                         storeData[key] = value
@@ -266,9 +319,9 @@ class StorageSchemaManager private constructor(
             val parsed = gson.fromJson(json, Map::class.java)
                 ?: throw IllegalArgumentException("Некорректный JSON импорта")
 
-            val formatVersion = parsed["formatVersion"] as? Int ?: 0
+            val formatVersion = (parsed["formatVersion"] as? Number)?.toInt() ?: 0
             if (formatVersion != 1) {
-                throw IllegalArgumentException("Неподдерживаемая версия формата импорта: $formatVersion")
+                throw IllegalArgumentException("Неподдерживаемую версию формата импорта: $formatVersion")
             }
 
             val data = parsed["data"] as? Map<*, *>
@@ -277,36 +330,75 @@ class StorageSchemaManager private constructor(
             var totalRecords = 0
             var skippedRecords = 0
             val errors = mutableListOf<String>()
+            val pendingEditors = mutableListOf<Pair<SharedPreferences, SharedPreferences.Editor>>()
 
-            data.entries.forEach { (storeName, storeData) ->
-                val storeMap = storeData as? Map<*, *>
-                    ?: { skippedRecords++; return@forEach }
+            data.entries.forEach storeLoop@ { (storeName, storeData) ->
+                val storeMap = storeData as? Map<*, *> ?: run {
+                    skippedRecords++
+                    return@storeLoop
+                }
 
-                val prefs = getStorePreferences(storeName as String)
+                val storeKey = storeName as? String ?: run {
+                    skippedRecords++
+                    return@storeLoop
+                }
+                if (storeKey !in SchemaVersion.CURRENT) {
+                    errors.add("Неизвестное хранилище для импорта: ${storeKey}")
+                    skippedRecords++
+                    return@storeLoop
+                }
+
+                val prefs = getStorePreferences(storeKey)
                 val editor = prefs.edit()
 
                 if (mode == ImportMode.REPLACE_ALL) {
                     editor.clear()
                 }
 
-                storeMap.entries.forEach { (key, value) ->
-                    val keyStr = key as? String
-                        ?: { skippedRecords++; return@forEach }
-                    val valueStr = value as? String
-                        ?: { skippedRecords++; return@forEach }
-
-                    // Валидация JSON значения
-                    try {
-                        gson.fromJson(valueStr, Map::class.java)
-                    } catch (e: Exception) {
-                        errors.add("Ключ ${storeName}/${keyStr}: невалидный JSON")
+                storeMap.entries.forEach recordLoop@ { (key, value) ->
+                    val keyStr = key as? String ?: run {
                         skippedRecords++
-                        return@forEach
+                        return@recordLoop
+                    }
+                    val valueStr = value as? String ?: run {
+                        skippedRecords++
+                        return@recordLoop
+                    }
+
+                    // Never import credentials into ordinary, unencrypted preferences.
+                    if (SECRET_KEY_PATTERN.containsMatchIn(keyStr)) {
+                        skippedRecords++
+                        return@recordLoop
+                    }
+
+                    // Each record must be a JSON object, not a primitive, array, or null.
+                    val trimmedValue = valueStr.trim()
+                    // Gson's parser is lenient and can treat bare text such as
+                    // "not-json" as an unquoted string. Reject invalid literals
+                    // before parsing, while still allowing valid JSON scalar values.
+                    val validLiteral = when {
+                        trimmedValue.startsWith("n") -> trimmedValue == "null"
+                        trimmedValue.startsWith("t") -> trimmedValue == "true"
+                        trimmedValue.startsWith("f") -> trimmedValue == "false"
+                        trimmedValue.firstOrNull()?.isLetter() == true -> false
+                        else -> true
+                    }
+                    val parsedRecord = if (validLiteral) {
+                        try {
+                            JsonParser.parseString(trimmedValue)
+                        } catch (e: Exception) {
+                            null
+                        }
+                    } else null
+                    if (parsedRecord == null || parsedRecord.isJsonNull || parsedRecord.isJsonArray) {
+                        errors.add("Ключ ${storeKey}/${keyStr}: ожидался JSON-объект или скалярное значение")
+                        skippedRecords++
+                        return@recordLoop
                     }
 
                     if (mode == ImportMode.ADD_ONLY && prefs.contains(keyStr)) {
                         skippedRecords++
-                        return@forEach
+                        return@recordLoop
                     }
 
                     editor.putString(keyStr, valueStr)
@@ -314,8 +406,21 @@ class StorageSchemaManager private constructor(
                 }
 
                 if (!validateOnly) {
-                    editor.commit()
+                    pendingEditors.add(prefs to editor)
                 }
+            }
+
+            // Validate the complete import before mutating any store. In particular,
+            // REPLACE_ALL must never clear existing data when another record is invalid.
+            if (errors.isNotEmpty()) {
+                return ImportResult(
+                    success = false,
+                    importedAt = importedAt,
+                    storeCount = data.size,
+                    totalRecords = 0,
+                    skippedRecords = skippedRecords,
+                    errors = errors
+                )
             }
 
             if (validateOnly) {
@@ -329,13 +434,41 @@ class StorageSchemaManager private constructor(
                 )
             }
 
+            // Snapshot affected stores so a failed commit cannot leave a partial import.
+            val snapshots = pendingEditors.associate { (prefs, _) ->
+                prefs to prefs.all.mapValues { (_, value) ->
+                    if (value is Set<*>) value.toSet() else value
+                }
+            }
+            for ((prefs, editor) in pendingEditors) {
+                if (!editor.commit()) {
+                    var rollbackSucceeded = true
+                    snapshots.forEach { (targetPrefs, snapshot) ->
+                        if (!restoreStoreSnapshot(targetPrefs, snapshot)) {
+                            rollbackSucceeded = false
+                        }
+                    }
+                    return ImportResult(
+                        success = false,
+                        importedAt = importedAt,
+                        storeCount = data.size,
+                        totalRecords = 0,
+                        skippedRecords = skippedRecords,
+                        errors = listOf(
+                            "Не удалось сохранить импортированные данные" +
+                                if (rollbackSucceeded) "; изменения отменены" else "; откат выполнен не полностью"
+                        )
+                    )
+                }
+            }
+
             return ImportResult(
-                success = errors.isEmpty(),
+                success = true,
                 importedAt = importedAt,
                 storeCount = data.size,
                 totalRecords = totalRecords,
                 skippedRecords = skippedRecords,
-                errors = errors
+                errors = emptyList()
             )
         } catch (e: Exception) {
             return ImportResult(
@@ -428,6 +561,7 @@ class StorageSchemaManager private constructor(
      * Удаляет все данные указанного хранилища (включая связанные секреты).
      */
     fun purgeStore(storeName: String): Boolean {
+        if (storeName !in SchemaVersion.CURRENT) return false
         val prefs = getStorePreferences(storeName)
         return prefs.edit().clear().commit()
     }
@@ -450,21 +584,31 @@ class StorageSchemaManager private constructor(
         editor.remove("enabled_${connectionId}")
         editor.remove("interval_${connectionId}")
 
+        val scheduleSnapshot = prefs.all
         val success = editor.commit()
 
-        // Удаляем связанные чекпоинты
+        // Удаляем связанные чекпоинты и учитываем результат обеих операций.
         val checkpointPrefs = getStorePreferences("checkpoints")
-        checkpointPrefs.edit().remove(connectionId).commit()
+        val checkpointSnapshot = checkpointPrefs.all
+        val checkpointSuccess = checkpointPrefs.edit().remove(connectionId).commit()
 
-        return success
+        if (success && checkpointSuccess) return true
+
+        // Best-effort rollback prevents reporting a successful removal after a partial write.
+        val scheduleRollback = restoreStoreSnapshot(prefs, scheduleSnapshot)
+        val checkpointRollback = restoreStoreSnapshot(checkpointPrefs, checkpointSnapshot)
+        return success && checkpointSuccess && scheduleRollback && checkpointRollback
     }
 
     /**
      * Очищает все данные приложения (кроме секретов в Keystore).
      */
     fun purgeAll(): Boolean {
-        val success = SchemaVersion.CURRENT.keys.all { storeName ->
-            purgeStore(storeName)
+        // Do not use all { ... }: it short-circuits at the first failed store,
+        // leaving later stores untouched while making the partial purge hard to diagnose.
+        var success = true
+        SchemaVersion.CURRENT.keys.forEach { storeName ->
+            if (!purgeStore(storeName)) success = false
         }
         return success
     }
@@ -491,15 +635,14 @@ class StorageSchemaManager private constructor(
 
     private fun writeStoredVersion(storeName: String, version: Int) {
         val prefs = context.getSharedPreferences("ai_automation_hub_schema", Context.MODE_PRIVATE)
-        prefs.edit().putInt("schema_version_${storeName}", version).apply()
+        check(prefs.edit().putInt("schema_version_${storeName}", version).commit()) {
+            "Не удалось сохранить версию схемы для ${storeName}"
+        }
     }
 
     private fun createPreMigrationBackup(storeName: String, currentVersion: Int): String {
         val prefs = getStorePreferences(storeName)
-        val allData = mutableMapOf<String, Any>()
-        prefs.all.keys.forEach { key ->
-            prefs.getString(key, null)?.let { allData[key] = it }
-        }
+        val allData = prefs.all.mapValues { (_, value) -> value ?: "" }
         val backupData = mapOf(
             "storeName" to storeName,
             "version" to currentVersion,
@@ -508,8 +651,33 @@ class StorageSchemaManager private constructor(
         )
         val backupId = java.util.UUID.randomUUID().toString().take(8)
         val backupPrefs = context.getSharedPreferences("ai_automation_hub_backups", Context.MODE_PRIVATE)
-        backupPrefs.edit().putString("backup_${backupId}", gson.toJson(backupData)).apply()
+        check(backupPrefs.edit().putString("backup_${backupId}", gson.toJson(backupData)).commit()) {
+            "Не удалось сохранить резервную копию хранилища ${storeName}"
+        }
         return backupId
+    }
+
+    private fun restoreStoreSnapshot(
+        prefs: SharedPreferences,
+        snapshot: Map<String, *>
+    ): Boolean {
+        val editor = prefs.edit().clear()
+        snapshot.forEach { (key, value) ->
+            when (value) {
+                is String -> editor.putString(key, value)
+                is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putInt(key, value)
+                is Long -> editor.putLong(key, value)
+                is Float -> editor.putFloat(key, value)
+                is Set<*> -> {
+                    if (value.all { it is String }) {
+                        @Suppress("UNCHECKED_CAST")
+                        editor.putStringSet(key, value as Set<String>)
+                    }
+                }
+            }
+        }
+        return editor.commit()
     }
 
     private fun migrateScripts(fromVersion: Int, toVersion: Int): Int {
@@ -520,20 +688,24 @@ class StorageSchemaManager private constructor(
             prefs.all.keys.forEach { key ->
                 if (key.startsWith("script_")) {
                     prefs.getString(key, null)?.let { json ->
-                        try {
-                            val script = gson.fromJson(json, ScriptDefinitionData::class.java)
-                            if (script != null) {
-                                // Добавляем отсутствующие поля
-                                val updated = script.copy(
-                                    layout = script.layout ?: emptyMap(),
-                                    connections = script.connections ?: emptyMap(),
-                                    status = script.status ?: "QUEUED"
-                                )
-                                prefs.edit().putString(key, gson.toJson(updated)).apply()
-                                migrated++
-                            }
+                        // Malformed legacy records may be skipped, but persistence failures
+                        // must escape so the enclosing migration can roll back.
+                        val script = try {
+                            gson.fromJson(json, ScriptDefinitionData::class.java)
                         } catch (e: Exception) {
-                            // Пропускаем битые записи
+                            null
+                        }
+                        if (script != null) {
+                            // Добавляем отсутствующие поля
+                            val updated = script.copy(
+                                layout = script.layout ?: emptyMap(),
+                                connections = script.connections ?: emptyMap(),
+                                status = script.status ?: "QUEUED"
+                            )
+                            check(prefs.edit().putString(key, gson.toJson(updated)).commit()) {
+                                "Не удалось сохранить мигрированную запись ${key}"
+                            }
+                            migrated++
                         }
                     }
                 }

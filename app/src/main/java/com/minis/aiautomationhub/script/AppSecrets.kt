@@ -18,13 +18,13 @@ object AppSecrets : SecretStore {
         delegate.delete(name)
     }
 
-    fun replaceAll(values: Map<String, String>) {
+    override fun replaceAll(values: Map<String, String>) {
         delegate.replaceAll(values)
     }
 
-    fun names(): List<String> = delegate.names()
+    override fun names(): List<String> = delegate.names()
 
     fun has(name: String): Boolean = delegate.get(name) != null
 
-    fun corruptedNames(): Set<String> = delegate.corruptedNames()
+    override fun corruptedNames(): Set<String> = delegate.corruptedNames()
 }

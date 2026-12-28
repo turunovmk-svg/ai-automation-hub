@@ -7,6 +7,40 @@
     <string name="common_cancel">Отмена</string>
     <string name="common_ok">ОК</string>
     <string name="common_clear">Очистить</string>
+    <string name="common_yes">Да</string>
+    <string name="common_no">Нет</string>
+    <string name="common_apply">Применить</string>
+    <string name="common_reset">Сбросить</string>
+    <string name="common_delete">Удалить</string>
+    <string name="common_edit">Изменить</string>
+    <string name="common_continue">Продолжить</string>
+    <string name="common_back">Назад</string>
+    <string name="common_next">Далее</string>
+    <string name="common_close">Закрыть</string>
+    <string name="common_copy">Копировать</string>
+    <string name="common_share">Поделиться</string>
+    <string name="common_refresh">Обновить</string>
+    <string name="common_loading">Загрузка…</string>
+    <string name="common_error">Ошибка</string>
+    <string name="common_success">Успешно</string>
+    <string name="common_warning">Предупреждение</string>
+    <string name="common_info">Информация</string>
+    <string name="common_unknown">Неизвестно</string>
+    <string name="common_not_available">Недоступно</string>
+    <string name="common_required">Обязательно</string>
+    <string name="common_enter_text">Введите текст</string>
+    <string name="common_select_option">Выберите вариант</string>
+    <string name="common_search">Поиск</string>
+    <string name="common_filter">Фильтр</string>
+    <string name="common_sort">Сортировка</string>
+    <string name="common_empty">Пусто</string>
+    <string name="common_no_items">Нет элементов</string>
+    <string name="common_try_again">Повторить</string>
+    <string name="common_dismiss">Закрыть</string>
+    <string name="common_details">Подробности</string>
+    <string name="common_confirm">Подтвердить</string>
+    <string name="common_decline">Отклонить</string>
+    <string name="common_save_changes">Сохранить изменения</string>
 
     <!-- Navigation -->
     <string name="nav_home">Главная</string>
@@ -81,4 +115,6 @@
     <string name="accessibility_service_label">AI Automation Hub — управление приложениями</string>
     <string name="accessibility_service_description">Выполняет только явно настроенные действия сценариев в выбранном приложении, когда оно находится на переднем плане. Не анализирует экран как инструкции и не выполняет действия самостоятельно.</string>
 
+    <string name="common_discard_changes">Отменить изменения</string>
+    <string name="common_close_without_saving">Закрыть без сохранения</string>
 </resources>

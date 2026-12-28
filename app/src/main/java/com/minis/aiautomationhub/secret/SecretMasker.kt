@@ -74,13 +74,21 @@ object SecretMasker {
      */
     fun maskHeaders(headers: Map<String, String>): Map<String, String> {
         return headers.mapValues { (name, value) ->
-            if (name.equals("authorization", ignoreCase = true)) {
+            val normalized = name.lowercase().replace("-", "").replace("_", "")
+            if (normalized == "authorization") {
                 "Authorization: $MASKED"
-            } else if (name.contains("token", ignoreCase = true) ||
-                name.contains("secret", ignoreCase = true) ||
-                name.contains("credential", ignoreCase = true)
+            } else if (
+                normalized.contains("token") ||
+                normalized.contains("secret") ||
+                normalized.contains("credential") ||
+                normalized.contains("apikey") ||
+                normalized.contains("password") ||
+                normalized.contains("cookie") ||
+                normalized.contains("session") ||
+                normalized == "key"
             ) {
-                maskSecret(value)
+                // Header names themselves indicate sensitive values; mask them fully.
+                MASKED
             } else {
                 value
             }

@@ -97,7 +97,9 @@ data class HttpResult(
     val success: Boolean,
     val statusCode: Int,
     val body: String,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    /** True only when the transport identified a transient network failure safe to retry. */
+    val retryableNetworkError: Boolean = false
 )
 
 /**

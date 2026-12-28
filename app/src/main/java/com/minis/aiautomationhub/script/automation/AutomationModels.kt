@@ -36,6 +36,11 @@ data class StepExecutionStatus(
  * Содержит как общий статус, так и детальный статус каждого шага.
  */
 sealed class AutomationRunResult {
+    /** The script is queued but has not executed; never report it as completed. */
+    data class Queued(
+        val run: AutomationRun
+    ) : AutomationRunResult()
+
     data class Completed(
         val run: AutomationRun
     ) : AutomationRunResult()
@@ -117,38 +122,71 @@ object AutomationRunStatusHelper {
         result: ExecutionResult,
         script: ScriptDefinition
     ): List<StepExecutionStatus> {
-        val stepStatuses = mutableListOf<StepExecutionStatus>()
-        var index = 0
-        for (step in script.steps) {
+        // Report the selected execution path, including nested branch/body steps.
+        // The execution log records the selected TRUE/FALSE branch for conditions.
+        val executedPath = mutableListOf<com.minis.aiautomationhub.script.ScriptStep>()
+        fun collect(steps: List<com.minis.aiautomationhub.script.ScriptStep>) {
+            for (step in steps) {
+                executedPath.add(step)
+                when (step) {
+                    is com.minis.aiautomationhub.script.ScriptStep.Condition -> {
+                        val decision = result.log.lastOrNull {
+                            it.contains("Условие", ignoreCase = true) &&
+                                (it.contains("TRUE", ignoreCase = true) || it.contains("FALSE", ignoreCase = true))
+                        }
+                        when {
+                            decision?.contains("TRUE", ignoreCase = true) == true -> collect(step.onTrue)
+                            decision?.contains("FALSE", ignoreCase = true) == true -> collect(step.onFalse)
+                        }
+                    }
+                    is com.minis.aiautomationhub.script.ScriptStep.UserConfirmation -> {
+                        when (result.status) {
+                            ScriptStatus.COMPLETED -> collect(step.onConfirm)
+                            ScriptStatus.CANCELLED -> collect(step.onCancel)
+                            else -> Unit
+                        }
+                    }
+                    is com.minis.aiautomationhub.script.ScriptStep.Loop ->
+                        if (result.status == ScriptStatus.COMPLETED) collect(step.body)
+                    is com.minis.aiautomationhub.script.ScriptStep.Foreach ->
+                        if (result.status == ScriptStatus.COMPLETED) collect(step.body)
+                    else -> Unit
+                }
+            }
+        }
+        collect(script.steps)
+
+        return executedPath.mapIndexed { index, step ->
+            val toolResult = result.toolResults.getOrNull(index)
             val stepStatus = when (result.status) {
                 ScriptStatus.COMPLETED -> StepStatus.EXECUTED
-                ScriptStatus.FAILED -> {
-                    if (index < result.toolResults.size) {
-                        val tr = result.toolResults[index]
-                        if (tr.success) StepStatus.EXECUTED else StepStatus.ERROR
-                    } else StepStatus.ERROR
+                ScriptStatus.FAILED -> when {
+                    toolResult == null -> StepStatus.SKIPPED
+                    toolResult.success -> StepStatus.EXECUTED
+                    else -> StepStatus.ERROR
                 }
-                ScriptStatus.CANCELLED -> StepStatus.SKIPPED
-                ScriptStatus.WAITING_CONFIRMATION -> StepStatus.WAITING_CONFIRMATION
+                ScriptStatus.CANCELLED -> when {
+                    toolResult == null -> StepStatus.SKIPPED
+                    toolResult.success -> StepStatus.EXECUTED
+                    else -> StepStatus.ERROR
+                }
+                ScriptStatus.WAITING_CONFIRMATION ->
+                    if (index == executedPath.lastIndex) StepStatus.WAITING_CONFIRMATION
+                    else StepStatus.EXECUTED
                 ScriptStatus.QUEUED -> StepStatus.PLANNED
                 else -> StepStatus.SKIPPED
             }
-            val tr = if (index < result.toolResults.size) result.toolResults[index] else null
-            stepStatuses.add(
-                StepExecutionStatus(
-                    stepId = step.id,
-                    stepIndex = index,
-                    status = stepStatus,
-                    result = tr,
-                    error = if (stepStatus == StepStatus.ERROR) tr?.error else null,
-                    executedAt = if (stepStatus == StepStatus.EXECUTED || stepStatus == StepStatus.ERROR) {
-                        Instant.now()
-                    } else null
-                )
+            StepExecutionStatus(
+                stepId = step.id,
+                stepIndex = index,
+                status = stepStatus,
+                result = toolResult,
+                error = if (stepStatus == StepStatus.ERROR) toolResult?.error else null,
+                executedAt = if (stepStatus == StepStatus.EXECUTED || stepStatus == StepStatus.ERROR) {
+                    Instant.now()
+                } else null
             )
-            index++
         }
-        return stepStatuses
     }
 
     fun automationRunFromExecutionResult(
@@ -174,7 +212,7 @@ object AutomationRunStatusHelper {
             durationMs = result.durationMs,
             error = result.error,
             stopReason = stopReason,
-            totalSteps = script.steps.size,
+            totalSteps = stepStatuses.size,
             completedSteps = completedSteps,
             failedSteps = failedSteps,
             skippedSteps = skippedSteps

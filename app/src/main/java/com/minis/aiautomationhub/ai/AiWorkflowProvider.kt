@@ -21,7 +21,7 @@ sealed class AiResult {
  * отправляться провайдеру без явного согласия пользователя (это контролирует UI).
  */
 interface AiWorkflowProvider {
-    fun generate(description: String, existingScriptIds: Set<String>): AiResult
+    fun generate(description: String, existingScriptIds: Set<String>, isCancelled: () -> Boolean = { false }): AiResult
 }
 
 /**
@@ -30,7 +30,7 @@ interface AiWorkflowProvider {
  * Реализует единый интерфейс [AiProvider]. Планирование и чат оба возвращают
  * ошибку — пользователю предлагается настроить endpoint или создавать сценарии вручную.
  */
-class NoAiProvider : AiProvider {
+class NoAiProvider : AiProvider, AiWorkflowProvider {
     override val name: String get() = "no-ai"
 
     override suspend fun generatePlan(task: AiTask): AiPlanResult {
@@ -53,7 +53,7 @@ class NoAiProvider : AiProvider {
      * Совместимость со старым интерфейсом [AiWorkflowProvider].
      * @deprecated используйте [generatePlan]
      */
-    fun generate(description: String, existingScriptIds: Set<String>): AiResult {
+    override fun generate(description: String, existingScriptIds: Set<String>, isCancelled: () -> Boolean): AiResult {
         return AiResult.Error(
             "AI-провайдер не настроен. Укажите endpoint, модель и секрет с API-ключом " +
                 "в настройках генерации (или создавайте сценарии вручную — приложение полностью работает без AI)."

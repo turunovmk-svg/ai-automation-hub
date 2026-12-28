@@ -35,7 +35,7 @@ enum class AuthMethod {
 data class ConnectorConfig(
     val id: String,
     val name: String,
-    val description: String?,
+    val description: String? = null,
     val type: ConnectorType,
     val baseUrl: String? = null,
     val authMethod: AuthMethod = AuthMethod.NONE,
@@ -91,3 +91,12 @@ data class ConnectorTestResult(
     val latencyMs: Long? = null,
     val testedAt: Instant = Instant.now()
 )
+
+/** Human-readable result message for generic connector callers. */
+val ConnectorResult.message: String
+    get() = when (this) {
+        is ConnectorResult.Success -> ""
+        is ConnectorResult.Error -> message
+        is ConnectorResult.RequiresConfirmation -> message
+        is ConnectorResult.AccessDenied -> message
+    }

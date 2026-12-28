@@ -58,7 +58,9 @@ import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptTransfer
 import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ValidationIssue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class EditorMode { Graph, List }
 
@@ -225,6 +227,7 @@ fun RoutesScreen(
     val runner = remember { com.minis.aiautomationhub.script.ScriptRunner(context) }
     val runScope = rememberCoroutineScope()
     var runningScriptId by remember { mutableStateOf<String?>(null) }
+    var showCheckpointResetDialog by remember { mutableStateOf(false) }
 
     /** TASK B: тап по порту выбирает источник связи */
     fun selectPort(stepId: String, portId: String) {
@@ -911,6 +914,25 @@ fun RoutesScreen(
                     )
                 }
 
+                // A checkpoint may contain completed-step state from a workflow that
+                // already caused external effects. Reset is explicit and never auto-runs.
+                if (editing?.let { it.id != runningScriptId && !runner.isRunning(it.id) && runner.hasCheckpoint(it.id) } == true) {
+                    Button(
+                        onClick = { showCheckpointResetDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(HubComponent.ghostButtonHeight),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                        shape = HubShape.none
+                    ) {
+                        Text(
+                            "СБРОСИТЬ ПРОГРЕСС ВОЗОБНОВЛЕНИЯ",
+                            style = typography.monoMedium,
+                            color = colors.error
+                        )
+                    }
+                }
+
                 // Сохранение
                 Button(
                     onClick = {
@@ -937,6 +959,57 @@ fun RoutesScreen(
         }
 
                 }
+
+        if (showCheckpointResetDialog) {
+            AlertDialog(
+                onDismissRequest = { showCheckpointResetDialog = false },
+                title = {
+                    Text(
+                        "СБРОСИТЬ КОНТРОЛЬНУЮ ТОЧКУ?",
+                        style = typography.titleLarge,
+                        color = colors.error
+                    )
+                },
+                text = {
+                    Text(
+                        "Будет удалён сохранённый прогресс возобновления. Это не отменит внешние действия, которые могли уже выполниться. Следующий запуск начнётся с начала и может повторить публикации, запросы или другие эффекты. Продолжайте только после проверки истории выполнения.",
+                        style = typography.bodyMedium,
+                        color = colors.onSurface
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            val target = editing
+                            showCheckpointResetDialog = false
+                            if (target != null) {
+                                if (target.id == runningScriptId || runner.isRunning(target.id)) {
+                                    validationMessage = "Нельзя сбросить контрольную точку во время выполнения сценария."
+                                    return@TextButton
+                                }
+                                runScope.launch {
+                                    val cleared = withContext(Dispatchers.IO) {
+                                        runner.clearCheckpointIfIdle(target.id)
+                                    }
+                                    validationMessage = if (cleared) {
+                                        "Контрольная точка удалена. Следующий запуск начнётся с начала; проверьте, не повторятся ли внешние действия."
+                                    } else {
+                                        "Не удалось подтвердить удаление контрольной точки. Новый запуск заблокирован до восстановления защищённого хранилища или повторной проверки."
+                                    }
+                                }
+                            }
+                        }
+                    ) {
+                        Text("СБРОСИТЬ КОНТРОЛЬНУЮ ТОЧКУ", color = colors.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showCheckpointResetDialog = false }) {
+                        Text("ОТМЕНА", color = colors.onSurface)
+                    }
+                }
+            )
+        }
 
         if (showMoreStepTypes) {
             AlertDialog(

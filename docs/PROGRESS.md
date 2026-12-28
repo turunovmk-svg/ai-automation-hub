@@ -1,0 +1,38 @@
+# Progress — AI Automation Hub
+
+Updated: 2026-12-28 (UTC)
+Baseline HEAD before the documentation/safety commit: `27447efa78715e2df82d09989563d53077fd9378`; intermediate documentation HEAD: `0a653b6a8fd905d7a817cbe7cd78f0d5a5c13680`.
+
+## Verified acceptance evidence
+- [CI #52349610925](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52349610925): Android source checks and JVM unit tests passed.
+- Same run: backend type-check, build, tests, account/sync tests, SQL idempotency check, and HTTP smoke tests passed.
+- APK packaging and artifact upload were skipped.
+- PR #23 was open and Draft; base SHA was `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+
+## Work completed in the latest audited stage
+- Added regression guard preventing a WorkManager process-death retry from silently starting over when a checkpoint exists.
+- Added explicit-resume policy tests.
+- Audited checkpoint validation and foreground browser background-scheduling gates.
+- Found and fixed a schedule-state ordering issue: the worker previously marked a pending-network schedule as started before checking whether a checkpoint requires explicit resume. The update now occurs after the recovery gate.
+- Further audit found that the foreground Routes UI calls `ScriptRunner.run(script)` directly and could bypass the worker-only checkpoint guard. Added the same fail-closed policy at the shared `ScriptRunner.run` boundary, so a fresh foreground run cannot silently replay a workflow with an existing checkpoint.
+- Found that `SecurePreferences.getString` falls back to the default when encrypted storage is unavailable. Changed checkpoint detection to treat unavailable storage as an unknown/present checkpoint and added pure-policy regression tests. This prevents an inaccessible checkpoint from being mistaken for proof that a fresh run is safe. Exact-head CI for these newest changes is pending.
+
+- Added an explicit checkpoint-reset control in the Routes editor, shown only when checkpoint state exists or cannot be read. A confirmation dialog warns that reset does not undo external effects and a new run may repeat them; reset never auto-starts the workflow.
+- Changed checkpoint clearing to return success only when encrypted storage confirms durable removal. If storage is unavailable or removal cannot be verified, the UI reports failure and the fresh-run guard remains in place.
+
+## Remaining work (not yet accepted as complete)
+1. Verify the new explicit recovery/reset UI and durable-clear path on exact-head CI; check invalid checkpoints and pending confirmations.
+2. Continue focused audit of process death, scheduling, browser/provider workflows, and side-effect replay.
+3. Fix confirmed issues in coherent batches; run exact-head CI each time.
+4. Update PR description with current SHA and latest evidence.
+5. Final verification: PR remains open/Draft/unmerged; `main` base SHA unchanged; no APK/device/release/deploy action performed.
+
+## Progress accounting
+No percentage is asserted here because the full acceptance checklist has not yet been scored against evidence. CI-green means source checks pass, not that device-level behavior or all release gates are complete.
+
+
+## Latest verified stage — 2026-12-28
+- Commit `643f53286b47200bf4940eca90b0d302ce56db98` serializes pending-confirmation approval/rejection decisions per workflow and claims the same execution slot during rejection.
+- CI #52356127802 passed both jobs on this exact SHA: Android compile/JVM unit tests and backend checks/tests. APK packaging and artifact upload were skipped.
+- The transition is fail-closed: rejection preserves the pending row when checkpoint deletion cannot be verified; approval requires a valid checkpoint and a concrete pending step ID.
+- Follow-up audit still needs dedicated concurrency regression coverage and a review of lock lifecycle. This stage does not constitute device-level or production verification.

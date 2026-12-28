@@ -68,14 +68,14 @@ class DataStorageManager private constructor(
 
         schemaResults.forEach { (storeName, result) ->
             when (result) {
-                is StorageModels.MigrationResult.Failed -> {
+                is MigrationResult.Failed -> {
                     hasErrors = true
                     errorMessages.add("${storeName}: ${result.error}")
                 }
-                is StorageModels.MigrationResult.Success -> {
+                is MigrationResult.Success -> {
                     // Успешная миграция
                 }
-                is StorageModels.MigrationResult.NotNeeded -> {
+                is MigrationResult.NotNeeded -> {
                     // Актуальная версия
                 }
             }
@@ -106,18 +106,18 @@ class DataStorageManager private constructor(
     fun exportConfiguration(
         includeSecrets: Boolean = false,
         passphrase: String? = null
-    ): StorageModels.ExportResult {
+    ): ExportResult {
         // Секреты никогда не включаются в нешифрованный экспорт
         if (!includeSecrets) {
             return schemaManager.exportAll(
-                format = com.minis.aiautomationhub.storage.StorageModels.ExportFormat.JSON,
+                format = com.minis.aiautomationhub.storage.ExportFormat.JSON,
                 includeSecrets = false
             )
         }
 
         // Для зашифрованного экспорта требуется пароль
         if (passphrase.isNullOrBlank()) {
-            return StorageModels.ExportResult(
+            return ExportResult(
                 success = false,
                 exportedAt = java.time.Instant.now(),
                 storeCount = 0,
@@ -128,7 +128,7 @@ class DataStorageManager private constructor(
         }
 
         return schemaManager.exportAll(
-            format = com.minis.aiautomationhub.storage.StorageModels.ExportFormat.JSON_ENCRYPTED,
+            format = com.minis.aiautomationhub.storage.ExportFormat.JSON_ENCRYPTED,
             includeSecrets = true,
             passphrase = passphrase
         )
@@ -148,9 +148,9 @@ class DataStorageManager private constructor(
      */
     fun importConfiguration(
         json: String,
-        mode: com.minis.aiautomationhub.storage.StorageModels.ImportMode = com.minis.aiautomationhub.storage.StorageModels.ImportMode.UPDATE_OR_ADD,
+        mode: com.minis.aiautomationhub.storage.ImportMode = com.minis.aiautomationhub.storage.ImportMode.UPDATE_OR_ADD,
         validateOnly: Boolean = false
-    ): StorageModels.ImportResult {
+    ): ImportResult {
         return schemaManager.importAll(json, mode, validateOnly)
     }
 
@@ -160,28 +160,28 @@ class DataStorageManager private constructor(
      * По умолчанию секреты НЕ включаются в резервную копию.
      * Для включения секретов требуется явный вызов с includeSecrets = true.
      */
-    fun createBackup(includeSecrets: Boolean = false): StorageModels.BackupResult {
+    fun createBackup(includeSecrets: Boolean = false): BackupResult {
         return schemaManager.createBackup(includeSecrets = includeSecrets)
     }
 
     /**
      * Восстанавливает данные из резервной копии.
      */
-    fun restoreFromBackup(backupJson: String, mode: com.minis.aiautomationhub.storage.StorageModels.ImportMode = com.minis.aiautomationhub.storage.StorageModels.ImportMode.UPDATE_OR_ADD): StorageModels.RestoreResult {
+    fun restoreFromBackup(backupJson: String, mode: com.minis.aiautomationhub.storage.ImportMode = com.minis.aiautomationhub.storage.ImportMode.UPDATE_OR_ADD): RestoreResult {
         return schemaManager.restoreFromBackup(backupJson, mode)
     }
 
     /**
      * Возвращает статус всех хранилищ.
      */
-    fun getAllStorageStatus(): List<StorageModels.StorageStatus> {
+    fun getAllStorageStatus(): List<StorageStatus> {
         return schemaManager.getAllStorageStatus()
     }
 
     /**
      * Проверяет целостность всех хранилищ.
      */
-    fun checkIntegrityAll(): Map<String, StorageModels.IntegrityCheckResult> {
+    fun checkIntegrityAll(): Map<String, IntegrityCheckResult> {
         return schemaManager.checkIntegrityAll()
     }
 
@@ -222,13 +222,13 @@ class DataStorageManager private constructor(
      * - Все токены в SecurePreferences
      */
     fun purgeAllIncludingSecrets(): Boolean {
-        val success = schemaManager.purgeAll()
-
-        // Очищаем секреты из CredentialStore
-        val secretNames = credentialStore.secretNames()
-        credentialStore.removeConnection(secretNames)
-
-        return success
+        // Attempt both regular stores and encrypted credentials; never report success
+        // if either half of the purge failed.
+        val regularStoresPurged = schemaManager.purgeAll()
+        val credentialsPurged = runCatching {
+            credentialStore.purgeAllCredentials()
+        }.getOrDefault(false)
+        return regularStoresPurged && credentialsPurged
     }
 
     /**
@@ -307,8 +307,8 @@ class DataStorageManager private constructor(
  */
 data class StorageInitializationResult(
     val success: Boolean,
-    val schemaResults: Map<String, StorageModels.MigrationResult>,
-    val integrityResults: Map<String, StorageModels.IntegrityCheckResult>,
+    val schemaResults: Map<String, MigrationResult>,
+    val integrityResults: Map<String, IntegrityCheckResult>,
     val errors: List<String>
 )
 
@@ -316,8 +316,8 @@ data class StorageInitializationResult(
  * Отчет о состоянии хранения для отображения в UI.
  */
 data class StorageReport(
-    val stores: List<StorageModels.StorageStatus>,
-    val integrity: Map<String, StorageModels.IntegrityCheckResult>,
+    val stores: List<StorageStatus>,
+    val integrity: Map<String, IntegrityCheckResult>,
     val totalRecords: Int,
     val needsMigration: Boolean,
     val hasErrors: Boolean

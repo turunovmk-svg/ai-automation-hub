@@ -1,15 +1,18 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
+import com.minis.aiautomationhub.R
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,9 +30,13 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
@@ -37,9 +44,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -75,14 +86,23 @@ enum class HubScreenRoute(
 }
 
 @Composable
+internal fun primaryNavigationRoutes(): List<HubScreenRoute> =
+    HubScreenRoute.values().take(5)
+
+internal fun overflowNavigationRoutes(): List<HubScreenRoute> =
+    HubScreenRoute.values().drop(5)
+
+@Composable
 fun BottomNavigationBar(
     selectedRoute: HubScreenRoute,
     onRouteSelected: (HubScreenRoute) -> Unit,
 ) {
     val colors = hubColors()
-    // Показываем первые 5 разделов + «Ещё» для остальных
-    val visible = HubScreenRoute.values().take(5)
-    val hidden = HubScreenRoute.values().drop(5)
+    // Пять основных разделов + доступный список всех оставшихся разделов.
+    val visible = primaryNavigationRoutes()
+    val hidden = overflowNavigationRoutes()
+    var moreExpanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     Surface(
         color = colors.surface,
@@ -109,14 +129,58 @@ fun BottomNavigationBar(
                     onClick = { onRouteSelected(route) }
                 )
             }
-            // Кнопка «Ещё» открывает скрытые разделы (настройки, аккаунт)
-            NavigationItem(
-                route = HubScreenRoute.Settings,
-                selected = selectedRoute == HubScreenRoute.Settings,
-                label = R.string.nav_more,
-                icon = { Settings },
-                onClick = { onRouteSelected(HubScreenRoute.Settings) }
-            )
+            // «Ещё» — настоящий список остальных разделов, а не переход в настройки.
+            Box(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = HubSpacing.minTouchTarget)
+                        .semantics { selected = selectedRoute in hidden }
+                        .clickable(role = Role.Button) { moreExpanded = true }
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreHoriz,
+                        contentDescription = null,
+                        tint = if (selectedRoute in hidden) colors.plot else colors.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = context.getString(R.string.nav_more),
+                        style = hubTypography().monoSmall.copy(
+                            color = if (selectedRoute in hidden) colors.plot else colors.onSurfaceVariant
+                        ),
+                        maxLines = 1
+                    )
+                }
+                DropdownMenu(
+                    expanded = moreExpanded,
+                    onDismissRequest = { moreExpanded = false }
+                ) {
+                    hidden.forEach { route ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = context.getString(route.labelRes),
+                                    style = hubTypography().bodyLarge
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = route.icon(Icons.Filled),
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = {
+                                moreExpanded = false
+                                onRouteSelected(route)
+                            },
+                            modifier = Modifier.heightIn(min = HubSpacing.minTouchTarget)
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -135,7 +199,8 @@ private fun androidx.compose.foundation.layout.RowScope.NavigationItem(
     Column(
         modifier = Modifier
             .weight(1f)
-            .clickable { onClick() }
+            .semantics { this.selected = selected }
+            .clickable(role = Role.Tab) { onClick() }
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

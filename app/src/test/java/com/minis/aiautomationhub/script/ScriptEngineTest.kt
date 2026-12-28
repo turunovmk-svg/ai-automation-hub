@@ -3,6 +3,7 @@ package com.minis.aiautomationhub.script
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -344,6 +345,61 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `transient network failures with status zero use bounded retries`() = runTest {
+        host.nextHttpResult = HttpResult(
+            success = false,
+            statusCode = 0,
+            body = "",
+            errorMessage = "Network error: connection reset",
+            retryableNetworkError = true
+        )
+        val script = ScriptDefinition(
+            id = "retry-transient-network", name = "Retry transient network failure",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api",
+                    maxRetries = 2,
+                    retryDelayMs = 0,
+                    id = "network-step"
+                )
+            )
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals(3, host.httpCalls.size)
+    }
+
+    @Test
+    fun `HTTP preflight failures with status zero are not retried`() = runTest {
+        host.nextHttpResult = HttpResult(
+            success = false,
+            statusCode = 0,
+            body = "",
+            errorMessage = "Cleartext HTTP blocked for credential-bearing request"
+        )
+        val script = ScriptDefinition(
+            id = "no-retry-preflight", name = "Не повторять отказ проверки",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api",
+                    maxRetries = 3,
+                    retryDelayMs = 0,
+                    id = "preflight-step"
+                )
+            )
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals(1, host.httpCalls.size)
+    }
+
+    @Test
     fun `secret placeholders are resolved from AppSecrets`() = runTest {
         AppSecrets.put("BOT_TOKEN", "12345:secret")
         val script = ScriptDefinition(
@@ -355,13 +411,15 @@ class ScriptEngineTest {
     }
 
     @Test
-    fun `unknown secret resolves to empty string`() = runTest {
+    fun `unknown secret fails closed without sending notification`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Нет секрета",
             steps = listOf(ScriptStep.Notification("T", "token={{secret:MISSING}}", id = "n1"))
         )
-        ScriptEngine(host).execute(script)
-        assertEquals("token=", host.notifications.first().second)
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error?.contains("не задан") == true)
+        assertTrue(host.notifications.isEmpty())
     }
 
     @Test
@@ -532,13 +590,88 @@ class ScriptEngineTest {
         val checkpoint = ExecutionCheckpoint(
             scriptId = "s1",
             stepIndex = 2, // два шага уже выполнены
-            variables = emptyMap()
+            variables = emptyMap(),
+            completedStepIds = setOf("l1", "l2"),
+            workflowFingerprint = executionFingerprint(script)
         )
         val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertFalse(result.log.contains("шаг 1"))
         assertFalse(result.log.contains("шаг 2"))
         assertTrue(result.log.contains("шаг 3"))
+    }
+
+    @Test
+    fun `malformed legacy graph checkpoint fails closed without throwing`() = runTest {
+        val script = ScriptDefinition(
+            id = "legacy-graph-checkpoint",
+            name = "Malformed legacy graph checkpoint",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = emptyList(),
+                    onFalse = emptyList(),
+                    id = "condition"
+                ),
+                ScriptStep.Log("must not run", id = "after-condition")
+            ),
+            connections = mapOf("condition" to listOf("after-condition")),
+            connectionPorts = mapOf("condition" to mapOf("true" to emptyList(), "false" to emptyList()))
+        )
+        val malformedJson = """{"scriptId":"${script.id}","stepIndex":0,"variables":{},"workflowFingerprint":"${executionFingerprint(script)}"}"""
+        val checkpoint = ModelGson.gson.fromJson(malformedJson, ExecutionCheckpoint::class.java)
+
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertNotNull(result.error)
+        assertFalse(result.log.contains("must not run"))
+    }
+
+    @Test
+    fun `manual graph persists in-flight marker before executing node`() = runTest {
+        val script = ScriptDefinition(
+            id = "graph-checkpoint", name = "Граф контрольной точки",
+            steps = listOf(
+                ScriptStep.Log("узел 1", id = "g1"),
+                ScriptStep.Log("узел 2", id = "g2")
+            ),
+            connections = mapOf("g1" to listOf("g2"))
+        )
+        val snapshots = mutableListOf<Set<String>>()
+
+        val result = ScriptEngine(
+            host,
+            checkpointStateListener = { _, _, _, _, inFlight -> snapshots.add(inFlight) }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertTrue(snapshots.any { "g1" in it })
+        assertTrue(snapshots.any { "g2" in it })
+        assertTrue(snapshots.any { it.isEmpty() })
+    }
+
+    @Test
+    fun `resume fails closed when a step outcome is ambiguous`() = runTest {
+        val script = ScriptDefinition(
+            id = "ambiguous-resume", name = "Неоднозначное восстановление",
+            steps = listOf(ScriptStep.Log("не повторять автоматически", id = "side-effect"))
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            completedStepIds = emptySet(),
+            workflowFingerprint = executionFingerprint(script),
+            inFlightStepIds = setOf("side-effect")
+        )
+
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("AMBIGUOUS_IN_FLIGHT_STEP", result.error)
+        assertTrue(result.log.any { it.contains("исход") && it.contains("не подтверждён") })
     }
 
     @Test

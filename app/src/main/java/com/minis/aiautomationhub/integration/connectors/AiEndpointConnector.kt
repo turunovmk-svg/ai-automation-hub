@@ -10,7 +10,7 @@ import java.net.URI
  * Проверяет только connectivity к базовому URL (GET корня) без отправки API-ключа.
  * Не выполняет никаких операций с моделью.
  */
-class AiEndpointConnector(
+open class AiEndpointConnector(
     secretStore: SecretStore,
     httpEngine: HttpEngine = HttpEngine()
 ) : RestApiConnector(secretStore, httpEngine) {
@@ -23,7 +23,7 @@ class AiEndpointConnector(
 
     override val authState: ConnectorAuthState = ConnectorAuthState.CONNECTED
 
-    override val config: ConnectorConfig = ConnectorConfig(
+    open override val config: ConnectorConfig = ConnectorConfig(
         id = "ai-endpoint",
         name = "AI Endpoint",
         description = description,
@@ -43,9 +43,17 @@ class AiEndpointConnector(
         )
         val trimmed = baseUrl.trim().trimEnd('/')
 
-        try {
-            java.net.URI(trimmed)
+        val uri = try {
+            URI(trimmed)
         } catch (_: Exception) {
+            null
+        }
+        // URI accepts relative references such as "not-a-url"; connectivity checks
+        // must only send absolute HTTP(S) URLs with a host.
+        if (uri == null || !uri.isAbsolute ||
+            uri.scheme?.lowercase() !in setOf("http", "https") ||
+            uri.host.isNullOrBlank()
+        ) {
             return ConnectorTestResult(
                 success = false,
                 detail = "Некорректный URL AI endpoint"

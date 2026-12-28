@@ -42,7 +42,7 @@ class XConnectorTest {
                 errorMessage = null
             )
         )
-        connector.secretStore.values["X_ACCESS_TOKEN"] = "fake-token"
+        connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
 
         val result = connector.testConnection()
         assertTrue(result.success)
@@ -51,7 +51,7 @@ class XConnectorTest {
 
     @Test
     fun `test connection token not configured`() = runBlocking {
-        connector.secretStore.values.remove("X_ACCESS_TOKEN")
+        connector.testSecrets.values.remove("X_ACCESS_TOKEN")
 
         val result = connector.testConnection()
         assertFalse(result.success)
@@ -69,11 +69,32 @@ class XConnectorTest {
                 errorMessage = "Too Many Requests"
             )
         )
-        connector.secretStore.values["X_ACCESS_TOKEN"] = "fake-token"
+        connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
 
         val result = connector.testConnection()
         assertFalse(result.success)
         assertTrue(result.detail.contains("429"))
+    }
+
+    @Test
+    fun `verifyCredentials is read only and does not require confirmation`() = runBlocking {
+        connector.setMakeRequestResult(
+            url = "https://api.x.com/2/users/me",
+            result = HttpResult(true, 200, """{"data":{"id":"12345","username":"testuser"}}""")
+        )
+        connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
+        val result = connector.call("verifyCredentials", emptyMap())
+        assertTrue(result is ConnectorResult.Success)
+    }
+
+    @Test
+    fun `publishText requires explicit user confirmation`() = runBlocking {
+        connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
+        val result = connector.call(
+            action = "publishText",
+            params = mapOf("text" to "Тест")
+        )
+        assertTrue(result is ConnectorResult.RequiresConfirmation)
     }
 
     @Test
@@ -87,9 +108,9 @@ class XConnectorTest {
                 errorMessage = null
             )
         )
-        connector.secretStore.values["X_ACCESS_TOKEN"] = "fake-token"
+        connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
 
-        val result = connector.call(
+        val result = connector.callEndpointForTest(
             action = "publishText",
             params = mapOf("text" to "Привет из AI Automation Hub")
         )
@@ -101,7 +122,7 @@ class XConnectorTest {
     @Test
     fun `call publishText text too long`() = runBlocking {
         val longText = "A".repeat(281)
-        val result = connector.call(
+        val result = connector.callEndpointForTest(
             action = "publishText",
             params = mapOf("text" to longText)
         )
@@ -111,7 +132,7 @@ class XConnectorTest {
 
     @Test
     fun `call publishText empty text`() = runBlocking {
-        val result = connector.call(
+        val result = connector.callEndpointForTest(
             action = "publishText",
             params = mapOf("text" to "")
         )
@@ -130,9 +151,9 @@ class XConnectorTest {
                 errorMessage = "Unauthorized"
             )
         )
-        connector.secretStore.values["X_ACCESS_TOKEN"] = "fake-token"
+        connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
 
-        val result = connector.call(
+        val result = connector.callEndpointForTest(
             action = "publishText",
             params = mapOf("text" to "Тест")
         )
@@ -151,9 +172,9 @@ class XConnectorTest {
                 errorMessage = "Too Many Requests"
             )
         )
-        connector.secretStore.values["X_ACCESS_TOKEN"] = "fake-token"
+        connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
 
-        val result = connector.call(
+        val result = connector.callEndpointForTest(
             action = "publishText",
             params = mapOf("text" to "Тест")
         )
@@ -164,22 +185,28 @@ class XConnectorTest {
 
     // ==================== TEST DOUBLE ====================
 
-    private class TestXConnector : XConnector(
-        secretStore = TestSecretStore(),
+    private class TestXConnector(
+        val testSecrets: TestSecretStore = TestSecretStore()
+    ) : XConnector(
+        secretStore = testSecrets,
         httpEngine = com.minis.aiautomationhub.script.HttpEngine()
     ) {
+        override var config: ConnectorConfig = super.config
         private val makeRequestResults = mutableMapOf<String, HttpResult>()
 
         fun setMakeRequestResult(url: String, result: HttpResult) {
             makeRequestResults[url] = result
         }
 
+        suspend fun callEndpointForTest(action: String, params: Map<String, Any>): ConnectorResult =
+            callEndpoint(action, params) { false }
+
         override suspend fun makeRequest(
             method: String,
             url: String,
-            headers: Map<String, String> = emptyMap(),
-            body: String? = null,
-            isCancelled: () -> Boolean = { false }
+            headers: Map<String, String>,
+            body: String?,
+            isCancelled: () -> Boolean
         ): com.minis.aiautomationhub.script.HttpResult {
             return makeRequestResults[url] ?: super.makeRequest(method, url, headers, body, isCancelled)
         }

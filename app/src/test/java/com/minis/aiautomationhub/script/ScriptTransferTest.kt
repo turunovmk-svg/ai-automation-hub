@@ -12,11 +12,15 @@ class ScriptTransferTest {
 
     @Test
     fun `round trip export and parse`() {
+        // Both steps exist: export validates the workflow graph before serializing it.
         val script = ScriptDefinition(
             id = "script-1",
             name = "Тестовый",
             version = 1,
-            steps = listOf(ScriptStep.Delay(1000L, id = "d1")),
+            steps = listOf(
+                ScriptStep.Delay(1000L, id = "d1"),
+                ScriptStep.Delay(1000L, id = "d2")
+            ),
             connections = mapOf("d1" to listOf("d2"))
         )
         val json = ScriptTransfer.export(listOf(script))
@@ -59,11 +63,12 @@ class ScriptTransferTest {
     }
 
     @Test
-    fun `parse skips broken scripts`() {
+    fun `parse rejects document containing broken script`() {
+        // Import is intentionally all-or-nothing to avoid silent partial data loss.
         val json = """{"app":"ai-automation-hub","version":1,"scripts":[{"name":"без id"},{"id":"ok","name":"Валидный","version":1}]}"""
-        val parsed = ScriptTransfer.parse(json)
-        assertEquals(1, parsed.size)
-        assertEquals("ok", parsed.first().id)
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(json)
+        }
     }
 
     @Test
@@ -83,6 +88,7 @@ class ScriptTransferTest {
         }
         assertTrue(!error.message.orEmpty().contains("private-api-token"))
     }
+
     @Test
     fun `export contains format version`() {
         val json = ScriptTransfer.export(emptyList())

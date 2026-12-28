@@ -8,8 +8,8 @@ import kotlinx.coroutines.withTimeout
 
 /**
  * Accept only absolute HTTPS web URLs with a real host and no embedded credentials.
- * Keep the syntax/private-address policy aligned with HTTP actions; DNS and the
- * actual socket route still require their separate runtime validation.
+ * Keep the syntax/private-address policy aligned with HTTP actions; the pinned local
+ * WebView proxy separately validates DNS answers and connects to the exact checked IP.
  */
 internal fun isSecureBrowserUrl(url: String): Boolean {
     if (!UrlGuard.checkSyntax(url).valid) return false
@@ -20,7 +20,8 @@ internal fun isSecureBrowserUrl(url: String): Boolean {
             uri.scheme.equals("https", ignoreCase = true) &&
             !uri.host.isNullOrBlank() &&
             uri.rawUserInfo == null &&
-            (uri.port == -1 || uri.port in 1..65535)
+            // PinnedWebViewProxy deliberately supports CONNECT port 443 only.
+            (uri.port == -1 || uri.port == 443)
     }.getOrDefault(false)
 }
 
@@ -81,7 +82,7 @@ fun BrowserOperation.confirmationPrompt(origin: String, selector: String): Strin
         BrowserOperation.CLICK -> "нажать элемент страницы"
         BrowserOperation.SUBMIT -> "отправить форму"
     }
-    return "Сценарий запрашивает действие: $action.\nСайт: ${origin.take(200)}\nСелектор: ${selector.take(300)}\n\nСодержимое страницы считается недоверенным. Продолжай только если ожидаешь это действие.\nОграничение безопасности: WebView проверяет DNS, но не закрепляет IP фактического соединения; не используй для внутренних сетей или критичных операций."
+    return "Сценарий запрашивает действие: $action.\nСайт: ${origin.take(200)}\nСелектор: ${selector.take(300)}\n\nСодержимое страницы считается недоверенным. Продолжай только если ожидаешь это действие.\nЗащита: локальный прокси проверяет все DNS-ответы и закрепляет сокет за проверенным IP. Поддерживается только HTTPS на порту 443; внутренние сети запрещены."
 }
 
 data class BrowserActionRequest(

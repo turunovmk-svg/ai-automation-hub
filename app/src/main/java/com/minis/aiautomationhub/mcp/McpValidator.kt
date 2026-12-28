@@ -29,7 +29,7 @@ object McpValidator {
             val host = uri.host ?: ""
             val lowerHost = host.lowercase()
             val allowedLocal = setOf("localhost", "127.0.0.1", "::1")
-            if (!lowerHost in allowedLocal && !lowerHost.startsWith("192.168.") &&
+            if (lowerHost !in allowedLocal && !lowerHost.startsWith("192.168.") &&
                 !lowerHost.startsWith("10.") && !lowerHost.startsWith("172.")
             ) {
                 return "HTTP разрешён только для локальных адресов (localhost, 127.0.0.1, локальные сети)"

@@ -13,7 +13,7 @@ import org.json.JSONObject
  *
  * Токен OAuth хранится в Android Keystore.
  */
-class TikTokConnector(
+open class TikTokConnector(
     secretStore: SecretStore,
     httpEngine: HttpEngine = HttpEngine()
 ) : RestApiConnector(secretStore, httpEngine) {
@@ -23,13 +23,12 @@ class TikTokConnector(
     override val authState: ConnectorAuthState = ConnectorAuthState.CONNECTED
     override val description: String? = "Авторизация и публикация в TikTok (OAuth 2.0 PKCE)"
     override val capabilities: List<ConnectorCapability> = listOf(
-        ConnectorCapability.READ,
-        ConnectorCapability.WRITE,
-        ConnectorCapability.REQUIRES_PERMISSION
+        ConnectorCapability.READ
     )
-    override val availableActions: List<String> = listOf("verifyUser", "publishText")
+    // Text publishing is not implemented for TikTok; do not advertise an action that cannot run.
+    override val availableActions: List<String> = listOf("verifyUser")
 
-    override val config: ConnectorConfig = ConnectorConfig(
+    open override val config: ConnectorConfig = ConnectorConfig(
         id = "tiktok",
         name = "TikTok",
         description = description,

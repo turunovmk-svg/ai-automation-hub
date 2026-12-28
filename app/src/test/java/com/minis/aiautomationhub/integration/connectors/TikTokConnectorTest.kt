@@ -23,9 +23,10 @@ class TikTokConnectorTest {
         assertEquals("TikTok", connector.name)
         assertEquals(ConnectorType.REST_API, connector.type)
         assertTrue(connector.capabilities.contains(ConnectorCapability.READ))
-        assertTrue(connector.capabilities.contains(ConnectorCapability.WRITE))
-        assertTrue(connector.capabilities.contains(ConnectorCapability.REQUIRES_PERMISSION))
-        assertTrue(connector.requiresPermission)
+        assertFalse(connector.capabilities.contains(ConnectorCapability.WRITE))
+        assertFalse(connector.capabilities.contains(ConnectorCapability.REQUIRES_PERMISSION))
+        assertFalse(connector.requiresPermission)
+        assertFalse(connector.availableActions.contains("publishText"))
     }
 
     @Test
@@ -39,7 +40,7 @@ class TikTokConnectorTest {
                 errorMessage = null
             )
         )
-        connector.secretStore.values["TIKTOK_ACCESS_TOKEN"] = "fake-token"
+        connector.testSecrets.values["TIKTOK_ACCESS_TOKEN"] = "fake-token"
 
         val result = connector.testConnection()
         assertTrue(result.success)
@@ -48,7 +49,7 @@ class TikTokConnectorTest {
 
     @Test
     fun `test connection token not configured`() = runBlocking {
-        connector.secretStore.values.remove("TIKTOK_ACCESS_TOKEN")
+        connector.testSecrets.values.remove("TIKTOK_ACCESS_TOKEN")
 
         val result = connector.testConnection()
         assertFalse(result.success)
@@ -66,7 +67,7 @@ class TikTokConnectorTest {
                 errorMessage = "Unauthorized"
             )
         )
-        connector.secretStore.values["TIKTOK_ACCESS_TOKEN"] = "fake-token"
+        connector.testSecrets.values["TIKTOK_ACCESS_TOKEN"] = "fake-token"
 
         val result = connector.testConnection()
         assertFalse(result.success)
@@ -84,7 +85,7 @@ class TikTokConnectorTest {
                 errorMessage = null
             )
         )
-        connector.secretStore.values["TIKTOK_ACCESS_TOKEN"] = "fake-token"
+        connector.testSecrets.values["TIKTOK_ACCESS_TOKEN"] = "fake-token"
 
         val result = connector.call(action = "verifyUser", params = emptyMap())
         assertTrue(result is ConnectorResult.Success)
@@ -109,10 +110,13 @@ class TikTokConnectorTest {
 
     // ==================== TEST DOUBLE ====================
 
-    private class TestTikTokConnector : TikTokConnector(
-        secretStore = TestSecretStore(),
+    private class TestTikTokConnector(
+        val testSecrets: TestSecretStore = TestSecretStore()
+    ) : TikTokConnector(
+        secretStore = testSecrets,
         httpEngine = com.minis.aiautomationhub.script.HttpEngine()
     ) {
+        override var config: ConnectorConfig = super.config
         private val makeRequestResults = mutableMapOf<String, HttpResult>()
 
         fun setMakeRequestResult(url: String, result: HttpResult) {
@@ -122,9 +126,9 @@ class TikTokConnectorTest {
         override suspend fun makeRequest(
             method: String,
             url: String,
-            headers: Map<String, String> = emptyMap(),
-            body: String? = null,
-            isCancelled: () -> Boolean = { false }
+            headers: Map<String, String>,
+            body: String?,
+            isCancelled: () -> Boolean
         ): com.minis.aiautomationhub.script.HttpResult {
             return makeRequestResults[url] ?: super.makeRequest(method, url, headers, body, isCancelled)
         }

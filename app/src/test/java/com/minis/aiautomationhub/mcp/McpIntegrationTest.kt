@@ -13,16 +13,18 @@ import org.json.JSONObject
 
 class McpIntegrationTest {
 
-    private val testPort = 19877
+    private val testPort = java.net.ServerSocket(0).use { it.localPort }
 
     @Before
     fun setUp() {
         TestMcpServer.stopInstance()
+        McpClientImpl.getInstance().shutdown()
     }
 
     @After
     fun tearDown() {
         TestMcpServer.stopInstance()
+        McpClientImpl.getInstance().shutdown()
     }
 
     // ==================== HANDSHAKE ====================
@@ -47,7 +49,7 @@ class McpIntegrationTest {
         )
 
         val result = client.connect(config)
-        assertTrue(result is McpConnectionResult.Success)
+        assertTrue("MCP connect failed: $result", result is McpConnectionResult.Success)
         val success = result as McpConnectionResult.Success
         assertEquals("2024-11-05", success.protocolVersion)
         assertEquals("Test MCP Server", success.serverName)
@@ -116,10 +118,10 @@ class McpIntegrationTest {
         )
 
         val connectResult = client.connect(config)
-        assertTrue(connectResult is McpConnectionResult.Success)
+        assertTrue("MCP connect failed: $connectResult", connectResult is McpConnectionResult.Success)
 
         val toolsResult = client.listTools("discovery-1")
-        assertTrue(toolsResult is McpToolsResult.Success)
+        assertTrue("tools/list failed: $toolsResult", toolsResult is McpToolsResult.Success)
         val tools = (toolsResult as McpToolsResult.Success).tools
         assertEquals(2, tools.size)
         assertEquals("echo", tools[0].name)
@@ -127,7 +129,7 @@ class McpIntegrationTest {
         assertNotNull(tools[0].inputSchema)
         assertEquals("discovery-1", tools[0].serverId)
         assertEquals("reverse", tools[1].name)
-        assertEquals("Reverse text", tools[1].description)
+        assertEquals("Reverses text", tools[1].description)
 
         // Original names preserved (no translation)
         assertTrue(tools.any { it.name == "echo" })
@@ -155,11 +157,11 @@ class McpIntegrationTest {
         )
 
         val result = client.connect(config)
-        assertTrue(result is McpConnectionResult.Success)
+        assertTrue("MCP connect failed: $result", result is McpConnectionResult.Success)
 
         // Tool call should succeed with valid token
         val callResult = client.callTool("auth-1", "echo", mapOf("text" to "hello"))
-        assertTrue(callResult is McpToolCallResult.Success)
+        assertTrue("tools/call failed: $callResult", callResult is McpToolCallResult.Success)
 
         client.disconnect("auth-1")
     }

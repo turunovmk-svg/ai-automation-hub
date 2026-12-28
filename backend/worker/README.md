@@ -1,5 +1,15 @@
 # Free-first Cloudflare backend
 
+## Worker and D1 separation — required before deployment
+
+This repository has two distinct Wrangler projects and API surfaces:
+
+- `../wrangler.toml` (from this directory: `../wrangler.toml`) is the workflow API prototype and uses Worker name `ai-automation-hub-workflow-api-prototype`.
+- `worker/wrangler.toml` is the Android account/sync/vault API and uses Worker name `ai-automation-hub-account-api`. Its name intentionally differs from the currently observed live `ai-automation-hub-backend` script so a future deploy cannot overwrite that script by name.
+
+**Do not deploy either Worker until its source, bindings, migrations and target D1 database have been independently reconciled.** The workflow D1 migration ledger and schema do not match the account Worker migration set/schema. Do not point the account Worker at the existing workflow D1 database merely because both configs currently use the display name `ai-automation-hub`; choose and verify a separate D1 database or approve a reviewed shared-schema migration plan first. The config contains a placeholder D1 ID and is not deploy-ready.
+
+
 This Worker implements the API used by the Android app for account login and workflow sync. It uses Cloudflare Workers + D1; it does not require a paid server, but deployment depends on the account's current Cloudflare free-tier limits.
 
 ## API

@@ -123,7 +123,9 @@ class IdempotencyMockD1 {
 
     this.batchCalls = 0
 
-
+    // D1 batch is atomic and serializable for this test model. Queue concurrent
+    // batches so an awaited statement cannot interleave with another transaction.
+    this.batchQueue = Promise.resolve()
 
     // Инъекция неисправности: при true любой batch, содержащий вставку шагов,
 
@@ -186,60 +188,28 @@ class IdempotencyMockD1 {
 
 
   async batch(statements) {
-
-
+    // Reserve the next transaction slot synchronously before awaiting the
+    // previous one, preventing concurrent idempotency-key inserts from racing.
+    const previous = this.batchQueue
+    let release
+    this.batchQueue = new Promise(resolve => { release = resolve })
+    await previous
 
     this.batchCalls += 1
-
-
-
     const snapshot = JSON.stringify(this.tables)
 
-
-
     try {
-
-
-
-      for (const s of statements) await s.run()
-
-
-
+      for (const statement of statements) await statement.run()
       return { results: [] }
-
-
-
     } catch (err) {
-
-
-
-      // Атомарный откат: ни ключ, ни run не остаются в БД.
-
-
-
+      // D1 batch is atomic: rollback this transaction's partial writes.
       this.tables = JSON.parse(snapshot)
-
-
-
       throw err
-
-
-
+    } finally {
+      release()
     }
-
-
-
   }
-
-
-
 }
-
-
-
-
-
-
 
 class MockStatement {
 
@@ -469,7 +439,7 @@ class MockStatement {
 
 
 
-    if (sql.startsWith('select id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at from workflow_runs where id')) {
+    if (sql.startsWith('select id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at, attempt, max_attempts from workflow_runs where id')) {
 
 
 

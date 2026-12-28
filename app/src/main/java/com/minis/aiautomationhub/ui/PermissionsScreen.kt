@@ -2,6 +2,8 @@ package com.minis.aiautomationhub.ui
 
 import android.content.Context
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +18,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,14 +33,23 @@ import com.minis.aiautomationhub.security.PermissionType
 import com.minis.aiautomationhub.security.RiskLevel
 import com.minis.aiautomationhub.security.SecurityDecision
 import com.minis.aiautomationhub.security.SecurityEvent
-import com.minis.aiautomationhub.security.SecurityGuard
-import com.minis.aiautomationhub.security.SecurityModels
-import com.minis.aiautomationhub.security.SecurityModels.Companion
 import com.minis.aiautomationhub.security.StandardPermissionRequirements
 import com.minis.aiautomationhub.security.StandardSecurityRules
+import com.minis.aiautomationhub.security.SecurityGuard
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 
+/**
+ * Экран «Разрешения» — управление доступом и подтверждениями.
+ *
+ * Показывает:
+ * - список инструментов и их требования к разрешениям
+ * - историю событий безопасности (кто, что, когда, результат)
+ * - возможность предоставить/отозвать подтверждение для ожидающих действий
+ *
+ * Все проверки выполняются на уровне исполнения, а не только скрывают
+ * элементы в интерфейсе.
+ */
 @Composable
 fun PermissionsScreen(
     context: Context,
@@ -53,6 +65,7 @@ fun PermissionsScreen(
     var events by remember { mutableStateOf(emptyList<SecurityEvent>()) }
     var refreshKey by remember { mutableStateOf(0) }
 
+    // Загружаем события безопасности
     var loaded by remember { mutableStateOf(false) }
     if (!loaded) {
         loaded = true
@@ -73,6 +86,7 @@ fun PermissionsScreen(
                 subtitle = "ДОСТУПЫ · ПОДТВЕРЖДЕНИЯ · АУДИТ"
             )
 
+            // Требования к разрешениям по инструментам
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -117,7 +131,7 @@ fun PermissionsScreen(
                             }
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End
+                                horizontalAlignment = Alignment.End
                             ) {
                                 Text(
                                     text = if (rule.permissionRequirement.requiresExplicitConfirmation) "требует подтверждения" else "автоматически",
@@ -135,6 +149,7 @@ fun PermissionsScreen(
                 }
             }
 
+            // История событий безопасности
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -154,8 +169,7 @@ fun PermissionsScreen(
                         modifier = Modifier.padding(vertical = 20.dp)
                     )
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
+                    LazyColumn(modifier = Modifier.fillMaxWidth()) {
                         items(items = events, key = { it.id }) { event ->
                             Column(
                                 modifier = Modifier
@@ -189,7 +203,7 @@ fun PermissionsScreen(
                                     }
                                     Column(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.End
+                                        horizontalAlignment = Alignment.End
                                     ) {
                                         val (statusText, statusColor) = when (event.decision) {
                                             is SecurityDecision.Allowed -> "РАЗРЕШЕНО" to colors.plot
@@ -206,7 +220,7 @@ fun PermissionsScreen(
                                 }
                             }
                         }
-                    )
+                    }
                 }
             }
         }
@@ -223,9 +237,3 @@ fun PermissionsScreen(
     }
 }
 
-private fun unusedPermissionsPlaceholder() {
-    val _ = PermissionRequirement::class.java
-    val _ = PermissionType::class.java
-    val _ = RiskLevel::class.java
-    val _ = Companion
-}

@@ -25,7 +25,9 @@ abstract class RestApiConnector(
 
     override val type: ConnectorType = ConnectorType.REST_API
 
-    private val rateLimiter = RateLimiter.create(config.rateLimitPerMinute)
+    // Resolve the subclass configuration lazily: accessing an open/overridden property
+    // from a base-class initializer runs before the subclass has initialized its config.
+    private val rateLimiter by lazy { RateLimiter.create(config.rateLimitPerMinute) }
 
     override val requiresPermission: Boolean
         get() = ConnectorCapability.REQUIRES_PERMISSION in capabilities
@@ -86,7 +88,7 @@ abstract class RestApiConnector(
             )
         }
 
-        if (requiresPermission) {
+        if (requiresConfirmationForAction(action)) {
             return ConnectorResult.RequiresConfirmation(
                 message = "Требуется подтверждение пользователя для действия $action",
                 action = action,
@@ -143,6 +145,9 @@ abstract class RestApiConnector(
         isCancelled: () -> Boolean
     ): ConnectorResult
 
+    /** Per-action approval policy: connectors may keep read-only actions usable without confirmation. */
+    protected open fun requiresConfirmationForAction(action: String): Boolean = requiresPermission
+
     /**
      * Получить значение секрета из хранилища.
      */
@@ -183,7 +188,7 @@ abstract class RestApiConnector(
             val host = uri.host ?: ""
             val lowerHost = host.lowercase()
             val localAllowed = setOf("localhost", "127.0.0.1", "::1")
-            if (!lowerHost in localAllowed &&
+            if (lowerHost !in localAllowed &&
                 !lowerHost.startsWith("192.168.") &&
                 !lowerHost.startsWith("10.") &&
                 !lowerHost.startsWith("172.")
@@ -262,7 +267,7 @@ abstract class RestApiConnector(
             url = url,
             headers = requestHeaders,
             body = body,
-            timeoutMs = config.readTimeoutMs.toInt()
+            timeoutMs = config.readTimeoutMs.toLong()
         )
 
         return httpEngine.execute(spec, isCancelled)

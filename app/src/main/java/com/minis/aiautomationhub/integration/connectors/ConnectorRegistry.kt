@@ -67,8 +67,9 @@ class ConnectorRegistry {
     suspend fun testAllConnections(): Map<String, ConnectorTestResult> {
         val results = mutableMapOf<String, ConnectorTestResult>()
         for ((id, connector) in connectors) {
-            results[id] = connector.testConnection()
-            authStates[id] = if (results[id].success) ConnectorAuthState.CONNECTED else ConnectorAuthState.FAILED
+            val result = connector.testConnection()
+            results[id] = result
+            authStates[id] = if (result.success) ConnectorAuthState.CONNECTED else ConnectorAuthState.FAILED
         }
         return results
     }

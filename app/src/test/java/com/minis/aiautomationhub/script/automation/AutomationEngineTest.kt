@@ -118,10 +118,10 @@ class AutomationEngineTest {
                     operator = ">=",
                     right = com.minis.aiautomationhub.script.ScriptValue.Num(80.0),
                     onTrue = listOf(
-                        ScriptStep.Notification(title = "Успех", message = "Балл высокий")
+                        ScriptStep.Notification(title = "Успех", text = "Балл высокий")
                     ),
                     onFalse = listOf(
-                        ScriptStep.Notification(title = "Предупреждение", message = "Балл низкий")
+                        ScriptStep.Notification(title = "Предупреждение", text = "Балл низкий")
                     )
                 )
             )
@@ -382,7 +382,7 @@ class AutomationEngineTest {
             maxRetries = 3
         )
         assertTrue(decision.shouldRetry)
-        assertTrue(decision.reason.contains("разрешён"))
+        assertTrue(decision.reason?.contains("разрешён") == true)
     }
 
     @Test
@@ -399,7 +399,44 @@ class AutomationEngineTest {
             maxRetries = 3
         )
         assertFalse(decision.shouldRetry)
-        assertTrue(decision.reason.contains("не разрешён"))
+        assertTrue(decision.reason?.contains("запрещён") == true)
+    }
+
+    @Test
+    fun `non-idempotent POST is not retried after ambiguous timeout`() {
+        val step = ScriptStep.HttpRequest(
+            method = "POST",
+            url = "https://api.example.com/submit",
+            body = "{\"payment\": true}"
+        )
+        val decision = engine.decideRetry(
+            step = step,
+            lastError = "Connection timeout",
+            retryCount = 0,
+            maxRetries = 3
+        )
+
+        assertFalse(decision.shouldRetry)
+        assertEquals(0L, decision.retryDelayMs)
+        assertTrue(decision.reason?.contains("неоднозначен") == true)
+    }
+
+    @Test
+    fun `idempotent GET is not retried for non-transient validation error`() {
+        val step = ScriptStep.HttpRequest(
+            method = "GET",
+            url = "https://api.example.com/data"
+        )
+        val decision = engine.decideRetry(
+            step = step,
+            lastError = "Invalid response schema",
+            retryCount = 0,
+            maxRetries = 3
+        )
+
+        assertFalse(decision.shouldRetry)
+        assertEquals(0L, decision.retryDelayMs)
+        assertTrue(decision.reason?.contains("временная сетевая") == true)
     }
 
     @Test
@@ -415,7 +452,32 @@ class AutomationEngineTest {
             maxRetries = 3
         )
         assertFalse(decision.shouldRetry)
-        assertTrue(decision.reason.contains("лимит"))
+        assertTrue(decision.reason?.contains("лимит") == true)
+    }
+
+    @Test
+    fun `queued scenario is not reported as completed`() = runBlocking {
+        val script = ScriptDefinition(
+            id = "queued-1",
+            name = "В очереди",
+            version = 1,
+            steps = listOf(ScriptStep.Log(message = "Ещё не выполнено"))
+        )
+        fakeExecutor.setResult(
+            ExecutionResult(
+                status = ScriptStatus.QUEUED,
+                log = emptyList(),
+                durationMs = 0
+            )
+        )
+
+        val result = engine.runScript(script, checkConnections = false)
+
+        assertTrue(result is AutomationRunResult.Queued)
+        val queued = result as AutomationRunResult.Queued
+        assertEquals(ScriptStatus.QUEUED, queued.run.status)
+        assertEquals(0, queued.run.completedSteps)
+        assertEquals(StepStatus.PLANNED, queued.run.stepStatuses.single().status)
     }
 
     // ==================== STEP STATUS TRACKING ====================
@@ -474,8 +536,8 @@ class AutomationEngineTest {
 
         override suspend fun run(
             script: ScriptDefinition,
-            resume: Boolean = false,
-            confirmationHandler: UserConfirmationHandler? = null
+            resume: Boolean,
+            confirmationHandler: UserConfirmationHandler?
         ): ExecutionResult {
             return presetResult ?: ExecutionResult(
                 status = ScriptStatus.FAILED,

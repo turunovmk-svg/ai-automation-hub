@@ -146,7 +146,7 @@ class AutomationEngine(
                         script = script,
                         startedAt = startedAt
                     )
-                    AutomationRunResult.Completed(run = run)
+                    AutomationRunResult.Queued(run = run)
                 }
                 else -> {
                     AutomationRunResult.Failed(
@@ -261,10 +261,13 @@ class AutomationEngine(
     /**
      * Принятие решения о повторном выполнении неидемпотентного шага.
      *
-     * Повтор допустим только если:
-     * - Шаг помечен как isIdempotent, ИЛИ
-     * - Это GET-запрос (без побочных эффектов), ИЛИ
-     * - Ошибка была сетевой (timeout, 5xx) и попыток меньше лимита
+     * Автоматический повтор допустим только если:
+     * - HTTP-метод идемпотентен (GET/HEAD/OPTIONS/DELETE);
+     * - Ошибка распознана как временная сетевая (timeout, 429, 5xx);
+     * - Лимит повторов ещё не исчерпан.
+     *
+     * Неидемпотентные запросы не повторяются автоматически даже при timeout:
+     * сервер мог выполнить действие до разрыва соединения, поэтому исход неоднозначен.
      */
     fun decideRetry(
         step: ScriptStep,
@@ -298,13 +301,21 @@ class AutomationEngine(
                 lastError.contains("429", ignoreCase = true)
         )
 
-        val shouldRetry = isIdempotent || isNetworkError
+        // A network timeout does not prove that a remote side effect did not happen.
+        // Retry only when the HTTP method is idempotent AND the failure is transient.
+        // In particular, never automatically replay POST after an ambiguous outcome.
+        val shouldRetry = isIdempotent && isNetworkError
         val delayMs = if (shouldRetry) (1000L * (retryCount + 1)) else 0L
 
         return RetryDecision(
             shouldRetry = shouldRetry,
             retryDelayMs = delayMs,
-            reason = if (shouldRetry) "Повтор разрешён (идемпотентный/сетевая ошибка)" else "Повтор не разрешён (неидемпотентная операция)"
+            reason = when {
+                shouldRetry -> "Повтор разрешён (идемпотентный метод и временная сетевая ошибка)"
+                !isIdempotent && isNetworkError -> "Повтор запрещён: результат неидемпотентной операции неоднозначен"
+                isIdempotent -> "Повтор запрещён: ошибка не распознана как временная сетевая"
+                else -> "Повтор запрещён: неидемпотентная операция"
+            }
         )
     }
 
@@ -362,7 +373,7 @@ class AutomationEngine(
             for (step in steps) {
                 // Проверяем текстовые поля шага на {{secret:NAME}}
                 val textFields = when (step) {
-                    is com.minis.aiautomationhub.script.ScriptStep.HttpRequest -> listOf(step.url, step.body ?: "")
+                    is com.minis.aiautomationhub.script.ScriptStep.HttpRequest -> listOf(step.url, step.body ?: "") + step.headers.values + step.query.values
                     is com.minis.aiautomationhub.script.ScriptStep.XPublishText -> listOf(step.text)
                     is com.minis.aiautomationhub.script.ScriptStep.Notification -> listOf(step.title, step.text)
                     is com.minis.aiautomationhub.script.ScriptStep.Log -> listOf(step.message)
@@ -385,7 +396,7 @@ class AutomationEngine(
                         matches.add(matcher.toMatchResult())
                     }
                     for (match in matches) {
-                        names.add(match.groupValues[1])
+                        names.add(match.group(1))
                     }
                 }
 

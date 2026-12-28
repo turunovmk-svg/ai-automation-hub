@@ -16,7 +16,7 @@ import com.minis.aiautomationhub.mcp.McpToolsResult
 import com.minis.aiautomationhub.mcp.TestMcpServer
 import com.minis.aiautomationhub.mcp.TestMcpToolDef
 import com.minis.aiautomationhub.script.ExecutionResult
-import com.minis.aiautomationhub.script.ScriptExecutor
+import com.minis.aiautomationhub.script.automation.ScriptExecutor
 import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptStep
@@ -42,16 +42,18 @@ import org.json.JSONObject
  */
 class McpAiOrchestratorE2ETest {
 
-    private val testPort = 19878
+    private val testPort = java.net.ServerSocket(0).use { it.localPort }
 
     @Before
     fun setUp() {
         TestMcpServer.stopInstance()
+        com.minis.aiautomationhub.mcp.McpClientImpl.getInstance().shutdown()
     }
 
     @After
     fun tearDown() {
         TestMcpServer.stopInstance()
+        com.minis.aiautomationhub.mcp.McpClientImpl.getInstance().shutdown()
     }
 
     // ==================== FIXTURES ====================
@@ -77,7 +79,7 @@ class McpAiOrchestratorE2ETest {
                     ScriptStep.HttpRequest(
                         method = "POST",
                         url = "http://127.0.0.1:$serverPort/mcp",
-                        body = "{\"tool\":\"$toolName\",\"arguments\":$toolArguments}",
+                        body = JSONObject().put("tool", toolName).put("arguments", JSONObject(toolArguments)).toString(),
                         headers = mapOf("Content-Type" to "application/json")
                     )
                 )
@@ -123,7 +125,7 @@ class McpAiOrchestratorE2ETest {
     // ==================== TESTS ====================
 
     @Test
-    fun `end-to-end: agent selects MCP tool, passes arguments, gets real result, uses in final answer`() = runBlocking {
+    fun `end-to-end — agent selects MCP tool, passes arguments, gets real result, uses in final answer`() = runBlocking {
         // 1. Запускаем тестовый MCP-сервер с инструментом echo
         TestMcpServer.start(
             port = testPort,
@@ -150,12 +152,12 @@ class McpAiOrchestratorE2ETest {
             url = "http://127.0.0.1:$testPort"
         )
         val connectResult = mcpClient.connect(config)
-        assertTrue(connectResult is McpConnectionResult.Success)
+        assertTrue("MCP connect failed: $connectResult", connectResult is McpConnectionResult.Success)
 
         // 3. Обнаруживаем инструмент
         val toolCatalog = McpToolCatalog(mcpClient)
         val mcpTools = toolCatalog.getAllTools()
-        assertEquals(1, mcpTools.size)
+        assertEquals("MCP tool catalog failed: $mcpTools", 1, mcpTools.size)
         assertEquals("echo", mcpTools[0].name)
         assertEquals("e2e-server", mcpTools[0].serverId)
 
@@ -182,7 +184,7 @@ class McpAiOrchestratorE2ETest {
         )
 
         // 6. Выполняем оркестрацию
-        val result = orchestrator.orchestrate(task)
+        val result = orchestrator.orchestrate(task, userConfirmed = { _, _ -> true })
 
         // 7. Проверяем: агент выбрал инструмент, передал аргументы, получил результат
         assertNotNull(result)
@@ -191,7 +193,7 @@ class McpAiOrchestratorE2ETest {
 
         // Итоговый ответ содержит результаты инструментов
         assertTrue(result.finalAnswer!!.contains("Результаты инструментов"))
-        assertTrue(result.finalAnswer!! contains "echo")
+        assertTrue(result.finalAnswer!!.contains("echo"))
 
         // Логи содержат информацию о выполнении без секретов
         val executionLog = result.executionResult?.log ?: emptyList()
@@ -209,7 +211,43 @@ class McpAiOrchestratorE2ETest {
     }
 
     @Test
-    fun `end-to-end: no MCP tools available - falls back to chat`() = runBlocking {
+    fun `end-to-end — MCP tool execution is denied without explicit approval`() = runBlocking {
+        TestMcpServer.start(
+            port = testPort,
+            tools = listOf(TestMcpToolDef("echo", null, emptyMap()))
+        )
+        val mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance()
+        val config = McpServerConfig(
+            id = "approval-server",
+            name = "Approval Test Server",
+            url = "http://127.0.0.1:$testPort"
+        )
+        val connectResult = mcpClient.connect(config)
+        assertTrue("MCP connect failed: $connectResult", connectResult is McpConnectionResult.Success)
+        val toolCatalog = McpToolCatalog(mcpClient)
+        val provider = ToolSelectingProvider(
+            serverPort = testPort,
+            toolName = "echo",
+            toolArguments = mapOf("text" to "must not execute"),
+            finalAnswer = "Проверка подтверждения"
+        )
+        val orchestrator = McpAiOrchestrator.create(
+            provider = provider,
+            mcpClient = mcpClient,
+            toolCatalog = toolCatalog,
+            scriptExecutor = null
+        )
+
+        val result = orchestrator.orchestrate(AiTask(description = "Вызови echo"))
+
+        assertEquals(com.minis.aiautomationhub.ai.AiTaskStatus.Failed, result.status)
+        assertTrue(result.toolResults.any { it.metadata["confirmed"] == false })
+        assertTrue(result.executionResult?.log?.any { it.contains("отклонено пользователем") } == true)
+        mcpClient.disconnect("approval-server")
+    }
+
+    @Test
+    fun `end-to-end — no MCP tools available - falls back to chat`() = runBlocking {
         // MCP-клиент без подключённых серверов
         val mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance()
         val toolCatalog = McpToolCatalog(mcpClient)
@@ -231,7 +269,7 @@ class McpAiOrchestratorE2ETest {
     }
 
     @Test
-    fun `end-to-end: MCP server not connected - returns error`() = runBlocking {
+    fun `end-to-end — MCP server not connected - returns error`() = runBlocking {
         val mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance()
         val toolCatalog = McpToolCatalog(mcpClient)
 
@@ -256,7 +294,7 @@ class McpAiOrchestratorE2ETest {
     }
 
     @Test
-    fun `end-to-end: tool result metadata preserves server link`() = runBlocking {
+    fun `end-to-end — tool result metadata preserves server link`() = runBlocking {
         TestMcpServer.start(
             port = testPort,
             tools = listOf(TestMcpToolDef("echo", null, emptyMap()))
@@ -268,7 +306,8 @@ class McpAiOrchestratorE2ETest {
             name = "Meta Server",
             url = "http://127.0.0.1:$testPort"
         )
-        mcpClient.connect(config)
+        val connectResult = mcpClient.connect(config)
+        assertTrue("MCP connect failed: $connectResult", connectResult is McpConnectionResult.Success)
 
         val toolCatalog = McpToolCatalog(mcpClient)
         val provider = ToolSelectingProvider(
@@ -285,7 +324,7 @@ class McpAiOrchestratorE2ETest {
         )
 
         val task = AiTask(description = "Вызови echo")
-        val result = orchestrator.orchestrate(task)
+        val result = orchestrator.orchestrate(task, userConfirmed = { _, _ -> true })
 
         // Проверяем, что результаты содержат serverId
         val toolResults = result.toolResults

@@ -238,7 +238,7 @@ class ConnectorRegistryTest {
             responses[url] = result
         }
 
-        override fun execute(request: HttpRequestSpec, isCancelled: () -> Boolean = { false }): HttpResult {
+        override fun execute(request: HttpRequestSpec, isCancelled: () -> Boolean): HttpResult {
             return responses[request.url] ?: HttpResult(
                 success = true,
                 statusCode = 200,
@@ -276,7 +276,7 @@ class ConnectorRegistryTest {
         override suspend fun call(
             action: String,
             params: Map<String, Any>,
-            isCancelled: () -> Boolean = { false }
+            isCancelled: () -> Boolean
         ): ConnectorResult {
             return ConnectorResult.Success(data = "called $action")
         }

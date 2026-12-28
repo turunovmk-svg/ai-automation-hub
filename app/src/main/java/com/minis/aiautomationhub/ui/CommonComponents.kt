@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
@@ -63,6 +64,17 @@ fun androidx.compose.foundation.layout.ColumnScope.commonSheet(
     ) {
         content()
     }
+}
+
+@Composable
+fun commonStatusBar() {
+    val colors = hubColors()
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(3.dp)
+            .background(colors.plot)
+    )
 }
 
 @Composable
@@ -225,8 +237,9 @@ object commonIcons {
     val dockPulse = Icons.Filled.Poll
     val dockRoutes = Icons.Filled.Directions
     val dockJournal = Icons.Filled.History
-    val dockIntegrations = Icons.Filled.Integration
-
+    val dockIntegrations = Icons.Filled.Extension
+    val dockSettings = Icons.Filled.Settings
+}
 
 /**
  * Item for the bottom dock navigation.
@@ -236,8 +249,6 @@ data class DockItem(
     val label: String,
     val active: Boolean
 )
-    val dockSettings = Icons.Filled.Settings
-}
 
 /**
  * Блок сценария с маршрутом шагов и метаинформацией.
@@ -400,18 +411,12 @@ fun commonDock(
                 Icon(
                     imageVector = dockItem.icon,
                     contentDescription = dockItem.label,
-                    tint = when (dockItem.active) {
-                        colors.plot -> colors.plotInverse
-                        else -> colors.onSurface
-                    }
+                    tint = if (dockItem.active) colors.plot else colors.onSurface
                 )
                 Text(
                     text = dockItem.label,
-                    style = typography.caption,
-                    color = when (dockItem.active) {
-                        colors.plot -> colors.plotInverse
-                        else -> colors.onSurfaceVariant
-                    },
+                    style = typography.bodySmall,
+                    color = if (dockItem.active) colors.plot else colors.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }

@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
@@ -50,6 +52,7 @@ import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.mcp.McpClientImpl
 import com.minis.aiautomationhub.mcp.McpServerConfig
+import com.minis.aiautomationhub.secret.CredentialStore
 import com.minis.aiautomationhub.security.AuthorizationChecker
 import com.minis.aiautomationhub.security.SecurityGuard
 import kotlinx.coroutines.launch
@@ -726,8 +729,18 @@ private fun ScreenContent(
             ) {
                 ConfirmationsScreen(
                     context = context,
-                    onApprove = { script -> onConfirmDecision(script, true) },
-                    onReject = { script -> onConfirmDecision(script, false) }
+                    onApprove = { script, _, done ->
+                        scope.launch {
+                            val result = ScriptRunner(context).approvePending(script)
+                            done(confirmationDecisionError(approved = true, result = result))
+                        }
+                    },
+                    onReject = { script, _, done ->
+                        scope.launch {
+                            val saved = ScriptRunner(context).rejectPending(script)
+                            done(confirmationDecisionError(approved = false, rejectionSaved = saved))
+                        }
+                    }
                 )
             }
         }
@@ -760,11 +773,11 @@ private fun ScreenContent(
                 ConnectionsScreen(
                     context = context,
                     mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance(),
-                    credentialStore = com.minis.aiautomationhub.script.AppSecrets,
+                    credentialStore = CredentialStore.getInstance(context),
                     onAddMcpServer = {},
                     onTestConnection = { config ->
                         scope.launch {
-                            val result = mcpClient.connect(config)
+                            val result = McpClientImpl.getInstance().connect(config)
                             when (result) {
                                 is com.minis.aiautomationhub.mcp.McpConnectionResult.Success -> {
                                     // Успех
@@ -780,7 +793,7 @@ private fun ScreenContent(
                     },
                     onRemoveServer = { serverId ->
                         scope.launch {
-                            mcpClient.removeServer(serverId)
+                            McpClientImpl.getInstance().removeServer(serverId)
                         }
                     }
                 )
@@ -796,13 +809,13 @@ private fun ScreenContent(
                     context = context,
                     securityGuard = com.minis.aiautomationhub.security.SecurityGuard(
                         authorizationChecker = com.minis.aiautomationhub.security.AuthorizationChecker(
-                            credentialStore = com.minis.aiautomationhub.script.AppSecrets,
+                            credentialStore = CredentialStore.getInstance(context),
                             mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance(),
                             connectorRegistry = null
                         )
                     ),
                     authorizationChecker = com.minis.aiautomationhub.security.AuthorizationChecker(
-                        credentialStore = com.minis.aiautomationhub.script.AppSecrets,
+                        credentialStore = CredentialStore.getInstance(context),
                         mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance(),
                         connectorRegistry = null
                     ),
@@ -926,7 +939,7 @@ private fun ScreenPlaceholder(
         )
         androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = route.label,
+            text = androidx.compose.ui.res.stringResource(route.labelRes),
             style = typography.titleLarge,
             color = colors.onSurface
         )
@@ -944,4 +957,34 @@ private fun modeFromPrefs(value: String?): ThemeMode {
     if (value == "light") return ThemeMode.Light
     if (value == "dark") return ThemeMode.Dark
     return ThemeMode.System
+}
+
+
+/** Первый запуск: объясняет безопасный старт и даёт выбрать следующий шаг. */
+@Composable
+private fun OnboardingScreen(
+    onRunDemo: () -> Unit,
+    onOpenScenario: () -> Unit,
+    onSkip: () -> Unit
+) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+    ) {
+        commonStatusBar()
+        Text("AI AUTOMATION HUB · ПЕРВЫЙ ЗАПУСК", style = typography.monoSmall, color = colors.plot)
+        Text("Сначала — безопасный сценарий", style = typography.titleLarge, color = colors.onSurface)
+        Text(
+            "Проверьте интерфейс на локальном демо. Внешние действия и публикации требуют отдельной настройки и подтверждения.",
+            style = typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 16.dp)
+        )
+        Button(onClick = onRunDemo, modifier = Modifier.fillMaxWidth()) { Text("ЗАПУСТИТЬ ДЕМО") }
+        Button(onClick = onOpenScenario, modifier = Modifier.fillMaxWidth()) { Text("ОТКРЫТЬ ДЕМО-СЦЕНАРИЙ") }
+        Button(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text("ПРОПУСТИТЬ") }
+    }
 }

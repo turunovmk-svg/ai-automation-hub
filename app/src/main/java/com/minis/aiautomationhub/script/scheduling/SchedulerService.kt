@@ -31,6 +31,33 @@ import java.util.UUID
  * - Точное время запуска не гарантируется (Android может отложить из-за Battery Saver, Doze, сети)
  * - Фоновое выполнение может быть полностью заблокировано настройками устройства
  */
+internal fun clampScheduleIntervalMinutes(intervalMinutes: Long): Long =
+    intervalMinutes.coerceIn(15L, 10_080L)
+
+/** Stack-safe scan for browser actions, including arbitrarily nested control-flow branches. */
+internal fun containsForegroundBrowserAction(steps: List<ScriptStep>): Boolean {
+    val pending = java.util.ArrayDeque<ScriptStep>()
+    steps.asReversed().forEach(pending::addLast)
+    while (pending.isNotEmpty()) {
+        val step = pending.removeLast()
+        if (step is ScriptStep.BrowserAction) return true
+        when (step) {
+            is ScriptStep.Condition -> {
+                step.onTrue.asReversed().forEach(pending::addLast)
+                step.onFalse.asReversed().forEach(pending::addLast)
+            }
+            is ScriptStep.Loop -> step.body.asReversed().forEach(pending::addLast)
+            is ScriptStep.Foreach -> step.body.asReversed().forEach(pending::addLast)
+            is ScriptStep.UserConfirmation -> {
+                step.onConfirm.asReversed().forEach(pending::addLast)
+                step.onCancel.asReversed().forEach(pending::addLast)
+            }
+            else -> Unit
+        }
+    }
+    return false
+}
+
 class SchedulerService private constructor(
     private val context: Context,
     private val scheduleManager: ScheduleManager,
@@ -85,18 +112,9 @@ class SchedulerService private constructor(
             return SchedulerResult.Failed("Сценарий не найден: $scriptId", "SCRIPT_NOT_FOUND")
         }
 
-        // Проверяем, что сценарий может выполняться в фоне (не требуетforeground браузера)
-        val steps = script.steps
-        val requiresForegroundBrowser = steps.any { step ->
-            when (step) {
-                is ScriptStep.BrowserAction -> true
-                is ScriptStep.Condition -> steps.any { it is ScriptStep.BrowserAction }
-                is ScriptStep.UserConfirmation -> steps.any { it is ScriptStep.BrowserAction }
-                is ScriptStep.Loop -> step.body.any { it is ScriptStep.BrowserAction }
-                is ScriptStep.Foreach -> step.body.any { it is ScriptStep.BrowserAction }
-                else -> false
-            }
-        }
+        // Browser actions require the visible Browser Manager. Inspect every nested
+        // branch iteratively; a shallow scan could schedule browser work in the background.
+        val requiresForegroundBrowser = containsForegroundBrowserAction(script.steps)
         if (requiresForegroundBrowser) {
             return SchedulerResult.Failed(
                 "Сценарий содержит действия браузера, которые требуют foreground и не могут выполняться в фоне.",
@@ -105,7 +123,7 @@ class SchedulerService private constructor(
         }
 
         val now = Instant.now()
-        val safeInterval = intervalMinutes.coerceIn(15L, 10_080L)
+        val safeInterval = clampScheduleIntervalMinutes(intervalMinutes)
 
         val config = ScheduleConfig(
             id = "schedule_$scriptId",
@@ -226,6 +244,12 @@ class SchedulerService private constructor(
         if (script == null) {
             return SchedulerResult.Failed("Сценарий не найден: $scriptId", "SCRIPT_NOT_FOUND")
         }
+        if (containsForegroundBrowserAction(script.steps)) {
+            return SchedulerResult.Failed(
+                "Сценарий содержит действия браузера, которые требуют foreground и не могут выполняться в фоне.",
+                "FOREGROUND_REQUIRED"
+            )
+        }
 
         // Записываем planned execution
         val plannedTime = Instant.now()
@@ -247,6 +271,12 @@ class SchedulerService private constructor(
         val script = ScriptRepository.getInstance(context).getScriptById(scriptId)
         if (script == null) {
             return SchedulerResult.Failed("Сценарий не найден: $scriptId", "SCRIPT_NOT_FOUND")
+        }
+        if (containsForegroundBrowserAction(script.steps)) {
+            return SchedulerResult.Failed(
+                "Сценарий содержит действия браузера, которые требуют foreground и не могут выполняться в фоне.",
+                "FOREGROUND_REQUIRED"
+            )
         }
 
         val plannedTime = Instant.now()

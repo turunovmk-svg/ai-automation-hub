@@ -27,7 +27,7 @@ typealias UserConfirmationHandler = suspend (stepId: String, prompt: String) -> 
  * Вызывается перед каждым шагом верхнего уровня с текущим индексом и переменными.
  */
 typealias CheckpointListener = (stepIndex: Int, variables: Map<String, ScriptValue>, completedStepIds: Set<String>) -> Unit
-typealias CheckpointStateListener = (stepIndex: Int, variables: Map<String, ScriptValue>, completedStepIds: Set<String>, secretDerivedVariables: Set<String>) -> Unit
+typealias CheckpointStateListener = (stepIndex: Int, variables: Map<String, ScriptValue>, completedStepIds: Set<String>, secretDerivedVariables: Set<String>, inFlightStepIds: Set<String>) -> Unit
 
 /**
  * Чекпоинт выполнения для восстановления (resume).
@@ -47,7 +47,9 @@ data class ExecutionCheckpoint(
     /** Fingerprint of executable workflow configuration; null means legacy/untrusted checkpoint. */
     val workflowFingerprint: String? = null,
     /** Durable tombstone: this checkpoint must never be resumed, even if deletion failed. */
-    val invalidated: Boolean = false
+    val invalidated: Boolean = false,
+    /** Steps whose outcome may be ambiguous if the process stopped mid-execution. */
+    val inFlightStepIds: Set<String> = emptySet()
 )
 
 /** Результат исполнения сценария. */
@@ -80,6 +82,8 @@ class ScriptEngine(
     private var stepCount = 0
     private var currentTopIndex = 0
     private val completedStepIds = mutableSetOf<String>()
+    /** Persisted before invoking each step; non-empty checkpoints fail closed on resume. */
+    private val inFlightStepIds = mutableSetOf<String>()
     /** Nested controls inside a repeated body must inherit its non-resumable iteration scope. */
     private var repeatedExecutionDepth = 0
     /** Переменные, значение которых получено из секрета — маскируются в логах/выводе. */
@@ -149,6 +153,7 @@ class ScriptEngine(
         toolResults.clear()
         stepCount = 0
         completedStepIds.clear()
+        inFlightStepIds.clear()
         // Keep reusable engine instances from inheriting a stale nested-loop scope.
         repeatedExecutionDepth = 0
 
@@ -177,7 +182,7 @@ class ScriptEngine(
         // indexed node is already complete has ambiguous branch state and must fail closed.
         if (resumeFrom != null && hasManualGraph && script.steps.any { it is ScriptStep.Condition } &&
             resumeFrom.stepIndex in script.steps.indices &&
-            script.steps[resumeFrom.stepIndex].id in resumeFrom.completedStepIds
+            resumeFrom.completedStepIds?.contains(script.steps[resumeFrom.stepIndex].id) == true
         ) {
             return ExecutionResult(
                 status = ScriptStatus.FAILED,
@@ -207,6 +212,7 @@ class ScriptEngine(
                 resumeFrom.variables == null ||
                 resumeFrom.completedStepIds == null ||
                 resumeFrom.secretDerivedVariables == null ||
+                resumeFrom.inFlightStepIds == null ||
                 resumeFrom.variables.keys.any { it.isBlank() } ||
                 !resumeFrom.variables.keys.containsAll(resumeFrom.secretDerivedVariables) ||
                 !collectKnownStepIdsIterative(script.steps).containsAll(resumeFrom.completedStepIds)
@@ -246,6 +252,14 @@ class ScriptEngine(
             variables.putAll(resumeFrom.variables)
             completedStepIds.addAll(resumeFrom.completedStepIds)
             secretDerivedVars.addAll(resumeFrom.secretDerivedVariables)
+            if (resumeFrom.inFlightStepIds.isNotEmpty()) {
+                return ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = listOf("Возобновление остановлено: исход одного или нескольких шагов не подтверждён; возможен внешний побочный эффект."),
+                    durationMs = System.currentTimeMillis() - startTime,
+                    error = "AMBIGUOUS_IN_FLIGHT_STEP"
+                )
+            }
             log("Возобновление: завершено шагов ${resumeFrom.completedStepIds.size}")
         }
         val startIndex = resumeFrom?.stepIndex ?: 0
@@ -291,15 +305,29 @@ class ScriptEngine(
                 toolResults = toolResults.toList()
             )
         } catch (e: ConfirmationRequiredException) {
-            log("Ожидается подтверждение: ${e.prompt}")
-            ExecutionResult(
-                status = ScriptStatus.WAITING_CONFIRMATION,
-                log = logLines.toList(),
-                durationMs = System.currentTimeMillis() - startTime,
-                error = e.prompt,
-                toolResults = toolResults.toList(),
-                confirmationStepId = e.stepId
-            )
+            if (inFlightStepIds.isNotEmpty()) {
+                // A nested control-flow parent is still in-flight. Reporting a resumable
+                // confirmation would create an approval that cannot safely resume. Fail
+                // closed and require the user to restructure/restart the workflow.
+                log("Подтверждение внутри незавершённой ветки не может быть безопасно возобновлено")
+                ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = logLines.toList(),
+                    durationMs = System.currentTimeMillis() - startTime,
+                    error = "AMBIGUOUS_IN_FLIGHT_STEP",
+                    toolResults = toolResults.toList()
+                )
+            } else {
+                log("Ожидается подтверждение: ${e.prompt}")
+                ExecutionResult(
+                    status = ScriptStatus.WAITING_CONFIRMATION,
+                    log = logLines.toList(),
+                    durationMs = System.currentTimeMillis() - startTime,
+                    error = e.prompt,
+                    toolResults = toolResults.toList(),
+                    confirmationStepId = e.stepId
+                )
+            }
         } catch (e: Exception) {
             // Unexpected host/adapter exceptions must become a recorded failure,
             // not escape the coroutine or leak exception text that may contain secrets.
@@ -438,7 +466,13 @@ class ScriptEngine(
             if (isCancelled()) throw CancellationException("Выполнение отменено")
             stepCount++
             if (stepCount > MAX_STEPS_PER_RUN) throw ScriptExecutionException("Превышен лимит шагов за запуск ($MAX_STEPS_PER_RUN)")
+            // Persist the ambiguous-outcome marker before executing graph nodes too.
+            // Without this, a crash after a graph side effect but before its completion
+            // checkpoint could replay the node during resume.
+            inFlightStepIds.add(id)
+            notifyCheckpoint()
             val result = executeStep(step)
+            inFlightStepIds.remove(id)
             completedStepIds.add(id)
             // Resolve the next node before persisting. The checkpoint program counter
             // points to the chosen successor, so resuming never re-evaluates a
@@ -573,7 +607,10 @@ class ScriptEngine(
             if (stepCount > MAX_STEPS_PER_RUN) {
                 throw ScriptExecutionException("Превышен лимит шагов за запуск ($MAX_STEPS_PER_RUN)")
             }
+            inFlightStepIds.add(id)
+            notifyCheckpoint()
             executeStep(steps[currentTopIndex])
+            inFlightStepIds.remove(id)
             completedStepIds.add(id)
             notifyCheckpoint()
             if (isCancelled()) throw CancellationException("Выполнение отменено")
@@ -584,8 +621,14 @@ class ScriptEngine(
     private fun notifyCheckpoint() {
         val vars = variables.toMap()
         val completed = completedStepIds.toSet()
-        checkpointListener?.invoke(currentTopIndex, vars, completed)
-        checkpointStateListener?.invoke(currentTopIndex, vars, completed, secretDerivedVars.toSet())
+        // Preserve the legacy listener's "completed step" semantics; the state listener
+        // additionally receives pre-execution in-flight snapshots for durable recovery.
+        if (inFlightStepIds.isEmpty()) {
+            checkpointListener?.invoke(currentTopIndex, vars, completed)
+        }
+        checkpointStateListener?.invoke(
+            currentTopIndex, vars, completed, secretDerivedVars.toSet(), inFlightStepIds.toSet()
+        )
     }
 
     private suspend fun executeSteps(
@@ -610,7 +653,21 @@ class ScriptEngine(
             if (isCancelled()) {
                 throw kotlinx.coroutines.CancellationException("Выполнение отменено")
             }
-            executeStep(step)
+            inFlightStepIds.add(step.id)
+            notifyCheckpoint()
+            try {
+                executeStep(step)
+            } catch (confirmation: ConfirmationRequiredException) {
+                // Only the step named by the exception is awaiting approval. Parent
+                // condition/loop markers must remain in-flight so the outer handler
+                // fails closed rather than creating an approval that cannot resume.
+                if (confirmation.stepId == step.id) {
+                    inFlightStepIds.remove(step.id)
+                    notifyCheckpoint()
+                }
+                throw confirmation
+            }
+            inFlightStepIds.remove(step.id)
             if (isBranch) {
                 // executeStep вернул управление успешно: побочный эффект шага уже завершён.
                 // Сначала фиксируем его в checkpoint, затем реагируем на отмену. Иначе

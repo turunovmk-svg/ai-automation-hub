@@ -2,7 +2,11 @@ package com.minis.aiautomationhub.ui
 
 import android.content.Context
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,7 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Default.Add
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -19,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,7 +37,7 @@ import com.minis.aiautomationhub.mcp.McpClient
 import com.minis.aiautomationhub.mcp.McpConnectionResult
 import com.minis.aiautomationhub.mcp.McpConnectionState
 import com.minis.aiautomationhub.mcp.McpServerConfig
-import com.minis.aiautomationhub.mcp.TransportType
+import com.minis.aiautomationhub.mcp.McpTransportType
 import com.minis.aiautomationhub.secret.CredentialStore
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
@@ -73,7 +79,7 @@ fun ConnectionsScreen(
     suspend fun addServer() {
         if (newServerName.isBlank() || newServerUrl.isBlank()) {
             addError = "Укажите имя и URL сервера"
-            return@addServer
+            return
         }
         addingServer = true
         addError = null
@@ -81,7 +87,7 @@ fun ConnectionsScreen(
             val config = McpServerConfig(
                 id = "mcp_${newServerName.lowercase().replace(" ", "_")}",
                 name = newServerName,
-                transport = TransportType.HTTP,
+                transport = McpTransportType.HTTP,
                 url = newServerUrl.trim(),
                 bearerToken = newBearerToken.takeIf { it.isNotBlank() },
             )
@@ -161,8 +167,7 @@ fun ConnectionsScreen(
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 6.dp)
                     )
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
+                    LazyColumn(modifier = Modifier.fillMaxWidth()) {
                         items(items = connections, key = { it.serverId }) { conn ->
                             Column(
                                 modifier = Modifier
@@ -205,7 +210,7 @@ fun ConnectionsScreen(
                                     }
                                     Column(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.End
+                                        horizontalAlignment = Alignment.End
                                     ) {
                                         if (conn.state == McpConnectionState.CONNECTED) {
                                             Button(
@@ -218,7 +223,7 @@ fun ConnectionsScreen(
                                             }
                                         } else if (conn.state == McpConnectionState.DISCONNECTED) {
                                             Button(
-                                                onClick = { onTestConnection(mcpClient.getServerConfig(conn.serverId) ?: McpServerConfig(conn.serverId, conn.name, transport = TransportType.HTTP, url = conn.url)) },
+                                                onClick = { onTestConnection(mcpClient.getServerConfig(conn.serverId) ?: McpServerConfig(conn.serverId, conn.name, transport = McpTransportType.HTTP, url = conn.url)) },
                                                 modifier = Modifier.height(HubComponent.ghostButtonHeight),
                                                 colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                                                 shape = HubShape.none
@@ -237,7 +242,7 @@ fun ConnectionsScreen(
                                 }
                             }
                         }
-                    )
+                    }
                 }
             }
         }
@@ -290,7 +295,7 @@ fun ConnectionsScreen(
                         }
                     } else {
                         Button(
-                            onClick = { addServer() },
+                            onClick = { scope.launch { addServer() } },
                             colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
                         ) {
                             Text("ДОБАВИТЬ")
@@ -317,10 +322,4 @@ fun ConnectionsScreen(
             )
         )
     }
-}
-
-/** Заглушка для импортов, не используемых в текущей версии. */
-private fun unusedConnectionsPlaceholder() {
-    val _ = Add
-    val _ = CredentialStore::class.java
 }

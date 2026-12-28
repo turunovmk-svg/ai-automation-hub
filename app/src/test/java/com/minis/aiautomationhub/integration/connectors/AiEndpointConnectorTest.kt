@@ -80,8 +80,7 @@ class AiEndpointConnectorTest {
 
         val result = connector.testConnection()
         assertFalse(result.success)
-        val error = result as ConnectorResult.Error
-        assertTrue(error.retryable) // 500 is retryable
+        assertTrue(result.detail.contains("HTTP 500"))
     }
 
     @Test
@@ -115,6 +114,7 @@ class AiEndpointConnectorTest {
         secretStore = TestSecretStore(),
         httpEngine = com.minis.aiautomationhub.script.HttpEngine()
     ) {
+        override var config: ConnectorConfig = super.config
         private val makeRequestResults = mutableMapOf<String, HttpResult>()
 
         fun setMakeRequestResult(url: String, result: HttpResult) {
@@ -124,9 +124,9 @@ class AiEndpointConnectorTest {
         override suspend fun makeRequest(
             method: String,
             url: String,
-            headers: Map<String, String> = emptyMap(),
-            body: String? = null,
-            isCancelled: () -> Boolean = { false }
+            headers: Map<String, String>,
+            body: String?,
+            isCancelled: () -> Boolean
         ): com.minis.aiautomationhub.script.HttpResult {
             return makeRequestResults[url] ?: super.makeRequest(method, url, headers, body, isCancelled)
         }

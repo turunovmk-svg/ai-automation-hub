@@ -81,9 +81,9 @@ class SecurityGuard(
         val resourceCheck = resourceLimiter.checkLimits(context, parameters.size)
         if (!resourceCheck.allowed) {
             return SecurityAuthorizationResult.Blocked(
-                reason = resourceCheck.reason,
+                reason = resourceCheck.reason ?: "Превышен лимит ресурсов",
                 decision = SecurityDecision.Denied(
-                    reason = resourceCheck.reason,
+                    reason = resourceCheck.reason ?: "Превышен лимит ресурсов",
                     requiredPermission = null,
                     requiredRiskLevel = null
                 )
@@ -96,9 +96,9 @@ class SecurityGuard(
         )
         if (!isolationCheck.isolated) {
             return SecurityAuthorizationResult.Blocked(
-                reason = isolationCheck.reason,
+                reason = isolationCheck.reason ?: "Проверка изоляции соединения не пройдена",
                 decision = SecurityDecision.Denied(
-                    reason = isolationCheck.reason,
+                    reason = isolationCheck.reason ?: "Проверка изоляции соединения не пройдена",
                     requiredPermission = null,
                     requiredRiskLevel = null
                 )
@@ -181,10 +181,23 @@ class SecurityGuard(
             val secretPattern = java.util.regex.Pattern.compile("""\{\{\s*secret:([A-Za-z0-9_.-]+)\s*}}""")
             val matcher = secretPattern.matcher(valueStr)
             while (matcher.find()) {
-                secretNames.add(matcher.groupValues[1])
+                secretNames.add(matcher.group(1) ?: continue)
             }
         }
         return authorizationChecker.sanitizeParameters(parameters, secretNames)
+    }
+
+    fun registerCancellable(
+        operationId: String,
+        context: SecurityContext,
+        cancellationHandler: () -> Unit
+    ) {
+        activeOperations[operationId] = ActiveOperation(
+            id = operationId,
+            context = context,
+            startedAt = Instant.now(),
+            parameters = emptyMap()
+        )
     }
 
     data class ActiveOperation(
@@ -280,7 +293,7 @@ class ConnectionIsolation {
             val connPattern = java.util.regex.Pattern.compile("""connection[_-]?id["']?\s*[:=]\s*["']([^"']+)["']""", java.util.regex.Pattern.CASE_INSENSITIVE)
             val matcher = connPattern.matcher(valueStr)
             while (matcher.find()) {
-                val referencedConnId = matcher.groupValues[1]
+                val referencedConnId = matcher.group(1) ?: continue
                 if (currentConnectionId != null && referencedConnId != currentConnectionId) {
                     return IsolationResult(
                         isolated = false,
@@ -310,32 +323,5 @@ data class IsolationResult(
     val reason: String? = null
 )
 
-fun SecurityGuard.registerCancellable(
-    operationId: String,
-    context: SecurityContext,
-    cancellationHandler: () -> Unit
-) {
-    val activeOp = ActiveOperation(
-        id = operationId,
-        context = context,
-        startedAt = Instant.now(),
-        parameters = emptyMap()
-    )
-    activeOperations[operationId] = activeOp
-}
-
 class SecurityCancellationException(message: String) : CancellationException(message)
 
-    fun registerCancellable(
-    operationId: String,
-    context: SecurityContext,
-    cancellationHandler: () -> Unit
-) {
-    val activeOp = ActiveOperation(
-        id = operationId,
-        context = context,
-        startedAt = Instant.now(),
-        parameters = emptyMap()
-    )
-    activeOperations[operationId] = activeOp
-}

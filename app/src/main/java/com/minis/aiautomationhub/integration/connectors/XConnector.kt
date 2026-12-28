@@ -14,7 +14,7 @@ import kotlinx.coroutines.CancellationException
  *
  * Токен OAuth хранится в Android Keystore. Используется PKCE для авторизации.
  */
-class XConnector(
+open class XConnector(
     secretStore: SecretStore,
     httpEngine: HttpEngine = HttpEngine()
 ) : RestApiConnector(secretStore, httpEngine) {
@@ -30,7 +30,10 @@ class XConnector(
     )
     override val availableActions: List<String> = listOf("verifyCredentials", "publishText")
 
-    override val config: ConnectorConfig = ConnectorConfig(
+    // Credential verification is read-only; only publishing mutates the remote account.
+    override fun requiresConfirmationForAction(action: String): Boolean = action == "publishText"
+
+    open override val config: ConnectorConfig = ConnectorConfig(
         id = "x",
         name = "X (Twitter)",
         description = description,
@@ -134,7 +137,7 @@ class XConnector(
                 }
                 ConnectorResult.Success(
                     data = "Публикация создана в X",
-                    metadata = mapOf("postId" to postId, "statusCode" to response.statusCode)
+                    metadata = mapOf("postId" to (postId ?: ""), "statusCode" to response.statusCode)
                 )
             }
         }

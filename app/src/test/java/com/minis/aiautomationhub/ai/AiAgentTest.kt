@@ -10,8 +10,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CancellationException
 import kotlin.concurrent.withLock
-import kotlin.test.assertFailsWith
 
 class AiAgentTest {
 
@@ -107,7 +107,7 @@ class AiAgentTest {
         )
         val result = agent.run(AiTask(description = "слишком много шагов"))
         assertEquals(AiTaskStatus.Failed, result.status)
-        assertTrue(result.error ?: "" contains "превышает лимит")
+        assertTrue((result.error ?: "").contains("превышает лимит"))
     }
 
     @Test
@@ -152,10 +152,11 @@ class AiAgentTest {
             executor = null
         )
         val result = agent.run(AiTask(description = "без исполнителя"))
-        assertEquals(AiTaskStatus.Completed, result.status)
+        assertEquals(AiTaskStatus.Failed, result.status)
         assertNotNull(result.executionResult)
-        assertFalse(result.executionResult!!.toolResults.isNotEmpty()) // пустой, т.к. нет exécuteur
-        assertTrue(result.executionResult!!.error ?: "" contains "не настроен")
+        assertTrue(result.toolResults.isEmpty())
+        assertTrue((result.error ?: "").contains("не настроен"))
+        assertTrue((result.executionResult!!.error ?: "").contains("не настроен"))
     }
 
     @Test
@@ -183,7 +184,7 @@ class AiAgentTest {
         )
         val result = agent.chat(AiTask(description = "пустой ответ"))
         assertEquals(AiTaskStatus.Failed, result.status)
-        assertTrue(result.error ?: "" contains "пустой ответ")
+        assertTrue((result.error ?: "").contains("пустой ответ"))
     }
 
     @Test
@@ -236,10 +237,11 @@ class AiAgentTest {
     }
 
     @Test
-    fun `ai provider error is cancellation exception`() {
+    fun `ai provider error remains a provider failure not cancellation`() {
         val err = AiProviderError("тест", "провайдер")
-        assertFailsWith<CancellationException> { throw err }
         assertEquals("тест", err.message)
+        assertEquals("провайдер", err.provider)
+        assertFalse(kotlinx.coroutines.CancellationException::class.java.isInstance(err))
     }
 
     // ==================== HELPERS ====================

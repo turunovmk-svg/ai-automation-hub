@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "updated_at_utc": "2026-12-28",
+  "repository": "turunovmk-svg/ai-automation-hub",
+  "branch": "fix/p0-main-kotlin-compile-2026-12-22",
+  "pull_request": {
+    "number": 23,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/pull/23",
+    "required_state": "open_draft_unmerged",
+    "base_branch": "main",
+    "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
+  },
+  "head_at_checkpoint_start": "643f53286b47200bf4940eca90b0d302ce56db98",
+  "latest_verified_ci": {
+    "run_id": 52356127802,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52356127802",
+    "head_sha": "643f53286b47200bf4940eca90b0d302ce56db98",
+    "android": "success",
+    "backend": "success",
+    "apk_packaging": "skipped",
+    "artifact_upload": "skipped"
+  },
+  "restrictions": [
+    "Do not merge, release, deploy, package/upload APK, install on device, or run device tests without explicit user approval.",
+    "Do not change main; preserve required base SHA.",
+    "Keep PR open and Draft.",
+    "Do not add a separate diagnostic app/module; keep a single :app module.",
+    "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
+  ],
+  "open_work": [
+    "Review pending-confirmation approval/rejection serialization and add focused regression coverage where test seams permit.",
+    "Review whether recovery errors are understandable and whether a safe manual recovery path covers invalid checkpoints.",
+    "Continue process-death, confirmation, scheduling, and background execution audit.",
+    "Review provider/browser flows and remaining P1/P2 issues.",
+    "Run CI on exact HEAD after each change and re-verify PR/base constraints."
+  ],
+  "current_working_head_before_next_commit": "592342f610ff8dbd85372130fc94b00352794485",
+  "pending_ci": null
+}

@@ -1,8 +1,11 @@
 package com.minis.aiautomationhub.mcp
 
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.io.OutputStream
+import java.io.EOFException
+import java.nio.charset.StandardCharsets
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.Executors
@@ -30,7 +33,8 @@ class TestMcpServer private constructor(
 
     private val serverSocket: ServerSocket = ServerSocket(port)
     private val running = AtomicBoolean(true)
-    private val executor = Executors.newSingleThreadExecutor()
+    // The accept loop blocks on ServerSocket.accept(); request handlers must run on other threads.
+    private val executor = Executors.newCachedThreadPool()
 
     private data class InternalTestMcpTool(
         val name: String,
@@ -46,7 +50,18 @@ class TestMcpServer private constructor(
         while (running.get()) {
             try {
                 val client = serverSocket.accept()
-                executor.execute { handleClient(client) }
+                executor.execute {
+                    try {
+                        handleClient(client)
+                    } catch (error: Exception) {
+                        // Keep fixture failures visible in the JUnit/Gradle logs instead
+                        // of silently closing the socket and surfacing only "unexpected end of stream".
+                        System.err.println(
+                            "TestMcpServer handler failure: ${error.javaClass.simpleName}: ${error.message}"
+                        )
+                        runCatching { client.close() }
+                    }
+                }
             } catch (e: Exception) {
                 if (running.get()) throw e
             }
@@ -55,8 +70,8 @@ class TestMcpServer private constructor(
 
     private fun handleClient(client: Socket) {
         client.use {
-            val reader = BufferedReader(InputStreamReader(client.getInputStream()))
-            val requestLine = reader.readLine() ?: return
+            val input = BufferedInputStream(client.getInputStream())
+            val requestLine = readHttpLine(input) ?: return
             if (!requestLine.startsWith("POST")) {
                 sendError(client, 405, "Method Not Allowed")
                 return
@@ -67,15 +82,25 @@ class TestMcpServer private constructor(
             var authHeader: String? = null
             var line: String?
             while (true) {
-                line = reader.readLine()
+                line = readHttpLine(input)
                 if (line.isNullOrBlank()) break
-                if (line.startsWith("Content-Length:")) {
-                    contentLength = line.substringAfter(":").trim().toInt()
-                }
-                if (line.startsWith("Authorization:")) {
-                    authHeader = line.substringAfter(":").trim()
+                // HTTP header names are case-insensitive; do not make the test
+                // server depend on the exact casing chosen by OkHttp.
+                val headerName = line.substringBefore(':').trim()
+                val headerValue = line.substringAfter(':', "").trim()
+                when {
+                    headerName.equals("Content-Length", ignoreCase = true) -> {
+                        contentLength = headerValue.toIntOrNull() ?: 0
+                    }
+                    headerName.equals("Authorization", ignoreCase = true) -> {
+                        authHeader = headerValue
+                    }
                 }
             }
+
+            System.err.println(
+                "TestMcpServer request: line=${requestLine}, contentLength=${contentLength}, authPresent=${authHeader != null}"
+            )
 
             // Check bearer token
             if (expectedBearerToken != null) {
@@ -88,9 +113,18 @@ class TestMcpServer private constructor(
 
             // Read body
             val body = if (contentLength > 0) {
-                val buf = CharArray(contentLength)
-                reader.read(buf, 0, contentLength)
-                String(buf)
+                val bytes = ByteArray(contentLength)
+                var offset = 0
+                while (offset < bytes.size) {
+                    val count = input.read(bytes, offset, bytes.size - offset)
+                    if (count < 0) {
+                        throw EOFException(
+                            "Unexpected end of MCP request body: expected ${bytes.size} bytes, received ${offset}"
+                        )
+                    }
+                    offset += count
+                }
+                String(bytes, StandardCharsets.UTF_8)
             } else ""
 
             // Parse JSON-RPC
@@ -188,30 +222,51 @@ class TestMcpServer private constructor(
 
             if (response != null) {
                 val responseBody = response.toString()
-                client.getOutputStream().use { output: OutputStream ->
-                    output.write(
-                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${responseBody.length}\r\n\r\n".toByteArray()
-                    )
-                    output.write(responseBody.toByteArray())
-                    output.flush()
-                }
+                val responseBytes = responseBody.toByteArray(StandardCharsets.UTF_8)
+                System.err.println(
+                    "TestMcpServer response: status=200, bytes=${responseBytes.size}, bodyPrefix=${responseBody.take(100)}"
+                )
+                val responseHeaders =
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${responseBytes.size}\r\nConnection: close\r\n\r\n"
+                        .toByteArray(StandardCharsets.US_ASCII)
+                val completeResponse = responseHeaders + responseBytes
+                // Send the complete framed response in one write before half-closing
+                // the socket. This avoids the fixture closing the stream between
+                // the HTTP headers and body, which can surface as OkHttp EOF failures.
+                client.getOutputStream().write(completeResponse)
+                client.getOutputStream().flush()
+                client.shutdownOutput()
             } else {
                 // Notification - just acknowledge
                 client.getOutputStream().use { output: OutputStream ->
-                    output.write("HTTP/1.1 204 No Content\r\n\r\n".toByteArray())
+                    // The fixture closes this socket after responding. Advertise that
+                    // explicitly so OkHttp never reuses the closed notification socket
+                    // for the next tools/list or tools/call request.
+                    output.write("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
                     output.flush()
                 }
             }
         }
     }
 
+    private fun readHttpLine(input: InputStream): String? {
+        val bytes = ByteArrayOutputStream()
+        while (true) {
+            val value = input.read()
+            if (value < 0) return if (bytes.size() == 0) null else String(bytes.toByteArray(), StandardCharsets.UTF_8)
+            if (value == '\n'.code) break
+            if (value != '\r'.code) bytes.write(value)
+        }
+        return String(bytes.toByteArray(), StandardCharsets.UTF_8)
+    }
+
     private fun sendError(client: Socket, statusCode: Int, message: String) {
         val body = "{\"error\":\"$message\"}"
         client.getOutputStream().use { output: OutputStream ->
             output.write(
-                "HTTP/1.1 $statusCode $message\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\n\r\n".toByteArray()
+                "HTTP/1.1 $statusCode $message\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray(StandardCharsets.UTF_8).size}\r\nConnection: close\r\n\r\n".toByteArray(StandardCharsets.US_ASCII)
             )
-            output.write(body.toByteArray())
+            output.write(body.toByteArray(StandardCharsets.UTF_8))
             output.flush()
         }
     }

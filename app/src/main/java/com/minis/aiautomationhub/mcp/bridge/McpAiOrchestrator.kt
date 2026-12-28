@@ -13,11 +13,14 @@ import com.minis.aiautomationhub.mcp.McpConnectionState
 import com.minis.aiautomationhub.mcp.McpToolCallResult
 import com.minis.aiautomationhub.mcp.McpToolsResult
 import com.minis.aiautomationhub.script.ExecutionResult
-import com.minis.aiautomationhub.script.ScriptExecutor
+import com.minis.aiautomationhub.script.automation.ScriptExecutor
 import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.script.ScriptStep
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import java.time.Instant
+import org.json.JSONObject
 
 /**
  * Оркестратор связи между AI Runtime и MCP-клиентом.
@@ -73,7 +76,8 @@ class McpAiOrchestrator(
     suspend fun orchestrate(
         task: AiTask,
         mcpServerId: String? = null,
-        userConfirmed: (toolName: String, arguments: Map<String, Any>) -> Boolean = { _, _ -> true }
+        // Fail closed: callers must explicitly approve MCP execution.
+        userConfirmed: (toolName: String, arguments: Map<String, Any>) -> Boolean = { _, _ -> false }
     ): AiTaskResult {
         val startTime = System.currentTimeMillis()
         val executionLog = mutableListOf<String>()
@@ -128,6 +132,7 @@ class McpAiOrchestrator(
                     // 5. Выполняем шаги плана — для MCP-инструментов вызываем McpClient
                     var stepResults = mutableListOf<AiToolResult>()
                     var allStepsSuccess = true
+                    var userDeniedAction = false
 
                     for ((index, step) in plan.steps.withIndex()) {
                         if (Thread.interrupted()) throw CancellationException("Оркестрация отменена")
@@ -139,6 +144,7 @@ class McpAiOrchestrator(
 
                             // Проверка подтверждения пользователя
                             if (!userConfirmed(toolName, arguments)) {
+                                userDeniedAction = true
                                 executionLog.add("Шаг $index: отклонено пользователем — $toolName")
                                 stepResults.add(
                                     AiToolResult.error(
@@ -153,7 +159,18 @@ class McpAiOrchestrator(
 
                             // 6. Выполняем настоящий MCP-вызов
                             executionLog.add("Шаг $index: вызов MCP-инструмента $toolName на сервере $serverId")
-                            val callResult = mcpClient.callTool(serverId, toolName, arguments)
+                            val callResult = try {
+                                withTimeout(maxCallTimeoutMs) {
+                                    mcpClient.callTool(serverId, toolName, arguments)
+                                }
+                            } catch (_: TimeoutCancellationException) {
+                                McpToolCallResult.Error("Истекло время ожидания ответа MCP-инструмента")
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                // Do not expose transport exceptions that may contain endpoint or credential data.
+                                McpToolCallResult.Error("Внутренняя ошибка при вызове MCP-инструмента")
+                            }
 
                             when (val cr = callResult) {
                                 is McpToolCallResult.Success -> {
@@ -230,7 +247,7 @@ class McpAiOrchestrator(
                     }
 
                     // Если есть ошибки, но мы не превысили лимит итераций — пробуем ещё раз
-                    val needsMoreIterations = !allStepsSuccess && iteration < maxIterations
+                    val needsMoreIterations = !allStepsSuccess && !userDeniedAction && iteration < maxIterations
                     if (!needsMoreIterations) break
                 }
             }
@@ -362,21 +379,69 @@ class McpAiOrchestrator(
         step: ScriptStep,
         mcpTools: List<McpToolDescriptor>
     ): Triple<String, String, Map<String, Any>>? {
-        if (step is com.minis.aiautomationhub.script.ScriptStep.HttpRequest) {
-            // Ищем MCP-сервер, чей URL совпадает с URL шага
-            val mcpTool = mcpTools.firstOrNull { tool ->
-                step.url.contains(tool.serverId) || step.url.contains("mcp", ignoreCase = true)
-            }
-            if (mcpTool != null) {
-                val arguments = mutableMapOf<String, Any>()
-                step.body?.let { arguments["body"] = it }
-                step.headers.forEach { (k, v) -> arguments[k] = v }
-                return Triple(mcpTool.name, mcpTool.serverId, arguments)
-            }
+        if (step !is ScriptStep.HttpRequest || !step.method.equals("POST", ignoreCase = true)) {
             return null
         }
 
-        return null
+        // MCP dispatch must be explicit. Never route an arbitrary request merely because
+        // its URL contains the word "mcp"; require a valid tool name and JSON arguments.
+        val requestUri = runCatching { java.net.URI(step.url) }.getOrNull() ?: return null
+        val body = step.body ?: return null
+        val requestJson = runCatching { JSONObject(body) }.getOrNull() ?: return null
+        val toolName = requestJson.optString("tool").takeIf { it.isNotBlank() } ?: return null
+        val argsObject = requestJson.optJSONObject("arguments") ?: return null
+        val arguments = jsonArguments(argsObject)
+
+        val tool = mcpTools.firstOrNull { descriptor ->
+            if (descriptor.name != toolName) return@firstOrNull false
+            val config = mcpClient.getServerConfig(descriptor.serverId) ?: return@firstOrNull false
+            val serverUri = runCatching { java.net.URI(config.url) }.getOrNull() ?: return@firstOrNull false
+            sameEndpoint(requestUri, serverUri)
+        } ?: return null
+
+        return Triple(tool.name, tool.serverId, arguments)
+    }
+
+    /** Match the configured MCP server by origin and configured base path, not a substring. */
+    private fun sameEndpoint(request: java.net.URI, configured: java.net.URI): Boolean {
+        val requestScheme = request.scheme ?: return false
+        val configuredScheme = configured.scheme ?: return false
+        val requestHost = request.host?.takeIf { it.isNotBlank() } ?: return false
+        val configuredHost = configured.host?.takeIf { it.isNotBlank() } ?: return false
+        if (!requestScheme.equals(configuredScheme, ignoreCase = true) ||
+            !requestHost.equals(configuredHost, ignoreCase = true) ||
+            effectivePort(request) != effectivePort(configured)
+        ) return false
+
+        val basePath = configured.path.orEmpty().trimEnd('/')
+        val requestPath = request.path.orEmpty()
+        return basePath.isEmpty() || requestPath == basePath || requestPath.startsWith("$basePath/")
+    }
+
+    private fun effectivePort(uri: java.net.URI): Int = when {
+        uri.port >= 0 -> uri.port
+        uri.scheme.equals("https", ignoreCase = true) -> 443
+        uri.scheme.equals("http", ignoreCase = true) -> 80
+        else -> -1
+    }
+
+    private fun jsonArguments(obj: JSONObject): Map<String, Any> {
+        val result = linkedMapOf<String, Any>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            result[key] = jsonArgumentValue(obj.get(key))
+        }
+        return result
+    }
+
+    private fun jsonArgumentValue(value: Any): Any = when (value) {
+        is JSONObject -> jsonArguments(value)
+        is org.json.JSONArray -> (0 until value.length()).map { index ->
+            jsonArgumentValue(value.get(index))
+        }
+        JSONObject.NULL -> JSONObject.NULL
+        else -> value
     }
 
     companion object {
