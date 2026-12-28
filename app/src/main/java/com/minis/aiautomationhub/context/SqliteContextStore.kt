@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import java.util.UUID
 
 /**
  * SQLite-backed implementation of ContextStore.
@@ -50,7 +51,7 @@ internal class SqliteContextStore(private val appContext: Context) :
         // }
     }
 
-    override fun save(record: ContextRecord): ContextResult<ContextRecord> {
+    override suspend fun save(record: ContextRecord): ContextResult<ContextRecord> {
         try {
             val db = writableDatabase
             db.beginTransaction()
@@ -80,11 +81,11 @@ internal class SqliteContextStore(private val appContext: Context) :
         }
     }
 
-    override fun update(record: ContextRecord): ContextResult<ContextRecord> {
+    override suspend fun update(record: ContextRecord): ContextResult<ContextRecord> {
         return save(record)
     }
 
-    override fun delete(id: UUID): ContextResult<Unit> {
+    override suspend fun delete(id: UUID): ContextResult<Unit> {
         try {
             val db = writableDatabase
             val deleted = db.delete(TABLE_RECORDS, "$COLUMN_ID = ?", arrayOf(id.toString()))
@@ -94,7 +95,7 @@ internal class SqliteContextStore(private val appContext: Context) :
         }
     }
 
-    override fun get(id: UUID): ContextResult<ContextRecord?> {
+    override suspend fun get(id: UUID): ContextResult<ContextRecord?> {
         return try {
             val db = readableDatabase
             db.query(TABLE_RECORDS, arrayOf(COLUMN_PAYLOAD), "$COLUMN_ID = ?",
@@ -112,54 +113,62 @@ internal class SqliteContextStore(private val appContext: Context) :
         }
     }
 
-    override fun getByNaturalKey(naturalKey: String): ContextResult<ContextRecord?> {
-        // For MVP, search by type+version (natural key pattern)
+    override suspend fun getByNaturalKey(naturalKey: String): ContextResult<ContextRecord?> {
         return try {
             val db = readableDatabase
-            db.query(TABLE_RECORDS, arrayOf(COLUMN_PAYLOAD), "$COLUMN_TYPE = ? AND $COLUMN_VERSION = ?",
-                arrayOf(naturalKey.split("_").first(), naturalKey.split("_").last()), null, null, null, "1").use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val json = cursor.getString(0)
-                    val record = gson.fromJson(json, ContextRecord::class.java)
-                    ContextResult.Success(record)
-                } else {
-                    ContextResult.Success(null)
+            db.query(TABLE_RECORDS, arrayOf(COLUMN_PAYLOAD), null, null, null, null, null).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val record = gson.fromJson(cursor.getString(0), ContextRecord::class.java)
+                    if (record.getNaturalKey() == naturalKey) return ContextResult.Success(record)
                 }
+                ContextResult.Success(null)
             }
         } catch (e: Exception) {
             ContextResult.Error(ContextError.NotInitialized, "GetByNaturalKey failed: ${e.message}")
         }
     }
 
-    override fun search(query: String?, filter: ContextQuery?): ContextResult<List<ContextRecord>> {
+    override suspend fun search(query: String?, filter: ContextQuery?): ContextResult<List<ContextRecord>> {
         return try {
             val db = readableDatabase
-            val sqlBuilder = StringBuilder("SELECT * FROM $TABLE_RECORDS WHERE 1=1")
+            val sqlBuilder = StringBuilder("SELECT $COLUMN_PAYLOAD FROM $TABLE_RECORDS WHERE 1=1")
             val params = mutableListOf<String>()
 
-            if (query.isNullOrEmpty().not()) {
-                sqlBuilder.append(" AND ($COLUMN_PAYLOAD LIKE ?)")
+            if (!query.isNullOrBlank()) {
+                sqlBuilder.append(" AND $COLUMN_PAYLOAD LIKE ?")
                 params.add("%$query%")
             }
 
-            filter?.let { f ->
-                f.types?.ifNotEmpty { types ->
-                    sqlBuilder.append(" AND ($COLUMN_TYPE IN (" + types.joinToString(",") { "'${it.name}'"} + "))")
-                }
-                f.confidenceMin?.let { sqlBuilder.append(" AND $COLUMN_CONFIDENCE >= ?"); params.add(it.toString()) }
-                f.confidenceMax?.let { sqlBuilder.append(" AND $COLUMN_CONFIDENCE <= ?"); params.add(it.toString()) }
-                f.isActive?.let { sqlBuilder.append(" AND $COLUMN_IS_ACTIVE = ?"); params.add(if (it) 1 else 0) }
-                f.dateFrom?.let { sqlBuilder.append(" AND $COLUMN_UPDATED_AT >= ?"); params.add(it.toString()) }
-                f.dateTo?.let { sqlBuilder.append(" AND $COLUMN_UPDATED_AT <= ?"); params.add(it.toString()) }
+            filter?.types?.takeIf { it.isNotEmpty() }?.let { types ->
+                sqlBuilder.append(" AND $COLUMN_TYPE IN (${types.joinToString(",") { "?" }})")
+                params.addAll(types.map { it.name })
             }
-
+            filter?.confidenceMin?.let {
+                sqlBuilder.append(" AND $COLUMN_CONFIDENCE >= ?")
+                params.add(it.toString())
+            }
+            filter?.confidenceMax?.let {
+                sqlBuilder.append(" AND $COLUMN_CONFIDENCE <= ?")
+                params.add(it.toString())
+            }
+            filter?.isActive?.let {
+                sqlBuilder.append(" AND $COLUMN_IS_ACTIVE = ?")
+                params.add(if (it) "1" else "0")
+            }
+            filter?.dateFrom?.let {
+                sqlBuilder.append(" AND $COLUMN_UPDATED_AT >= ?")
+                params.add(it.toString())
+            }
+            filter?.dateTo?.let {
+                sqlBuilder.append(" AND $COLUMN_UPDATED_AT <= ?")
+                params.add(it.toString())
+            }
             sqlBuilder.append(" ORDER BY $COLUMN_UPDATED_AT DESC")
 
-            db.query(false, TABLE_RECORDS, null, null, null, null, null, null).use { cursor ->
+            db.rawQuery(sqlBuilder.toString(), params.toTypedArray()).use { cursor ->
                 val records = mutableListOf<ContextRecord>()
                 while (cursor.moveToNext()) {
-                    val json = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_PAYLOAD))
-                    records.add(gson.fromJson(json, ContextRecord::class.java))
+                    records.add(gson.fromJson(cursor.getString(0), ContextRecord::class.java))
                 }
                 ContextResult.Success(records)
             }
@@ -168,7 +177,7 @@ internal class SqliteContextStore(private val appContext: Context) :
         }
     }
 
-    override fun count(): ContextResult<Long> {
+    override suspend fun count(): ContextResult<Long> {
         return try {
             val db = readableDatabase
             db.query(TABLE_RECORDS, arrayOf("COUNT(*)"), null, null, null, null, null).use { cursor ->
@@ -180,7 +189,7 @@ internal class SqliteContextStore(private val appContext: Context) :
         }
     }
 
-    override fun checkIntegrity(): ContextResult<Boolean> {
+    override suspend fun checkIntegrity(): ContextResult<Boolean> {
         return try {
             val db = readableDatabase
             db.query("PRAGMA integrity_check", arrayOf(), null, null, null, null, null).use { cursor ->
