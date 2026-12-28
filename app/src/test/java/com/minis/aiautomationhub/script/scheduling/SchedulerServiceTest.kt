@@ -2,6 +2,7 @@ package com.minis.aiautomationhub.script.scheduling
 
 import android.content.Context
 import com.minis.aiautomationhub.script.ScriptRepository
+import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.BrowserOperation
@@ -54,6 +55,36 @@ class SchedulerServiceTest {
         assertEquals(15L, clampScheduleIntervalMinutes(5L))
         assertEquals(60L, clampScheduleIntervalMinutes(60L))
         assertEquals(10_080L, clampScheduleIntervalMinutes(20_000L))
+    }
+
+    @Test
+    fun runOnceRejectsForegroundBrowserWorkflowInsteadOfReportingSuccess() = runBlocking {
+        val scriptId = "browser-once-${UUID.randomUUID()}"
+        val repository = ScriptRepository.getInstance(context)
+        assertTrue(repository.saveScript(ScriptDefinition(
+            id = scriptId,
+            name = "Browser once",
+            steps = listOf(ScriptStep.BrowserAction(operation = BrowserOperation.READ_TEXT))
+        )))
+        val result = service.runOnce(scriptId)
+        assertTrue(result is SchedulerResult.Failed)
+        assertEquals("FOREGROUND_REQUIRED", (result as SchedulerResult.Failed).code)
+        assertTrue(service.getJobHistory(scriptId).isEmpty())
+    }
+
+    @Test
+    fun runResumeRejectsForegroundBrowserWorkflowInsteadOfReportingSuccess() = runBlocking {
+        val scriptId = "browser-resume-${UUID.randomUUID()}"
+        val repository = ScriptRepository.getInstance(context)
+        assertTrue(repository.saveScript(ScriptDefinition(
+            id = scriptId,
+            name = "Browser resume",
+            steps = listOf(ScriptStep.BrowserAction(operation = BrowserOperation.READ_TEXT))
+        )))
+        val result = service.runResume(scriptId)
+        assertTrue(result is SchedulerResult.Failed)
+        assertEquals("FOREGROUND_REQUIRED", (result as SchedulerResult.Failed).code)
+        assertTrue(service.getJobHistory(scriptId).isEmpty())
     }
 
     @Test
