@@ -26,7 +26,7 @@ class AiAgent(
 
     suspend fun run(task: AiTask): AiTaskResult {
         val start = System.currentTimeMillis()
-        token.throwIfCancelled()
+        if (token.isCancelled) return AiTaskResult.cancelled(taskId = jobId)
         val effectiveMaxSteps = task.maxSteps.coerceAtMost(limits.maxSteps)
         val effectiveTimeout = task.timeoutMs.coerceAtMost(limits.timeoutMs)
         val planResult = withTimeoutOrNull(effectiveTimeout) { provider.generatePlan(task) }
@@ -95,7 +95,13 @@ class AiAgent(
             return AiTaskResult.failed(taskId = jobId, error = "Тайм-аут чат-ответа")
         }
         return when (val result = chatResult) {
-            is AiChatResult.Success -> AiTaskResult.completed(taskId = jobId, finalAnswer = result.text)
+            is AiChatResult.Success -> {
+                if (result.text.isBlank()) {
+                    AiTaskResult.failed(taskId = jobId, error = "Получен пустой ответ от AI-провайдера")
+                } else {
+                    AiTaskResult.completed(taskId = jobId, finalAnswer = result.text)
+                }
+            }
             is AiChatResult.Error -> AiTaskResult.failed(
                 taskId = jobId,
                 error = "Ошибка провайдера ${result.provider ?: "неизвестен"}: ${result.message}"
