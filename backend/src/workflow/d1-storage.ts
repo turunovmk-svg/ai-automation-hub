@@ -572,7 +572,7 @@ export class D1RunStorage implements RunStorage {
       await this.db.batch(statements);
     }
 
-    return this.getById(id);
+    return this.getById(id, ownerId);
   }
 
   async createRunStep(runId: string, nodeId: string, input?: unknown): Promise<WorkflowStepRun> {
@@ -581,7 +581,7 @@ export class D1RunStorage implements RunStorage {
 
     await this.db.prepare(
       `INSERT INTO workflow_run_steps (id, run_id, node_id, status, attempt, input, started_at)
-       VALUES (?, ?, ?, 'running', 1, ?, ?, ?)`
+       VALUES (?, ?, ?, 'running', 1, ?, ?)`
     )
       .bind(id, runId, nodeId, input ? JSON.stringify(input) : null, now)
       .run();
