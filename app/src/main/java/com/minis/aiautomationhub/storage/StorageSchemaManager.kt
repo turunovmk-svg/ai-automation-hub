@@ -97,18 +97,28 @@ class StorageSchemaManager private constructor(
             MigrationResult.Success(recordsMigrated)
         } catch (e: Exception) {
             val rollbackSucceeded = restoreStoreSnapshot(storePrefs, originalValues)
-            runCatching { writeStoredVersion(storeName, currentVersion) }
+            val versionRollbackSucceeded = runCatching {
+                writeStoredVersion(storeName, currentVersion)
+            }.isSuccess
+            val rollbackErrors = buildList {
+                e.message?.let(::add)
+                if (!rollbackSucceeded) add("rollback of store data failed")
+                if (!versionRollbackSucceeded) add("rollback of schema version failed")
+            }
+            val errorMessage = rollbackErrors.joinToString("; ").ifBlank { "unknown migration error" }
             val record = MigrationRecord(
                 storeName = storeName,
                 fromVersion = currentVersion,
                 toVersion = expectedVersion,
                 migratedAt = Instant.now(),
                 success = false,
-                errorMessage = listOfNotNull(e.message, if (!rollbackSucceeded) "rollback failed" else null).joinToString("; ")
+                errorMessage = errorMessage
             )
             migrationRecords.getOrPut(storeName) { mutableListOf() }.add(record)
 
-            MigrationResult.Failed("Миграция ${storeName} с ${currentVersion} на ${expectedVersion} не удалась: ${e.message}")
+            MigrationResult.Failed(
+                "Миграция ${storeName} с ${currentVersion} на ${expectedVersion} не удалась: ${errorMessage}"
+            )
         }
     }
 
