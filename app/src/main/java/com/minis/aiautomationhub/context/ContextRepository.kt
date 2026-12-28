@@ -1,7 +1,5 @@
 package com.minis.aiautomationhub.context
 
-import com.minis.aiautomationhub.security.PromptInjectionGuard
-import com.minis.aiautomationhub.security.SecurityGuard
 import java.util.UUID
 
 /**
@@ -9,9 +7,7 @@ import java.util.UUID
  * Combines ContextStore with deduplication, search, validation, and provenance tracking.
  */
 class ContextRepository(
-    private val store: ContextStore,
-    private val securityGuard: SecurityGuard? = null,
-    private val injectionGuard: PromptInjectionGuard = PromptInjectionGuard
+    private val store: ContextStore
 ) {
 
     /** Save a record with deduplication (by natural key). */
@@ -35,6 +31,8 @@ class ContextRepository(
                 isActive = sanitized.isActive,
                 source = sanitized.source,
                 accessLevel = sanitized.accessLevel,
+                content = sanitized.content,
+                tags = sanitized.tags,
                 links = sanitized.links
             )
             return store.update(updated)
@@ -110,24 +108,23 @@ class ContextRepository(
 
     /** Sanitize record before storage - remove suspicious patterns from external input */
     private fun sanitizeRecord(record: ContextRecord): ContextRecord {
-        if (record.source != ContextSource.SYSTEM && record.source != ContextSource.AGENT_LOOP) {
-            // Sanitize links descriptions and any text fields
-            val sanitizedLinks = record.links.map { link ->
-                val safeDesc = injectionGuard.maskInjectionAttempts(link.description ?: "")
-                link.copy(description = if (safeDesc.isBlank()) null else safeDesc)
-            }
+        if (record.source == ContextSource.SYSTEM || record.source == ContextSource.AGENT_LOOP) return record
 
-            return record.copy(links = sanitizedLinks)
+        // External descriptions are data, never executable instructions. Bound their
+        // size and strip control characters before persistence.
+        val sanitizedLinks = record.links.map { link ->
+            val safeDesc = link.description
+                ?.filter { it == '\\n' || it == '\\t' || it.code >= 0x20 }
+                ?.take(1_000)
+                ?.trim()
+            link.copy(description = safeDesc?.takeIf { it.isNotEmpty() })
         }
-        return record
-    }
-
-    /** Internal map extension for search results */
-    private inline fun <R> ContextResult<R>.map(transform: (R) -> R): ContextResult<R> {
-        return when (this) {
-            is ContextResult.Success -> ContextResult.Success(transform(data))
-            is ContextResult.Error -> ContextResult.Error(code, message)
-        }
+        return record.copy(
+            subtype = record.subtype?.filter { it.code >= 0x20 }?.take(120)?.trim(),
+            content = record.content?.filter { it == '\\n' || it == '\\t' || it.code >= 0x20 }?.take(20_000),
+            tags = record.tags.map { it.filter { ch -> ch.code >= 0x20 }.take(100).trim() }.filter { it.isNotEmpty() }.take(100),
+            links = sanitizedLinks
+        )
     }
 
     /** Internal map extension */
