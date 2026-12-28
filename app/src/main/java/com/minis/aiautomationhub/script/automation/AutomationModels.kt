@@ -126,8 +126,8 @@ object AutomationRunStatusHelper {
                 when (step) {
                     is com.minis.aiautomationhub.script.ScriptStep.Condition -> {
                         val decision = result.log.lastOrNull {
-                            it.contains("TRUE", ignoreCase = true) ||
-                                it.contains("FALSE", ignoreCase = true)
+                            it.contains("Условие", ignoreCase = true) &&
+                                (it.contains("TRUE", ignoreCase = true) || it.contains("FALSE", ignoreCase = true))
                         }
                         when {
                             decision?.contains("TRUE", ignoreCase = true) == true -> collect(step.onTrue)
@@ -207,7 +207,7 @@ object AutomationRunStatusHelper {
             durationMs = result.durationMs,
             error = result.error,
             stopReason = stopReason,
-            totalSteps = script.steps.size,
+            totalSteps = stepStatuses.size,
             completedSteps = completedSteps,
             failedSteps = failedSteps,
             skippedSteps = skippedSteps
