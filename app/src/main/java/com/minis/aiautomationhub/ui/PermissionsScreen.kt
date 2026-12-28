@@ -131,7 +131,7 @@ fun PermissionsScreen(
                             }
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End
+                                horizontalAlignment = Alignment.End
                             ) {
                                 Text(
                                     text = if (rule.permissionRequirement.requiresExplicitConfirmation) "требует подтверждения" else "автоматически",
@@ -169,8 +169,7 @@ fun PermissionsScreen(
                         modifier = Modifier.padding(vertical = 20.dp)
                     )
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
+                    LazyColumn(modifier = Modifier.fillMaxWidth()) {
                         items(items = events, key = { it.id }) { event ->
                             Column(
                                 modifier = Modifier
@@ -221,7 +220,7 @@ fun PermissionsScreen(
                                 }
                             }
                         }
-                    )
+                    }
                 }
             }
         }
@@ -238,4 +237,3 @@ fun PermissionsScreen(
     }
 }
 
-/** Неиспользуемые импорты для совместимости. */
