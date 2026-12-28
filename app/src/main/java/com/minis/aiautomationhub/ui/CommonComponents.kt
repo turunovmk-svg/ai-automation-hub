@@ -237,7 +237,7 @@ object commonIcons {
     val dockPulse = Icons.Filled.Poll
     val dockRoutes = Icons.Filled.Directions
     val dockJournal = Icons.Filled.History
-    val dockIntegrations = Icons.Filled.Integration
+    val dockIntegrations = Icons.Filled.Extension
     val dockSettings = Icons.Filled.Settings
 }
 
@@ -415,7 +415,7 @@ fun commonDock(
                 )
                 Text(
                     text = dockItem.label,
-                    style = typography.caption,
+                    style = typography.bodySmall,
                     color = if (dockItem.active) colors.plot else colors.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp)
                 )
