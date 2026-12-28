@@ -10,7 +10,7 @@ enum class State {
 
 sealed class Result<out T> {
     data class Success<T>(val data: T) : Result<T>()
-    data class Error<T>(val message: String, val statusCode: Int? = null, val retryable: Boolean = false) : Result<Nothing>()
+    data class Error(val message: String, val statusCode: Int? = null, val retryable: Boolean = false) : Result<Nothing>()
 
     val state: State
         get() = when (this) {
@@ -28,7 +28,7 @@ sealed class Result<out T> {
 object IntegrationChecker {
 
     fun checkTelegram(): Result<Boolean> {
-        val botToken = AppSecrets.get("BOT_TOKEN") ?: return Result.Error<Boolean>("Not configured")
+        val botToken = AppSecrets.get("BOT_TOKEN") ?: return Result.Error("Not configured")
         val chatId = AppSecrets.get("CHAT_ID")
         if (chatId == null) {
             return Result.Error<Boolean>("Not configured")
