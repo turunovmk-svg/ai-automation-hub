@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.context
 
 import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ContextCompilerTest {
@@ -8,19 +9,17 @@ class ContextCompilerTest {
     @Test
     fun `ContextCompiler defaultMaxTokens`() {
         val compiler = ContextCompiler()
-        assertEquals(4000, compiler.defaultMaxTokens())
+        assertEquals(4000, ContextCompiler.defaultMaxTokens())
     }
 
     @Test
     fun `ContextCompiler estimates tokens`() {
-        val compiler = ContextCompiler()
-
         val records = listOf(
             ContextRecord(type = ContextRecordType.IDENTITY),
             ContextRecord(type = ContextRecordType.KNOWLEDGE)
         )
 
-        val total = compiler.estimateTokens(records)
+        val total = ContextCompiler.estimateTokens(records)
         assertTrue(total > 0)
     }
 
@@ -32,7 +31,7 @@ class ContextCompilerTest {
         val manyRecords = List(10) { 
             ContextRecord(type = ContextRecordType.IDENTITY, confidence = 1.0f)
         }
-        val compiled = compiler.compileContext(
+        val compiled = ContextCompiler.compileContext(
             taskType = ContextRecordType.IDENTITY,
             maxTokens = 50,
             records = manyRecords
