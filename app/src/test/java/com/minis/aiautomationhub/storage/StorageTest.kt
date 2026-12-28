@@ -51,6 +51,22 @@ class StorageTest {
     }
 
     @Test
+    fun failedMigrationRollsBackOriginalValuesAndVersion() {
+        context.getSharedPreferences("ai_automation_hub_scripts", Context.MODE_PRIVATE)
+            .edit().putBoolean("script_corrupt", true).commit()
+
+        val result = schema.migrateStore("scripts")
+
+        assertTrue(result is MigrationResult.Failed)
+        assertEquals(0, schema.getStorageStatus("scripts").currentVersion)
+        assertEquals(
+            true,
+            context.getSharedPreferences("ai_automation_hub_scripts", Context.MODE_PRIVATE)
+                .all["script_corrupt"]
+        )
+    }
+
+    @Test
     fun migrateAllCoversEveryKnownStore() {
         val results = schema.migrateAll()
         assertEquals(SchemaVersion.CURRENT.keys, results.keys)
