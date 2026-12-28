@@ -47,11 +47,13 @@ class McpAiOrchestratorE2ETest {
     @Before
     fun setUp() {
         TestMcpServer.stopInstance()
+        com.minis.aiautomationhub.mcp.McpClientImpl.getInstance().shutdown()
     }
 
     @After
     fun tearDown() {
         TestMcpServer.stopInstance()
+        com.minis.aiautomationhub.mcp.McpClientImpl.getInstance().shutdown()
     }
 
     // ==================== FIXTURES ====================
