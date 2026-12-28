@@ -143,27 +143,31 @@ class HttpMcpTransport(
         timeoutMs: Long,
         isCancelled: () -> Boolean
     ): Any? {
+        if (isCancelled()) throw McpCancellationException("Операция отменена до отправки запроса")
         val request = McpRequest(id = requestId, method = method, params = params)
         val bodyJson = McpJson.requestToJson(request)
-
         return suspendCancellableCoroutine<Any?> { cont ->
-            val httpRequest = buildRequest(config, bodyJson, isNotification = false)
-            client.newCall(httpRequest).enqueue(object : okhttp3.Callback {
+            val call = client.newCall(buildRequest(config, bodyJson, isNotification = false))
+            call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : okhttp3.Callback {
                 override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
-                    cont.resume(CancellationException("Network error: ${e.message}"))
+                    if (cont.isActive) cont.resumeWith(Result.failure(e))
                 }
+
                 override fun onResponse(call: okhttp3.Call, response: Response) {
-                    response.body?.string()?.let { body ->
-                        cont.resume(parseResponseBody(body, requestId))
-                    } ?: run {
-                        cont.resume(CancellationException("Empty response body"))
+                    response.use {
+                        try {
+                            val body = it.body?.string()
+                                ?: throw IllegalStateException("Пустой ответ MCP-сервера")
+                            val result = parseResponseBody(body, requestId)
+                            if (cont.isActive) cont.resume(result)
+                        } catch (error: Throwable) {
+                            if (cont.isActive) cont.resumeWith(Result.failure(error))
+                        }
                     }
-                    response.close()
                 }
             })
-        }.let { result ->
-            if (result is CancellationException) throw result
-            result
         }.also {
             if (isCancelled()) throw McpCancellationException("Операция отменена после ответа сервера")
         }
@@ -176,25 +180,32 @@ class HttpMcpTransport(
         timeoutMs: Long,
         isCancelled: () -> Boolean
     ) {
+        if (isCancelled()) throw McpCancellationException("Операция отменена до отправки уведомления")
         val notification = McpNotification(method = method, params = params)
         val bodyJson = McpJson.notificationToJson(notification)
-
         suspendCancellableCoroutine<Unit> { cont ->
-            val httpRequest = buildRequest(config, bodyJson, isNotification = true)
-            client.newCall(httpRequest).enqueue(object : okhttp3.Callback {
+            val call = client.newCall(buildRequest(config, bodyJson, isNotification = true))
+            call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : okhttp3.Callback {
                 override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
-                    cont.resume(CancellationException("Network error: ${e.message}"))
+                    if (cont.isActive) cont.resumeWith(Result.failure(e))
                 }
+
                 override fun onResponse(call: okhttp3.Call, response: Response) {
-                    response.close()
-                    cont.resume(Unit)
+                    response.use {
+                        if (!it.isSuccessful) {
+                            if (cont.isActive) cont.resumeWith(
+                                Result.failure(java.io.IOException("MCP HTTP ${it.code}"))
+                            )
+                        } else if (cont.isActive) {
+                            cont.resume(Unit)
+                        }
+                    }
                 }
             })
-        }.let { result ->
-            if (result is CancellationException) throw result
-        }.also {
-            if (isCancelled()) throw McpCancellationException("Операция отменена после ответа сервера")
         }
+        if (isCancelled()) throw McpCancellationException("Операция отменена после отправки уведомления")
     }
 
     private fun buildRequest(
