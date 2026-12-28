@@ -93,6 +93,7 @@ implementation("androidx.compose.animation:animation:1.6.4")
 implementation("androidx.compose.material3:material3-window-size-class:1.2.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlin:kotlin-test:1.9.22")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
     testImplementation("org.json:json:20231013")
     testImplementation("org.robolectric:robolectric:4.14.1")
