@@ -189,6 +189,7 @@ object StandardPermissionRequirements {
         X_PUBLISH.toolName to X_PUBLISH,
         DELAY.toolName to DELAY,
         LOG.toolName to LOG
+        LOG.toolName to LOG
     )
 
     )
@@ -204,6 +205,7 @@ object StandardPermissionRequirements {
         ANDROID_ACTION.toolName to ANDROID_ACTION,
         X_PUBLISH.toolName to X_PUBLISH,
         DELAY.toolName to DELAY,
+        LOG.toolName to LOG
         LOG.toolName to LOG
     )
 
@@ -221,6 +223,7 @@ object StandardPermissionRequirements {
         X_PUBLISH.toolName to X_PUBLISH,
         DELAY.toolName to DELAY,
         LOG.toolName to LOG
+        LOG.toolName to LOG
     )
 
     )
@@ -236,6 +239,7 @@ object StandardPermissionRequirements {
         ANDROID_ACTION.toolName to ANDROID_ACTION,
         X_PUBLISH.toolName to X_PUBLISH,
         DELAY.toolName to DELAY,
+        LOG.toolName to LOG
         LOG.toolName to LOG
     )
 
@@ -253,6 +257,7 @@ object StandardPermissionRequirements {
         X_PUBLISH.toolName to X_PUBLISH,
         DELAY.toolName to DELAY,
         LOG.toolName to LOG
+        LOG.toolName to LOG
     )
 
     )
@@ -268,6 +273,7 @@ object StandardPermissionRequirements {
         ANDROID_ACTION.toolName to ANDROID_ACTION,
         X_PUBLISH.toolName to X_PUBLISH,
         DELAY.toolName to DELAY,
+        LOG.toolName to LOG
         LOG.toolName to LOG
     )
 
@@ -294,6 +300,7 @@ object StandardSecurityRules {
         X_PUBLISH.toolName to X_PUBLISH,
         DELAY.toolName to DELAY,
         LOG.toolName to LOG
+        LOG.toolName to LOG
     )
 
     )
@@ -312,6 +319,7 @@ object StandardSecurityRules {
         X_PUBLISH.toolName to X_PUBLISH,
         DELAY.toolName to DELAY,
         LOG.toolName to LOG
+        LOG.toolName to LOG
     )
 
     )
@@ -329,6 +337,7 @@ object StandardSecurityRules {
         ANDROID_ACTION.toolName to ANDROID_ACTION,
         X_PUBLISH.toolName to X_PUBLISH,
         DELAY.toolName to DELAY,
+        LOG.toolName to LOG
         LOG.toolName to LOG
     )
 
@@ -349,6 +358,7 @@ object StandardSecurityRules {
         X_PUBLISH.toolName to X_PUBLISH,
         DELAY.toolName to DELAY,
         LOG.toolName to LOG
+        LOG.toolName to LOG
     )
 
     )
@@ -367,6 +377,7 @@ object StandardSecurityRules {
         X_PUBLISH.toolName to X_PUBLISH,
         DELAY.toolName to DELAY,
         LOG.toolName to LOG
+        LOG.toolName to LOG
     )
 
     )
@@ -379,6 +390,7 @@ object StandardSecurityRules {
         maxCallsPerHour = 10000,
         maxDataSizeBytes = 10_000,
         timeoutMs = 1000
+    )
     val rules: Map<String, SecurityRule> = mapOf(
         HTTP_REQUEST.toolName to HTTP_REQUEST,
         LAUNCH_APP.toolName to LAUNCH_APP,
