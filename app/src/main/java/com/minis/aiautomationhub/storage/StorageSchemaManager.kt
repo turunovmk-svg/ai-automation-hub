@@ -266,7 +266,7 @@ class StorageSchemaManager private constructor(
             val parsed = gson.fromJson(json, Map::class.java)
                 ?: throw IllegalArgumentException("Некорректный JSON импорта")
 
-            val formatVersion = parsed["formatVersion"] as? Int ?: 0
+            val formatVersion = (parsed["formatVersion"] as? Number)?.toInt() ?: 0
             if (formatVersion != 1) {
                 throw IllegalArgumentException("Неподдерживаемая версия формата импорта: $formatVersion")
             }
