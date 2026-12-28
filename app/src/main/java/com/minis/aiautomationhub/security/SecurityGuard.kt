@@ -83,7 +83,7 @@ class SecurityGuard(
             return SecurityAuthorizationResult.Blocked(
                 reason = resourceCheck.reason ?: "Превышен лимит ресурсов",
                 decision = SecurityDecision.Denied(
-                    reason = resourceCheck.reason,
+                    reason = resourceCheck.reason ?: "Превышен лимит ресурсов",
                     requiredPermission = null,
                     requiredRiskLevel = null
                 )
@@ -98,7 +98,7 @@ class SecurityGuard(
             return SecurityAuthorizationResult.Blocked(
                 reason = isolationCheck.reason ?: "Проверка изоляции соединения не пройдена",
                 decision = SecurityDecision.Denied(
-                    reason = isolationCheck.reason,
+                    reason = isolationCheck.reason ?: "Проверка изоляции соединения не пройдена",
                     requiredPermission = null,
                     requiredRiskLevel = null
                 )
