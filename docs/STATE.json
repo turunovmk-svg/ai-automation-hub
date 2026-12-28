@@ -10,11 +10,11 @@
     "base_branch": "main",
     "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
   },
-  "head_at_checkpoint_start": "27447efa78715e2df82d09989563d53077fd9378",
+  "head_at_checkpoint_start": "643f53286b47200bf4940eca90b0d302ce56db98",
   "latest_verified_ci": {
-    "run_id": 52349610925,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52349610925",
-    "head_sha": "27447efa78715e2df82d09989563d53077fd9378",
+    "run_id": 52356127802,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52356127802",
+    "head_sha": "643f53286b47200bf4940eca90b0d302ce56db98",
     "android": "success",
     "backend": "success",
     "apk_packaging": "skipped",
@@ -28,18 +28,12 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Verify explicit checkpoint reset UI and durable-clear behavior on exact-head Android CI.",
+    "Review pending-confirmation approval/rejection serialization and add focused regression coverage where test seams permit.",
     "Review whether recovery errors are understandable and whether a safe manual recovery path covers invalid checkpoints.",
     "Continue process-death, confirmation, scheduling, and background execution audit.",
     "Review provider/browser flows and remaining P1/P2 issues.",
     "Run CI on exact HEAD after each change and re-verify PR/base constraints."
   ],
-  "current_working_head_before_next_commit": "ebd5dc3eb8106d0e0f997c49a8c81c481b531dec",
-  "pending_ci": {
-    "run_id": 52350751437,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52350751437",
-    "head_sha": "ebd5dc3eb8106d0e0f997c49a8c81c481b531dec",
-    "status": "in_progress_at_last_check",
-    "note": "Backend passed; Android compile/unit tests were still running. This run does not include the explicit checkpoint reset UI added in the next commit."
-  }
+  "current_working_head_before_next_commit": "643f53286b47200bf4940eca90b0d302ce56db98",
+  "pending_ci": null
 }
