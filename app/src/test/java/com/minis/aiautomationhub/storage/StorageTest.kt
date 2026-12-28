@@ -92,6 +92,21 @@ class StorageTest {
     }
 
     @Test
+    fun invalidReplaceAllImportDoesNotClearExistingData() {
+        schema.migrateStore("settings")
+        val prefs = context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
+        prefs.edit().putString("theme_mode", "\"dark\"").commit()
+
+        val imported = data.importConfiguration(
+            """{"formatVersion":1,"data":{"settings":{"theme_mode":"not-json"}}}""",
+            mode = ImportMode.REPLACE_ALL
+        )
+
+        assertFalse(imported.success)
+        assertEquals("\"dark\"", prefs.getString("theme_mode", null))
+    }
+
+    @Test
     fun importAndBackupRestoreConfiguration() {
         schema.migrateStore("settings")
         val json = """{"formatVersion":1,"data":{"settings":{"theme_mode":"\"dark\""}}}"""
