@@ -16,10 +16,10 @@ sealed class Result<out T> {
 object IntegrationChecker {
 
     fun checkTelegram(): Result<Boolean> {
-        val botToken = AppSecrets.get("BOT_TOKEN") ?: return Result.Error("Not configured")
+        val botToken = AppSecrets.get("BOT_TOKEN") ?: return Result.Error<Boolean>("Not configured")
         val chatId = AppSecrets.get("CHAT_ID")
         if (chatId == null) {
-            return Result.Error("Not configured")
+            return Result.Error<Boolean>("Not configured")
         }
         return checkTelegramConnection(botToken, chatId)
     }
@@ -33,15 +33,15 @@ object IntegrationChecker {
             headers = emptyMap(),
             body = null
         )
-        val result = engine.executeRequest(request)
-        return when (result.statusCode) {
-            200 -> Result.Success(true)
-            else -> Result.Error("HTTP ${result.statusCode}")
+        val result = engine.execute(request)
+        return when {
+            result.statusCode == 200 -> Result.Success(true)
+            else -> Result.Error<Boolean>("HTTP ${result.statusCode}")
         }
     }
 
     fun checkX(): Result<Boolean> {
-        val token = AppSecrets.get("X_ACCESS_TOKEN") ?: return Result.Error("Not configured")
+        val token = AppSecrets.get("X_ACCESS_TOKEN") ?: return Result.Error<Boolean>("Not configured")
         return checkXConnection(token)
     }
 
@@ -54,15 +54,15 @@ object IntegrationChecker {
             headers = mapOf("Authorization" to "Bearer $token"),
             body = null
         )
-        val result = engine.executeRequest(request)
-        return when (result.statusCode) {
-            200 -> Result.Success(true)
-            else -> Result.Error("HTTP ${result.statusCode}")
+        val result = engine.execute(request)
+        return when {
+            result.statusCode == 200 -> Result.Success(true)
+            else -> Result.Error<Boolean>("HTTP ${result.statusCode}")
         }
     }
 
     fun checkTikTok(): Result<Boolean> {
-        val token = AppSecrets.get("TIKTOK_ACCESS_TOKEN") ?: return Result.Error("Not configured")
+        val token = AppSecrets.get("TIKTOK_ACCESS_TOKEN") ?: return Result.Error<Boolean>("Not configured")
         return checkTikTokConnection(token)
     }
 
@@ -75,10 +75,10 @@ object IntegrationChecker {
             headers = mapOf("Authorization" to "Bearer $token"),
             body = null
         )
-        val result = engine.executeRequest(request)
-        return when (result.statusCode) {
-            200 -> Result.Success(true)
-            else -> Result.Error("HTTP ${result.statusCode}")
+        val result = engine.execute(request)
+        return when {
+            result.statusCode == 200 -> Result.Success(true)
+            else -> Result.Error<Boolean>("HTTP ${result.statusCode}")
         }
     }
 
@@ -91,10 +91,10 @@ object IntegrationChecker {
             headers = emptyMap(),
             body = null
         )
-        val result = engine.executeRequest(request)
-        return when (result.statusCode) {
-            200 -> Result.Success(true)
-            else -> Result.Error("HTTP ${result.statusCode}")
+        val result = engine.execute(request)
+        return when {
+            result.statusCode == 200 -> Result.Success(true)
+            else -> Result.Error<Boolean>("HTTP ${result.statusCode}")
         }
     }
 
@@ -114,5 +114,6 @@ object IntegrationChecker {
         val error = root?.get("error") as? Map<*, *>
         val openId = user?.get("open_id") as? String
         val errorCode = error?.get("code") as? String
-        return openId.isNotBlank() && errorCode == "ok"
+        return openId?.isNotBlank() == true && errorCode == "ok"
     }
+}
