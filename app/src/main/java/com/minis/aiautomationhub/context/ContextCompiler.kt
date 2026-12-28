@@ -33,11 +33,12 @@ object ContextCompiler {
         filter: ContextQuery? = null
     ): CompiledContext {
 
-        val normalizedQuery = query?.lowercase() ?: ""
+        val normalizedQuery = query?.trim()?.lowercase().orEmpty()
+        require(maxTokens >= 0) { "maxTokens must be non-negative" }
 
         // Step 1: Filter by freshness and access
         val filteredRecords = records.filter { record ->
-            !record.isStale() && record.isActive && passesAccessFilter(record, filter)
+            !record.isStale() && record.isActive && record.confidence >= MIN_CONFIDENCE_THRESHOLD && passesQueryFilter(record, filter) && passesAccessFilter(record)
         }
 
         // Step 2: Score each record
@@ -48,8 +49,10 @@ object ContextCompiler {
         }
 
         // Step 3: Sort by relevance score (descending), then by recency
-        val sortedRecords = scoredRecords.sortedByDescending { it.relevanceScore }
-            .thenByDescending { it.record.updatedAt }
+        val sortedRecords = scoredRecords.sortedWith(
+            compareByDescending<ScoredRecord> { it.relevanceScore }
+                .thenByDescending { it.record.updatedAt }
+        )
 
         // Step 4: Build result with budget enforcement
         val includedRecords = mutableListOf<ContextRecord>()
@@ -119,7 +122,7 @@ object ContextCompiler {
 
         // Keyword match (0-0.3)
         if (query.isNotEmpty()) {
-            val searchableText = record.toString().lowercase()
+            val searchableText = (record.content + " " + record.subtype.orEmpty() + " " + record.tags.joinToString(" ") + " " + record.type.name).lowercase()
             val queryWords = query.split(" ").filter { it.isNotEmpty() }
             val matchedWords = queryWords.count { word -> searchableText.contains(word) }
             val matchScore = if (queryWords.isNotEmpty()) matchedWords.toFloat() / queryWords.size else 0f
@@ -140,25 +143,34 @@ object ContextCompiler {
         return (text.length * AVG_TOKENS_PER_CHAR).toInt().coerceAtLeast(1)
     }
 
-    /** Check if record passes access filter */
-    private fun passesAccessFilter(record: ContextRecord, filter: ContextQuery?): Boolean {
+    /** No caller identity is available here, so only private records may enter model context. */
+    private fun passesAccessFilter(record: ContextRecord): Boolean =
+        record.accessLevel == ContextAccessLevel.PRIVATE
+
+    /** Apply the same supported filters as the repository/store query API. */
+    private fun passesQueryFilter(record: ContextRecord, filter: ContextQuery?): Boolean {
         if (filter == null) return true
-        if (record.accessLevel == ContextAccessLevel.PRIVATE) return true
-        if (filter.types != null && filter.types!!.contains(record.type)) return true
-        if (filter.layers != null && filter.layers!!.contains(record.type)) return true
-        return record.accessLevel == ContextAccessLevel.PRIVATE
+        if (!filter.types.isNullOrEmpty() && record.type !in filter.types) return false
+        if (!filter.layers.isNullOrEmpty() && filter.layers.none { it.name == record.type.name }) return false
+        if (filter.confidenceMin != null && record.confidence < filter.confidenceMin) return false
+        if (filter.confidenceMax != null && record.confidence > filter.confidenceMax) return false
+        if (filter.isActive != null && record.isActive != filter.isActive) return false
+        if (filter.dateFrom != null && record.updatedAt < filter.dateFrom) return false
+        if (filter.dateTo != null && record.updatedAt > filter.dateTo) return false
+        if (!filter.tags.isNullOrEmpty() && !filter.tags.all { wanted -> record.tags.any { it.equals(wanted, true) } }) return false
+        if (filter.linkTarget != null && record.links.none { it.targetRecordId == filter.linkTarget }) return false
+        if (filter.linkType != null && record.links.none { it.linkType == filter.linkType }) return false
+        return true
     }
 
     /** Build selection reasons for included records */
     private fun scoredSelectionReasons(scored: ScoredRecord): List<SelectionReason> {
         val reasons = mutableListOf<SelectionReason>()
         val record = scored.record
-        val query = ""
-
         if (record.type == ContextRecordType.IDENTITY) reasons.add(SelectionReason.LAYER_PRIORITY)
         if (record.confidence > 0.7f) reasons.add(SelectionReason.CONFIDENCE_THRESHOLD)
         if (!record.isStale()) reasons.add(SelectionReason.FRESHNESS)
-        reasons.add(SelectionReason.KEYWORD_MATCH)
+        if (scored.relevanceScore > 0f) reasons.add(SelectionReason.KEYWORD_MATCH)
         return reasons
     }
 
