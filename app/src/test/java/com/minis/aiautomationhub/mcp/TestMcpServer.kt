@@ -30,7 +30,8 @@ class TestMcpServer private constructor(
 
     private val serverSocket: ServerSocket = ServerSocket(port)
     private val running = AtomicBoolean(true)
-    private val executor = Executors.newSingleThreadExecutor()
+    // The accept loop blocks on ServerSocket.accept(); request handlers must run on other threads.
+    private val executor = Executors.newCachedThreadPool()
 
     private data class InternalTestMcpTool(
         val name: String,
