@@ -25,6 +25,33 @@ sealed class Result<out T> {
         }
 }
 
+/** Sanitized integration failure suitable for UI/log display; never echo transport bodies or URLs. */
+internal fun sanitizedIntegrationFailure(provider: String, statusCode: Int): String =
+    if (statusCode in 100..599) "$provider: HTTP $statusCode" else "$provider: ошибка соединения"
+
+/** Validate that X's users/me response contains a real user identifier. */
+internal fun xTokenResponseConfirmsUser(statusCode: Int, body: String): Boolean {
+    if (statusCode != 200) return false
+    val root = runCatching {
+        com.minis.aiautomationhub.script.ModelGson.gson.fromJson(body, Map::class.java) as? Map<*, *>
+    }.getOrNull()
+    val data = root?.get("data") as? Map<*, *>
+    return (data?.get("id") as? String)?.isNotBlank() == true
+}
+
+/** Validate TikTok user info and its explicit success code. */
+internal fun tikTokTokenResponseConfirmsUser(statusCode: Int, body: String): Boolean {
+    if (statusCode != 200) return false
+    val root = runCatching {
+        com.minis.aiautomationhub.script.ModelGson.gson.fromJson(body, Map::class.java) as? Map<*, *>
+    }.getOrNull()
+    val data = root?.get("data") as? Map<*, *>
+    val user = data?.get("user") as? Map<*, *>
+    val error = root?.get("error") as? Map<*, *>
+    return (user?.get("open_id") as? String)?.isNotBlank() == true &&
+        (error?.get("code") as? String) == "ok"
+}
+
 object IntegrationChecker {
 
     fun checkTelegram(): Result<Boolean> {
