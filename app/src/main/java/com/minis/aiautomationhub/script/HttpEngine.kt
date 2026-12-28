@@ -102,6 +102,9 @@ open class HttpEngine(
                 }
             } catch (e: UnknownHostException) {
                 return HttpResult(false, 0, "", "DNS resolution failed for $host")
+            } catch (_: Exception) {
+                // Do not expose internal address-checker details in diagnostics.
+                return HttpResult(false, 0, "", "Host validation failed")
             }
 
             val jsonMediaType = "application/json; charset=utf-8".toMediaType()
@@ -111,22 +114,41 @@ open class HttpEngine(
                 .method(currentMethod, requestBody)
             currentHeaders.forEach { (k, v) -> httpRequest.addHeader(k, v) }
 
-            try {
-                val response = httpRequest.build().let { client.newCall(it).execute() }
-                val body = response.body?.string() ?: ""
-                val statusCode = response.code
-                response.close()
-
-                if (statusCode in 301..308 && shouldBlockCrossOriginBodyRedirect(
-                        URI(currentUrl), URI(response.header("Location") ?: ""),
-                        statusCode, currentMethod, currentBody != null
-                    )) {
-                    return HttpResult(false, statusCode, body, "Cross-origin redirect with body blocked")
+            val call = client.newCall(httpRequest.build())
+            val finished = AtomicBoolean(false)
+            val cancellationWatcher = Thread {
+                while (!finished.get()) {
+                    if (isCancelled()) {
+                        call.cancel()
+                        return@Thread
+                    }
+                    try {
+                        Thread.sleep(25)
+                    } catch (_: InterruptedException) {
+                        return@Thread
+                    }
                 }
+            }.apply { isDaemon = true; name = "http-cancellation-watch"; start() }
 
-                return HttpResult(success = statusCode in 200..299, statusCode = statusCode, body = body)
+            try {
+                val response = call.execute()
+                response.use {
+                    val body = it.body?.string() ?: ""
+                    val statusCode = it.code
+                    if (statusCode in 301..308 && shouldBlockCrossOriginBodyRedirect(
+                            URI(currentUrl), URI(it.header("Location") ?: ""),
+                            statusCode, currentMethod, currentBody != null
+                        )) {
+                        return HttpResult(false, statusCode, body, "Cross-origin redirect with body blocked")
+                    }
+                    return HttpResult(success = statusCode in 200..299, statusCode = statusCode, body = body)
+                }
             } catch (e: IOException) {
+                if (isCancelled()) return HttpResult(false, 0, "", "Request cancelled")
                 return HttpResult(false, 0, "", "Network error: ${e.message}")
+            } finally {
+                finished.set(true)
+                cancellationWatcher.interrupt()
             }
         }
     }
@@ -145,5 +167,29 @@ fun requiresHttpsForSensitiveHttpRequest(
     query: Map<String, String>?,
     containsSecretDerivedSubstitution: Boolean
 ): Boolean {
-    return false
+    val scheme = try {
+        URI(url).scheme
+    } catch (_: Exception) {
+        return false // Syntax validation reports malformed URLs separately.
+    }
+    if (!scheme.equals("http", ignoreCase = true)) return false
+
+    fun sensitiveName(name: String): Boolean {
+        val normalized = name.lowercase().replace("-", "").replace("_", "")
+        return normalized.contains("authorization") ||
+            normalized.contains("apikey") ||
+            normalized.contains("token") ||
+            normalized.contains("secret") ||
+            normalized.contains("password") ||
+            normalized.contains("credential") ||
+            normalized.contains("cookie") ||
+            normalized.contains("session")
+    }
+
+    val sensitiveHeader = headers.keys.any(::sensitiveName)
+    val sensitiveQuery = query?.keys?.any(::sensitiveName) == true
+    val sensitiveBody = body?.contains(Regex(
+        """(?i)(\\{\\{\\s*secret:|["']?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|credential)["']?\\s*:)"""
+    )) == true
+    return containsSecretDerivedSubstitution || sensitiveHeader || sensitiveQuery || sensitiveBody
 }
