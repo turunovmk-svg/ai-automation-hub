@@ -451,6 +451,20 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         }
     }
 
+    /**
+     * Atomically reserve the script ID before a user-requested checkpoint reset.
+     * This closes the UI check-then-clear race with a fresh/resumed run.
+     */
+    fun clearCheckpointIfIdle(scriptId: String): Boolean {
+        val resetGuard = AtomicBoolean(false)
+        if (running.putIfAbsent(scriptId, resetGuard) != null) return false
+        return try {
+            clearCheckpoint(scriptId)
+        } finally {
+            running.remove(scriptId, resetGuard)
+        }
+    }
+
     /** Clear a checkpoint only when encrypted storage confirms the removal durably. */
     fun clearCheckpoint(scriptId: String): Boolean {
         if (!prefs.isAvailable) return false
