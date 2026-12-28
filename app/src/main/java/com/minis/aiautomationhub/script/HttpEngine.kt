@@ -22,6 +22,12 @@ import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
+internal fun isRetryableTransportFailure(error: IOException): Boolean =
+    error !is SSLException && (
+        error is SocketTimeoutException || error is ConnectException ||
+            error is SocketException
+        )
+
 internal fun isHttpsDowngradeRedirect(oldUri: URI, newUri: URI): Boolean =
     oldUri.scheme.equals("https", ignoreCase = true) &&
         newUri.scheme.equals("http", ignoreCase = true)
@@ -195,10 +201,7 @@ open class HttpEngine(
                 if (isCancelled()) return HttpResult(false, 0, "", "Request cancelled")
                 // Retry only known transient transport failures. TLS/certificate,
                 // protocol and other IO failures must not be inferred retryable from text.
-                val retryableNetworkError = e !is SSLException && (
-                    e is SocketTimeoutException || e is ConnectException ||
-                        e is SocketException
-                    )
+                val retryableNetworkError = isRetryableTransportFailure(e)
                 return HttpResult(
                     false, 0, "", "Network error: ${e.message}",
                     retryableNetworkError = retryableNetworkError
