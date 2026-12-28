@@ -40,6 +40,7 @@ class BrowserPauseTest {
         BrowserAutomationCoordinator.register(
             ownerToken = owner,
             currentOrigin = { "https://test.com" },
+            currentGeneration = { 2 },
             actionExecutor = { BrowserActionResult(true, "ok") }
         )
         try {
