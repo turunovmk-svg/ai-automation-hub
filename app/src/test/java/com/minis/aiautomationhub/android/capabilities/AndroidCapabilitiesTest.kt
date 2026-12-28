@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.android.capabilities
 
 import android.content.Context
+import kotlinx.coroutines.runBlocking
 import android.content.pm.PackageManager
 import android.os.Build
 import android.view.accessibility.AccessibilityManager
