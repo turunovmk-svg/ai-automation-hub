@@ -363,8 +363,11 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         }
     }
 
-    fun clearCheckpoint(scriptId: String) {
-        prefs.removeSync("cp_$scriptId")
+    /** Clear a checkpoint only when encrypted storage confirms the removal durably. */
+    fun clearCheckpoint(scriptId: String): Boolean {
+        if (!prefs.isAvailable) return false
+        val key = "cp_$scriptId"
+        return prefs.removeSync(key) && prefs.getString(key, null) == null
     }
 
     fun hasCheckpoint(scriptId: String): Boolean = checkpointExistsOrStorageUnavailable(

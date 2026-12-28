@@ -17,8 +17,11 @@ Baseline HEAD before the documentation/safety commit: `27447efa78715e2df82d09989
 - Further audit found that the foreground Routes UI calls `ScriptRunner.run(script)` directly and could bypass the worker-only checkpoint guard. Added the same fail-closed policy at the shared `ScriptRunner.run` boundary, so a fresh foreground run cannot silently replay a workflow with an existing checkpoint.
 - Found that `SecurePreferences.getString` falls back to the default when encrypted storage is unavailable. Changed checkpoint detection to treat unavailable storage as an unknown/present checkpoint and added pure-policy regression tests. This prevents an inaccessible checkpoint from being mistaken for proof that a fresh run is safe. Exact-head CI for these newest changes is pending.
 
+- Added an explicit checkpoint-reset control in the Routes editor, shown only when checkpoint state exists or cannot be read. A confirmation dialog warns that reset does not undo external effects and a new run may repeat them; reset never auto-starts the workflow.
+- Changed checkpoint clearing to return success only when encrypted storage confirms durable removal. If storage is unavailable or removal cannot be verified, the UI reports failure and the fresh-run guard remains in place.
+
 ## Remaining work (not yet accepted as complete)
-1. Implement/test a user-visible, explicit recovery/reset path for invalid checkpoints and pending confirmations without unsafe replay.
+1. Verify the new explicit recovery/reset UI and durable-clear path on exact-head CI; check invalid checkpoints and pending confirmations.
 2. Continue focused audit of process death, scheduling, browser/provider workflows, and side-effect replay.
 3. Fix confirmed issues in coherent batches; run exact-head CI each time.
 4. Update PR description with current SHA and latest evidence.

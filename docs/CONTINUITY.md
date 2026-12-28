@@ -37,7 +37,7 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - HTTP retries are bounded and status-zero retries require explicit transient transport classification; POST/PATCH require an idempotency key.
 
 ## Open audit work
-1. Implement and test a user-visible, explicit recovery/reset path for invalid checkpoints; do not clear automatically or risk replaying side effects. Never automatically clear a checkpoint if that could repeat external side effects; provide an explicit, clearly surfaced recovery path only if safe.
+1. Verify the explicit recovery/reset UX and durable-clear behavior on exact-head CI; never clear automatically or risk replaying side effects. Never automatically clear a checkpoint if that could repeat external side effects; provide an explicit, clearly surfaced recovery path only if safe.
 2. Continue review of process-death, confirmation, scheduling, and background execution invariants.
 3. Review provider/browser flows and remaining P1/P2 security/UX issues.
 4. After every change, run CI on the exact HEAD and fix failures before calling the stage verified.

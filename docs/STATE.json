@@ -28,18 +28,18 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Verify central ScriptRunner checkpoint guard and storage-unavailable fail-closed behavior on exact-head Android CI.",
-    "Implement and test an explicit, user-visible checkpoint recovery/reset path with a clear warning about possible repeated external side effects.",
+    "Verify explicit checkpoint reset UI and durable-clear behavior on exact-head Android CI.",
+    "Review whether recovery errors are understandable and whether a safe manual recovery path covers invalid checkpoints.",
     "Continue process-death, confirmation, scheduling, and background execution audit.",
     "Review provider/browser flows and remaining P1/P2 issues.",
     "Run CI on exact HEAD after each change and re-verify PR/base constraints."
   ],
-  "current_working_head_before_next_commit": "0259836e29498c04f509bf77c1d95533e50c0597",
+  "current_working_head_before_next_commit": "ebd5dc3eb8106d0e0f997c49a8c81c481b531dec",
   "pending_ci": {
-    "run_id": 52350578615,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52350578615",
-    "head_sha": "0259836e29498c04f509bf77c1d95533e50c0597",
-    "status": "queued_at_last_check",
-    "note": "Does not cover the storage-unavailable fail-closed change in the next commit."
+    "run_id": 52350751437,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52350751437",
+    "head_sha": "ebd5dc3eb8106d0e0f997c49a8c81c481b531dec",
+    "status": "in_progress_at_last_check",
+    "note": "Backend passed; Android compile/unit tests were still running. This run does not include the explicit checkpoint reset UI added in the next commit."
   }
 }
