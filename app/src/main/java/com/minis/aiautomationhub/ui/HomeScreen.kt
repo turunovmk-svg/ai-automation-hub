@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.ui
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import android.content.Context
 import androidx.compose.foundation.background
 import com.minis.aiautomationhub.ui.hubColors
