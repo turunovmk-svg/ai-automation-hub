@@ -38,6 +38,12 @@ class StorageSchemaManager private constructor(
 
     private val migrationRecords = ConcurrentHashMap<String, MutableList<MigrationRecord>>()
 
+    private companion object {
+        val SECRET_KEY_PATTERN = Regex(
+            "(?i)(secret|token|api[_-]?key|authorization|password|credential|cookie)"
+        )
+    }
+
     /**
      * Проверяет и выполняет миграцию всех хранилищ до текущих версий схем.
      *
@@ -201,6 +207,29 @@ class StorageSchemaManager private constructor(
         passphrase: String? = null
     ): ExportResult {
         val exportedAt = Instant.now()
+        // Never label plaintext JSON as encrypted or include secrets in a plaintext export.
+        // Encryption must be implemented and tested before this format can be enabled.
+        if (format == ExportFormat.JSON_ENCRYPTED) {
+            return ExportResult(
+                success = false,
+                exportedAt = exportedAt,
+                storeCount = 0,
+                totalRecords = 0,
+                secretsExcluded = true,
+                error = "Зашифрованный экспорт пока не поддерживается"
+            )
+        }
+        if (includeSecrets) {
+            return ExportResult(
+                success = false,
+                exportedAt = exportedAt,
+                storeCount = 0,
+                totalRecords = 0,
+                secretsExcluded = true,
+                error = "Секреты нельзя экспортировать в незашифрованном формате"
+            )
+        }
+
         var totalRecords = 0
         val allData = mutableMapOf<String, Any>()
 
@@ -209,6 +238,9 @@ class StorageSchemaManager private constructor(
                 val prefs = getStorePreferences(storeName)
                 val storeData = mutableMapOf<String, Any>()
                 prefs.all.keys.forEach { key ->
+                    // Defence in depth: configuration records with secret-like keys
+                    // must not leak through a plain JSON export.
+                    if (SECRET_KEY_PATTERN.containsMatchIn(key)) return@forEach
                     val value = prefs.getString(key, null)
                     if (value != null) {
                         storeData[key] = value
@@ -288,6 +320,12 @@ class StorageSchemaManager private constructor(
                     skippedRecords++
                     return@storeLoop
                 }
+                if (storeKey !in SchemaVersion.CURRENT) {
+                    errors.add("Неизвестное хранилище для импорта: ${storeKey}")
+                    skippedRecords++
+                    return@storeLoop
+                }
+
                 val prefs = getStorePreferences(storeKey)
                 val editor = prefs.edit()
 
