@@ -48,7 +48,7 @@ class ContextCompilerTest {
             ContextRecord(type = ContextRecordType.IDENTITY, confidence = 1.0f)
         )
 
-        val compiled = compiler.compileContext(
+        val compiled = ContextCompiler.compileContext(
             taskType = ContextRecordType.IDENTITY,
             maxTokens = 1000,
             records = records
@@ -69,7 +69,7 @@ class ContextCompilerTest {
             ContextRecord(type = ContextRecordType.TASK, confidence = 1.0f)
         )
 
-        val compiled = compiler.compileContext(
+        val compiled = ContextCompiler.compileContext(
             taskType = ContextRecordType.TASK,
             maxTokens = 100,
             records = records
@@ -85,7 +85,7 @@ class ContextCompilerTest {
             ContextRecord(type = ContextRecordType.TASK, confidence = 1.0f)
         )
 
-        val compiled = compiler.compileContext(
+        val compiled = ContextCompiler.compileContext(
             taskType = ContextRecordType.TASK,
             maxTokens = 100,
             records = records
@@ -113,7 +113,7 @@ class ContextCompilerTest {
             )
         )
 
-        val compiled = compiler.compileContext(
+        val compiled = ContextCompiler.compileContext(
             taskType = ContextRecordType.TASK,
             maxTokens = 200,
             records = records,
@@ -139,7 +139,7 @@ class ContextCompilerTest {
             confidence = 1.0f
         )
 
-        val compiled = compiler.compileContext(
+        val compiled = ContextCompiler.compileContext(
             taskType = ContextRecordType.TASK,
             maxTokens = 200,
             records = listOf(staleRecord, freshRecord)
@@ -157,7 +157,7 @@ class ContextCompilerTest {
             ContextRecord(type = ContextRecordType.KNOWLEDGE)
         )
 
-        val compiled = compiler.compileContext(
+        val compiled = ContextCompiler.compileContext(
             taskType = ContextRecordType.IDENTITY,
             maxTokens = 500,
             records = records
@@ -183,7 +183,7 @@ class ContextCompilerTest {
             confidence = 1.0f
         )
 
-        val compiled = compiler.compileContext(
+        val compiled = ContextCompiler.compileContext(
             taskType = ContextRecordType.IDENTITY,
             maxTokens = 200,
             records = listOf(privateRecord, publicRecord),
@@ -200,7 +200,7 @@ class ContextCompilerTest {
         val highConfidence = ContextRecord(type = ContextRecordType.TASK, confidence = 0.95f)
         val lowConfidence = ContextRecord(type = ContextRecordType.TASK, confidence = 0.1f)
 
-        val compiled = compiler.compileContext(
+        val compiled = ContextCompiler.compileContext(
             taskType = ContextRecordType.TASK,
             maxTokens = 200,
             records = listOf(highConfidence, lowConfidence)
