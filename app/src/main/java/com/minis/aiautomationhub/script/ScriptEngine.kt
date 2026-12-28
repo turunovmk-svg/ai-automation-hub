@@ -182,7 +182,7 @@ class ScriptEngine(
         // indexed node is already complete has ambiguous branch state and must fail closed.
         if (resumeFrom != null && hasManualGraph && script.steps.any { it is ScriptStep.Condition } &&
             resumeFrom.stepIndex in script.steps.indices &&
-            script.steps[resumeFrom.stepIndex].id in resumeFrom.completedStepIds
+            resumeFrom.completedStepIds?.contains(script.steps[resumeFrom.stepIndex].id) == true
         ) {
             return ExecutionResult(
                 status = ScriptStatus.FAILED,
