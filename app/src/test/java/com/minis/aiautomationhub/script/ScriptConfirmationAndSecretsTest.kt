@@ -74,7 +74,7 @@ class ScriptConfirmationAndSecretsTest {
             )
         )
         // Resume с чекпоинта на индексе 1 — шаг 1 не повторяется
-        val checkpoint = ExecutionCheckpoint("s1", stepIndex = 1, variables = emptyMap())
+        val checkpoint = ExecutionCheckpoint("s1", stepIndex = 1, variables = emptyMap(), workflowFingerprint = executionFingerprint(script))
         val result = ScriptEngine(FakeHost(), confirmationHandler = { _, _ -> true })
             .execute(script, resumeFrom = checkpoint)
         assertEquals(ScriptStatus.COMPLETED, result.status)
@@ -167,8 +167,10 @@ class ScriptConfirmationAndSecretsTest {
         )
         val host = FakeHost()
         val result = ScriptEngine(host).execute(script)
-        assertEquals(ScriptStatus.COMPLETED, result.status)
-        assertEquals("https://x.com/", host.httpCalls.first().url)
+        // Missing credentials fail closed; they must not silently become an empty URL component.
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error.orEmpty().contains("секрет", ignoreCase = true))
+        assertTrue(host.httpCalls.isEmpty())
     }
 
     @Test
@@ -237,7 +239,8 @@ class ScriptConfirmationAndSecretsTest {
             scriptId = script.id,
             stepIndex = 0,
             variables = emptyMap(),
-            completedStepIds = emptySet()
+            completedStepIds = emptySet(),
+            workflowFingerprint = executionFingerprint(script)
         )
         val resumed = ScriptEngine(
             host,
