@@ -2,10 +2,6 @@ package com.minis.aiautomationhub.script
 
 import com.minis.aiautomationhub.ui.BrowserScreen
 import com.minis.aiautomationhub.script.BrowserPauseManager
-import com.minis.aiautomationhub.security.PromptInjectionGuard
-import kotlin.coroutines.resume
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * Handler for browser action confirmations.
@@ -44,41 +40,33 @@ object BrowserConfirmationHandler {
             // Pause execution and wait for user
             val snapshot = BrowserPageSnapshot(
                 url = BrowserAutomationCoordinator.currentOrigin() ?: "unknown",
-                generation = BrowserScreen().pageGeneration,  // Will be fixed in actual implementation
-                urlHash = pageText?.hashCode() ?: 0
+                generation = 0, // The coordinator exposes origin, not a Compose-owned generation counter.
+                urlHash = (pageText?.hashCode() ?: 0).toLong()
             )
 
+            val pauseReason = detection ?: "Требуется подтверждение действия"
             val pauseResult = BrowserPauseManager.requestPause(
-                reason = detection ?: "Требуется подтверждение действия",
+                reason = pauseReason,
                 pageSnapshot = snapshot
-            )
+            ) { reason ->
+                val actionPrompt = request.operation.confirmationPrompt(snapshot.url, request.selector) +
+                    "\n\nТребуется ручное вмешательство: $reason. Если вы завершили его в браузере и хотите выполнить это действие, подтвердите продолжение."
+                userConfirmationHandler(request.operation.wireName, actionPrompt)
+            }
 
-            // Wait for user confirmation via the provided handler
+            // Pass the confirmed origin through the coordinator; it re-checks the
+            // active origin immediately before dispatching a mutating browser action.
             return if (pauseResult) {
-                // User confirmed - resume and execute the action
-                executeAfterConfirmation(request, pageText, userConfirmationHandler)
+                BrowserAutomationCoordinator.execute(
+                    request.copy(confirmationAlreadyGranted = true, confirmedOrigin = snapshot.url)
+                )
             } else {
-                // User cancelled
-                BrowserActionResult(false, "Действие отменено пользователем")
+                BrowserActionResult(false, "Действие отменено или страница изменилась во время подтверждения")
             }
         } else {
             // No special pause needed - execute with standard confirmation
             executeStandardConfirmation(request, userConfirmationHandler)
         }
-    }
-
-    /** Execute action after user confirmed pause. */
-    private suspend fun executeAfterConfirmation(
-        request: BrowserActionRequest,
-        pageText: String?,
-        userConfirmationHandler: suspend (stepId: String, prompt: String) -> Boolean
-    ): BrowserActionResult {
-        // Re-fetch current page state for validation
-        // In real implementation, would get current page text from BrowserScreen
-        val currentPageText = null  // Placeholder - UI provides this
-
-        // Execute the browser action with standard confirmation
-        return executeStandardConfirmation(request, userConfirmationHandler)
     }
 
     /** Standard explicit confirmation flow. */
