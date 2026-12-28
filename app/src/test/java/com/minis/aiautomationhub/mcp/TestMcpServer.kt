@@ -98,6 +98,10 @@ class TestMcpServer private constructor(
                 }
             }
 
+            System.err.println(
+                "TestMcpServer request: line=${requestLine}, contentLength=${contentLength}, authPresent=${authHeader != null}"
+            )
+
             // Check bearer token
             if (expectedBearerToken != null) {
                 val expected = "Bearer $expectedBearerToken"
@@ -219,9 +223,12 @@ class TestMcpServer private constructor(
             if (response != null) {
                 val responseBody = response.toString()
                 val responseBytes = responseBody.toByteArray(StandardCharsets.UTF_8)
+                System.err.println(
+                    "TestMcpServer response: status=200, bytes=${responseBytes.size}, bodyPrefix=${responseBody.take(100)}"
+                )
                 client.getOutputStream().use { output: OutputStream ->
                     output.write(
-                        "HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${responseBytes.size}\r\n\r\n".toByteArray(StandardCharsets.US_ASCII)
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${responseBytes.size}\r\nConnection: close\r\n\r\n".toByteArray(StandardCharsets.US_ASCII)
                     )
                     output.write(responseBytes)
                     output.flush()
