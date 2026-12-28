@@ -583,7 +583,7 @@ export class D1RunStorage implements RunStorage {
       `INSERT INTO workflow_run_steps (id, run_id, node_id, status, attempt, input, started_at)
        VALUES (?, ?, ?, 'running', 1, ?, ?)`
     )
-      .bind(id, runId, nodeId, input ? JSON.stringify(input) : null, now)
+      .bind(id, runId, nodeId, input !== undefined ? JSON.stringify(input) : null, now)
       .run();
 
     return {
