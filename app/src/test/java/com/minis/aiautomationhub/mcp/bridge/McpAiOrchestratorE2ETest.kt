@@ -184,7 +184,7 @@ class McpAiOrchestratorE2ETest {
         )
 
         // 6. Выполняем оркестрацию
-        val result = orchestrator.orchestrate(task)
+        val result = orchestrator.orchestrate(task, userConfirmed = { _, _ -> true })
 
         // 7. Проверяем: агент выбрал инструмент, передал аргументы, получил результат
         assertNotNull(result)
@@ -208,6 +208,41 @@ class McpAiOrchestratorE2ETest {
 
         // Отключаемся
         mcpClient.disconnect("e2e-server")
+    }
+
+    @Test
+    fun `end-to-end — MCP tool execution is denied without explicit approval`() = runBlocking {
+        TestMcpServer.start(
+            port = testPort,
+            tools = listOf(TestMcpToolDef("echo", null, emptyMap()))
+        )
+        val mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance()
+        val config = McpServerConfig(
+            id = "approval-server",
+            name = "Approval Test Server",
+            url = "http://127.0.0.1:$testPort"
+        )
+        assertTrue(mcpClient.connect(config) is McpConnectionResult.Success)
+        val toolCatalog = McpToolCatalog(mcpClient)
+        val provider = ToolSelectingProvider(
+            serverPort = testPort,
+            toolName = "echo",
+            toolArguments = mapOf("text" to "must not execute"),
+            finalAnswer = "Проверка подтверждения"
+        )
+        val orchestrator = McpAiOrchestrator.create(
+            provider = provider,
+            mcpClient = mcpClient,
+            toolCatalog = toolCatalog,
+            scriptExecutor = null
+        )
+
+        val result = orchestrator.orchestrate(AiTask(description = "Вызови echo"))
+
+        assertEquals(com.minis.aiautomationhub.ai.AiTaskStatus.Failed, result.status)
+        assertTrue(result.toolResults.any { it.metadata["confirmed"] == false })
+        assertTrue(result.executionResult?.log?.any { it.contains("отклонено пользователем") } == true)
+        mcpClient.disconnect("approval-server")
     }
 
     @Test
@@ -287,7 +322,7 @@ class McpAiOrchestratorE2ETest {
         )
 
         val task = AiTask(description = "Вызови echo")
-        val result = orchestrator.orchestrate(task)
+        val result = orchestrator.orchestrate(task, userConfirmed = { _, _ -> true })
 
         // Проверяем, что результаты содержат serverId
         val toolResults = result.toolResults
