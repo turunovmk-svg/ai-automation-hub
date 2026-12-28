@@ -27,7 +27,8 @@ open class TikTokConnector(
         ConnectorCapability.WRITE,
         ConnectorCapability.REQUIRES_PERMISSION
     )
-    override val availableActions: List<String> = listOf("verifyUser", "publishText")
+    // Text publishing is not implemented for TikTok; do not advertise an action that cannot run.
+    override val availableActions: List<String> = listOf("verifyUser")
 
     open override val config: ConnectorConfig = ConnectorConfig(
         id = "tiktok",
