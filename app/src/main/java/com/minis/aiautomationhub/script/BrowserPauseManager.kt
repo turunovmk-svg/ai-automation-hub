@@ -2,15 +2,16 @@ package com.minis.aiautomationhub.script
 
 /**
  * Conservative pause gate for browser operations that require human intervention.
- * This class never reads credentials or treats page text as instructions.
+ * This class never reads credentials or treats page text as instructions. It does not
+ * claim to persist execution state; callers must own workflow checkpoint persistence.
  */
 object BrowserPauseManager {
     @Volatile
     private var pendingPause: BrowserPause? = null
 
     /**
-     * Saves a checkpoint, asks the existing UI confirmation callback to let the user
-     * handle the challenge, then rejects continuation if the browser origin changed.
+     * Asks the existing UI confirmation callback to let the user handle the challenge,
+     * then rejects continuation if the browser origin changed.
      */
     suspend fun requestPause(
         reason: String,
@@ -26,7 +27,6 @@ object BrowserPauseManager {
         )
         pendingPause = pause
         return try {
-            BrowserScriptEngine.saveCheckpoint()
             val confirmed = confirmUser(reason)
             val current = currentUrl()
             confirmed && current != null &&
