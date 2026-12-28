@@ -307,6 +307,7 @@ class StorageSchemaManager private constructor(
             var totalRecords = 0
             var skippedRecords = 0
             val errors = mutableListOf<String>()
+            val pendingEditors = mutableListOf<SharedPreferences.Editor>()
 
             data.entries.forEach storeLoop@ { (storeName, storeData) ->
                 val storeMap = storeData as? Map<*, *> ?: run {
@@ -360,8 +361,21 @@ class StorageSchemaManager private constructor(
                 }
 
                 if (!validateOnly) {
-                    editor.commit()
+                    pendingEditors.add(editor)
                 }
+            }
+
+            // Validate the complete import before mutating any store. In particular,
+            // REPLACE_ALL must never clear existing data when another record is invalid.
+            if (errors.isNotEmpty()) {
+                return ImportResult(
+                    success = false,
+                    importedAt = importedAt,
+                    storeCount = data.size,
+                    totalRecords = 0,
+                    skippedRecords = skippedRecords,
+                    errors = errors
+                )
             }
 
             if (validateOnly) {
@@ -375,13 +389,26 @@ class StorageSchemaManager private constructor(
                 )
             }
 
+            pendingEditors.forEach { editor ->
+                if (!editor.commit()) {
+                    return ImportResult(
+                        success = false,
+                        importedAt = importedAt,
+                        storeCount = data.size,
+                        totalRecords = totalRecords,
+                        skippedRecords = skippedRecords,
+                        errors = listOf("Не удалось сохранить импортированные данные")
+                    )
+                }
+            }
+
             return ImportResult(
-                success = errors.isEmpty(),
+                success = true,
                 importedAt = importedAt,
                 storeCount = data.size,
                 totalRecords = totalRecords,
                 skippedRecords = skippedRecords,
-                errors = errors
+                errors = emptyList()
             )
         } catch (e: Exception) {
             return ImportResult(
