@@ -151,7 +151,7 @@ class ContextModelsTest {
             ContextRecord(type = ContextRecordType.KNOWLEDGE, confidence = 0.3f)  // low confidence
         )
 
-        val compiled = compiler.compileContext(
+        val compiled = ContextCompiler.compileContext(
             taskType = ContextRecordType.TASK,
             maxTokens = 50,
             records = records
@@ -184,7 +184,7 @@ class ContextModelsTest {
 
         // Create many records to exceed budget
         val manyRecords = List(10) { ContextRecord(type = ContextRecordType.IDENTITY, confidence = 1.0f) }
-        val compiled = compiler.compileContext(
+        val compiled = ContextCompiler.compileContext(
             taskType = ContextRecordType.IDENTITY,
             maxTokens = 50,  // Low budget
             records = manyRecords
@@ -201,7 +201,7 @@ class ContextModelsTest {
             ContextRecord(type = ContextRecordType.IDENTITY, confidence = 1.0f)
         )
 
-        val compiled = compiler.compileContext(
+        val compiled = ContextCompiler.compileContext(
             taskType = ContextRecordType.IDENTITY,
             maxTokens = 1000,
             records = records
