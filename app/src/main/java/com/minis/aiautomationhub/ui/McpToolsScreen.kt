@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,7 +38,6 @@ import com.minis.aiautomationhub.mcp.McpConnectionState
 import com.minis.aiautomationhub.mcp.McpServerConfig
 import com.minis.aiautomationhub.mcp.McpToolsResult
 import com.minis.aiautomationhub.mcp.McpTool
-import com.minis.aiautomationhub.mcp.TransportType
 import com.minis.aiautomationhub.mcp.bridge.McpToolCatalog
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
@@ -169,7 +169,7 @@ fun McpToolsScreen(
                                             color = colors.onSurface
                                         )
                                         Text(
-                                            text = tool.description.takeIf { it.isNotBlank() } ?: "без описания",
+                                            text = tool.description?.takeIf { it.isNotBlank() } ?: "без описания",
                                             style = typography.bodySmall,
                                             color = colors.onSurfaceVariant,
                                             modifier = Modifier.padding(top = 2.dp)
