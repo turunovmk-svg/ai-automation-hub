@@ -77,6 +77,17 @@ class XConnectorTest {
     }
 
     @Test
+    fun `verifyCredentials is read only and does not require confirmation`() = runBlocking {
+        connector.setMakeRequestResult(
+            url = "https://api.x.com/2/users/me",
+            result = HttpResult(true, 200, """{"data":{"id":"12345","username":"testuser"}}""")
+        )
+        connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
+        val result = connector.call("verifyCredentials", emptyMap())
+        assertTrue(result is ConnectorResult.Success)
+    }
+
+    @Test
     fun `publishText requires explicit user confirmation`() = runBlocking {
         connector.testSecrets.values["X_ACCESS_TOKEN"] = "fake-token"
         val result = connector.call(
