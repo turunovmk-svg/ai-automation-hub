@@ -418,6 +418,31 @@ class AutomationEngineTest {
         assertTrue(decision.reason?.contains("лимит") == true)
     }
 
+    @Test
+    fun `queued scenario is not reported as completed`() = runBlocking {
+        val script = ScriptDefinition(
+            id = "queued-1",
+            name = "В очереди",
+            version = 1,
+            steps = listOf(ScriptStep.Log(message = "Ещё не выполнено"))
+        )
+        fakeExecutor.setResult(
+            ExecutionResult(
+                status = ScriptStatus.QUEUED,
+                log = emptyList(),
+                durationMs = 0
+            )
+        )
+
+        val result = engine.runScript(script, checkConnections = false)
+
+        assertTrue(result is AutomationRunResult.Queued)
+        val queued = result as AutomationRunResult.Queued
+        assertEquals(ScriptStatus.QUEUED, queued.run.status)
+        assertEquals(0, queued.run.completedSteps)
+        assertEquals(StepStatus.PLANNED, queued.run.stepStatuses.single().status)
+    }
+
     // ==================== STEP STATUS TRACKING ====================
 
     @Test
