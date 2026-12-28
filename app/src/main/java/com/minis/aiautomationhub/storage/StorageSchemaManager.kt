@@ -8,6 +8,10 @@ import com.minis.aiautomationhub.script.ModelGson
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
+private val SECRET_KEY_PATTERN = Regex(
+    "(?i)(secret|token|api[_-]?key|authorization|password|credential|cookie)"
+)
+
 /**
  * Менеджер схем хранения данных AI Automation Hub.
  *
@@ -37,12 +41,6 @@ class StorageSchemaManager private constructor(
     }
 
     private val migrationRecords = ConcurrentHashMap<String, MutableList<MigrationRecord>>()
-
-    private companion object {
-        val SECRET_KEY_PATTERN = Regex(
-            "(?i)(secret|token|api[_-]?key|authorization|password|credential|cookie)"
-        )
-    }
 
     /**
      * Проверяет и выполняет миграцию всех хранилищ до текущих версий схем.
