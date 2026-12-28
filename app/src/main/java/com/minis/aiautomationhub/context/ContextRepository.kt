@@ -123,14 +123,6 @@ class ContextRepository(
         )
     }
 
-    /** Internal map extension for search results */
-    private inline fun <R> ContextResult<R>.map(transform: (R) -> R): ContextResult<R> {
-        return when (this) {
-            is ContextResult.Success -> ContextResult.Success(transform(data))
-            is ContextResult.Error -> ContextResult.Error(code, message)
-        }
-    }
-
     /** Internal map extension */
     private inline fun <R, T> ContextResult<R>.map(transform: (R) -> T): ContextResult<T> {
         return when (this) {
