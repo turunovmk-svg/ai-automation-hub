@@ -37,7 +37,7 @@ object ContextCompiler {
 
         // Step 1: Filter by freshness and access
         val filteredRecords = records.filter { record ->
-            !record.isStale() && record.isActive && passesAccessFilter(record, filter)
+            !record.isStale() && record.isActive && record.confidence >= MIN_CONFIDENCE_THRESHOLD && passesAccessFilter(record, filter)
         }
 
         // Step 2: Score each record
@@ -48,8 +48,10 @@ object ContextCompiler {
         }
 
         // Step 3: Sort by relevance score (descending), then by recency
-        val sortedRecords = scoredRecords.sortedByDescending { it.relevanceScore }
-            .thenByDescending { it.record.updatedAt }
+        val sortedRecords = scoredRecords.sortedWith(
+            compareByDescending<ScoredRecord> { it.relevanceScore }
+                .thenByDescending { it.record.updatedAt }
+        )
 
         // Step 4: Build result with budget enforcement
         val includedRecords = mutableListOf<ContextRecord>()
@@ -119,7 +121,7 @@ object ContextCompiler {
 
         // Keyword match (0-0.3)
         if (query.isNotEmpty()) {
-            val searchableText = record.toString().lowercase()
+            val searchableText = listOfNotNull(record.content, record.subtype, record.tags.joinToString(" "), record.type.name).joinToString(" ").lowercase()
             val queryWords = query.split(" ").filter { it.isNotEmpty() }
             val matchedWords = queryWords.count { word -> searchableText.contains(word) }
             val matchScore = if (queryWords.isNotEmpty()) matchedWords.toFloat() / queryWords.size else 0f
@@ -143,9 +145,24 @@ object ContextCompiler {
     /** Check if record passes access filter */
     private fun passesAccessFilter(record: ContextRecord, filter: ContextQuery?): Boolean {
         if (filter == null) return true
-        if (record.accessLevel == ContextAccessLevel.PRIVATE) return true
-        if (filter.types != null && filter.types!!.contains(record.type)) return true
-        if (filter.layers != null && filter.layers!!.contains(record.type)) return true
+        if (filter.types != null && record.type !in filter.types) return false
+        val recordLayer = when (record.type) {
+            ContextRecordType.IDENTITY -> ContextLayer.IDENTITY
+            ContextRecordType.KNOWLEDGE -> ContextLayer.KNOWLEDGE
+            ContextRecordType.TASK -> ContextLayer.TASK
+            ContextRecordType.EVENT -> ContextLayer.EVENT
+            ContextRecordType.LINK -> ContextLayer.LINK
+            ContextRecordType.SKILL -> ContextLayer.SKILL
+        }
+        if (filter.layers != null && recordLayer !in filter.layers) return false
+        if (filter.tags != null && filter.tags.none { tag -> record.tags.any { it.equals(tag, ignoreCase = true) } }) return false
+        if (filter.linkTarget != null && record.links.none { it.targetRecordId == filter.linkTarget }) return false
+        if (filter.linkType != null && record.links.none { it.linkType == filter.linkType }) return false
+        if (filter.confidenceMin != null && record.confidence < filter.confidenceMin) return false
+        if (filter.confidenceMax != null && record.confidence > filter.confidenceMax) return false
+        if (filter.dateFrom != null && record.updatedAt < filter.dateFrom) return false
+        if (filter.dateTo != null && record.updatedAt > filter.dateTo) return false
+        if (filter.isActive != null && record.isActive != filter.isActive) return false
         return record.accessLevel == ContextAccessLevel.PRIVATE
     }
 
