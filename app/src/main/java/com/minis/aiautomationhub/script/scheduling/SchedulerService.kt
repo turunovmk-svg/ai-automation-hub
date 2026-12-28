@@ -31,6 +31,9 @@ import java.util.UUID
  * - Точное время запуска не гарантируется (Android может отложить из-за Battery Saver, Doze, сети)
  * - Фоновое выполнение может быть полностью заблокировано настройками устройства
  */
+internal fun clampScheduleIntervalMinutes(intervalMinutes: Long): Long =
+    intervalMinutes.coerceIn(15L, 10_080L)
+
 class SchedulerService private constructor(
     private val context: Context,
     private val scheduleManager: ScheduleManager,
@@ -105,7 +108,7 @@ class SchedulerService private constructor(
         }
 
         val now = Instant.now()
-        val safeInterval = intervalMinutes.coerceIn(15L, 10_080L)
+        val safeInterval = clampScheduleIntervalMinutes(intervalMinutes)
 
         val config = ScheduleConfig(
             id = "schedule_$scriptId",
