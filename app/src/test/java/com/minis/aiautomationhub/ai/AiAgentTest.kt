@@ -239,7 +239,7 @@ class AiAgentTest {
         val err = AiProviderError("тест", "провайдер")
         assertEquals("тест", err.message)
         assertEquals("провайдер", err.provider)
-        assertFalse(err is kotlinx.coroutines.CancellationException)
+        assertFalse(kotlinx.coroutines.CancellationException::class.java.isInstance(err))
     }
 
     // ==================== HELPERS ====================
