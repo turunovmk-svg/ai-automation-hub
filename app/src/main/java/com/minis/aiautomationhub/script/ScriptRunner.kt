@@ -25,6 +25,12 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
 
     companion object {
         private val running = ConcurrentHashMap<String, AtomicBoolean>()
+        // Serialize approval/rejection state transitions for each workflow. Execution
+        // ownership remains in running; this lock only protects pending-row decisions.
+        private val confirmationDecisionLocks = ConcurrentHashMap<String, Any>()
+
+        private fun confirmationDecisionLock(scriptId: String): Any =
+            confirmationDecisionLocks.computeIfAbsent(scriptId) { Any() }
     }
 
     // Checkpoints include workflow variables, which may contain secret-derived values.
@@ -208,45 +214,55 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
      */
     override suspend fun approvePending(script: ScriptDefinition): ExecutionResult {
         val repository = ScriptRepository.getInstance(context)
-        val pending = repository.listPendingConfirmations()
-            .firstOrNull { it.scriptId == script.id && it.confirmed == null }
-            ?: return ExecutionResult(
+        var pendingForResume: PendingConfirmation? = null
+        var approvedStepIdForResume: String? = null
+
+        // Approval consumption and rejection share one decision lock. This prevents a
+        // stale approval object from being consumed concurrently with a rejection.
+        synchronized(confirmationDecisionLock(script.id)) {
+            val pending = repository.listPendingConfirmations()
+                .firstOrNull { it.scriptId == script.id && it.confirmed == null }
+                ?: return ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = listOf("Нет ожидающего подтверждения"),
+                    durationMs = 0,
+                    error = "NO_PENDING_CONFIRMATION"
+                )
+
+            // Old pending records without a step ID cannot be safely matched to a specific
+            // action. Fail closed instead of potentially approving unrelated operations.
+            val approvedStepId = pending.stepId ?: return ExecutionResult(
                 status = ScriptStatus.FAILED,
-                log = listOf("Нет ожидающего подтверждения"),
+                log = listOf("Ожидающее подтверждение не связано с конкретным шагом; отклоните его и запустите сценарий заново"),
                 durationMs = 0,
-                error = "NO_PENDING_CONFIRMATION"
+                error = "PENDING_CONFIRMATION_STEP_UNKNOWN"
             )
-        // Не удаляем подтверждение до попытки возобновления: если сценарий уже
-        // выполняется, run() вернёт ALREADY_RUNNING и пользователь не должен
-        // потерять своё ожидающее подтверждение.
-        // Old pending records without a step ID cannot be safely matched to a specific
-        // action. Fail closed instead of potentially approving unrelated operations.
-        val approvedStepId = pending.stepId ?: return ExecutionResult(
-            status = ScriptStatus.FAILED,
-            log = listOf("Ожидающее подтверждение не связано с конкретным шагом; отклоните его и запустите сценарий заново"),
-            durationMs = 0,
-            error = "PENDING_CONFIRMATION_STEP_UNKNOWN"
-        )
-        // Approval must resume from the exact saved execution state. Falling back to
-        // a fresh run could repeat earlier side effects before reaching the approved step.
-        if (loadCheckpoint(script) == null) {
-            return ExecutionResult(
-                status = ScriptStatus.FAILED,
-                log = listOf("Нет корректной контрольной точки для безопасного продолжения; подтверждение сохранено без выполнения"),
-                durationMs = 0,
-                error = "RESUME_CHECKPOINT_MISSING_OR_INVALID"
-            )
+            // Approval must resume from the exact saved execution state. Falling back to
+            // a fresh run could repeat earlier side effects before reaching the approved step.
+            if (loadCheckpoint(script) == null) {
+                return ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = listOf("Нет корректной контрольной точки для безопасного продолжения; подтверждение сохранено без выполнения"),
+                    durationMs = 0,
+                    error = "RESUME_CHECKPOINT_MISSING_OR_INVALID"
+                )
+            }
+            // Consume this one-time approval durably before resuming. Deleting it only
+            // after execution leaves a replay window if persistence fails after side effects.
+            if (!repository.deletePendingConfirmation(pending.id)) {
+                return ExecutionResult(
+                    status = ScriptStatus.FAILED,
+                    log = listOf("Не удалось надёжно использовать одноразовое подтверждение; действие не запускалось"),
+                    durationMs = 0,
+                    error = "PENDING_CONFIRMATION_CONSUME_FAILED"
+                )
+            }
+            pendingForResume = pending
+            approvedStepIdForResume = approvedStepId
         }
-        // Consume this one-time approval durably before resuming. Deleting it only
-        // after execution leaves a replay window if persistence fails after side effects.
-        if (!repository.deletePendingConfirmation(pending.id)) {
-            return ExecutionResult(
-                status = ScriptStatus.FAILED,
-                log = listOf("Не удалось надёжно использовать одноразовое подтверждение; действие не запускалось"),
-                durationMs = 0,
-                error = "PENDING_CONFIRMATION_CONSUME_FAILED"
-            )
-        }
+
+        val pending = checkNotNull(pendingForResume)
+        val approvedStepId = checkNotNull(approvedStepIdForResume)
         val result = run(
             script,
             resume = true,
@@ -266,38 +282,38 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
     }
 
     /** Отклонить ожидающее действие: сценарий завершается как CANCELLED. */
-    override fun rejectPending(script: ScriptDefinition): Boolean {
-        // Claim the same per-script execution slot used by run(). A plain isRunning()
-        // check has a TOCTOU window in which a fresh/resumed run could start immediately
-        // after the check and race checkpoint deletion.
-        val rejectionGuard = AtomicBoolean(false)
-        if (running.putIfAbsent(script.id, rejectionGuard) != null) return false
-        try {
-            val repository = ScriptRepository.getInstance(context)
-            val pending = repository.listPendingConfirmations()
-                .firstOrNull { it.scriptId == script.id && it.confirmed == null }
-                ?: return false
+    override fun rejectPending(script: ScriptDefinition): Boolean =
+        synchronized(confirmationDecisionLock(script.id)) {
+            // Claim the same per-script execution slot used by run(). A plain isRunning()
+            // check has a TOCTOU window in which a run could start immediately after it.
+            val rejectionGuard = AtomicBoolean(false)
+            if (running.putIfAbsent(script.id, rejectionGuard) != null) return@synchronized false
+            try {
+                val repository = ScriptRepository.getInstance(context)
+                val pending = repository.listPendingConfirmations()
+                    .firstOrNull { it.scriptId == script.id && it.confirmed == null }
+                    ?: return@synchronized false
 
-            // Clear the checkpoint before consuming the approval. If durable deletion
-            // fails, the pending row remains recoverable. If consuming the row fails
-            // after a successful clear, approval still fails closed because no valid
-            // checkpoint exists; the user can retry rejection without replaying effects.
-            if (!clearCheckpoint(script.id)) return false
-            if (!repository.deletePendingConfirmation(pending.id)) return false
+                // Clear the checkpoint before consuming the approval. If durable deletion
+                // fails, the pending row remains recoverable. If consuming the row fails
+                // after a successful clear, approval still fails closed because no valid
+                // checkpoint exists; the user can retry rejection without replaying effects.
+                if (!clearCheckpoint(script.id)) return@synchronized false
+                if (!repository.deletePendingConfirmation(pending.id)) return@synchronized false
 
-            recordExecution(
-                script,
-                ExecutionResult(
-                    status = ScriptStatus.CANCELLED,
-                    log = listOf("Отклонено пользователем: ${pending.prompt}"),
-                    durationMs = 0
+                recordExecution(
+                    script,
+                    ExecutionResult(
+                        status = ScriptStatus.CANCELLED,
+                        log = listOf("Отклонено пользователем: ${pending.prompt}"),
+                        durationMs = 0
+                    )
                 )
-            )
-            return true
-        } finally {
-            running.remove(script.id, rejectionGuard)
+                true
+            } finally {
+                running.remove(script.id, rejectionGuard)
+            }
         }
-    }
 
     /**
      * Remove a stale approval only when its exact record belongs to a deleted workflow.
