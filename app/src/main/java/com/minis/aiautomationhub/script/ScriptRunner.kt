@@ -4,10 +4,14 @@ import android.content.Context
 import com.minis.aiautomationhub.backend.SecurePreferences
 import com.minis.aiautomationhub.script.automation.ScriptExecutor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+
+internal fun isExecutionCancellationRequested(flag: AtomicBoolean, job: Job?): Boolean =
+    flag.get() || (job != null && !job.isActive)
 
 /**
  * Запуск сценария с записью результата в историю, защитой от дублей,
