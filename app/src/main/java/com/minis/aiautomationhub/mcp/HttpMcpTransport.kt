@@ -62,8 +62,12 @@ class HttpMcpTransport(
             isCancelled = isCancelled
         ) ?: throw IllegalStateException("Пустой ответ от MCP-сервера при handshake")
 
+        // McpJson.parseMessage normalizes nested JSON objects into Maps.
+        // Accept that normalized representation as well as a JSONObject so the
+        // handshake works consistently for all JSON-RPC response paths.
         val resultObj = when (val r = result) {
             is org.json.JSONObject -> r
+            is Map<*, *> -> org.json.JSONObject(r)
             else -> throw IllegalStateException("Ожидался JSON-объект в ответе initialize")
         }
 

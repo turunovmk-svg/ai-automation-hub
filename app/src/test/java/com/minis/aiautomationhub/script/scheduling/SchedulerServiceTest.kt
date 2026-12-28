@@ -11,6 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import androidx.work.testing.WorkManagerTestInitHelper
 import java.util.UUID
 
 /** JVM-level scheduler tests using Robolectric's real Context and the public service API. */
@@ -22,6 +23,7 @@ class SchedulerServiceTest {
     @Before
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
         context.getSharedPreferences("ai_automation_hub_schedules", Context.MODE_PRIVATE)
             .edit().clear().commit()
         service = SchedulerService.getInstance(context)

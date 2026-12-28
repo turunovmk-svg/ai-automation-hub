@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
+import com.google.gson.JsonParser
 import com.minis.aiautomationhub.script.ModelGson
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -155,12 +156,14 @@ class StorageSchemaManager private constructor(
             when (storeName) {
                 "scripts", "schedules", "settings", "ai_settings", "checkpoints" -> {
                     try {
-                        val parsedRecord = gson.fromJson(value, Map::class.java)
-                        if (parsedRecord is Map<*, *>) {
+                        val parsedRecord = JsonParser.parseString(value)
+                        if (!parsedRecord.isJsonNull && !parsedRecord.isJsonArray) {
+                            // SharedPreferences values may be JSON strings, numbers, booleans,
+                            // or objects. Null and arrays are not supported configuration records.
                             validCount++
                         } else {
                             corruptRecords.add(key)
-                            errors.add("Ключ ${key}: ожидался JSON-объект")
+                            errors.add("Ключ ${key}: ожидался JSON-объект или скалярное значение")
                         }
                     } catch (e: Exception) {
                         corruptRecords.add(key)
@@ -318,7 +321,7 @@ class StorageSchemaManager private constructor(
 
             val formatVersion = (parsed["formatVersion"] as? Number)?.toInt() ?: 0
             if (formatVersion != 1) {
-                throw IllegalArgumentException("Неподдерживаемая версия формата импорта: $formatVersion")
+                throw IllegalArgumentException("Неподдерживаемую версию формата импорта: $formatVersion")
             }
 
             val data = parsed["data"] as? Map<*, *>
@@ -370,12 +373,12 @@ class StorageSchemaManager private constructor(
 
                     // Each record must be a JSON object, not a primitive, array, or null.
                     val parsedRecord = try {
-                        gson.fromJson(valueStr, Map::class.java)
+                        JsonParser.parseString(valueStr)
                     } catch (e: Exception) {
                         null
                     }
-                    if (parsedRecord !is Map<*, *>) {
-                        errors.add("Ключ ${storeKey}/${keyStr}: ожидался JSON-объект")
+                    if (parsedRecord == null || parsedRecord.isJsonNull || parsedRecord.isJsonArray) {
+                        errors.add("Ключ ${storeKey}/${keyStr}: ожидался JSON-объект или скалярное значение")
                         skippedRecords++
                         return@recordLoop
                     }
