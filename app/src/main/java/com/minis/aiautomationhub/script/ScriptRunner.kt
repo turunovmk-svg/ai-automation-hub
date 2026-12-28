@@ -299,10 +299,24 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
             secretDerivedVariables = secretDerivedVariables,
             workflowFingerprint = executionFingerprint(script)
         )
-        // Continuing after a failed durable checkpoint would make "resume" skip or repeat
-        // actions unpredictably. Fail the run rather than pretending progress was persisted.
-        if (!prefs.putStringSync("cp_${script.id}", gson.toJson(checkpoint))) {
-            throw IllegalStateException("CHECKPOINT_PERSISTENCE_FAILED")
+        val checkpointKey = "cp_${script.id}"
+        // Continuing after a failed durable checkpoint is unsafe. The previous checkpoint
+        // may still be present and could replay a side effect that just completed, so first
+        // try to durably remove it. If removal fails, overwrite it with a durable tombstone.
+        // Resume already rejects missing or invalidated checkpoints.
+        if (!prefs.putStringSync(checkpointKey, gson.toJson(checkpoint))) {
+            val removed = prefs.removeSync(checkpointKey) && prefs.getString(checkpointKey, null) == null
+            val tombstoneSaved = !removed && prefs.putStringSync(
+                checkpointKey,
+                gson.toJson(checkpoint.copy(invalidated = true))
+            )
+            // If storage is completely unavailable neither invalidation strategy can be
+            // guaranteed; still stop execution and surface a typed checkpoint failure.
+            // Never misreport this as a successful checkpoint write.
+            if (!removed && !tombstoneSaved) {
+                throw CheckpointPersistenceException()
+            }
+            throw CheckpointPersistenceException()
         }
     }
 
