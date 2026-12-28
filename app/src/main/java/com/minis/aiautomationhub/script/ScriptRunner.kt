@@ -59,8 +59,8 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
      */
     override suspend fun run(
         script: ScriptDefinition,
-        resume: Boolean = false,
-        confirmationHandler: UserConfirmationHandler? = null
+        resume: Boolean,
+        confirmationHandler: UserConfirmationHandler?
     ): ExecutionResult = withContext(Dispatchers.IO) {
         // Validate at the execution boundary too: imports, schedules and background workers
         // must not bypass the editor's validation gate.
