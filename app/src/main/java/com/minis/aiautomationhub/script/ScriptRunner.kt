@@ -13,6 +13,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal fun isExecutionCancellationRequested(flag: AtomicBoolean, job: Job?): Boolean =
     flag.get() || (job != null && !job.isActive)
 
+/** Treat unavailable encrypted storage as a recovery barrier, never as proof that no checkpoint exists. */
+internal fun checkpointExistsOrStorageUnavailable(storageAvailable: Boolean, checkpointPresent: Boolean): Boolean =
+    !storageAvailable || checkpointPresent
+
 /**
  * Запуск сценария с записью результата в историю, защитой от дублей,
  * отменой и checkpoint/resume.
@@ -104,7 +108,7 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
                 val blockedFreshRun = ExecutionResult(
                     status = ScriptStatus.FAILED,
                     log = listOf(
-                        "Нельзя начать сценарий заново: найдена контрольная точка. Явно возобновите сценарий или безопасно сбросьте состояние."
+                        "Нельзя начать сценарий заново: контрольная точка существует или защищённое хранилище недоступно. Проверьте состояние и явно возобновите сценарий."
                     ),
                     durationMs = 0,
                     error = "CHECKPOINT_REQUIRES_EXPLICIT_RESUME"
@@ -363,7 +367,10 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         prefs.removeSync("cp_$scriptId")
     }
 
-    fun hasCheckpoint(scriptId: String): Boolean = prefs.getString("cp_$scriptId", null) != null
+    fun hasCheckpoint(scriptId: String): Boolean = checkpointExistsOrStorageUnavailable(
+        storageAvailable = prefs.isAvailable,
+        checkpointPresent = prefs.getString("cp_$scriptId", null) != null
+    )
 
     private fun formatTimestamp(epochMs: Long): String {
         val format = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)

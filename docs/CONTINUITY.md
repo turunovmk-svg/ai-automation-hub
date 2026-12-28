@@ -29,6 +29,7 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 
 ## Recent safety changes already in HEAD
 - Both WorkManager and the shared `ScriptRunner.run` execution boundary refuse implicit fresh replay when a checkpoint exists; explicit resume is required.
+- If encrypted checkpoint storage is unavailable, the runner treats checkpoint state as unknown/present and blocks fresh execution rather than interpreting the failed read as an empty checkpoint store.
 - Checkpoint resume fails closed for malformed, invalidated, in-flight, fingerprint-mismatched, or structurally invalid checkpoints.
 - Nested foreground browser actions are rejected for background scheduling.
 - SchedulerService reports `FOREGROUND_REQUIRED` instead of false success for unsupported background browser workflows.

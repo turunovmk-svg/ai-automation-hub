@@ -9,6 +9,21 @@ import java.util.concurrent.atomic.AtomicBoolean
 class ScriptRunnerCancellationTest {
 
     @Test
+    fun unavailableSecureStorageNeverLooksLikeMissingCheckpoint() {
+        assertTrue(checkpointExistsOrStorageUnavailable(storageAvailable = false, checkpointPresent = false))
+    }
+
+    @Test
+    fun availableStorageWithoutCheckpointAllowsFreshRun() {
+        assertFalse(checkpointExistsOrStorageUnavailable(storageAvailable = true, checkpointPresent = false))
+    }
+
+    @Test
+    fun availableStorageWithCheckpointBlocksFreshRun() {
+        assertTrue(checkpointExistsOrStorageUnavailable(storageAvailable = true, checkpointPresent = true))
+    }
+
+    @Test
     fun explicitCancellationFlagStopsExecution() {
         assertTrue(isExecutionCancellationRequested(AtomicBoolean(true), Job()))
     }

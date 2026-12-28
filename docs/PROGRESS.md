@@ -14,7 +14,8 @@ Baseline HEAD before the documentation/safety commit: `27447efa78715e2df82d09989
 - Added explicit-resume policy tests.
 - Audited checkpoint validation and foreground browser background-scheduling gates.
 - Found and fixed a schedule-state ordering issue: the worker previously marked a pending-network schedule as started before checking whether a checkpoint requires explicit resume. The update now occurs after the recovery gate.
-- Further audit found that the foreground Routes UI calls `ScriptRunner.run(script)` directly and could bypass the worker-only checkpoint guard. Added the same fail-closed policy at the shared `ScriptRunner.run` boundary, so a fresh foreground run cannot silently replay a workflow with an existing checkpoint. Exact-head CI for this newest change is not yet available.
+- Further audit found that the foreground Routes UI calls `ScriptRunner.run(script)` directly and could bypass the worker-only checkpoint guard. Added the same fail-closed policy at the shared `ScriptRunner.run` boundary, so a fresh foreground run cannot silently replay a workflow with an existing checkpoint.
+- Found that `SecurePreferences.getString` falls back to the default when encrypted storage is unavailable. Changed checkpoint detection to treat unavailable storage as an unknown/present checkpoint and added pure-policy regression tests. This prevents an inaccessible checkpoint from being mistaken for proof that a fresh run is safe. Exact-head CI for these newest changes is pending.
 
 ## Remaining work (not yet accepted as complete)
 1. Implement/test a user-visible, explicit recovery/reset path for invalid checkpoints and pending confirmations without unsafe replay.
