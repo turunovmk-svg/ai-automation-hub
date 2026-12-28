@@ -108,7 +108,7 @@ class AiAgentTest {
         )
         val result = agent.run(AiTask(description = "слишком много шагов"))
         assertEquals(AiTaskStatus.Failed, result.status)
-        assertTrue(result.error ?: "").contains("превышает лимит")
+        assertTrue((result.error ?: "").contains("превышает лимит"))
     }
 
     @Test
@@ -156,7 +156,7 @@ class AiAgentTest {
         assertEquals(AiTaskStatus.Completed, result.status)
         assertNotNull(result.executionResult)
         assertFalse(result.executionResult!!.toolResults.isNotEmpty()) // пустой, т.к. нет exécuteur
-        assertTrue(result.executionResult!!.error ?: "" contains "не настроен")
+        assertTrue((result.executionResult!!.error ?: "").contains("не настроен"))
     }
 
     @Test
@@ -184,7 +184,7 @@ class AiAgentTest {
         )
         val result = agent.chat(AiTask(description = "пустой ответ"))
         assertEquals(AiTaskStatus.Failed, result.status)
-        assertTrue(result.error ?: "" contains "пустой ответ")
+        assertTrue((result.error ?: "").contains("пустой ответ"))
     }
 
     @Test
