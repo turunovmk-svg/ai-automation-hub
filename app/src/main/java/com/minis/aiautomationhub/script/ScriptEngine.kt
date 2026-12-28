@@ -451,7 +451,13 @@ class ScriptEngine(
             if (isCancelled()) throw CancellationException("Выполнение отменено")
             stepCount++
             if (stepCount > MAX_STEPS_PER_RUN) throw ScriptExecutionException("Превышен лимит шагов за запуск ($MAX_STEPS_PER_RUN)")
+            // Persist the ambiguous-outcome marker before executing graph nodes too.
+            // Without this, a crash after a graph side effect but before its completion
+            // checkpoint could replay the node during resume.
+            inFlightStepIds.add(id)
+            notifyCheckpoint()
             val result = executeStep(step)
+            inFlightStepIds.remove(id)
             completedStepIds.add(id)
             // Resolve the next node before persisting. The checkpoint program counter
             // points to the chosen successor, so resuming never re-evaluates a
