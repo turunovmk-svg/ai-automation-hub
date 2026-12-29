@@ -5,11 +5,10 @@ import com.minis.aiautomationhub.script.ScriptStatus
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.fixed.Lock
+import androidx.compose.material.icons.fixed.Send
 
 /**
  * Статус индикатора состояния компонента.
@@ -46,10 +45,9 @@ object CommonIcons {
     val routeApi: ImageVector = Icons.Filled.Link
     val routeCheck: ImageVector = Icons.Filled.CheckCircle
     val routeTg: ImageVector = Icons.Filled.Send
-    val routeLock: ImageVector = Icons.Filled.Lock
-    val routeJournal: ImageVector = Icons.Filled.History
-    val routeAi: ImageVector = Icons.Filled.Info
-    val trash: ImageVector = Icons.Filled.Delete
+    val routeLock: ImageVector = Icons.Fixed.Lock
+    val routeAi: ImageVector = Icons.Fixed.Info
+    val trash: ImageVector = Icons.Fixed.Delete
 }
 
 /**
