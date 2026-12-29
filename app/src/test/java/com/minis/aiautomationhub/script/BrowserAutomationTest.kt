@@ -31,7 +31,7 @@ class BrowserAutomationTest {
         assertTrue(prompt.contains("input[name=password]"))
         assertFalse(prompt.contains("sensitive-value"))
         assertTrue(prompt.contains("недоверенным"))
-        assertTrue(prompt.contains("не закрепляет IP фактического соединения"))
+        assertTrue(prompt.contains("не гарантирует закрепление IP фактического соединения"))
     }
     @Test
     fun `coordinator exposes only the active browser origin and clears it on unregister`() {
