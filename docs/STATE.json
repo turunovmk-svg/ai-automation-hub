@@ -10,11 +10,11 @@
     "base_branch": "main",
     "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
   },
-  "head_at_checkpoint_start": "c8df865857e4b4c1eb4e614f4e6ac913d1805ad9",
+  "head_at_checkpoint_start": "663a36ec9aff05e40be179cb03db0c07212b50f2",
   "latest_verified_ci": {
-    "run_id": 52762476867,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52762476867",
-    "head_sha": "2c037d0f8dd010db74fee9fce28633905ca3461b",
+    "run_id": 52773860714,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52773860714",
+    "head_sha": "1609e73555e485febb8b21afad56ebc47d8ab669",
     "android": "success",
     "backend": "success",
     "apk_packaging": "skipped",
@@ -29,13 +29,14 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Obtain exact-head CI for package 1 and fix failures.",
-    "Package 2: add meaningful concurrent approval/rejection/checkpoint-reset transition tests and audit process-death recovery.",
-    "Continue malformed checkpoint, encrypted-storage failure, scheduling, browser/provider and side-effect replay review.",
-    "Verify deployed Worker/source/config parity and authenticated owner-scoped storage end-to-end before production activation."
+    "Obtain green exact-head CI after package 2 code/docs commits; fix failures.",
+    "Test durable pending approval and encrypted checkpoint survival/rejection after process death using storage-backed tests.",
+    "Review crash windows around rejection deletion and checkpoint clearing.",
+    "Continue browser/provider, malformed checkpoint, side-effect replay and authenticated owner-scoped backend audits.",
+    "Do not package/upload APK or run phone/device tests without explicit approval."
   ],
-  "current_working_head_before_next_commit": "c8df865857e4b4c1eb4e614f4e6ac913d1805ad9",
-  "pending_ci": "Package 1 confirmation recovery fix/tests are unverified until exact-head GitHub Actions Android compile/JVM tests and backend checks/tests pass.",
+  "current_working_head_before_next_commit": "663a36ec9aff05e40be179cb03db0c07212b50f2",
+  "pending_ci": "Package 2 code HEAD 663a36ec9aff05e40be179cb03db0c07212b50f2: backend passed in run #52775034745; Android compile/JVM tests still pending. Documentation commits may restart CI; verify final exact HEAD.",
   "latest_ci_run": {
     "run_id": 52761251541,
     "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52761251541",
@@ -61,6 +62,11 @@
     "No APK packaging/upload, device test, deploy, release, or merge.",
     "Package 1: approval consumption is now recoverable if cancellation or a safe pre-engine gate prevents execution from starting. The original pending row is restored with its original ID; it is not restored after entering the engine because side effects may have occurred.",
     "Regression policy tests cover restore-before-engine and do-not-restore-after-engine. Source/test HEAD c8df865857e4b4c1eb4e614f4e6ac913d1805ad9 is unverified until exact-head CI passes.",
+    "PR #23 remains open/Draft/unmerged; main base SHA unchanged. APK/device/deploy/release/merge gates untouched.",
+    "Package 1 verified: CI #52773860714 passed Android compile/JVM tests and backend checks/tests on code HEAD 1609e73555e485febb8b21afad56ebc47d8ab669. APK packaging/upload skipped.",
+    "Package 2 code at 663a36ec9aff05e40be179cb03db0c07212b50f2 routes approve/reject/orphan cleanup/checkpoint reset through shared fixed lock stripes and gates pending approval consumption on a valid checkpoint matching the exact step.",
+    "CI #52774673494 caught non-local return compile errors after lock helper refactor. Fixed by making withConfirmationDecisionLock inline in 663a36ec9aff05e40be179cb03db0c07212b50f2.",
+    "CI #52775034745 backend job passed; Android compile/JVM tests were still running when package 2 checkpoint was authored. Do not claim package 2 green until exact final HEAD CI passes.",
     "PR #23 remains open/Draft/unmerged; main base SHA unchanged. APK/device/deploy/release/merge gates untouched."
   ]
 }
