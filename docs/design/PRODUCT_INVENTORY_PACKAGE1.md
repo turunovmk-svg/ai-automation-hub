@@ -124,3 +124,8 @@ Do not implement a simple 4-tab clone of the MagicPath prototype. Adopt these us
 2. Replace stale top-of-ledger summary with a current evidence-backed matrix while preserving dated history below.
 3. Produce a compact route map and target navigation decision with all 17 existing routes assigned exactly once.
 4. Start Package 2 only after the inventory reveals which current controls are duplicate, dead-end, placeholder, or real.
+
+
+## Package 1 closure — 2026-12-30
+
+Canonical assignment of every declared navigation route and the Package 2 migration decision are in [`ROUTE_MAP_PACKAGE1.md`](ROUTE_MAP_PACKAGE1.md), commit `baaa05e2f67d9e90631fd0bc90f5bd1a4086003d`. The inventory phase is complete at the source-architecture level; all runtime, provider, device, accessibility and deployed-service behaviors that lack direct evidence remain UNVERIFIED and are explicitly deferred to the corresponding implementation/verification packages. This completion status is not a product-readiness claim.
