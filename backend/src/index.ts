@@ -688,15 +688,20 @@ function isWorkflowApiPath(path: string): boolean {
 
 /** Verify the account Worker's HS256 bearer token and resolve its subject against the users table. */
 async function resolveAuthenticatedOwner(request: Request, env: Env): Promise<string | undefined> {
-  const runtime = env as Env & { AUTH_SECRET?: string; DB?: D1Database };
+  const runtime = env as Env & { AUTH_SECRET?: string; DB?: D1Database; AUTH_DB?: D1Database; ENVIRONMENT?: string };
+  const staging = runtime.ENVIRONMENT === 'staging';
+  const reject = (reason: string): undefined => {
+    if (staging) console.warn('Staging auth rejected request', { reason });
+    return undefined;
+  };
   const secret = runtime.AUTH_SECRET;
   if (!runtime.DB || typeof secret !== 'string' || new TextEncoder().encode(secret).byteLength < 32 ||
       secret !== secret.trim() || new Set(Array.from(secret)).size < 8 ||
-      /^(?:change.?me|replace.?me|your.?secret|example|password|secret)[s_-]*$/i.test(secret)) return undefined;
+      /^(?:change.?me|replace.?me|your.?secret|example|password|secret)[s_-]*$/i.test(secret)) return reject('configuration');
   const match = /^Bearer\s+([^\s]+)$/i.exec(request.headers.get('authorization') ?? '');
-  if (!match) return undefined;
+  if (!match) return reject('missing-bearer');
   const parts = match[1].split('.');
-  if (parts.length !== 3) return undefined;
+  if (parts.length !== 3) return reject('malformed-token');
   try {
     const decode = (value: string) => {
       const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
@@ -704,10 +709,10 @@ async function resolveAuthenticatedOwner(request: Request, env: Env): Promise<st
       return Uint8Array.from(binary, c => c.charCodeAt(0));
     };
     const header = JSON.parse(new TextDecoder().decode(decode(parts[0]))) as { alg?: string; typ?: string };
-    if (header.alg !== 'HS256' || (header.typ !== undefined && header.typ !== 'JWT')) return undefined;
+    if (header.alg !== 'HS256' || (header.typ !== undefined && header.typ !== 'JWT')) return reject('header');
     const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
     const valid = await crypto.subtle.verify('HMAC', key, decode(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]));
-    if (!valid) return undefined;
+    if (!valid) return reject('signature');
     const claims = JSON.parse(new TextDecoder().decode(decode(parts[1]))) as {
       sub?: unknown; exp?: unknown; nbf?: unknown; iat?: unknown;
     };
@@ -716,20 +721,20 @@ async function resolveAuthenticatedOwner(request: Request, env: Env): Promise<st
     const maxTokenTtlSeconds = 30 * 24 * 60 * 60;
     if (typeof claims.sub !== 'string' || !claims.sub ||
         typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) ||
-        claims.exp <= now || claims.exp > now + maxTokenTtlSeconds + clockSkewSeconds) return undefined;
+        claims.exp <= now || claims.exp > now + maxTokenTtlSeconds + clockSkewSeconds) return reject('claims');
     if (claims.nbf !== undefined &&
         (typeof claims.nbf !== 'number' || !Number.isFinite(claims.nbf) ||
-         claims.nbf > now + clockSkewSeconds || claims.nbf > claims.exp)) return undefined;
+         claims.nbf > now + clockSkewSeconds || claims.nbf > claims.exp)) return reject('nbf');
     if (claims.iat !== undefined &&
         (typeof claims.iat !== 'number' || !Number.isFinite(claims.iat) ||
          claims.iat > now + clockSkewSeconds || claims.iat > claims.exp ||
-         claims.exp - claims.iat > maxTokenTtlSeconds + clockSkewSeconds)) return undefined;
-    // Account identities may live in a separate D1 database from workflow state.
-    // AUTH_DB is explicit for staging; DB remains the backwards-compatible fallback.
+         claims.exp - claims.iat > maxTokenTtlSeconds + clockSkewSeconds)) return reject('iat');
     const identityDb = runtime.AUTH_DB ?? runtime.DB;
     const user = await identityDb.prepare('SELECT id FROM users WHERE id = ?').bind(claims.sub).first<{ id: string }>();
-    return user?.id;
-  } catch {
+    if (!user?.id) return reject(runtime.AUTH_DB ? 'identity-not-found-in-auth-db' : 'identity-not-found-in-db');
+    return user.id;
+  } catch (error) {
+    if (staging) console.warn('Staging auth verification failed', { reason: error instanceof Error ? error.message.slice(0, 200) : 'unknown' });
     return undefined;
   }
 }
