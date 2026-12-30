@@ -98,6 +98,64 @@ class ConfirmationDecisionLockPolicyTest {
         assertEquals(2, running.size)
     }
 
+
+    @Test
+    fun `approval can only consume a checkpoint for the exact approved step after restart`() {
+        assertTrue(canConsumePendingConfirmation(true, "step-7", "step-7"))
+        assertFalse(canConsumePendingConfirmation(false, "step-7", "step-7"))
+        assertFalse(canConsumePendingConfirmation(true, "step-7", "step-8"))
+        assertFalse(canConsumePendingConfirmation(true, null, "step-7"))
+        assertFalse(canConsumePendingConfirmation(true, "step-7", null))
+    }
+
+    @Test
+    fun `concurrent approve reject and reset decisions have one winner`() {
+        val locks = Array(CONFIRMATION_DECISION_STRIPE_COUNT) { Any() }
+        val decisions = listOf("approve", "reject", "reset")
+        val ready = CountDownLatch(decisions.size)
+        val start = CountDownLatch(1)
+        val finished = CountDownLatch(decisions.size)
+        val state = java.util.concurrent.atomic.AtomicReference("pending")
+        val winners = AtomicInteger(0)
+        val pool = Executors.newFixedThreadPool(decisions.size)
+        try {
+            decisions.forEach { decision ->
+                pool.execute {
+                    ready.countDown()
+                    try {
+                        if (start.await(5, TimeUnit.SECONDS)) {
+                            withConfirmationDecisionLock("workflow-race", locks) {
+                                if (state.compareAndSet("pending", decision)) winners.incrementAndGet()
+                            }
+                        }
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                    } finally {
+                        finished.countDown()
+                    }
+                }
+            }
+            assertTrue("workers did not become ready", ready.await(5, TimeUnit.SECONDS))
+            start.countDown()
+            assertTrue("workers did not finish", finished.await(5, TimeUnit.SECONDS))
+            assertEquals(1, winners.get())
+            assertTrue(state.get() in decisions)
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `empty decision lock array is rejected rather than bypassing synchronization`() {
+        var rejected = false
+        try {
+            withConfirmationDecisionLock("workflow-1", emptyArray()) { Unit }
+        } catch (_: IllegalArgumentException) {
+            rejected = true
+        }
+        assertTrue(rejected)
+    }
+
     @Test
     fun `consumed approval is restored if execution never starts`() {
         assertTrue(shouldRestoreConsumedConfirmation(executionStarted = false))
