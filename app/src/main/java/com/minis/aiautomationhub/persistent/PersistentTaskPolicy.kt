@@ -122,7 +122,9 @@ fun transitionPersistentTask(
     if (target !in allowedPersistentTransitions.getValue(current.state)) {
         return deny(PersistentTransitionDenial.ILLEGAL_TRANSITION)
     }
-    if (context.nowEpochMs >= current.limits.deadlineAtEpochMs) {
+    if (context.nowEpochMs >= current.limits.deadlineAtEpochMs &&
+        target !in setOf(PersistentTaskState.FAILED, PersistentTaskState.STOPPED)
+    ) {
         return deny(PersistentTransitionDenial.DEADLINE_EXPIRED)
     }
     if (nextCompletedSteps !in 0..current.limits.maxSteps ||

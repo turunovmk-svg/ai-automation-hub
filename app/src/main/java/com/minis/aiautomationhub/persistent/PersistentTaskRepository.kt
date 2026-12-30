@@ -94,7 +94,7 @@ class PersistentTaskRepository internal constructor(
     fun save(snapshot: PersistentTaskSnapshot, expectedRevision: Long? = null): PersistentTaskWriteResult =
         synchronized(lock) {
             if (!snapshot.isStructurallyValid() ||
-                !snapshot.limits.isValid(snapshot.updatedAtEpochMs)
+                (expectedRevision == null && !snapshot.limits.isValid(snapshot.updatedAtEpochMs))
             ) {
                 return@synchronized PersistentTaskWriteResult.Failure(PersistentStoreFailure.INVALID_SNAPSHOT)
             }

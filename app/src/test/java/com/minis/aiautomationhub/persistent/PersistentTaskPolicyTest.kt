@@ -75,6 +75,23 @@ class PersistentTaskPolicyTest {
     }
 
     @Test
+    fun expiredTaskCanBeMarkedFailedOrStoppedButCannotResume() {
+        val current = snapshot(PersistentTaskState.RUNNING)
+        assertEquals(
+            PersistentTransitionDenial.DEADLINE_EXPIRED,
+            (transitionPersistentTask(current, PersistentTaskState.PAUSE_REQUESTED, context(now = 50_000L)) as PersistentTransitionResult.Denied).reason
+        )
+        assertTrue(
+            transitionPersistentTask(current, PersistentTaskState.FAILED, context(now = 50_000L))
+                is PersistentTransitionResult.Allowed
+        )
+        assertTrue(
+            transitionPersistentTask(current, PersistentTaskState.STOPPED, context(now = 50_000L))
+                is PersistentTransitionResult.Allowed
+        )
+    }
+
+    @Test
     fun taskAtStepBudgetCannotEnterOrResumeRunning() {
         val idleAtLimit = snapshot(PersistentTaskState.IDLE, completed = 10)
         assertEquals(

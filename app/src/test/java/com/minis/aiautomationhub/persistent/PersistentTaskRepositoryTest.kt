@@ -78,6 +78,18 @@ class PersistentTaskRepositoryTest {
     }
 
     @Test
+    fun pendingApprovalSnapshotsArePersistedAndDeadlineFailureCanBeRecorded() {
+        val fake = FakeDocument()
+        val repository = fake.repository()
+        repository.save(snapshot())
+        val waiting = snapshot(state = PersistentTaskState.WAITING_APPROVAL, revision = 1, updated = 2_000L)
+            .copy(pendingApprovalId = "confirm-1")
+        assertTrue(repository.save(waiting, expectedRevision = 0) is PersistentTaskWriteResult.Saved)
+        val failedAfterDeadline = snapshot(state = PersistentTaskState.FAILED, revision = 2, updated = 101_000L)
+        assertTrue(repository.save(failedAfterDeadline, expectedRevision = 1) is PersistentTaskWriteResult.Saved)
+    }
+
+    @Test
     fun onlyTerminalTasksCanBeDeletedAndDeleteUsesRevisionGuard() {
         val fake = FakeDocument()
         val repository = fake.repository()
