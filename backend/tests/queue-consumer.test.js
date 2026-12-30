@@ -83,12 +83,12 @@ describe('Queue consumer integration', () => {
     let acked = false
     let retried = false
     await handler.queue({ messages: [{
-      body: { runId: 'run_12345678', e2eFailureToken: 'stage-token-0123456789-abcdef' },
+      body: { runId: 'run_12345678', e2eFailureToken: 'stage-token-0123456789-abcdef-0123456789' },
       ack() { acked = true },
       retry() { retried = true },
     }] }, {
       ENVIRONMENT: 'staging',
-      E2E_QUEUE_FAILURE_TOKEN: 'stage-token-0123456789-abcdef',
+      E2E_QUEUE_FAILURE_TOKEN: 'stage-token-0123456789-abcdef-0123456789',
     })
     assert.equal(acked, false)
     assert.equal(retried, true)
@@ -98,12 +98,12 @@ describe('Queue consumer integration', () => {
     let acked = false
     let retried = false
     await handler.queue({ messages: [{
-      body: { runId: '../not-a-run-id', e2eFailureToken: 'stage-token-0123456789-abcdef' },
+      body: { runId: '../not-a-run-id', e2eFailureToken: 'stage-token-0123456789-abcdef-0123456789' },
       ack() { acked = true },
       retry() { retried = true },
     }] }, {
       ENVIRONMENT: 'production',
-      E2E_QUEUE_FAILURE_TOKEN: 'stage-token-0123456789-abcdef',
+      E2E_QUEUE_FAILURE_TOKEN: 'stage-token-0123456789-abcdef-0123456789',
     })
     assert.equal(acked, true)
     assert.equal(retried, false)
