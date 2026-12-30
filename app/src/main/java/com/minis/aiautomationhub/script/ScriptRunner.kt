@@ -472,14 +472,14 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
                 val repository = ScriptRepository.getInstance(context)
                 val pending = repository.listPendingConfirmations()
                     .firstOrNull { it.scriptId == script.id && it.confirmed == null }
-                    ?: return@synchronized false
+                    ?: return@withConfirmationDecisionLock false
 
                 // Clear the checkpoint before consuming the approval. If durable deletion
                 // fails, the pending row remains recoverable. If consuming the row fails
                 // after a successful clear, approval still fails closed because no valid
                 // checkpoint exists; the user can retry rejection without replaying effects.
-                if (!clearCheckpoint(script.id)) return@synchronized false
-                if (!repository.deletePendingConfirmation(pending.id)) return@synchronized false
+                if (!clearCheckpoint(script.id)) return@withConfirmationDecisionLock false
+                if (!repository.deletePendingConfirmation(pending.id)) return@withConfirmationDecisionLock false
 
                 recordExecution(
                     script,
@@ -504,18 +504,18 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
             // A workflow can be deleted from the UI while an already-started execution is
             // still unwinding. Never clear its recovery state underneath an active runner.
             val cleanupGuard = AtomicBoolean(false)
-            if (reserveExecutionSlot(running, scriptId, cleanupGuard) == null) return@synchronized false
+            if (reserveExecutionSlot(running, scriptId, cleanupGuard) == null) return@withConfirmationDecisionLock false
             try {
                 val repository = ScriptRepository.getInstance(context)
-                if (repository.getScriptById(scriptId) != null) return@synchronized false
+                if (repository.getScriptById(scriptId) != null) return@withConfirmationDecisionLock false
                 val pending = repository.listPendingConfirmations()
                     .firstOrNull {
                         it.id == confirmationId &&
                             it.scriptId == scriptId &&
                             it.confirmed == null
-                    } ?: return@synchronized false
+                    } ?: return@withConfirmationDecisionLock false
 
-                if (!clearCheckpoint(scriptId) || hasCheckpoint(scriptId)) return@synchronized false
+                if (!clearCheckpoint(scriptId) || hasCheckpoint(scriptId)) return@withConfirmationDecisionLock false
                 repository.deletePendingConfirmation(pending.id)
             } finally {
                 running.remove(scriptId, cleanupGuard)
@@ -591,20 +591,20 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
      * This closes the UI check-then-clear race with a fresh/resumed run.
      */
     fun clearCheckpointIfIdle(scriptId: String): CheckpointResetResult =
-        synchronized(confirmationDecisionLock(scriptId)) {
+        withConfirmationDecisionLock(scriptId, confirmationDecisionLocks) {
             // Share the decision lock with approve/reject/orphan cleanup. Otherwise reset
             // could clear the checkpoint between approval's validation and one-shot consume,
             // leaving a durable pending row that can never be resumed safely.
             val resetGuard = AtomicBoolean(false)
             if (reserveExecutionSlot(running, scriptId, resetGuard) == null) {
-                return@synchronized CheckpointResetResult.ALREADY_RUNNING
+                return@withConfirmationDecisionLock CheckpointResetResult.ALREADY_RUNNING
             }
             try {
                 val hasPendingConfirmation = ScriptRepository.getInstance(context)
                     .listPendingConfirmations()
                     .any { it.scriptId == scriptId && it.confirmed == null }
                 if (!shouldAllowCheckpointReset(hasPendingConfirmation)) {
-                    return@synchronized CheckpointResetResult.PENDING_CONFIRMATION
+                    return@withConfirmationDecisionLock CheckpointResetResult.PENDING_CONFIRMATION
                 }
                 if (clearCheckpoint(scriptId)) CheckpointResetResult.CLEARED
                 else CheckpointResetResult.STORAGE_UNAVAILABLE_OR_CLEAR_FAILED
