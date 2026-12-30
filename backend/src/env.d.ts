@@ -6,6 +6,8 @@ import type {
 
 interface __BaseEnv_Env {
   DB: D1Database
+  /** Identity database owned by the account API; distinct from workflow storage in staging. */
+  AUTH_DB?: D1Database
   WORKFLOW_QUEUE?: Queue<import('./workflow/types').WorkflowQueueMessage>
   AUTH_SECRET?: string
   ENVIRONMENT: 'development'
