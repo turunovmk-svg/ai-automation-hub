@@ -29,6 +29,24 @@ internal fun shouldAllowCheckpointReset(hasPendingConfirmation: Boolean): Boolea
 /** Restore a consumed approval only when execution never crossed the side-effect boundary. */
 internal fun shouldRestoreConsumedConfirmation(executionStarted: Boolean): Boolean = !executionStarted
 
+/** A durable approval is consumable only with a valid checkpoint for the exact approved step. */
+internal fun canConsumePendingConfirmation(
+    checkpointValid: Boolean,
+    approvedStepId: String?,
+    checkpointStepId: String?
+): Boolean = checkpointValid && approvedStepId != null && approvedStepId == checkpointStepId
+
+/** Serialize approval/rejection/reset transitions using the same bounded lock stripes as production. */
+internal fun <T> withConfirmationDecisionLock(
+    scriptId: String,
+    locks: Array<Any>,
+    action: () -> T
+): T {
+    require(locks.isNotEmpty()) { "locks must not be empty" }
+    val index = confirmationDecisionStripeIndex(scriptId, locks.size)
+    return synchronized(locks[index]) { action() }
+}
+
 /** Result of migrating one legacy plaintext checkpoint. */
 internal enum class LegacyCheckpointMigrationResult {
     NO_LEGACY_VALUE,
@@ -104,8 +122,6 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         // remains in running; this lock only protects pending-row decisions.
         private val confirmationDecisionLocks = Array(CONFIRMATION_DECISION_STRIPE_COUNT) { Any() }
 
-        private fun confirmationDecisionLock(scriptId: String): Any =
-            confirmationDecisionLocks[confirmationDecisionStripeIndex(scriptId)]
     }
 
     // Checkpoints include workflow variables, which may contain secret-derived values.
@@ -336,7 +352,7 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         // Approval/rejection decisions are serialized. Approval also reserves the run slot
         // before consuming the one-shot record, so neither a fresh run nor rejection can
         // slip into the gap before checkpoint resume begins.
-        synchronized(confirmationDecisionLock(script.id)) {
+        withConfirmationDecisionLock(script.id, confirmationDecisionLocks) {
             val pending = repository.listPendingConfirmations()
                 .firstOrNull { it.scriptId == script.id && it.confirmed == null }
                 ?: return ExecutionResult(
@@ -364,7 +380,12 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
             // A valid checkpoint for this workflow is not enough: bind the one-shot
             // approval to the exact top-level step at the saved resume index. Otherwise a
             // stale/mismatched pending row could be consumed and turn into a second prompt.
-            if (script.steps.getOrNull(checkpoint.stepIndex)?.id != approvedStepId) {
+            if (!canConsumePendingConfirmation(
+                    checkpointValid = true,
+                    approvedStepId = approvedStepId,
+                    checkpointStepId = script.steps.getOrNull(checkpoint.stepIndex)?.id
+                )
+            ) {
                 return ExecutionResult(
                     status = ScriptStatus.FAILED,
                     log = listOf("Подтверждение не соответствует шагу контрольной точки; действие не запускалось"),
@@ -479,7 +500,7 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
      * The checkpoint is cleared first so a failed record deletion can be retried safely.
      */
     fun discardOrphanedPendingConfirmation(confirmationId: String, scriptId: String): Boolean =
-        synchronized(confirmationDecisionLock(scriptId)) {
+        withConfirmationDecisionLock(scriptId, confirmationDecisionLocks) {
             // A workflow can be deleted from the UI while an already-started execution is
             // still unwinding. Never clear its recovery state underneath an active runner.
             val cleanupGuard = AtomicBoolean(false)
