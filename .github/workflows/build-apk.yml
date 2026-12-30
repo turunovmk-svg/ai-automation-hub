@@ -171,9 +171,10 @@ jobs:
             -Dorg.gradle.filewatching.enabled=false \
             -Dorg.gradle.daemon=false
 
-      # APK packaging is opt-in and manual only. Pull-request/push checks stay source-only.
-      - name: Package debug APK (manual opt-in only)
-        if: github.event_name == 'workflow_dispatch' && inputs.package_debug_apk
+      # Package a debug APK on the PR branch so the exact reviewed code is build-verified.
+      # Pushes to main remain source-only; manual dispatch can opt in on any selected ref.
+      - name: Package debug APK (PR or manual opt-in)
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.package_debug_apk)
         env:
           ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
         run: |
@@ -182,7 +183,7 @@ jobs:
             -Dorg.gradle.daemon=false
 
       - name: Upload debug APK artifact
-        if: github.event_name == 'workflow_dispatch' && inputs.package_debug_apk
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.package_debug_apk)
         uses: actions/upload-artifact@v4
         with:
           name: ai-automation-hub-debug-apk
