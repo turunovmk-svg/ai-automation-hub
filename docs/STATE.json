@@ -10,7 +10,7 @@
     "base_branch": "main",
     "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
   },
-  "head_at_checkpoint_start": "fb0c36cdca5e7b3b9403be973f926d3fae1b9eaa",
+  "head_at_checkpoint_start": "c8b61008e5bb70e8211563c79a1180f0ecf8cd31",
   "latest_verified_ci": {
     "run_id": 52747792602,
     "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52747792602",
@@ -29,17 +29,17 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Obtain exact-head CI evidence for fb0c36cdca5e7b3b9403be973f926d3fae1b9eaa; current successful CI is on prior code head 07acd4cd0e9770110138bb5dac97b06583ba2a5f.",
+    "Wait for exact-head CI 52756667237; Android compile/JVM tests must pass before marking c8b6100 verified.",
     "Continue invalid/malformed checkpoint recovery and encrypted-storage failure UX audit.",
     "Continue process-death, browser/provider, scheduling, and background execution review.",
     "Verify backend deployment/source/config parity and authenticated owner-scoped storage end-to-end before production activation."
   ],
-  "current_working_head_before_next_commit": "fb0c36cdca5e7b3b9403be973f926d3fae1b9eaa",
-  "pending_ci": "Run 52747792602 passed both jobs on code HEAD 07acd4cd0e9770110138bb5dac97b06583ba2a5f. Follow-up commits 9394451 and fb0c36c have no exact-head run returned yet; do not mark them CI-verified.",
+  "current_working_head_before_next_commit": "c8b61008e5bb70e8211563c79a1180f0ecf8cd31",
+  "pending_ci": "Run 52748390792 failed Android compile because public clearCheckpointIfIdle exposed internal CheckpointResetResult. Fixed visibility in c8b61008e5bb70e8211563c79a1180f0ecf8cd31. Exact-head run 52756667237 backend passed; Android compile/JVM tests were still in progress at the last poll.",
   "latest_ci_run": {
-    "run_id": 52747792602,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52747792602",
-    "code_head": "07acd4cd0e9770110138bb5dac97b06583ba2a5f",
+    "run_id": 52756667237,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52756667237",
+    "code_head": "c8b61008e5bb70e8211563c79a1180f0ecf8cd31",
     "backend": "success",
     "android": "in_progress",
     "apk_packaging": "not_requested",
@@ -47,7 +47,8 @@
     "device_test": "not_performed"
   },
   "unverified_changes_after_latest_ci": [
-    "9394451aceddafa1f47621b20ec5eb644dcafc45: clearCheckpointIfIdle now returns typed outcomes.",
-    "fb0c36cdca5e7b3b9403be973f926d3fae1b9eaa: RoutesScreen displays distinct reset failure explanations."
+    "9394451aceddafa1f47621b20ec5eb644dcafc45: clearCheckpointIfIdle returns typed outcomes.",
+    "fb0c36cdca5e7b3b9403be973f926d3fae1b9eaa: RoutesScreen distinguishes reset failure reasons.",
+    "c8b61008e5bb70e8211563c79a1180f0ecf8cd31: makes CheckpointResetResult public to satisfy public API visibility."
   ]
 }
