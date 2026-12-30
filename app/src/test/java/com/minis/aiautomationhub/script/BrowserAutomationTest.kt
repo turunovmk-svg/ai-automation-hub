@@ -25,13 +25,22 @@ class BrowserAutomationTest {
     }
 
     @Test
-    fun `confirmation prompt excludes typed values and bounds untrusted labels`() {
+    fun `confirmation prompt bounds untrusted labels and states tunnel limitation`() {
         val prompt = BrowserOperation.FILL.confirmationPrompt("example.com", "input[name=password]")
         assertTrue(prompt.contains("example.com"))
         assertTrue(prompt.contains("input[name=password]"))
-        assertFalse(prompt.contains("sensitive-value"))
         assertTrue(prompt.contains("недоверенным"))
-        assertTrue(prompt.contains("не закрепляет IP фактического соединения"))
+        assertTrue(prompt.contains("не закрепляет IP фактического соединения WebView"))
+        assertTrue(prompt.contains("проверки CONNECT текущего хоста"))
+        assertFalse(prompt.contains("закрепляет сокет за проверенным IP."))
+
+        val longOrigin = "https://" + "a".repeat(240) + ".example"
+        val longSelector = "input[name=" + "x".repeat(340) + "]"
+        val bounded = BrowserOperation.SUBMIT.confirmationPrompt(longOrigin, longSelector)
+        assertTrue(bounded.contains(longOrigin.take(200)))
+        assertFalse(bounded.contains(longOrigin))
+        assertTrue(bounded.contains(longSelector.take(300)))
+        assertFalse(bounded.contains(longSelector))
     }
     @Test
     fun `coordinator exposes only the active browser origin and clears it on unregister`() {
