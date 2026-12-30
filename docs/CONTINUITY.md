@@ -124,3 +124,19 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - Added regression coverage for IPv6 loopback AI endpoints, invalid AI endpoint ports, unsafe connector URLs reaching zero HTTP requests, and backend URL scheme/credential/query/fragment/port validation.
 - These source/test changes are unverified until exact-head Android compile/JVM tests and backend checks/tests pass.
 - PR #23 must remain open/Draft/unmerged; base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging/upload, device testing, deploy, release, or merge.
+
+
+## Пакет 1 из 4 — восстановление подтверждения до старта исполнения (2026-12-30)
+
+- Найдено узкое окно потери подтверждения: `approvePending` резервировал запуск и удалял одноразовую запись подтверждения до входа в `ScriptEngine.execute`. Если coroutine отменялась или безопасная проверка останавливала запуск до движка, checkpoint оставался, а подтверждение уже было потреблено.
+- Исправление в `ScriptRunner.kt`: отслеживается переход через границу входа в движок. Если запуск ещё не начался, исходная запись подтверждения восстанавливается с тем же ID; при отмене до этой границы запись также восстанавливается. После входа в движок подтверждение не восстанавливается, потому что внешний эффект уже мог произойти.
+- Если восстановить запись не удалось, возвращается явная ошибка `PENDING_CONFIRMATION_RECOVERY_FAILED`; она не маскируется под успех.
+- Добавлены policy-тесты для обеих сторон границы (до входа / после входа в движок).
+- Коммиты пакета: `c467efd51b7092154a77def030877d6bab7c0949` (исправление), `c8df865857e4b4c1eb4e614f4e6ac913d1805ad9` (тесты).
+- Текущий HEAD после изменений: `c8df865857e4b4c1eb4e614f4e6ac913d1805ad9`. Пока не найден запуск GitHub Actions на точном HEAD; изменения **не считать проверенными** до Android compile/JVM tests и backend checks/tests.
+- PR #23 проверен после изменений: open, Draft, unmerged; base SHA `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd` сохранён. APK packaging/upload, установка и тестирование на телефоне, merge/deploy/release не выполнялись.
+
+## План следующих действий
+1. Получить CI на точном HEAD пакета 1 и исправить все обнаруженные сбои.
+2. Продолжить пакет 2: конкурентные approve/reject/reset и сценарии восстановления после process death.
+3. Не переходить к APK/телефону без отдельного явного разрешения пользователя.
