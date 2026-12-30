@@ -377,7 +377,7 @@ private fun ScreenContent(
             onRunNow = { script -> ScriptRunner(context).run(script) },
             onOpenEditor = { script ->
                 onEditingScriptChange(script)
-                onRouteChange(HubScreenRoute.Scenarios)
+                onRouteChange(HubScreenRoute.Routes)
             },
             onBackToHistory = { onScenarioIdChange(null) }
         )
@@ -411,7 +411,7 @@ private fun ScreenContent(
                         )
                         if (repository.saveScript(newScript)) {
                             onEditingScriptChange(newScript)
-                            onRouteChange(HubScreenRoute.Scenarios)
+                            onRouteChange(HubScreenRoute.Routes)
                         }
                     },
                     onScriptClick = { script ->
@@ -557,7 +557,7 @@ private fun ScreenContent(
                         val repository = ScriptRepository.getInstance(context)
                         if (repository.saveScript(script)) {
                             onEditingScriptChange(script)
-                            onRouteChange(HubScreenRoute.Scenarios)
+                            onRouteChange(HubScreenRoute.Routes)
                         }
                     }
                 )
@@ -711,7 +711,7 @@ private fun ScreenContent(
                 )
             ) {
                 AiScreen(
-                    onDraftSaved = { onRouteChange(HubScreenRoute.Scenarios) }
+                    onDraftSaved = { onRouteChange(HubScreenRoute.Routes) }
                 )
             }
         }
