@@ -1,5 +1,16 @@
 # Progress — AI Automation Hub
 
+## Latest audit batch — 2026-12-30
+
+- Code HEAD: `07acd4cd0e9770110138bb5dac97b06583ba2a5f`; guard commit `e0e7a07c3676967bfdfbbb2a69fa8e09ed9cc3a0`.
+- Fixed a confirmed reset/approval race: reset now shares the per-workflow decision lock and fails closed while an unresolved pending confirmation exists.
+- Added two regression tests for reset policy.
+- CI [#52747792602](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52747792602): backend passed; Android source compile/JVM tests were in progress at checkpoint time.
+- No APK packaging/upload or device test. PR #23 must remain open/Draft/unmerged; main base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Next: confirm CI, inspect latest docs-only HEAD CI, continue checkpoint recovery and provider/browser audit. No completion percentage asserted.
+
+---
+
 Updated: 2026-12-30 (UTC)
 
 ## Latest verified checkpoint
