@@ -97,4 +97,50 @@ class PersistentTaskCoordinatorTest {
         val result = coordinator.create("task-1", limits, 1_000L)
         assertEquals(PersistentCommandFailure.STORE_FAILURE, (result as PersistentCommandResult.Rejected).reason)
     }
+    @Test
+    fun stoppedTaskIsTerminalAndCannotBeResumed() {
+        val coordinator = FakeDocument().coordinator()
+        coordinator.create("task-stop", limits, 1_000L)
+        coordinator.transition("task-stop", PersistentTaskState.RUNNING, context())
+        val stopped = coordinator.transition("task-stop", PersistentTaskState.STOPPED, context(now = 3_000L))
+        assertTrue(stopped is PersistentCommandResult.Applied)
+        assertEquals(PersistentTaskState.STOPPED, (stopped as PersistentCommandResult.Applied).snapshot.state)
+
+        val restart = coordinator.transition("task-stop", PersistentTaskState.RUNNING, context(now = 4_000L, resume = true, checkpoint = true))
+        assertEquals(
+            PersistentTransitionDenial.ILLEGAL_TRANSITION,
+            (restart as PersistentCommandResult.Rejected).transitionDenial
+        )
+    }
+
+    @Test
+    fun pendingApprovalSurvivesReconciliationButCannotResumeWithoutVerifiedCheckpoint() {
+        val coordinator = FakeDocument().coordinator()
+        coordinator.create("task-approval", limits, 1_000L)
+        coordinator.transition("task-approval", PersistentTaskState.RUNNING, context())
+        coordinator.transition(
+            "task-approval",
+            PersistentTaskState.WAITING_APPROVAL,
+            context(),
+            nextApprovalId = "confirm-exact-42"
+        )
+
+        // A process restart must not silently consume, replace, or broaden the approval.
+        assertTrue(coordinator.reconcileAfterProcessRestart(3_000L).isEmpty())
+        val waiting = (coordinator.list() as PersistentTaskStoreResult.Success).tasks
+            .single { it.taskId == "task-approval" }
+        assertEquals(PersistentTaskState.WAITING_APPROVAL, waiting.state)
+        assertEquals("confirm-exact-42", waiting.pendingApprovalId)
+
+        val unsafeResume = coordinator.transition(
+            "task-approval",
+            PersistentTaskState.RUNNING,
+            context(now = 4_000L, resume = true, checkpoint = false, approval = "confirm-exact-42")
+        )
+        assertEquals(
+            PersistentTransitionDenial.CHECKPOINT_REQUIRED,
+            (unsafeResume as PersistentCommandResult.Rejected).transitionDenial
+        )
+    }
+
 }
