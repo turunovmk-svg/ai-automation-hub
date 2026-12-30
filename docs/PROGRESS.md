@@ -92,3 +92,18 @@ No percentage is asserted here because the full acceptance checklist has not yet
 - Source head: `20d9bb1d6dd9ad7087da3b1f561aab386cf587bb`. Last verified source head remains `e93f73a40269578bb7575dd68e0613ccf236a8dd` (CI #52757002169 passed Android compile/JVM tests and backend checks/tests).
 - Exact-head CI for this new batch has not appeared yet; these changes remain **unverified** until Android compile/JVM tests and backend CI complete. Do not infer success from the previous SHA.
 - PR #23 remains open/Draft/unmerged, base SHA unchanged. APK/device/deploy/release actions remain unperformed.
+
+
+## Latest unverified batch — 2026-12-30 (legacy checkpoint migration)
+- Code HEAD: `6709b0669ea151275e9ef20b35163a35f9c8ac04`.
+- Commit `3cea614da9d600ff902cdbae14468b024c637828` makes migration fail closed if the encrypted checkpoint cannot be written/read or plaintext removal fails; the plaintext source remains for retry on failure.
+- Commit `6709b0669ea151275e9ef20b35163a35f9c8ac04` adds three regression tests for write failure, delete failure/retry, and existing encrypted-copy handling.
+- Exact-head CI #52759171094 is pending and GitHub API reports zero jobs. A prior intermediate run is stuck with Android in progress without steps and backend cancelled. Do not treat this batch as verified.
+- Last verified source head remains `23dc823e8302743db42d7361cf35108f2510e7bc`, CI #52758396969 passed Android compile/JVM tests and backend checks/tests.
+- PR #23 remains open/Draft/unmerged; required base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. APK/artifact/device/deploy/release/merge gates remain untouched.
+
+## Plan
+1. Establish fresh exact-head CI and fix failures.
+2. Add real approval/rejection/reset competing-transition regression tests.
+3. Continue checkpoint recovery, process-death, browser/provider and backend owner-isolation audit.
+4. Recheck PR state and exact base SHA. No completion percentage until measurable acceptance criteria are scored.

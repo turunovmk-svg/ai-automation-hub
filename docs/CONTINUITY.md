@@ -87,3 +87,13 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - Last verified source head is `e93f73a40269578bb7575dd68e0613ccf236a8dd`, CI #52757002169 passed Android compile/JVM tests and backend checks. No CI run has appeared yet for the new source/test head; treat the latest changes as **unverified**.
 - APK packaging/artifact upload remain skipped; no device test, deploy, release, or merge. PR #23 remains open/Draft/unmerged and `main` base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
 - Next: obtain exact-head CI; extend tests to competing transitions when a reliable seam exists; audit legacy plaintext checkpoint deletion and continue process-death/browser/provider/backend deployment gates.
+
+
+## Current checkpoint — 2026-12-30 (legacy checkpoint migration, exact-head CI pending)
+- Source/test HEAD: `6709b0669ea151275e9ef20b35163a35f9c8ac04`.
+- `3cea614da9d600ff902cdbae14468b024c637828` extracts a fail-closed legacy checkpoint migration helper. It verifies an encrypted copy is readable before attempting plaintext removal and reports failed removal; migration failures log only a generic result, not checkpoint contents or workflow IDs.
+- `6709b0669ea151275e9ef20b35163a35f9c8ac04` adds tests for encrypted-write failure, plaintext-delete failure/retry, and removal only after an encrypted copy is readable.
+- Exact-head CI #52759171094 is pending with zero jobs returned by GitHub API; the preceding run for `3cea614da9d600ff902cdbae14468b024c637828` has an Android job reported in progress without steps and a cancelled backend job. The migration change is UNVERIFIED until a fresh exact-head CI completes.
+- The immediately preceding verified code head is `23dc823e8302743db42d7361cf35108f2510e7bc`, CI #52758396969 passed Android compile/JVM tests and backend checks/tests.
+- PR #23 must remain open/Draft/unmerged. Base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging/upload, device test, deploy, release, or merge.
+- Next: establish fresh exact-head CI, fix any failures; then add meaningful competing-transition tests and continue checkpoint/process-death/provider/backend-isolation audits.
