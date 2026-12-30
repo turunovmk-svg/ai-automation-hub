@@ -23,7 +23,7 @@ internal const val CONFIRMATION_DECISION_STRIPE_COUNT = 64
 /** A reset must not orphan a durable pending approval whose checkpoint it would invalidate. */
 internal fun shouldAllowCheckpointReset(hasPendingConfirmation: Boolean): Boolean = !hasPendingConfirmation
 
-internal enum class CheckpointResetResult {
+enum class CheckpointResetResult {
     CLEARED,
     ALREADY_RUNNING,
     PENDING_CONFIRMATION,
