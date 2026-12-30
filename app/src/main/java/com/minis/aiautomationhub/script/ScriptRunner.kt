@@ -30,6 +30,13 @@ enum class CheckpointResetResult {
     STORAGE_UNAVAILABLE_OR_CLEAR_FAILED
 }
 
+/** Atomically claim a workflow's execution slot. The same primitive is used by run, approval, rejection, and reset. */
+internal fun reserveExecutionSlot(
+    running: ConcurrentHashMap<String, AtomicBoolean>,
+    scriptId: String,
+    reservation: AtomicBoolean = AtomicBoolean(false)
+): AtomicBoolean? = if (running.putIfAbsent(scriptId, reservation) == null) reservation else null
+
 internal fun confirmationDecisionStripeIndex(
     scriptId: String,
     stripeCount: Int = CONFIRMATION_DECISION_STRIPE_COUNT
@@ -133,7 +140,7 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         // while the first invocation had not yet requested cancellation.
         val cancelFlag = if (reservedExecution == null) {
             val newGuard = AtomicBoolean(false)
-            if (running.putIfAbsent(script.id, newGuard) != null) {
+            if (reserveExecutionSlot(running, script.id, newGuard) == null) {
                 return@withContext ExecutionResult(
                     status = ScriptStatus.FAILED,
                     log = listOf("Сценарий уже выполняется"),
@@ -308,7 +315,7 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
             }
 
             val reservation = AtomicBoolean(false)
-            if (running.putIfAbsent(script.id, reservation) != null) {
+            if (reserveExecutionSlot(running, script.id, reservation) == null) {
                 return ExecutionResult(
                     status = ScriptStatus.FAILED,
                     log = listOf("Сценарий уже выполняется; подтверждение не использовано"),
@@ -357,7 +364,7 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
             // Claim the same per-script execution slot used by run(). A plain isRunning()
             // check has a TOCTOU window in which a run could start immediately after it.
             val rejectionGuard = AtomicBoolean(false)
-            if (running.putIfAbsent(script.id, rejectionGuard) != null) return@synchronized false
+            if (reserveExecutionSlot(running, script.id, rejectionGuard) == null) return@synchronized false
             try {
                 val repository = ScriptRepository.getInstance(context)
                 val pending = repository.listPendingConfirmations()
@@ -394,7 +401,7 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
             // A workflow can be deleted from the UI while an already-started execution is
             // still unwinding. Never clear its recovery state underneath an active runner.
             val cleanupGuard = AtomicBoolean(false)
-            if (running.putIfAbsent(scriptId, cleanupGuard) != null) return@synchronized false
+            if (reserveExecutionSlot(running, scriptId, cleanupGuard) == null) return@synchronized false
             try {
                 val repository = ScriptRepository.getInstance(context)
                 if (repository.getScriptById(scriptId) != null) return@synchronized false
@@ -484,7 +491,7 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
             // could clear the checkpoint between approval's validation and one-shot consume,
             // leaving a durable pending row that can never be resumed safely.
             val resetGuard = AtomicBoolean(false)
-            if (running.putIfAbsent(scriptId, resetGuard) != null) {
+            if (reserveExecutionSlot(running, scriptId, resetGuard) == null) {
                 return@synchronized CheckpointResetResult.ALREADY_RUNNING
             }
             try {
