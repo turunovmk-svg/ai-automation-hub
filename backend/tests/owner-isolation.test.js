@@ -91,6 +91,36 @@ describe('Owner isolation', () => {
     assert.equal(invalid.status, 401)
 
     const token = await signToken('user-a', secret)
+    // The workflow DB and account identity DB can be separate in staging.
+    const workflowDb = {
+      prepare(sql) {
+        return {
+          bind(...params) {
+            return {
+              async first() { throw new Error('workflow DB must not be used for identity lookup') },
+              async all() { return { results: [] } },
+            }
+          },
+        }
+      },
+    }
+    const identityDb = {
+      prepare(sql) {
+        return {
+          bind(...params) {
+            return {
+              async first() { return sql.includes('FROM users') && params[0] === 'user-a' ? { id: params[0] } : null },
+              async all() { return { results: [] } },
+            }
+          },
+        }
+      },
+    }
+    const separatedDbAuth = await handler.fetch(new Request('https://example.test/workflows', {
+      headers: { authorization: 'Bearer ' + token },
+    }), { ENVIRONMENT: 'production', DB: workflowDb, AUTH_DB: identityDb, AUTH_SECRET: secret })
+    assert.equal(separatedDbAuth.status, 200)
+
     const valid = await handler.fetch(new Request('https://example.test/workflows', {
       headers: { authorization: 'Bearer ' + token },
     }), { ENVIRONMENT: 'production', DB: db, AUTH_SECRET: secret })
