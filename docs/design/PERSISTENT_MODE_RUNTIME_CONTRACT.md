@@ -16,6 +16,13 @@ A user submits one task and the agent continues through bounded multi-step work 
 - Do not store secrets or full prompt/action payloads in the lifecycle record. Persist only identifiers, bounded counters, timestamps, state and safe status codes.
 - WorkManager is a scheduling mechanism, not proof of a persistent autonomous agent loop. Foreground-only browser/accessibility actions must yield a clear waiting-for-device state rather than pretend to run headlessly.
 
+## Latest Package 3 implementation checkpoint — 2026-12-30
+
+- Added coordinator regression coverage proving STOPPED is terminal and cannot be transitioned back to RUNNING, even with explicit resume/checkpoint flags.
+- Added restart coverage proving a persisted exact approval ID remains bound to the waiting task and cannot resume execution without a verified durable checkpoint.
+- These tests validate policy/coordinator safety only. They do not imply a connected long-running runner, pause/stop cancellation, or an operator control UI exists.
+- Source verification gate: run the exact-head GitHub Actions checks after this test commit; process-death/device behavior remains unverified.
+
 ## Implementation stages
 1. **Policy/state machine — implemented foundation:** pure Kotlin transition contract and JVM tests.
 2. **Encrypted metadata repository — implemented foundation:** encrypted document, bounded size/count, optimistic revision checks, read-after-write verification, corrupt/unreadable storage fail-closed tests. No prompt or action payload is stored in the lifecycle record.
