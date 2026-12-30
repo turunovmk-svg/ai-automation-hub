@@ -168,8 +168,7 @@ class PersistentTaskRepository internal constructor(
             if (parsed.schemaVersion != 1 || parsed.tasks == null || parsed.tasks.size > MAX_TASKS ||
                 parsed.tasks.any { (id, snapshot) ->
                     snapshot == null || id.isBlank() || id != snapshot.taskId ||
-                        !snapshot.isStructurallyValid() ||
-                        !snapshot.limits.isValid(snapshot.updatedAtEpochMs)
+                        !snapshot.isStructurallyValid()
                 }
             ) {
                 DocumentResult.Failure(PersistentStoreFailure.CORRUPT_DOCUMENT)

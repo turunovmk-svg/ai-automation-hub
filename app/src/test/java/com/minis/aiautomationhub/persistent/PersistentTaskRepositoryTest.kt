@@ -87,6 +87,8 @@ class PersistentTaskRepositoryTest {
         assertTrue(repository.save(waiting, expectedRevision = 0) is PersistentTaskWriteResult.Saved)
         val failedAfterDeadline = snapshot(state = PersistentTaskState.FAILED, revision = 2, updated = 101_000L)
         assertTrue(repository.save(failedAfterDeadline, expectedRevision = 1) is PersistentTaskWriteResult.Saved)
+        val stored = repository.list() as PersistentTaskStoreResult.Success
+        assertEquals(PersistentTaskState.FAILED, stored.tasks.single().state)
     }
 
     @Test
