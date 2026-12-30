@@ -106,3 +106,12 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - This batch is NOT verified until exact-head Android and backend CI pass. Latest verified HEAD before this batch is `8cc8a9f963dfc5e2370aecac37ee2a921ca0f73a`, CI #52759878611.
 - PR #23 must remain open/Draft/unmerged; base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging/upload, device test, deploy, release, or merge.
 - Next: run exact-head CI, fix failures; then add competing approval/rejection/reset tests and continue process-death, provider/browser and owner-scoped backend audits.
+
+
+## Current checkpoint — 2026-12-30 (AI endpoint transport security)
+- Exact-head CI #52761251541 passed on `e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7`: Android compile/JVM tests and backend checks/tests/smoke tests succeeded; APK packaging/upload skipped. PR #23 remains open/Draft/unmerged and base `main` is unchanged.
+- Audit identified that `HttpAiProvider` sent a Bearer API key to any `http://` endpoint. Cleartext network endpoints can expose credentials.
+- New unverified batch restricts AI endpoints to HTTPS, with HTTP permitted only for explicit loopback development endpoints; rejects URL userinfo/query/fragment and unsupported schemes. Adds tests for HTTPS, localhost, loopback IPs, cleartext LAN/remote endpoints, and malformed/credential-bearing URLs.
+- Migration now emits a generic warning for every incomplete plaintext-to-encrypted checkpoint migration outcome, including unreadable/conflicting encrypted copies, without logging values or workflow IDs.
+- The batch and docs are committed together to avoid CI cancel-in-progress invalidating the verification run. Do not treat it as verified until exact-head Android and backend CI pass.
+- Restrictions unchanged: no merge, release, deploy, APK packaging/upload, install, or device testing.

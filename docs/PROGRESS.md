@@ -122,3 +122,18 @@ No percentage is asserted here because the full acceptance checklist has not yet
 2. Add real approval/rejection/reset interleaving tests through reliable seams.
 3. Continue process-death, checkpoint invalidation, browser/provider and backend owner-isolation audit.
 4. Save the next checkpoint with the verified SHA and actual CI evidence.
+
+
+## Current unverified batch — 2026-12-30 (AI endpoint transport security)
+- Security finding: `HttpAiProvider` sent `Authorization: Bearer …` to arbitrary HTTP endpoints, potentially exposing API credentials on the network.
+- Added endpoint policy: HTTPS required for network endpoints; HTTP allowed only for explicit loopback development endpoints. Rejects URL userinfo, query, fragment, unsupported schemes and non-loopback cleartext URLs.
+- Added regression tests for HTTPS/loopback acceptance, remote/LAN HTTP rejection, malformed credential-bearing URLs, and chat rejection before secret lookup.
+- Also fixed migration diagnostics so every incomplete legacy checkpoint migration outcome produces a generic warning without checkpoint values or workflow IDs.
+- Previous exact-head CI #52761251541 passed Android compile/JVM tests and backend checks/tests/smoke tests on `e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7`. This batch remains **unverified** until its own exact-head CI completes.
+- PR #23 stays open/Draft/unmerged; base SHA unchanged. APK/device/deploy/release/merge gates untouched.
+
+## План следующих действий
+1. Run and inspect exact-head CI for this batch; repair any failures.
+2. Add real approval/rejection/reset interleaving tests through reliable seams.
+3. Continue process-death, checkpoint invalidation, browser/provider and backend owner-isolation audit.
+4. Save the next checkpoint with verified SHA and actual CI evidence.

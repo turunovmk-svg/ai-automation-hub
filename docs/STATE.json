@@ -10,11 +10,11 @@
     "base_branch": "main",
     "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
   },
-  "head_at_checkpoint_start": "cf62d90b4e760134998a557992ba19acd91b9050",
+  "head_at_checkpoint_start": "e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7",
   "latest_verified_ci": {
-    "run_id": 52759878611,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52759878611",
-    "head_sha": "8cc8a9f963dfc5e2370aecac37ee2a921ca0f73a",
+    "run_id": 52761251541,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52761251541",
+    "head_sha": "e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7",
     "android": "success",
     "backend": "success",
     "apk_packaging": "skipped",
@@ -29,34 +29,35 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Obtain exact-head CI for encrypted-read/migration-conflict hardening; repair any failures.",
+    "Obtain exact-head CI for AI endpoint transport security and migration logging; repair any failures.",
     "Add competing approval/rejection/reset regression coverage beyond atomic slot reservation.",
     "Continue process-death, malformed checkpoint, encrypted-storage failure, scheduling, and side-effect replay review.",
     "Review browser/provider flows and retain documented limitation that proxy socket pinning does not prove actual WebView socket pinning.",
     "Verify deployed Worker/source/config parity and authenticated owner-scoped storage end-to-end before production activation."
   ],
-  "current_working_head_before_next_commit": "cf62d90b4e760134998a557992ba19acd91b9050",
-  "pending_ci": "No workflow run is visible yet for source/test commit cf62d90b4e760134998a557992ba19acd91b9050. Latest completed CI #52759878611 is successful but belongs to previous HEAD 8cc8a9f963dfc5e2370aecac37ee2a921ca0f73a. New source/test changes remain unverified.",
+  "current_working_head_before_next_commit": "e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7",
+  "pending_ci": "New batch is unverified until exact-head Android compile/JVM tests and backend checks/tests complete.",
   "latest_ci_run": {
-    "run_id": 52759878611,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52759878611",
-    "code_head": "8cc8a9f963dfc5e2370aecac37ee2a921ca0f73a",
+    "run_id": 52761251541,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52761251541",
+    "code_head": "e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7",
     "backend": "success",
     "android": "success",
     "apk_packaging": "skipped",
     "artifact_upload": "skipped",
     "device_test": "not_performed",
-    "status_for_new_head": "no run visible"
+    "status_for_new_head": "success"
   },
   "unverified_changes_after_latest_ci": [
-    "cf62d90b4e760134998a557992ba19acd91b9050: SecurePreferences.readStringResult distinguishes encrypted-read failure from a missing key.",
-    "cf62d90b4e760134998a557992ba19acd91b9050: ScriptRunner checkpoint existence/clear verification fails closed on encrypted read errors; migration preserves legacy data when encrypted copy is unreadable or conflicts.",
-    "cf62d90b4e760134998a557992ba19acd91b9050: regression tests cover unreadable storage, conflicting copies, and fail-closed checkpoint-presence policy."
+    "Pending commit: HttpAiProvider restricts Bearer-key endpoints to HTTPS; cleartext HTTP is accepted only for loopback development endpoints.",
+    "Pending commit: URL policy rejects credentials in userinfo, query strings, fragments, unsupported schemes, and non-loopback HTTP endpoints.",
+    "Pending commit: HttpAiProviderInputPolicyTest covers endpoint transport policy and rejects insecure chat before secret lookup.",
+    "Pending commit: migration logs generic incomplete outcomes for encrypted-read failures and encrypted-copy conflicts without exposing checkpoint values or workflow IDs."
   ],
   "notes": [
-    "CI #52759878611 passed on HEAD 8cc8a9f963dfc5e2370aecac37ee2a921ca0f73a: Android compile/JVM tests and backend checks/tests/HTTP smoke tests; APK packaging/upload skipped.",
-    "Source/test commit cf62d90b4e760134998a557992ba19acd91b9050 contains follow-up recovery-safety changes and is unverified until exact-head CI passes.",
-    "No workflow run is visible yet for cf62d90b4e760134998a557992ba19acd91b9050.",
+    "CI #52761251541 passed on HEAD e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7: Android compile/JVM tests and backend checks/tests/HTTP smoke tests; APK packaging/upload skipped.",
+    "Security audit found HttpAiProvider sends Authorization Bearer credentials over any HTTP endpoint; the current batch adds HTTPS-only network policy except loopback development endpoints.",
+    "New code/tests/docs batch is unverified until exact-head CI passes.",
     "PR #23 must remain open/Draft/unmerged; main base SHA must remain 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd.",
     "No APK packaging/upload, device test, deploy, release, or merge."
   ]

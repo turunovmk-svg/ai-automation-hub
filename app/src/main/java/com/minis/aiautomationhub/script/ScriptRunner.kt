@@ -127,8 +127,9 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
                 writeEncrypted = { encryptedValue -> prefs.putStringSync(key, encryptedValue) },
                 removeLegacy = { legacy.edit().remove(key).commit() }
             )
-            if (result == LegacyCheckpointMigrationResult.ENCRYPTED_COPY_WRITE_FAILED ||
-                result == LegacyCheckpointMigrationResult.LEGACY_DELETE_FAILED
+            if (result != LegacyCheckpointMigrationResult.NO_LEGACY_VALUE &&
+                result != LegacyCheckpointMigrationResult.MIGRATED &&
+                result != LegacyCheckpointMigrationResult.LEGACY_REMOVED_AFTER_EXISTING_ENCRYPTED_COPY
             ) {
                 // Do not log checkpoint contents or workflow IDs; leave plaintext untouched
                 // on failure so a subsequent startup can retry instead of losing recovery data.

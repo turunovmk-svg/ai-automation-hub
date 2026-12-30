@@ -6,6 +6,7 @@ import com.minis.aiautomationhub.script.HttpRequestSpec
 import com.minis.aiautomationhub.script.SecretStore
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URI
 
 data class BrowserActionSuggestion(
     val selector: String,
@@ -33,6 +34,25 @@ internal fun parseBrowserActionSuggestion(raw: String): BrowserActionSuggestion 
     )
 }
 
+/**
+ * API keys are sent as Bearer credentials. Require TLS for network endpoints;
+ * permit cleartext HTTP only for explicit loopback development endpoints.
+ */
+internal fun isAllowedAiEndpoint(baseUrl: String): Boolean {
+    if (baseUrl.isBlank() || baseUrl.length > HttpAiProvider.MAX_BASE_URL_CHARS) return false
+    val uri = try { URI(baseUrl.trim()) } catch (_: Exception) { return false }
+    if (!uri.isAbsolute || uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) return false
+    val scheme = uri.scheme?.lowercase() ?: return false
+    val host = uri.host?.lowercase() ?: return false
+    if (host.isBlank()) return false
+    if (scheme == "https") return true
+    if (scheme != "http") return false
+    if (host == "localhost" || host == "localhost.localdomain" || host == "::1" || host == "[::1]") return true
+    val octets = host.split(".")
+    return octets.size == 4 && octets[0] == "127" && octets.all { part ->
+        part.isNotEmpty() && part.all { it in '0'..'9' } && part.toIntOrNull()?.let { it in 0..255 } == true
+    }
+}
 class HttpAiProvider(
     private val baseUrl: String,
     private val model: String,
@@ -63,7 +83,7 @@ class HttpAiProvider(
     }
 
     override suspend fun chat(task: AiTask): AiChatResult {
-        if (baseUrl.isBlank() || model.isBlank()) {
+        if (!isAllowedAiEndpoint(baseUrl) || model.isBlank()) {
             return AiChatResult.Error(
                 message = "Не заданы endpoint или модель AI-провайдера",
                 provider = name
@@ -131,7 +151,8 @@ class HttpAiProvider(
     ): BrowserActionSuggestion {
         require(task.isNotBlank()) { "Опишите желаемое действие" }
         require(url.startsWith("https://") || url.startsWith("http://")) { "Некорректный URL страницы" }
-        if (baseUrl.isBlank() || model.isBlank()) throw IllegalStateException("Не настроен AI endpoint или модель")
+        if (!isAllowedAiEndpoint(baseUrl)) throw IllegalArgumentException("AI endpoint должен использовать HTTPS; HTTP разрешён только для localhost")
+        if (model.isBlank()) throw IllegalStateException("Не настроен AI endpoint или модель")
         val apiKey = secretStore.get(apiKeySecretName) ?: throw IllegalStateException("Не найден секрет API-ключа")
         if (isCancelled()) throw java.util.concurrent.CancellationException("Запрос отменён")
         val body = JSONObject().apply {
@@ -181,9 +202,8 @@ class HttpAiProvider(
         if (description.length > MAX_DESCRIPTION_CHARS) {
             return AiResult.Error("Описание сценария превышает лимит $MAX_DESCRIPTION_CHARS символов")
         }
-        if (baseUrl.isBlank() || baseUrl.length > MAX_BASE_URL_CHARS ||
-            !(baseUrl.startsWith("https://") || baseUrl.startsWith("http://"))) {
-            return AiResult.Error("Некорректный или слишком длинный endpoint")
+        if (!isAllowedAiEndpoint(baseUrl)) {
+            return AiResult.Error("Некорректный или небезопасный endpoint: используйте HTTPS; HTTP разрешён только для localhost")
         }
         if (model.isBlank() || model.length > MAX_MODEL_NAME_CHARS) {
             return AiResult.Error("Некорректное имя модели")
