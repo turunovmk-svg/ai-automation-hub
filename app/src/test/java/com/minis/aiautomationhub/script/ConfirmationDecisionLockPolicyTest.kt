@@ -166,4 +166,81 @@ class ConfirmationDecisionLockPolicyTest {
         assertFalse(shouldRestoreConsumedConfirmation(executionStarted = true))
     }
 
+
+    private fun validCheckpoint(
+        scriptId: String = "workflow-1",
+        stepIndex: Int = 0,
+        fingerprint: String? = "fingerprint-v1",
+        invalidated: Boolean = false,
+        inFlight: Set<String> = emptySet(),
+        variables: Map<String, ScriptValue> = emptyMap(),
+        completed: Set<String> = setOf("step-1"),
+        secretDerived: Set<String> = emptySet()
+    ) = ExecutionCheckpoint(
+        scriptId = scriptId,
+        stepIndex = stepIndex,
+        variables = variables,
+        completedStepIds = completed,
+        secretDerivedVariables = secretDerived,
+        workflowFingerprint = fingerprint,
+        invalidated = invalidated,
+        inFlightStepIds = inFlight
+    )
+
+    @Test
+    fun `structural checkpoint validation accepts matching recoverable state`() {
+        assertTrue(
+            isCheckpointStructurallyValid(
+                validCheckpoint(),
+                expectedScriptId = "workflow-1",
+                expectedFingerprint = "fingerprint-v1",
+                stepCount = 2,
+                knownStepIds = setOf("step-1", "step-2")
+            )
+        )
+    }
+
+    @Test
+    fun `structural checkpoint validation rejects identity fingerprint and index mismatches`() {
+        val valid = validCheckpoint()
+        assertFalse(isCheckpointStructurallyValid(valid.copy(scriptId = "other"), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
+        assertFalse(isCheckpointStructurallyValid(valid.copy(workflowFingerprint = "old-fingerprint"), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
+        assertFalse(isCheckpointStructurallyValid(valid.copy(stepIndex = -1), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
+        assertFalse(isCheckpointStructurallyValid(valid.copy(stepIndex = 2), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
+    }
+
+    @Test
+    fun `structural checkpoint validation rejects invalidated in-flight and unknown completed steps`() {
+        val args = arrayOf("workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")) 
+        assertFalse(isCheckpointStructurallyValid(validCheckpoint(invalidated = true), args[0] as String, args[1] as String, args[2] as Int, args[3] as Set<String>))
+        assertFalse(isCheckpointStructurallyValid(validCheckpoint(inFlight = setOf("step-2")), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
+        assertFalse(isCheckpointStructurallyValid(validCheckpoint(completed = setOf("deleted-step")), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
+    }
+
+    @Test
+    fun `structural checkpoint validation rejects blank variable keys and untracked secret variables`() {
+        val blankKey = mapOf(" " to ScriptValue.StringValue("value"))
+        val secretNotPresent = mapOf("token" to ScriptValue.StringValue("value"))
+        assertFalse(isCheckpointStructurallyValid(validCheckpoint(variables = blankKey), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
+        assertFalse(isCheckpointStructurallyValid(validCheckpoint(variables = emptyMap(), secretDerived = setOf("token")), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
+        assertTrue(secretNotPresent.isNotEmpty())
+    }
+
+    @Test
+    fun `structural checkpoint validation fails closed for Gson nulls in non-null fields`() {
+        val malformed = ModelGson.gson.fromJson(
+            """{"scriptId":"workflow-1","stepIndex":0,"variables":null,"completedStepIds":[],"secretDerivedVariables":[],"workflowFingerprint":"fingerprint-v1","invalidated":false,"inFlightStepIds":[]}""",
+            ExecutionCheckpoint::class.java
+        )
+        assertFalse(
+            isCheckpointStructurallyValid(
+                malformed,
+                expectedScriptId = "workflow-1",
+                expectedFingerprint = "fingerprint-v1",
+                stepCount = 2,
+                knownStepIds = setOf("step-1", "step-2")
+            )
+        )
+    }
+
 }
