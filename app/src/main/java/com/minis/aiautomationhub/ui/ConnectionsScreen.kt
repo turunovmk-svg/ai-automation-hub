@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +39,11 @@ import com.minis.aiautomationhub.mcp.McpConnectionResult
 import com.minis.aiautomationhub.mcp.McpConnectionState
 import com.minis.aiautomationhub.mcp.McpServerConfig
 import com.minis.aiautomationhub.mcp.McpTransportType
+import com.minis.aiautomationhub.mcp.McpServerConfigRepository
+import com.minis.aiautomationhub.mcp.McpConfigStoreResult
+import com.minis.aiautomationhub.mcp.McpExtraHeadersResult
+import com.minis.aiautomationhub.mcp.McpValidator
+import com.minis.aiautomationhub.mcp.parseMcpExtraHeaders
 import com.minis.aiautomationhub.secret.CredentialStore
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
@@ -69,12 +75,31 @@ fun ConnectionsScreen(
     var newServerName by remember { mutableStateOf("") }
     var newServerUrl by remember { mutableStateOf("") }
     var newBearerToken by remember { mutableStateOf("") }
+    var newExtraHeaders by remember { mutableStateOf("") }
+    var connectionRevision by remember { mutableStateOf(0) }
+    val configRepository = remember(context) { McpServerConfigRepository.from(context) }
     var showAddDialog by remember { mutableStateOf(false) }
     var addingServer by remember { mutableStateOf(false) }
     var addError by remember { mutableStateOf<String?>(null) }
     var testingServerId by remember { mutableStateOf<String?>(null) }
 
-    val connections = mcpClient.listConnections()
+    val connections = remember(connectionRevision) { mcpClient.listConnections() }
+
+    LaunchedEffect(configRepository, mcpClient) {
+        when (val stored = configRepository.list()) {
+            is McpConfigStoreResult.Failure -> addError = stored.message
+            is McpConfigStoreResult.Success -> stored.configs.filter { it.enabled }.forEach { config ->
+                if (mcpClient.getServerConfig(config.id) == null) {
+                    when (val result = mcpClient.connect(config)) {
+                        is McpConnectionResult.Success -> Unit
+                        is McpConnectionResult.AuthFailed -> addError = "Ошибка авторизации MCP-сервера: " + result.message
+                        is McpConnectionResult.Error -> addError = result.message
+                    }
+                }
+            }
+        }
+        connectionRevision++
+    }
 
     suspend fun addServer() {
         if (newServerName.isBlank() || newServerUrl.isBlank()) {
@@ -91,20 +116,26 @@ fun ConnectionsScreen(
                 url = newServerUrl.trim(),
                 bearerToken = newBearerToken.takeIf { it.isNotBlank() },
             )
-            val result = mcpClient.connect(config)
-            when (result) {
+            val headers = when (val parsed = parseMcpExtraHeaders(newExtraHeaders)) {
+                is McpExtraHeadersResult.Success -> parsed.headers
+                is McpExtraHeadersResult.Failure -> { addError = parsed.message; return }
+            }
+            val fullConfig = config.copy(extraHeaders = headers)
+            when (val saved = configRepository.save(fullConfig)) {
+                is McpConfigStoreResult.Failure -> { addError = saved.message; return }
+                is McpConfigStoreResult.Success -> Unit
+            }
+            when (val result = mcpClient.connect(fullConfig)) {
                 is McpConnectionResult.Success -> {
                     newServerName = ""
                     newServerUrl = ""
                     newBearerToken = ""
+                    newExtraHeaders = ""
                     showAddDialog = false
+                    connectionRevision++
                 }
-                is McpConnectionResult.AuthFailed -> {
-                    addError = "Ошибка авторизации: ${result.message}"
-                }
-                is McpConnectionResult.Error -> {
-                    addError = result.message
-                }
+                is McpConnectionResult.AuthFailed -> { addError = "Ошибка авторизации: " + result.message; connectionRevision++ }
+                is McpConnectionResult.Error -> { addError = result.message; connectionRevision++ }
             }
         } catch (e: Exception) {
             addError = "Ошибка подключения: ${e.message}"
@@ -114,7 +145,15 @@ fun ConnectionsScreen(
     }
 
     suspend fun removeServer(serverId: String) {
+        when (val deleted = configRepository.delete(serverId)) {
+            is McpConfigStoreResult.Failure -> {
+                addError = deleted.message
+                return
+            }
+            is McpConfigStoreResult.Success -> Unit
+        }
         mcpClient.removeServer(serverId)
+        connectionRevision++
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -188,7 +227,7 @@ fun ConnectionsScreen(
                                             color = colors.onSurface
                                         )
                                         Text(
-                                            text = conn.url,
+                                            text = McpValidator.redactUrl(conn.url),
                                             style = typography.bodySmall,
                                             color = colors.onSurfaceVariant,
                                             modifier = Modifier.padding(top = 2.dp)
@@ -214,7 +253,7 @@ fun ConnectionsScreen(
                                     ) {
                                         if (conn.state == McpConnectionState.CONNECTED) {
                                             Button(
-                                                onClick = { onRemoveServer(conn.serverId) },
+                                                onClick = { scope.launch { removeServer(conn.serverId); onRemoveServer(conn.serverId) } },
                                                 modifier = Modifier.height(HubComponent.ghostButtonHeight),
                                                 colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                                                 shape = HubShape.none
@@ -278,8 +317,17 @@ fun ConnectionsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                         )
+                        TextField(
+                            value = newExtraHeaders,
+                            onValueChange = { newExtraHeaders = it },
+                            label = { Text("Дополнительные HTTP-заголовки") },
+                            placeholder = { Text("X-Workspace: staging") },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2,
+                            maxLines = 4,
+                        )
                         Text(
-                            text = "Токен сохраняется в зашифрованном хранилище Android Keystore.",
+                            text = "Токен и значения заголовков сохраняются в зашифрованном хранилище Android Keystore. Не добавляйте Authorization вручную.",
                             style = typography.monoSmall,
                             color = colors.onSurfaceVariant,
                         )
