@@ -1,5 +1,32 @@
 # Progress — AI Automation Hub
 
+Updated: 2026-12-30 (UTC)
+
+## Latest verified checkpoint
+
+- Code HEAD verified: `a5ec17cf21ce7ec021ad5f8562d646cdc7db6902`.
+- Exact-head CI run [#52732733030](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52732733030): backend passed; Android source compile and JVM unit tests passed.
+- APK packaging and artifact upload were skipped/not performed. No device test was performed.
+- PR #23 is open, Draft, and unmerged; required `main` base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Latest code batch replaced unbounded per-workflow confirmation monitors with fixed-size lock striping. Regression tests cover deterministic stripe selection, 10,000 workflow IDs, `Int.MIN_VALUE` hash handling, and invalid stripe count.
+- Browser automation still has a documented limitation: local proxy socket pinning does not prove that the actual WebView connection used the tunnel or that its socket IP is pinned.
+- Documentation checkpoint refresh commits follow the verified code HEAD and can trigger new CI runs. The exact current branch HEAD must be checked before treating the code CI as the latest branch CI.
+
+## Remaining acceptance work
+
+1. Audit pending-confirmation decisions against concurrent active runs, checkpoint reset, rejection, cancellation, and orphan cleanup; add regression tests at reliable test seams.
+2. Audit invalid/malformed checkpoint recovery and encrypted-storage failure UX; ensure no automatic replay of side effects.
+3. Continue browser/provider, process-death, scheduling, and background execution review.
+4. Verify backend deployment/source/config parity and authenticated owner-scoped storage end-to-end before production activation.
+5. Recheck PR state, base SHA, and exact-head CI after the documentation commits.
+6. Do not package/upload APK, install on a device, run device tests, merge, release, or deploy without explicit user approval.
+
+## Progress accounting
+
+No completion percentage is asserted. CI-green confirms only the source checks and JVM/backend tests that ran; it does not prove device behavior, native llama.cpp inference, production backend isolation, or release readiness.
+
+---
+
 Updated: 2026-12-28 (UTC)
 Baseline HEAD before the documentation/safety commit: `27447efa78715e2df82d09989563d53077fd9378`; intermediate documentation HEAD: `0a653b6a8fd905d7a817cbe7cd78f0d5a5c13680`.
 
