@@ -5,6 +5,7 @@ import android.util.Log
 import com.minis.aiautomationhub.backend.SecurePreferences
 import com.minis.aiautomationhub.backend.SecureStringReadResult
 import com.minis.aiautomationhub.script.automation.ScriptExecutor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -24,6 +25,9 @@ internal const val CONFIRMATION_DECISION_STRIPE_COUNT = 64
 
 /** A reset must not orphan a durable pending approval whose checkpoint it would invalidate. */
 internal fun shouldAllowCheckpointReset(hasPendingConfirmation: Boolean): Boolean = !hasPendingConfirmation
+
+/** Restore a consumed approval only when execution never crossed the side-effect boundary. */
+internal fun shouldRestoreConsumedConfirmation(executionStarted: Boolean): Boolean = !executionStarted
 
 /** Result of migrating one legacy plaintext checkpoint. */
 internal enum class LegacyCheckpointMigrationResult {
@@ -166,7 +170,8 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         script: ScriptDefinition,
         resume: Boolean,
         confirmationHandler: UserConfirmationHandler?,
-        reservedExecution: AtomicBoolean?
+        reservedExecution: AtomicBoolean?,
+        executionStarted: AtomicBoolean? = null
     ): ExecutionResult = withContext(Dispatchers.IO) {
         // Validate at the execution boundary too: imports, schedules and background workers
         // must not bypass the editor's validation gate.
@@ -258,6 +263,9 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
             }
             // Чекпоинт НЕ удаляем заранее: если возобновлённый запуск упадёт,
             // он должен остаться для следующего resume.
+            // Once the engine is entered, the outcome may include external side effects;
+            // never resurrect the one-shot approval after this boundary.
+            executionStarted?.set(true)
             val result = engine.execute(script, resumeFrom = checkpoint)
 
             // Успешное завершение — чекпоинт больше не нужен
@@ -394,16 +402,36 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
         // runInternal normally releases the reservation itself. Keep an outer finally as
         // well: if the coroutine is cancelled before withContext(Dispatchers.IO) starts,
         // its body may never enter the inner try/finally.
+        val executionStarted = AtomicBoolean(false)
         try {
-            return runInternal(
+            val result = runInternal(
                 script,
                 resume = true,
                 confirmationHandler = { stepId, prompt ->
                     if (stepId == approvedStepId) true
                     else throw ConfirmationRequiredException(prompt, stepId)
                 },
-                reservedExecution = reservation
+                reservedExecution = reservation,
+                executionStarted = executionStarted
             )
+            if (shouldRestoreConsumedConfirmation(executionStarted.get()) &&
+                !repository.savePendingConfirmation(pending)
+            ) {
+                return result.copy(
+                    status = ScriptStatus.FAILED,
+                    error = "PENDING_CONFIRMATION_RECOVERY_FAILED",
+                    log = result.log + "Не удалось восстановить подтверждение: выполнение не началось, но запись не сохранилась"
+                )
+            }
+            return result
+        } catch (cancelled: CancellationException) {
+            // Cancellation before the engine boundary is known to be side-effect free.
+            // Restore the same durable one-shot row so a transient lifecycle cancellation
+            // cannot silently consume the user's approval. After engine entry, fail closed.
+            if (shouldRestoreConsumedConfirmation(executionStarted.get())) {
+                repository.savePendingConfirmation(pending)
+            }
+            throw cancelled
         } finally {
             running.remove(script.id, reservation)
         }
