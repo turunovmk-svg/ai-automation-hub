@@ -463,11 +463,11 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
 
     /** Отклонить ожидающее действие: сценарий завершается как CANCELLED. */
     override fun rejectPending(script: ScriptDefinition): Boolean =
-        synchronized(confirmationDecisionLock(script.id)) {
+        withConfirmationDecisionLock(script.id, confirmationDecisionLocks) {
             // Claim the same per-script execution slot used by run(). A plain isRunning()
             // check has a TOCTOU window in which a run could start immediately after it.
             val rejectionGuard = AtomicBoolean(false)
-            if (reserveExecutionSlot(running, script.id, rejectionGuard) == null) return@synchronized false
+            if (reserveExecutionSlot(running, script.id, rejectionGuard) == null) return@withConfirmationDecisionLock false
             try {
                 val repository = ScriptRepository.getInstance(context)
                 val pending = repository.listPendingConfirmations()
