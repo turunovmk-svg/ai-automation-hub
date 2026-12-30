@@ -140,3 +140,19 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 1. Получить CI на точном HEAD пакета 1 и исправить все обнаруженные сбои.
 2. Продолжить пакет 2: конкурентные approve/reject/reset и сценарии восстановления после process death.
 3. Не переходить к APK/телефону без отдельного явного разрешения пользователя.
+
+
+## Пакет 2 из 4 — конкурентные решения и recovery gate (2026-12-30)
+
+- Пакет 1 подтверждён CI #52773860714 на кодовом HEAD `1609e73555e485febb8b21afad56ebc47d8ab669`: backend и Android compile/JVM tests прошли; APK packaging/upload пропущены.
+- Пакет 2 добавляет общий bounded-lock helper, который использует тот же массив фиксированных lock stripes для approve/reject/orphan cleanup/checkpoint reset. Это сохраняет сериализацию решений без бесконечного роста map блокировок.
+- Добавлен единый fail-closed policy `canConsumePendingConfirmation`: подтверждение потребляется только при валидной контрольной точке и совпадении ID шага подтверждения с шагом checkpoint. Отсутствующий/несовпадающий checkpoint после process restart не должен расходовать разрешение.
+- Добавлены тесты: гонка approve/reject/reset с одним победителем; восстановление с checkpoint только для точного шага; отказ при невалидном checkpoint, неизвестном шаге и пустом массиве блокировок.
+- При первом запуске CI #52774673494 Android-компиляция обнаружила ошибку: non-local returns нельзя использовать из non-inline lock helper. Исправлено в `663a36ec9aff05e40be179cb03db0c07212b50f2` — helper теперь inline, чтобы сохранить прежнюю семантику возврата из decision lambda. Backend на следующем CI #52775034745 прошёл; Android ещё выполняется на момент checkpoint.
+- Последний кодовый HEAD: `663a36ec9aff05e40be179cb03db0c07212b50f2`. Не считать пакет 2 проверенным, пока Android compile/JVM tests не завершатся успешно на точном HEAD. Документальные коммиты могут перезапустить CI; окончательный run необходимо привязать к конечному HEAD.
+- PR #23 остаётся open/Draft/unmerged; base SHA `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd` неизменен. APK packaging/upload, установка и телефонные тесты, merge/deploy/release не выполнялись.
+
+## План следующих действий
+1. Получить зелёный exact-head CI для package 2; немедленно исправить любые ошибки компиляции/тестов.
+2. Проверить persistence после process death на реальном storage seam и review crash windows при отказе/удалении записи.
+3. Перейти к package 3 после подтверждения package 2 CI; не запускать APK/телефон без отдельного разрешения.
