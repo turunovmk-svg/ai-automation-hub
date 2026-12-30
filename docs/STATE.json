@@ -10,11 +10,11 @@
     "base_branch": "main",
     "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
   },
-  "head_at_checkpoint_start": "c8b61008e5bb70e8211563c79a1180f0ecf8cd31",
+  "head_at_checkpoint_start": "e93f73a40269578bb7575dd68e0613ccf236a8dd",
   "latest_verified_ci": {
-    "run_id": 52747792602,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52747792602",
-    "head_sha": "07acd4cd0e9770110138bb5dac97b06583ba2a5f",
+    "run_id": 52757002169,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52757002169",
+    "head_sha": "e93f73a40269578bb7575dd68e0613ccf236a8dd",
     "android": "success",
     "backend": "success",
     "apk_packaging": "skipped",
@@ -29,26 +29,29 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Wait for exact-head CI 52756667237; Android compile/JVM tests must pass before marking c8b6100 verified.",
-    "Continue invalid/malformed checkpoint recovery and encrypted-storage failure UX audit.",
-    "Continue process-death, browser/provider, scheduling, and background execution review.",
-    "Verify backend deployment/source/config parity and authenticated owner-scoped storage end-to-end before production activation."
+    "Add meaningful concurrent approve/reject/reset/run regression coverage with a reliable seam; existing lock-striping tests currently cover index determinism/range but do not exercise actual competing transitions.",
+    "Audit legacy plaintext checkpoint migration: verify durable encrypted copy and successful plaintext deletion; do not silently claim migration complete if deletion commit fails.",
+    "Continue process-death, malformed checkpoint, encrypted-storage failure, scheduling, and side-effect replay review.",
+    "Review browser/provider flows and retain documented limitation that proxy socket pinning does not prove actual WebView socket pinning.",
+    "Verify deployed Worker/source/config parity and authenticated owner-scoped storage end-to-end before production activation."
   ],
-  "current_working_head_before_next_commit": "c8b61008e5bb70e8211563c79a1180f0ecf8cd31",
-  "pending_ci": "Run 52748390792 failed Android compile because public clearCheckpointIfIdle exposed internal CheckpointResetResult. Fixed visibility in c8b61008e5bb70e8211563c79a1180f0ecf8cd31. Exact-head run 52756667237 backend passed; Android compile/JVM tests were still in progress at the last poll.",
+  "current_working_head_before_next_commit": "e93f73a40269578bb7575dd68e0613ccf236a8dd",
+  "pending_ci": null,
   "latest_ci_run": {
-    "run_id": 52756667237,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52756667237",
-    "code_head": "c8b61008e5bb70e8211563c79a1180f0ecf8cd31",
+    "run_id": 52757002169,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52757002169",
+    "code_head": "e93f73a40269578bb7575dd68e0613ccf236a8dd",
     "backend": "success",
-    "android": "in_progress",
-    "apk_packaging": "not_requested",
-    "artifact_upload": "not_requested",
+    "android": "success",
+    "apk_packaging": "skipped",
+    "artifact_upload": "skipped",
     "device_test": "not_performed"
   },
-  "unverified_changes_after_latest_ci": [
-    "9394451aceddafa1f47621b20ec5eb644dcafc45: clearCheckpointIfIdle returns typed outcomes.",
-    "fb0c36cdca5e7b3b9403be973f926d3fae1b9eaa: RoutesScreen distinguishes reset failure reasons.",
-    "c8b61008e5bb70e8211563c79a1180f0ecf8cd31: makes CheckpointResetResult public to satisfy public API visibility."
+  "unverified_changes_after_latest_ci": [],
+  "notes": [
+    "Exact-head CI 52757002169 passed on e93f73a40269578bb7575dd68e0613ccf236a8dd: Android compile/JVM tests and backend checks/tests/smoke tests all passed.",
+    "The previous public API compile failure is fixed: CheckpointResetResult is public because clearCheckpointIfIdle is public.",
+    "APK packaging and artifact upload were skipped; no device test was performed.",
+    "PR #23 must remain open/Draft/unmerged; main base SHA must remain 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd."
   ]
 }
