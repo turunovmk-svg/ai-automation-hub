@@ -2,7 +2,8 @@
 Date: 2026-12-30
 Branch: `fix/p0-main-kotlin-compile-2026-12-22`
 PR #23: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
-Planning source HEAD before this audit: `04fcd3d5fa6daa0841addefda78c0520b2da45f7`
+Initial planning source HEAD: `04fcd3d5fa6daa0841addefda78c0520b2da45f7`
+Latest source review HEAD: `3cd4f2f8e87ad4d0f837c2432208ae2becb87006`
 Main base must remain: `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`
 
 ## Audit boundary
@@ -10,7 +11,7 @@ This is a source-level inventory based on the current PR branch's README, projec
 
 ## High-confidence architecture findings
 
-1. Navigation is an enum-driven collection of 17 destinations in `BottomNavigationBar.kt`: Home, Routes, Scenarios, Templates, History, Integrations, Settings, Account, Secrets, Schedules, Confirmations, AiGenerate, Browser, Diagnostics, McpTools, Connections, Permissions. First five enum entries become primary bottom-dock tabs; the remaining 12 are in “Ещё”. This is technically discoverable but the ordering is driven by enum declaration, not a proven user-task hierarchy.
+1. Navigation is an enum-driven collection of 17 destinations in `BottomNavigationBar.kt`: Home, Routes, Scenarios, Templates, History, Integrations, Settings, Account, Secrets, Schedules, Confirmations, AiGenerate, Browser, Diagnostics, McpTools, Connections, Permissions. Four intent-based destinations (Home, Routes/Plan, AI task creation, History) are pinned in the primary bottom dock; remaining routes are discoverable through “Ещё”. This is technically discoverable but the ordering is driven by enum declaration, not a proven user-task hierarchy.
 2. There are two destinations that render `RoutesScreen`: `Scenarios` and `Routes`. This is a likely information-architecture duplication and a source of confusion. Determine whether they represent distinct user jobs before redesign; do not remove either without behavior mapping.
 3. The home screen mixes task creation, AI generation, templates, pending approvals, scenario selection, and execution telemetry. It has useful real repository/runner state, but the visible hierarchy needs a task-first redesign and narrow-screen review.
 4. The navigator creates a blank “Новый сценарий” with no steps. The UI must make the empty draft state and next step explicit; it must not imply a ready-to-run workflow.
@@ -19,7 +20,7 @@ This is a source-level inventory based on the current PR branch's README, projec
 7. The design system already declares the intended graphite/lime/paper palette, Archivo/IBM Plex Mono fonts, spacing, component sizes and shapes. Existence of tokens does not prove every screen consistently uses them. The master brief and mobile UX audit explicitly state that device visual validation and complete per-screen audit are incomplete.
 8. The current MagicPath “Agent OS — Mobile First” is a demo reference, not a production UI. Its four tabs (Главная, План, Память, История) cannot be copied blindly because the Android app exposes more capabilities and does not yet prove equivalent production memory/plan flows.
 9. The current README claims several features “implemented” (AI generation, browser automation, X, MCP, REST connectors, schedules, secret storage, import/export). Those labels are too broad for product acceptance without end-to-end evidence. In particular README says there is no built-in AI model and browser automation requires AccessibilityService/open browser session; local llama.cpp inference must be verified separately and not assumed available.
-10. AppNavigator has callback wiring that routes integration addition into Secrets and exposes settings-driven account/sync behavior. This may be intentional, but user-facing labels and task ownership should be verified; callbacks alone do not prove an end-to-end integration setup flow.
+10. Current branch still routes the Integrations “add” action directly to Secrets, which does not explain which credential/integration is being configured. MCP tool refresh now actively reloads discovery and selecting a tool opens its detail dialog; it does not directly execute the tool. AI-agent MCP invocation is a separate path with an explicit approval dialog. Account/sync callbacks alone still do not prove deployed end-to-end behavior.
 
 ## Screen and destination inventory
 
@@ -43,7 +44,7 @@ Status key:
 | Browser | `BrowserScreen` referenced in source audit/navigator | Observe and act in browser | PARTIAL | Plan-act-observe-verify loop, session/profile isolation, URL/SSRF and redirects, prompt injection, confirmation snapshot, WebView/proxy limitations |
 | Integrations | `IntegrationsScreen` | Discover/configure integrations | PARTIAL | Clarify ownership among integrations, connections, MCP and secrets; verify real connect/test/disconnect workflows |
 | Connections | `ConnectionsScreen` route | Manage connection endpoints/status | UNVERIFIED | Relationship to Integrations and provider settings; real health/status/error state |
-| MCP tools/servers | `McpTools` route and MCP implementation described in README | Discover/call MCP tools | PARTIAL | Setup path, discovered tool status, failure/retry, approval policy and result rendering |
+| MCP tools/servers | `McpTools` route, `McpToolsScreen.kt`, `McpAiOrchestrator` | Discover tools and inspect schemas; invoke via AI agent | PARTIAL | Refresh and tool-detail dialog are wired; direct execution is through the AI agent with explicit approval. Full discovery→call→result E2E coverage still required |
 | Secrets | `SecretsScreen` route; Keystore architecture described | Add/manage credentials safely | PARTIAL | Never display values; migration/deletion failure UX; clear secret ownership and provider binding |
 | Schedules | `SchedulesScreen` route; WorkManager described | Schedule workflows | PARTIAL | Permissions, minimum 15-minute constraints, disabled/background limits, run status and cancellation behavior |
 | Settings | `SettingsScreen` wired in navigator | Configure app/runtime | PARTIAL | Consolidate duplicated provider/account/sync controls; language/theme/background and failure feedback |
@@ -129,3 +130,12 @@ Do not implement a simple 4-tab clone of the MagicPath prototype. Adopt these us
 ## Package 1 closure — 2026-12-30
 
 Canonical assignment of every declared navigation route and the Package 2 migration decision are in [`ROUTE_MAP_PACKAGE1.md`](ROUTE_MAP_PACKAGE1.md), commit `baaa05e2f67d9e90631fd0bc90f5bd1a4086003d`. The inventory phase is complete at the source-architecture level; all runtime, provider, device, accessibility and deployed-service behaviors that lack direct evidence remain UNVERIFIED and are explicitly deferred to the corresponding implementation/verification packages. This completion status is not a product-readiness claim.
+
+
+## Current-branch reconciliation — 2026-12-30
+
+- Reviewed the current PR head `3cd4f2f8e87ad4d0f837c2432208ae2becb87006`, not only the earlier planning snapshot.
+- Navigation now has four intent-based primary destinations; the older “first five enum values are primary” note was stale and is superseded above.
+- MCP refresh and tool-detail display are implemented. Direct tool invocation is exposed through the AI-agent flow with a confirmation gate; full server/provider E2E execution and result validation remain unverified.
+- The Integrations → Secrets shortcut remains a UX ownership defect. Keep it explicitly open rather than claiming the setup journey is complete.
+- Persistent Mode is still partial: lifecycle metadata/reconciliation exists, but no fully integrated durable runner or complete pause/resume/stop controls.

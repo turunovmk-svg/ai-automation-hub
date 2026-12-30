@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import com.minis.aiautomationhub.ai.AiMessage
 import com.minis.aiautomationhub.ai.AiRole
 import com.minis.aiautomationhub.ai.AiTask
@@ -327,7 +328,7 @@ fun AiScreen(
                                             try {
                                                 decision.await()
                                             } finally {
-                                                withContext(Dispatchers.Main.immediate) {
+                                                withContext(NonCancellable + Dispatchers.Main.immediate) {
                                                     if (pendingMcpDecision === decision) {
                                                         pendingMcpDecision = null
                                                         pendingMcpApproval = null

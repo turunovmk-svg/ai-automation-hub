@@ -89,3 +89,14 @@ This is the compact entry point for continuing implementation. The requirements 
 - PR #23 remains open/Draft/unmerged; protected `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
 
 - Latest code/documentation head before this index refresh: `c8b49de96747421c43316342da72baf8fa2e8ad9`. Persistent Mode policy/tests were added as a single Git tree commit; exact-head CI must be observed separately. Package 2 Android test verification is still pending, not assumed green.
+
+
+
+## Continuation checkpoint — 2026-12-30 (current-head reconciliation)
+
+- PR #23 remains open/Draft/unmerged; base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Source head at audit: `3cd4f2f8e87ad4d0f837c2432208ae2becb87006`. Exact-head CI #52829326062: backend checks/tests/HTTP smoke tests passed; Android compile/unit tests were still running at checkpoint time. Run: https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52829326062
+- Persistent Mode remains PARTIAL: policy, encrypted metadata repository, coordinator and restart reconciliation exist; bounded runner integration, verified checkpoints, no-replay semantics and complete pause/resume/stop/approval UI are not complete.
+- Package 1 inventory and route map were reconciled against current source: four primary destinations, MCP refresh/detail behavior active, Integrations → Secrets shortcut still unresolved. Package 1 is complete as source inventory, not runtime/device acceptance.
+- Small hardening queued with this checkpoint: MCP approval dialog cleanup is made cancellation-safe; persistent lifecycle states are displayed with Russian labels rather than raw enum names.
+- No APK install, physical-device test, merge, release or deployment performed.

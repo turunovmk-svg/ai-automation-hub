@@ -27,7 +27,7 @@ This map covers all 17 values declared in `HubScreenRoute` in `ui/BottomNavigati
 | `AiGenerate` | `AiScreen` | Generate/save a workflow draft | **Главная → описать задачу / План** | Make this the primary task-creation path; save must open the resulting draft in Plan/editor. |
 | `Browser` | `BrowserScreen` | Browser interaction | **Инструменты → Браузер** | Keep advanced; show connection/session state and real limitations. |
 | `Diagnostics` | `DiagnosticsScreen` | Runtime diagnostics and links to settings/AI | **Управление → Диагностика** | Keep advanced; do not label native inference as available without runtime evidence. |
-| `McpTools` | `McpToolsScreen` | Discover/use MCP tools; tool click callback currently has no action; refresh callback is empty | **Инструменты → MCP** | Visible capability gap: tool invocation and refresh are no-ops in current wiring. Must show disabled/unavailable or implement before claiming usable. |
+| `McpTools` | `McpToolsScreen` | Discover/use MCP tools; tool selection opens a detail dialog and refresh triggers rediscovery; invocation is through AI agent with confirmation, while end-to-end MCP round-trip tests remain outstanding | **Инструменты → MCP** | Visible capability gap: tool invocation and refresh are no-ops in current wiring. Must show disabled/unavailable or implement before claiming usable. |
 | `Connections` | `ConnectionsScreen` | Configure MCP servers/connections and credentials | **Инструменты → Подключения** | Keep but define boundary versus Integrations/MCP/Secrets. |
 | `Permissions` | `PermissionsScreen` | Explain/request required Android permissions | **Управление → Разрешения** | Keep as a system capability checklist with current state and direct settings actions. |
 
@@ -62,9 +62,14 @@ The UI must not skip Plan review, auto-run a generated draft, invent progress, o
 - [x] All 17 declared routes enumerated and assigned once in the target structure.
 - [x] Duplicate Routes/Scenarios behavior documented with a safe migration decision.
 - [x] Core journey and destination ownership documented.
-- [x] Compile-only/no-op wiring explicitly recorded (MCP tool click/refresh, integration-to-secrets callback).
+- [x] Wiring defects and current implementation boundaries recorded; MCP refresh/detail actions are now active, while Integrations → Secrets remains a UX defect.
 - [x] MagicPath demo separated from production truth.
 - [ ] End-to-end behavior of every provider and device-specific UI is not established by source inspection; it remains UNVERIFIED and is carried into Packages 4–5, not silently marked complete.
 - [ ] Physical-device, TalkBack, large-font, narrow-width visual acceptance remains a later verification gate.
 
-Package 1 is **complete as a source-based inventory and architecture decision**. This does not mean all runtime requirements are verified. Package 2 may now begin against this map.
+Package 1 is **complete as a source-based inventory and architecture decision**. The current-branch reconciliation supersedes stale notes about the primary navigation and MCP refresh/detail callbacks; runtime and device claims remain unverified. This does not mean all runtime requirements are verified. Package 2 may now begin against this map.
+
+
+## Current branch delta — 2026-12-30
+
+Source reviewed at `3cd4f2f8e87ad4d0f837c2432208ae2becb87006`. The actual primary dock is four destinations, not the first five enum values. MCP refresh reloads discovery and tool selection opens a schema/detail dialog; the AI agent invokes tools only after explicit approval. Integrations still sends “add” directly to Secrets, so integration ownership/setup remains unresolved. Persistent Mode has durable lifecycle metadata and restart reconciliation, but the actual runner and operator controls are incomplete.

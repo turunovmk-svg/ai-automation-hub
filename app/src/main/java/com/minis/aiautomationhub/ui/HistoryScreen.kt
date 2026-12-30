@@ -131,7 +131,7 @@ fun HistoryScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(task.taskId.take(24), style = typography.monoSmall, color = colors.onSurface)
-                                Text(task.state.name, style = typography.monoSmall, color = stateColor)
+                                Text(persistentTaskStateLabel(task.state), style = typography.monoSmall, color = stateColor)
                             }
                             Text(
                                 "Шаги: " + task.completedSteps + "/" + task.limits.maxSteps,
@@ -381,4 +381,17 @@ internal fun filterExecutionHistory(
             it.status == ScriptStatus.CANCELLED ||
             it.status == ScriptStatus.WAITING_CONFIRMATION
     }
+}
+
+/** Stable Russian labels for persisted lifecycle states; raw enum names are implementation details. */
+internal fun persistentTaskStateLabel(state: PersistentTaskState): String = when (state) {
+    PersistentTaskState.IDLE -> "Ожидает запуска"
+    PersistentTaskState.RUNNING -> "Выполняется"
+    PersistentTaskState.PAUSE_REQUESTED -> "Пауза запрошена"
+    PersistentTaskState.PAUSED -> "Приостановлена"
+    PersistentTaskState.WAITING_APPROVAL -> "Ожидает подтверждения"
+    PersistentTaskState.RECOVERY_REQUIRED -> "Требует восстановления"
+    PersistentTaskState.COMPLETED -> "Завершена"
+    PersistentTaskState.FAILED -> "Ошибка"
+    PersistentTaskState.STOPPED -> "Остановлена"
 }
