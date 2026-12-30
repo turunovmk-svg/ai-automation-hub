@@ -61,14 +61,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          AUTH_SECRET_STAGING="$(openssl rand -hex 48)"
           E2E_QUEUE_FAILURE_TOKEN="$(openssl rand -hex 32)"
-          echo "::add-mask::$AUTH_SECRET_STAGING"
           echo "::add-mask::$E2E_QUEUE_FAILURE_TOKEN"
-          {
-            echo "AUTH_SECRET_STAGING=$AUTH_SECRET_STAGING"
-            echo "E2E_QUEUE_FAILURE_TOKEN=$E2E_QUEUE_FAILURE_TOKEN"
-          } >> "$GITHUB_ENV"
+          echo "E2E_QUEUE_FAILURE_TOKEN=$E2E_QUEUE_FAILURE_TOKEN" >> "$GITHUB_ENV"
       - name: Verify staging migration ledger compatibility
         shell: bash
         run: |
@@ -107,8 +102,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          printf '%s' "$AUTH_SECRET_STAGING" | npx wrangler secret put AUTH_SECRET --config worker/wrangler.staging.toml
-          printf '%s' "$AUTH_SECRET_STAGING" | npx wrangler secret put AUTH_SECRET --config wrangler.staging.toml
           printf '%s' "$E2E_QUEUE_FAILURE_TOKEN" | npx wrangler secret put E2E_QUEUE_FAILURE_TOKEN --config wrangler.staging.toml
       - name: Wait for staging health checks
         shell: bash
