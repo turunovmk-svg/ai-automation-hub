@@ -10,7 +10,7 @@
     "base_branch": "main",
     "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
   },
-  "head_at_checkpoint_start": "663a36ec9aff05e40be179cb03db0c07212b50f2",
+  "head_at_checkpoint_start": "48ce1ac08a24cf941ceabd37929023083a92e60e",
   "latest_verified_ci": {
     "run_id": 52773860714,
     "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52773860714",
@@ -29,14 +29,13 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Obtain green exact-head CI after package 2 code/docs commits; fix failures.",
-    "Test durable pending approval and encrypted checkpoint survival/rejection after process death using storage-backed tests.",
-    "Review crash windows around rejection deletion and checkpoint clearing.",
-    "Continue browser/provider, malformed checkpoint, side-effect replay and authenticated owner-scoped backend audits.",
+    "Obtain green exact-head CI after package 2 persistence test and docs commits; fix any failures.",
+    "Continue crash-window review for reject/delete failure and encrypted checkpoint restoration.",
+    "Proceed to package 3 only after package 2 exact-head CI passes.",
     "Do not package/upload APK or run phone/device tests without explicit approval."
   ],
-  "current_working_head_before_next_commit": "663a36ec9aff05e40be179cb03db0c07212b50f2",
-  "pending_ci": "Package 2 code HEAD 663a36ec9aff05e40be179cb03db0c07212b50f2: backend passed in run #52775034745; Android compile/JVM tests still pending. Documentation commits may restart CI; verify final exact HEAD.",
+  "current_working_head_before_next_commit": "48ce1ac08a24cf941ceabd37929023083a92e60e",
+  "pending_ci": "Package 2 includes new SQLite reopen test for unresolved pending confirmation. Prior code HEAD 663a36ec9aff05e40be179cb03db0c07212b50f2 passed CI #52775034745; exact final HEAD after the new test/docs must pass.",
   "latest_ci_run": {
     "run_id": 52761251541,
     "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52761251541",
@@ -67,6 +66,9 @@
     "Package 2 code at 663a36ec9aff05e40be179cb03db0c07212b50f2 routes approve/reject/orphan cleanup/checkpoint reset through shared fixed lock stripes and gates pending approval consumption on a valid checkpoint matching the exact step.",
     "CI #52774673494 caught non-local return compile errors after lock helper refactor. Fixed by making withConfirmationDecisionLock inline in 663a36ec9aff05e40be179cb03db0c07212b50f2.",
     "CI #52775034745 backend job passed; Android compile/JVM tests were still running when package 2 checkpoint was authored. Do not claim package 2 green until exact final HEAD CI passes.",
-    "PR #23 remains open/Draft/unmerged; main base SHA unchanged. APK/device/deploy/release/merge gates untouched."
+    "PR #23 remains open/Draft/unmerged; main base SHA unchanged. APK/device/deploy/release/merge gates untouched.",
+    "Package 2 adds SQLite reopen coverage for a durable unresolved pending confirmation. The test does not claim physical-device Keystore checkpoint recovery; that remains unverified until device testing is explicitly approved.",
+    "New test code HEAD 48ce1ac08a24cf941ceabd37929023083a92e60e is unverified until exact final-head CI passes.",
+    "Prior code HEAD 663a36ec9aff05e40be179cb03db0c07212b50f2 passed CI #52775034745: Android compile/JVM tests and backend checks/tests."
   ]
 }
