@@ -98,4 +98,14 @@ class ConfirmationDecisionLockPolicyTest {
         assertEquals(2, running.size)
     }
 
+    @Test
+    fun `consumed approval is restored if execution never starts`() {
+        assertTrue(shouldRestoreConsumedConfirmation(executionStarted = false))
+    }
+
+    @Test
+    fun `consumed approval is not restored after engine execution begins`() {
+        assertFalse(shouldRestoreConsumedConfirmation(executionStarted = true))
+    }
+
 }
