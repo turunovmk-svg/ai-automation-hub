@@ -273,6 +273,17 @@ class McpIntegrationTest {
     // ==================== VALIDATOR ====================
 
     @Test
+    fun redactSensitiveTextRemovesBearerTokensAndUrlQuerySecrets() {
+        val safe = McpValidator.redactSensitiveText(
+            "Request failed for https://example.com/mcp?token=secret#fragment with Authorization: Bearer topsecret"
+        )
+        assertFalse(safe.contains("secret"))
+        assertFalse(safe.contains("topsecret"))
+        assertFalse(safe.contains("?token="))
+        assertTrue(safe.contains("https://example.com/mcp"))
+    }
+
+    @Test
     fun redactUrlRemovesCredentialsQueryAndFragment() {
         assertEquals(
             "https://example.com:8443/private",

@@ -756,10 +756,6 @@ private fun ScreenContent(
                 McpToolsScreen(
                     context = context,
                     mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance(),
-                    onToolClick = { tool ->
-                        // На будущее: вызов инструмента через AI Runtime
-                    },
-                    onRefresh = {},
                     onConnectServer = { onRouteChange(HubScreenRoute.Connections) }
                 )
             }
@@ -773,14 +769,7 @@ private fun ScreenContent(
                 ConnectionsScreen(
                     context = context,
                     mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance(),
-                    credentialStore = CredentialStore.getInstance(context),
-                    onAddMcpServer = {},
                     onTestConnection = { config -> McpClientImpl.getInstance().connect(config) },
-                    onRemoveServer = { serverId ->
-                        scope.launch {
-                            McpClientImpl.getInstance().removeServer(serverId)
-                        }
-                    }
                 )
             }
         }
@@ -804,8 +793,6 @@ private fun ScreenContent(
                         mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance(),
                         connectorRegistry = null
                     ),
-                    onRequestPermission = {},
-                    onRevokePermission = {}
                 )
             }
         }

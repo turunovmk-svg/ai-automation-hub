@@ -1,14 +1,15 @@
 # AI Automation Hub — project index
 
-## Current implementation checkpoint — 2026-12-30 (package 4 in progress)
+## Current implementation checkpoint — 2026-12-30 (package 4 integration; package 5 audit started)
 
 - Repository: turunovmk-svg/ai-automation-hub; branch: fix/p0-main-kotlin-compile-2026-12-22; PR #23 must remain open/Draft/unmerged; protected main base SHA remains 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd.
-- Last CI-observed source HEAD before this integration batch: 2ca6f2f285657d1df2f6d0ea501d82c3ed9f1a10. Run #52826583681 compiled Kotlin and ran 641 unit tests, but failed one header-injection policy test. The policy now rejects carriage returns before line parsing. New integration batch HEAD before this index refresh: 4613e186e4fb69919ed4bad7d84fc7f88492e734; no exact-head CI result is available yet.
-- Package 2: core navigation/home source pass is in place; complete visual-system adoption and device accessibility review remain for Package 5.
+- Latest CI-observed source HEAD: b3c0590bf4145b0c446cd3662bf9ecf2cc9a7968. Run #52827290594: backend passed; Android compilation failed because McpToolsScreen imported McpConnectionState twice. The duplicate import is removed in the next coherent batch; exact-head CI must rerun.
+- Package 2: core navigation/home source pass is in place; complete visual-system adoption and device accessibility review remain.
 - Package 3: lifecycle policy + JVM tests, encrypted bounded metadata repository, optimistic revision checks, and policy/store coordinator are present. Runner integration, real checkpointed resume, process-death recovery, and operator UI are still missing; do not claim Persistent Mode complete.
-- Package 4 — Heracles adaptation: Hub-native encrypted MCP configuration repository and custom-header parser/tests are added; Connections UI restores saved configs. AI Agent action is being connected to the existing MCP orchestrator with per-call approval. This is a functional adaptation, not a source-code merge. Heracles is GPL-3.0 while Hub is MIT; do not copy covered source without an explicit licensing decision and compliance review.
-- Explicit remaining Heracles parity: multi-agent/group chat and subagent runtime, true local LLM inference (not just the existing external HTTP provider), end-to-end browser/device capability audit, and full persistent-agent lifecycle.
-- Package 5 starts after package 4 functional scope is implemented and tested. Read docs/design/PACKAGE5_READINESS_PLAN.md and docs/design/HERACLES_FUNCTIONALITY_ADAPTATION.md. No device-level test, merge, deployment, release or production change is claimed.
+- Package 4 — Heracles adaptation: encrypted MCP config persistence, safe custom-header parsing, MCP agent execution through the existing orchestrator, explicit per-call approval, multi-server tool discovery and sensitive URL/error redaction are being implemented. Heracles is GPL-3.0 while Hub is MIT; adapt behavior through Hub-native interfaces rather than copying covered source without a licensing decision.
+- Package 5 has started with removal of no-op navigation callbacks, explicit MCP tool details, retryable connection tests, safer error text, and a formal readiness/accessibility gate. No visual/device/accessibility acceptance is claimed yet.
+- Explicit remaining Heracles parity: multi-agent/group chat and subagent runtime, true local LLM inference, end-to-end browser/device capability audit, and full persistent-agent lifecycle.
+- No device-level test, merge, deployment, release or production change is claimed. Keep PR #23 open/Draft/unmerged and main unchanged.
 
 
 ## Active work — Package 1 product inventory (2026-12-30)

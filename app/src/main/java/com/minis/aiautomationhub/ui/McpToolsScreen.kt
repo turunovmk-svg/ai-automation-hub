@@ -33,13 +33,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.mcp.McpClient
 import com.minis.aiautomationhub.mcp.McpConnectionState
+import com.minis.aiautomationhub.mcp.McpValidator
 import com.minis.aiautomationhub.mcp.McpClientImpl
 import com.minis.aiautomationhub.mcp.McpConnectionResult
-import com.minis.aiautomationhub.mcp.McpConnectionState
 import com.minis.aiautomationhub.mcp.McpServerConfig
 import com.minis.aiautomationhub.mcp.McpToolsResult
 import com.minis.aiautomationhub.mcp.McpTool
-import com.minis.aiautomationhub.mcp.bridge.McpToolCatalog
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 
@@ -47,15 +46,11 @@ import com.minis.aiautomationhub.ui.hubTypography
 fun McpToolsScreen(
     context: Context,
     mcpClient: McpClient,
-    onToolClick: (McpTool) -> Unit = {},
-    onRefresh: () -> Unit = {},
     onConnectServer: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
     val scope = rememberCoroutineScope()
-
-    val catalog = remember { McpToolCatalog(mcpClient) }
 
     var tools by remember { mutableStateOf(emptyList<McpTool>()) }
     var loading by remember { mutableStateOf(false) }
@@ -75,7 +70,7 @@ fun McpToolsScreen(
                 is McpToolsResult.AuthFailed -> errorMessage = "Требуется повторная авторизация: ${result.message}"
             }
         } catch (e: Exception) {
-            errorMessage = "Ошибка загрузки инструментов: ${e.message}"
+            errorMessage = "Не удалось загрузить инструменты. Проверьте подключение и настройки MCP."
         } finally {
             loading = false
         }
@@ -95,6 +90,16 @@ fun McpToolsScreen(
                 title = "Инструменты",
                 subtitle = "МСР · АВТОМАТИЗАЦИЯ · ДЕЙСТВИЯ"
             )
+            Button(
+                onClick = { scope.launch { refreshTools() } },
+                enabled = !loading,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
+                shape = HubShape.none
+            ) {
+                Text(if (loading) "ОБНОВЛЕНИЕ…" else "ОБНОВИТЬ КАТАЛОГ", style = typography.monoMedium)
+            }
+
 
             val connectedCount = connections.count { it.state == com.minis.aiautomationhub.mcp.McpConnectionState.CONNECTED }
             if (connectedCount == 0) {

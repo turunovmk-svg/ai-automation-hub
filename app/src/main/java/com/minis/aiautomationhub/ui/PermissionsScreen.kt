@@ -45,7 +45,7 @@ import com.minis.aiautomationhub.ui.hubTypography
  * Показывает:
  * - список инструментов и их требования к разрешениям
  * - историю событий безопасности (кто, что, когда, результат)
- * - возможность предоставить/отозвать подтверждение для ожидающих действий
+ * - действующие правила доступа и журнал решений безопасности
  *
  * Все проверки выполняются на уровне исполнения, а не только скрывают
  * элементы в интерфейсе.
@@ -55,8 +55,6 @@ fun PermissionsScreen(
     context: Context,
     securityGuard: SecurityGuard,
     authorizationChecker: AuthorizationChecker,
-    onRequestPermission: (String) -> Unit = {},
-    onRevokePermission: (String) -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -83,7 +81,13 @@ fun PermissionsScreen(
 
             commonMasthead(
                 title = "Разрешения",
-                subtitle = "ДОСТУПЫ · ПОДТВЕРЖДЕНИЯ · АУДИТ"
+                subtitle = "ПОЛИТИКА ДОСТУПА · АУДИТ"
+            )
+            Text(
+                text = "Этот экран показывает правила исполнения и журнал решений. Системные разрешения Android изменяются в настройках устройства.",
+                style = typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
             )
 
             // Требования к разрешениям по инструментам

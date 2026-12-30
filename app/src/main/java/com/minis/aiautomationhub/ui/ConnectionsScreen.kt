@@ -44,7 +44,6 @@ import com.minis.aiautomationhub.mcp.McpConfigStoreResult
 import com.minis.aiautomationhub.mcp.McpExtraHeadersResult
 import com.minis.aiautomationhub.mcp.McpValidator
 import com.minis.aiautomationhub.mcp.parseMcpExtraHeaders
-import com.minis.aiautomationhub.secret.CredentialStore
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 
@@ -63,10 +62,7 @@ import com.minis.aiautomationhub.ui.hubTypography
 fun ConnectionsScreen(
     context: Context,
     mcpClient: McpClient,
-    credentialStore: CredentialStore,
-    onAddMcpServer: () -> Unit = {},
     onTestConnection: suspend (McpServerConfig) -> McpConnectionResult = { config -> mcpClient.connect(config) },
-    onRemoveServer: (String) -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -93,7 +89,7 @@ fun ConnectionsScreen(
                     when (val result = mcpClient.connect(config)) {
                         is McpConnectionResult.Success -> Unit
                         is McpConnectionResult.AuthFailed -> addError = "Ошибка авторизации MCP-сервера: " + result.message
-                        is McpConnectionResult.Error -> addError = result.message
+                        is McpConnectionResult.Error -> addError = McpValidator.redactSensitiveText(result.message)
                     }
                 }
             }
@@ -255,7 +251,7 @@ fun ConnectionsScreen(
                                             McpConnectionState.CONNECTING -> "ПОДКЛЮЧЕНИЕ…" to colors.plot
                                             McpConnectionState.CONNECTED -> "ПОДКЛЮЧЁН · ${conn.toolCount} инструментов" to colors.plot
                                             McpConnectionState.AUTH_FAILED -> "ОШИБКА АВТОРИЗАЦИИ" to colors.error
-                                            McpConnectionState.ERROR -> "ОШИБКА: ${conn.lastError ?: "неизвестно"}" to colors.error
+                                            McpConnectionState.ERROR -> "ОШИБКА: ${McpValidator.redactSensitiveText(conn.lastError ?: "неизвестно")}" to colors.error
                                         }
                                         Text(
                                             text = statusText,

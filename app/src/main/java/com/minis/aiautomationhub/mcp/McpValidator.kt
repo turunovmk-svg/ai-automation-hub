@@ -59,6 +59,20 @@ object McpValidator {
         }
     }
 
+    /** Redact credentials and URL query/fragment data from untrusted transport errors. */
+    fun redactSensitiveText(message: String): String {
+        val urlPattern = Regex("""https?://[^\s"'<>]+""", RegexOption.IGNORE_CASE)
+        var safe = urlPattern.replace(message) { match ->
+            val raw = match.value
+            val trailing = raw.takeLastWhile { it in ".,;:!?)" }
+            redactUrl(raw.dropLast(trailing.length)) + trailing
+        }
+        safe = Regex("""(?i)\bBearer\s+[^\s,;]+""").replace(safe, "Bearer [скрыто]")
+        safe = Regex("""(?i)\b(token|secret|api[_-]?key|authorization)\s*[:=]\s*[^,\s;]+""")
+            .replace(safe, "\$1=[скрыто]")
+        return safe.take(500)
+    }
+
     fun checkToolName(name: String): String? {
         if (name.isBlank()) {
             return "Имя инструмента не может быть пустым"
