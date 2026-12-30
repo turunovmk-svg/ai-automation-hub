@@ -42,7 +42,9 @@ data class PersistentTaskSnapshot(
         taskId.isNotBlank() &&
             revision >= 0 &&
             completedSteps >= 0 &&
-            completedSteps <= limits.maxSteps &&
+            limits.maxSteps in 1..10_000 &&
+            limits.deadlineAtEpochMs > 0 &&
+            limits.maxConsecutiveFailures in 0..20 &&
             updatedAtEpochMs >= 0 &&
             (state == PersistentTaskState.WAITING_APPROVAL) == (pendingApprovalId != null) &&
             pendingApprovalId?.isNotBlank() != false
@@ -114,7 +116,7 @@ fun transitionPersistentTask(
         PersistentTransitionResult.Denied(reason)
 
     if (!current.isStructurallyValid()) return deny(PersistentTransitionDenial.INVALID_SNAPSHOT)
-    if (context.nowEpochMs < current.updatedAtEpochMs || context.nowEpochMs < 0) {
+    if (context.nowEpochMs < current.updatedAtEpochMs || context.nowEpochMs < 0 || current.revision == Long.MAX_VALUE) {
         return deny(PersistentTransitionDenial.INVALID_SNAPSHOT)
     }
     if (target !in allowedPersistentTransitions.getValue(current.state)) {
@@ -123,7 +125,9 @@ fun transitionPersistentTask(
     if (context.nowEpochMs >= current.limits.deadlineAtEpochMs) {
         return deny(PersistentTransitionDenial.DEADLINE_EXPIRED)
     }
-    if (nextCompletedSteps !in 0..current.limits.maxSteps) {
+    if (nextCompletedSteps !in 0..current.limits.maxSteps ||
+        (target == PersistentTaskState.RUNNING && nextCompletedSteps >= current.limits.maxSteps)
+    ) {
         return deny(PersistentTransitionDenial.STEP_BUDGET_EXHAUSTED)
     }
     if (target == PersistentTaskState.RUNNING &&

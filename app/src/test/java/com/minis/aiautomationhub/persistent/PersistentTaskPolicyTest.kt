@@ -66,11 +66,25 @@ class PersistentTaskPolicyTest {
         val current = snapshot(PersistentTaskState.RUNNING)
         assertEquals(
             PersistentTransitionDenial.DEADLINE_EXPIRED,
-            (transitionPersistentTask(current, PersistentTaskState.PAUSED, context(now = 50_000L)) as PersistentTransitionResult.Denied).reason
+            (transitionPersistentTask(current, PersistentTaskState.PAUSE_REQUESTED, context(now = 50_000L)) as PersistentTransitionResult.Denied).reason
         )
         assertEquals(
             PersistentTransitionDenial.STEP_BUDGET_EXHAUSTED,
-            (transitionPersistentTask(current, PersistentTaskState.PAUSED, context(), nextCompletedSteps = 11) as PersistentTransitionResult.Denied).reason
+            (transitionPersistentTask(current, PersistentTaskState.PAUSE_REQUESTED, context(), nextCompletedSteps = 11) as PersistentTransitionResult.Denied).reason
+        )
+    }
+
+    @Test
+    fun taskAtStepBudgetCannotEnterOrResumeRunning() {
+        val idleAtLimit = snapshot(PersistentTaskState.IDLE, completed = 10)
+        assertEquals(
+            PersistentTransitionDenial.STEP_BUDGET_EXHAUSTED,
+            (transitionPersistentTask(idleAtLimit, PersistentTaskState.RUNNING, context()) as PersistentTransitionResult.Denied).reason
+        )
+        val pausedAtLimit = snapshot(PersistentTaskState.PAUSED, completed = 10)
+        assertEquals(
+            PersistentTransitionDenial.STEP_BUDGET_EXHAUSTED,
+            (transitionPersistentTask(pausedAtLimit, PersistentTaskState.RUNNING, context(resume = true, checkpoint = true)) as PersistentTransitionResult.Denied).reason
         )
     }
 
