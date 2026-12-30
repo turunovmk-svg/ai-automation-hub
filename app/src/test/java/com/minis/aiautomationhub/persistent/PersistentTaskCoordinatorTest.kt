@@ -76,6 +76,22 @@ class PersistentTaskCoordinatorTest {
     }
 
     @Test
+    fun interruptedRunningTaskMovesToRecoveryRequiredAndExpiredTaskFailsClosed() {
+        val fake = FakeDocument()
+        val coordinator = fake.coordinator()
+        coordinator.create("active", limits, 1_000L)
+        coordinator.transition("active", PersistentTaskState.RUNNING, context())
+        coordinator.create("expired", limits.copy(deadlineAtEpochMs = 3_000L), 1_000L)
+        coordinator.transition("expired", PersistentTaskState.RUNNING, context())
+
+        val result = coordinator.reconcileAfterProcessRestart(4_000L)
+        assertEquals(2, result.size)
+        val tasks = (coordinator.list() as PersistentTaskStoreResult.Success).tasks
+        assertEquals(PersistentTaskState.RECOVERY_REQUIRED, tasks.first { it.taskId == "active" }.state)
+        assertEquals(PersistentTaskState.FAILED, tasks.first { it.taskId == "expired" }.state)
+    }
+
+    @Test
     fun storageFailurePreventsStateTransitionFromBeingReportedAsApplied() {
         val coordinator = FakeDocument(failWrite = true).coordinator()
         val result = coordinator.create("task-1", limits, 1_000L)

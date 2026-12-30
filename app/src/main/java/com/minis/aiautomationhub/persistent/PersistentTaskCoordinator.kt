@@ -95,5 +95,56 @@ class PersistentTaskCoordinator(private val repository: PersistentTaskRepository
         }
     }
 
+    /**
+     * Called once when a new app process starts. Metadata that says work was active in a prior
+     * process is never treated as proof that it is still running. Without a verified runner
+     * checkpoint it moves to RECOVERY_REQUIRED (or FAILED if its deadline expired).
+     */
+    fun reconcileAfterProcessRestart(nowEpochMs: Long): List<PersistentCommandResult> {
+        val stored = repository.list()
+        if (stored is PersistentTaskStoreResult.Failure) {
+            return listOf(PersistentCommandResult.Rejected(
+                reason = PersistentCommandFailure.STORE_FAILURE,
+                storeFailure = stored.reason
+            ))
+        }
+        val activeStates = setOf(
+            PersistentTaskState.RUNNING,
+            PersistentTaskState.PAUSE_REQUESTED,
+            PersistentTaskState.PAUSED
+        )
+        return (stored as PersistentTaskStoreResult.Success).tasks
+            .filter { it.state in activeStates }
+            .map { snapshot ->
+                val target = if (nowEpochMs >= snapshot.limits.deadlineAtEpochMs) {
+                    PersistentTaskState.FAILED
+                } else {
+                    PersistentTaskState.RECOVERY_REQUIRED
+                }
+                transition(
+                    taskId = snapshot.taskId,
+                    target = target,
+                    context = PersistentTransitionContext(nowEpochMs = nowEpochMs),
+                    nextCompletedSteps = snapshot.completedSteps
+                )
+            }
+    }
+
     fun list(): PersistentTaskStoreResult = repository.list()
+}
+
+
+/** One reconciliation attempt per process; storage failures remain retryable in this process. */
+object PersistentTaskRecoveryBootstrap {
+    private val reconciled = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    @Synchronized
+    fun reconcile(context: Context): List<PersistentCommandResult> {
+        if (reconciled.get()) return emptyList()
+        val result = PersistentTaskCoordinator.from(context.applicationContext)
+            .reconcileAfterProcessRestart(System.currentTimeMillis())
+        val reconciliationFailed = result.any { it is PersistentCommandResult.Rejected }
+        if (!reconciliationFailed) reconciled.set(true)
+        return result
+    }
 }

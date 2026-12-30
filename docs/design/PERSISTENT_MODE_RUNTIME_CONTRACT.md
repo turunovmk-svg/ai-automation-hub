@@ -21,7 +21,7 @@ A user submits one task and the agent continues through bounded multi-step work 
 2. **Encrypted metadata repository — implemented foundation:** encrypted document, bounded size/count, optimistic revision checks, read-after-write verification, corrupt/unreadable storage fail-closed tests. No prompt or action payload is stored in the lifecycle record.
 3. **Coordinator — implemented foundation:** transitions are policy-checked and persisted before the coordinator reports them applied; approval IDs remain exact-match bound. It does not launch external side effects and is not yet connected to ScriptRunner or the MCP agent loop.
 4. **Runner orchestration — NOT COMPLETE:** requires a checkpointed bounded loop; pause/stop cancellation; approval round-trip; no side-effect replay; explicit process-death recovery.
-5. **Operator UI — NOT COMPLETE:** task detail, objective, next action, pause/resume/stop, approvals, budget/deadline and recovery reasons.
+5. **Operator UI — PARTIAL:** History shows persisted task states and clearly flags RECOVERY_REQUIRED; terminal records can be deleted. Task detail, objective, next action, pause/resume/stop and approval controls are still NOT COMPLETE.
 6. **Verification — IN PROGRESS:** exact-head CI and tests must pass; process-death/concurrency/idempotency and device validation remain.
 
 ## Acceptance gate

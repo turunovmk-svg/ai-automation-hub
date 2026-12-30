@@ -30,6 +30,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        runCatching {
+            val recovery = com.minis.aiautomationhub.persistent.PersistentTaskRecoveryBootstrap
+                .reconcile(applicationContext)
+            if (recovery.any { it is com.minis.aiautomationhub.persistent.PersistentCommandResult.Rejected }) {
+                android.util.Log.w("PersistentTaskRecovery", "Some task states could not be reconciled")
+            }
+        }.onFailure {
+            android.util.Log.w("PersistentTaskRecovery", "Persistent task recovery check failed")
+        }
         requestNotificationPermissionIfNeeded()
         // Постоянное Keystore-хранилище секретов (in-memory до инициализации)
         AppSecrets.init(com.minis.aiautomationhub.android.AndroidSecretStore(this))

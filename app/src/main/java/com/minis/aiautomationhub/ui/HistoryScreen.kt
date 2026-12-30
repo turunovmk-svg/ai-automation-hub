@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.ui
 
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -28,6 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.script.ExecutionRecord
+import com.minis.aiautomationhub.persistent.PersistentTaskRepository
+import com.minis.aiautomationhub.persistent.PersistentTaskSnapshot
+import com.minis.aiautomationhub.persistent.PersistentTaskState
+import com.minis.aiautomationhub.persistent.PersistentTaskStoreResult
+import com.minis.aiautomationhub.persistent.PersistentTaskWriteResult
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.script.ScriptDefinition
@@ -53,6 +59,23 @@ fun HistoryScreen(
 
     var scripts by remember { mutableStateOf(repository.getScripts()) }
     var executionHistory by remember { mutableStateOf(repository.getExecutionHistory()) }
+    val persistentRepository = remember(context) { PersistentTaskRepository.from(context) }
+    var persistentTasks by remember { mutableStateOf(emptyList<PersistentTaskSnapshot>()) }
+    var persistentTaskError by remember { mutableStateOf<String?>(null) }
+
+    fun refreshPersistentTasks() {
+        when (val result = persistentRepository.list()) {
+            is PersistentTaskStoreResult.Success -> {
+                persistentTasks = result.tasks
+                persistentTaskError = null
+            }
+            is PersistentTaskStoreResult.Failure -> {
+                persistentTaskError = "Не удалось прочитать состояние длительных задач: " + result.reason.name
+            }
+        }
+    }
+
+    LaunchedEffect(persistentRepository) { refreshPersistentTasks() }
 
     // Repository snapshots are not observable: refresh when returning to the app.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -61,6 +84,7 @@ fun HistoryScreen(
             if (event == Lifecycle.Event.ON_RESUME) {
                 scripts = repository.getScripts()
                 executionHistory = repository.getExecutionHistory()
+                refreshPersistentTasks()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -84,6 +108,66 @@ fun HistoryScreen(
                 title = "Журнал",
                 subtitle = if (executionHistory.isEmpty()) "ЗАПУСКОВ НЕТ" else "ЗАПУСКОВ: ${executionHistory.size}"
             )
+            if (persistentTasks.isNotEmpty() || persistentTaskError != null) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("ДЛИТЕЛЬНЫЕ ЗАДАЧИ · PERSISTENT MODE", style = typography.monoSmall, color = colors.plot)
+                    persistentTaskError?.let { Text(it, style = typography.bodySmall, color = colors.error) }
+                    persistentTasks.take(10).forEach { task ->
+                        val stateColor = when (task.state) {
+                            PersistentTaskState.COMPLETED -> colors.plot
+                            PersistentTaskState.FAILED -> colors.error
+                            PersistentTaskState.STOPPED -> colors.onSurfaceVariant
+                            PersistentTaskState.RECOVERY_REQUIRED -> colors.warning
+                            PersistentTaskState.WAITING_APPROVAL -> colors.warning
+                            else -> colors.onSurface
+                        }
+                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(task.taskId.take(24), style = typography.monoSmall, color = colors.onSurface)
+                                Text(task.state.name, style = typography.monoSmall, color = stateColor)
+                            }
+                            Text(
+                                "Шаги: " + task.completedSteps + "/" + task.limits.maxSteps,
+                                style = typography.bodySmall,
+                                color = colors.onSurfaceVariant
+                            )
+                            if (task.state == PersistentTaskState.RECOVERY_REQUIRED) {
+                                Text(
+                                    "Требуется ручное восстановление. Автоматический перезапуск запрещён.",
+                                    style = typography.bodySmall,
+                                    color = colors.warning
+                                )
+                            }
+                            if (task.state in setOf(PersistentTaskState.COMPLETED, PersistentTaskState.FAILED, PersistentTaskState.STOPPED)) {
+                                Button(
+                                    onClick = {
+                                        when (persistentRepository.delete(task.taskId, task.revision)) {
+                                            is PersistentTaskWriteResult.Saved -> refreshPersistentTasks()
+                                            is PersistentTaskWriteResult.Failure -> persistentTaskError = "Не удалось удалить запись длительной задачи."
+                                        }
+                                    },
+                                    modifier = Modifier.height(HubComponent.ghostButtonHeight),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                                    shape = HubShape.none
+                                ) {
+                                    Text("УДАЛИТЬ ЗАПИСЬ", style = typography.monoSmall, color = colors.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                    if (persistentTasks.size > 10) {
+                        Text("Показаны первые 10 из " + persistentTasks.size + " записей.", style = typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                }
+            }
+
 
             // Compact filters keep long journals usable without hiding the source data.
             Row(
