@@ -85,8 +85,8 @@ jobs:
           const payload = await response.json();
           if (!payload.success) throw new Error('Cloudflare could not inspect staging migration ledger');
           const columns = payload.result?.[0]?.results?.map(row => row.name) ?? [];
-          if (!columns.includes('name')) {
-            throw new Error(`Staging migration ledger schema mismatch: expected Wrangler column "name"; found ${columns.join(', ')}. No schema/data was modified. Repair staging ledger explicitly before retrying.`);
+          if (!columns.includes('id') || !columns.includes('name')) {
+            throw new Error(`Staging migration ledger schema mismatch: expected Wrangler columns "id" and "name"; found ${columns.join(', ')}. No schema/data was modified. Repair staging ledger explicitly before retrying.`);
           }
           NODE
       - name: Apply staging D1 migrations
