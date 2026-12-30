@@ -690,6 +690,10 @@ function isWorkflowApiPath(path: string): boolean {
 async function resolveAuthenticatedOwner(request: Request, env: Env): Promise<string | undefined> {
   const runtime = env as Env & { AUTH_SECRET?: string; DB?: D1Database; AUTH_DB?: D1Database; ENVIRONMENT?: string };
   const staging = runtime.ENVIRONMENT === 'staging';
+  if (staging && typeof runtime.AUTH_SECRET === 'string') {
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(runtime.AUTH_SECRET)));
+    console.info('Staging auth secret fingerprint', Array.from(digest).map(v => v.toString(16).padStart(2, '0')).join('').slice(0, 12));
+  }
   const reject = (reason: string): undefined => {
     if (staging) console.warn('Staging auth rejected request', { reason });
     return undefined;
