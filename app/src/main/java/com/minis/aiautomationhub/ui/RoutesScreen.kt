@@ -50,6 +50,7 @@ import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.script.NodePosition
 import com.minis.aiautomationhub.script.commitGraphNodePositionIfSaved
 import com.minis.aiautomationhub.script.ScriptDefinition
+import com.minis.aiautomationhub.script.CheckpointResetResult
 import com.minis.aiautomationhub.script.ScriptGraphBuilder
 import com.minis.aiautomationhub.script.ScriptGraphValidator
 import com.minis.aiautomationhub.script.Severity
@@ -988,13 +989,18 @@ fun RoutesScreen(
                                     return@TextButton
                                 }
                                 runScope.launch {
-                                    val cleared = withContext(Dispatchers.IO) {
+                                    val resetResult = withContext(Dispatchers.IO) {
                                         runner.clearCheckpointIfIdle(target.id)
                                     }
-                                    validationMessage = if (cleared) {
-                                        "Контрольная точка удалена. Следующий запуск начнётся с начала; проверьте, не повторятся ли внешние действия."
-                                    } else {
-                                        "Не удалось подтвердить удаление контрольной точки. Новый запуск заблокирован до восстановления защищённого хранилища или повторной проверки."
+                                    validationMessage = when (resetResult) {
+                                        CheckpointResetResult.CLEARED ->
+                                            "Контрольная точка удалена. Следующий запуск начнётся с начала; проверьте, не повторятся ли внешние действия."
+                                        CheckpointResetResult.ALREADY_RUNNING ->
+                                            "Нельзя сбросить контрольную точку во время выполнения сценария."
+                                        CheckpointResetResult.PENDING_CONFIRMATION ->
+                                            "Сначала разрешите или отклоните ожидающее подтверждение. Сброс контрольной точки не должен оставлять подтверждение без безопасного продолжения."
+                                        CheckpointResetResult.STORAGE_UNAVAILABLE_OR_CLEAR_FAILED ->
+                                            "Не удалось подтвердить удаление контрольной точки. Новый запуск заблокирован до восстановления защищённого хранилища или повторной проверки."
                                     }
                                 }
                             }
