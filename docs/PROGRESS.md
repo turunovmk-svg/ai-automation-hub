@@ -1,14 +1,15 @@
 # Progress — AI Automation Hub
 
-## Latest audit batch — 2026-12-30
+## Latest audit batch — 2026-12-30 (checkpoint reset API visibility)
 
-- Code HEAD: `fb0c36cdca5e7b3b9403be973f926d3fae1b9eaa`; commits `e0e7a07`, `07acd4c`, `9394451`, `fb0c36c`.
-- Fixed reset/approval race: checkpoint reset shares the decision lock and fails closed while unresolved confirmation exists.
-- Reset API now reports typed outcomes; Routes UI explains when reset is blocked by an active run, unresolved confirmation, or secure-storage failure.
-- CI [#52747792602](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52747792602) passed backend and Android compile/JVM unit tests on prior code HEAD `07acd4cd0e9770110138bb5dac97b06583ba2a5f`.
-- Follow-up commits `9394451` and `fb0c36c` do not yet have exact-head CI evidence. APK packaging/upload and device tests were not performed.
-- PR #23 remains open/Draft/unmerged; main base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
-- Next: obtain exact-head CI for `fb0c36c`, then continue checkpoint recovery and provider/browser audit. No completion percentage asserted.
+- Current branch HEAD at checkpoint start: `c8b61008e5bb70e8211563c79a1180f0ecf8cd31`; documentation checkpoint commits will advance the branch further.
+- Previous exact-head CI [#52748390792](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52748390792) failed Android compilation with: public function exposes internal return type `CheckpointResetResult`. Backend job passed.
+- Fixed in `c8b61008e5bb70e8211563c79a1180f0ecf8cd31` by making `CheckpointResetResult` public, matching public method `ScriptRunner.clearCheckpointIfIdle` and its UI caller.
+- Exact-head CI [#52756667237](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52756667237) was started for `c8b6100`; backend passed, Android compile/JVM tests were still in progress at last poll. Do not mark the code verified until Android concludes.
+- Reset/approval race guard remains: the reset path shares the confirmation decision lock, reserves the script ID, and refuses reset while unresolved confirmation exists; UI displays typed outcomes.
+- APK packaging/artifact upload were not requested; no device test was performed.
+- PR #23 must remain open/Draft/unmerged and base SHA remain `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Next: verify current exact-head CI, fix any failure, then continue checkpoint/process-death recovery and concurrency tests. No completion percentage asserted.
 ---
 
 Updated: 2026-12-30 (UTC)
