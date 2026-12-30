@@ -23,6 +23,16 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - Latest branch change replaces unbounded confirmation-decision monitors with fixed-size lock striping and tests deterministic/range-safe stripe assignment including `Int.MIN_VALUE`.
 - Browser warning still explicitly documents that proxy socket pinning does not prove WebView used the tunnel or pin the WebView socket IP.
 
+## Latest audit batch — 2026-12-30
+
+- Code changes: `e0e7a07c3676967bfdfbbb2a69fa8e09ed9cc3a0` (checkpoint reset guard) and `07acd4cd0e9770110138bb5dac97b06583ba2a5f` (regression tests).
+- Confirmed race: checkpoint reset could interleave with approval/rejection and invalidate a checkpoint while leaving an unresolved pending-confirmation row.
+- Fix: `clearCheckpointIfIdle` now uses the same per-workflow decision lock as approve/reject/orphan cleanup, reserves the execution slot, and refuses reset if an unresolved confirmation exists. The reset remains explicit and never auto-runs.
+- Added policy tests for reset denied with a pending approval and allowed without one.
+- CI run [#52747792602](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52747792602): backend job passed; Android compile/JVM unit tests were running at checkpoint time. No APK packaging, artifact upload, or device test.
+- PR body updated with this audit batch. PR #23 remains open/Draft/unmerged; base SHA unchanged.
+- After documentation commits, verify CI on the latest docs HEAD before treating it as the final verified branch endpoint.
+
 ## Product and design
 - Android package: `com.minis.aiautomationhub`; minSdk 26, target/compileSdk 34.
 - Single free AI automation hub; user describes a task and app builds/runs a workflow.
