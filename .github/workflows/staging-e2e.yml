@@ -70,10 +70,12 @@ jobs:
             echo "E2E_QUEUE_FAILURE_TOKEN=$E2E_QUEUE_FAILURE_TOKEN"
           } >> "$GITHUB_ENV"
       - name: Verify staging migration ledger compatibility
-        working-directory: backend
+        shell: bash
         run: |
-          node --input-type=module <<'NODE'
-          const id = process.env.ACCOUNT_DB_ID;
+          set -euo pipefail
+          for id in "$ACCOUNT_DB_ID" "$WORKFLOW_DB_ID"; do
+            node --input-type=module - "$id" <<'NODE'
+          const id = process.argv[2];
           const account = process.env.CLOUDFLARE_ACCOUNT_ID;
           const token = process.env.CLOUDFLARE_API_TOKEN;
           const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${id}/query`, {
@@ -86,9 +88,10 @@ jobs:
           if (!payload.success) throw new Error('Cloudflare could not inspect staging migration ledger');
           const columns = payload.result?.[0]?.results?.map(row => row.name) ?? [];
           if (!columns.includes('id') || !columns.includes('name')) {
-            throw new Error(`Staging migration ledger schema mismatch: expected Wrangler columns "id" and "name"; found ${columns.join(', ')}. No schema/data was modified. Repair staging ledger explicitly before retrying.`);
+            throw new Error(`Staging D1 ${id} migration ledger schema mismatch: expected columns "id" and "name"; found ${columns.join(', ')}. No schema/data was modified.`);
           }
           NODE
+          done
       - name: Apply staging D1 migrations
         working-directory: backend
         run: |
