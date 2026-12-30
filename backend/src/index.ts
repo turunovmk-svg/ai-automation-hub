@@ -617,7 +617,7 @@ async function publishPendingOutbox(env: Env): Promise<void> {
   }, 10).publishBatch(10)
 }
 async function consumeWorkflowMessage(message: Message<WorkflowQueueMessage>, env: Env): Promise<void> {
-  const runtime = env as Env & { DB?: D1Database; ENVIRONMENT?: string }
+  const runtime = env as unknown as { DB?: D1Database; ENVIRONMENT?: string }
   const body = message.body
   if (!body || typeof body.runId !== 'string' || !/^run_[A-Za-z0-9_-]{1,160}$/.test(body.runId)) { message.ack(); return }
   if (!runtime.DB && runtime.ENVIRONMENT === 'production') { message.retry(); return }
