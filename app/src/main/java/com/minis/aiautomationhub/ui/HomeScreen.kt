@@ -367,21 +367,6 @@ fun HomeScreen(
                 onScriptClick = onScriptClick
             )
 
-            // Кнопка создания сценария
-            Button(
-                onClick = onCreateScript,
-                modifier = Modifier.fillMaxWidth().height(HubComponent.buttonHeight),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = colors.plot,
-                    contentColor = colors.plotInverse
-                ),
-                shape = HubShape.none
-            ) {
-                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = "+", style = typography.headlineLarge, color = colors.plotInverse)
-                    Text(text = "СОЗДАТЬ ПУСТОЙ ПЛАН", style = typography.monoMedium, color = colors.plotInverse)
-                }
-            }
         }
     }
 
