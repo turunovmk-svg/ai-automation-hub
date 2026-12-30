@@ -650,8 +650,11 @@ export default {
       return errorResponse('INTERNAL_ERROR', 'Internal server error', 500, true)
     }
   },
-  async queue(batch: MessageBatch<WorkflowQueueMessage>, env: Env): Promise<void> {
-    for (const message of batch.messages) { try { await consumeWorkflowMessage(message, env) } catch { message.retry() } }
+  async queue(batch: MessageBatch<unknown>, env: Env): Promise<void> {
+    for (const rawMessage of batch.messages) {
+      const message = rawMessage as Message<WorkflowQueueMessage>
+      try { await consumeWorkflowMessage(message, env) } catch { message.retry() }
+    }
   },
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(publishPendingOutbox(env))
