@@ -1277,7 +1277,10 @@ export default {
       } else {
         response = json({ success: false, error: "Not found" }, 404);
       }
-    } catch {
+    } catch (error) {
+      // Keep the public error generic, but retain a bounded diagnostic in Worker logs.
+      const message = error instanceof Error ? error.message.slice(0, 300) : "Unknown runtime error";
+      console.error("Account API request failed", { path: url.pathname, error: message });
       response = json({ success: false, error: "Internal server error" }, 500);
     }
     return response;
