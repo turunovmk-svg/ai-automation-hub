@@ -775,22 +775,7 @@ private fun ScreenContent(
                     mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance(),
                     credentialStore = CredentialStore.getInstance(context),
                     onAddMcpServer = {},
-                    onTestConnection = { config ->
-                        scope.launch {
-                            val result = McpClientImpl.getInstance().connect(config)
-                            when (result) {
-                                is com.minis.aiautomationhub.mcp.McpConnectionResult.Success -> {
-                                    // Успех
-                                }
-                                is com.minis.aiautomationhub.mcp.McpConnectionResult.AuthFailed -> {
-                                    // Ошибка авторизации
-                                }
-                                is com.minis.aiautomationhub.mcp.McpConnectionResult.Error -> {
-                                    // Ошибка подключения
-                                }
-                            }
-                        }
-                    },
+                    onTestConnection = { config -> McpClientImpl.getInstance().connect(config) },
                     onRemoveServer = { serverId ->
                         scope.launch {
                             McpClientImpl.getInstance().removeServer(serverId)

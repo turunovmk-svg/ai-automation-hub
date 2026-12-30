@@ -65,7 +65,7 @@ fun ConnectionsScreen(
     mcpClient: McpClient,
     credentialStore: CredentialStore,
     onAddMcpServer: () -> Unit = {},
-    onTestConnection: (McpServerConfig) -> Unit = {},
+    onTestConnection: suspend (McpServerConfig) -> McpConnectionResult = { config -> mcpClient.connect(config) },
     onRemoveServer: (String) -> Unit = {},
 ) {
     val colors = hubColors()
@@ -99,6 +99,23 @@ fun ConnectionsScreen(
             }
         }
         connectionRevision++
+    }
+
+    suspend fun testServer(config: McpServerConfig) {
+        testingServerId = config.id
+        addError = null
+        try {
+            when (val result = onTestConnection(config)) {
+                is McpConnectionResult.Success -> addError = null
+                is McpConnectionResult.AuthFailed -> addError = "Ошибка авторизации MCP-сервера. Проверьте токен и заголовки."
+                is McpConnectionResult.Error -> addError = result.message
+            }
+        } catch (_: Exception) {
+            addError = "Не удалось проверить MCP-подключение. Проверьте URL, сеть и авторизацию."
+        } finally {
+            testingServerId = null
+            connectionRevision++
+        }
     }
 
     suspend fun addServer() {
@@ -138,7 +155,7 @@ fun ConnectionsScreen(
                 is McpConnectionResult.Error -> { addError = result.message; connectionRevision++ }
             }
         } catch (e: Exception) {
-            addError = "Ошибка подключения: ${e.message}"
+            addError = "Не удалось подключить MCP-сервер. Проверьте URL, сеть и авторизацию."
         } finally {
             addingServer = false
         }
@@ -253,21 +270,26 @@ fun ConnectionsScreen(
                                     ) {
                                         if (conn.state == McpConnectionState.CONNECTED) {
                                             Button(
-                                                onClick = { scope.launch { removeServer(conn.serverId); onRemoveServer(conn.serverId) } },
+                                                onClick = { scope.launch { removeServer(conn.serverId) } },
                                                 modifier = Modifier.height(HubComponent.ghostButtonHeight),
                                                 colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                                                 shape = HubShape.none
                                             ) {
                                                 Text("УДАЛИТЬ", style = typography.monoSmall, color = colors.error)
                                             }
-                                        } else if (conn.state == McpConnectionState.DISCONNECTED) {
+                                        } else if (conn.state != McpConnectionState.CONNECTING) {
                                             Button(
-                                                onClick = { onTestConnection(mcpClient.getServerConfig(conn.serverId) ?: McpServerConfig(conn.serverId, conn.name, transport = McpTransportType.HTTP, url = conn.url)) },
+                                                onClick = {
+                                                    val config = mcpClient.getServerConfig(conn.serverId)
+                                                        ?: McpServerConfig(conn.serverId, conn.name, transport = McpTransportType.HTTP, url = conn.url)
+                                                    scope.launch { testServer(config) }
+                                                },
                                                 modifier = Modifier.height(HubComponent.ghostButtonHeight),
+                                                enabled = testingServerId != conn.serverId,
                                                 colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                                                 shape = HubShape.none
                                             ) {
-                                                Text("ПРОВЕРИТЬ", style = typography.monoSmall, color = colors.plot)
+                                                Text(if (testingServerId == conn.serverId) "ПРОВЕРКА…" else "ПРОВЕРИТЬ", style = typography.monoSmall, color = colors.plot)
                                             }
                                         }
                                         if (testingServerId == conn.serverId) {
@@ -306,7 +328,7 @@ fun ConnectionsScreen(
                         TextField(
                             value = newServerUrl,
                             onValueChange = { newServerUrl = it },
-                            label = { Text("URL (только HTTPS)") },
+                            label = { Text("URL (HTTPS; HTTP — только localhost/локальная сеть)") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                         )

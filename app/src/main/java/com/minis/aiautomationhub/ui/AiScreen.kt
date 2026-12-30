@@ -19,6 +19,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import kotlinx.coroutines.CompletableDeferred
+import com.minis.aiautomationhub.ai.AiMessage
+import com.minis.aiautomationhub.ai.AiRole
+import com.minis.aiautomationhub.ai.AiTask
+import com.minis.aiautomationhub.mcp.McpClientImpl
+import com.minis.aiautomationhub.mcp.bridge.McpAiOrchestrator
+import com.minis.aiautomationhub.mcp.bridge.McpToolCatalog
+import com.minis.aiautomationhub.script.ScriptRunner
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
@@ -89,6 +99,10 @@ fun AiScreen(
     var secretName by remember { mutableStateOf(prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY") }
     var draft by remember { mutableStateOf<ScriptDefinition?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var agentBusy by remember { mutableStateOf(false) }
+    var agentResult by remember { mutableStateOf<String?>(null) }
+    var pendingMcpApproval by remember { mutableStateOf<PendingMcpToolApproval?>(null) }
+    var pendingMcpDecision by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
     val experienceMode = remember {
         context.getSharedPreferences("ai_automation_hub_settings", Context.MODE_PRIVATE)
             .getString("experience_mode", "simple") ?: "simple"
@@ -259,6 +273,127 @@ fun AiScreen(
                     Text(if (busy) "ГЕНЕРАЦИЯ…" else "СГЕНЕРИРОВАТЬ ЧЕРНОВИК", style = typography.monoMedium, color = colors.plotInverse)
                 }
 
+                Button(
+                    onClick = {
+                        if (description.isBlank()) {
+                            error = "Введите задачу для AI-агента"
+                            return@Button
+                        }
+                        if (!aiConfigured) {
+                            showProviderSettings = true
+                            error = "Сначала настройте endpoint, модель и API-ключ"
+                            return@Button
+                        }
+                        val endpointError = validateAiEndpointConfiguration(baseUrl.trim(), model, secretName)
+                        if (endpointError != null) {
+                            error = endpointError
+                            return@Button
+                        }
+                        agentBusy = true
+                        agentResult = null
+                        error = null
+                        val agentProvider = createConfiguredAiProvider(baseUrl.trim(), model.trim(), secretName.trim())
+                        val mcpClient = McpClientImpl.getInstance()
+                        val orchestrator = McpAiOrchestrator.create(
+                            provider = agentProvider,
+                            mcpClient = mcpClient,
+                            toolCatalog = McpToolCatalog(mcpClient),
+                            scriptExecutor = ScriptRunner(context)
+                        )
+                        val taskText = description.trim()
+                        val job = scope.launch {
+                            try {
+                                val result = withContext(Dispatchers.IO) {
+                                    orchestrator.orchestrate(
+                                        task = AiTask(
+                                            description = taskText,
+                                            context = listOf(AiMessage(AiRole.User, taskText)),
+                                            maxSteps = 10,
+                                            timeoutMs = 120_000
+                                        ),
+                                        userConfirmed = { toolName, arguments ->
+                                            val decision = CompletableDeferred<Boolean>()
+                                            withContext(Dispatchers.Main.immediate) {
+                                                pendingMcpApproval = PendingMcpToolApproval(
+                                                    toolName = toolName,
+                                                    argumentNames = arguments.keys.sorted()
+                                                )
+                                                pendingMcpDecision = decision
+                                            }
+                                            try {
+                                                decision.await()
+                                            } finally {
+                                                withContext(Dispatchers.Main.immediate) {
+                                                    if (pendingMcpDecision === decision) {
+                                                        pendingMcpDecision = null
+                                                        pendingMcpApproval = null
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                                agentResult = result.finalAnswer ?: result.error ?: "Агент завершил работу без текстового результата."
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                agentResult = "Не удалось выполнить задачу. Проверьте настройки AI и подключения MCP."
+                            } finally {
+                                agentBusy = false
+                            }
+                        }
+                        activeJob = job
+                    },
+                    modifier = Modifier.fillMaxWidth().height(HubComponent.buttonHeight),
+                    enabled = !busy && !agentBusy && description.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
+                    shape = HubShape.none
+                ) {
+                    Text(if (agentBusy) "АГЕНТ ВЫПОЛНЯЕТ…" else "ВЫПОЛНИТЬ КАК AI-АГЕНТ →", style = typography.monoMedium)
+                }
+
+                agentResult?.let { resultText ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+                            .background(colors.surfaceElevated, RoundedCornerShape(2.dp)).padding(12.dp)
+                    ) {
+                        Text("РЕЗУЛЬТАТ AI-АГЕНТА", style = typography.monoSmall, color = colors.plot)
+                        Text(resultText, style = typography.bodyMedium, color = colors.onSurface, modifier = Modifier.padding(top = 6.dp))
+                    }
+                }
+
+    pendingMcpApproval?.let { approval ->
+        AlertDialog(
+            onDismissRequest = {
+                pendingMcpDecision?.complete(false)
+                pendingMcpDecision = null
+                pendingMcpApproval = null
+            },
+            title = { Text("Подтвердить действие MCP?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Инструмент: " + approval.toolName)
+                    Text("Имена аргументов: " + (approval.argumentNames.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: "нет"))
+                    Text("Значения аргументов скрыты. Внешнее действие не начнётся без подтверждения.")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingMcpDecision?.complete(true)
+                    pendingMcpDecision = null
+                    pendingMcpApproval = null
+                }) { Text("РАЗРЕШИТЬ") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    pendingMcpDecision?.complete(false)
+                    pendingMcpDecision = null
+                    pendingMcpApproval = null
+                }) { Text("ОТКЛОНИТЬ") }
+            }
+        )
+    }
+
                 error?.let { msg ->
                     Text(
                         text = msg,
@@ -327,6 +462,28 @@ fun AiScreen(
 
     }
 }
+
+private data class PendingMcpToolApproval(
+    val toolName: String,
+    val argumentNames: List<String>
+)
+
+private fun createConfiguredAiProvider(
+    baseUrl: String,
+    model: String,
+    secretName: String
+): HttpAiProvider = HttpAiProvider(
+    baseUrl = baseUrl,
+    model = model,
+    apiKeySecretName = secretName,
+    secretStore = object : com.minis.aiautomationhub.script.SecretStore {
+        override fun get(name: String) = AppSecrets.get(name)
+        override fun put(name: String, value: String) = AppSecrets.put(name, value)
+        override fun delete(name: String) = AppSecrets.delete(name)
+        override fun names() = AppSecrets.names()
+        override fun replaceAll(values: Map<String, String>) = AppSecrets.replaceAll(values)
+    }
+)
 
 /** Короткая подпись шага для предпросмотра. */
 internal fun stepLabel(step: ScriptStep): String = when (step) {

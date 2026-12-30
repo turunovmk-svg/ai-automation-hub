@@ -17,11 +17,12 @@ A user submits one task and the agent continues through bounded multi-step work 
 - WorkManager is a scheduling mechanism, not proof of a persistent autonomous agent loop. Foreground-only browser/accessibility actions must yield a clear waiting-for-device state rather than pretend to run headlessly.
 
 ## Implementation stages
-1. **Policy/state machine (current first slice):** pure Kotlin transition contract and JVM tests. Not yet wired to storage or UI.
-2. **Durable repository:** encrypted/transactional task-state persistence, optimistic revision checks, recovery inspection, migration and fault-injection tests.
-3. **Runner orchestration:** checkpointed bounded task loop; pause/stop cancellation; approval round-trip; no side-effect replay; explicit recovery.
-4. **Operator UI:** task detail, current objective, next action, pause/resume/stop, approvals, budget/deadline, recovery reasons. Every button calls the durable repository/runner; no decorative toggles.
-5. **Verification:** process-death and storage-failure tests, concurrency/idempotency tests, exact-head Android/backend CI, then device test only under the existing authorization boundary.
+1. **Policy/state machine — implemented foundation:** pure Kotlin transition contract and JVM tests.
+2. **Encrypted metadata repository — implemented foundation:** encrypted document, bounded size/count, optimistic revision checks, read-after-write verification, corrupt/unreadable storage fail-closed tests. No prompt or action payload is stored in the lifecycle record.
+3. **Coordinator — implemented foundation:** transitions are policy-checked and persisted before the coordinator reports them applied; approval IDs remain exact-match bound. It does not launch external side effects and is not yet connected to ScriptRunner or the MCP agent loop.
+4. **Runner orchestration — NOT COMPLETE:** requires a checkpointed bounded loop; pause/stop cancellation; approval round-trip; no side-effect replay; explicit process-death recovery.
+5. **Operator UI — NOT COMPLETE:** task detail, objective, next action, pause/resume/stop, approvals, budget/deadline and recovery reasons.
+6. **Verification — IN PROGRESS:** exact-head CI and tests must pass; process-death/concurrency/idempotency and device validation remain.
 
 ## Acceptance gate
-Persistent Mode is not complete until stages 2–5 are implemented and tested. The policy introduced in this commit is a foundation only; it must not be exposed as a working feature before runtime wiring.
+Persistent Mode is not complete until runner orchestration, operator UI and recovery verification are implemented and tested. The metadata repository/coordinator are foundations only; they must not be exposed as a working autonomous feature before runtime wiring.

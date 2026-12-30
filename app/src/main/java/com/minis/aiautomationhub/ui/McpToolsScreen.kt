@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.mcp.McpClient
+import com.minis.aiautomationhub.mcp.McpConnectionState
 import com.minis.aiautomationhub.mcp.McpClientImpl
 import com.minis.aiautomationhub.mcp.McpConnectionResult
 import com.minis.aiautomationhub.mcp.McpConnectionState

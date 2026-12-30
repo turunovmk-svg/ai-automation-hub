@@ -77,7 +77,7 @@ class McpAiOrchestrator(
         task: AiTask,
         mcpServerId: String? = null,
         // Fail closed: callers must explicitly approve MCP execution.
-        userConfirmed: (toolName: String, arguments: Map<String, Any>) -> Boolean = { _, _ -> false }
+        userConfirmed: suspend (toolName: String, arguments: Map<String, Any>) -> Boolean = { _, _ -> false }
     ): AiTaskResult {
         val startTime = System.currentTimeMillis()
         val executionLog = mutableListOf<String>()

@@ -8,6 +8,7 @@ sealed class McpExtraHeadersResult {
 /** Parse custom headers entered as one KEY: VALUE pair per line. */
 fun parseMcpExtraHeaders(raw: String): McpExtraHeadersResult {
     if (raw.length > 16_384) return McpExtraHeadersResult.Failure("Блок заголовков слишком длинный")
+    if (raw.contains('\r')) return McpExtraHeadersResult.Failure("Заголовки не должны содержать символ возврата каретки")
     val result = linkedMapOf<String, String>()
     raw.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.forEach { line ->
         val separator = line.indexOf(':')
