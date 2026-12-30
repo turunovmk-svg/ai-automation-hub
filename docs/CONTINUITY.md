@@ -115,3 +115,12 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - Migration now emits a generic warning for every incomplete plaintext-to-encrypted checkpoint migration outcome, including unreadable/conflicting encrypted copies, without logging values or workflow IDs.
 - The batch and docs are committed together to avoid CI cancel-in-progress invalidating the verification run. Do not treat it as verified until exact-head Android and backend CI pass.
 - Restrictions unchanged: no merge, release, deploy, APK packaging/upload, install, or device testing.
+
+
+## Current checkpoint — 2026-12-30 (URL validation across provider, connector and backend)
+
+- Verified previous exact-head CI #52762476867 passed Android compile/JVM tests and backend checks/tests on parent HEAD `2c037d0f8dd010db74fee9fce28633905ca3461b`.
+- Next batch tightens endpoint validation at three boundaries: AI-provider URLs reject invalid TCP ports (including HTTPS), the AI health connector rejects URL userinfo/query/fragment/opaque URLs and invalid ports before making a request, and BackendClient uses one strict HTTPS URL predicate for configuration and request-time checks.
+- Added regression coverage for IPv6 loopback AI endpoints, invalid AI endpoint ports, unsafe connector URLs reaching zero HTTP requests, and backend URL scheme/credential/query/fragment/port validation.
+- These source/test changes are unverified until exact-head Android compile/JVM tests and backend checks/tests pass.
+- PR #23 must remain open/Draft/unmerged; base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging/upload, device testing, deploy, release, or merge.

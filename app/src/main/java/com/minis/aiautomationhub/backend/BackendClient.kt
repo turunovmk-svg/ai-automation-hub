@@ -9,6 +9,17 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
 
+/** Strict backend URL policy shared by configuration and request-time checks. */
+internal fun isValidHttpsBackendUrl(value: String): Boolean {
+    if (value.isBlank() || value.length > 2048) return false
+    val uri = try { java.net.URI(value) } catch (_: Exception) { null } ?: return false
+    return uri.isAbsolute && !uri.isOpaque &&
+        uri.scheme.equals("https", ignoreCase = true) &&
+        !uri.host.isNullOrBlank() &&
+        uri.userInfo == null && uri.query == null && uri.fragment == null &&
+        (uri.port == -1 || uri.port in 1..65535)
+}
+
 /**
  * Клиент backend API для AI Automation Hub.
  *
@@ -49,20 +60,14 @@ class BackendClient private constructor(private val context: Context) {
 
 
     /** Истина только когда настроен валидный HTTPS endpoint. */
-    fun isConfigured(): Boolean {
-        val uri = try { java.net.URI(baseUrl) } catch (_: Exception) { null }
-        return uri != null && uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() &&
-            uri.userInfo == null && uri.query == null && uri.fragment == null
-    }
+    fun isConfigured(): Boolean = isValidHttpsBackendUrl(baseUrl)
 
     /** Сохранить базовый URL backend. */
     fun setBaseUrl(url: String) {
         val normalized = url.trim().trimEnd('/')
-        val uri = try { java.net.URI(normalized) } catch (_: Exception) { null }
-        require(uri != null && uri.scheme.equals("https", ignoreCase = true) &&
-            !uri.host.isNullOrBlank() && uri.userInfo == null &&
-            uri.query == null && uri.fragment == null
-        ) { "Backend URL must be a valid HTTPS origin/path without credentials, query, or fragment" }
+        require(isValidHttpsBackendUrl(normalized)) {
+            "Backend URL must be a valid HTTPS origin/path without credentials, query, fragment, or invalid port"
+        }
         prefs.putString("backend_base_url", normalized)
     }
 
@@ -122,12 +127,7 @@ class BackendClient private constructor(private val context: Context) {
         if (baseUrl.isBlank()) {
             return BackendResponse(false, 0, null, "Backend URL is not configured")
         }
-        val configuredUri = try { java.net.URI(baseUrl) } catch (_: Exception) { null }
-        if (configuredUri == null ||
-            !configuredUri.scheme.equals("https", ignoreCase = true) ||
-            configuredUri.host.isNullOrBlank() || configuredUri.userInfo != null ||
-            configuredUri.query != null || configuredUri.fragment != null
-        ) {
+        if (!isValidHttpsBackendUrl(baseUrl)) {
             return BackendResponse(false, 0, null, "Backend must use a valid HTTPS URL; reconfigure it in settings")
         }
 

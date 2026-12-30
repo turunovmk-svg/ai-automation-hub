@@ -50,9 +50,11 @@ open class AiEndpointConnector(
         }
         // URI accepts relative references such as "not-a-url"; connectivity checks
         // must only send absolute HTTP(S) URLs with a host.
-        if (uri == null || !uri.isAbsolute ||
+        if (uri == null || !uri.isAbsolute || uri.isOpaque ||
             uri.scheme?.lowercase() !in setOf("http", "https") ||
-            uri.host.isNullOrBlank()
+            uri.host.isNullOrBlank() || uri.userInfo != null ||
+            uri.query != null || uri.fragment != null ||
+            (uri.port != -1 && uri.port !in 1..65535)
         ) {
             return ConnectorTestResult(
                 success = false,

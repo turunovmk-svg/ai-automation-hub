@@ -66,6 +66,24 @@ class AiEndpointConnectorTest {
     }
 
     @Test
+    fun `rejects unsafe URL forms before issuing a connectivity request`() = runBlocking {
+        val unsafeUrls = listOf(
+            "https://user:password@api.example.com/v1",
+            "https://api.example.com/v1?token=secret",
+            "https://api.example.com/v1#fragment",
+            "https://api.example.com:99999/v1",
+            "https://["
+        )
+        for (url in unsafeUrls) {
+            connector.config = connector.config.copy(baseUrl = url)
+            connector.resetRequestCount()
+            val result = connector.testConnection()
+            assertFalse("Expected $url to be rejected", result.success)
+            assertEquals("Unsafe URL reached HTTP layer: $url", 0, connector.requestCount)
+        }
+    }
+
+    @Test
     fun `test connection 500 error`() = runBlocking {
         connector.config = connector.config.copy(baseUrl = "https://api.example.com/generate")
         connector.setMakeRequestResult(
@@ -116,6 +134,10 @@ class AiEndpointConnectorTest {
     ) {
         override var config: ConnectorConfig = super.config
         private val makeRequestResults = mutableMapOf<String, HttpResult>()
+        var requestCount: Int = 0
+            private set
+
+        fun resetRequestCount() { requestCount = 0 }
 
         fun setMakeRequestResult(url: String, result: HttpResult) {
             makeRequestResults[url] = result
@@ -128,6 +150,7 @@ class AiEndpointConnectorTest {
             body: String?,
             isCancelled: () -> Boolean
         ): com.minis.aiautomationhub.script.HttpResult {
+            requestCount++
             return makeRequestResults[url] ?: super.makeRequest(method, url, headers, body, isCancelled)
         }
     }

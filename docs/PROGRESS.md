@@ -137,3 +137,20 @@ No percentage is asserted here because the full acceptance checklist has not yet
 2. Add real approval/rejection/reset interleaving tests through reliable seams.
 3. Continue process-death, checkpoint invalidation, browser/provider and backend owner-isolation audit.
 4. Save the next checkpoint with verified SHA and actual CI evidence.
+
+
+## Current unverified batch — 2026-12-30 (endpoint URL validation consistency)
+
+- Previous exact-head CI #52762476867 passed for parent `2c037d0f8dd010db74fee9fce28633905ca3461b`.
+- Provider endpoint validation now checks TCP port bounds for both HTTPS and permitted loopback HTTP; regression tests cover IPv6 loopback and out-of-range ports.
+- AI endpoint connectivity checks reject userinfo, query, fragment, opaque URLs, missing hosts and invalid ports before issuing HTTP requests.
+- BackendClient now shares one pure HTTPS URL validator across `isConfigured`, `setBaseUrl` and request-time preflight; tests cover schemes, URL credentials/parameters and port bounds.
+- New batch remains unverified until exact-head Android and backend CI succeeds. Do not infer success from the parent run.
+- PR #23 remains open/Draft/unmerged; required base SHA unchanged. APK/device/deploy/release/merge gates untouched.
+
+## План следующих действий
+
+1. Run exact-head CI and repair any failures before declaring this batch verified.
+2. Continue durable approval/rejection/reset recovery tests and crash-window review.
+3. Audit process-death, checkpoint replay, provider/browser URL flows and backend owner-scoped storage.
+4. Save the next verified checkpoint with exact SHA and CI evidence.

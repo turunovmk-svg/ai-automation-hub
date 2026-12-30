@@ -44,7 +44,7 @@ internal fun isAllowedAiEndpoint(baseUrl: String): Boolean {
     if (!uri.isAbsolute || uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) return false
     val scheme = uri.scheme?.lowercase() ?: return false
     val host = uri.host?.lowercase() ?: return false
-    if (host.isBlank()) return false
+    if (host.isBlank() || (uri.port != -1 && uri.port !in 1..65535)) return false
     if (scheme == "https") return true
     if (scheme != "http") return false
     if (host == "localhost" || host == "localhost.localdomain" || host == "::1" || host == "[::1]") return true

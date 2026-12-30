@@ -12,9 +12,9 @@
   },
   "head_at_checkpoint_start": "e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7",
   "latest_verified_ci": {
-    "run_id": 52761251541,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52761251541",
-    "head_sha": "e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7",
+    "run_id": 52762476867,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52762476867",
+    "head_sha": "2c037d0f8dd010db74fee9fce28633905ca3461b",
     "android": "success",
     "backend": "success",
     "apk_packaging": "skipped",
@@ -29,14 +29,14 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Obtain exact-head CI for AI endpoint transport security and migration logging; repair any failures.",
-    "Add competing approval/rejection/reset regression coverage beyond atomic slot reservation.",
+    "Verify exact-head CI for endpoint URL validation consistency; fix any failures.",
+    "Add competing approval/rejection/reset regression coverage and audit the approval-consumption crash window.",
     "Continue process-death, malformed checkpoint, encrypted-storage failure, scheduling, and side-effect replay review.",
     "Review browser/provider flows and retain documented limitation that proxy socket pinning does not prove actual WebView socket pinning.",
     "Verify deployed Worker/source/config parity and authenticated owner-scoped storage end-to-end before production activation."
   ],
-  "current_working_head_before_next_commit": "e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7",
-  "pending_ci": "New batch is unverified until exact-head Android compile/JVM tests and backend checks/tests complete.",
+  "current_working_head_before_next_commit": "2c037d0f8dd010db74fee9fce28633905ca3461b",
+  "pending_ci": "Endpoint URL validation consistency batch is unverified until exact-head Android compile/JVM tests and backend checks/tests complete.",
   "latest_ci_run": {
     "run_id": 52761251541,
     "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52761251541",
@@ -49,10 +49,10 @@
     "status_for_new_head": "success"
   },
   "unverified_changes_after_latest_ci": [
-    "Pending commit: HttpAiProvider restricts Bearer-key endpoints to HTTPS; cleartext HTTP is accepted only for loopback development endpoints.",
-    "Pending commit: URL policy rejects credentials in userinfo, query strings, fragments, unsupported schemes, and non-loopback HTTP endpoints.",
-    "Pending commit: HttpAiProviderInputPolicyTest covers endpoint transport policy and rejects insecure chat before secret lookup.",
-    "Pending commit: migration logs generic incomplete outcomes for encrypted-read failures and encrypted-copy conflicts without exposing checkpoint values or workflow IDs."
+    "HttpAiProvider rejects invalid TCP ports on HTTPS and loopback HTTP endpoints; tests cover out-of-range ports and IPv6 loopback.",
+    "AiEndpointConnector rejects userinfo, query, fragment, opaque URL forms, missing hosts, and invalid ports before HTTP requests.",
+    "BackendClient shares a strict HTTPS URL validator across configuration and request-time checks; regression tests cover invalid schemes, credentials, query/fragment and ports.",
+    "Checkpoint and migration behavior from previous verified source remains unchanged in this batch."
   ],
   "notes": [
     "CI #52761251541 passed on HEAD e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7: Android compile/JVM tests and backend checks/tests/HTTP smoke tests; APK packaging/upload skipped.",
