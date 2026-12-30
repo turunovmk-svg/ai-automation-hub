@@ -10,7 +10,7 @@
     "base_branch": "main",
     "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
   },
-  "head_at_checkpoint_start": "e93f73a40269578bb7575dd68e0613ccf236a8dd",
+  "head_at_checkpoint_start": "20d9bb1d6dd9ad7087da3b1f561aab386cf587bb",
   "latest_verified_ci": {
     "run_id": 52757002169,
     "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52757002169",
@@ -29,14 +29,15 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Add meaningful concurrent approve/reject/reset/run regression coverage with a reliable seam; existing lock-striping tests currently cover index determinism/range but do not exercise actual competing transitions.",
+    "Obtain exact-head GitHub Actions result for 20d9bb1d6dd9ad7087da3b1f561aab386cf587bb; if the connector cannot trigger or observe a run, preserve this as unverified and do not claim success.",
+    "Add meaningful competing-transition regression coverage beyond atomic slot reservation, using a reliable seam for approval/rejection/reset interactions.",
     "Audit legacy plaintext checkpoint migration: verify durable encrypted copy and successful plaintext deletion; do not silently claim migration complete if deletion commit fails.",
     "Continue process-death, malformed checkpoint, encrypted-storage failure, scheduling, and side-effect replay review.",
     "Review browser/provider flows and retain documented limitation that proxy socket pinning does not prove actual WebView socket pinning.",
     "Verify deployed Worker/source/config parity and authenticated owner-scoped storage end-to-end before production activation."
   ],
-  "current_working_head_before_next_commit": "e93f73a40269578bb7575dd68e0613ccf236a8dd",
-  "pending_ci": null,
+  "current_working_head_before_next_commit": "20d9bb1d6dd9ad7087da3b1f561aab386cf587bb",
+  "pending_ci": "Source/test commits 5bcf85ae2426981409a5e2bca73b28a411ee7d45 and 20d9bb1d6dd9ad7087da3b1f561aab386cf587bb centralize execution-slot reservation across run/approve/reject/orphan cleanup/reset and add a 32-contender concurrency regression test. Exact-head CI has not appeared in GitHub Actions yet; previous verified source head remains e93f73a40269578bb7575dd68e0613ccf236a8dd. Do not mark the new changes verified until CI runs.",
   "latest_ci_run": {
     "run_id": 52757002169,
     "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52757002169",
@@ -45,12 +46,16 @@
     "android": "success",
     "apk_packaging": "skipped",
     "artifact_upload": "skipped",
-    "device_test": "not_performed"
+    "device_test": "not_performed",
+    "status_for_new_head": "no run found yet"
   },
-  "unverified_changes_after_latest_ci": [],
+  "unverified_changes_after_latest_ci": [
+    "5bcf85ae2426981409a5e2bca73b28a411ee7d45: introduced reserveExecutionSlot and routed all run/approval/rejection/orphan cleanup/checkpoint-reset reservations through it.",
+    "20d9bb1d6dd9ad7087da3b1f561aab386cf587bb: added concurrent single-winner and independent-workflow reservation tests."
+  ],
   "notes": [
-    "Exact-head CI 52757002169 passed on e93f73a40269578bb7575dd68e0613ccf236a8dd: Android compile/JVM tests and backend checks/tests/smoke tests all passed.",
-    "The previous public API compile failure is fixed: CheckpointResetResult is public because clearCheckpointIfIdle is public.",
+    "Last verified source head e93f73a40269578bb7575dd68e0613ccf236a8dd passed CI #52757002169: Android compile/JVM tests and backend checks/tests/smoke tests all passed.",
+    "New source/test changes after that run are unverified pending exact-head CI.",
     "APK packaging and artifact upload were skipped; no device test was performed.",
     "PR #23 must remain open/Draft/unmerged; main base SHA must remain 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd."
   ]
