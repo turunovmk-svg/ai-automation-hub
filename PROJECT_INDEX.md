@@ -116,3 +116,5 @@ This is the compact entry point for continuing implementation. The requirements 
 - Package 2 implementation commit: `d29a5fa86452203c778482cbcd89948346eb0910` adds a searchable/grouped Management screen and changes the dock to Home / Plan / History / Management. Exact-head CI is required; no run had appeared immediately after updating the branch ref. The canonical backlog and requirements ledger remain the durable source for deferred functions.
 
 - Package 2 follow-up identified and fixed a core-flow defect: saving an AI-generated draft now passes the actual saved `ScriptDefinition` into the editor state before navigating to Plan; it no longer merely changes route and risks opening a stale/empty editor. The Plan screen title is aligned with the navigation label. Exact-head CI still required.
+
+- Latest Package 2 source commit is `111cebb1420e7a48914bb80c3188f208de2ae8d3`; it follows the grouped navigation batch and fixes AI draft handoff into Plan. Exact-head CI is the acceptance gate; no APK packaging/upload is requested.
