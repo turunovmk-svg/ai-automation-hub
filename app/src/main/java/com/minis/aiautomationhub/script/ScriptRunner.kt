@@ -17,6 +17,17 @@ internal fun isExecutionCancellationRequested(flag: AtomicBoolean, job: Job?): B
 internal fun checkpointExistsOrStorageUnavailable(storageAvailable: Boolean, checkpointPresent: Boolean): Boolean =
     !storageAvailable || checkpointPresent
 
+/** Fixed-size lock striping avoids retaining one monitor forever for every workflow ever seen. */
+internal const val CONFIRMATION_DECISION_STRIPE_COUNT = 64
+
+internal fun confirmationDecisionStripeIndex(
+    scriptId: String,
+    stripeCount: Int = CONFIRMATION_DECISION_STRIPE_COUNT
+): Int {
+    require(stripeCount > 0) { "stripeCount must be positive" }
+    return (scriptId.hashCode() and Int.MAX_VALUE) % stripeCount
+}
+
 /**
  * Запуск сценария с записью результата в историю, защитой от дублей,
  * отменой и checkpoint/resume.
@@ -25,12 +36,14 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
 
     companion object {
         private val running = ConcurrentHashMap<String, AtomicBoolean>()
-        // Serialize approval/rejection state transitions for each workflow. Execution
-        // ownership remains in running; this lock only protects pending-row decisions.
-        private val confirmationDecisionLocks = ConcurrentHashMap<String, Any>()
+        // Serialize approval/rejection state transitions without an unbounded per-workflow
+        // lock map. A fixed stripe array may serialize unrelated IDs that collide, but it
+        // cannot leak one monitor per deleted/ephemeral workflow. Execution ownership
+        // remains in running; this lock only protects pending-row decisions.
+        private val confirmationDecisionLocks = Array(CONFIRMATION_DECISION_STRIPE_COUNT) { Any() }
 
         private fun confirmationDecisionLock(scriptId: String): Any =
-            confirmationDecisionLocks.computeIfAbsent(scriptId) { Any() }
+            confirmationDecisionLocks[confirmationDecisionStripeIndex(scriptId)]
     }
 
     // Checkpoints include workflow variables, which may contain secret-derived values.
