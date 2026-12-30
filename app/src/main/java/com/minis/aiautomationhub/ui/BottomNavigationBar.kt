@@ -67,6 +67,7 @@ enum class HubScreenRoute(
 ) {
     Home(R.string.nav_home, { Home }),
     Routes(R.string.nav_routes, { List }),
+    Management(R.string.nav_management, { Build }),
     Scenarios(R.string.nav_scenarios, { Add }),
     Templates(R.string.nav_templates, { AutoAwesome }),
     History(R.string.nav_history, { History }),
@@ -87,13 +88,13 @@ enum class HubScreenRoute(
 internal fun primaryNavigationRoutes(): List<HubScreenRoute> = listOf(
     HubScreenRoute.Home,
     HubScreenRoute.Routes,
-    HubScreenRoute.AiGenerate,
-    HubScreenRoute.History
+    HubScreenRoute.History,
+    HubScreenRoute.Management
 )
 
 internal fun overflowNavigationRoutes(): List<HubScreenRoute> =
     HubScreenRoute.values().filterNot {
-        it in primaryNavigationRoutes() || it == HubScreenRoute.Scenarios
+        it in primaryNavigationRoutes() || it == HubScreenRoute.Scenarios || it == HubScreenRoute.AiGenerate
     }
 
 @Composable
@@ -218,7 +219,9 @@ private fun androidx.compose.foundation.layout.RowScope.NavigationItem(
             text = context.getString(label),
             style = typography.monoSmall.copy(
                 color = if (selected) colors.plot else colors.onSurfaceVariant
-            )
+            ),
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
     }
 }

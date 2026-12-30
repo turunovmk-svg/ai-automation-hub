@@ -12,8 +12,8 @@ class BottomNavigationRoutesTest {
             listOf(
                 HubScreenRoute.Home,
                 HubScreenRoute.Routes,
-                HubScreenRoute.AiGenerate,
-                HubScreenRoute.History
+                HubScreenRoute.History,
+                HubScreenRoute.Management
             ),
             primaryNavigationRoutes()
         )
@@ -24,7 +24,7 @@ class BottomNavigationRoutesTest {
         val primary = primaryNavigationRoutes()
         val overflow = overflowNavigationRoutes()
         val visible = primary + overflow
-        val expected = HubScreenRoute.values().toSet() - HubScreenRoute.Scenarios
+        val expected = HubScreenRoute.values().toSet() - setOf(HubScreenRoute.Scenarios, HubScreenRoute.AiGenerate)
 
         assertEquals(expected, visible.toSet())
         assertEquals(visible.size, visible.toSet().size)
@@ -35,6 +35,15 @@ class BottomNavigationRoutesTest {
     fun `duplicate scenarios alias is not shown in navigation`() {
         assertFalse(HubScreenRoute.Scenarios in primaryNavigationRoutes())
         assertFalse(HubScreenRoute.Scenarios in overflowNavigationRoutes())
+        assertFalse(HubScreenRoute.AiGenerate in overflowNavigationRoutes())
+    }
+
+    @Test
+    fun `management groups contain every secondary destination exactly once`() {
+        val grouped = managementNavigationGroups().flatMap { it.routes }
+        assertEquals(overflowNavigationRoutes().toSet(), grouped.toSet())
+        assertEquals(grouped.size, grouped.toSet().size)
+        assertTrue(HubScreenRoute.Confirmations in grouped)
     }
 
     @Test
@@ -42,6 +51,7 @@ class BottomNavigationRoutesTest {
         val overflow = overflowNavigationRoutes()
 
         assertTrue(HubScreenRoute.Templates in overflow)
+        assertFalse(HubScreenRoute.Management in overflow)
         assertTrue(HubScreenRoute.Confirmations in overflow)
         assertTrue(HubScreenRoute.Settings in overflow)
         assertTrue(HubScreenRoute.Account in overflow)

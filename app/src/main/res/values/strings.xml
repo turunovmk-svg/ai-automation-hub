@@ -44,7 +44,8 @@
 
     <!-- Navigation -->
     <string name="nav_home">Главная</string>
-    <string name="nav_routes">Маршруты</string>
+    <string name="nav_routes">План</string>
+    <string name="nav_management">Управление</string>
     <string name="nav_scenarios">Сценарии</string>
     <string name="nav_templates">Шаблоны</string>
     <string name="nav_history">История</string>
@@ -61,6 +62,14 @@
     <string name="nav_connections">Подключения</string>
     <string name="nav_permissions">Разрешения</string>
     <string name="nav_more">Ещё</string>
+    <string name="management_title">Управление</string>
+    <string name="management_subtitle">Инструменты и настройки агента</string>
+    <string name="management_search_hint">Найти раздел</string>
+    <string name="management_group_workflows">Рабочие процессы</string>
+    <string name="management_group_tools">Инструменты и подключения</string>
+    <string name="management_group_app">Аккаунт и приложение</string>
+    <string name="management_pending_count">%1$d ожидают решения</string>
+    <string name="management_no_results">Разделы не найдены</string>
 
     <!-- Dock -->
     <string name="dock_pulse">Пульс</string>

@@ -113,3 +113,11 @@ After each package, record: changed files and behavior, exact commit SHA, exact 
 - PR #23 is open, Draft, and unmerged; base `main` SHA is `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
 - GitHub Actions run #1715 passed Android compile/JVM tests, debug APK packaging/upload, and backend checks/tests/HTTP smoke tests on the baseline head. This does not prove UI quality, physical-device usability, native llama.cpp inference, or deployed backend readiness.
 - Existing mobile-first MagicPath concept is a reference only; its demo interactions are not connected to production Android state. MagicPath edits are currently blocked by the workspace's exhausted external-agent API quota, so do not claim a new prototype revision was produced.
+
+
+## Package 2 implementation checkpoint — 2026-12-30
+
+- First source batch implements the intent-based four-destination dock (`Home`, `Plan`, `History`, `Management`) and searchable/grouped secondary navigation. AI task creation remains an action from Home.
+- Regression tests cover primary destinations, one-time assignment of canonical routes, omission of duplicate `Scenarios` and action-only `AiGenerate`, and completeness/uniqueness of management groups.
+- Remaining Package 2 work: unify reusable design-system components across Home, AI input, Plan/editor, preflight, execution/result and History; clarify draft vs run detail; remove competing Home summaries; map primary controls to real state; add honest empty/error/loading treatments; verify exact-head CI.
+- The feature backlog is preserved at `BACKLOG.md`, and the canonical capability ledger at `docs/REQUIREMENTS_LEDGER.md`. Deferred proposals remain backlog items until implementation and evidence meet their acceptance bars.

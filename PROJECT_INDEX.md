@@ -102,3 +102,12 @@ This is the compact entry point for continuing implementation. The requirements 
 - APK packaging/upload is now manual-dispatch opt-in only; normal PR checks remain source-only. No APK install, physical-device test, merge, release or deployment performed.
 
 - Exact-head CI trigger checkpoint commit follows; verification is not assumed until the Android and backend jobs for the branch's final HEAD complete.
+
+
+## Package 2 implementation checkpoint — 2026-12-30
+
+- Package 1 inventory is closed at source-architecture level. The durable feature backlog remains `BACKLOG.md`; capability status and evidence remain in `docs/REQUIREMENTS_LEDGER.md`. These are canonical recovery sources for requested functions; do not discard or replace them with chat-only notes.
+- Package 2 first implementation batch: a dedicated searchable “Управление” destination groups all secondary routes by user intent. AI generation remains a Home task-creation action, not a primary tab; the workflow destination is labelled “План”.
+- Source-level navigation/IA only. Core screen visual consistency, task-detail lifecycle ownership, real persistent-context screen, full dialog/control audit, and device accessibility remain open.
+- Previous exact-head CI for source head `3bcabb1752858864a233749ad595e7ba45a0609d` passed Android compile/JVM tests and backend checks/tests: https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52830814740. It does not verify this batch.
+- PR #23 remains open/Draft/unmerged; base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging/upload, device test, merge, release, or deployment.

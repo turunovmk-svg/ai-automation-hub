@@ -82,3 +82,10 @@ Only start these after the P0 safety and reliability gates. These are prioritize
 - Retry/replay explains duplicate side-effect risk and respects confirmation gates.
 - Do not add subscriptions or paid APIs without asking first; AI remains optional for deterministic workflows.
 
+
+
+## Continuity rule — Package 2 onward (2026-12-30)
+
+- This file is the durable prioritized feature backlog; do not silently drop deferred functions while changing UX/navigation. Before each package, reconcile work against `docs/REQUIREMENTS_LEDGER.md`, `docs/design/REDESIGN_EXECUTION_PLAN.md`, and `docs/design/DESIGN_MASTER_BRIEF.md`.
+- Deferred value-first capabilities remain tracked here: dry-run/preflight clarity, explain-and-fix validation with preview, safe failure recovery/replay, secure workflow import/export, actionable run notifications, secret-use inventory/rotation helper, and reusable subflows only after core runtime reliability.
+- Broader gaps remain: durable backend dispatch/outbox/idempotency, graph/runtime parity including loop/foreach checkpoint recovery, autonomous browser plan-act-observe-verify, provider/social integrations, persistent context engine, true local llama.cpp inference, account sync/restore, and accessibility/device verification. Status is governed by evidence in the requirements ledger.

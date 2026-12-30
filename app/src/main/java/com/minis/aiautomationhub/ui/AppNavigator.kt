@@ -385,6 +385,17 @@ private fun ScreenContent(
     }
 
     when (selectedRoute) {
+        HubScreenRoute.Management -> {
+            ManagementScreen(
+                pendingConfirmations = ScriptRepository.getInstance(context)
+                    .listPendingConfirmations()
+                    .count { it.confirmed == null },
+                onRouteSelected = { route ->
+                    onRouteChange(route)
+                    if (route != HubScreenRoute.History) onScenarioIdChange(null)
+                }
+            )
+        }
         HubScreenRoute.Home -> {
             AnimatedVisibility(
                 visible = true,

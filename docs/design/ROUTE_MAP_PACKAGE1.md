@@ -73,3 +73,10 @@ Package 1 is **complete as a source-based inventory and architecture decision**.
 ## Current branch delta — 2026-12-30
 
 Source reviewed at `3cd4f2f8e87ad4d0f837c2432208ae2becb87006`. The actual primary dock is four destinations, not the first five enum values. MCP refresh reloads discovery and tool selection opens a schema/detail dialog; the AI agent invokes tools only after explicit approval. Integrations still sends “add” directly to Secrets, so integration ownership/setup remains unresolved. Persistent Mode has durable lifecycle metadata and restart reconciliation, but the actual runner and operator controls are incomplete.
+
+
+## Package 2 current implementation — 2026-12-30
+
+- Primary dock targets `Главная`, `План`, `История`, and `Управление`. AI generation is reached from Home and excluded from the primary dock and secondary route list.
+- `Управление` is a dedicated searchable screen grouping every remaining route into workflows, tools/connections, and account/app settings. Pending confirmation count is read from persisted pending-confirmation records.
+- No fake Memory tab is created: the persistent context/memory model and provenance/privacy controls are not established. Persistent Mode controls, plan/run detail unification, and visual adoption across screens remain open.
