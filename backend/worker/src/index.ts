@@ -1150,10 +1150,6 @@ export default {
     let response: Response;
     try {
       if (request.method === "GET" && url.pathname === "/health") {
-        if ((env as Env & { ENVIRONMENT?: string }).ENVIRONMENT === "staging" && authConfigurationIsValid(env)) {
-          const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(env.AUTH_SECRET)));
-          console.info("Staging auth secret fingerprint", Array.from(digest).map(v => v.toString(16).padStart(2, "0")).join("").slice(0, 12));
-        }
         // A live Worker is not enough: the Android client also needs the configured
         // signing secret and every migrated table. Keep details private in public health.
         if (!authConfigurationIsValid(env) || !(await databaseSchemaIsReady(env))) {
