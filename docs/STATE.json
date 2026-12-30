@@ -10,11 +10,11 @@
     "base_branch": "main",
     "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
   },
-  "head_at_checkpoint_start": "07acd4cd0e9770110138bb5dac97b06583ba2a5f",
+  "head_at_checkpoint_start": "fb0c36cdca5e7b3b9403be973f926d3fae1b9eaa",
   "latest_verified_ci": {
-    "run_id": 52732733030,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52732733030",
-    "head_sha": "a5ec17cf21ce7ec021ad5f8562d646cdc7db6902",
+    "run_id": 52747792602,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52747792602",
+    "head_sha": "07acd4cd0e9770110138bb5dac97b06583ba2a5f",
     "android": "success",
     "backend": "success",
     "apk_packaging": "skipped",
@@ -29,13 +29,13 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Confirm CI #52747792602 result for checkpoint-reset/pending-confirmation race fix and then check CI for latest docs-only HEAD.",
+    "Obtain exact-head CI evidence for fb0c36cdca5e7b3b9403be973f926d3fae1b9eaa; current successful CI is on prior code head 07acd4cd0e9770110138bb5dac97b06583ba2a5f.",
     "Continue invalid/malformed checkpoint recovery and encrypted-storage failure UX audit.",
     "Continue process-death, browser/provider, scheduling, and background execution review.",
     "Verify backend deployment/source/config parity and authenticated owner-scoped storage end-to-end before production activation."
   ],
-  "current_working_head_before_next_commit": "07acd4cd0e9770110138bb5dac97b06583ba2a5f",
-  "pending_ci": "Run #52747792602 was still running Android source compile/JVM tests at checkpoint time; documentation commits may cause a newer PR run. Check exact latest HEAD and run before declaring the branch verified.",
+  "current_working_head_before_next_commit": "fb0c36cdca5e7b3b9403be973f926d3fae1b9eaa",
+  "pending_ci": "Run 52747792602 passed both jobs on code HEAD 07acd4cd0e9770110138bb5dac97b06583ba2a5f. Follow-up commits 9394451 and fb0c36c have no exact-head run returned yet; do not mark them CI-verified.",
   "latest_ci_run": {
     "run_id": 52747792602,
     "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52747792602",
@@ -45,5 +45,9 @@
     "apk_packaging": "not_requested",
     "artifact_upload": "not_requested",
     "device_test": "not_performed"
-  }
+  },
+  "unverified_changes_after_latest_ci": [
+    "9394451aceddafa1f47621b20ec5eb644dcafc45: clearCheckpointIfIdle now returns typed outcomes.",
+    "fb0c36cdca5e7b3b9403be973f926d3fae1b9eaa: RoutesScreen displays distinct reset failure explanations."
+  ]
 }
