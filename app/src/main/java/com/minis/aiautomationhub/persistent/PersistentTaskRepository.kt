@@ -59,7 +59,7 @@ class PersistentTaskRepository internal constructor(
                     val result = secure.readStringResult(STORAGE_KEY)
                     PersistentDocumentRead(result.readable, result.value)
                 },
-                writeDocument = secure::putStringSync
+                writeDocument = { value -> secure.putStringSync(STORAGE_KEY, value) }
             )
         }
     }
