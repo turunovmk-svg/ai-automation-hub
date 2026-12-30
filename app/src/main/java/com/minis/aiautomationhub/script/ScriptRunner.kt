@@ -36,6 +36,34 @@ internal fun canConsumePendingConfirmation(
     checkpointStepId: String?
 ): Boolean = checkpointValid && approvedStepId != null && approvedStepId == checkpointStepId
 
+/**
+ * Validate persisted checkpoint structure before it can influence resume or approval.
+ * Gson can materialize nulls into Kotlin non-null fields, so treat malformed state as
+ * untrusted input and fail closed rather than allowing it to skip or replay side effects.
+ */
+internal fun isCheckpointStructurallyValid(
+    checkpoint: ExecutionCheckpoint,
+    expectedScriptId: String,
+    expectedFingerprint: String,
+    stepCount: Int,
+    knownStepIds: Set<String>
+): Boolean = try {
+    checkpoint.scriptId == expectedScriptId &&
+        !checkpoint.invalidated &&
+        checkpoint.inFlightStepIds != null &&
+        checkpoint.inFlightStepIds.isEmpty() &&
+        checkpoint.workflowFingerprint == expectedFingerprint &&
+        checkpoint.stepIndex in 0 until stepCount &&
+        checkpoint.variables != null &&
+        checkpoint.completedStepIds != null &&
+        checkpoint.secretDerivedVariables != null &&
+        checkpoint.variables.keys.none { it.isBlank() } &&
+        checkpoint.variables.keys.containsAll(checkpoint.secretDerivedVariables) &&
+        knownStepIds.containsAll(checkpoint.completedStepIds)
+} catch (_: Exception) {
+    false
+}
+
 /** Serialize approval/rejection/reset transitions using the same bounded lock stripes as production. */
 internal inline fun <T> withConfirmationDecisionLock(
     scriptId: String,
@@ -567,18 +595,13 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
             // A parseable checkpoint is not necessarily a valid checkpoint. Bind it to
             // this exact workflow and a real top-level step before any resume can skip
             // or repeat side effects.
-            if (checkpoint.scriptId != script.id ||
-                checkpoint.invalidated ||
-                checkpoint.inFlightStepIds == null ||
-                checkpoint.inFlightStepIds.isNotEmpty() ||
-                checkpoint.workflowFingerprint != executionFingerprint(script) ||
-                checkpoint.stepIndex !in script.steps.indices ||
-                checkpoint.variables == null ||
-                checkpoint.completedStepIds == null ||
-                checkpoint.secretDerivedVariables == null ||
-                checkpoint.variables.keys.any { it.isBlank() } ||
-                !checkpoint.variables.keys.containsAll(checkpoint.secretDerivedVariables) ||
-                !collectKnownStepIdsIterative(script.steps).containsAll(checkpoint.completedStepIds)
+            if (!isCheckpointStructurallyValid(
+                    checkpoint = checkpoint,
+                    expectedScriptId = script.id,
+                    expectedFingerprint = executionFingerprint(script),
+                    stepCount = script.steps.size,
+                    knownStepIds = collectKnownStepIdsIterative(script.steps)
+                )
             ) return null
             checkpoint
         } catch (_: Exception) {
