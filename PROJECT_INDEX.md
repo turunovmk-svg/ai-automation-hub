@@ -48,3 +48,12 @@ This is the compact entry point for continuing implementation. The requirements 
 - Fix real failures immediately; do not replace missing functionality with stubs or inflate readiness for documentation-only changes.
 - Keep one canonical index and requirements ledger; avoid duplicate project documents and standalone Llama Diagnostic apps/workflows.
 - Never merge to `main`, deploy/release, package APKs or run POCO M5 device tests without explicit approval.
+
+
+## Package 1 exit — source inventory complete; Package 2 started (2026-12-30)
+
+- Canonical route map: [`docs/design/ROUTE_MAP_PACKAGE1.md`](docs/design/ROUTE_MAP_PACKAGE1.md), commit `baaa05e2f67d9e90631fd0bc90f5bd1a4086003d`.
+- Package 1 is complete as a **source-based inventory/architecture decision**: all 17 `HubScreenRoute` entries are mapped once; duplicate Routes/Scenarios ownership, no-op MCP callbacks, integration-to-secrets navigation, and the target intent-based navigation are explicitly recorded.
+- Runtime/provider, native inference, backend deployment, physical-device, accessibility and narrow-screen acceptance remain **UNVERIFIED** where no direct evidence exists; this is not a claim that the product is complete.
+- Package 2 now begins from the canonical route map: one primary task-to-plan-to-preflight-to-execution-to-history flow, shared design system, and removal of duplicate navigation concepts only with reference/test migration.
+- PR #23 must remain open/Draft/unmerged; protected `main` base remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
