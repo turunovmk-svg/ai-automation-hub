@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-28",
+  "updated_at_utc": "2026-12-30",
   "repository": "turunovmk-svg/ai-automation-hub",
   "branch": "fix/p0-main-kotlin-compile-2026-12-22",
   "pull_request": {
@@ -10,15 +10,16 @@
     "base_branch": "main",
     "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
   },
-  "head_at_checkpoint_start": "643f53286b47200bf4940eca90b0d302ce56db98",
+  "head_at_checkpoint_start": "a5ec17cf21ce7ec021ad5f8562d646cdc7db6902",
   "latest_verified_ci": {
-    "run_id": 52356127802,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52356127802",
-    "head_sha": "643f53286b47200bf4940eca90b0d302ce56db98",
+    "run_id": 52732733030,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52732733030",
+    "head_sha": "a5ec17cf21ce7ec021ad5f8562d646cdc7db6902",
     "android": "success",
     "backend": "success",
     "apk_packaging": "skipped",
-    "artifact_upload": "skipped"
+    "artifact_upload": "skipped",
+    "device_test": "not_performed"
   },
   "restrictions": [
     "Do not merge, release, deploy, package/upload APK, install on device, or run device tests without explicit user approval.",
@@ -28,12 +29,12 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Review pending-confirmation approval/rejection serialization and add focused regression coverage where test seams permit.",
-    "Review whether recovery errors are understandable and whether a safe manual recovery path covers invalid checkpoints.",
-    "Continue process-death, confirmation, scheduling, and background execution audit.",
-    "Review provider/browser flows and remaining P1/P2 issues.",
-    "Run CI on exact HEAD after each change and re-verify PR/base constraints."
+    "Review pending-confirmation approval/rejection serialization against active-run and reset races; add focused tests where seams permit.",
+    "Review recovery UX for malformed/invalid checkpoints and encrypted storage failures.",
+    "Continue process-death, confirmation, scheduling, browser/provider and side-effect replay audit.",
+    "Verify deployed backend source/config parity and owner-scoped storage end-to-end before production activation.",
+    "After documentation commits, check exact current HEAD and its CI; keep PR open/Draft/unmerged and main base SHA unchanged."
   ],
-  "current_working_head_before_next_commit": "592342f610ff8dbd85372130fc94b00352794485",
-  "pending_ci": null
+  "current_working_head_before_next_commit": "a5ec17cf21ce7ec021ad5f8562d646cdc7db6902",
+  "pending_ci": "Documentation commits after the verified code HEAD may trigger fresh CI; check exact latest branch HEAD before relying on run #52732733030."
 }
