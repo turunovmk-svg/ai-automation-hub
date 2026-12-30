@@ -10,7 +10,7 @@
     "base_branch": "main",
     "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
   },
-  "head_at_checkpoint_start": "PENDING_NEW_COMMIT_SHA",
+  "head_at_checkpoint_start": "cf62d90b4e760134998a557992ba19acd91b9050",
   "latest_verified_ci": {
     "run_id": 52759878611,
     "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52759878611",
@@ -35,8 +35,8 @@
     "Review browser/provider flows and retain documented limitation that proxy socket pinning does not prove actual WebView socket pinning.",
     "Verify deployed Worker/source/config parity and authenticated owner-scoped storage end-to-end before production activation."
   ],
-  "current_working_head_before_next_commit": "PENDING_NEW_COMMIT_SHA",
-  "pending_ci": "New source/test batch is awaiting exact-head CI. Do not treat it as verified until Android compile/JVM tests and backend checks/tests complete.",
+  "current_working_head_before_next_commit": "cf62d90b4e760134998a557992ba19acd91b9050",
+  "pending_ci": "No workflow run is visible yet for source/test commit cf62d90b4e760134998a557992ba19acd91b9050. Latest completed CI #52759878611 is successful but belongs to previous HEAD 8cc8a9f963dfc5e2370aecac37ee2a921ca0f73a. New source/test changes remain unverified.",
   "latest_ci_run": {
     "run_id": 52759878611,
     "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52759878611",
@@ -46,17 +46,17 @@
     "apk_packaging": "skipped",
     "artifact_upload": "skipped",
     "device_test": "not_performed",
-    "status_for_new_head": "success"
+    "status_for_new_head": "no run visible"
   },
   "unverified_changes_after_latest_ci": [
-    "Pending commit: SecurePreferences exposes readStringResult so encrypted read failure is distinct from an absent key.",
-    "Pending commit: ScriptRunner checkpoint existence/clear verification fails closed on encrypted read errors; migration preserves legacy data when encrypted copy is unreadable or conflicts.",
-    "Pending commit: regression tests cover unreadable storage, conflicting copies, and fail-closed checkpoint-presence policy."
+    "cf62d90b4e760134998a557992ba19acd91b9050: SecurePreferences.readStringResult distinguishes encrypted-read failure from a missing key.",
+    "cf62d90b4e760134998a557992ba19acd91b9050: ScriptRunner checkpoint existence/clear verification fails closed on encrypted read errors; migration preserves legacy data when encrypted copy is unreadable or conflicts.",
+    "cf62d90b4e760134998a557992ba19acd91b9050: regression tests cover unreadable storage, conflicting copies, and fail-closed checkpoint-presence policy."
   ],
   "notes": [
-    "CI #52759878611 passed on documentation HEAD 8cc8a9f963dfc5e2370aecac37ee2a921ca0f73a: Android compile/JVM tests and backend checks/tests/HTTP smoke tests; APK packaging/upload skipped.",
-    "Source audit then found SecurePreferences.getString conflates encrypted-read exceptions with missing values, which could weaken checkpoint recovery and migration safety.",
-    "Current source/test batch is unverified until exact-head CI passes.",
+    "CI #52759878611 passed on HEAD 8cc8a9f963dfc5e2370aecac37ee2a921ca0f73a: Android compile/JVM tests and backend checks/tests/HTTP smoke tests; APK packaging/upload skipped.",
+    "Source/test commit cf62d90b4e760134998a557992ba19acd91b9050 contains follow-up recovery-safety changes and is unverified until exact-head CI passes.",
+    "No workflow run is visible yet for cf62d90b4e760134998a557992ba19acd91b9050.",
     "PR #23 must remain open/Draft/unmerged; main base SHA must remain 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd.",
     "No APK packaging/upload, device test, deploy, release, or merge."
   ]
