@@ -3,7 +3,7 @@
 ## Current implementation checkpoint — 2026-12-30 (package 4 integration; package 5 audit started)
 
 - Repository: turunovmk-svg/ai-automation-hub; branch: fix/p0-main-kotlin-compile-2026-12-22; PR #23 must remain open/Draft/unmerged; protected main base SHA remains 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd.
-- Latest CI-observed source HEAD: b3c0590bf4145b0c446cd3662bf9ecf2cc9a7968. Run #52827290594: backend passed; Android compilation failed because McpToolsScreen imported McpConnectionState twice. The duplicate import is removed in the next coherent batch; exact-head CI must rerun.
+- Latest CI-observed source HEAD before fixes: b3c0590bf4145b0c446cd3662bf9ecf2cc9a7968. Run #52827290594: backend passed; Android compilation failed because McpToolsScreen imported McpConnectionState twice. Fix is included in commit ae5bc7391faa9432917521458689d6e936a8c361. Exact-head CI for the fixed batch is pending.
 - Package 2: core navigation/home source pass is in place; complete visual-system adoption and device accessibility review remain.
 - Package 3: lifecycle policy + JVM tests, encrypted bounded metadata repository, optimistic revision checks, and policy/store coordinator are present. Runner integration, real checkpointed resume, process-death recovery, and operator UI are still missing; do not claim Persistent Mode complete.
 - Package 4 — Heracles adaptation: encrypted MCP config persistence, safe custom-header parsing, MCP agent execution through the existing orchestrator, explicit per-call approval, multi-server tool discovery and sensitive URL/error redaction are being implemented. Heracles is GPL-3.0 while Hub is MIT; adapt behavior through Hub-native interfaces rather than copying covered source without a licensing decision.
