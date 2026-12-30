@@ -1,6 +1,11 @@
 name: Staging Cloudflare Deploy and E2E
 
 on:
+  push:
+    branches: [fix/p0-main-kotlin-compile-2026-12-22]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/staging-e2e.yml'
   workflow_dispatch:
 
 permissions:
@@ -11,7 +16,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - id: check
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Staging deployment skipped: configure Actions secret CLOUDFLARE_API_TOKEN to enable it."
+          fi
+
   staging-e2e:
+    needs: preflight
+    if: needs.preflight.outputs.configured == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -24,10 +48,6 @@ jobs:
       ACCOUNT_BASE_URL: https://ai-automation-hub-account-staging-api.turunovmk.workers.dev
       WORKFLOW_BASE_URL: https://ai-automation-hub-staging-backend.turunovmk.workers.dev
     steps:
-      - name: Require Cloudflare staging deploy credential
-        shell: bash
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "Missing repository Actions secret CLOUDFLARE_API_TOKEN; no deployment attempted."; exit 1; fi
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
