@@ -100,3 +100,5 @@ This is the compact entry point for continuing implementation. The requirements 
 - Package 1 inventory and route map were reconciled against current source: four primary destinations, MCP refresh/detail behavior active, Integrations → Secrets shortcut still unresolved. Package 1 is complete as source inventory, not runtime/device acceptance.
 - Small hardening queued with this checkpoint: MCP approval dialog cleanup is made cancellation-safe; persistent lifecycle states are displayed with Russian labels rather than raw enum names.
 - APK packaging/upload is now manual-dispatch opt-in only; normal PR checks remain source-only. No APK install, physical-device test, merge, release or deployment performed.
+
+- Exact-head CI trigger checkpoint commit follows; verification is not assumed until the Android and backend jobs for the branch's final HEAD complete.
