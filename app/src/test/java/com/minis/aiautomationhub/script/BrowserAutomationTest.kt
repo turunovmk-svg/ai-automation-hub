@@ -117,6 +117,30 @@ class BrowserAutomationTest {
     }
 
     @Test
+    fun `stale browser owner cannot unregister the current owner`() {
+        val firstOwner = Any()
+        val currentOwner = Any()
+        BrowserAutomationCoordinator.register(
+            ownerToken = firstOwner,
+            currentOrigin = { "https://first.example.com" }
+        ) { BrowserActionResult(true, "first") }
+        BrowserAutomationCoordinator.register(
+            ownerToken = currentOwner,
+            currentOrigin = { "https://current.example.com" }
+        ) { BrowserActionResult(true, "current") }
+
+        try {
+            BrowserAutomationCoordinator.unregister(firstOwner)
+            assertTrue(
+                BrowserAutomationCoordinator.currentOrigin() == "https://current.example.com"
+            )
+        } finally {
+            BrowserAutomationCoordinator.unregister(currentOwner)
+        }
+        assertTrue(BrowserAutomationCoordinator.currentOrigin() == null)
+    }
+
+    @Test
     fun `confirmation prompt is tied to the supplied full origin`() {
         val prompt = BrowserOperation.SUBMIT.confirmationPrompt(
             "https://accounts.example.com:8443",
