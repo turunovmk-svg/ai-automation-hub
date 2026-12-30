@@ -211,19 +211,18 @@ class ConfirmationDecisionLockPolicyTest {
 
     @Test
     fun `structural checkpoint validation rejects invalidated in-flight and unknown completed steps`() {
-        val args = arrayOf("workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")) 
-        assertFalse(isCheckpointStructurallyValid(validCheckpoint(invalidated = true), args[0] as String, args[1] as String, args[2] as Int, args[3] as Set<String>))
+        assertFalse(isCheckpointStructurallyValid(validCheckpoint(invalidated = true), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
         assertFalse(isCheckpointStructurallyValid(validCheckpoint(inFlight = setOf("step-2")), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
         assertFalse(isCheckpointStructurallyValid(validCheckpoint(completed = setOf("deleted-step")), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
     }
 
     @Test
     fun `structural checkpoint validation rejects blank variable keys and untracked secret variables`() {
-        val blankKey = mapOf(" " to ScriptValue.StringValue("value"))
-        val secretNotPresent = mapOf("token" to ScriptValue.StringValue("value"))
+        val blankKey = mapOf(" " to ScriptValue.Str("value"))
+        val secretNotPresent = mapOf("token" to ScriptValue.Str("value"))
         assertFalse(isCheckpointStructurallyValid(validCheckpoint(variables = blankKey), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
         assertFalse(isCheckpointStructurallyValid(validCheckpoint(variables = emptyMap(), secretDerived = setOf("token")), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
-        assertTrue(secretNotPresent.isNotEmpty())
+        assertTrue(isCheckpointStructurallyValid(validCheckpoint(variables = secretNotPresent, secretDerived = setOf("token")), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
     }
 
     @Test
