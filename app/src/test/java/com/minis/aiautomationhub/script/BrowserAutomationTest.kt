@@ -43,6 +43,63 @@ class BrowserAutomationTest {
         assertFalse(bounded.contains(longSelector))
     }
     @Test
+    fun `browser confirmation is invalidated by navigation reload or origin change`() {
+        assertTrue(
+            isBrowserConfirmationStillValid(
+                expectedUrl = "https://accounts.example.com/settings",
+                actualUrl = "https://accounts.example.com/settings",
+                expectedGeneration = 7,
+                actualGeneration = 7,
+                expectedOrigin = "https://accounts.example.com",
+                actualOrigin = "https://accounts.example.com"
+            )
+        )
+        assertFalse(
+            isBrowserConfirmationStillValid(
+                "https://accounts.example.com/settings",
+                "https://accounts.example.com/settings",
+                7,
+                8,
+                "https://accounts.example.com",
+                "https://accounts.example.com"
+            )
+        )
+        assertFalse(
+            isBrowserConfirmationStillValid(
+                "https://accounts.example.com/settings",
+                "https://accounts.example.com/settings",
+                7,
+                7,
+                "https://accounts.example.com",
+                "https://evil.example"
+            )
+        )
+        assertFalse(
+            isBrowserConfirmationStillValid(
+                "https://accounts.example.com/settings",
+                "https://accounts.example.com/profile",
+                7,
+                7,
+                "https://accounts.example.com",
+                "https://accounts.example.com"
+            )
+        )
+    }
+
+    @Test
+    fun `new browser navigation invalidates older asynchronous validation`() {
+        val gate = BrowserNavigationValidationGate()
+        val first = gate.beginValidation()
+        val second = gate.beginValidation()
+
+        assertFalse(gate.isCurrent(first))
+        assertTrue(gate.isCurrent(second))
+
+        gate.invalidate()
+        assertFalse(gate.isCurrent(second))
+    }
+
+    @Test
     fun `coordinator exposes only the active browser origin and clears it on unregister`() {
         val owner = Any()
         BrowserAutomationCoordinator.register(
