@@ -10,7 +10,7 @@ interface __BaseEnv_Env {
   AUTH_DB?: D1Database
   WORKFLOW_QUEUE?: Queue<import('./workflow/types').WorkflowQueueMessage>
   AUTH_SECRET?: string
-  ENVIRONMENT: 'development'
+  ENVIRONMENT: 'development' | 'staging' | 'production'
   LOG_LEVEL: 'info'
   TEST_WORKFLOW: Workflow<
     Parameters<import('./src/index').TestWorkflow['run']>[0]['payload']
