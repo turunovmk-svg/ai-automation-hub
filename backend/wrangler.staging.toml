@@ -1,0 +1,42 @@
+# Isolated non-production config. Deploy only with --config wrangler.staging.toml.
+# Never copy these bindings into wrangler.toml (production).
+name = "ai-automation-hub-staging-backend"
+main = "src/index.ts"
+compatibility_date = "2026-11-27"
+
+[vars]
+ENVIRONMENT = "staging"
+LOG_LEVEL = "info"
+
+[[workflows]]
+binding = "TEST_WORKFLOW"
+name = "ai-automation-hub-staging-test-workflow"
+class_name = "TestWorkflow"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ai-automation-hub-staging"
+database_id = "4dfe68ca-2661-4678-b594-0d82c0f88647"
+migrations_dir = "migrations"
+
+[[d1_databases]]
+binding = "AUTH_DB"
+database_name = "ai-automation-hub-account-staging"
+database_id = "e92114bc-783d-4b0e-9dc5-22ce830f19ce"
+migrations_dir = "worker/migrations"
+
+[[queues.producers]]
+binding = "WORKFLOW_QUEUE"
+queue = "ai-automation-hub-staging-runs"
+
+[[queues.consumers]]
+queue = "ai-automation-hub-staging-runs"
+max_batch_size = 10
+max_retries = 5
+dead_letter_queue = "ai-automation-hub-staging-dlq"
+
+[triggers]
+crons = ["* * * * *"]
+
+[observability]
+enabled = true
