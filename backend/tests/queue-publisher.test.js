@@ -30,6 +30,8 @@ describe('durable queue dispatch', () => {
   it('rejects stale lease owners', async () => {
     const storage = new InMemoryRunStorage(); const run = await storage.create(runData('owner')); const now = new Date().toISOString()
     assert.equal((await storage.claimRun(run.id, 'lease-current', now, new Date(Date.now() + 60000).toISOString())).ok, true)
+    assert.equal(await storage.updateRun(run.id, { status: 'failed', leaseToken: 'lease-stale' }), undefined)
+    assert.equal(await storage.updateRun(run.id, { status: 'failed' }), undefined)
     assert.equal(await storage.completeRun(run.id, 'lease-stale', 'completed', { stale: true }), false)
     assert.equal(await storage.completeRun(run.id, 'lease-current', 'completed', { ok: true }), true)
     assert.equal((await storage.getById(run.id)).output.ok, true)

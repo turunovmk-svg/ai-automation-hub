@@ -266,9 +266,9 @@ export class InMemoryRunStorage implements RunStorage {
   async updateRun(id: string, updates: Partial<WorkflowRun>, ownerId?: string): Promise<WorkflowRun | undefined> {
     if (ownerId !== undefined && this.runOwners.get(id) !== ownerId) return undefined
     const existing = this.runs.get(id)
-    if (!existing) {
-      return undefined
-    }
+    if (!existing) return undefined
+    // Once a run has a lease, every mutation must present that exact token.
+    if (existing.leaseToken && updates.leaseToken !== existing.leaseToken) return undefined
     const updated: WorkflowRun = { ...existing, ...updates }
     this.runs.set(id, updated)
     return updated

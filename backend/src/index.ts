@@ -635,7 +635,7 @@ async function consumeWorkflowMessage(message: Message<WorkflowQueueMessage>, en
   try {
     const result = await executeWorkflow(run.workflowDefinitionSnapshot, run)
     const completed = await storage.completeRun(run.id, leaseToken, result.status, result.output, result.error)
-    if (completed) await storage.updateRun(run.id, { steps: result.steps })
+    if (completed) await storage.updateRun(run.id, { steps: result.steps, leaseToken })
     message.ack()
   } catch {
     const saved = await storage.completeRun(run.id, leaseToken, 'failed', undefined, { code: 'WORKFLOW_EXECUTION_INTERNAL_ERROR', message: 'Workflow execution failed unexpectedly', retryable: true })
