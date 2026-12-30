@@ -26,14 +26,6 @@ sealed class ScriptStep {
     ) : ScriptStep()
 }
 
-data class AiTool(
-    val name: String,
-    val description: String,
-    val inputSchema: Map<String, Any>,
-    val requiresConfirmation: Boolean,
-    val isDangerous: Boolean
-)
-
 object AiToolRegistry {
 
     private val tools = mutableMapOf<String, AiTool>()
