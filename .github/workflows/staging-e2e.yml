@@ -1,11 +1,6 @@
 name: Staging Cloudflare Deploy and E2E
 
 on:
-  push:
-    branches: [fix/p0-main-kotlin-compile-2026-12-22]
-    paths:
-      - 'backend/**'
-      - '.github/workflows/staging-e2e.yml'
   workflow_dispatch:
 
 permissions:
