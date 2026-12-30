@@ -38,11 +38,12 @@ class McpServerConfigRepository internal constructor(
     fun list(): McpConfigStoreResult = synchronized(lock) { readConfigs() }
 
     fun save(config: McpServerConfig): McpConfigStoreResult = synchronized(lock) {
-        validate(config)?.let { return@synchronized McpConfigStoreResult.Failure(it) }
+        val stableConfig = config.copy(createdAt = Instant.ofEpochMilli(config.createdAt.toEpochMilli()))
+        validate(stableConfig)?.let { return@synchronized McpConfigStoreResult.Failure(it) }
         when (val current = readConfigs()) {
             is McpConfigStoreResult.Failure -> current
             is McpConfigStoreResult.Success -> {
-                val next = current.configs.filterNot { it.id == config.id } + config
+                val next = current.configs.filterNot { it.id == stableConfig.id } + stableConfig
                 if (next.size > MAX_CONFIGS) return@synchronized McpConfigStoreResult.Failure("Достигнут лимит MCP-серверов")
                 persist(next)
             }
