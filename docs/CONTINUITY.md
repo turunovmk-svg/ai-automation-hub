@@ -156,3 +156,10 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 1. Получить зелёный exact-head CI для package 2; немедленно исправить любые ошибки компиляции/тестов.
 2. Проверить persistence после process death на реальном storage seam и review crash windows при отказе/удалении записи.
 3. Перейти к package 3 после подтверждения package 2 CI; не запускать APK/телефон без отдельного разрешения.
+
+
+### Пакет 2 — дополнительная проверка восстановления после перезапуска
+
+- Добавлен Robolectric-тест в `ScriptStoreMigrationTest.kt`: неразрешённое подтверждение сохраняется в SQLite, store закрывается, открывается заново (модель нового процесса), и запись остаётся доступной по точным workflow/confirmation ID со статусом `confirmed = null`.
+- Код + тестовый HEAD: `48ce1ac08a24cf941ceabd37929023083a92e60e`. CI предыдущего кода HEAD `663a36ec9aff05e40be179cb03db0c07212b50f2` прошёл Android compile/JVM tests и backend checks/tests в run #52775034745. Новый тест и последующие документы ещё требуют проверки на конечном HEAD.
+- Ограничение теста: он проверяет durable pending-row recovery через SQLite reopen; восстановление Keystore-encrypted checkpoint на физическом устройстве остаётся частью будущего device-test этапа и не заявляется как уже проверенное.
