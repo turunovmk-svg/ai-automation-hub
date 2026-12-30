@@ -57,10 +57,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Нижняя навигация приложения AI Automation Hub.
- *
- * Разделы: Главная, Маршруты, Szenarios, История, Интеграции, Настройки, Аккаунт.
- * Для мобильного экрана помещаем 5 наиболее часто используемых, остальные — в «Ещё».
+ * Основная мобильная навигация AI Automation Hub.
+ * Первые четыре позиции закреплены по пользовательским задачам, а не по порядку enum.
+ * Все остальные разделы доступны через «Ещё»; ни один маршрут не теряется.
  */
 enum class HubScreenRoute(
     @androidx.annotation.StringRes val labelRes: Int,
@@ -85,11 +84,15 @@ enum class HubScreenRoute(
     Permissions(R.string.nav_permissions, { Lock })
 }
 
-internal fun primaryNavigationRoutes(): List<HubScreenRoute> =
-    HubScreenRoute.values().take(5)
+internal fun primaryNavigationRoutes(): List<HubScreenRoute> = listOf(
+    HubScreenRoute.Home,
+    HubScreenRoute.Routes,
+    HubScreenRoute.AiGenerate,
+    HubScreenRoute.History
+)
 
 internal fun overflowNavigationRoutes(): List<HubScreenRoute> =
-    HubScreenRoute.values().drop(5)
+    HubScreenRoute.values().filterNot { it in primaryNavigationRoutes() }
 
 @Composable
 fun BottomNavigationBar(
@@ -97,7 +100,7 @@ fun BottomNavigationBar(
     onRouteSelected: (HubScreenRoute) -> Unit,
 ) {
     val colors = hubColors()
-    // Пять основных разделов + доступный список всех оставшихся разделов.
+    // Четыре основных пользовательских задачи + доступ ко всем остальным разделам.
     val visible = primaryNavigationRoutes()
     val hidden = overflowNavigationRoutes()
     var moreExpanded by remember { mutableStateOf(false) }
