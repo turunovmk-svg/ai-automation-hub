@@ -30,6 +30,8 @@ import {
   type ValidationError,
 } from './workflow/validation.js'
 import { executeWorkflow } from './workflow/engine.js'
+import { OutboxPublisher } from './workflow/publisher.js'
+import type { WorkflowQueueMessage } from './workflow/types.js'
 import {
   errorResponse,
   successResponse,
@@ -298,7 +300,8 @@ async function handleCreateRun(
   request: Request,
   storages: Storages,
   workflowId: string,
-  ownerId?: string
+  ownerId?: string,
+  queue?: { send(message: WorkflowQueueMessage): Promise<void> }
 ): Promise<Response> {
   const method = request.method
 
@@ -368,6 +371,29 @@ async function handleCreateRun(
   }
 
   const requestHash = await computeRequestHash(existing.id, existing.version, bodyData.input)
+
+  if (queue) {
+    const dispatchKey = idempotencyKey ?? `auto-${crypto.randomUUID()}`
+    const attempt = await storages.runStorage.createRunWithOutbox(dispatchKey, requestHash, {
+      workflowId: existing.id, workflowVersion: existing.version,
+      workflowDefinitionSnapshot: existing, input: bodyData.input, ownerId,
+    }, { type: 'workflow.run' })
+    if (!attempt.created) {
+      const record = attempt.record
+      if (record.requestHash !== requestHash || record.workflowId !== existing.id) return errorResponse('IDEMPOTENCY_KEY_CONFLICT', 'Idempotency-Key was already used with different request', 409, false)
+      const prior = await storages.runStorage.getById(record.runId, ownerId)
+      if (!prior) return errorResponse('RUN_NOT_FOUND', 'Idempotent run record has no accessible run', 500, false)
+      return successResponse(prior, isTerminalRunStatus(prior.status) ? 200 : 202)
+    }
+    try {
+      await new OutboxPublisher(storages.runStorage, async payload => {
+        const message = payload as WorkflowQueueMessage
+        if (!message || typeof message.runId !== 'string' || !message.runId) throw new Error('Invalid workflow queue payload')
+        await queue.send(message)
+      }, 1).publishBatch(1)
+    } catch { /* Scheduled outbox publisher retries failed delivery. */ }
+    return successResponse(attempt.run, 202)
+  }
 
   let run: WorkflowRun
   if (idempotencyKey) {
@@ -580,17 +606,55 @@ function safeErrorName(error: unknown): string {
   return typeof name === 'string' && SAFE_ERROR_NAMES.has(name) ? name : 'UnknownError'
 }
 
+async function publishPendingOutbox(env: Env): Promise<void> {
+  const runtime = env as Env & { DB?: D1Database; WORKFLOW_QUEUE?: { send(message: WorkflowQueueMessage): Promise<void> } }
+  if (!runtime.DB || !runtime.WORKFLOW_QUEUE) return
+  const storage = new D1RunStorage(runtime.DB)
+  await new OutboxPublisher(storage, async payload => {
+    const message = payload as WorkflowQueueMessage
+    if (!message || typeof message.runId !== 'string' || !message.runId) throw new Error('Invalid workflow queue payload')
+    await runtime.WORKFLOW_QUEUE!.send(message)
+  }, 10).publishBatch(10)
+}
+async function consumeWorkflowMessage(message: Message<WorkflowQueueMessage>, env: Env): Promise<void> {
+  const runtime = env as Env & { DB?: D1Database }
+  const body = message.body
+  if (!body || typeof body.runId !== 'string' || !/^run_[A-Za-z0-9_-]{1,160}$/.test(body.runId)) { message.ack(); return }
+  if (!runtime.DB) { message.retry(); return }
+  const storage = new D1RunStorage(runtime.DB)
+  const now = new Date()
+  const leaseToken = crypto.randomUUID()
+  const claim = await storage.claimRun(body.runId, leaseToken, now.toISOString(), new Date(now.getTime() + 10 * 60_000).toISOString())
+  if (!claim.ok) { message.ack(); return }
+  const run = claim.run
+  if (!run.workflowDefinitionSnapshot) {
+    await storage.completeRun(run.id, leaseToken, 'failed', undefined, { code: 'WORKFLOW_SNAPSHOT_MISSING', message: 'Durable workflow definition snapshot is missing', retryable: false })
+    message.ack()
+    return
+  }
+  try {
+    const result = await executeWorkflow(run.workflowDefinitionSnapshot, run)
+    const completed = await storage.completeRun(run.id, leaseToken, result.status, result.output, result.error)
+    if (completed) await storage.updateRun(run.id, { steps: result.steps })
+    message.ack()
+  } catch {
+    const saved = await storage.completeRun(run.id, leaseToken, 'failed', undefined, { code: 'WORKFLOW_EXECUTION_INTERNAL_ERROR', message: 'Workflow execution failed unexpectedly', retryable: true })
+    if (saved) message.ack(); else message.retry()
+  }
+}
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    try {
-      return await handleRequest(request, env)
-    } catch (error) {
-      // Логируем только фиксированное событие и безопасное имя класса ошибки.
-      // Не передаём объект исключения, message, stack, SQL или данные запроса.
-      // Клиенту — только безопасный контракт 500 без внутренних деталей.
+    try { return await handleRequest(request, env) }
+    catch (error) {
       console.error('api.unhandled_error', { errorName: safeErrorName(error) })
       return errorResponse('INTERNAL_ERROR', 'Internal server error', 500, true)
     }
+  },
+  async queue(batch: MessageBatch<WorkflowQueueMessage>, env: Env): Promise<void> {
+    for (const message of batch.messages) { try { await consumeWorkflowMessage(message, env) } catch { message.retry() } }
+  },
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(publishPendingOutbox(env))
   },
 } satisfies ExportedHandler<Env>
 
@@ -703,7 +767,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     // Создание запуска: POST /workflows/:id/runs
     const runsMatch = path.match(/^\/workflows\/([^/]+)\/runs$/)
     if (runsMatch && method === 'POST') {
-      return handleCreateRun(request, storages, runsMatch[1], ownerId)
+      return handleCreateRun(request, storages, runsMatch[1], ownerId, (env as Env & { WORKFLOW_QUEUE?: { send(message: WorkflowQueueMessage): Promise<void> } }).WORKFLOW_QUEUE)
     }
 
     // Trigger test workflow endpoint (simulated) — проверяется ДО /workflows/:id,

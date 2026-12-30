@@ -117,3 +117,6 @@ export interface RunListItem {
   startedAt?: string;
   finishedAt?: string;
 }
+
+/** Internal Queue payload; workflow definitions and user data stay in D1. */
+export interface WorkflowQueueMessage { runId: string }

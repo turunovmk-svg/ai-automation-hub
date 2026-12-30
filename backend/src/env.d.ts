@@ -1,10 +1,12 @@
 import type {
   D1Database,
+  Queue,
   Workflow,
 } from '@cloudflare/workers-types'
 
 interface __BaseEnv_Env {
   DB: D1Database
+  WORKFLOW_QUEUE?: Queue<import('./workflow/types').WorkflowQueueMessage>
   AUTH_SECRET?: string
   ENVIRONMENT: 'development'
   LOG_LEVEL: 'info'

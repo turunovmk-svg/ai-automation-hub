@@ -294,7 +294,8 @@ export class D1RunStorage implements RunStorage {
       ? JSON.stringify(runData.workflowDefinitionSnapshot)
       : null;
     const inputJson = runData.input !== undefined ? JSON.stringify(runData.input) : null;
-    const payloadJson = JSON.stringify(outboxPayload);
+    const payloadObject = outboxPayload && typeof outboxPayload === 'object' && !Array.isArray(outboxPayload) ? { ...(outboxPayload as Record<string, unknown>), runId: id } : { runId: id };
+    const payloadJson = JSON.stringify(payloadObject);
 
     try {
       // Порядок важен: сначала run (родитель), затем idempotency_keys и outbox

@@ -332,18 +332,18 @@ export class InMemoryRunStorage implements RunStorage {
     // Атомарность: между проверкой ключа и его записью нет await —
     // вся операция выполняется в одном синхронном участке, поэтому
     // два "конкурентных" вызова в одном isolate не могут вклиниться.
-    const existing = this.idempotencyKeys.get(key)
-    if (existing) {
-      return { created: false, record: existing }
-    }
+    const scopedKey = `${runData.ownerId ?? ''}:${key}`
+    const existing = this.idempotencyKeys.get(scopedKey)
+    if (existing) return { created: false, record: existing }
     const run = this.buildRun(runData)
     this.runs.set(run.id, run)
+    this.runOwners.set(run.id, runData.ownerId)
 
     const outboxId = `box_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`
     const outboxRecord: OutboxRecord = {
       id: outboxId,
       runId: run.id,
-      payload: outboxPayload,
+      payload: outboxPayload && typeof outboxPayload === 'object' && !Array.isArray(outboxPayload) ? { ...(outboxPayload as Record<string, unknown>), runId: run.id } : { runId: run.id },
       published: false,
       createdAt: run.createdAt,
       publishAttempts: 0,
@@ -352,12 +352,13 @@ export class InMemoryRunStorage implements RunStorage {
 
     const record: IdempotencyRecord = {
       key,
+      ownerId: runData.ownerId,
       runId: run.id,
       workflowId: run.workflowId,
       requestHash,
       createdAt: run.createdAt,
     }
-    this.idempotencyKeys.set(key, record)
+    this.idempotencyKeys.set(scopedKey, record)
     return {
       created: true,
       run: {

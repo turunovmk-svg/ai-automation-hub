@@ -14,7 +14,11 @@ describe('Wrangler project separation', () => {
   it('uses distinct explicit Worker names and entrypoints', () => {
     assert.equal(setting(accountConfig, 'name'), 'ai-automation-hub-account-api')
     assert.equal(setting(accountConfig, 'main'), 'src/index.ts')
-    assert.equal(setting(workflowConfig, 'name'), 'ai-automation-hub-workflow-api-prototype')
+    assert.equal(setting(workflowConfig, 'name'), 'ai-automation-hub-backend')
+    assert.equal(setting(workflowConfig, 'database_name'), 'ai-automation-hub-db')
+    assert.equal(setting(workflowConfig, 'database_id'), 'b48a0a36-9a8e-4b91-bba3-d2c09f706a21')
+    assert.ok(workflowConfig.includes('binding = "WORKFLOW_QUEUE"'))
+    assert.ok(workflowConfig.includes('dead_letter_queue = "workflow-runs-dlq"'))
     assert.equal(setting(workflowConfig, 'main'), 'src/index.ts')
     assert.notEqual(setting(accountConfig, 'name'), setting(workflowConfig, 'name'))
   })
