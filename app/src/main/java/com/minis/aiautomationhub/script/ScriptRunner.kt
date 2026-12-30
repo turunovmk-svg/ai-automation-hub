@@ -23,6 +23,13 @@ internal const val CONFIRMATION_DECISION_STRIPE_COUNT = 64
 /** A reset must not orphan a durable pending approval whose checkpoint it would invalidate. */
 internal fun shouldAllowCheckpointReset(hasPendingConfirmation: Boolean): Boolean = !hasPendingConfirmation
 
+internal enum class CheckpointResetResult {
+    CLEARED,
+    ALREADY_RUNNING,
+    PENDING_CONFIRMATION,
+    STORAGE_UNAVAILABLE_OR_CLEAR_FAILED
+}
+
 internal fun confirmationDecisionStripeIndex(
     scriptId: String,
     stripeCount: Int = CONFIRMATION_DECISION_STRIPE_COUNT
@@ -471,19 +478,24 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
      * Atomically reserve the script ID before a user-requested checkpoint reset.
      * This closes the UI check-then-clear race with a fresh/resumed run.
      */
-    fun clearCheckpointIfIdle(scriptId: String): Boolean =
+    fun clearCheckpointIfIdle(scriptId: String): CheckpointResetResult =
         synchronized(confirmationDecisionLock(scriptId)) {
             // Share the decision lock with approve/reject/orphan cleanup. Otherwise reset
             // could clear the checkpoint between approval's validation and one-shot consume,
             // leaving a durable pending row that can never be resumed safely.
             val resetGuard = AtomicBoolean(false)
-            if (running.putIfAbsent(scriptId, resetGuard) != null) return@synchronized false
+            if (running.putIfAbsent(scriptId, resetGuard) != null) {
+                return@synchronized CheckpointResetResult.ALREADY_RUNNING
+            }
             try {
                 val hasPendingConfirmation = ScriptRepository.getInstance(context)
                     .listPendingConfirmations()
                     .any { it.scriptId == scriptId && it.confirmed == null }
-                if (!shouldAllowCheckpointReset(hasPendingConfirmation)) return@synchronized false
-                clearCheckpoint(scriptId)
+                if (!shouldAllowCheckpointReset(hasPendingConfirmation)) {
+                    return@synchronized CheckpointResetResult.PENDING_CONFIRMATION
+                }
+                if (clearCheckpoint(scriptId)) CheckpointResetResult.CLEARED
+                else CheckpointResetResult.STORAGE_UNAVAILABLE_OR_CLEAR_FAILED
             } finally {
                 running.remove(scriptId, resetGuard)
             }
