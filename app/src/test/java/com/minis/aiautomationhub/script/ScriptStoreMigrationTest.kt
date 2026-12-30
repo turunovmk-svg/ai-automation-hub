@@ -61,6 +61,67 @@ class ScriptStoreMigrationTest {
     }
 
     @Test
+    fun `legacy checkpoint remains when encrypted copy cannot be committed`() {
+        var legacyPresent = true
+        val result = migrateLegacyCheckpointEntry(
+            legacyValue = "legacy-checkpoint",
+            readEncrypted = { null },
+            writeEncrypted = { false },
+            removeLegacy = { legacyPresent = false; true }
+        )
+
+        assertEquals(LegacyCheckpointMigrationResult.ENCRYPTED_COPY_WRITE_FAILED, result)
+        assertTrue("plaintext recovery source must remain after failed encrypted write", legacyPresent)
+    }
+
+    @Test
+    fun `failed plaintext deletion is reported and retried without rewriting encrypted copy`() {
+        var encryptedValue: String? = null
+        var legacyPresent = true
+        var writes = 0
+
+        val firstAttempt = migrateLegacyCheckpointEntry(
+            legacyValue = "legacy-checkpoint",
+            readEncrypted = { encryptedValue },
+            writeEncrypted = { value -> writes++; encryptedValue = value; true },
+            removeLegacy = { false }
+        )
+        assertEquals(LegacyCheckpointMigrationResult.LEGACY_DELETE_FAILED, firstAttempt)
+        assertTrue("plaintext source remains recoverable after delete failure", legacyPresent)
+        assertEquals("legacy-checkpoint", encryptedValue)
+
+        val retry = migrateLegacyCheckpointEntry(
+            legacyValue = "legacy-checkpoint",
+            readEncrypted = { encryptedValue },
+            writeEncrypted = { value -> writes++; encryptedValue = value; true },
+            removeLegacy = { legacyPresent = false; true }
+        )
+        assertEquals(
+            LegacyCheckpointMigrationResult.LEGACY_REMOVED_AFTER_EXISTING_ENCRYPTED_COPY,
+            retry
+        )
+        assertEquals("existing encrypted copy must not be rewritten", 1, writes)
+        assertTrue("successful retry removes plaintext source", !legacyPresent)
+    }
+
+    @Test
+    fun `legacy entry is removed only after existing encrypted copy is readable`() {
+        var legacyPresent = true
+        val result = migrateLegacyCheckpointEntry(
+            legacyValue = "old-checkpoint",
+            readEncrypted = { "current-encrypted-checkpoint" },
+            writeEncrypted = { throw AssertionError("existing encrypted copy must not be overwritten") },
+            removeLegacy = { legacyPresent = false; true }
+        )
+
+        assertEquals(
+            LegacyCheckpointMigrationResult.LEGACY_REMOVED_AFTER_EXISTING_ENCRYPTED_COPY,
+            result
+        )
+        assertTrue("legacy entry should be removed after verified encrypted copy", !legacyPresent)
+    }
+
+    @Test
     fun `database recreation preserves committed rows independently of repository instance`() {
         val first = SqliteScriptStore(context)
         assertTrue(first.edit().putString("script_saved", "committed").commit())
