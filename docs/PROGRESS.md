@@ -84,3 +84,11 @@ No percentage is asserted here because the full acceptance checklist has not yet
 - PR #23 remains open/Draft/unmerged, and the required `main` base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
 - Remaining audit batch: add meaningful competing-transition tests (not only lock-index tests), review legacy plaintext checkpoint migration's removal commit, continue process-death/invalid checkpoint/storage failure recovery, and review browser/provider flows. Production backend remains gated on deployed source/config parity and authenticated owner-scoped end-to-end verification.
 - No completion percentage is asserted; CI-green does not imply device-level or production acceptance.
+
+
+## Current unverified batch — 2026-12-30
+- Added `reserveExecutionSlot`, now shared by the fresh/resumed execution path, approval, rejection, orphan cleanup and manual checkpoint reset. This consolidates the atomic `putIfAbsent` invariant rather than duplicating it at each call site.
+- Added a multithreaded regression test with 32 simultaneous contenders for the same workflow; expected result is exactly one reservation winner. Added a test proving different workflow IDs can reserve independently.
+- Source head: `20d9bb1d6dd9ad7087da3b1f561aab386cf587bb`. Last verified source head remains `e93f73a40269578bb7575dd68e0613ccf236a8dd` (CI #52757002169 passed Android compile/JVM tests and backend checks/tests).
+- Exact-head CI for this new batch has not appeared yet; these changes remain **unverified** until Android compile/JVM tests and backend CI complete. Do not infer success from the previous SHA.
+- PR #23 remains open/Draft/unmerged, base SHA unchanged. APK/device/deploy/release actions remain unperformed.
