@@ -78,3 +78,12 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - The compile failure caused by public `clearCheckpointIfIdle` exposing internal `CheckpointResetResult` was fixed by making the enum public in `c8b61008e5bb70e8211563c79a1180f0ecf8cd31`.
 - PR #23 remains open/Draft/unmerged; base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
 - Next batch: real transition concurrency tests; verify plaintext legacy checkpoint deletion semantics; continue checkpoint recovery, scheduling and browser/provider audit. No completion percentage until acceptance criteria are scored with evidence.
+
+
+## Current checkpoint — 2026-12-30 (reservation concurrency test batch)
+- Source head under verification: `20d9bb1d6dd9ad7087da3b1f561aab386cf587bb`.
+- `5bcf85ae2426981409a5e2bca73b28a411ee7d45` extracts `reserveExecutionSlot`, the single atomic reservation primitive used by fresh/resumed run, approval, rejection, orphan cleanup and checkpoint reset.
+- `20d9bb1d6dd9ad7087da3b1f561aab386cf587bb` adds a 32-contender regression test asserting exactly one winner for one workflow ID, plus independent-ID reservations.
+- Last verified source head is `e93f73a40269578bb7575dd68e0613ccf236a8dd`, CI #52757002169 passed Android compile/JVM tests and backend checks. No CI run has appeared yet for the new source/test head; treat the latest changes as **unverified**.
+- APK packaging/artifact upload remain skipped; no device test, deploy, release, or merge. PR #23 remains open/Draft/unmerged and `main` base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Next: obtain exact-head CI; extend tests to competing transitions when a reliable seam exists; audit legacy plaintext checkpoint deletion and continue process-death/browser/provider/backend deployment gates.
