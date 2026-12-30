@@ -1,0 +1,84 @@
+package com.minis.aiautomationhub.persistent
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PersistentTaskCoordinatorTest {
+    private class FakeDocument(var raw: String? = null, var readable: Boolean = true, var failWrite: Boolean = false) {
+        fun coordinator() = PersistentTaskCoordinator(
+            PersistentTaskRepository(
+                readDocument = { PersistentDocumentRead(readable, raw) },
+                writeDocument = { value -> if (failWrite) false else { raw = value; true } }
+            )
+        )
+    }
+
+    private val limits = PersistentTaskLimits(maxSteps = 5, deadlineAtEpochMs = 20_000L)
+    private fun context(now: Long = 2_000L, resume: Boolean = false, checkpoint: Boolean = false, approval: String? = null) =
+        PersistentTransitionContext(
+            nowEpochMs = now,
+            explicitUserResume = resume,
+            durableCheckpointVerified = checkpoint,
+            approvedConfirmationId = approval
+        )
+
+    @Test
+    fun startIsPersistedBeforeCoordinatorReportsRunning() {
+        val coordinator = FakeDocument().coordinator()
+        assertTrue(coordinator.create("task-1", limits, 1_000L) is PersistentCommandResult.Applied)
+        val started = coordinator.transition("task-1", PersistentTaskState.RUNNING, context())
+        assertTrue(started is PersistentCommandResult.Applied)
+        assertEquals(PersistentTaskState.RUNNING, (started as PersistentCommandResult.Applied).snapshot.state)
+        assertEquals(1L, started.snapshot.revision)
+    }
+
+    @Test
+    fun resumeRequiresExplicitIntentAndVerifiedCheckpoint() {
+        val coordinator = FakeDocument().coordinator()
+        coordinator.create("task-1", limits, 1_000L)
+        coordinator.transition("task-1", PersistentTaskState.RUNNING, context())
+        coordinator.transition("task-1", PersistentTaskState.PAUSE_REQUESTED, context())
+        coordinator.transition("task-1", PersistentTaskState.PAUSED, context())
+        val denied = coordinator.transition("task-1", PersistentTaskState.RUNNING, context())
+        assertEquals(
+            PersistentTransitionDenial.EXPLICIT_RESUME_REQUIRED,
+            (denied as PersistentCommandResult.Rejected).transitionDenial
+        )
+        val resumed = coordinator.transition(
+            "task-1", PersistentTaskState.RUNNING, context(resume = true, checkpoint = true)
+        )
+        assertTrue(resumed is PersistentCommandResult.Applied)
+    }
+
+    @Test
+    fun approvalDecisionMustMatchThePersistedConfirmationId() {
+        val coordinator = FakeDocument().coordinator()
+        coordinator.create("task-1", limits, 1_000L)
+        coordinator.transition("task-1", PersistentTaskState.RUNNING, context())
+        val waiting = coordinator.transition(
+            "task-1", PersistentTaskState.WAITING_APPROVAL, context(), nextApprovalId = "confirm-7"
+        )
+        assertTrue(waiting is PersistentCommandResult.Applied)
+        val wrong = coordinator.transition(
+            "task-1", PersistentTaskState.RUNNING,
+            context(resume = true, checkpoint = true, approval = "confirm-8")
+        )
+        assertEquals(
+            PersistentTransitionDenial.APPROVAL_ID_MISMATCH,
+            (wrong as PersistentCommandResult.Rejected).transitionDenial
+        )
+        val right = coordinator.transition(
+            "task-1", PersistentTaskState.RUNNING,
+            context(resume = true, checkpoint = true, approval = "confirm-7")
+        )
+        assertTrue(right is PersistentCommandResult.Applied)
+    }
+
+    @Test
+    fun storageFailurePreventsStateTransitionFromBeingReportedAsApplied() {
+        val coordinator = FakeDocument(failWrite = true).coordinator()
+        val result = coordinator.create("task-1", limits, 1_000L)
+        assertEquals(PersistentCommandFailure.STORE_FAILURE, (result as PersistentCommandResult.Rejected).reason)
+    }
+}
