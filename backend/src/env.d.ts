@@ -10,6 +10,8 @@ interface __BaseEnv_Env {
   AUTH_DB?: D1Database
   WORKFLOW_QUEUE?: Queue<import('./workflow/types').WorkflowQueueMessage>
   AUTH_SECRET?: string
+  /** Staging-only secret used to verify retry and DLQ behavior. */
+  E2E_QUEUE_FAILURE_TOKEN?: string
   ENVIRONMENT: 'development' | 'staging' | 'production'
   LOG_LEVEL: 'info'
   TEST_WORKFLOW: Workflow<
