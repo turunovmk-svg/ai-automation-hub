@@ -37,7 +37,7 @@ internal fun canConsumePendingConfirmation(
 ): Boolean = checkpointValid && approvedStepId != null && approvedStepId == checkpointStepId
 
 /** Serialize approval/rejection/reset transitions using the same bounded lock stripes as production. */
-internal fun <T> withConfirmationDecisionLock(
+internal inline fun <T> withConfirmationDecisionLock(
     scriptId: String,
     locks: Array<Any>,
     action: () -> T
