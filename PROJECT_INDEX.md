@@ -1,5 +1,13 @@
 # AI Automation Hub — project index
 
+## Active work — Package 1 product inventory (2026-12-30)
+- Audit document: [`docs/design/PRODUCT_INVENTORY_PACKAGE1.md`](docs/design/PRODUCT_INVENTORY_PACKAGE1.md), commit `f7ed248b02d582ee70474cbef2bfc4a546e8ee33`.
+- Evidence-backed source findings: 17 navigation destinations; `Routes` and `Scenarios` both render `RoutesScreen`; core lifecycle is split across Home, AI generation, preflight, confirmations, scenario detail and History; MagicPath's four-tab concept is prototype-only and must not be copied without real production state.
+- Package 1 status: **65%** (inventory and core journey mapping started; complete audit of all route branches, dialogs/actions, and canonical requirement statuses remains).
+- Next: finish route-by-route/action inventory, reconcile current requirement statuses, and assign all existing destinations exactly once in a target navigation map before implementing Package 2.
+- Current PR #23 head at audit start: `04fcd3d5fa6daa0841addefda78c0520b2da45f7`; base `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. Keep PR open/Draft/unmerged.
+
+
 This is the compact entry point for continuing implementation. The requirements ledger is canonical for feature-level acceptance criteria; older dated entries are historical checkpoints, not current status.
 
 
