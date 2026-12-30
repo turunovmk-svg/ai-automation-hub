@@ -442,7 +442,7 @@ export class D1RunStorage implements RunStorage {
 
   async getById(id: string, ownerId?: string): Promise<WorkflowRun | undefined> {
     const result = await this.db.prepare(
-      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at, attempt, max_attempts, lease_token, lease_until FROM workflow_runs WHERE id = ? AND (? IS NULL OR owner_id = ?)`
+      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at, attempt, max_attempts FROM workflow_runs WHERE id = ? AND (? IS NULL OR owner_id = ?)`
     ).bind(id, ownerId ?? null, ownerId ?? null).first();
 
     if (!result) return undefined;
@@ -465,8 +465,6 @@ export class D1RunStorage implements RunStorage {
       finishedAt: result.finished_at as string | undefined,
       attempt: result.attempt as number,
       maxAttempts: result.max_attempts as number,
-      leaseToken: result.lease_token as string | undefined,
-      leaseUntil: result.lease_until as string | undefined,
       steps,
     };
   }
@@ -519,9 +517,6 @@ export class D1RunStorage implements RunStorage {
   async updateRun(id: string, updates: Partial<WorkflowRun>, ownerId?: string): Promise<WorkflowRun | undefined> {
     const existing = await this.getById(id, ownerId);
     if (!existing) return undefined;
-    // A leased run is mutable only by the executor holding the current token.
-    if (existing.leaseToken && updates.leaseToken !== existing.leaseToken) return undefined;
-
     const updatesToApply: Record<string, unknown> = {};
     if (updates.status !== undefined) updatesToApply.status = updates.status;
     if (updates.output !== undefined) updatesToApply.output = JSON.stringify(updates.output);
@@ -540,8 +535,8 @@ export class D1RunStorage implements RunStorage {
     if (keys.length > 0) {
       statements.push(
         this.db.prepare(
-          `UPDATE workflow_runs SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ? AND (? IS NULL OR owner_id = ?)`
-        ).bind(...Object.values(updatesToApply), id, ownerId ?? null, ownerId ?? null)
+          `UPDATE workflow_runs SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ? AND (? IS NULL OR owner_id = ?) AND (lease_token IS NULL OR lease_token = ?)`
+        ).bind(...Object.values(updatesToApply), id, ownerId ?? null, ownerId ?? null, updates.leaseToken ?? null)
       );
     }
 
