@@ -2,9 +2,20 @@ package com.minis.aiautomationhub.script
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class ConfirmationDecisionLockPolicyTest {
+    @Test
+    fun `checkpoint reset is blocked while an unresolved approval exists`() {
+        assertFalse(shouldAllowCheckpointReset(hasPendingConfirmation = true))
+    }
+
+    @Test
+    fun `checkpoint reset is allowed when no unresolved approval exists`() {
+        assertTrue(shouldAllowCheckpointReset(hasPendingConfirmation = false))
+    }
+
     @Test
     fun `stripe assignment is deterministic for a workflow ID`() {
         assertEquals(
