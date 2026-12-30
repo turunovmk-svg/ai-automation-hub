@@ -376,7 +376,7 @@ fun AiScreen(
                         teamResult = null
                         error = null
                         val teamProvider = createConfiguredAiProvider(baseUrl.trim(), model.trim(), secretName.trim())
-                        val team = SubAgentOrchestrator { teamProvider }
+                        val team = SubAgentOrchestrator(providerForRole = { teamProvider })
                         val taskText = description.trim()
                         val job = scope.launch {
                             try {

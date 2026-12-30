@@ -41,6 +41,7 @@ Updated: 2026-12-30. This is an acceptance checklist, not a claim that release r
 ## Current gaps carried into Package 5
 
 - Shared design-system adoption is not yet verified across every route.
-- Connections UI must surface actual test results and recoverable storage errors.
+- Connections UI now retries failed MCP checks, restores saved configurations, and redacts sensitive endpoint/error data; exact-head CI remains the acceptance gate.
+- Permissions screen now requests Android 13+ notification permission and opens system Accessibility settings; this is not a substitute for verifying AccessibilityService enablement on a device.
 - Several callbacks in navigation still need audit for empty/no-op handlers.
 - Full device, TalkBack, large-font and process-death validation has not been performed.

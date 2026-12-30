@@ -1,6 +1,14 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,7 +43,6 @@ import com.minis.aiautomationhub.security.SecurityDecision
 import com.minis.aiautomationhub.security.SecurityEvent
 import com.minis.aiautomationhub.security.StandardPermissionRequirements
 import com.minis.aiautomationhub.security.StandardSecurityRules
-import com.minis.aiautomationhub.security.SecurityGuard
 import com.minis.aiautomationhub.ui.hubColors
 import com.minis.aiautomationhub.ui.hubTypography
 
@@ -53,7 +60,6 @@ import com.minis.aiautomationhub.ui.hubTypography
 @Composable
 fun PermissionsScreen(
     context: Context,
-    securityGuard: SecurityGuard,
     authorizationChecker: AuthorizationChecker,
 ) {
     val colors = hubColors()
@@ -62,6 +68,11 @@ fun PermissionsScreen(
 
     var events by remember { mutableStateOf(emptyList<SecurityEvent>()) }
     var refreshKey by remember { mutableStateOf(0) }
+    var systemAccessMessage by remember { mutableStateOf<String?>(null) }
+    val notificationGranted = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        systemAccessMessage = if (granted) "Разрешение на уведомления предоставлено." else "Уведомления запрещены. Их можно включить в настройках приложения Android."
+    }
 
     // Загружаем события безопасности
     var loaded by remember { mutableStateOf(false) }
@@ -89,6 +100,44 @@ fun PermissionsScreen(
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
             )
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    Button(
+                        onClick = {
+                            if (notificationGranted) {
+                                systemAccessMessage = "Разрешение на уведомления уже предоставлено."
+                            } else {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = if (notificationGranted) colors.surfaceElevated else colors.plot, contentColor = if (notificationGranted) colors.onSurface else colors.plotInverse),
+                        shape = HubShape.none
+                    ) {
+                        Text(if (notificationGranted) "УВЕДОМЛЕНИЯ РАЗРЕШЕНЫ" else "РАЗРЕШИТЬ УВЕДОМЛЕНИЯ", style = typography.monoSmall)
+                    }
+                }
+                Button(
+                    onClick = {
+                        try {
+                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        } catch (_: Exception) {
+                            systemAccessMessage = "Не удалось открыть системные настройки специальных возможностей."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
+                    shape = HubShape.none
+                ) {
+                    Text("НАСТРОЙКИ СПЕЦИАЛЬНЫХ ВОЗМОЖНОСТЕЙ", style = typography.monoSmall)
+                }
+                systemAccessMessage?.let {
+                    Text(it, style = typography.bodySmall, color = colors.onSurfaceVariant)
+                }
+            }
 
             // Требования к разрешениям по инструментам
             Column(
