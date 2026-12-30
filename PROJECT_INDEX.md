@@ -111,3 +111,6 @@ This is the compact entry point for continuing implementation. The requirements 
 - Source-level navigation/IA only. Core screen visual consistency, task-detail lifecycle ownership, real persistent-context screen, full dialog/control audit, and device accessibility remain open.
 - Previous exact-head CI for source head `3bcabb1752858864a233749ad595e7ba45a0609d` passed Android compile/JVM tests and backend checks/tests: https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52830814740. It does not verify this batch.
 - PR #23 remains open/Draft/unmerged; base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging/upload, device test, merge, release, or deployment.
+
+
+- Package 2 implementation commit: `d29a5fa86452203c778482cbcd89948346eb0910` adds a searchable/grouped Management screen and changes the dock to Home / Plan / History / Management. Exact-head CI is required; no run had appeared immediately after updating the branch ref. The canonical backlog and requirements ledger remain the durable source for deferred functions.
