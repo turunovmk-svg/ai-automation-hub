@@ -20,6 +20,9 @@ internal fun checkpointExistsOrStorageUnavailable(storageAvailable: Boolean, che
 /** Fixed-size lock striping avoids retaining one monitor forever for every workflow ever seen. */
 internal const val CONFIRMATION_DECISION_STRIPE_COUNT = 64
 
+/** A reset must not orphan a durable pending approval whose checkpoint it would invalidate. */
+internal fun shouldAllowCheckpointReset(hasPendingConfirmation: Boolean): Boolean = !hasPendingConfirmation
+
 internal fun confirmationDecisionStripeIndex(
     scriptId: String,
     stripeCount: Int = CONFIRMATION_DECISION_STRIPE_COUNT
@@ -468,15 +471,23 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
      * Atomically reserve the script ID before a user-requested checkpoint reset.
      * This closes the UI check-then-clear race with a fresh/resumed run.
      */
-    fun clearCheckpointIfIdle(scriptId: String): Boolean {
-        val resetGuard = AtomicBoolean(false)
-        if (running.putIfAbsent(scriptId, resetGuard) != null) return false
-        return try {
-            clearCheckpoint(scriptId)
-        } finally {
-            running.remove(scriptId, resetGuard)
+    fun clearCheckpointIfIdle(scriptId: String): Boolean =
+        synchronized(confirmationDecisionLock(scriptId)) {
+            // Share the decision lock with approve/reject/orphan cleanup. Otherwise reset
+            // could clear the checkpoint between approval's validation and one-shot consume,
+            // leaving a durable pending row that can never be resumed safely.
+            val resetGuard = AtomicBoolean(false)
+            if (running.putIfAbsent(scriptId, resetGuard) != null) return@synchronized false
+            try {
+                val hasPendingConfirmation = ScriptRepository.getInstance(context)
+                    .listPendingConfirmations()
+                    .any { it.scriptId == scriptId && it.confirmed == null }
+                if (!shouldAllowCheckpointReset(hasPendingConfirmation)) return@synchronized false
+                clearCheckpoint(scriptId)
+            } finally {
+                running.remove(scriptId, resetGuard)
+            }
         }
-    }
 
     /** Clear a checkpoint only when encrypted storage confirms the removal durably. */
     fun clearCheckpoint(scriptId: String): Boolean {
