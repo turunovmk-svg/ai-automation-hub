@@ -428,8 +428,11 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
             // Cancellation before the engine boundary is known to be side-effect free.
             // Restore the same durable one-shot row so a transient lifecycle cancellation
             // cannot silently consume the user's approval. After engine entry, fail closed.
-            if (shouldRestoreConsumedConfirmation(executionStarted.get())) {
-                repository.savePendingConfirmation(pending)
+            if (shouldRestoreConsumedConfirmation(executionStarted.get()) &&
+                !repository.savePendingConfirmation(pending)
+            ) {
+                // Do not expose workflow IDs or prompt contents in logs.
+                Log.e("ScriptRunner", "Could not restore consumed confirmation before execution")
             }
             throw cancelled
         } finally {
