@@ -15,6 +15,23 @@ data class BrowserActionSuggestion(
     val explanation: String
 )
 
+/**
+ * Only disclose a page origin to a remote model. URL paths, query parameters, and fragments
+ * can contain session identifiers or user data; browser page text remains separately bounded.
+ */
+internal fun sanitizeAiPageOrigin(raw: String): String? {
+    if (raw.isBlank() || raw.length > HttpAiProvider.MAX_BASE_URL_CHARS) return null
+    val uri = try { URI(raw.trim()) } catch (_: Exception) { return null }
+    val scheme = uri.scheme?.lowercase() ?: return null
+    if (!uri.isAbsolute || scheme !in setOf("http", "https") ||
+        uri.host.isNullOrBlank() || uri.rawUserInfo != null ||
+        (uri.port != -1 && uri.port !in 1..65535)
+    ) return null
+    return runCatching {
+        URI(scheme, null, uri.host, uri.port, null, null, null).toASCIIString()
+    }.getOrNull()
+}
+
 /** Parse an untrusted model proposal without executing it. */
 internal fun parseBrowserActionSuggestion(raw: String): BrowserActionSuggestion {
     val json = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
@@ -150,7 +167,9 @@ class HttpAiProvider(
         isCancelled: () -> Boolean = { false }
     ): BrowserActionSuggestion {
         require(task.isNotBlank()) { "Опишите желаемое действие" }
-        require(url.startsWith("https://") || url.startsWith("http://")) { "Некорректный URL страницы" }
+        require(task.length <= MAX_DESCRIPTION_CHARS) { "Описание действия слишком длинное" }
+        val pageOrigin = sanitizeAiPageOrigin(url)
+            ?: throw IllegalArgumentException("Некорректный URL страницы")
         if (!isAllowedAiEndpoint(baseUrl)) throw IllegalArgumentException("AI endpoint должен использовать HTTPS; HTTP разрешён только для localhost")
         if (model.isBlank()) throw IllegalStateException("Не настроен AI endpoint или модель")
         val apiKey = secretStore.get(apiKeySecretName) ?: throw IllegalStateException("Не найден секрет API-ключа")
@@ -166,7 +185,7 @@ class HttpAiProvider(
                     put("role", "user")
                     put("content", JSONObject().apply {
                         put("task", task)
-                        put("url", url)
+                        put("url", pageOrigin)
                         put("pageText", pageText.take(12000))
                     }.toString())
                 })
@@ -182,19 +201,8 @@ class HttpAiProvider(
         if (!response.success) throw IllegalStateException("AI endpoint вернул HTTP ${response.statusCode}")
         if (isCancelled()) throw java.util.concurrent.CancellationException("Запрос отменён")
         val content = JSONObject(response.body).getJSONArray("choices").getJSONObject(0)
-            .getJSONObject("message").getString("content").trim()
-        val json = content.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-        val parsed = JSONObject(json)
-        val selector = parsed.optString("selector").trim()
-        val operation = parsed.optString("operation").trim().lowercase()
-        require(selector.isNotBlank()) { "AI не вернул CSS-селектор" }
-        require(operation in setOf("fill", "click", "select")) { "AI предложил неподдерживаемое действие" }
-        return BrowserActionSuggestion(
-            selector = selector,
-            value = parsed.optString("value", ""),
-            operation = operation,
-            explanation = parsed.optString("explanation", "Проверьте селектор и параметры перед выполнением")
-        )
+            .getJSONObject("message").getString("content")
+        return parseBrowserActionSuggestion(content)
     }
 
     override fun generate(description: String, existingScriptIds: Set<String>, isCancelled: () -> Boolean): AiResult {
