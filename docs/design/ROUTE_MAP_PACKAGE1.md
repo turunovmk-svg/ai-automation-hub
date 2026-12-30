@@ -80,3 +80,5 @@ Source reviewed at `3cd4f2f8e87ad4d0f837c2432208ae2becb87006`. The actual primar
 - Primary dock targets `Главная`, `План`, `История`, and `Управление`. AI generation is reached from Home and excluded from the primary dock and secondary route list.
 - `Управление` is a dedicated searchable screen grouping every remaining route into workflows, tools/connections, and account/app settings. Pending confirmation count is read from persisted pending-confirmation records.
 - No fake Memory tab is created: the persistent context/memory model and provenance/privacy controls are not established. Persistent Mode controls, plan/run detail unification, and visual adoption across screens remain open.
+
+- Core flow correction: AI draft save now assigns the saved draft to the editor's current-script state and clears the selected run-detail ID before opening Plan. This preserves the distinction between a saved workflow draft and a historical execution.

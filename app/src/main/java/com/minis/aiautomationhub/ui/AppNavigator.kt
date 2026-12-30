@@ -722,7 +722,11 @@ private fun ScreenContent(
                 )
             ) {
                 AiScreen(
-                    onDraftSaved = { onRouteChange(HubScreenRoute.Routes) }
+                    onDraftSaved = { draft ->
+                        onEditingScriptChange(draft)
+                        onScenarioIdChange(null)
+                        onRouteChange(HubScreenRoute.Routes)
+                    }
                 )
             }
         }

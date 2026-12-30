@@ -121,3 +121,8 @@ After each package, record: changed files and behavior, exact commit SHA, exact 
 - Regression tests cover primary destinations, one-time assignment of canonical routes, omission of duplicate `Scenarios` and action-only `AiGenerate`, and completeness/uniqueness of management groups.
 - Remaining Package 2 work: unify reusable design-system components across Home, AI input, Plan/editor, preflight, execution/result and History; clarify draft vs run detail; remove competing Home summaries; map primary controls to real state; add honest empty/error/loading treatments; verify exact-head CI.
 - The feature backlog is preserved at `BACKLOG.md`, and the canonical capability ledger at `docs/REQUIREMENTS_LEDGER.md`. Deferred proposals remain backlog items until implementation and evidence meet their acceptance bars.
+
+## Package 2 core-flow correction — 2026-12-30
+
+- AI-generated draft save previously navigated to Routes without passing the saved script into `currentEditingScript`. This could send the user to a stale/empty editor and broke the required Home → AI generation → editable Plan draft flow.
+- Fixed the callback to store the actual returned `ScriptDefinition`, clear any selected run detail, then open Plan. Renamed the visible workflow screen title to “План”. Exact-head CI must validate the change.

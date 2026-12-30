@@ -114,7 +114,7 @@
     <string name="diagnostics_title">Диагностика</string>
     <string name="onboarding_title">Добро пожаловать</string>
     <string name="browser_title">Браузер</string>
-    <string name="routes_title">Маршруты</string>
+    <string name="routes_title">План</string>
     <string name="ai_title">AI-провайдер</string>
     <string name="mcp_tools_title">Инструменты МСР</string>
     <string name="connections_title">Подключения</string>
