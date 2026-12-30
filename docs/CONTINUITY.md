@@ -14,13 +14,14 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - GitHub is the source of truth for remote code and CI. Do not claim access to MiniS local filesystem.
 
 ## Current verified state
-- Latest verified exact-head CI: run #52732733030, HEAD `a5ec17cf21ce7ec021ad5f8562d646cdc7db6902`.
-- Run: https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52732733030
-- Backend job: success.
-- Android source compile and JVM unit tests: success.
-- APK packaging and artifact upload: skipped/not performed; no device test.
-- PR #23 remains open, Draft, unmerged; base SHA must remain `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
-- Latest branch change replaces unbounded confirmation-decision monitors with fixed-size lock striping and tests deterministic/range-safe stripe assignment including `Int.MIN_VALUE`.
+
+- Current branch HEAD at this checkpoint: `c8b61008e5bb70e8211563c79a1180f0ecf8cd31`.
+- PR #23: open, Draft, unmerged; required base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- CI run [#52748390792](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52748390792) failed Android compilation on the preceding code head because public `ScriptRunner.clearCheckpointIfIdle` exposed internal return type `CheckpointResetResult`. Backend job passed.
+- Fixed in `c8b61008e5bb70e8211563c79a1180f0ecf8cd31`: made `CheckpointResetResult` public to match the public runner API. This is an API visibility correction; reset behavior and typed UI outcomes are unchanged.
+- Exact-head CI [#52756667237](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52756667237) was queued and started for `c8b61008e5bb70e8211563c79a1180f0ecf8cd31`; at checkpoint update, backend passed and Android compile/JVM tests were still in progress. Do not mark the code verified until Android concludes successfully.
+- APK packaging/artifact upload are not requested and must remain skipped; no device test.
+- Recent reset/confirmation race guard and typed UI outcomes remain in the code: reset shares the per-workflow decision lock, reserves the execution slot, and refuses to clear checkpoints while unresolved confirmations exist.
 - Browser warning still explicitly documents that proxy socket pinning does not prove WebView used the tunnel or pin the WebView socket IP.
 
 ## Latest audit batch — 2026-12-30
