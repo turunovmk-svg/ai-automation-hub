@@ -158,6 +158,46 @@ class ScriptStoreMigrationTest {
         assertTrue(checkpointExistsOrStorageUnavailable(storageAvailable = true, checkpointPresent = true))
     }
 
+
+    @Test
+    fun `unresolved approval survives store recreation and remains available after process death`() {
+        val pending = PendingConfirmation(
+            id = "pending-after-restart",
+            scriptId = "workflow-after-restart",
+            prompt = "Approve the external action?",
+            createdAt = "2026-12-30 12:00:00",
+            confirmed = null,
+            stepId = "step-after-restart"
+        )
+        val first = SqliteScriptStore(context)
+        try {
+            assertTrue(first.edit().putString("pending_${pending.id}", ModelGson.gson.toJson(pending)).commit())
+        } finally {
+            first.close()
+        }
+
+        // Reopening the database models a fresh repository/process reading durable state.
+        val reopened = SqliteScriptStore(context)
+        try {
+            val restored = ModelGson.gson.fromJson(
+                reopened.getString("pending_${pending.id}"),
+                PendingConfirmation::class.java
+            )
+            assertEquals(pending, restored)
+            assertEquals(
+                restored,
+                findPendingConfirmationForDecision(
+                    listOf(restored),
+                    scriptId = pending.scriptId,
+                    confirmationId = pending.id
+                )
+            )
+            assertEquals(null, restored.confirmed)
+        } finally {
+            reopened.close()
+        }
+    }
+
     @Test
     fun `database recreation preserves committed rows independently of repository instance`() {
         val first = SqliteScriptStore(context)
