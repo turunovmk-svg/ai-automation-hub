@@ -75,3 +75,12 @@ No percentage is asserted here because the full acceptance checklist has not yet
 - CI #52356127802 passed both jobs on this exact SHA: Android compile/JVM unit tests and backend checks/tests. APK packaging and artifact upload were skipped.
 - The transition is fail-closed: rejection preserves the pending row when checkpoint deletion cannot be verified; approval requires a valid checkpoint and a concrete pending step ID.
 - Follow-up audit still needs dedicated concurrency regression coverage and a review of lock lifecycle. This stage does not constitute device-level or production verification.
+
+
+## Latest verified checkpoint — 2026-12-30
+- Exact branch HEAD `e93f73a40269578bb7575dd68e0613ccf236a8dd` passed CI #52757002169: Android compile/JVM tests and backend checks/tests/HTTP smoke tests succeeded.
+- The earlier Android compile failure was an API visibility mismatch (`clearCheckpointIfIdle` public, `CheckpointResetResult` internal). The enum is now public; exact-head CI verifies the fix.
+- APK packaging/artifact upload were skipped; no device, production deployment, release, or merge was performed.
+- PR #23 remains open/Draft/unmerged, and the required `main` base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Remaining audit batch: add meaningful competing-transition tests (not only lock-index tests), review legacy plaintext checkpoint migration's removal commit, continue process-death/invalid checkpoint/storage failure recovery, and review browser/provider flows. Production backend remains gated on deployed source/config parity and authenticated owner-scoped end-to-end verification.
+- No completion percentage is asserted; CI-green does not imply device-level or production acceptance.
