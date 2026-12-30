@@ -66,3 +66,12 @@ This is the compact entry point for continuing implementation. The requirements 
 - Package 2 progress: **8%** — first task-first home hierarchy pass only. The shared component system, canonical navigation migration, AI draft-to-plan state continuity, screen-level regression tests and device acceptance are still outstanding. This is not a product-readiness percentage.
 - CI for exact source HEAD `4047451530397d74acef54c1873d03731e8fa208`: **no associated run returned by the GitHub Actions API at checkpoint time**; therefore this change is **UNVERIFIED**, not green.
 - Next: inspect workflow triggers/obtain exact-head source CI; then migrate Routes/Scenarios to one canonical Plan route with regression coverage and continue the core Home → AI draft → Plan → preflight flow. Keep PR #23 open/Draft/unmerged and base `main` SHA fixed at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+
+
+## Package 2 closure / Package 3 started — 2026-12-30
+
+- Package 2 source implementation: `BottomNavigationBar.kt` now pins four intent-based destinations (Home, Plan/Routes, AI task creation, History), removes duplicate Scenarios from navigation while preserving the enum as a compatibility route, and keeps every other real destination in overflow. `AppNavigator.kt` now sends scenario creation and AI-draft save callbacks to the canonical Routes/Plan route. `HomeScreen.kt` clarifies the safe task flow and removes the duplicate empty-plan CTA from Home.
+- Regression tests updated in `app/src/test/java/com/minis/aiautomationhub/ui/BottomNavigationRoutesTest.kt` to verify four primary routes, no duplicate alias, and discoverability of all remaining destinations.
+- Exact-head CI run #1726: https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52822782361 — backend job passed; Android compile/unit tests are still running at this checkpoint. Package 2 is source-implemented; verification remains pending until Android job passes.
+- Package 3 first slice is the pure Kotlin Persistent Mode lifecycle policy and JVM tests, plus `docs/design/PERSISTENT_MODE_RUNTIME_CONTRACT.md`. It is not yet wired to durable storage, orchestration or UI; do not claim Persistent Mode is implemented until stages 2–5 pass.
+- PR #23 remains open/Draft/unmerged; protected `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.

@@ -1,0 +1,96 @@
+package com.minis.aiautomationhub.persistent
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PersistentTaskPolicyTest {
+    private fun snapshot(
+        state: PersistentTaskState,
+        approvalId: String? = null,
+        completed: Int = 2
+    ) = PersistentTaskSnapshot(
+        taskId = "task-1",
+        state = state,
+        revision = 4,
+        completedSteps = completed,
+        limits = PersistentTaskLimits(maxSteps = 10, deadlineAtEpochMs = 50_000L),
+        updatedAtEpochMs = 1_000L,
+        pendingApprovalId = approvalId
+    )
+
+    private fun context(
+        resume: Boolean = false,
+        checkpoint: Boolean = false,
+        approvalId: String? = null,
+        now: Long = 2_000L
+    ) = PersistentTransitionContext(
+        nowEpochMs = now,
+        durableCheckpointVerified = checkpoint,
+        explicitUserResume = resume,
+        approvedConfirmationId = approvalId
+    )
+
+    @Test
+    fun pausedTaskRequiresExplicitResumeAndVerifiedCheckpoint() {
+        val current = snapshot(PersistentTaskState.PAUSED)
+        assertEquals(
+            PersistentTransitionDenial.EXPLICIT_RESUME_REQUIRED,
+            (transitionPersistentTask(current, PersistentTaskState.RUNNING, context()) as PersistentTransitionResult.Denied).reason
+        )
+        assertEquals(
+            PersistentTransitionDenial.CHECKPOINT_REQUIRED,
+            (transitionPersistentTask(current, PersistentTaskState.RUNNING, context(resume = true)) as PersistentTransitionResult.Denied).reason
+        )
+        assertTrue(
+            transitionPersistentTask(current, PersistentTaskState.RUNNING, context(resume = true, checkpoint = true))
+                is PersistentTransitionResult.Allowed
+        )
+    }
+
+    @Test
+    fun approvalIsBoundToExactPendingConfirmationId() {
+        val current = snapshot(PersistentTaskState.WAITING_APPROVAL, approvalId = "approval-A")
+        assertEquals(
+            PersistentTransitionDenial.APPROVAL_ID_MISMATCH,
+            (transitionPersistentTask(current, PersistentTaskState.RUNNING, context(resume = true, checkpoint = true, approvalId = "approval-B")) as PersistentTransitionResult.Denied).reason
+        )
+        assertTrue(
+            transitionPersistentTask(current, PersistentTaskState.RUNNING, context(resume = true, checkpoint = true, approvalId = "approval-A"))
+                is PersistentTransitionResult.Allowed
+        )
+    }
+
+    @Test
+    fun deadlineAndStepBudgetAreHardStops() {
+        val current = snapshot(PersistentTaskState.RUNNING)
+        assertEquals(
+            PersistentTransitionDenial.DEADLINE_EXPIRED,
+            (transitionPersistentTask(current, PersistentTaskState.PAUSED, context(now = 50_000L)) as PersistentTransitionResult.Denied).reason
+        )
+        assertEquals(
+            PersistentTransitionDenial.STEP_BUDGET_EXHAUSTED,
+            (transitionPersistentTask(current, PersistentTaskState.PAUSED, context(), nextCompletedSteps = 11) as PersistentTransitionResult.Denied).reason
+        )
+    }
+
+    @Test
+    fun terminalStatesCannotBeRestarted() {
+        val current = snapshot(PersistentTaskState.COMPLETED)
+        assertEquals(
+            PersistentTransitionDenial.ILLEGAL_TRANSITION,
+            (transitionPersistentTask(current, PersistentTaskState.RUNNING, context(resume = true, checkpoint = true)) as PersistentTransitionResult.Denied).reason
+        )
+    }
+
+    @Test
+    fun eachAllowedTransitionAdvancesRevisionAndTimestamp() {
+        val current = snapshot(PersistentTaskState.RUNNING)
+        val result = transitionPersistentTask(current, PersistentTaskState.PAUSE_REQUESTED, context())
+        assertTrue(result is PersistentTransitionResult.Allowed)
+        val next = (result as PersistentTransitionResult.Allowed).next
+        assertEquals(5L, next.revision)
+        assertEquals(2_000L, next.updatedAtEpochMs)
+        assertEquals(2, next.completedSteps)
+    }
+}
