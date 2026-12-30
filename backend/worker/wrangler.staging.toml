@@ -1,0 +1,16 @@
+# Isolated non-production account API. Use only with the staging account D1.
+name = "ai-automation-hub-account-staging-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ai-automation-hub-account-staging"
+database_id = "e92114bc-783d-4b0e-9dc5-22ce830f19ce"
+migrations_dir = "migrations"
+
+[vars]
+ENVIRONMENT = "staging"
+
+[observability]
+enabled = true
