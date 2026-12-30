@@ -92,7 +92,9 @@ internal fun primaryNavigationRoutes(): List<HubScreenRoute> = listOf(
 )
 
 internal fun overflowNavigationRoutes(): List<HubScreenRoute> =
-    HubScreenRoute.values().filterNot { it in primaryNavigationRoutes() }
+    HubScreenRoute.values().filterNot {
+        it in primaryNavigationRoutes() || it == HubScreenRoute.Scenarios
+    }
 
 @Composable
 fun BottomNavigationBar(
