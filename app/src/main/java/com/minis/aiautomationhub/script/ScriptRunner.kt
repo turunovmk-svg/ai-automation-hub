@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.script
 
 import android.content.Context
+import android.util.Log
 import com.minis.aiautomationhub.backend.SecurePreferences
 import com.minis.aiautomationhub.script.automation.ScriptExecutor
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +23,45 @@ internal const val CONFIRMATION_DECISION_STRIPE_COUNT = 64
 
 /** A reset must not orphan a durable pending approval whose checkpoint it would invalidate. */
 internal fun shouldAllowCheckpointReset(hasPendingConfirmation: Boolean): Boolean = !hasPendingConfirmation
+
+/** Result of migrating one legacy plaintext checkpoint. */
+internal enum class LegacyCheckpointMigrationResult {
+    NO_LEGACY_VALUE,
+    ENCRYPTED_COPY_WRITE_FAILED,
+    LEGACY_DELETE_FAILED,
+    MIGRATED,
+    LEGACY_REMOVED_AFTER_EXISTING_ENCRYPTED_COPY
+}
+
+/**
+ * Copy a legacy checkpoint to encrypted storage before removing its plaintext source.
+ * A failed removal is observable and leaves the source available for a later retry.
+ */
+internal fun migrateLegacyCheckpointEntry(
+    legacyValue: String?,
+    readEncrypted: () -> String?,
+    writeEncrypted: (String) -> Boolean,
+    removeLegacy: () -> Boolean
+): LegacyCheckpointMigrationResult {
+    if (legacyValue == null) return LegacyCheckpointMigrationResult.NO_LEGACY_VALUE
+
+    val encryptedCopyAlreadyExists = readEncrypted() != null
+    if (!encryptedCopyAlreadyExists && !writeEncrypted(legacyValue)) {
+        return LegacyCheckpointMigrationResult.ENCRYPTED_COPY_WRITE_FAILED
+    }
+    // Verify that the encrypted value is readable before deleting the only recoverable
+    // source. This also fails closed if encrypted storage becomes unavailable mid-migration.
+    if (readEncrypted() == null) {
+        return LegacyCheckpointMigrationResult.ENCRYPTED_COPY_WRITE_FAILED
+    }
+    if (!removeLegacy()) return LegacyCheckpointMigrationResult.LEGACY_DELETE_FAILED
+
+    return if (encryptedCopyAlreadyExists) {
+        LegacyCheckpointMigrationResult.LEGACY_REMOVED_AFTER_EXISTING_ENCRYPTED_COPY
+    } else {
+        LegacyCheckpointMigrationResult.MIGRATED
+    }
+}
 
 enum class CheckpointResetResult {
     CLEARED,
@@ -79,11 +119,20 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
     private fun migrateLegacyCheckpoints(context: Context) {
         val legacy = context.getSharedPreferences("ai_automation_hub_checkpoints", Context.MODE_PRIVATE)
         legacy.all.keys.filter { it.startsWith("cp_") }.forEach { key ->
-            val value = legacy.getString(key, null) ?: return@forEach
-            if (prefs.getString(key, null) == null && !prefs.putStringSync(key, value)) {
-                return@forEach
+            val value = runCatching { legacy.getString(key, null) }.getOrNull()
+            val result = migrateLegacyCheckpointEntry(
+                legacyValue = value,
+                readEncrypted = { prefs.getString(key, null) },
+                writeEncrypted = { encryptedValue -> prefs.putStringSync(key, encryptedValue) },
+                removeLegacy = { legacy.edit().remove(key).commit() }
+            )
+            if (result == LegacyCheckpointMigrationResult.ENCRYPTED_COPY_WRITE_FAILED ||
+                result == LegacyCheckpointMigrationResult.LEGACY_DELETE_FAILED
+            ) {
+                // Do not log checkpoint contents or workflow IDs; leave plaintext untouched
+                // on failure so a subsequent startup can retry instead of losing recovery data.
+                Log.w("ScriptRunner", "Legacy checkpoint migration incomplete: $result")
             }
-            legacy.edit().remove(key).commit()
         }
     }
 
