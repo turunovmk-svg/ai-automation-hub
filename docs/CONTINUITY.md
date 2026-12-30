@@ -70,3 +70,11 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - Exact-head CI #52732733030 passed both backend and Android compile/JVM tests. APK/artifact/device gates remain unperformed.
 - Next coherent audit batch: confirmation approval/rejection/active-run races; process-death and invalid-checkpoint recovery; browser/provider workflows; production backend owner isolation.
 - Update this file, `docs/STATE.json`, and `docs/PROGRESS.md` whenever verified evidence changes. Preserve open/Draft/unmerged PR and unchanged main base SHA.
+
+## Current checkpoint — 2026-12-30 (supersedes stale CI entries above)
+- Current branch HEAD at checkpoint: `e93f73a40269578bb7575dd68e0613ccf236a8dd`.
+- Exact-head CI [#52757002169](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52757002169) passed both jobs: Android compile/JVM unit tests and backend type-check/build/tests/Worker tests/SQL idempotency check/HTTP smoke tests.
+- APK packaging and artifact upload were skipped; no device test, deploy, release, or merge was performed.
+- The compile failure caused by public `clearCheckpointIfIdle` exposing internal `CheckpointResetResult` was fixed by making the enum public in `c8b61008e5bb70e8211563c79a1180f0ecf8cd31`.
+- PR #23 remains open/Draft/unmerged; base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Next batch: real transition concurrency tests; verify plaintext legacy checkpoint deletion semantics; continue checkpoint recovery, scheduling and browser/provider audit. No completion percentage until acceptance criteria are scored with evidence.
