@@ -653,6 +653,16 @@ export default {
   async queue(batch: MessageBatch<unknown>, env: Env): Promise<void> {
     for (const rawMessage of batch.messages) {
       const message = rawMessage as Message<WorkflowQueueMessage>
+      // Staging-only poison-message injection verifies real Cloudflare retry/DLQ wiring.
+      const staging = env as Env & { E2E_QUEUE_FAILURE_TOKEN?: string }
+      const body = message.body as unknown as { e2eFailureToken?: unknown } | null
+      if (staging.ENVIRONMENT === 'staging' &&
+          typeof staging.E2E_QUEUE_FAILURE_TOKEN === 'string' &&
+          staging.E2E_QUEUE_FAILURE_TOKEN.length >= 32 &&
+          body?.e2eFailureToken === staging.E2E_QUEUE_FAILURE_TOKEN) {
+        message.retry()
+        continue
+      }
       try { await consumeWorkflowMessage(message, env) } catch { message.retry() }
     }
   },
