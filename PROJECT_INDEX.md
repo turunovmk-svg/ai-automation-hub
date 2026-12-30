@@ -99,4 +99,4 @@ This is the compact entry point for continuing implementation. The requirements 
 - Persistent Mode remains PARTIAL: policy, encrypted metadata repository, coordinator and restart reconciliation exist; bounded runner integration, verified checkpoints, no-replay semantics and complete pause/resume/stop/approval UI are not complete.
 - Package 1 inventory and route map were reconciled against current source: four primary destinations, MCP refresh/detail behavior active, Integrations → Secrets shortcut still unresolved. Package 1 is complete as source inventory, not runtime/device acceptance.
 - Small hardening queued with this checkpoint: MCP approval dialog cleanup is made cancellation-safe; persistent lifecycle states are displayed with Russian labels rather than raw enum names.
-- No APK install, physical-device test, merge, release or deployment performed.
+- APK packaging/upload is now manual-dispatch opt-in only; normal PR checks remain source-only. No APK install, physical-device test, merge, release or deployment performed.
