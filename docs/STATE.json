@@ -10,7 +10,7 @@
     "base_branch": "main",
     "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
   },
-  "head_at_checkpoint_start": "a5ec17cf21ce7ec021ad5f8562d646cdc7db6902",
+  "head_at_checkpoint_start": "07acd4cd0e9770110138bb5dac97b06583ba2a5f",
   "latest_verified_ci": {
     "run_id": 52732733030,
     "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52732733030",
@@ -29,12 +29,21 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Review pending-confirmation approval/rejection serialization against active-run and reset races; add focused tests where seams permit.",
-    "Review recovery UX for malformed/invalid checkpoints and encrypted storage failures.",
-    "Continue process-death, confirmation, scheduling, browser/provider and side-effect replay audit.",
-    "Verify deployed backend source/config parity and owner-scoped storage end-to-end before production activation.",
-    "After documentation commits, check exact current HEAD and its CI; keep PR open/Draft/unmerged and main base SHA unchanged."
+    "Confirm CI #52747792602 result for checkpoint-reset/pending-confirmation race fix and then check CI for latest docs-only HEAD.",
+    "Continue invalid/malformed checkpoint recovery and encrypted-storage failure UX audit.",
+    "Continue process-death, browser/provider, scheduling, and background execution review.",
+    "Verify backend deployment/source/config parity and authenticated owner-scoped storage end-to-end before production activation."
   ],
-  "current_working_head_before_next_commit": "a5ec17cf21ce7ec021ad5f8562d646cdc7db6902",
-  "pending_ci": "Documentation commits after the verified code HEAD may trigger fresh CI; check exact latest branch HEAD before relying on run #52732733030."
+  "current_working_head_before_next_commit": "07acd4cd0e9770110138bb5dac97b06583ba2a5f",
+  "pending_ci": "Run #52747792602 was still running Android source compile/JVM tests at checkpoint time; documentation commits may cause a newer PR run. Check exact latest HEAD and run before declaring the branch verified.",
+  "latest_ci_run": {
+    "run_id": 52747792602,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52747792602",
+    "code_head": "07acd4cd0e9770110138bb5dac97b06583ba2a5f",
+    "backend": "success",
+    "android": "in_progress",
+    "apk_packaging": "not_requested",
+    "artifact_upload": "not_requested",
+    "device_test": "not_performed"
+  }
 }
