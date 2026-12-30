@@ -184,14 +184,14 @@ fun HomeScreen(
             commonMasthead(
                 title = "Что автоматизируем?",
                 subtitle = if (scripts.isEmpty()) {
-                    "Создайте сценарий, начните с шаблона или опишите задачу ИИ."
+                    "Опишите результат — агент подготовит план, который можно проверить перед запуском."
                 } else {
-                    "Сценариев: ${scripts.size} · Запуски и состояние — ниже."
+                    "${scripts.size} планов · Состояние задач и история запусков — ниже."
                 }
             )
 
             Text(
-                text = "Начните с готового шаблона или опишите нужный результат. Для сложных сценариев доступны маршруты, связи и расширенные настройки — без отдельного режима.",
+                text = "Сначала сформулируйте цель. Перед выполнением вы сможете проверить шаги и разрешения; готовые шаблоны — быстрый старт.",
                 style = typography.bodyMedium,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(
@@ -205,7 +205,7 @@ fun HomeScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
                 shape = HubShape.none
             ) {
-                Text("ОПИСАТЬ ЗАДАЧУ ИИ", style = typography.monoMedium, color = colors.plotInverse, maxLines = 1)
+                Text("ОПИСАТЬ ЗАДАЧУ", style = typography.monoMedium, color = colors.plotInverse, maxLines = 1)
             }
             Button(
                 onClick = onTemplateClick,
@@ -213,7 +213,7 @@ fun HomeScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
                 shape = HubShape.none
             ) {
-                Text("ОТКРЫТЬ ШАБЛОНЫ", style = typography.monoMedium, color = colors.onSurface, maxLines = 1)
+                Text("НАЧАТЬ С ШАБЛОНА", style = typography.monoMedium, color = colors.onSurface, maxLines = 1)
             }
 
             // Баннер ожидающих подтверждений (реальные данные из репозитория)
@@ -379,7 +379,7 @@ fun HomeScreen(
             ) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Text(text = "+", style = typography.headlineLarge, color = colors.plotInverse)
-                    Text(text = "СОЗДАТЬ СЦЕНАРИЙ", style = typography.monoMedium, color = colors.plotInverse)
+                    Text(text = "СОЗДАТЬ ПУСТОЙ ПЛАН", style = typography.monoMedium, color = colors.plotInverse)
                 }
             }
         }
