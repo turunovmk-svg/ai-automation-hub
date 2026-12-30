@@ -79,6 +79,36 @@ describe('Queue consumer integration', () => {
     assert.equal(retried, true)
   })
 
+  it('retries a staging poison message only with the provisioned E2E token', async () => {
+    let acked = false
+    let retried = false
+    await handler.queue({ messages: [{
+      body: { runId: 'run_12345678', e2eFailureToken: 'stage-token-0123456789-abcdef' },
+      ack() { acked = true },
+      retry() { retried = true },
+    }] }, {
+      ENVIRONMENT: 'staging',
+      E2E_QUEUE_FAILURE_TOKEN: 'stage-token-0123456789-abcdef',
+    })
+    assert.equal(acked, false)
+    assert.equal(retried, true)
+  })
+
+  it('does not activate the poison-message path outside staging', async () => {
+    let acked = false
+    let retried = false
+    await handler.queue({ messages: [{
+      body: { runId: '../not-a-run-id', e2eFailureToken: 'stage-token-0123456789-abcdef' },
+      ack() { acked = true },
+      retry() { retried = true },
+    }] }, {
+      ENVIRONMENT: 'production',
+      E2E_QUEUE_FAILURE_TOKEN: 'stage-token-0123456789-abcdef',
+    })
+    assert.equal(acked, true)
+    assert.equal(retried, false)
+  })
+
   it('acknowledges malformed queue payloads without invoking storage', async () => {
     let acked = false
     let retried = false
