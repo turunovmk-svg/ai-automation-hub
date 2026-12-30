@@ -47,6 +47,18 @@ object McpValidator {
         return null
     }
 
+    /** Strip credentials, query parameters and fragments before displaying a URL. */
+    fun redactUrl(url: String): String {
+        return try {
+            val uri = URI(url)
+            val scheme = uri.scheme ?: return "[некорректный URL]"
+            val host = uri.host ?: return "[некорректный URL]"
+            URI(scheme, null, host, uri.port, uri.path, null, null).toASCIIString()
+        } catch (_: Exception) {
+            "[некорректный URL]"
+        }
+    }
+
     fun checkToolName(name: String): String? {
         if (name.isBlank()) {
             return "Имя инструмента не может быть пустым"

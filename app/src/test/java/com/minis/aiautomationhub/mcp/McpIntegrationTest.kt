@@ -273,6 +273,15 @@ class McpIntegrationTest {
     // ==================== VALIDATOR ====================
 
     @Test
+    fun redactUrlRemovesCredentialsQueryAndFragment() {
+        assertEquals(
+            "https://example.com:8443/private",
+            McpValidator.redactUrl("https://user:password@example.com:8443/private?token=secret#fragment")
+        )
+        assertEquals("[некорректный URL]", McpValidator.redactUrl("not-a-url"))
+    }
+
+    @Test
     fun `checkUrl rejects empty URL`() {
         assertEquals("URL MCP-сервера не может быть пустым", McpValidator.checkUrl(""))
     }
