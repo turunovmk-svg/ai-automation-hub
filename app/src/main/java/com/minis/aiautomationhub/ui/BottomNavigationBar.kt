@@ -85,7 +85,6 @@ enum class HubScreenRoute(
     Permissions(R.string.nav_permissions, { Lock })
 }
 
-@Composable
 internal fun primaryNavigationRoutes(): List<HubScreenRoute> =
     HubScreenRoute.values().take(5)
 
