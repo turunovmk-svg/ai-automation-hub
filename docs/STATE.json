@@ -10,11 +10,11 @@
     "base_branch": "main",
     "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
   },
-  "head_at_checkpoint_start": "6709b0669ea151275e9ef20b35163a35f9c8ac04",
+  "head_at_checkpoint_start": "PENDING_NEW_COMMIT_SHA",
   "latest_verified_ci": {
-    "run_id": 52758396969,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52758396969",
-    "head_sha": "23dc823e8302743db42d7361cf35108f2510e7bc",
+    "run_id": 52759878611,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52759878611",
+    "head_sha": "8cc8a9f963dfc5e2370aecac37ee2a921ca0f73a",
     "android": "success",
     "backend": "success",
     "apk_packaging": "skipped",
@@ -29,34 +29,35 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Establish a fresh exact-head CI run for 6709b0669ea151275e9ef20b35163a35f9c8ac04; current run is pending with zero jobs.",
-    "Add meaningful competing-transition regression coverage beyond atomic slot reservation, using reliable seams for approval/rejection/reset interactions.",
+    "Obtain exact-head CI for encrypted-read/migration-conflict hardening; repair any failures.",
+    "Add competing approval/rejection/reset regression coverage beyond atomic slot reservation.",
     "Continue process-death, malformed checkpoint, encrypted-storage failure, scheduling, and side-effect replay review.",
     "Review browser/provider flows and retain documented limitation that proxy socket pinning does not prove actual WebView socket pinning.",
     "Verify deployed Worker/source/config parity and authenticated owner-scoped storage end-to-end before production activation."
   ],
-  "current_working_head_before_next_commit": "6709b0669ea151275e9ef20b35163a35f9c8ac04",
-  "pending_ci": "Exact-head CI #52759171094 for 6709b0669ea151275e9ef20b35163a35f9c8ac04 is pending and GitHub API currently returns zero jobs. Previous run for 3cea614da9d600ff902cdbae14468b024c637828 has Android in progress without steps and backend cancelled. Migration changes remain unverified; establish a fresh exact-head CI before claiming success.",
+  "current_working_head_before_next_commit": "PENDING_NEW_COMMIT_SHA",
+  "pending_ci": "New source/test batch is awaiting exact-head CI. Do not treat it as verified until Android compile/JVM tests and backend checks/tests complete.",
   "latest_ci_run": {
-    "run_id": 52759171094,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52759171094",
-    "code_head": "6709b0669ea151275e9ef20b35163a35f9c8ac04",
-    "backend": "pending/no jobs",
-    "android": "pending/no jobs",
-    "apk_packaging": "not_run",
-    "artifact_upload": "not_run",
+    "run_id": 52759878611,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52759878611",
+    "code_head": "8cc8a9f963dfc5e2370aecac37ee2a921ca0f73a",
+    "backend": "success",
+    "android": "success",
+    "apk_packaging": "skipped",
+    "artifact_upload": "skipped",
     "device_test": "not_performed",
-    "status_for_new_head": "pending with zero jobs returned by API"
+    "status_for_new_head": "success"
   },
   "unverified_changes_after_latest_ci": [
-    "3cea614da9d600ff902cdbae14468b024c637828: added fail-closed legacy checkpoint migration policy, verifying readable encrypted copy and checking plaintext removal commit.",
-    "6709b0669ea151275e9ef20b35163a35f9c8ac04: added migration failure/retry regression tests."
+    "Pending commit: SecurePreferences exposes readStringResult so encrypted read failure is distinct from an absent key.",
+    "Pending commit: ScriptRunner checkpoint existence/clear verification fails closed on encrypted read errors; migration preserves legacy data when encrypted copy is unreadable or conflicts.",
+    "Pending commit: regression tests cover unreadable storage, conflicting copies, and fail-closed checkpoint-presence policy."
   ],
   "notes": [
-    "Last verified source head e93f73a40269578bb7575dd68e0613ccf236a8dd passed CI #52757002169: Android compile/JVM tests and backend checks/tests/smoke tests all passed.",
-    "New source/test changes after that run are unverified pending exact-head CI.",
-    "APK packaging and artifact upload were skipped; no device test was performed.",
+    "CI #52759878611 passed on documentation HEAD 8cc8a9f963dfc5e2370aecac37ee2a921ca0f73a: Android compile/JVM tests and backend checks/tests/HTTP smoke tests; APK packaging/upload skipped.",
+    "Source audit then found SecurePreferences.getString conflates encrypted-read exceptions with missing values, which could weaken checkpoint recovery and migration safety.",
+    "Current source/test batch is unverified until exact-head CI passes.",
     "PR #23 must remain open/Draft/unmerged; main base SHA must remain 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd.",
-    "Legacy checkpoint migration changes at 3cea614 and 6709b06 are not verified; exact-head CI #52759171094 is pending with no jobs. Previous verified code head remains 23dc823e8302743db42d7361cf35108f2510e7bc, CI #52758396969 passed both jobs."
+    "No APK packaging/upload, device test, deploy, release, or merge."
   ]
 }

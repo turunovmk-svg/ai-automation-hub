@@ -3,6 +3,7 @@ package com.minis.aiautomationhub.script
 import android.content.Context
 import android.util.Log
 import com.minis.aiautomationhub.backend.SecurePreferences
+import com.minis.aiautomationhub.backend.SecureStringReadResult
 import com.minis.aiautomationhub.script.automation.ScriptExecutor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,7 +28,9 @@ internal fun shouldAllowCheckpointReset(hasPendingConfirmation: Boolean): Boolea
 /** Result of migrating one legacy plaintext checkpoint. */
 internal enum class LegacyCheckpointMigrationResult {
     NO_LEGACY_VALUE,
+    ENCRYPTED_COPY_READ_FAILED,
     ENCRYPTED_COPY_WRITE_FAILED,
+    ENCRYPTED_COPY_CONFLICT,
     LEGACY_DELETE_FAILED,
     MIGRATED,
     LEGACY_REMOVED_AFTER_EXISTING_ENCRYPTED_COPY
@@ -39,28 +42,26 @@ internal enum class LegacyCheckpointMigrationResult {
  */
 internal fun migrateLegacyCheckpointEntry(
     legacyValue: String?,
-    readEncrypted: () -> String?,
+    readEncrypted: () -> SecureStringReadResult,
     writeEncrypted: (String) -> Boolean,
     removeLegacy: () -> Boolean
 ): LegacyCheckpointMigrationResult {
     if (legacyValue == null) return LegacyCheckpointMigrationResult.NO_LEGACY_VALUE
-
-    val encryptedCopyAlreadyExists = readEncrypted() != null
-    if (!encryptedCopyAlreadyExists && !writeEncrypted(legacyValue)) {
-        return LegacyCheckpointMigrationResult.ENCRYPTED_COPY_WRITE_FAILED
-    }
-    // Verify that the encrypted value is readable before deleting the only recoverable
-    // source. This also fails closed if encrypted storage becomes unavailable mid-migration.
-    if (readEncrypted() == null) {
-        return LegacyCheckpointMigrationResult.ENCRYPTED_COPY_WRITE_FAILED
+    val initialRead = readEncrypted()
+    if (!initialRead.readable) return LegacyCheckpointMigrationResult.ENCRYPTED_COPY_READ_FAILED
+    val existingValue = initialRead.value
+    if (existingValue != null && existingValue != legacyValue) return LegacyCheckpointMigrationResult.ENCRYPTED_COPY_CONFLICT
+    val encryptedCopyAlreadyExists = existingValue != null
+    if (!encryptedCopyAlreadyExists && !writeEncrypted(legacyValue)) return LegacyCheckpointMigrationResult.ENCRYPTED_COPY_WRITE_FAILED
+    val verification = readEncrypted()
+    if (!verification.readable) return LegacyCheckpointMigrationResult.ENCRYPTED_COPY_READ_FAILED
+    if (verification.value != legacyValue) {
+        return if (verification.value == null) LegacyCheckpointMigrationResult.ENCRYPTED_COPY_WRITE_FAILED
+        else LegacyCheckpointMigrationResult.ENCRYPTED_COPY_CONFLICT
     }
     if (!removeLegacy()) return LegacyCheckpointMigrationResult.LEGACY_DELETE_FAILED
-
-    return if (encryptedCopyAlreadyExists) {
-        LegacyCheckpointMigrationResult.LEGACY_REMOVED_AFTER_EXISTING_ENCRYPTED_COPY
-    } else {
-        LegacyCheckpointMigrationResult.MIGRATED
-    }
+    return if (encryptedCopyAlreadyExists) LegacyCheckpointMigrationResult.LEGACY_REMOVED_AFTER_EXISTING_ENCRYPTED_COPY
+    else LegacyCheckpointMigrationResult.MIGRATED
 }
 
 enum class CheckpointResetResult {
@@ -122,7 +123,7 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
             val value = runCatching { legacy.getString(key, null) }.getOrNull()
             val result = migrateLegacyCheckpointEntry(
                 legacyValue = value,
-                readEncrypted = { prefs.getString(key, null) },
+                readEncrypted = { prefs.readStringResult(key) },
                 writeEncrypted = { encryptedValue -> prefs.putStringSync(key, encryptedValue) },
                 removeLegacy = { legacy.edit().remove(key).commit() }
             )
@@ -505,7 +506,9 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
     }
 
     private fun loadCheckpoint(script: ScriptDefinition): ExecutionCheckpoint? {
-        val json = prefs.getString("cp_${script.id}", null) ?: return null
+        val stored = prefs.readStringResult("cp_${script.id}")
+        if (!stored.readable) return null
+        val json = stored.value ?: return null
         return try {
             val checkpoint = gson.fromJson(json, ExecutionCheckpoint::class.java) ?: return null
             // A parseable checkpoint is not necessarily a valid checkpoint. Bind it to
@@ -561,13 +564,15 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
     fun clearCheckpoint(scriptId: String): Boolean {
         if (!prefs.isAvailable) return false
         val key = "cp_$scriptId"
-        return prefs.removeSync(key) && prefs.getString(key, null) == null
+        if (!prefs.removeSync(key)) return false
+        val readBack = prefs.readStringResult(key)
+        return readBack.readable && readBack.value == null
     }
 
-    fun hasCheckpoint(scriptId: String): Boolean = checkpointExistsOrStorageUnavailable(
-        storageAvailable = prefs.isAvailable,
-        checkpointPresent = prefs.getString("cp_$scriptId", null) != null
-    )
+    fun hasCheckpoint(scriptId: String): Boolean {
+        val stored = prefs.readStringResult("cp_$scriptId")
+        return checkpointExistsOrStorageUnavailable(storageAvailable = stored.readable, checkpointPresent = stored.value != null)
+    }
 
     private fun formatTimestamp(epochMs: Long): String {
         val format = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)

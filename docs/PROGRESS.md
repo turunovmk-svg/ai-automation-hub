@@ -107,3 +107,18 @@ No percentage is asserted here because the full acceptance checklist has not yet
 2. Add real approval/rejection/reset competing-transition regression tests.
 3. Continue checkpoint recovery, process-death, browser/provider and backend owner-isolation audit.
 4. Recheck PR state and exact base SHA. No completion percentage until measurable acceptance criteria are scored.
+
+
+## Current unverified batch — 2026-12-30 (encrypted storage read semantics)
+- Audit finding: encrypted preference read exceptions were collapsed into default values. For checkpoints, that can make an unreadable saved checkpoint appear absent; during migration it could permit overwriting a possibly recoverable encrypted value or deleting the plaintext source despite a mismatch.
+- Added a typed read result that distinguishes readable-but-absent from unreadable; checkpoint existence and clear verification now fail closed on read errors.
+- Hardened migration: refuses to overwrite unreadable/conflicting encrypted data and verifies the exact legacy value is readable before deleting the plaintext source.
+- Added regression coverage for encrypted read failure, mismatched encrypted/legacy copies, and fail-closed checkpoint-presence policy.
+- Previous exact-head CI #52759878611 passed Android compile/JVM tests and backend checks/tests/smoke tests on `8cc8a9f963dfc5e2370aecac37ee2a921ca0f73a`. New source/test batch remains **unverified** until its own exact-head CI completes.
+- PR #23 stays open/Draft/unmerged; base SHA unchanged. APK/device/deploy/release/merge gates untouched.
+
+## План следующих действий
+1. Run and inspect exact-head CI for this batch; fix any compile/test failures.
+2. Add real approval/rejection/reset interleaving tests through reliable seams.
+3. Continue process-death, checkpoint invalidation, browser/provider and backend owner-isolation audit.
+4. Save the next checkpoint with the verified SHA and actual CI evidence.

@@ -5,6 +5,8 @@ import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
+data class SecureStringReadResult(val readable: Boolean, val value: String?)
+
 /**
  * Шифрованные SharedPreferences для чувствительных данных
  * (JWT-токены, базовый URL бэкенда).
@@ -46,6 +48,13 @@ class SecurePreferences private constructor(context: Context) {
 
     /** False means secure storage could not be initialized; writes must not be treated as saved. */
     val isAvailable: Boolean get() = prefs != null
+
+    /** Distinguish an absent key from a failed encrypted read. Recovery code must fail closed. */
+    fun readStringResult(key: String): SecureStringReadResult {
+        val store = prefs ?: return SecureStringReadResult(false, null)
+        return try { SecureStringReadResult(true, store.getString(key, null)) }
+        catch (_: Exception) { SecureStringReadResult(false, null) }
+    }
 
     fun getString(key: String, defaultValue: String?): String? =
         runCatching { prefs?.getString(key, defaultValue) }.getOrNull() ?: defaultValue

@@ -97,3 +97,12 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - The immediately preceding verified code head is `23dc823e8302743db42d7361cf35108f2510e7bc`, CI #52758396969 passed Android compile/JVM tests and backend checks/tests.
 - PR #23 must remain open/Draft/unmerged. Base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging/upload, device test, deploy, release, or merge.
 - Next: establish fresh exact-head CI, fix any failures; then add meaningful competing-transition tests and continue checkpoint/process-death/provider/backend-isolation audits.
+
+
+## Current checkpoint — 2026-12-30 (encrypted-read failure and migration conflict hardening)
+- Confirmed fresh exact-head CI [#52759878611](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52759878611) succeeded for documentation HEAD `8cc8a9f963dfc5e2370aecac37ee2a921ca0f73a`: Android compile/JVM tests and backend checks/tests/smoke tests passed. APK packaging/upload were skipped.
+- Follow-up source audit found that `SecurePreferences.getString` collapses encrypted-read exceptions into the caller's default, so a failed checkpoint read could be mistaken for an absent checkpoint; migration could overwrite an unreadable or conflicting encrypted copy and delete the legacy source.
+- New unverified batch adds a tri-state encrypted read result, fail-closed checkpoint existence/clear verification, and migration behavior that refuses to overwrite unreadable/conflicting encrypted data. Regression tests cover read failure, mismatched copies, and recovery-source preservation.
+- This batch is NOT verified until exact-head Android and backend CI pass. Latest verified HEAD before this batch is `8cc8a9f963dfc5e2370aecac37ee2a921ca0f73a`, CI #52759878611.
+- PR #23 must remain open/Draft/unmerged; base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging/upload, device test, deploy, release, or merge.
+- Next: run exact-head CI, fix failures; then add competing approval/rejection/reset tests and continue process-death, provider/browser and owner-scoped backend audits.

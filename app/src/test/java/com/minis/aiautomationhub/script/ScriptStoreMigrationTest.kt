@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.script
 
 import android.content.Context
+import com.minis.aiautomationhub.backend.SecureStringReadResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -65,7 +66,7 @@ class ScriptStoreMigrationTest {
         var legacyPresent = true
         val result = migrateLegacyCheckpointEntry(
             legacyValue = "legacy-checkpoint",
-            readEncrypted = { null },
+            readEncrypted = { SecureStringReadResult(true, null) },
             writeEncrypted = { false },
             removeLegacy = { legacyPresent = false; true }
         )
@@ -82,7 +83,7 @@ class ScriptStoreMigrationTest {
 
         val firstAttempt = migrateLegacyCheckpointEntry(
             legacyValue = "legacy-checkpoint",
-            readEncrypted = { encryptedValue },
+            readEncrypted = { SecureStringReadResult(true, encryptedValue) },
             writeEncrypted = { value -> writes++; encryptedValue = value; true },
             removeLegacy = { false }
         )
@@ -92,7 +93,7 @@ class ScriptStoreMigrationTest {
 
         val retry = migrateLegacyCheckpointEntry(
             legacyValue = "legacy-checkpoint",
-            readEncrypted = { encryptedValue },
+            readEncrypted = { SecureStringReadResult(true, encryptedValue) },
             writeEncrypted = { value -> writes++; encryptedValue = value; true },
             removeLegacy = { legacyPresent = false; true }
         )
@@ -105,11 +106,11 @@ class ScriptStoreMigrationTest {
     }
 
     @Test
-    fun `legacy entry is removed only after existing encrypted copy is readable`() {
+    fun `legacy entry is removed only after existing encrypted copy is readable and matches`() {
         var legacyPresent = true
         val result = migrateLegacyCheckpointEntry(
             legacyValue = "old-checkpoint",
-            readEncrypted = { "current-encrypted-checkpoint" },
+            readEncrypted = { SecureStringReadResult(true, "old-checkpoint") },
             writeEncrypted = { throw AssertionError("existing encrypted copy must not be overwritten") },
             removeLegacy = { legacyPresent = false; true }
         )
@@ -119,6 +120,42 @@ class ScriptStoreMigrationTest {
             result
         )
         assertTrue("legacy entry should be removed after verified encrypted copy", !legacyPresent)
+    }
+
+    @Test
+    fun `encrypted read failure leaves legacy source untouched and does not overwrite`() {
+        var legacyPresent = true
+        var writes = 0
+        val result = migrateLegacyCheckpointEntry(
+            legacyValue = "legacy-checkpoint",
+            readEncrypted = { SecureStringReadResult(false, null) },
+            writeEncrypted = { writes++; true },
+            removeLegacy = { legacyPresent = false; true }
+        )
+        assertEquals(LegacyCheckpointMigrationResult.ENCRYPTED_COPY_READ_FAILED, result)
+        assertEquals(0, writes)
+        assertTrue("plaintext recovery source must remain", legacyPresent)
+    }
+
+    @Test
+    fun `different encrypted checkpoint preserves both copies for recovery`() {
+        var legacyPresent = true
+        var writes = 0
+        val result = migrateLegacyCheckpointEntry(
+            legacyValue = "legacy-checkpoint",
+            readEncrypted = { SecureStringReadResult(true, "newer-encrypted-checkpoint") },
+            writeEncrypted = { writes++; true },
+            removeLegacy = { legacyPresent = false; true }
+        )
+        assertEquals(LegacyCheckpointMigrationResult.ENCRYPTED_COPY_CONFLICT, result)
+        assertEquals(0, writes)
+        assertTrue("legacy source must not be deleted on conflict", legacyPresent)
+    }
+
+    @Test
+    fun `checkpoint presence fails closed when storage read is unavailable`() {
+        assertTrue(checkpointExistsOrStorageUnavailable(storageAvailable = false, checkpointPresent = false))
+        assertTrue(checkpointExistsOrStorageUnavailable(storageAvailable = true, checkpointPresent = true))
     }
 
     @Test
