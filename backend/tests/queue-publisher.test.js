@@ -36,4 +36,21 @@ describe('durable queue dispatch', () => {
     assert.equal(await storage.completeRun(run.id, 'lease-current', 'completed', { ok: true }), true)
     assert.equal((await storage.getById(run.id)).output.ok, true)
   })
+
+  it('recovers a run after its lease expires and fences the previous executor', async () => {
+    const storage = new InMemoryRunStorage()
+    const run = await storage.create(runData('owner'))
+    const firstNow = new Date(Date.now() - 120_000)
+    const firstUntil = new Date(firstNow.getTime() + 30_000)
+    const first = await storage.claimRun(run.id, 'lease-before-expiry', firstNow.toISOString(), firstUntil.toISOString())
+    assert.equal(first.ok, true)
+
+    const retryNow = new Date()
+    const second = await storage.claimRun(run.id, 'lease-after-expiry', retryNow.toISOString(), new Date(retryNow.getTime() + 60_000).toISOString())
+    assert.equal(second.ok, true)
+    assert.equal(second.run.attempt, 2)
+    assert.equal(await storage.completeRun(run.id, 'lease-before-expiry', 'completed', { stale: true }), false)
+    assert.equal(await storage.completeRun(run.id, 'lease-after-expiry', 'completed', { recovered: true }), true)
+    assert.deepEqual((await storage.getById(run.id)).output, { recovered: true })
+  })
 })

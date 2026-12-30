@@ -44,5 +44,50 @@ describe('Queue consumer integration', () => {
     const finalRun = finalBody.data ?? finalBody
     assert.equal(finalRun.status, 'completed')
     assert.deepEqual(finalRun.output, { queued: true })
+
+    // At-least-once delivery: a duplicate after completion is acknowledged,
+    // but it must not execute or mutate the terminal run again.
+    let duplicateAcked = false
+    let duplicateRetried = false
+    await handler.queue({ messages: [{
+      body: sent[0],
+      ack() { duplicateAcked = true },
+      retry() { duplicateRetried = true },
+    }] }, env)
+    assert.equal(duplicateAcked, true)
+    assert.equal(duplicateRetried, false)
+    const duplicateRead = await handler.fetch(new Request(`http://localhost/runs/${run.id}`), env)
+    const duplicateBody = await duplicateRead.json()
+    const duplicateRun = duplicateBody.data ?? duplicateBody
+    assert.equal(duplicateRun.status, 'completed')
+    assert.deepEqual(duplicateRun.output, { queued: true })
+  })
+
+  it('retries queue messages when persistent storage is temporarily unavailable', async () => {
+    const env = {
+      ENVIRONMENT: 'production',
+      DB: { prepare() { throw new Error('simulated transient D1 outage') } },
+    }
+    let acked = false
+    let retried = false
+    await handler.queue({ messages: [{
+      body: { runId: 'run_12345678' },
+      ack() { acked = true },
+      retry() { retried = true },
+    }] }, env)
+    assert.equal(acked, false)
+    assert.equal(retried, true)
+  })
+
+  it('acknowledges malformed queue payloads without invoking storage', async () => {
+    let acked = false
+    let retried = false
+    await handler.queue({ messages: [{
+      body: { runId: '../not-a-run-id' },
+      ack() { acked = true },
+      retry() { retried = true },
+    }] }, { ENVIRONMENT: 'production' })
+    assert.equal(acked, true)
+    assert.equal(retried, false)
   })
 })
