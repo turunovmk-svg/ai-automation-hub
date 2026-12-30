@@ -1,6 +1,6 @@
 # AI Automation Hub — continuity checkpoint
 
-Last updated: 2026-12-28 (UTC)
+Last updated: 2026-12-30 (UTC)
 Repository: https://github.com/turunovmk-svg/ai-automation-hub
 Working branch: `fix/p0-main-kotlin-compile-2026-12-22`
 PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
@@ -14,12 +14,14 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - GitHub is the source of truth for remote code and CI. Do not claim access to MiniS local filesystem.
 
 ## Current verified state
-- Latest verified CI HEAD: `643f53286b47200bf4940eca90b0d302ce56db98`.
-- CI run #52356127802: https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52356127802
-- Android source checks and JVM unit tests: success.
-- Backend type-check/build/tests, account/sync tests, SQL idempotency check, and HTTP smoke tests: success.
-- APK packaging and artifact upload steps were skipped, as required.
-- PR #23 remains open and Draft, unmerged; base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Latest verified exact-head CI: run #52732733030, HEAD `a5ec17cf21ce7ec021ad5f8562d646cdc7db6902`.
+- Run: https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52732733030
+- Backend job: success.
+- Android source compile and JVM unit tests: success.
+- APK packaging and artifact upload: skipped/not performed; no device test.
+- PR #23 remains open, Draft, unmerged; base SHA must remain `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Latest branch change replaces unbounded confirmation-decision monitors with fixed-size lock striping and tests deterministic/range-safe stripe assignment including `Int.MIN_VALUE`.
+- Browser warning still explicitly documents that proxy socket pinning does not prove WebView used the tunnel or pin the WebView socket IP.
 
 ## Product and design
 - Android package: `com.minis.aiautomationhub`; minSdk 26, target/compileSdk 34.
@@ -50,3 +52,10 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - Do not invent completion percentages. If percentage is used, define measurable acceptance criteria first.
 - Do not ask user or MiniS to act unless a concrete dependency makes it necessary.
 - No merge/release/deploy/APK/device activity without explicit approval.
+
+
+## Current checkpoint — 2026-12-30
+- Current branch HEAD at checkpoint: `a5ec17cf21ce7ec021ad5f8562d646cdc7db6902`.
+- Exact-head CI #52732733030 passed both backend and Android compile/JVM tests. APK/artifact/device gates remain unperformed.
+- Next coherent audit batch: confirmation approval/rejection/active-run races; process-death and invalid-checkpoint recovery; browser/provider workflows; production backend owner isolation.
+- Update this file, `docs/STATE.json`, and `docs/PROGRESS.md` whenever verified evidence changes. Preserve open/Draft/unmerged PR and unchanged main base SHA.
