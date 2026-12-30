@@ -4,6 +4,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 class ConfirmationDecisionLockPolicyTest {
     @Test
@@ -44,4 +50,52 @@ class ConfirmationDecisionLockPolicyTest {
     fun `stripe count must be positive`() {
         confirmationDecisionStripeIndex("workflow-1", stripeCount = 0)
     }
+
+    @Test
+    fun `only one concurrent caller can reserve the same workflow slot`() {
+        val running = ConcurrentHashMap<String, AtomicBoolean>()
+        val contenders = 32
+        val ready = CountDownLatch(contenders)
+        val start = CountDownLatch(1)
+        val finished = CountDownLatch(contenders)
+        val winners = AtomicInteger(0)
+        val pool = Executors.newFixedThreadPool(contenders)
+        try {
+            repeat(contenders) {
+                pool.execute {
+                    val reservation = AtomicBoolean(false)
+                    ready.countDown()
+                    try {
+                        if (start.await(5, TimeUnit.SECONDS) &&
+                            reserveExecutionSlot(running, "workflow-race", reservation) != null
+                        ) {
+                            winners.incrementAndGet()
+                        }
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                    } finally {
+                        finished.countDown()
+                    }
+                }
+            }
+            assertTrue("workers did not become ready", ready.await(5, TimeUnit.SECONDS))
+            start.countDown()
+            assertTrue("workers did not finish", finished.await(5, TimeUnit.SECONDS))
+            assertEquals(1, winners.get())
+            assertTrue(running.containsKey("workflow-race"))
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `execution slots are independent for different workflow IDs`() {
+        val running = ConcurrentHashMap<String, AtomicBoolean>()
+        val first = AtomicBoolean(false)
+        val second = AtomicBoolean(false)
+        assertTrue(reserveExecutionSlot(running, "workflow-a", first) === first)
+        assertTrue(reserveExecutionSlot(running, "workflow-b", second) === second)
+        assertEquals(2, running.size)
+    }
+
 }
