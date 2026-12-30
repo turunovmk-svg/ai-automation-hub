@@ -61,8 +61,34 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "AUTH_SECRET_STAGING=$(openssl rand -hex 48)" >> "$GITHUB_ENV"
-          echo "E2E_QUEUE_FAILURE_TOKEN=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          AUTH_SECRET_STAGING="$(openssl rand -hex 48)"
+          E2E_QUEUE_FAILURE_TOKEN="$(openssl rand -hex 32)"
+          echo "::add-mask::$AUTH_SECRET_STAGING"
+          echo "::add-mask::$E2E_QUEUE_FAILURE_TOKEN"
+          {
+            echo "AUTH_SECRET_STAGING=$AUTH_SECRET_STAGING"
+            echo "E2E_QUEUE_FAILURE_TOKEN=$E2E_QUEUE_FAILURE_TOKEN"
+          } >> "$GITHUB_ENV"
+      - name: Verify staging migration ledger compatibility
+        working-directory: backend
+        run: |
+          node --input-type=module <<'NODE'
+          const id = process.env.ACCOUNT_DB_ID;
+          const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+          const token = process.env.CLOUDFLARE_API_TOKEN;
+          const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${id}/query`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sql: 'PRAGMA table_info(d1_migrations)' })
+          });
+          if (!response.ok) throw new Error(`Could not inspect staging migration ledger (HTTP ${response.status})`);
+          const payload = await response.json();
+          if (!payload.success) throw new Error('Cloudflare could not inspect staging migration ledger');
+          const columns = payload.result?.[0]?.results?.map(row => row.name) ?? [];
+          if (!columns.includes('name')) {
+            throw new Error(`Staging migration ledger schema mismatch: expected Wrangler column "name"; found ${columns.join(', ')}. No schema/data was modified. Repair staging ledger explicitly before retrying.`);
+          }
+          NODE
       - name: Apply staging D1 migrations
         working-directory: backend
         run: |
