@@ -28,6 +28,8 @@ import com.minis.aiautomationhub.ai.AiTask
 import com.minis.aiautomationhub.mcp.McpClientImpl
 import com.minis.aiautomationhub.mcp.bridge.McpAiOrchestrator
 import com.minis.aiautomationhub.mcp.bridge.McpToolCatalog
+import com.minis.aiautomationhub.ai.SubAgentOrchestrator
+import com.minis.aiautomationhub.ai.SubAgentRunStatus
 import com.minis.aiautomationhub.script.ScriptRunner
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -101,6 +103,8 @@ fun AiScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var agentBusy by remember { mutableStateOf(false) }
     var agentResult by remember { mutableStateOf<String?>(null) }
+    var teamBusy by remember { mutableStateOf(false) }
+    var teamResult by remember { mutableStateOf<String?>(null) }
     var pendingMcpApproval by remember { mutableStateOf<PendingMcpToolApproval?>(null) }
     var pendingMcpDecision by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
     val experienceMode = remember {
@@ -266,7 +270,7 @@ fun AiScreen(
                         activeJob = job
                     },
                     modifier = Modifier.fillMaxWidth().height(HubComponent.buttonHeight),
-                    enabled = !busy && (experienceMode != "simple" || aiConfigured),
+                    enabled = !busy && !agentBusy && !teamBusy && (experienceMode != "simple" || aiConfigured),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse),
                     shape = HubShape.none
                 ) {
@@ -350,6 +354,66 @@ fun AiScreen(
                     shape = HubShape.none
                 ) {
                     Text(if (agentBusy) "АГЕНТ ВЫПОЛНЯЕТ…" else "ВЫПОЛНИТЬ КАК AI-АГЕНТ →", style = typography.monoMedium)
+                }
+
+                Button(
+                    onClick = {
+                        if (description.isBlank()) {
+                            error = "Введите задачу для команды агентов"
+                            return@Button
+                        }
+                        if (!aiConfigured) {
+                            showProviderSettings = true
+                            error = "Сначала настройте endpoint, модель и API-ключ"
+                            return@Button
+                        }
+                        val endpointError = validateAiEndpointConfiguration(baseUrl.trim(), model, secretName)
+                        if (endpointError != null) {
+                            error = endpointError
+                            return@Button
+                        }
+                        teamBusy = true
+                        teamResult = null
+                        error = null
+                        val teamProvider = createConfiguredAiProvider(baseUrl.trim(), model.trim(), secretName.trim())
+                        val team = SubAgentOrchestrator { teamProvider }
+                        val taskText = description.trim()
+                        val job = scope.launch {
+                            try {
+                                val result = withContext(Dispatchers.IO) { team.run(taskText) }
+                                teamResult = when (result.status) {
+                                    SubAgentRunStatus.COMPLETED -> result.synthesis ?: "Команда завершила анализ без итогового текста."
+                                    SubAgentRunStatus.PARTIAL -> (result.synthesis ?: "Итоговый синтез не получен.") +
+                                        (result.error?.let { "\n\nПримечание: " + it } ?: "")
+                                    SubAgentRunStatus.FAILED -> result.error ?: "Подагенты не смогли выполнить анализ."
+                                }
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                teamResult = "Командный анализ не завершён. Проверьте endpoint, модель и подключение."
+                            } finally {
+                                teamBusy = false
+                            }
+                        }
+                        activeJob = job
+                    },
+                    modifier = Modifier.fillMaxWidth().height(HubComponent.buttonHeight).padding(top = 4.dp),
+                    enabled = !busy && !agentBusy && !teamBusy && description.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = colors.plot),
+                    shape = HubShape.none
+                ) {
+                    Text(if (teamBusy) "КОМАНДА АНАЛИЗИРУЕТ…" else "АНАЛИЗ КОМАНДОЙ ИЗ 3 АГЕНТОВ", style = typography.monoMedium)
+                }
+
+                teamResult?.let { resultText ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+                            .background(colors.surfaceElevated, RoundedCornerShape(2.dp)).padding(12.dp)
+                    ) {
+                        Text("ИТОГ КОМАНДЫ", style = typography.monoSmall, color = colors.plot)
+                        Text(resultText, style = typography.bodyMedium, color = colors.onSurface, modifier = Modifier.padding(top = 6.dp))
+                        Text("Исследователь · Планировщик · Критик · Координатор", style = typography.monoSmall, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                    }
                 }
 
                 agentResult?.let { resultText ->

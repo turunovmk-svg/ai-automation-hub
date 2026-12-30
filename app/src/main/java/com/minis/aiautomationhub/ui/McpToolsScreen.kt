@@ -159,7 +159,7 @@ fun McpToolsScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 4.dp)
-                                    .clickable { onToolClick(tool) }
+                                    .clickable {  }
                                     .background(colors.surfaceElevated, RoundedCornerShape(2.dp))
                                     .padding(12.dp)
                             ) {

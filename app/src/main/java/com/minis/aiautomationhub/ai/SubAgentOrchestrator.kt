@@ -1,0 +1,189 @@
+package com.minis.aiautomationhub.ai
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeout
+
+enum class SubAgentRole(val title: String, val instruction: String) {
+    RESEARCHER(
+        "Исследователь",
+        "Ты исследователь команды. Выдели факты, неизвестные данные, ограничения и риски. Не выдумывай факты, не выполняй действия и не предлагай считать непроверенное подтверждённым."
+    ),
+    PLANNER(
+        "Планировщик",
+        "Ты планировщик команды. Составь краткий пошаговый план, укажи зависимости и критерии завершения. Не выполняй действия и не выдумывай доступные интеграции."
+    ),
+    CRITIC(
+        "Критик",
+        "Ты независимый критик команды. Найди слабые места, альтернативы, риски безопасности и способы проверить результат. Не повторяй выводы без проверки и не выполняй действия."
+    ),
+    SYNTHESIZER(
+        "Координатор",
+        "Ты координатор команды. Сопоставь отчёты подагентов, отметь противоречия и неизвестное, выдай краткий практический вывод на русском. Не добавляй факты, которых нет в исходной задаче или отчётах."
+    )
+}
+
+data class SubAgentBudget(
+    val maxParallelAgents: Int = 3,
+    val maxTaskChars: Int = 8_000,
+    val maxAgentOutputChars: Int = 3_000,
+    val maxSynthesisInputChars: Int = 12_000,
+    val perAgentTimeoutMs: Long = 45_000,
+    val totalTimeoutMs: Long = 100_000
+) {
+    fun isValid(): Boolean =
+        maxParallelAgents in 1..3 &&
+            maxTaskChars in 1..8_000 &&
+            maxAgentOutputChars in 256..6_000 &&
+            maxSynthesisInputChars in 1_000..20_000 &&
+            perAgentTimeoutMs in 1_000..60_000 &&
+            totalTimeoutMs in perAgentTimeoutMs..180_000
+}
+
+enum class SubAgentRunStatus { COMPLETED, PARTIAL, FAILED }
+
+data class SubAgentReport(
+    val role: SubAgentRole,
+    val provider: String?,
+    val status: SubAgentRunStatus,
+    val text: String,
+    val error: String? = null,
+    val durationMs: Long = 0
+)
+
+data class SubAgentTeamResult(
+    val status: SubAgentRunStatus,
+    val reports: List<SubAgentReport>,
+    val synthesis: String?,
+    val error: String? = null
+)
+
+/**
+ * Runs three isolated role prompts in parallel, then synthesizes their bounded reports.
+ * Providers can be overridden per role, but this class never grants tool access. Tool execution
+ * remains in McpAiOrchestrator with its own per-call approval barrier.
+ */
+class SubAgentOrchestrator(
+    private val providerForRole: (SubAgentRole) -> AiProvider?,
+    private val budget: SubAgentBudget = SubAgentBudget()
+) {
+    suspend fun run(task: String): SubAgentTeamResult {
+        require(budget.isValid()) { "Некорректные лимиты команды агентов" }
+        require(task.isNotBlank() && task.length <= budget.maxTaskChars) {
+            "Задача команды должна содержать от 1 до " + budget.maxTaskChars + " символов"
+        }
+        return withTimeout(budget.totalTimeoutMs) {
+            val semaphore = Semaphore(budget.maxParallelAgents)
+            val reports = coroutineScope {
+                listOf(SubAgentRole.RESEARCHER, SubAgentRole.PLANNER, SubAgentRole.CRITIC)
+                    .map { role ->
+                        async { semaphore.withPermit { runRole(role, task) } }
+                    }.awaitAll()
+            }
+            val successful = reports.filter { it.status == SubAgentRunStatus.COMPLETED }
+            if (successful.isEmpty()) {
+                return@withTimeout SubAgentTeamResult(
+                    status = SubAgentRunStatus.FAILED,
+                    reports = reports,
+                    synthesis = null,
+                    error = "Ни один подагент не вернул успешный результат"
+                )
+            }
+            val synthesizer = providerForRole(SubAgentRole.SYNTHESIZER)
+            if (synthesizer == null) {
+                return@withTimeout SubAgentTeamResult(
+                    status = SubAgentRunStatus.PARTIAL,
+                    reports = reports,
+                    synthesis = null,
+                    error = "Не настроен провайдер координатора"
+                )
+            }
+            val input = buildString {
+                appendLine("Задача пользователя:")
+                appendLine(task)
+                appendLine()
+                reports.forEach { report ->
+                    appendLine("### " + report.role.title + " — " + report.status)
+                    if (report.text.isNotBlank()) appendLine(report.text)
+                    report.error?.let { appendLine("Ошибка: " + it) }
+                    appendLine()
+                }
+            }.take(budget.maxSynthesisInputChars)
+            val synthesisResult = try {
+                withTimeout(budget.perAgentTimeoutMs) {
+                    synthesizer.chat(
+                        AiTask(
+                            description = input,
+                            systemInstruction = SubAgentRole.SYNTHESIZER.instruction,
+                            maxSteps = 1,
+                            timeoutMs = budget.perAgentTimeoutMs
+                        )
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                AiChatResult.Error("Не удалось собрать итоговый ответ команды", synthesizer.name)
+            }
+            when (synthesisResult) {
+                is AiChatResult.Success -> {
+                    val text = synthesisResult.text.trim().take(budget.maxAgentOutputChars)
+                    if (text.isBlank()) {
+                        SubAgentTeamResult(SubAgentRunStatus.PARTIAL, reports, null, "Координатор вернул пустой ответ")
+                    } else {
+                        SubAgentTeamResult(
+                            status = if (successful.size == reports.size) SubAgentRunStatus.COMPLETED else SubAgentRunStatus.PARTIAL,
+                            reports = reports,
+                            synthesis = text
+                        )
+                    }
+                }
+                is AiChatResult.Error -> SubAgentTeamResult(
+                    status = SubAgentRunStatus.PARTIAL,
+                    reports = reports,
+                    synthesis = null,
+                    error = synthesisResult.message.take(300)
+                )
+            }
+        }
+    }
+
+    private suspend fun runRole(role: SubAgentRole, task: String): SubAgentReport {
+        val start = System.currentTimeMillis()
+        val provider = providerForRole(role)
+            ?: return SubAgentReport(role, null, SubAgentRunStatus.FAILED, "", "Провайдер роли не настроен")
+        return try {
+            when (val result = withTimeout(budget.perAgentTimeoutMs) {
+                provider.chat(
+                    AiTask(
+                        description = task,
+                        systemInstruction = role.instruction,
+                        maxSteps = 1,
+                        timeoutMs = budget.perAgentTimeoutMs
+                    )
+                )
+            }) {
+                is AiChatResult.Success -> {
+                    val text = result.text.trim().take(budget.maxAgentOutputChars)
+                    if (text.isBlank()) {
+                        SubAgentReport(role, provider.name, SubAgentRunStatus.FAILED, "", "Подагент вернул пустой ответ", System.currentTimeMillis() - start)
+                    } else {
+                        SubAgentReport(role, provider.name, SubAgentRunStatus.COMPLETED, text, durationMs = System.currentTimeMillis() - start)
+                    }
+                }
+                is AiChatResult.Error -> SubAgentReport(
+                    role, provider.name, SubAgentRunStatus.FAILED, "",
+                    result.message.take(300), System.currentTimeMillis() - start
+                )
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            SubAgentReport(role, provider.name, SubAgentRunStatus.FAILED, "", "Ошибка выполнения подагента", System.currentTimeMillis() - start)
+        }
+    }
+}
