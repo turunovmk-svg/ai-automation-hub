@@ -714,7 +714,10 @@ async function resolveAuthenticatedOwner(request: Request, env: Env): Promise<st
         (typeof claims.iat !== 'number' || !Number.isFinite(claims.iat) ||
          claims.iat > now + clockSkewSeconds || claims.iat > claims.exp ||
          claims.exp - claims.iat > maxTokenTtlSeconds + clockSkewSeconds)) return undefined;
-    const user = await runtime.DB.prepare('SELECT id FROM users WHERE id = ?').bind(claims.sub).first<{ id: string }>();
+    // Account identities may live in a separate D1 database from workflow state.
+    // AUTH_DB is explicit for staging; DB remains the backwards-compatible fallback.
+    const identityDb = runtime.AUTH_DB ?? runtime.DB;
+    const user = await identityDb.prepare('SELECT id FROM users WHERE id = ?').bind(claims.sub).first<{ id: string }>();
     return user?.id;
   } catch {
     return undefined;
