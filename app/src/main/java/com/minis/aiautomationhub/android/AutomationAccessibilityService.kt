@@ -15,6 +15,21 @@ data class AccessibilityActionResult(
     val safeMessage: String = "Android accessibility action failed"
 )
 
+internal fun shouldRetryAccessibilityAction(
+    operation: AndroidActionOperation,
+    safeMessage: String
+): Boolean =
+    safeMessage == "Target app is not in the foreground" ||
+        (operation == AndroidActionOperation.WAIT_FOR_TEXT &&
+            safeMessage == "Android UI element was not found")
+
+internal fun accessibilityActionTimeoutMessage(safeMessage: String): String =
+    if (safeMessage == "Target app is not in the foreground") {
+        "Timed out waiting for the target Android app to become active"
+    } else {
+        "Timed out waiting for Android UI text"
+    }
+
 /**
  * Executes only explicit workflow actions, only while the expected target package
  * is the foreground window, and never interprets page/app text as instructions.
@@ -153,18 +168,11 @@ class AutomationAccessibilityService : AccessibilityService() {
                     service.executeNow(targetPackage, operation, selector, value, allowPasswordField)
                 }
                 if (result.success) return result
-                val waitingForForeground = result.safeMessage == "Target app is not in the foreground"
-                val waitingForElement = operation == AndroidActionOperation.WAIT_FOR_TEXT &&
-                    result.safeMessage == "Android UI element was not found"
-                if (!waitingForForeground && !waitingForElement) return result
+                if (!shouldRetryAccessibilityAction(operation, result.safeMessage)) return result
                 if (System.currentTimeMillis() >= deadline) {
                     return AccessibilityActionResult(
                         false,
-                        safeMessage = if (waitingForForeground) {
-                            "Timed out waiting for the target Android app to become active"
-                        } else {
-                            "Timed out waiting for Android UI text"
-                        }
+                        safeMessage = accessibilityActionTimeoutMessage(result.safeMessage)
                     )
                 }
                 delay(250L)
