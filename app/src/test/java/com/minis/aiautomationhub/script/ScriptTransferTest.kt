@@ -170,6 +170,58 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun `export rejects literal credential-bearing HTTP headers without echoing secrets`() {
+        val secret = "private-provider-token-DO-NOT-EXPORT"
+        val script = ScriptDefinition(
+            id = "credential-export",
+            name = "Credential export",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api",
+                    headers = mapOf(
+                        "Authorization" to "Bearer $secret",
+                        "Cookie" to "session=$secret"
+                    ),
+                    id = "request"
+                )
+            )
+        )
+
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.export(listOf(script))
+        }
+
+        assertTrue(error.message.orEmpty().contains("секретные значения"))
+        assertTrue(!error.message.orEmpty().contains(secret))
+    }
+
+    @Test
+    fun `export preserves secret references but never serializes credential values`() {
+        val script = ScriptDefinition(
+            id = "credential-reference-export",
+            name = "Credential reference export",
+            steps = listOf(
+                ScriptStep.HttpRequest(
+                    method = "GET",
+                    url = "https://example.com/api",
+                    headers = mapOf(
+                        "Authorization" to "Bearer {{secret:provider_token}}",
+                        "Cookie" to "{{secret:session_cookie}}"
+                    ),
+                    id = "request"
+                )
+            )
+        )
+
+        val json = ScriptTransfer.export(listOf(script), exportedAt = 1L)
+
+        assertTrue(json.contains("{{secret:provider_token}}"))
+        assertTrue(json.contains("{{secret:session_cookie}}"))
+        assertTrue(!json.contains("private-provider-token"))
+    }
+
+    @Test
     fun `export rejects empty workflow collection`() {
         assertThrows(IllegalArgumentException::class.java) {
             ScriptTransfer.export(emptyList())
