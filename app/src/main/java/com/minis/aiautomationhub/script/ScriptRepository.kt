@@ -37,6 +37,21 @@ internal fun isValidScriptBatch(
 }
 
 /**
+ * A batch can be promoted only when the caller's explicit overwrite set matches the
+ * conflicts observed at commit time. This closes the preview-to-write race and avoids
+ * silently overwriting a workflow changed after the user reviewed the preview.
+ */
+internal fun importOverwriteSetMatches(
+    incomingIds: Set<String>,
+    existingIds: Set<String>,
+    explicitlyApprovedOverwriteIds: Set<String>
+): Boolean {
+    val conflicts = incomingIds intersect existingIds
+    return conflicts == explicitlyApprovedOverwriteIds &&
+        explicitlyApprovedOverwriteIds.all { it in incomingIds }
+}
+
+/**
  * Репозиторий сценариев (P0: пункт 5, 6 OVERHAUL-108).
  *
  * Обеспечивает хранение, загрузку, удаление и поиск сценариев.
@@ -130,6 +145,40 @@ class ScriptRepository internal constructor(
                 try {
                     val data = gson.fromJson(raw, Map::class.java)
                     (data?.get("version") as? Number)?.toInt()
+                } catch (_: Exception) { null }
+            }
+            if (shouldClearDeletionTombstone(script.version, tombstoneVersion)) {
+                editor.remove("deleted_script_${script.id}")
+            }
+        }
+        return editor.commit()
+    }
+
+    /**
+     * Import a complete batch after the user has reviewed a metadata-only preview.
+     * Existing conflicts must be explicitly named in [approvedOverwriteIds]. Re-read
+     * conflicts while holding the repository monitor so stale previews cannot silently
+     * replace workflows changed after review.
+     */
+    @Synchronized
+    fun importScriptsAtomically(
+        scripts: List<ScriptDefinition>,
+        approvedOverwriteIds: Set<String> = emptySet()
+    ): Boolean {
+        if (scripts.isEmpty()) return false
+        val ids = scripts.map { it.id }
+        if (ids.toSet().size != ids.size) return false
+        val incomingIds = ids.toSet()
+        if (scripts.any { !isValidScriptId(it.id) || it.name.isBlank() }) return false
+        val existingIds = incomingIds.filterTo(mutableSetOf()) { getScriptById(it) != null }
+        if (!importOverwriteSetMatches(incomingIds, existingIds, approvedOverwriteIds)) return false
+
+        val editor = store.edit()
+        for (script in scripts) {
+            editor.putString("script_${script.id}", gson.toJson(script))
+            val tombstoneVersion = store.getString("deleted_script_${script.id}", null)?.let { raw ->
+                try {
+                    (gson.fromJson(raw, Map::class.java)?.get("version") as? Number)?.toInt()
                 } catch (_: Exception) { null }
             }
             if (shouldClearDeletionTombstone(script.version, tombstoneVersion)) {
