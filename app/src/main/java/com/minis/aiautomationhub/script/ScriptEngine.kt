@@ -763,6 +763,11 @@ class ScriptEngine(
         // parents and Delay own their own lifecycle and must not be cut off by a
         // leaf-tool timeout.
         val contract = ToolExecutionContract.forStep(step)
+        // Capture the expected value before executing SetVariable so self-references
+        // cannot be "verified" against the value that the step just overwrote.
+        val expectedVariableValue = (step as? ScriptStep.SetVariable)?.let {
+            context.resolveValue(it.value)
+        }
         val raw = try {
             if (step.usesLeafToolTimeout()) {
                 withTimeout(contract.timeoutMs) { step.executeTool(context) }
@@ -783,9 +788,8 @@ class ScriptEngine(
         }
         if (raw.success && step is ScriptStep.SetVariable) {
             // Verify actual runtime state, not just the tool's success flag.
-            val expected = context.resolveValue(step.value)
             val actual = context.variables[step.name]
-            if (actual != expected) {
+            if (actual != expectedVariableValue) {
                 throw ScriptExecutionException("STEP_POSTCONDITION_FAILED")
             }
             verifiedStepIds.add(step.id)
