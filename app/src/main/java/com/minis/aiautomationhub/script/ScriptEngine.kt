@@ -216,11 +216,11 @@ class ScriptEngine(
                 resumeFrom.variables.keys.any { it.isBlank() } ||
                 !resumeFrom.variables.keys.containsAll(resumeFrom.secretDerivedVariables) ||
                 !collectKnownStepIdsIterative(script.steps).containsAll(resumeFrom.completedStepIds) ||
-                !isCompletedProgressConsistent(
+                (resumeFrom.inFlightStepIds.isEmpty() && !isCompletedProgressConsistent(
                     script.steps,
                     resumeFrom.completedStepIds,
                     allowNonSequentialTopLevel = hasManualGraph
-                )
+                ))
             )) {
             return ExecutionResult(
                 status = ScriptStatus.FAILED,
