@@ -14,10 +14,11 @@ A green CI run proves only the code and tests at that exact SHA. It does not pro
 
 ## Exact-head evidence
 
-- Previous verified code head: `77a49ad9ad794b55334271866f41f814ce0c8b46`.
-- GitHub Actions run [#52987994947](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52987994947) passed both Android compile/JVM tests and backend checks/tests on that exact head. APK packaging/upload steps were skipped.
-- Follow-up test change adds a runtime integration regression proving that a denied foreground-service start prevents the script runner from starting and persists `RECOVERY_REQUIRED`. Source SHA at checklist creation: `2dc68ae98fed24ba66a6c7f1f86e56e30bc8f477`.
-- The follow-up change is **UNVERIFIED** until exact-head CI passes.
+- Latest verified code head before this documentation update: `d5133814795b54718817fae4fddf3f0b90d28511`.
+- GitHub Actions run [#52988810198](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52988810198) passed both jobs on that exact code SHA: Android compile/JVM tests and backend checks/tests. APK packaging/upload was not performed.
+- The run includes `foregroundServiceStartFailurePreventsRunnerAndPersistsRecoveryRequired`: denied foreground-service startup rejects the task, leaves runner invocation count at zero, and persists `RECOVERY_REQUIRED`.
+- Earlier baseline run [#52987994947](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52987994947) also passed on `77a49ad9ad794b55334271866f41f814ce0c8b46`.
+- This document-only follow-up is not yet an exact-head CI result. The green run above verifies the code at `d513381…`, not this later documentation commit.
 
 ## Validation matrix
 
