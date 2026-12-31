@@ -131,3 +131,13 @@ internal fun shouldKeepPersistentExecutionForeground(
 /** Only a sticky restart without its original Intent proves that the prior process may be gone. */
 internal fun shouldReconcilePersistentServiceStart(intentAction: String?): Boolean =
     intentAction == null
+
+/** Convert Android foreground-service start failures into a fail-closed decision. */
+internal fun tryStartPersistentExecutionService(start: () -> Unit): Boolean =
+    try {
+        start()
+        true
+    } catch (_: Exception) {
+        false
+    }
+
