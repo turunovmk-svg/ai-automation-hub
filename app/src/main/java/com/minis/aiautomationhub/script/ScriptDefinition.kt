@@ -386,10 +386,16 @@ sealed class ScriptStep {
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
             val collection = ctx.variables[collectionVariable]
-            val items = when (collection) {
-                is ScriptValue.Str -> collection.value.take(MAX_COLLECTION_CHARS).split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                else -> emptyList()
+            val rawItems = when (collection) {
+                is ScriptValue.Str -> {
+                    if (collection.value.length > MAX_COLLECTION_CHARS) {
+                        throw ScriptExecutionException("Коллекция для Foreach превышает лимит $MAX_COLLECTION_CHARS символов")
+                    }
+                    collection.value
+                }
+                else -> ""
             }
+            val items = rawItems.split(",").map { it.trim() }.filter { it.isNotEmpty() }
             val limited = items.take(MAX_LOOP_ITERATIONS)
             if (items.size > MAX_LOOP_ITERATIONS) {
                 ctx.log("Цикл ограничен лимитом: ${limited.size} из ${items.size}")
