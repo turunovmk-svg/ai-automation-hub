@@ -41,6 +41,24 @@ internal fun isValidScriptBatch(
  * conflicts observed at commit time. This closes the preview-to-write race and avoids
  * silently overwriting a workflow changed after the user reviewed the preview.
  */
+internal fun importOverwriteSnapshotMatches(
+    approvedOverwriteIds: Set<String>,
+    expectedExistingScripts: List<ScriptDefinition>,
+    currentExistingScripts: List<ScriptDefinition>,
+    gson: Gson = ModelGson.gson
+): Boolean {
+    val expectedById = expectedExistingScripts.associateBy { it.id }
+    val currentById = currentExistingScripts.associateBy { it.id }
+    if (expectedById.size != expectedExistingScripts.size ||
+        currentById.size != currentExistingScripts.size ||
+        expectedById.keys != approvedOverwriteIds ||
+        currentById.keys != approvedOverwriteIds
+    ) return false
+    return approvedOverwriteIds.all { id ->
+        gson.toJson(expectedById[id]) == gson.toJson(currentById[id])
+    }
+}
+
 internal fun importOverwriteSetMatches(
     incomingIds: Set<String>,
     existingIds: Set<String>,
@@ -163,15 +181,18 @@ class ScriptRepository internal constructor(
     @Synchronized
     fun importScriptsAtomically(
         scripts: List<ScriptDefinition>,
-        approvedOverwriteIds: Set<String> = emptySet()
+        approvedOverwriteIds: Set<String> = emptySet(),
+        expectedExistingScripts: List<ScriptDefinition> = emptyList()
     ): Boolean {
         if (scripts.isEmpty()) return false
         val ids = scripts.map { it.id }
         if (ids.toSet().size != ids.size) return false
         val incomingIds = ids.toSet()
         if (scripts.any { !isValidScriptId(it.id) || it.name.isBlank() }) return false
-        val existingIds = incomingIds.filterTo(mutableSetOf()) { getScriptById(it) != null }
+        val existingScripts = incomingIds.mapNotNull(::getScriptById)
+        val existingIds = existingScripts.mapTo(mutableSetOf()) { it.id }
         if (!importOverwriteSetMatches(incomingIds, existingIds, approvedOverwriteIds)) return false
+        if (!importOverwriteSnapshotMatches(approvedOverwriteIds, expectedExistingScripts, existingScripts, gson)) return false
 
         val editor = store.edit()
         for (script in scripts) {
