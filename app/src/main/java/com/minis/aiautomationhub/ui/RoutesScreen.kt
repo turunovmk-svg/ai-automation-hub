@@ -61,7 +61,6 @@ import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptTransfer
 import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ValidationIssue
-import com.minis.aiautomationhub.persistent.PersistentExecutionService
 import com.minis.aiautomationhub.persistent.PersistentTaskRuntime
 import com.minis.aiautomationhub.persistent.PersistentTaskLimits
 import com.minis.aiautomationhub.persistent.PersistentExecutionResult
@@ -939,7 +938,6 @@ fun RoutesScreen(
                                 } else {
                                     runScope.launch {
                                         val result = runCatching {
-                                            PersistentExecutionService.start(context)
                                             PersistentTaskRuntime.getInstance(context).start(
                                                 script = stored,
                                                 limits = PersistentTaskLimits(
