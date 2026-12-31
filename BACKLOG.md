@@ -95,7 +95,7 @@ Only start these after the P0 safety and reliability gates. These are prioritize
 
 - [ ] Review every Compose screen for loading/error/empty/retry/cancel/confirmation/offline/partial-result states; track screen-level evidence in `docs/UX_ACCESSIBILITY_AUDIT.md`.
 - [ ] Fix confirmed dead or misleading controls and ensure all clickable surfaces expose semantic roles and meaningful labels.
-- [x] Add a one-second History refresh loop while persistent tasks are RUNNING/PAUSE_REQUESTED; exact-head CI is the gate. Device behavior remains unverified.
+- [x] Add one-second History refresh while tasks are RUNNING/PAUSE_REQUESTED, scoped to Lifecycle RESUMED; exact-head CI is the gate. Device behavior remains unverified.
 - [ ] Add narrow-width/font-scale and state-transition regression tests where the behavior can be tested without device access.
 - [ ] Introduce durable per-run IDs with explicit mapping to runner checkpoints/confirmations; do not alias a run ID to `script.id` until checkpoint and approval keys are migrated together.
 - [ ] Add runtime integration tests for pause/stop races, approval continuation, exceptions, and ambiguous side-effect recovery; current coordinator tests alone are insufficient.
