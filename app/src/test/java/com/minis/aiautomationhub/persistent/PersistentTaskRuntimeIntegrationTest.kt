@@ -37,6 +37,7 @@ class PersistentTaskRuntimeIntegrationTest {
         var checkpointPresent = false
         var runFailure: Exception? = null
         var approvalFailure: Exception? = null
+        var runCalls = 0
         var approvalCalls = 0
         var rejectionCalls = 0
         var runGate: CompletableDeferred<ExecutionResult>? = null
@@ -54,6 +55,7 @@ class PersistentTaskRuntimeIntegrationTest {
             resume: Boolean,
             confirmationHandler: UserConfirmationHandler?
         ): ExecutionResult {
+            runCalls++
             running = true
             started.complete(Unit)
             try {
@@ -79,8 +81,38 @@ class PersistentTaskRuntimeIntegrationTest {
     private fun limits(now: Long) = PersistentTaskLimits(maxSteps = 10, deadlineAtEpochMs = now + 60_000L)
     private fun context(now: Long) = PersistentTransitionContext(nowEpochMs = now)
 
-    private fun runtime(context: Context, coordinator: PersistentTaskCoordinator, runner: FakeRunner) =
-        PersistentTaskRuntime.createForTesting(context, coordinator, runner)
+    private fun runtime(
+        context: Context,
+        coordinator: PersistentTaskCoordinator,
+        runner: FakeRunner,
+        serviceStarter: (Context) -> Unit = { }
+    ) = PersistentTaskRuntime.createForTesting(context, coordinator, runner, serviceStarter)
+
+    @Test
+    fun foregroundServiceStartFailurePreventsRunnerAndPersistsRecoveryRequired() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val coordinator = FakeDocument().coordinator()
+        val runner = FakeRunner()
+        val runtime = runtime(context, coordinator, runner) {
+            throw IllegalStateException("foreground service denied")
+        }
+        val now = System.currentTimeMillis()
+
+        val result = runtime.start(
+            ScriptDefinition(id = "service-denied-script", name = "Service denied"),
+            limits(now),
+            now
+        )
+
+        assertTrue(result is PersistentExecutionResult.Rejected)
+        assertEquals(
+            PersistentCommandFailure.EXECUTION_SERVICE_UNAVAILABLE,
+            (result as PersistentExecutionResult.Rejected).reason
+        )
+        assertEquals("Runner must not execute without foreground protection", 0, runner.runCalls)
+        val stored = (coordinator.list() as PersistentTaskStoreResult.Success).tasks.single()
+        assertEquals(PersistentTaskState.RECOVERY_REQUIRED, stored.state)
+    }
 
     @Test
     fun pauseOnlyBecomesPausedAfterCancellationAtVerifiedCheckpoint() = runTest {
