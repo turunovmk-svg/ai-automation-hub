@@ -290,13 +290,18 @@ class PersistentTaskRuntime private constructor(
             finishResult(script, taskId, result)
         } catch (cancelled: CancellationException) {
             runner.cancel(script.id)
+            val verifiedCheckpoint = runner.hasVerifiedCheckpoint(script)
             val target = persistentCancellationTarget(
                 stopRequested = stopRequested.remove(taskId),
                 pauseRequested = pauseRequested.remove(taskId),
-                verifiedCheckpoint = runner.hasVerifiedCheckpoint(script)
+                verifiedCheckpoint = verifiedCheckpoint
             )
             val transitioned = coordinator.transition(
-                taskId, target, PersistentTransitionContext(System.currentTimeMillis()),
+                taskId, target,
+                PersistentTransitionContext(
+                    nowEpochMs = System.currentTimeMillis(),
+                    durableCheckpointVerified = verifiedCheckpoint
+                ),
                 nextCompletedSteps = latestCompletedSteps(taskId)
             )
             if (transitioned is PersistentCommandResult.Applied) throw cancelled
@@ -313,12 +318,13 @@ class PersistentTaskRuntime private constructor(
         taskId: String,
         result: com.minis.aiautomationhub.script.ExecutionResult
     ): PersistentExecutionResult {
+        val verifiedCheckpoint = result.status == ScriptStatus.CANCELLED && runner.hasVerifiedCheckpoint(script)
         val target = when (result.status) {
             ScriptStatus.COMPLETED -> PersistentTaskState.COMPLETED
             ScriptStatus.CANCELLED -> persistentCancellationTarget(
                 stopRequested = stopRequested.remove(taskId),
                 pauseRequested = pauseRequested.remove(taskId),
-                verifiedCheckpoint = runner.hasVerifiedCheckpoint(script)
+                verifiedCheckpoint = verifiedCheckpoint
             )
             ScriptStatus.WAITING_CONFIRMATION -> PersistentTaskState.WAITING_APPROVAL
             ScriptStatus.FAILED -> persistentFailureTarget(result.error)
@@ -327,7 +333,11 @@ class PersistentTaskRuntime private constructor(
         val approvalId = if (result.status == ScriptStatus.WAITING_CONFIRMATION) findPendingApproval(script.id)?.id else null
         if (result.status == ScriptStatus.WAITING_CONFIRMATION && approvalId == null) return markRecoveryRequired(taskId)
         val transitioned = coordinator.transition(
-            taskId, target, PersistentTransitionContext(System.currentTimeMillis()),
+            taskId, target,
+            PersistentTransitionContext(
+                nowEpochMs = System.currentTimeMillis(),
+                durableCheckpointVerified = verifiedCheckpoint
+            ),
             nextCompletedSteps = latestCompletedSteps(taskId), nextApprovalId = approvalId
         )
         return if (transitioned is PersistentCommandResult.Applied) {

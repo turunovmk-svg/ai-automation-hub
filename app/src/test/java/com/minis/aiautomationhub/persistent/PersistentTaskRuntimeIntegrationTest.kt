@@ -100,6 +100,32 @@ class PersistentTaskRuntimeIntegrationTest {
     }
 
     @Test
+    fun pauseWithoutVerifiedCheckpointRequiresRecovery() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val coordinator = FakeDocument().coordinator()
+        val runner = FakeRunner().apply {
+            runGate = CompletableDeferred()
+            verifiedCheckpoint = false
+        }
+        val runtime = runtime(context, coordinator, runner)
+        val script = ScriptDefinition(id = "pause-uncertain-script", name = "Uncertain pause scenario")
+        val now = System.currentTimeMillis()
+        val execution = async { runtime.start(script, limits(now), now) }
+
+        runner.started.await()
+        val task = (coordinator.list() as PersistentTaskStoreResult.Success).tasks.single()
+        assertTrue(runtime.requestPause(task.taskId))
+        try {
+            execution.await()
+            fail("Cancellation should be propagated after recovery state is saved")
+        } catch (_: CancellationException) {
+            // Expected.
+        }
+        val stored = (coordinator.list() as PersistentTaskStoreResult.Success).tasks.single()
+        assertEquals(PersistentTaskState.RECOVERY_REQUIRED, stored.state)
+    }
+
+    @Test
     fun stopRequestCommitsStoppedOnlyAfterRunnerCancellation() = runTest {
         val context = RuntimeEnvironment.getApplication()
         val coordinator = FakeDocument().coordinator()

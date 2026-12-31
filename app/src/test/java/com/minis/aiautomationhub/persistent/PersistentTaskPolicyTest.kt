@@ -49,6 +49,19 @@ class PersistentTaskPolicyTest {
     }
 
     @Test
+    fun pauseTransitionRequiresVerifiedCheckpoint() {
+        val current = snapshot(PersistentTaskState.PAUSE_REQUESTED)
+        assertEquals(
+            PersistentTransitionDenial.CHECKPOINT_REQUIRED,
+            (transitionPersistentTask(current, PersistentTaskState.PAUSED, context()) as PersistentTransitionResult.Denied).reason
+        )
+        assertTrue(
+            transitionPersistentTask(current, PersistentTaskState.PAUSED, context(checkpoint = true))
+                is PersistentTransitionResult.Allowed
+        )
+    }
+
+    @Test
     fun approvalIsBoundToExactPendingConfirmationId() {
         val current = snapshot(PersistentTaskState.WAITING_APPROVAL, approvalId = "approval-A")
         assertEquals(

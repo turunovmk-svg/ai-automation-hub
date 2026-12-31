@@ -143,6 +143,10 @@ fun transitionPersistentTask(
     ) {
         return deny(PersistentTransitionDenial.STEP_BUDGET_EXHAUSTED)
     }
+    if (target == PersistentTaskState.PAUSED &&
+        current.state in setOf(PersistentTaskState.PAUSE_REQUESTED, PersistentTaskState.WAITING_APPROVAL) &&
+        !context.durableCheckpointVerified
+    ) return deny(PersistentTransitionDenial.CHECKPOINT_REQUIRED)
     if (target == PersistentTaskState.RUNNING &&
         current.state in setOf(PersistentTaskState.PAUSED, PersistentTaskState.WAITING_APPROVAL, PersistentTaskState.RECOVERY_REQUIRED)
     ) {
