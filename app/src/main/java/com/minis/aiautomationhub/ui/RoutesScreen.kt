@@ -970,6 +970,11 @@ fun RoutesScreen(
                 ) {
                     Text("ЗАПУСТИТЬ В PERSISTENT MODE · ЛИМИТ 1000 ШАГОВ / 30 МИН", style = typography.monoSmall, color = colors.plot)
                 }
+                Text(
+                    "Контрольные точки сохраняются. Если Android завершит процесс, автоматическое продолжение не гарантируется: потребуется ручная проверка и восстановление.",
+                    style = typography.bodySmall,
+                    color = colors.onSurfaceVariant
+                )
 
                 // A checkpoint may contain completed-step state from a workflow that
                 // already caused external effects. Reset is explicit and never auto-runs.

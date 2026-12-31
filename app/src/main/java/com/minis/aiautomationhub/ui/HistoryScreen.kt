@@ -168,7 +168,7 @@ fun HistoryScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(task.sourceScriptId.take(24), style = typography.monoSmall, color = colors.onSurface)
+                                Text(scripts.firstOrNull { it.id == task.sourceScriptId }?.name ?: task.sourceScriptId.take(24), style = typography.monoSmall, color = colors.onSurface)
                                 Text(persistentTaskStateLabel(task.state), style = typography.monoSmall, color = stateColor)
                             }
                             Text(

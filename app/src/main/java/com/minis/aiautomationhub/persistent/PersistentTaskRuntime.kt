@@ -160,7 +160,9 @@ class PersistentTaskRuntime private constructor(
             if (transitioned is PersistentCommandResult.Applied) throw cancelled
             PersistentExecutionResult.Rejected((transitioned as PersistentCommandResult.Rejected).reason)
         } catch (_: Exception) {
-            markFailed(taskId)
+            // Approval may have crossed an external side-effect boundary before throwing.
+            // Do not report a clean terminal failure that invites a potentially unsafe replay.
+            markRecoveryRequired(taskId)
         } finally {
             activeTaskByScript.remove(script.id, taskId)
         }
