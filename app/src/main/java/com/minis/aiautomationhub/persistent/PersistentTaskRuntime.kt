@@ -36,6 +36,12 @@ class PersistentTaskRuntime private constructor(
             }
     }
 
+    // Reconcile durable state once per process before this runtime starts or resumes work.
+    // Interrupted tasks become RECOVERY_REQUIRED (or FAILED at deadline); never replay automatically.
+    init {
+        coordinator.reconcileAfterProcessRestart(System.currentTimeMillis())
+    }
+
     private val appContext = context.applicationContext
     private val stopRequested = ConcurrentHashMap.newKeySet<String>()
     private val pauseRequested = ConcurrentHashMap.newKeySet<String>()
