@@ -238,3 +238,19 @@ internal fun ScriptValue.toLogString(): String = when (this) {
     is ScriptValue.Bool -> value.toString()
     is ScriptValue.JsonNull -> ""
 }
+
+/**
+ * Bounds the result exposed by the engine, independently of adapter implementation.
+ * Non-string metadata remains typed; string metadata and keys are capped as well.
+ */
+internal fun ToolResult.bounded(maxChars: Int): ToolResult {
+    require(maxChars > 0) { "maxChars must be positive" }
+    val boundedMetadata = metadata.entries.take(32).associate { (key, value) ->
+        key.take(80) to if (value is String) value.take(maxChars) else value
+    }
+    return copy(
+        output = output?.take(maxChars),
+        error = error?.take(maxChars),
+        metadata = boundedMetadata
+    )
+}

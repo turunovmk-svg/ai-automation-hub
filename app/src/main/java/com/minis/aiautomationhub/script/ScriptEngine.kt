@@ -701,7 +701,10 @@ class ScriptEngine(
     }
 
     private suspend fun executeStep(step: ScriptStep): ToolResult {
-        val result = step.executeTool(context)
+        // Apply the shared output budget at the last common boundary, regardless of
+        // which adapter produced the result. Keep structured status/failure metadata.
+        val contract = ToolExecutionContract.forStep(step)
+        val result = step.executeTool(context).bounded(contract.maxOutputChars)
         toolResults.add(result)
         return result
     }

@@ -100,6 +100,24 @@ class ToolResultTest {
     }
 
     @Test
+    fun `result output error and string metadata are bounded without changing status`() {
+        val raw = ToolResult.error(
+            message = "E".repeat(20),
+            metadata = mapOf("detail" to "D".repeat(20), "statusCode" to 503),
+            failureKind = ToolFailureKind.HTTP_STATUS,
+            retryable = true
+        )
+        val bounded = raw.bounded(8)
+
+        assertEquals(false, bounded.success)
+        assertEquals("E".repeat(8), bounded.error)
+        assertEquals("D".repeat(8), bounded.metadata["detail"])
+        assertEquals(503, bounded.metadata["statusCode"])
+        assertEquals(ToolFailureKind.HTTP_STATUS, bounded.failureKind)
+        assertTrue(bounded.retryable)
+    }
+
+    @Test
     fun `HostResult to ToolResult conversion`() {
         val hostResult = HostResult(success = true, message = "profile@example.com token-secret")
         val toolResult = ToolResult.fromHost(hostResult)
