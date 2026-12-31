@@ -182,6 +182,7 @@ object ScriptTransfer {
 
     /** Сформировать документ экспорта. */
     fun export(scripts: List<ScriptDefinition>, exportedAt: Long = System.currentTimeMillis()): String {
+        require(scripts.isNotEmpty()) { "Нельзя экспортировать пустой список сценариев" }
         require(scripts.size <= MAX_SCRIPTS_PER_DOCUMENT) {
             "В одном документе можно экспортировать не более $MAX_SCRIPTS_PER_DOCUMENT сценариев"
         }
