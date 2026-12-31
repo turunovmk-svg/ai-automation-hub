@@ -2507,3 +2507,15 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Tests added in `ScriptResumeRegressionTest`: malformed later-step completion is rejected before host side effects, nested parent/child consistency, repeated-body completion rejection, and sequential-prefix validation.
 - Status: **UNVERIFIED pending exact-head CI**. This does not yet implement iteration-aware loop continuation. Existing loop resume guard remains fail-closed.
 - Safety boundary unchanged: PR #23 open/Draft/unmerged, `main` unchanged, no APK packaging/device tests/merge/deploy/release.
+
+
+## Active batch — 2026-12-31 (loop bounds and safe recovery)
+
+- Code changes: \`app/src/main/java/com/minis/aiautomationhub/script/ScriptDefinition.kt\`; tests: \`app/src/test/java/com/minis/aiautomationhub/script/ScriptEngineTest.kt\`.
+- \`Foreach\` rejects collections longer than \`MAX_COLLECTION_CHARS\` before running the body; it no longer silently truncates input and reports a successful partial result.
+- \`Loop\` rejects counts outside \`0..MAX_LOOP_ITERATIONS\` before running the body; oversized requests are not silently clamped to a successful prefix.
+- Checkpoint tests cover \`Loop\` and \`Foreach\` resume without a persisted iteration cursor: resume fails closed with \`UNSAFE_CONTROL_FLOW_RESUME\` and no side effects.
+- Persistent Mode retry test no longer assumes stable list ordering; it asserts that both \`FAILED\` and \`COMPLETED\` records exist after one failed start and one explicit successful retry.
+- Verification: exact-head GitHub Actions run [#52992587691](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52992587691) passed Android compile/JVM tests and backend checks/tests on source/test HEAD \`b990c1880c62be140c2a91fbce57ff603273c21a\`.
+- Status: bounded-input behavior and fail-closed regression tests are VERIFIED at that SHA. Full iteration-aware checkpoint cursor is still MISSING/PARTIAL; do not treat safe refusal as implementation of resumable loops.
+- Constraints unchanged: PR #23 remains open/Draft/unmerged; \`main\` remains \`991d9fb1de1bfb79c3580bd33a62e14d49ab06fd\`. No APK packaging/upload, device test, deployment, release, or merge.
