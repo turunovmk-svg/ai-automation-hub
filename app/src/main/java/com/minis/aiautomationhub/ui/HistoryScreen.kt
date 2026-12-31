@@ -257,7 +257,7 @@ fun HistoryScreen(
                                     ) { Text("ОДОБРИТЬ", style = typography.monoSmall, color = colors.plot) }
                                     Button(
                                         onClick = {
-                                            val script = repository.getScriptById(task.taskId)
+                                            val script = repository.getScriptById(task.sourceScriptId)
                                             persistentActionMessage = if (script == null) {
                                                 "Сценарий не найден; действие не отклонено."
                                             } else when (val result = PersistentTaskRuntime.getInstance(context).reject(script, task.pendingApprovalId, task.taskId)) {
