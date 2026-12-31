@@ -30,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.script.ScheduleManager
 import com.minis.aiautomationhub.script.ScriptStep
@@ -228,6 +230,7 @@ private fun ScheduleRow(
                 }
             }
             Switch(
+                modifier = Modifier.semantics { contentDescription = "Расписание сценария ${script.name}" },
                 checked = enabled,
                 onCheckedChange = onToggle,
                 enabled = !requiresOpenBrowser,
