@@ -19,6 +19,19 @@ class McpValidatorRedactionTest {
     }
 
     @Test
+    fun redactsTokenSecretAndAuthorizationAssignmentsAndMalformedUrls() {
+        val safe = McpValidator.redactSensitiveText(
+            "token: one-time-token; secret=secret-value; apiKey=camelSecret; authorization=auth-secret; https://"
+        )
+
+        assertFalse(safe.contains("one-time-token"))
+        assertFalse(safe.contains("secret-value"))
+        assertFalse(safe.contains("camelSecret"))
+        assertFalse(safe.contains("auth-secret"))
+        assertTrue(safe.contains("[некорректный URL]"))
+    }
+
+    @Test
     fun redactsInlineSecretAssignmentsAndBoundsLongMessages() {
         val safe = McpValidator.redactSensitiveText("authorization: Bearer xyz api_key=supersecret " + "x".repeat(800))
 
