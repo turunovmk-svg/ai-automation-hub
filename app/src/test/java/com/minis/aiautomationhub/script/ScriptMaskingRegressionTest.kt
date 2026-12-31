@@ -52,7 +52,7 @@ class ScriptMaskingRegressionTest {
                 )
             )
         )
-        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
+        val result = ScriptEngine(host).execute(script)
 
         assertEquals(ScriptStatus.WAITING_CONFIRMATION, result.status)
         // Контрольное значение отсутствует в тексте ошибки (prompt)
@@ -94,7 +94,7 @@ class ScriptMaskingRegressionTest {
                 ScriptStep.Notification("Ключ {{secret:TEST_TOKEN}}", "тело", id = "n1")
             )
         )
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
 
         // Лог не должен содержать контрольное значение

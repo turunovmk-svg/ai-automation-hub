@@ -125,7 +125,7 @@ class ScriptResumeRegressionTest {
         val host1 = CountingHost()
         var checkpoint: ExecutionCheckpoint? = null
         // Падаем после 2-го уведомления (1-е — SetVariable, 2-е — body)
-        ScriptEngine(host1, checkpointStateListener = { idx, vars, completed, secretDerived, inFlight ->
+        ScriptEngine(host1, confirmationHandler = { _, _ -> true }, checkpointStateListener = { idx, vars, completed, secretDerived, inFlight ->
             checkpoint = ExecutionCheckpoint(
                 "s3", idx, vars, completed,
                 secretDerivedVariables = secretDerived,
