@@ -162,8 +162,30 @@ class ScriptTransferTest {
 
     @Test
     fun `export contains format version`() {
-        val json = ScriptTransfer.export(emptyList())
+        val json = ScriptTransfer.export(
+            listOf(ScriptDefinition(id = "export-version", name = "Version", version = 1))
+        )
         assertTrue(json.contains(ScriptTransfer.APP_ID))
         assertTrue(json.contains("\"version\":1"))
+    }
+
+    @Test
+    fun `export rejects empty workflow collection`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.export(emptyList())
+        }
+    }
+
+    @Test
+    fun `import rejects oversized and deeply nested JSON before parsing`() {
+        val oversized = " ".repeat(ScriptTransfer.MAX_IMPORT_CHARS + 1)
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(oversized)
+        }
+
+        val deeplyNested = "[".repeat(80) + "0" + "]".repeat(80)
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(deeplyNested)
+        }
     }
 }
