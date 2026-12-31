@@ -137,3 +137,10 @@ This is the compact entry point for continuing implementation. The requirements 
 - `BrowserOperation.confirmationPrompt`: strips control characters from untrusted origin/selector labels before inserting them into a multi-line confirmation. Added a regression test for newline/carriage-return dialog-line injection. This hardens the confirmation presentation only; it does not replace browser content isolation, user confirmation, URL/DNS controls, or the plan-act-observe-verify integration tests.
 - Persistent Mode runner/checkpoint/control round-trip, cloud owner-scoped dispatch, local llama.cpp inference, full browser E2E, narrow-screen and device accessibility audits remain incomplete. No device tests, APK packaging, deployment or release.
 - PR #23 stays open/Draft/unmerged; protected `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+
+
+## Accessibility and narrow-width follow-up — 2026-12-31
+
+- Source audit found additional unlabeled Compose click targets in `RoutesScreen.kt`: scenario switcher rows, validation issues that open a step, connection-delete labels, editor-mode controls, and add-step controls. Added explicit button roles/action labels; the step label now ellipsizes rather than silently clipping on narrow screens.
+- These are source-level improvements only. The current verified head before this follow-up is `bc061f7a8500bbe44ad6c6d1723cc997fd9fcee6`; the pending CI run is [#52919885132](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52919885132). Do not claim this follow-up is tested until its own exact-SHA CI passes.
+- Remaining: screen-reader/device verification, narrow-screen layout audit across every screen, standardized loading/error/empty states, and Persistent Mode runtime integration. PR #23 remains open/Draft/unmerged; `main` unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging or device tests.

@@ -2447,3 +2447,10 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Browser approval dialog now replaces control characters in untrusted origin/selector labels before embedding them into a multi-line prompt; regression test covers CR/LF injection. This is one defense-in-depth fix, not completion of browser E2E or prompt-injection containment.
 - Remaining work: connect Persistent Mode to a bounded runner with durable checkpoints, cancellation and exact approval round-trip; complete browser plan-act-observe-verify tests; verify owner-scoped backend dispatch/idempotency; complete responsive/accessibility/error-state review; establish whether bundled llama.cpp is built and exercised. No production activation, merge, release, APK packaging or device test.
 - PR #23 open/Draft/unmerged; `main` SHA unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+
+
+## Accessibility and narrow-width follow-up — 2026-12-31
+
+- Source audit found unlabeled clickable Compose controls in Routes editor. Added explicit button roles and action labels for scenario selection, validation issue navigation, connection deletion, editor mode selection and adding steps. Step labels now use ellipsis at narrow widths.
+- This is not a complete accessibility audit: no TalkBack/physical-device verification has been performed, and responsive/error/loading/empty-state work remains. CI [#52919885132](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52919885132) validates predecessor `bc061f7a8500bbe44ad6c6d1723cc997fd9fcee6`; new source must pass a new exact-head run.
+- Persistent Mode remains incomplete as an end-to-end runtime; browser plan-act-observe-verify and production backend activation are not claimed complete. No APK packaging, deployment, merge or release.

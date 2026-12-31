@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.GraphModel
@@ -521,7 +522,7 @@ fun RoutesScreen(
                                 color = if (script.id == editing?.id) colors.plot else colors.onSurfaceVariant,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
+                                    .clickable(role = Role.Button, onClickLabel = "Выбрать сценарий") {
                                         // Do not leave a property dialog bound to a step from the
                                         // previously selected script; IDs may collide across scripts.
                                         editing = script
@@ -628,7 +629,7 @@ fun RoutesScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .then(
-                                        if (canOpenStep) Modifier.clickable {
+                                        if (canOpenStep) Modifier.clickable(role = Role.Button, onClickLabel = "Открыть шаг для исправления") {
                                             val stepId = issue.stepId
                                             val current = editing
                                             if (stepId != null && current != null) {
@@ -715,7 +716,7 @@ fun RoutesScreen(
                                     style = typography.monoSmall,
                                     color = colors.error,
                                     modifier = Modifier
-                                        .clickable { disconnect(fromId, toId, if (portId == "out") null else portId) }
+                                        .clickable(role = Role.Button, onClickLabel = "Удалить соединение") { disconnect(fromId, toId, if (portId == "out") null else portId) }
                                         .padding(4.dp)
                                 )
                             }
@@ -1089,7 +1090,7 @@ private fun ModeButton(
                 if (active) colors.plot else colors.surfaceElevated,
                 RoundedCornerShape(2.dp)
             )
-            .clickable { onClick() }
+            .clickable(role = Role.Button, onClickLabel = label) { onClick() }
             .heightIn(min = 48.dp)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
@@ -1110,7 +1111,7 @@ private fun AddStepButton(label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .background(colors.surfaceElevated, RoundedCornerShape(2.dp))
-            .clickable { onClick() }
+            .clickable(role = Role.Button, onClickLabel = "Добавить шаг: $label") { onClick() }
             .heightIn(min = 48.dp)
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
@@ -1159,7 +1160,8 @@ private fun StepListRow(
                 text = stepLabel(step),
                 style = typography.bodyLarge,
                 color = colors.onSurface,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         Text(
