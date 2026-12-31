@@ -299,7 +299,7 @@ sealed class ScriptStep {
                 ctx.saveCheckpoint()
                 throw ConfirmationRequiredException(approvalPrompt, id)
             }
-            if (!handler(id, approvalPrompt)) throw ActionRejectedException("Notification rejected by user")
+            if (!handler(id, approvalPrompt)) throw ActionRejectedException(id, "Notification rejected by user")
             val resolvedTitle = ctx.resolve(title)
             val resolvedText = ctx.resolve(text)
             ctx.log("Уведомление: ${ctx.resolveMasked(title)}")
@@ -476,7 +476,7 @@ sealed class ScriptStep {
                 ctx.saveCheckpoint()
                 throw ConfirmationRequiredException(approvalPrompt, id)
             }
-            if (!handler(id, approvalPrompt)) throw ActionRejectedException("App launch rejected by user")
+            if (!handler(id, approvalPrompt)) throw ActionRejectedException(id, "App launch rejected by user")
             val resolved = ctx.resolve(packageName)
             ctx.log("Запуск приложения: ${ctx.resolveMasked(packageName)}")
             val result = ctx.host.launchApp(resolved)
@@ -516,7 +516,7 @@ sealed class ScriptStep {
                 ctx.saveCheckpoint()
                 throw ConfirmationRequiredException(prompt, id)
             }
-            if (!handler(id, prompt)) throw ActionRejectedException("X publication rejected by user")
+            if (!handler(id, prompt)) throw ActionRejectedException(id, "X publication rejected by user")
             val result = ctx.host.publishXText(resolvedText, ctx::isCancelled)
             if (!result.success) throw ScriptExecutionException(result.message)
             ctx.log("X text post published")
@@ -576,7 +576,7 @@ sealed class ScriptStep {
                     ctx.saveCheckpoint()
                     throw ConfirmationRequiredException(prompt, id)
                 }
-                if (!handler(id, prompt)) throw ActionRejectedException("Android action rejected by user")
+                if (!handler(id, prompt)) throw ActionRejectedException(id, "Android action rejected by user")
             }
             ctx.log("Android action ${operation.wireName} · $packageName · selector=${ctx.resolveMasked(selector).take(100)}")
             val result = AutomationAccessibilityService.execute(
@@ -625,7 +625,7 @@ sealed class ScriptStep {
                 ctx.saveCheckpoint()
                 throw ConfirmationRequiredException(approvalPrompt, id)
             }
-            if (!handler(id, approvalPrompt)) throw ActionRejectedException("Open URL rejected by user")
+            if (!handler(id, approvalPrompt)) throw ActionRejectedException(id, "Open URL rejected by user")
             ctx.log("Открытие URL: ${maskUrlForLog(resolved)}")
             val result = ctx.host.openUrl(resolved)
             if (!result.success) {
@@ -664,7 +664,7 @@ sealed class ScriptStep {
                     ctx.saveCheckpoint()
                     throw ConfirmationRequiredException(prompt, id)
                 }
-                if (!handler(id, prompt)) throw ActionRejectedException("Browser action rejected by user")
+                if (!handler(id, prompt)) throw ActionRejectedException(id, "Browser action rejected by user")
                 origin
             } else null
             val resolvedSelector = ctx.resolve(selector)
@@ -758,7 +758,7 @@ sealed class ScriptStep {
                 throw ConfirmationRequiredException(approvalPrompt, id)
             }
             if (!approvalHandler(id, approvalPrompt)) {
-                throw ActionRejectedException("HTTP request rejected by user")
+                throw ActionRejectedException(id, "HTTP request rejected by user")
             }
 
             val spec = HttpRequestSpec(

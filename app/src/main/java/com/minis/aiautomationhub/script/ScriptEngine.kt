@@ -503,8 +503,10 @@ class ScriptEngine(
                 }
                 throw confirmation
             } catch (rejected: ActionRejectedException) {
-                inFlightStepIds.remove(id)
-                notifyCheckpoint()
+                if (rejected.stepId == id) {
+                    inFlightStepIds.remove(id)
+                    notifyCheckpoint()
+                }
                 throw rejected
             }
             inFlightStepIds.remove(id)
@@ -653,8 +655,10 @@ class ScriptEngine(
                 }
                 throw confirmation
             } catch (rejected: ActionRejectedException) {
-                inFlightStepIds.remove(id)
-                notifyCheckpoint()
+                if (rejected.stepId == id) {
+                    inFlightStepIds.remove(id)
+                    notifyCheckpoint()
+                }
                 throw rejected
             }
             inFlightStepIds.remove(id)
@@ -714,10 +718,12 @@ class ScriptEngine(
                 }
                 throw confirmation
             } catch (rejected: ActionRejectedException) {
-                // Explicit denial happens before the adapter is called; do not leave a
-                // false ambiguous-in-flight marker that would block safe recovery.
-                inFlightStepIds.remove(step.id)
-                notifyCheckpoint()
+                // Clear only the exact rejected leaf. A parent loop/condition may have
+                // earlier side effects and must remain in-flight so recovery fails closed.
+                if (rejected.stepId == step.id) {
+                    inFlightStepIds.remove(step.id)
+                    notifyCheckpoint()
+                }
                 throw rejected
             }
             inFlightStepIds.remove(step.id)
@@ -1028,7 +1034,7 @@ class CheckpointPersistenceException : Exception("CHECKPOINT_PERSISTENCE_FAILED"
 /** Ошибка исполнения сценария. */
 class ScriptExecutionException(message: String) : Exception(message)
 
-class ActionRejectedException(message: String) : CancellationException(message)
+class ActionRejectedException(val stepId: String, message: String) : CancellationException(message)
 
 /**
  * Требуется подтверждение пользователя (шаг [ScriptStep.UserConfirmation])
