@@ -64,6 +64,7 @@ data class ExecutionVerificationSummary(
     val completedStepIds: Set<String> = emptySet(),
     val failedStepIds: Set<String> = emptySet(),
     val verifiedStepIds: Set<String> = emptySet(),
+    val unverifiedStepIds: Set<String> = emptySet(),
     val ambiguousStepIds: Set<String> = emptySet(),
     val note: String = "Постусловия не проверены независимым проверяющим."
 )
@@ -99,6 +100,8 @@ class ScriptEngine(
     private var stepCount = 0
     private var currentTopIndex = 0
     private val completedStepIds = mutableSetOf<String>()
+    /** Steps with a checked deterministic postcondition in the current run. */
+    private val verifiedStepIds = mutableSetOf<String>()
     /** Persisted before invoking each step; non-empty checkpoints fail closed on resume. */
     private val inFlightStepIds = mutableSetOf<String>()
     /** Nested controls inside a repeated body must inherit its non-resumable iteration scope. */
@@ -170,6 +173,7 @@ class ScriptEngine(
         toolResults.clear()
         stepCount = 0
         completedStepIds.clear()
+        verifiedStepIds.clear()
         inFlightStepIds.clear()
         // Keep reusable engine instances from inheriting a stale nested-loop scope.
         repeatedExecutionDepth = 0
@@ -777,6 +781,15 @@ class ScriptEngine(
             // happened, so resume must fail closed instead of replaying the operation.
             throw ScriptExecutionException("TOOL_TIMEOUT")
         }
+        if (raw.success && step is ScriptStep.SetVariable) {
+            // Verify actual runtime state, not just the tool's success flag.
+            val expected = context.resolveValue(step.value)
+            val actual = context.variables[step.name]
+            if (actual != expected) {
+                throw ScriptExecutionException("STEP_POSTCONDITION_FAILED")
+            }
+            verifiedStepIds.add(step.id)
+        }
         val result = raw.copy(
             metadata = raw.metadata + ("stepId" to step.id)
         ).bounded(contract.maxOutputChars)
@@ -796,12 +809,17 @@ class ScriptEngine(
             failedStepIds = failed,
             // No independent postcondition verifier is wired yet. Never infer verification
             // solely from ToolResult.success.
-            verifiedStepIds = emptySet(),
+            verifiedStepIds = verifiedStepIds.intersect(completed),
+            unverifiedStepIds = completed - verifiedStepIds,
             ambiguousStepIds = inFlightStepIds.toSet(),
-            note = if (completed.isEmpty()) {
-                "Нет успешно завершённых шагов; постусловия не подтверждены."
-            } else {
-                "Выполнение инструмента завершилось, но постусловия не проверены независимым проверяющим."
+            note = when {
+                completed.isEmpty() -> "Нет успешно завершённых шагов; постусловия не подтверждены."
+                completed.all { it in verifiedStepIds } ->
+                    "Постусловия проверены только для детерминированных внутренних операций; внешние эффекты требуют отдельной проверки."
+                verifiedStepIds.isNotEmpty() ->
+                    "Подтверждено внутреннее состояние для части шагов; постусловия остальных, включая внешние эффекты, не проверены независимым проверяющим."
+                else ->
+                    "Выполнение инструмента завершилось, но постусловия не проверены независимым проверяющим."
             }
         )
     }

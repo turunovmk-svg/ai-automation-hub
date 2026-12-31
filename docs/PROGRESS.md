@@ -226,3 +226,10 @@ No percentage is asserted here because the full acceptance checklist has not yet
 3. Continue Package 3 by enforcing the shared tool contract at the actual execution boundary (permissions/confirmation, cancellation, timeout, bounded output, structured errors and idempotency-aware retry), then add browser/provider and backend dispatch regression tests.
 4. Return to Package 2 for dynamic dependency replanning, durable role handoffs and evidence-based verifier acceptance.
 5. Keep PR #23 Draft/open/unmerged and `main` unchanged; no deployment, APK/device tests, release or merge without explicit approval.
+
+## Block 4 — postcondition evidence and Block 5 — secret inventory/export hardening (2026-12-31)
+
+- The execution summary now separates completed-but-unverified steps from verified steps. A successful SetVariable is marked verified only after the engine compares the actual stored value with the resolved expected value; external actions are not treated as verified from a success flag alone.
+- SecretsScreen now shows a names-only inventory of missing secret references, corrupted required secrets, and unused saved secret names. It does not read or display secret values.
+- Config export JSON now escapes every JSON control character, with regression coverage for tab, newline, carriage return, NUL, and other control bytes.
+- Exact-head CI is pending for the combined code batch. No APK packaging/upload, device tests, merge, release, or deployment was performed.
