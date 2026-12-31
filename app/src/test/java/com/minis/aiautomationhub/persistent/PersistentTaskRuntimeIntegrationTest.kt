@@ -34,6 +34,7 @@ class PersistentTaskRuntimeIntegrationTest {
     private class FakeRunner : PersistentScriptExecutor {
         var running = false
         var verifiedCheckpoint = true
+        var checkpointPresent = false
         var runFailure: Exception? = null
         var approvalFailure: Exception? = null
         var runGate: CompletableDeferred<ExecutionResult>? = null
@@ -43,7 +44,7 @@ class PersistentTaskRuntimeIntegrationTest {
         override fun cancel(scriptId: String) {
             runGate?.cancel(CancellationException("cancel requested"))
         }
-        override fun hasCheckpoint(scriptId: String) = verifiedCheckpoint
+        override fun hasCheckpoint(scriptId: String) = checkpointPresent
         override fun hasVerifiedCheckpoint(script: ScriptDefinition) = verifiedCheckpoint
 
         override suspend fun run(
