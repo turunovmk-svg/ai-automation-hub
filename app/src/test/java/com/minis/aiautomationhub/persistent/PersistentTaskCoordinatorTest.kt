@@ -91,6 +91,24 @@ class PersistentTaskCoordinatorTest {
         assertEquals(PersistentTaskState.FAILED, tasks.first { it.taskId == "expired" }.state)
     }
 
+
+    @Test
+    fun creatingAnExistingPersistentTaskNeverOverwritesItsHistory() {
+        val coordinator = FakeDocument().coordinator()
+        val created = coordinator.create("same-script", limits, 1_000L)
+        assertTrue(created is PersistentCommandResult.Applied)
+        val running = coordinator.transition("same-script", PersistentTaskState.RUNNING, context())
+        assertTrue(running is PersistentCommandResult.Applied)
+        coordinator.transition("same-script", PersistentTaskState.COMPLETED, context(now = 3_000L))
+
+        val duplicate = coordinator.create("same-script", limits, 4_000L)
+        assertEquals(PersistentCommandFailure.STORE_FAILURE, (duplicate as PersistentCommandResult.Rejected).reason)
+        val stored = (coordinator.list() as PersistentTaskStoreResult.Success).tasks.single()
+        assertEquals(PersistentTaskState.COMPLETED, stored.state)
+        assertEquals(2L, stored.revision)
+    }
+
+
     @Test
     fun storageFailurePreventsStateTransitionFromBeingReportedAsApplied() {
         val coordinator = FakeDocument(failWrite = true).coordinator()

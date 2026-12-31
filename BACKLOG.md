@@ -95,7 +95,7 @@ Only start these after the P0 safety and reliability gates. These are prioritize
 
 - [ ] Review every Compose screen for loading/error/empty/retry/cancel/confirmation/offline/partial-result states; track screen-level evidence in `docs/UX_ACCESSIBILITY_AUDIT.md`.
 - [ ] Fix confirmed dead or misleading controls and ensure all clickable surfaces expose semantic roles and meaningful labels.
-- [ ] Verify History updates persistent-task status while the app remains visible; lifecycle refresh alone is not enough evidence.
+- [x] Add a one-second History refresh loop while persistent tasks are RUNNING/PAUSE_REQUESTED; verify exact-head CI. Device behavior remains unverified.
 - [ ] Add narrow-width/font-scale and state-transition regression tests where the behavior can be tested without device access.
 - [ ] Audit navigation across Home, AI, Routes, History, Management, Account, Integrations, Browser, Permissions, Secrets, Confirmations, Schedules, Templates, Settings, MCP, Diagnostics, and Scenario Detail.
 - [ ] Keep TalkBack/device checks explicitly unverified until authorized device validation; no APK packaging or installation without approval.

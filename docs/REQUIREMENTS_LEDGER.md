@@ -2474,3 +2474,11 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Package 2 remains **PARTIAL**, not accepted as complete: durable per-run identity for rerunning the same scenario, cancellation at real runner boundaries, process-death replay safety, continuous background execution contract, and live status refresh need further work/evidence. Singleton wiring fixes in-process controls only; it does not provide a foreground service or guarantee survival after process death.
 - Package 3 has started with source-level screen inventory and acceptance gaps in `docs/UX_ACCESSIBILITY_AUDIT.md`. Several screens still need review; TalkBack, font-scale, narrow-device and physical-device checks are unverified.
 - PR #23 remains open/Draft/unmerged; protected `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device testing, deployment or release.
+
+
+## Follow-up package 2 and 3 changes — 2026-12-31
+
+- Commit `0beaf3098f84a4323575bcc82fdea3ad939ca7c2` adds a one-second refresh loop while the History screen is visible and a persistent task is RUNNING/PAUSE_REQUESTED. This closes the prior UI gap where completion could remain stale until navigation or a lifecycle resume.
+- Added a coordinator regression test that a second create for the same task ID cannot overwrite a completed task/history. This preserves the current safe single-record-per-script behavior; a proper unique per-run identity remains open and must be designed with ScriptRunner checkpoint IDs before enabling repeat Persistent Mode runs.
+- These changes are awaiting exact-head CI; do not treat as verified until the current run passes.
+- Package 3 audit remains source-level and incomplete across all screens. Physical-device/TalkBack checks remain unperformed and cannot be claimed as passed.
