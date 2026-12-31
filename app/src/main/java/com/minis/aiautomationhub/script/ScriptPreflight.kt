@@ -57,13 +57,20 @@ data class ScriptPreflight(
                     is ScriptStep.Delay -> Triple("Задержка", "Ожидание", false)
                     is ScriptStep.Log -> Triple("Запись в журнал", "Локальная запись в журнал", false)
                 }
+                val contract = ToolExecutionContract.forStep(step)
                 PreflightAction(
                     index = index + 1,
                     stepId = step.id,
                     label = label,
                     effect = effect,
-                    requiresConfirmation = needsConsent,
-                    executionPath = located.executionPath
+                    requiresConfirmation = needsConsent || contract.requiresConfirmation,
+                    executionPath = located.executionPath,
+                    capability = contract.capability,
+                    sideEffect = contract.sideEffect,
+                    retrySafety = contract.retrySafety,
+                    supportsCancellation = contract.supportsCancellation,
+                    timeoutMs = contract.timeoutMs,
+                    maxOutputChars = contract.maxOutputChars
                 )
             }
             val missingSecrets = availableSecretNames?.let { available ->
@@ -143,7 +150,13 @@ data class PreflightAction(
     val effect: String,
     val requiresConfirmation: Boolean,
     /** Human-readable control-flow context; contains no user-provided values. */
-    val executionPath: String = ""
+    val executionPath: String = "",
+    val capability: ToolCapability = ToolCapability.CONTROL_FLOW,
+    val sideEffect: ToolSideEffect = ToolSideEffect.NONE,
+    val retrySafety: ToolRetrySafety = ToolRetrySafety.NEVER_AUTOMATIC,
+    val supportsCancellation: Boolean = true,
+    val timeoutMs: Long = ToolExecutionContract.DEFAULT_STEP_TIMEOUT_MS,
+    val maxOutputChars: Int = ToolExecutionContract.DEFAULT_MAX_OUTPUT_CHARS
 )
 
 
