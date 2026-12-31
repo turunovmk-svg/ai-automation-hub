@@ -39,7 +39,7 @@ class PersistentTaskCoordinatorTest {
         coordinator.create("task-1", limits, 1_000L)
         coordinator.transition("task-1", PersistentTaskState.RUNNING, context())
         coordinator.transition("task-1", PersistentTaskState.PAUSE_REQUESTED, context())
-        coordinator.transition("task-1", PersistentTaskState.PAUSED, context())
+        coordinator.transition("task-1", PersistentTaskState.PAUSED, context(checkpoint = true))
         val denied = coordinator.transition("task-1", PersistentTaskState.RUNNING, context())
         assertEquals(
             PersistentTransitionDenial.EXPLICIT_RESUME_REQUIRED,
@@ -131,7 +131,7 @@ class PersistentTaskCoordinatorTest {
         coordinator.create("paused", limits, 1_000L)
         coordinator.transition("paused", PersistentTaskState.RUNNING, context())
         coordinator.transition("paused", PersistentTaskState.PAUSE_REQUESTED, context(now = 3_000L))
-        coordinator.transition("paused", PersistentTaskState.PAUSED, context(now = 4_000L))
+        coordinator.transition("paused", PersistentTaskState.PAUSED, context(now = 4_000L, checkpoint = true))
 
         val result = coordinator.reconcileAfterProcessRestart(5_000L)
         assertEquals(2, result.size)
@@ -148,7 +148,7 @@ class PersistentTaskCoordinatorTest {
         assertTrue(coordinator.create("expired-paused", shortLimits, 1_000L) is PersistentCommandResult.Applied)
         assertTrue(coordinator.transition("expired-paused", PersistentTaskState.RUNNING, context(now = 2_000L)) is PersistentCommandResult.Applied)
         assertTrue(coordinator.transition("expired-paused", PersistentTaskState.PAUSE_REQUESTED, context(now = 2_200L)) is PersistentCommandResult.Applied)
-        assertTrue(coordinator.transition("expired-paused", PersistentTaskState.PAUSED, context(now = 2_400L)) is PersistentCommandResult.Applied)
+        assertTrue(coordinator.transition("expired-paused", PersistentTaskState.PAUSED, context(now = 2_400L, checkpoint = true)) is PersistentCommandResult.Applied)
         val reconciled = coordinator.reconcileAfterProcessRestart(3_000L)
         assertEquals(1, reconciled.size)
         assertTrue(reconciled.single() is PersistentCommandResult.Applied)
