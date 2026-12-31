@@ -294,6 +294,12 @@ sealed class ScriptStep {
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            val approvalPrompt = "Разрешить показать уведомление?\nЗаголовок: ${ctx.resolveMasked(title).take(120)}\nТекст: ${ctx.resolveMasked(text).take(240)}"
+            val handler = ctx.confirmationHandler ?: run {
+                ctx.saveCheckpoint()
+                throw ConfirmationRequiredException(approvalPrompt, id)
+            }
+            if (!handler(id, approvalPrompt)) throw ActionRejectedException("Notification rejected by user")
             val resolvedTitle = ctx.resolve(title)
             val resolvedText = ctx.resolve(text)
             ctx.log("Уведомление: ${ctx.resolveMasked(title)}")
@@ -465,6 +471,12 @@ sealed class ScriptStep {
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            val approvalPrompt = "Разрешить запуск приложения ${ctx.resolveMasked(packageName)}?"
+            val handler = ctx.confirmationHandler ?: run {
+                ctx.saveCheckpoint()
+                throw ConfirmationRequiredException(approvalPrompt, id)
+            }
+            if (!handler(id, approvalPrompt)) throw ActionRejectedException("App launch rejected by user")
             val resolved = ctx.resolve(packageName)
             ctx.log("Запуск приложения: ${ctx.resolveMasked(packageName)}")
             val result = ctx.host.launchApp(resolved)
@@ -603,6 +615,12 @@ sealed class ScriptStep {
                     "Credentials and secret-derived values cannot be embedded in URLs. Use a protected HTTP header or explicit form input."
                 )
             }
+            val approvalPrompt = "Разрешить открыть веб-адрес ${maskUrlForLog(ctx.resolveMasked(url))}?"
+            val handler = ctx.confirmationHandler ?: run {
+                ctx.saveCheckpoint()
+                throw ConfirmationRequiredException(approvalPrompt, id)
+            }
+            if (!handler(id, approvalPrompt)) throw ActionRejectedException("Open URL rejected by user")
             ctx.log("Открытие URL: ${maskUrlForLog(resolved)}")
             val result = ctx.host.openUrl(resolved)
             if (!result.success) {

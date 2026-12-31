@@ -108,6 +108,33 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `side-effecting local tools require approval before host calls`() = runTest {
+        val notification = ScriptDefinition(
+            id = "notify-approval", name = "Notify approval",
+            steps = listOf(ScriptStep.Notification("title", "message", id = "notify-step"))
+        )
+        val notificationResult = ScriptEngine(host).execute(notification)
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, notificationResult.status)
+        assertTrue(host.notifications.isEmpty())
+
+        val launch = ScriptDefinition(
+            id = "launch-approval", name = "Launch approval",
+            steps = listOf(ScriptStep.LaunchApp("com.example.target", id = "launch-step"))
+        )
+        val launchResult = ScriptEngine(host).execute(launch)
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, launchResult.status)
+        assertTrue(host.launchCalls.isEmpty())
+
+        val open = ScriptDefinition(
+            id = "open-approval", name = "Open approval",
+            steps = listOf(ScriptStep.OpenUrl("https://example.com", id = "open-step"))
+        )
+        val openResult = ScriptEngine(host).execute(open)
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, openResult.status)
+        assertTrue(host.openUrlCalls.isEmpty())
+    }
+
+    @Test
     fun `HTTP request without handler pauses before network side effect`() = runTest {
         val script = ScriptDefinition(
             id = "http-await-approval", name = "Await HTTP approval",
