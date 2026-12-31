@@ -28,7 +28,7 @@ class WorkflowJsonExtractionTest {
 
         assertTrue(extracted.startsWith("{"))
         assertTrue(extracted.endsWith("}"))
-        assertTrue(extracted.contains("""quote: \\" and brace }"""))
+        assertEquals("""{"id":"draft","name":"quote: \\" and brace }","version":1,"steps":[{"type":"log","message":"ok"}]}""", extracted)
     }
 
     @Test
