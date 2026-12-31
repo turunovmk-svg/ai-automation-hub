@@ -41,7 +41,7 @@ class ScriptResumeRegressionTest {
         // 1) Первый запуск доставляет первое уведомление и «падает»
         val host1 = CountingHost()
         var checkpoint: ExecutionCheckpoint? = null
-        ScriptEngine(host1, checkpointListener = { idx, vars, completed ->
+        ScriptEngine(host1, confirmationHandler = { _, _ -> true }, checkpointListener = { idx, vars, completed ->
             checkpoint = ExecutionCheckpoint("s1", idx, vars, completed, workflowFingerprint = executionFingerprint(script))
         }, isCancelled = { host1.sent.size >= 1 }).execute(script)
         assertEquals(1, host1.sent.size)
@@ -81,7 +81,7 @@ class ScriptResumeRegressionTest {
         // 1) Запуск доставляет t1, затем отменяется сразу после его фиксации в checkpoint.
         val host1 = CountingHost()
         var checkpoint: ExecutionCheckpoint? = null
-        ScriptEngine(host1, checkpointStateListener = { idx, vars, completed, secretDerived, inFlight ->
+        ScriptEngine(host1, confirmationHandler = { _, _ -> true }, checkpointStateListener = { idx, vars, completed, secretDerived, inFlight ->
             checkpoint = ExecutionCheckpoint(
                 "s2", idx, vars, completed,
                 secretDerivedVariables = secretDerived,

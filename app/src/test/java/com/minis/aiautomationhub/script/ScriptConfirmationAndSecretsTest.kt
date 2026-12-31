@@ -344,7 +344,7 @@ class ScriptConfirmationAndSecretsTest {
                 id = "h1"
             ))
         )
-        ScriptEngine(host).execute(script)
+        ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals("https://x.com/secret123", host.httpCalls.first().url)
     }
 
