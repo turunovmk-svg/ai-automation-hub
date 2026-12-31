@@ -225,7 +225,20 @@ class PersistentTaskRuntime private constructor(
                 verifiedCheckpoint = runner.hasVerifiedCheckpoint(script)
             )
             ScriptStatus.WAITING_CONFIRMATION -> PersistentTaskState.WAITING_APPROVAL
-            ScriptStatus.FAILED -> PersistentTaskState.FAILED
+            ScriptStatus.FAILED -> when (result.error) {
+                // A failed checkpoint write or ambiguous in-flight step cannot prove the
+                // task is safely terminal; require explicit recovery and never auto-replay.
+                "CHECKPOINT_PERSISTENCE_FAILED",
+                "PERSISTENT_PROGRESS_PERSISTENCE_FAILED",
+                "AMBIGUOUS_IN_FLIGHT_STEP",
+                "UNSAFE_CONDITIONAL_GRAPH_RESUME",
+                "UNSAFE_CONTROL_FLOW_RESUME",
+                "INVALID_RESUME_CHECKPOINT",
+                "RESUME_CHECKPOINT_MISSING_OR_INVALID",
+                "CHECKPOINT_REQUIRES_EXPLICIT_RESUME",
+                "UNEXPECTED_STEP_ERROR" -> PersistentTaskState.RECOVERY_REQUIRED
+                else -> PersistentTaskState.FAILED
+            }
             else -> PersistentTaskState.FAILED
         }
         val approvalId = if (result.status == ScriptStatus.WAITING_CONFIRMATION) findPendingApproval(script.id)?.id else null
