@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 class PersistentExecutionService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var startedAtEpochMs: Long = 0L
+    @Volatile private var monitorStarted = false
 
     override fun onCreate() {
         super.onCreate()
@@ -43,7 +44,8 @@ class PersistentExecutionService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        if (intent?.action == ACTION_START || intent == null) {
+        if ((intent?.action == ACTION_START || intent == null) && !monitorStarted) {
+            monitorStarted = true
             serviceScope.launch {
                 while (isActive) {
                     val now = System.currentTimeMillis()

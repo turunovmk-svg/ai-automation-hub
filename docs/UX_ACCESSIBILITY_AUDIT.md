@@ -19,6 +19,7 @@ Scope: source-level review of the Android Compose application. This document rec
 
 ## Findings requiring implementation or proof
 
+- **Settings navigation semantics:** each clickable setting row now exposes a Button role, an explicit spoken click label, and merged descendants so TalkBack can announce the action and current value together. Compose semantics tests and device validation remain the proof gate.
 - **Pause checkpoint guard (implemented and covered by policy/runtime tests):** the transition policy now requires a verified durable checkpoint before accepting PAUSE_REQUESTED → PAUSED, and runtime cancellation passes the verification result into the durable transition. Tests cover both verified and ambiguous pause outcomes; exact-head CI pending.
 
 - **MCP error redaction (source fix in current batch):** connection setup, connection tests, and tool-list errors previously surfaced transport error text without consistently redacting URL query credentials and bearer tokens. UI paths now pass untrusted transport messages through `McpValidator.redactSensitiveText`; regression tests cover URL credentials/query data, bearer tokens, inline secret assignments, and message length. Exact-head CI pending.

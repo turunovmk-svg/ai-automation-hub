@@ -944,13 +944,13 @@ fun RoutesScreen(
                                         val result = runCatching {
                                             PersistentExecutionService.start(context)
                                             PersistentTaskRuntime.getInstance(context).start(
-                                            script = stored,
-                                            limits = PersistentTaskLimits(
-                                                maxSteps = 1_000,
-                                                deadlineAtEpochMs = System.currentTimeMillis() + 30L * 60L * 1000L
+                                                script = stored,
+                                                limits = PersistentTaskLimits(
+                                                    maxSteps = 1_000,
+                                                    deadlineAtEpochMs = System.currentTimeMillis() + 30L * 60L * 1000L
+                                                )
                                             )
-                                        )
-                                        }.getOrElse { error ->
+                                        }.getOrElse { _ ->
                                             validationMessage = "Persistent Mode не запущен: не удалось активировать foreground service."
                                             return@launch
                                         }
