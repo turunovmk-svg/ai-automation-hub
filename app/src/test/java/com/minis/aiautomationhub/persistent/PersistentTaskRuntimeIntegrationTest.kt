@@ -37,6 +37,8 @@ class PersistentTaskRuntimeIntegrationTest {
         var checkpointPresent = false
         var runFailure: Exception? = null
         var approvalFailure: Exception? = null
+        var approvalCalls = 0
+        var rejectionCalls = 0
         var runGate: CompletableDeferred<ExecutionResult>? = null
         val started = CompletableDeferred<Unit>()
 
@@ -63,11 +65,15 @@ class PersistentTaskRuntimeIntegrationTest {
         }
 
         override suspend fun approvePending(script: ScriptDefinition): ExecutionResult {
+            approvalCalls++
             approvalFailure?.let { throw it }
             return ExecutionResult(ScriptStatus.COMPLETED, emptyList(), 0, null)
         }
 
-        override fun rejectPending(script: ScriptDefinition) = true
+        override fun rejectPending(script: ScriptDefinition): Boolean {
+            rejectionCalls++
+            return true
+        }
     }
 
     private fun limits(now: Long) = PersistentTaskLimits(maxSteps = 10, deadlineAtEpochMs = now + 60_000L)
@@ -194,4 +200,109 @@ class PersistentTaskRuntimeIntegrationTest {
         assertTrue(result is PersistentExecutionResult.Finished)
         assertEquals(PersistentTaskState.RECOVERY_REQUIRED, (result as PersistentExecutionResult.Finished).task.state)
     }
+
+    @Test
+    fun exactPendingApprovalContinuesTheSameDurableRun() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val coordinator = FakeDocument().coordinator()
+        val now = System.currentTimeMillis()
+        val scriptId = "approval-success-script-" + UUID.randomUUID()
+        val taskId = "run-" + UUID.randomUUID()
+        val approvalId = UUID.randomUUID().toString()
+        val script = ScriptDefinition(id = scriptId, name = "Approval success scenario")
+        assertTrue(coordinator.create(taskId, limits(now), now, scriptId) is PersistentCommandResult.Applied)
+        assertTrue(coordinator.transition(taskId, PersistentTaskState.RUNNING, context(now + 1)) is PersistentCommandResult.Applied)
+        assertTrue(coordinator.transition(
+            taskId, PersistentTaskState.WAITING_APPROVAL, context(now + 2), nextApprovalId = approvalId
+        ) is PersistentCommandResult.Applied)
+        assertTrue(ScriptRepository.getInstance(context).savePendingConfirmation(
+            PendingConfirmation(
+                id = approvalId,
+                scriptId = scriptId,
+                prompt = "Confirm test action",
+                createdAt = now.toString(),
+                confirmed = null,
+                stepId = "step-1"
+            )
+        ))
+        val runner = FakeRunner()
+        val runtime = runtime(context, coordinator, runner)
+
+        val result = runtime.approve(script, approvalId, taskId)
+
+        assertTrue(result is PersistentExecutionResult.Finished)
+        assertEquals(PersistentTaskState.COMPLETED, (result as PersistentExecutionResult.Finished).task.state)
+        assertEquals(1, runner.approvalCalls)
+    }
+
+    @Test
+    fun mismatchedApprovalIdCannotResumeOrMutateTheRun() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val coordinator = FakeDocument().coordinator()
+        val now = System.currentTimeMillis()
+        val scriptId = "approval-mismatch-script-" + UUID.randomUUID()
+        val taskId = "run-" + UUID.randomUUID()
+        val approvalId = UUID.randomUUID().toString()
+        val script = ScriptDefinition(id = scriptId, name = "Approval mismatch scenario")
+        assertTrue(coordinator.create(taskId, limits(now), now, scriptId) is PersistentCommandResult.Applied)
+        assertTrue(coordinator.transition(taskId, PersistentTaskState.RUNNING, context(now + 1)) is PersistentCommandResult.Applied)
+        assertTrue(coordinator.transition(
+            taskId, PersistentTaskState.WAITING_APPROVAL, context(now + 2), nextApprovalId = approvalId
+        ) is PersistentCommandResult.Applied)
+        assertTrue(ScriptRepository.getInstance(context).savePendingConfirmation(
+            PendingConfirmation(
+                id = approvalId,
+                scriptId = scriptId,
+                prompt = "Confirm test action",
+                createdAt = now.toString(),
+                confirmed = null,
+                stepId = "step-1"
+            )
+        ))
+        val runner = FakeRunner()
+        val runtime = runtime(context, coordinator, runner)
+
+        val result = runtime.approve(script, "different-confirmation-id", taskId)
+
+        assertTrue(result is PersistentExecutionResult.Rejected)
+        assertEquals(0, runner.approvalCalls)
+        val stored = (coordinator.list() as PersistentTaskStoreResult.Success).tasks.single()
+        assertEquals(PersistentTaskState.WAITING_APPROVAL, stored.state)
+        assertEquals(approvalId, stored.pendingApprovalId)
+    }
+
+    @Test
+    fun rejectingExactPendingApprovalStopsOnlyThatRun() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val coordinator = FakeDocument().coordinator()
+        val now = System.currentTimeMillis()
+        val scriptId = "approval-reject-script-" + UUID.randomUUID()
+        val taskId = "run-" + UUID.randomUUID()
+        val approvalId = UUID.randomUUID().toString()
+        val script = ScriptDefinition(id = scriptId, name = "Approval reject scenario")
+        assertTrue(coordinator.create(taskId, limits(now), now, scriptId) is PersistentCommandResult.Applied)
+        assertTrue(coordinator.transition(taskId, PersistentTaskState.RUNNING, context(now + 1)) is PersistentCommandResult.Applied)
+        assertTrue(coordinator.transition(
+            taskId, PersistentTaskState.WAITING_APPROVAL, context(now + 2), nextApprovalId = approvalId
+        ) is PersistentCommandResult.Applied)
+        assertTrue(ScriptRepository.getInstance(context).savePendingConfirmation(
+            PendingConfirmation(
+                id = approvalId,
+                scriptId = scriptId,
+                prompt = "Confirm test action",
+                createdAt = now.toString(),
+                confirmed = null,
+                stepId = "step-1"
+            )
+        ))
+        val runner = FakeRunner()
+        val runtime = runtime(context, coordinator, runner)
+
+        val result = runtime.reject(script, approvalId, taskId)
+
+        assertTrue(result is PersistentExecutionResult.Finished)
+        assertEquals(PersistentTaskState.STOPPED, (result as PersistentExecutionResult.Finished).task.state)
+        assertEquals(1, runner.rejectionCalls)
+    }
+
 }
