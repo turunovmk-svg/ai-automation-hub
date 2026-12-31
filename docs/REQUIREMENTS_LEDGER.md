@@ -2428,3 +2428,13 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Package 3 Persistent Mode remains **PARTIAL**: connected background runner, durable action-level checkpoints, cancellation, approval round-trip, replay/idempotency after process death, and control/recovery UI are not yet verified as a complete user flow.
 - Package 4 remains **IN PROGRESS**: browser plan-act-observe-verify, prompt-injection containment, MCP/provider contracts, real bundled llama.cpp inference, and authenticated owner-scoped backend dispatch/sync are not complete end-to-end. Production activation remains blocked pending independent Worker/D1/auth configuration verification.
 - PR #23 remains open/Draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, deployment, or release.
+
+
+## Exact-head verification and accessibility follow-up — 2026-12-31
+
+- Exact-head CI run [#52918645761](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52918645761) passed on `ef09443ae9193737d5041e0256ed9d35011a823e`: Android compile/unit tests and backend checks/tests/Worker smoke tests. No APK packaging or device test occurred.
+- Package 5 follow-up: Management route rows and History record rows now declare `Role.Button` for assistive technology. This is source-level semantics only; screen-reader/device validation and remaining controls are still unverified.
+- Package 3 remains **PARTIAL**: no connected bounded persistent runner, verified action-level checkpoints, full stop/pause/resume control round-trip or replay-safe process-death recovery.
+- Package 4 remains **IN PROGRESS**: parser regression is covered, but browser plan-act-observe-verify, prompt-injection containment, provider/MCP contracts, bundled local llama.cpp inference and authenticated owner-scoped cloud dispatch/sync are not end-to-end verified.
+- Package 5 remains **IN PROGRESS**: accessibility semantics, narrow-screen behavior, consistent loading/error/empty states, and navigation regression review remain.
+- Planning estimate unchanged at approximately 49% complete / 51% remaining; this is not a runtime metric. PR #23 stays open/Draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, deployment or release.
