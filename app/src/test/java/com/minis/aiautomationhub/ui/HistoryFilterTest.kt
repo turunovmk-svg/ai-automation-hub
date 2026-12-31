@@ -32,6 +32,38 @@ class HistoryFilterTest {
         )
     }
 
+    @Test
+    fun pollingContinuesOnlyForStatesThatCanChangeInTheBackground() {
+        assertEquals(true, shouldPollPersistentTasks(listOf(persistentTask(PersistentTaskState.RUNNING))))
+        assertEquals(true, shouldPollPersistentTasks(listOf(persistentTask(PersistentTaskState.PAUSE_REQUESTED))))
+        val nonPollingStates = listOf(
+            PersistentTaskState.IDLE, PersistentTaskState.PAUSED, PersistentTaskState.WAITING_APPROVAL,
+            PersistentTaskState.RECOVERY_REQUIRED, PersistentTaskState.COMPLETED,
+            PersistentTaskState.FAILED, PersistentTaskState.STOPPED
+        )
+        nonPollingStates.forEach { state ->
+            assertEquals("Polling should stop for $state", false, shouldPollPersistentTasks(listOf(persistentTask(state))))
+        }
+    }
+
+    @Test
+    fun everyPersistentTaskStateHasAReadableLocalizedLabel() {
+        val labels = PersistentTaskState.values().map(::persistentTaskStateLabel)
+        assertEquals(PersistentTaskState.values().size, labels.size)
+        labels.forEach { label ->
+            assertEquals(false, label.isBlank())
+            assertEquals(false, label in PersistentTaskState.values().map { it.name })
+        }
+        assertEquals(labels.size, labels.toSet().size)
+    }
+
+    private fun persistentTask(state: PersistentTaskState) = PersistentTaskSnapshot(
+        taskId = "task-test", state = state, revision = 1, completedSteps = 1,
+        limits = com.minis.aiautomationhub.persistent.PersistentTaskLimits(maxSteps = 10, deadlineAtEpochMs = 100_000L),
+        updatedAtEpochMs = 1_000L,
+        pendingApprovalId = if (state == PersistentTaskState.WAITING_APPROVAL) "approval-test" else null
+    )
+
     private fun record(id: String, status: ScriptStatus) = ExecutionRecord(
         id = id,
         scriptId = "script-$id",

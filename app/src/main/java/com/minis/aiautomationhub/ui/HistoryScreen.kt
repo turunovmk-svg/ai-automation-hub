@@ -91,9 +91,7 @@ fun HistoryScreen(
 
     // Keep the journal live only while it is visible. Polling a back-stack screen while the
     // Activity is paused wastes work and can refresh stale UI behind another destination.
-    val hasActivePersistentTasks = persistentTasks.any {
-        it.state == PersistentTaskState.RUNNING || it.state == PersistentTaskState.PAUSE_REQUESTED
-    }
+    val hasActivePersistentTasks = shouldPollPersistentTasks(persistentTasks)
     LaunchedEffect(hasActivePersistentTasks, lifecycleOwner) {
         if (!hasActivePersistentTasks) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -510,6 +508,10 @@ internal fun filterExecutionHistory(
             it.status == ScriptStatus.WAITING_CONFIRMATION
     }
 }
+
+/** Poll only while a task can still change without an explicit user action. */
+internal fun shouldPollPersistentTasks(tasks: List<PersistentTaskSnapshot>): Boolean =
+    tasks.any { it.state == PersistentTaskState.RUNNING || it.state == PersistentTaskState.PAUSE_REQUESTED }
 
 /** Stable Russian labels for persisted lifecycle states; raw enum names are implementation details. */
 internal fun persistentTaskStateLabel(state: PersistentTaskState): String = when (state) {

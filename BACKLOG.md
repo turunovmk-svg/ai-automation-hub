@@ -101,3 +101,13 @@ Only start these after the P0 safety and reliability gates. These are prioritize
 - [ ] Add runtime integration tests for pause/stop races, approval continuation, exceptions, and ambiguous side-effect recovery; current coordinator tests alone are insufficient.
 - [ ] Audit navigation across Home, AI, Routes, History, Management, Account, Integrations, Browser, Permissions, Secrets, Confirmations, Schedules, Templates, Settings, MCP, Diagnostics, and Scenario Detail.
 - [ ] Keep TalkBack/device checks explicitly unverified until authorized device validation; no APK packaging or installation without approval.
+
+
+## Persistent Mode + UX audit — 2026-12-31 continuation
+
+- [x] Allow a pause request to resolve to COMPLETED when the runner wins the final-step cancellation race; add a lifecycle policy regression test. Exact-head CI pending.
+- [x] Make journal polling eligibility a named/tested predicate; stop polling for non-running states and cover every localized persistent-state label. Exact-head CI pending.
+- [ ] Add true runtime integration tests for pause/stop races, approval continuation, cancellation exceptions and ambiguous side-effect recovery; coordinator/policy tests alone are insufficient.
+- [ ] Implement a coordinated durable per-run ID across task records, runner checkpoints and pending confirmations; do not fake this by randomizing only the task ID.
+- [ ] Review all screens individually for accessibility labels, loading/error/empty/retry behavior and responsive overflow. Source scan is not TalkBack/device proof.
+- [ ] Device/TalkBack/large-font checks remain unrun until separately authorized; no APK or installation.

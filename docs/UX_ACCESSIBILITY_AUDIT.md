@@ -35,3 +35,11 @@ Scope: source-level review of the Android Compose application. This document rec
 - Persistent lifecycle tests cover progress monotonicity, deadlines, storage failures, pause-boundary progress, exact approval IDs, interrupted-process reconciliation, and terminal states.
 - No APK packaging, device install, deployment, release, or merge as part of this audit.
 - Each screen above moves from NOT YET FULLY REVIEWED / PARTIAL only when a named test or reproducible evidence supports the change.
+
+
+## Latest source batch — 2026-12-31 (Persistent Mode race and journal polling)
+
+- Fixed a lifecycle race where a user pause request could be durably recorded just as the runner completed its last step. PAUSE_REQUESTED -> COMPLETED is now an allowed terminal resolution, with a regression test.
+- Extracted the journal polling predicate into shouldPollPersistentTasks and added unit coverage: RUNNING/PAUSE_REQUESTED continue refreshing; idle, paused, approval-waiting, recovery-required and terminal states do not keep a background polling loop alive. Added tests that all persistent states have unique, non-empty localized labels.
+- The History poll loop is lifecycle-aware and scoped to RESUMED; static source scan is not TalkBack/device or provider/browser E2E proof.
+- Verification: PENDING until GitHub Actions passes Android compilation/unit tests and backend checks on the exact final head. No APK packaging, installation, deployment, release or merge.
