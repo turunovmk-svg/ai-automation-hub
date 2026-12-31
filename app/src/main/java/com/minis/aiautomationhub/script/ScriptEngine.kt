@@ -494,7 +494,19 @@ class ScriptEngine(
             // checkpoint could replay the node during resume.
             inFlightStepIds.add(id)
             notifyCheckpoint()
-            val result = executeStep(step)
+            val result = try {
+                executeStep(step)
+            } catch (confirmation: ConfirmationRequiredException) {
+                if (confirmation.stepId == id) {
+                    inFlightStepIds.remove(id)
+                    notifyCheckpoint()
+                }
+                throw confirmation
+            } catch (rejected: ActionRejectedException) {
+                inFlightStepIds.remove(id)
+                notifyCheckpoint()
+                throw rejected
+            }
             inFlightStepIds.remove(id)
             completedStepIds.add(id)
             // Resolve the next node before persisting. The checkpoint program counter
@@ -632,7 +644,19 @@ class ScriptEngine(
             }
             inFlightStepIds.add(id)
             notifyCheckpoint()
-            executeStep(steps[currentTopIndex])
+            try {
+                executeStep(steps[currentTopIndex])
+            } catch (confirmation: ConfirmationRequiredException) {
+                if (confirmation.stepId == id) {
+                    inFlightStepIds.remove(id)
+                    notifyCheckpoint()
+                }
+                throw confirmation
+            } catch (rejected: ActionRejectedException) {
+                inFlightStepIds.remove(id)
+                notifyCheckpoint()
+                throw rejected
+            }
             inFlightStepIds.remove(id)
             completedStepIds.add(id)
             notifyCheckpoint()
