@@ -57,7 +57,8 @@ private class AndroidPersistentScriptExecutor(
 class PersistentTaskRuntime private constructor(
     context: Context,
     private val coordinator: PersistentTaskCoordinator = PersistentTaskCoordinator.from(context.applicationContext),
-    private val runnerOverride: PersistentScriptExecutor? = null
+    private val runnerOverride: PersistentScriptExecutor? = null,
+    private val serviceStarter: (Context) -> Unit = { PersistentExecutionService.start(it) }
 ) {
     companion object {
         @Volatile private var instance: PersistentTaskRuntime? = null
@@ -70,8 +71,9 @@ class PersistentTaskRuntime private constructor(
         internal fun createForTesting(
             context: Context,
             coordinator: PersistentTaskCoordinator,
-            runner: PersistentScriptExecutor
-        ): PersistentTaskRuntime = PersistentTaskRuntime(context.applicationContext, coordinator, runner)
+            runner: PersistentScriptExecutor,
+            serviceStarter: (Context) -> Unit = { PersistentExecutionService.start(it) }
+        ): PersistentTaskRuntime = PersistentTaskRuntime(context.applicationContext, coordinator, runner, serviceStarter)
     }
 
     // Reconcile durable state once per process before this runtime starts or resumes work.
@@ -90,6 +92,21 @@ class PersistentTaskRuntime private constructor(
     private val runner: PersistentScriptExecutor = runnerOverride ?: AndroidPersistentScriptExecutor(appContext) { scriptId, completed ->
         val taskId = activeTaskByScript[scriptId] ?: scriptId
         coordinator.recordProgress(taskId, completed, System.currentTimeMillis()) is PersistentCommandResult.Applied
+    }
+
+    /**
+     * The foreground service is the Android execution-lifetime guard. If Android refuses
+     * to start it, never begin external workflow effects without that protection.
+     */
+    private fun ensureExecutionService(taskId: String): Boolean {
+        if (tryStartPersistentExecutionService { serviceStarter(appContext) }) return true
+        coordinator.transition(
+            taskId,
+            PersistentTaskState.RECOVERY_REQUIRED,
+            PersistentTransitionContext(System.currentTimeMillis()),
+            nextCompletedSteps = latestCompletedSteps(taskId)
+        )
+        return false
     }
 
     suspend fun start(
@@ -118,6 +135,10 @@ class PersistentTaskRuntime private constructor(
         if (started !is PersistentCommandResult.Applied) {
             activeTaskByScript.remove(script.id, taskId)
             return PersistentExecutionResult.Rejected((started as PersistentCommandResult.Rejected).reason)
+        }
+        if (!ensureExecutionService(taskId)) {
+            activeTaskByScript.remove(script.id, taskId)
+            return PersistentExecutionResult.Rejected(PersistentCommandFailure.EXECUTION_SERVICE_UNAVAILABLE)
         }
         return awaitPersistentExecution(executionScope) {
             execute(script, taskId, resume = false, confirmationHandler = confirmationHandler)
@@ -155,6 +176,10 @@ class PersistentTaskRuntime private constructor(
             activeTaskByScript.remove(script.id, taskId)
             return PersistentExecutionResult.Rejected((resumed as PersistentCommandResult.Rejected).reason)
         }
+        if (!ensureExecutionService(taskId)) {
+            activeTaskByScript.remove(script.id, taskId)
+            return PersistentExecutionResult.Rejected(PersistentCommandFailure.EXECUTION_SERVICE_UNAVAILABLE)
+        }
         return awaitPersistentExecution(executionScope) {
             execute(script, taskId, resume = true, confirmationHandler = confirmationHandler)
         }
@@ -191,6 +216,10 @@ class PersistentTaskRuntime private constructor(
         if (runningState !is PersistentCommandResult.Applied) {
             activeTaskByScript.remove(script.id, taskId)
             return PersistentExecutionResult.Rejected((runningState as PersistentCommandResult.Rejected).reason)
+        }
+        if (!ensureExecutionService(taskId)) {
+            activeTaskByScript.remove(script.id, taskId)
+            return PersistentExecutionResult.Rejected(PersistentCommandFailure.EXECUTION_SERVICE_UNAVAILABLE)
         }
         return awaitPersistentExecution(executionScope) {
             try {
