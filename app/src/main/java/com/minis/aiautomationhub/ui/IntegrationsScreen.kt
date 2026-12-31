@@ -77,7 +77,7 @@ import com.minis.aiautomationhub.ui.CommonIcons
 @Composable
 fun IntegrationsScreen(
     context: Context,
-    onAddIntegration: () -> Unit = {},
+    onOpenSecrets: () -> Unit = {},
     onOpenBrowser: () -> Unit = {},
 ) {
     val colors = hubColors()
@@ -716,12 +716,12 @@ fun IntegrationsScreen(
                     modifier = Modifier.padding(top = 8.dp)
                 )
                 Button(
-                    onClick = onAddIntegration,
+                    onClick = onOpenSecrets,
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
                     shape = HubShape.none
                 ) {
-                    Text("УПРАВЛЯТЬ СЕКРЕТАМИ →", style = typography.monoMedium)
+                    Text("ОТКРЫТЬ ХРАНИЛИЩЕ СЕКРЕТОВ →", style = typography.monoMedium)
                 }
             }
 
@@ -737,7 +737,7 @@ fun IntegrationsScreen(
             ) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Spacer(modifier = Modifier.size(24.dp))
-                    Text(text = "ДОБАВИТЬ УЧЁТНЫЕ ДАННЫЕ →", style = typography.monoMedium, color = colors.onSurface)
+                    Text(text = "ОТКРЫТЬ ХРАНИЛИЩЕ СЕКРЕТОВ →", style = typography.monoMedium, color = colors.onSurface)
                 }
             }
         }
