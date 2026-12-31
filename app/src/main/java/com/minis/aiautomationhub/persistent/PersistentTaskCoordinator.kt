@@ -106,7 +106,7 @@ class PersistentTaskCoordinator(private val repository: PersistentTaskRepository
                 storeFailure = result.reason
             )
         }
-        if (current.state != PersistentTaskState.RUNNING ||
+        if (current.state !in setOf(PersistentTaskState.RUNNING, PersistentTaskState.PAUSE_REQUESTED) ||
             completedSteps < current.completedSteps || completedSteps > current.limits.maxSteps ||
             nowEpochMs < current.updatedAtEpochMs || nowEpochMs >= current.limits.deadlineAtEpochMs ||
             current.revision == Long.MAX_VALUE

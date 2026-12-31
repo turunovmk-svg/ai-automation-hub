@@ -184,20 +184,36 @@ fun HistoryScreen(
                                 ) { Text("ПРОВЕРИТЬ ЧЕКПОИНТ И ВОЗОБНОВИТЬ", style = typography.monoSmall, color = colors.warning) }
                             }
                             if (task.state == PersistentTaskState.RUNNING) {
-                                Button(
-                                    onClick = {
-                                        val accepted = PersistentTaskRuntime(context).requestStop(task.taskId)
-                                        persistentActionMessage = if (accepted) {
-                                            "Остановка запрошена; статус изменится после подтверждённой отмены движком."
-                                        } else {
-                                            "Активный исполнитель не найден. Автоматический повтор запрещён; требуется восстановление."
-                                        }
-                                        refreshPersistentTasks()
-                                    },
-                                    modifier = Modifier.height(HubComponent.ghostButtonHeight),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                                    shape = HubShape.none
-                                ) { Text("ЗАПРОСИТЬ ОСТАНОВКУ", style = typography.monoSmall, color = colors.warning) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = {
+                                            val accepted = PersistentTaskRuntime(context).requestPause(task.taskId)
+                                            persistentActionMessage = if (accepted) {
+                                                "Пауза запрошена. Она будет подтверждена только на безопасной контрольной точке."
+                                            } else {
+                                                "Не удалось запросить паузу: активный исполнитель не найден или состояние изменилось."
+                                            }
+                                            refreshPersistentTasks()
+                                        },
+                                        modifier = Modifier.height(HubComponent.ghostButtonHeight),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                                        shape = HubShape.none
+                                    ) { Text("ПАУЗА", style = typography.monoSmall, color = colors.warning) }
+                                    Button(
+                                        onClick = {
+                                            val accepted = PersistentTaskRuntime(context).requestStop(task.taskId)
+                                            persistentActionMessage = if (accepted) {
+                                                "Остановка запрошена; статус изменится после подтверждённой отмены движком."
+                                            } else {
+                                                "Активный исполнитель не найден. Автоматический повтор запрещён; требуется восстановление."
+                                            }
+                                            refreshPersistentTasks()
+                                        },
+                                        modifier = Modifier.height(HubComponent.ghostButtonHeight),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                                        shape = HubShape.none
+                                    ) { Text("ОСТАНОВИТЬ", style = typography.monoSmall, color = colors.error) }
+                                }
                             }
                             if (task.state == PersistentTaskState.WAITING_APPROVAL && task.pendingApprovalId != null) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

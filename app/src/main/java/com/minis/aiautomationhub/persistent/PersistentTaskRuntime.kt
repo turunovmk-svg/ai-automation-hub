@@ -30,6 +30,7 @@ class PersistentTaskRuntime(
 ) {
     private val appContext = context.applicationContext
     private val stopRequested = ConcurrentHashMap.newKeySet<String>()
+    private val pauseRequested = ConcurrentHashMap.newKeySet<String>()
     private val runner = ScriptRunner(appContext) { scriptId, completed ->
         coordinator.recordProgress(scriptId, completed, System.currentTimeMillis()) is PersistentCommandResult.Applied
     }
@@ -144,6 +145,20 @@ class PersistentTaskRuntime(
         } else PersistentExecutionResult.Rejected((failed as PersistentCommandResult.Rejected).reason)
     }
 
+
+    /** Pause is a cancellation request, not a promise: only a verified boundary becomes PAUSED. */
+    fun requestPause(taskId: String): Boolean {
+        if (!runner.isRunning(taskId)) return false
+        val requested = coordinator.transition(
+            taskId, PersistentTaskState.PAUSE_REQUESTED,
+            PersistentTransitionContext(System.currentTimeMillis())
+        )
+        if (requested !is PersistentCommandResult.Applied) return false
+        pauseRequested.add(taskId)
+        runner.cancel(taskId)
+        return true
+    }
+
     /** Requests cancellation; terminal STOPPED is recorded only after the runner confirms it. */
     fun requestStop(taskId: String): Boolean {
         if (!runner.isRunning(taskId)) return false
@@ -162,7 +177,11 @@ class PersistentTaskRuntime(
             finishResult(script, result)
         } catch (cancelled: CancellationException) {
             runner.cancel(script.id)
-            val target = if (stopRequested.remove(script.id)) PersistentTaskState.STOPPED else PersistentTaskState.RECOVERY_REQUIRED
+            val target = when {
+                stopRequested.remove(script.id) -> PersistentTaskState.STOPPED
+                pauseRequested.remove(script.id) -> if (runner.hasVerifiedCheckpoint(script)) PersistentTaskState.PAUSED else PersistentTaskState.RECOVERY_REQUIRED
+                else -> PersistentTaskState.RECOVERY_REQUIRED
+            }
             val transitioned = coordinator.transition(
                 script.id, target, PersistentTransitionContext(System.currentTimeMillis()),
                 nextCompletedSteps = latestCompletedSteps(script.id)
@@ -186,7 +205,11 @@ class PersistentTaskRuntime(
     private fun finishResult(script: ScriptDefinition, result: com.minis.aiautomationhub.script.ExecutionResult): PersistentExecutionResult {
         val target = when (result.status) {
             ScriptStatus.COMPLETED -> PersistentTaskState.COMPLETED
-            ScriptStatus.CANCELLED -> if (stopRequested.remove(script.id)) PersistentTaskState.STOPPED else PersistentTaskState.RECOVERY_REQUIRED
+            ScriptStatus.CANCELLED -> when {
+                stopRequested.remove(script.id) -> PersistentTaskState.STOPPED
+                pauseRequested.remove(script.id) -> if (runner.hasVerifiedCheckpoint(script)) PersistentTaskState.PAUSED else PersistentTaskState.RECOVERY_REQUIRED
+                else -> PersistentTaskState.RECOVERY_REQUIRED
+            }
             ScriptStatus.WAITING_CONFIRMATION -> PersistentTaskState.WAITING_APPROVAL
             ScriptStatus.FAILED -> PersistentTaskState.FAILED
             else -> PersistentTaskState.FAILED
