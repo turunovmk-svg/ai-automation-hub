@@ -120,6 +120,33 @@ class PersistentTaskRuntimeIntegrationTest {
     }
 
     @Test
+    fun foregroundServiceDenialReleasesRunReservationForExplicitRetry() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val coordinator = FakeDocument().coordinator()
+        val runner = FakeRunner()
+        var startAttempts = 0
+        val runtime = runtime(context, coordinator, runner) {
+            startAttempts++
+            if (startAttempts == 1) throw IllegalStateException("foreground service temporarily denied")
+        }
+        val script = ScriptDefinition(id = "service-retry-script", name = "Retry after service denial")
+        val now = System.currentTimeMillis()
+
+        val rejected = runtime.start(script, limits(now), now)
+        assertTrue(rejected is PersistentExecutionResult.Rejected)
+        assertEquals(0, runner.runCalls)
+
+        val retried = runtime.start(script, limits(now + 1), now + 1)
+        assertTrue("A clean pre-execution failure must allow a new explicit attempt", retried is PersistentExecutionResult.Finished)
+        assertEquals(2, startAttempts)
+        assertEquals("Only the successful attempt may invoke the runner", 1, runner.runCalls)
+        val tasks = (coordinator.list() as PersistentTaskStoreResult.Success).tasks
+        assertEquals(2, tasks.size)
+        assertEquals(PersistentTaskState.FAILED, tasks.first().state)
+        assertEquals(PersistentTaskState.COMPLETED, tasks.last().state)
+    }
+
+    @Test
     fun pauseOnlyBecomesPausedAfterCancellationAtVerifiedCheckpoint() = runTest {
         val context = RuntimeEnvironment.getApplication()
         val coordinator = FakeDocument().coordinator()
