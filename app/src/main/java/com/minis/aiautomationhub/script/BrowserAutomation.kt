@@ -74,6 +74,12 @@ internal fun isBrowserConfirmationStillValid(
 /** Mutating browser operations must never run silently from a workflow. */
 fun BrowserOperation.requiresExplicitConfirmation(): Boolean = this != BrowserOperation.READ_TEXT
 
+/** Remove control characters before untrusted labels are placed in a multi-line approval dialog. */
+internal fun browserConfirmationLabel(value: String, maxLength: Int): String =
+    buildString(value.length) {
+        value.forEach { char -> append(if (char.isISOControl()) ' ' else char) }
+    }.replace(Regex("\\s+"), " ").trim().take(maxLength)
+
 /** The prompt intentionally omits any field value or page-derived content. */
 fun BrowserOperation.confirmationPrompt(origin: String, selector: String): String {
     val action = when (this) {
@@ -82,7 +88,7 @@ fun BrowserOperation.confirmationPrompt(origin: String, selector: String): Strin
         BrowserOperation.CLICK -> "нажать элемент страницы"
         BrowserOperation.SUBMIT -> "отправить форму"
     }
-    return "Сценарий запрашивает действие: $action.\nСайт: ${origin.take(200)}\nСелектор: ${selector.take(300)}\n\nСодержимое страницы считается недоверенным. Продолжай только если ожидаешь это действие.\nОграничение безопасности: локальный прокси проверяет DNS и закрепляет собственный исходящий сокет за проверенным IP, но это само по себе не доказывает, что фактическое соединение WebView использовало этот туннель и не закрепляет IP фактического соединения WebView. Действия доступны только после проверки CONNECT текущего хоста; не полагайся на эту защиту для чувствительных внутренних ресурсов. Поддерживается только HTTPS на порту 443."
+    return "Сценарий запрашивает действие: $action.\nСайт: ${browserConfirmationLabel(origin, 200)}\nСелектор: ${browserConfirmationLabel(selector, 300)}\n\nСодержимое страницы считается недоверенным. Продолжай только если ожидаешь это действие.\nОграничение безопасности: локальный прокси проверяет DNS и закрепляет собственный исходящий сокет за проверенным IP, но это само по себе не доказывает, что фактическое соединение WebView использовало этот туннель и не закрепляет IP фактического соединения WebView. Действия доступны только после проверки CONNECT текущего хоста; не полагайся на эту защиту для чувствительных внутренних ресурсов. Поддерживается только HTTPS на порту 443."
 }
 
 data class BrowserActionRequest(

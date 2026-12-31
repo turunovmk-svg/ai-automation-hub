@@ -2438,3 +2438,12 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Package 4 remains **IN PROGRESS**: parser regression is covered, but browser plan-act-observe-verify, prompt-injection containment, provider/MCP contracts, bundled local llama.cpp inference and authenticated owner-scoped cloud dispatch/sync are not end-to-end verified.
 - Package 5 remains **IN PROGRESS**: accessibility semantics, narrow-screen behavior, consistent loading/error/empty states, and navigation regression review remain.
 - Planning estimate unchanged at approximately 49% complete / 51% remaining; this is not a runtime metric. PR #23 stays open/Draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, deployment or release.
+
+
+## Implementation continuation — 2026-12-31 (accessibility + browser confirmation labels)
+
+- Verified predecessor SHA `e5946f56fc1708f5b404fdd758a66e8d7d5d70a6` passed [CI #52919182807](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52919182807), including Android compile/unit tests and backend tests/Worker smoke tests. New source changes require a separate exact-head CI run.
+- Fixed a real editor defect: `RoutesScreen.StepListRow` accepted but did not invoke its `onClick` callback; the step label area now selects/opens the step. Up/down controls expose button semantics and descriptive action labels.
+- Browser approval dialog now replaces control characters in untrusted origin/selector labels before embedding them into a multi-line prompt; regression test covers CR/LF injection. This is one defense-in-depth fix, not completion of browser E2E or prompt-injection containment.
+- Remaining work: connect Persistent Mode to a bounded runner with durable checkpoints, cancellation and exact approval round-trip; complete browser plan-act-observe-verify tests; verify owner-scoped backend dispatch/idempotency; complete responsive/accessibility/error-state review; establish whether bundled llama.cpp is built and exercised. No production activation, merge, release, APK packaging or device test.
+- PR #23 open/Draft/unmerged; `main` SHA unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.

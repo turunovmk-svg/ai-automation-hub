@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1149,7 +1150,11 @@ private fun StepListRow(
             color = colors.onSurfaceVariant
         )
         Spacer(modifier = Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clickable(role = Role.Button) { onClick() }
+        ) {
             Text(
                 text = stepLabel(step),
                 style = typography.bodyLarge,
@@ -1157,8 +1162,22 @@ private fun StepListRow(
                 maxLines = 1
             )
         }
-        Text("↑", color = colors.onSurfaceVariant, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable { onMoveUp() }.padding(4.dp))
-        Text("↓", color = colors.onSurfaceVariant, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable { onMoveDown() }.padding(4.dp))
+        Text(
+            "↑",
+            color = colors.onSurfaceVariant,
+            modifier = Modifier
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .clickable(role = Role.Button, onClickLabel = "Переместить шаг вверх") { onMoveUp() }
+                .padding(4.dp)
+        )
+        Text(
+            "↓",
+            color = colors.onSurfaceVariant,
+            modifier = Modifier
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .clickable(role = Role.Button, onClickLabel = "Переместить шаг вниз") { onMoveDown() }
+                .padding(4.dp)
+        )
         IconButton(onClick = onDelete) {
             Icon(Icons.Filled.Delete, contentDescription = "Удалить шаг", tint = colors.error)
         }
