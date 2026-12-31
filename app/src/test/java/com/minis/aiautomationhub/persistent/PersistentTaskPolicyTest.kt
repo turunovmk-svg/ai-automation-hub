@@ -115,6 +115,22 @@ class PersistentTaskPolicyTest {
     }
 
     @Test
+    fun pauseRequestMayResolveToCompletedWhenFinalStepWinsTheCancellationRace() {
+        val pauseRequested = snapshot(PersistentTaskState.PAUSE_REQUESTED, completed = 9)
+        val result = transitionPersistentTask(
+            pauseRequested,
+            PersistentTaskState.COMPLETED,
+            context(now = 3_000L),
+            nextCompletedSteps = 10
+        )
+        assertTrue("A runner that completed before cancellation must not remain stuck in PAUSE_REQUESTED",
+            result is PersistentTransitionResult.Allowed)
+        val completed = (result as PersistentTransitionResult.Allowed).next
+        assertEquals(PersistentTaskState.COMPLETED, completed.state)
+        assertEquals(10, completed.completedSteps)
+    }
+
+    @Test
     fun eachAllowedTransitionAdvancesRevisionAndTimestamp() {
         val current = snapshot(PersistentTaskState.RUNNING)
         val result = transitionPersistentTask(current, PersistentTaskState.PAUSE_REQUESTED, context())

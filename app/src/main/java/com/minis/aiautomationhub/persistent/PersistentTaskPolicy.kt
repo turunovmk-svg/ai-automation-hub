@@ -82,9 +82,13 @@ private val allowedPersistentTransitions = mapOf(
         PersistentTaskState.FAILED,
         PersistentTaskState.STOPPED
     ),
+    // A pause request can race with the runner finishing its final step. If execution
+    // already returned COMPLETED, preserve that truthful terminal result instead of
+    // leaving the durable record stuck in PAUSE_REQUESTED.
     PersistentTaskState.PAUSE_REQUESTED to setOf(
         PersistentTaskState.PAUSED,
         PersistentTaskState.RECOVERY_REQUIRED,
+        PersistentTaskState.COMPLETED,
         PersistentTaskState.FAILED,
         PersistentTaskState.STOPPED
     ),
