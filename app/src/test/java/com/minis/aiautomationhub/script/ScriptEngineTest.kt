@@ -854,6 +854,61 @@ class ScriptEngineTest {
         assertEquals("равно", host.notifications.first().second)
     }
 
+    @Test
+    fun `resume inside incomplete loop fails closed without replaying body effects`() = runTest {
+        val loop = ScriptStep.Loop(
+            count = 3,
+            body = listOf(ScriptStep.Notification("Loop", "must not replay", id = "loop-effect")),
+            id = "loop-control"
+        )
+        val script = ScriptDefinition(id = "loop-resume-guard", name = "Loop resume guard", steps = listOf(loop))
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            completedStepIds = emptySet(),
+            workflowFingerprint = executionFingerprint(script),
+            inFlightStepIds = emptySet()
+        )
+
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true })
+            .execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("UNSAFE_CONTROL_FLOW_RESUME", result.error)
+        assertTrue("Loop body side effects must not be replayed", host.notifications.isEmpty())
+    }
+
+    @Test
+    fun `resume inside incomplete foreach fails closed without replaying body effects`() = runTest {
+        val initialize = ScriptStep.SetVariable("items", ScriptValue.Str("a,b,c"), id = "items-init")
+        val foreach = ScriptStep.Foreach(
+            collectionVariable = "items",
+            itemVariable = "item",
+            body = listOf(ScriptStep.Notification("Foreach", "={{item}}", id = "foreach-effect")),
+            id = "foreach-control"
+        )
+        val script = ScriptDefinition(
+            id = "foreach-resume-guard",
+            name = "Foreach resume guard",
+            steps = listOf(initialize, foreach)
+        )
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 1,
+            variables = mapOf("items" to ScriptValue.Str("a,b,c")),
+            completedStepIds = setOf("items-init"),
+            workflowFingerprint = executionFingerprint(script),
+            inFlightStepIds = emptySet()
+        )
+
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true })
+            .execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("UNSAFE_CONTROL_FLOW_RESUME", result.error)
+        assertTrue("Foreach body side effects must not be replayed", host.notifications.isEmpty())
+    }
+
     /** Мок-хост без Android (FPC100 интерфейс). */
     private class FakeScriptHost : ScriptHost {
         val notifications = mutableListOf<Pair<String, String>>()
