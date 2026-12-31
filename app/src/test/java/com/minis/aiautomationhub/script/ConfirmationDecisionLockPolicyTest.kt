@@ -12,6 +12,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 class ConfirmationDecisionLockPolicyTest {
+    private val workflowSteps = listOf(
+        ScriptStep.Log("first", id = "step-1"),
+        ScriptStep.Log("second", id = "step-2")
+    )
+
     @Test
     fun `checkpoint reset is blocked while an unresolved approval exists`() {
         assertFalse(shouldAllowCheckpointReset(hasPendingConfirmation = true))
@@ -195,7 +200,9 @@ class ConfirmationDecisionLockPolicyTest {
                 expectedScriptId = "workflow-1",
                 expectedFingerprint = "fingerprint-v1",
                 stepCount = 2,
-                knownStepIds = setOf("step-1", "step-2")
+                knownStepIds = setOf("step-1", "step-2"),
+            workflowSteps = workflowSteps,
+            hasManualGraph = false
             )
         )
     }
@@ -203,26 +210,26 @@ class ConfirmationDecisionLockPolicyTest {
     @Test
     fun `structural checkpoint validation rejects identity fingerprint and index mismatches`() {
         val valid = validCheckpoint()
-        assertFalse(isCheckpointStructurallyValid(valid.copy(scriptId = "other"), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
-        assertFalse(isCheckpointStructurallyValid(valid.copy(workflowFingerprint = "old-fingerprint"), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
-        assertFalse(isCheckpointStructurallyValid(valid.copy(stepIndex = -1), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
-        assertFalse(isCheckpointStructurallyValid(valid.copy(stepIndex = 2), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
+        assertFalse(isCheckpointStructurallyValid(valid.copy(scriptId = "other"), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2"), workflowSteps, false))
+        assertFalse(isCheckpointStructurallyValid(valid.copy(workflowFingerprint = "old-fingerprint"), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2"), workflowSteps, false))
+        assertFalse(isCheckpointStructurallyValid(valid.copy(stepIndex = -1), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2"), workflowSteps, false))
+        assertFalse(isCheckpointStructurallyValid(valid.copy(stepIndex = 2), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2"), workflowSteps, false))
     }
 
     @Test
     fun `structural checkpoint validation rejects invalidated in-flight and unknown completed steps`() {
-        assertFalse(isCheckpointStructurallyValid(validCheckpoint(invalidated = true), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
-        assertFalse(isCheckpointStructurallyValid(validCheckpoint(inFlight = setOf("step-2")), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
-        assertFalse(isCheckpointStructurallyValid(validCheckpoint(completed = setOf("deleted-step")), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
+        assertFalse(isCheckpointStructurallyValid(validCheckpoint(invalidated = true), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2"), workflowSteps, false))
+        assertFalse(isCheckpointStructurallyValid(validCheckpoint(inFlight = setOf("step-2")), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2"), workflowSteps, false))
+        assertFalse(isCheckpointStructurallyValid(validCheckpoint(completed = setOf("deleted-step")), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2"), workflowSteps, false))
     }
 
     @Test
     fun `structural checkpoint validation rejects blank variable keys and untracked secret variables`() {
         val blankKey = mapOf(" " to ScriptValue.Str("value"))
         val secretNotPresent = mapOf("token" to ScriptValue.Str("value"))
-        assertFalse(isCheckpointStructurallyValid(validCheckpoint(variables = blankKey), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
-        assertFalse(isCheckpointStructurallyValid(validCheckpoint(variables = emptyMap(), secretDerived = setOf("token")), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
-        assertTrue(isCheckpointStructurallyValid(validCheckpoint(variables = secretNotPresent, secretDerived = setOf("token")), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2")))
+        assertFalse(isCheckpointStructurallyValid(validCheckpoint(variables = blankKey), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2"), workflowSteps, false))
+        assertFalse(isCheckpointStructurallyValid(validCheckpoint(variables = emptyMap(), secretDerived = setOf("token")), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2"), workflowSteps, false))
+        assertTrue(isCheckpointStructurallyValid(validCheckpoint(variables = secretNotPresent, secretDerived = setOf("token")), "workflow-1", "fingerprint-v1", 2, setOf("step-1", "step-2"), workflowSteps, false))
     }
 
     @Test
@@ -237,7 +244,9 @@ class ConfirmationDecisionLockPolicyTest {
                 expectedScriptId = "workflow-1",
                 expectedFingerprint = "fingerprint-v1",
                 stepCount = 2,
-                knownStepIds = setOf("step-1", "step-2")
+                knownStepIds = setOf("step-1", "step-2"),
+            workflowSteps = workflowSteps,
+            hasManualGraph = false
             )
         )
     }
