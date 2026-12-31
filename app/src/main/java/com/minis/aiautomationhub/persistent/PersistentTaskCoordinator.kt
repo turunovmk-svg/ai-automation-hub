@@ -157,7 +157,10 @@ class PersistentTaskCoordinator(private val repository: PersistentTaskRepository
             PersistentTaskState.PAUSED
         )
         return (stored as PersistentTaskStoreResult.Success).tasks
-            .filter { it.state in activeStates }
+            .filter {
+                it.state in activeStates ||
+                    (it.state == PersistentTaskState.WAITING_APPROVAL && nowEpochMs >= it.limits.deadlineAtEpochMs)
+            }
             .map { snapshot ->
                 val target = if (nowEpochMs >= snapshot.limits.deadlineAtEpochMs) {
                     PersistentTaskState.FAILED

@@ -103,6 +103,7 @@ private val allowedPersistentTransitions = mapOf(
         PersistentTaskState.RUNNING,
         PersistentTaskState.PAUSED,
         PersistentTaskState.RECOVERY_REQUIRED,
+        PersistentTaskState.FAILED,
         PersistentTaskState.STOPPED
     ),
     PersistentTaskState.RECOVERY_REQUIRED to setOf(PersistentTaskState.RUNNING, PersistentTaskState.STOPPED),

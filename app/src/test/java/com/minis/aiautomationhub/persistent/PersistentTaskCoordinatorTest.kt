@@ -158,6 +158,37 @@ class PersistentTaskCoordinatorTest {
     }
 
     @Test
+    fun expiredApprovalFailsClosedButUnexpiredApprovalSurvivesRestart() {
+        val coordinator = FakeDocument().coordinator()
+        val shortLimits = PersistentTaskLimits(maxSteps = 5, deadlineAtEpochMs = 3_000L)
+        coordinator.create("expired-approval", shortLimits, 1_000L)
+        coordinator.transition("expired-approval", PersistentTaskState.RUNNING, context(now = 2_000L))
+        coordinator.transition(
+            "expired-approval", PersistentTaskState.WAITING_APPROVAL, context(now = 2_200L),
+            nextApprovalId = "approval-expired"
+        )
+
+        val expiredResult = coordinator.reconcileAfterProcessRestart(3_000L)
+        assertEquals(1, expiredResult.size)
+        assertTrue(expiredResult.single() is PersistentCommandResult.Applied)
+        val expired = (coordinator.list() as PersistentTaskStoreResult.Success).tasks.single()
+        assertEquals(PersistentTaskState.FAILED, expired.state)
+        assertEquals(null, expired.pendingApprovalId)
+
+        val live = FakeDocument().coordinator()
+        live.create("live-approval", shortLimits.copy(deadlineAtEpochMs = 10_000L), 1_000L)
+        live.transition("live-approval", PersistentTaskState.RUNNING, context(now = 2_000L))
+        live.transition(
+            "live-approval", PersistentTaskState.WAITING_APPROVAL, context(now = 2_200L),
+            nextApprovalId = "approval-live"
+        )
+        assertTrue(live.reconcileAfterProcessRestart(2_500L).isEmpty())
+        val waiting = (live.list() as PersistentTaskStoreResult.Success).tasks.single()
+        assertEquals(PersistentTaskState.WAITING_APPROVAL, waiting.state)
+        assertEquals("approval-live", waiting.pendingApprovalId)
+    }
+
+    @Test
     fun reconciliationStorageFailureIsReportedAndCanBeRetried() {
         val fake = FakeDocument(readable = false)
         val coordinator = fake.coordinator()
