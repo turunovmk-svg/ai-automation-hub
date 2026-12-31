@@ -113,6 +113,6 @@ Only start these after the P0 safety and reliability gates. These are prioritize
 - [x] Allow a pause request to resolve to COMPLETED when the runner wins the final-step cancellation race; add a lifecycle policy regression test. Exact-head CI pending.
 - [x] Make journal polling eligibility a named/tested predicate; stop polling for non-running states and cover every localized persistent-state label. Exact-head CI pending.
 - [ ] Add true runtime integration tests for pause/stop races, approval continuation, cancellation exceptions and ambiguous side-effect recovery; coordinator/policy tests alone are insufficient. Approval exceptions now fail closed to RECOVERY_REQUIRED in source; exact-head CI and runtime-level regression coverage remain pending.
-- [ ] Implement a coordinated durable per-run ID across task records, runner checkpoints and pending confirmations; do not fake this by randomizing only the task ID.
+- [x] Persist unique run IDs with explicit source-script mapping; preserve source-keyed runner checkpoints and approvals and block concurrent/repeated execution while unresolved state exists. Runtime integration tests remain open.
 - [ ] Review all screens individually for accessibility labels, loading/error/empty/retry behavior and responsive overflow. Source scan is not TalkBack/device proof.
 - [ ] Device/TalkBack/large-font checks remain unrun until separately authorized; no APK or installation.

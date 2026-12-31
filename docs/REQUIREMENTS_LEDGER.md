@@ -2461,7 +2461,7 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Connected runtime slice at `3e504b9812a2e717af7a2a24d70bdb8fefd5cb26` passed exact-head GitHub Actions [#52929142588](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52929142588): Android compile/unit tests and backend checks passed; APK packaging and device testing were not run.
 - Runtime currently persists bounded task lifecycle/progress, uses ScriptRunner checkpoints, gates resume on a verified checkpoint, binds approval to the exact pending confirmation ID, and fails closed when progress metadata cannot be saved. Pause only reports PAUSED when cancellation reaches a verified checkpoint; otherwise the state becomes RECOVERY_REQUIRED.
 - Added further regression cases for progress committed during PAUSE_REQUESTED, deadline rejection, and backwards timestamps. These additions require new exact-head CI before being marked verified.
-- **Still not complete end-to-end:** repeated execution of the same saved scenario needs a durable per-run identity without overwriting history; process-death recovery needs integrated runtime/checkpoint tests proving no ambiguous external action is replayed; background continuation beyond process lifetime is not implemented as a foreground service/WorkManager contract; UI status refresh and real device/TalkBack validation remain open.
+- **Still not complete end-to-end:** unique run IDs and source-script mapping are implemented in the candidate branch, but same-script concurrent runs remain intentionally blocked while a checkpoint/approval is unresolved. Runtime-level pause/stop/approval/process-death integration tests remain open; background continuation beyond process lifetime is not implemented as a foreground service/WorkManager contract; full screen-by-screen state review and device/TalkBack/font-scale validation remain open.
 - Package 2 is not accepted as fully complete until these gaps are either implemented and tested or explicitly excluded from the supported behavior. Package 3 UX/accessibility audit can proceed in parallel after this test slice.
 - PR #23 remains open/Draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, deployment or release.
 
@@ -2482,3 +2482,12 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Added a coordinator regression test that a second create for the same task ID cannot overwrite a completed task/history. This preserves the current safe single-record-per-script behavior; a proper unique per-run identity remains open and must be designed with ScriptRunner checkpoint IDs before enabling repeat Persistent Mode runs.
 - These changes are awaiting exact-head CI; do not treat as verified until the current run passes.
 - Package 3 audit remains source-level and incomplete across all screens. Physical-device/TalkBack checks remain unperformed and cannot be claimed as passed.
+
+
+## Persistent Mode and UX audit update — 2026-12-31
+
+- Candidate branch 5f5ebc5012cb2b96333a82cb4ff241a3df3589ed includes unique per-run task IDs mapped to source script IDs, run-to-script validation during resume/approval/rejection, source-scenario lookup in History, and a user-facing limitation that Android process death may require manual recovery.
+- Expired WAITING_APPROVAL records now transition to FAILED during restart reconciliation; unexpired approvals remain available. A regression test covers both branches.
+- Ambiguous exceptions during approval continuation now transition to RECOVERY_REQUIRED rather than presenting a clean terminal failure that could invite unsafe replay.
+- Exact-head workflow must pass after these changes. Last successful predecessor CI: https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52932583192 at 9acd667fe5b27e16a425866dafeb9ac33676183d; it predates the expired-approval regression and final UI/docs batch.
+- No APK packaging, device installation, deployment, release, or merge.

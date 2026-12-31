@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.script.ExecutionRecord
 import com.minis.aiautomationhub.persistent.PersistentTaskRepository
@@ -168,7 +169,14 @@ fun HistoryScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(scripts.firstOrNull { it.id == task.sourceScriptId }?.name ?: task.sourceScriptId.take(24), style = typography.monoSmall, color = colors.onSurface)
+                                Text(
+                                    text = (scripts.firstOrNull { it.id == task.sourceScriptId }?.name ?: task.sourceScriptId).take(80),
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = typography.monoSmall,
+                                    color = colors.onSurface
+                                )
                                 Text(persistentTaskStateLabel(task.state), style = typography.monoSmall, color = stateColor)
                             }
                             Text(
