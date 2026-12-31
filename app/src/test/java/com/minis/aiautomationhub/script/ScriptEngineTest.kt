@@ -176,7 +176,7 @@ class ScriptEngineTest {
                 id = "timeout-step"
             ))
         )
-        val result = ScriptEngine(host, maxHttpTimeoutMs = 30_000L).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }, maxHttpTimeoutMs = 30_000L).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertEquals(30_000L, host.httpCalls.single().timeoutMs)
     }
@@ -193,7 +193,7 @@ class ScriptEngineTest {
                 id = "short-timeout-step"
             ))
         )
-        val result = ScriptEngine(host, maxHttpTimeoutMs = 60_000L).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }, maxHttpTimeoutMs = 60_000L).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertEquals(10_000L, host.httpCalls.single().timeoutMs)
     }
@@ -873,7 +873,7 @@ class ScriptEngineTest {
                 method = "GET", url = "https://example.com/slow", maxRetries = 3, retryDelayMs = 0
             ))
         )
-        val result = ScriptEngine(host, isCancelled = { cancelled }).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }, isCancelled = { cancelled }).execute(script)
         assertEquals(ScriptStatus.CANCELLED, result.status)
         assertEquals(1, host.httpCalls.size)
     }
