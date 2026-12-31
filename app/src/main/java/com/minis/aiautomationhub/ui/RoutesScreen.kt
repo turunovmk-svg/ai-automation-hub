@@ -1208,7 +1208,7 @@ private fun StepListRow(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .clickable(role = Role.Button) { onClick() }
+                .clickable(role = Role.Button, onClickLabel = "Выбрать шаг: ${stepLabel(step)}") { onClick() }
         ) {
             Text(
                 text = stepLabel(step),

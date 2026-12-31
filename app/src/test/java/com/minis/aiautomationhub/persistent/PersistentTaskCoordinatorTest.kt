@@ -102,12 +102,44 @@ class PersistentTaskCoordinatorTest {
         coordinator.transition("same-script", PersistentTaskState.COMPLETED, context(now = 3_000L))
 
         val duplicate = coordinator.create("same-script", limits, 4_000L)
-        assertEquals(PersistentCommandFailure.STORE_FAILURE, (duplicate as PersistentCommandResult.Rejected).reason)
+        assertEquals(PersistentCommandFailure.ALREADY_EXISTS, (duplicate as PersistentCommandResult.Rejected).reason)
         val stored = (coordinator.list() as PersistentTaskStoreResult.Success).tasks.single()
         assertEquals(PersistentTaskState.COMPLETED, stored.state)
         assertEquals(2L, stored.revision)
     }
 
+
+    @Test
+    fun restartReconcilesPausedAndPauseRequestedTasksWithoutReplayingThem() {
+        val coordinator = FakeDocument().coordinator()
+        coordinator.create("pause-requested", limits, 1_000L)
+        coordinator.transition("pause-requested", PersistentTaskState.RUNNING, context())
+        coordinator.transition("pause-requested", PersistentTaskState.PAUSE_REQUESTED, context(now = 3_000L))
+
+        coordinator.create("paused", limits, 1_000L)
+        coordinator.transition("paused", PersistentTaskState.RUNNING, context())
+        coordinator.transition("paused", PersistentTaskState.PAUSE_REQUESTED, context(now = 3_000L))
+        coordinator.transition("paused", PersistentTaskState.PAUSED, context(now = 4_000L))
+
+        val result = coordinator.reconcileAfterProcessRestart(5_000L)
+        assertEquals(2, result.size)
+        assertTrue(result.all { it is PersistentCommandResult.Applied })
+        val tasks = (coordinator.list() as PersistentTaskStoreResult.Success).tasks
+        assertEquals(PersistentTaskState.RECOVERY_REQUIRED, tasks.single { it.taskId == "pause-requested" }.state)
+        assertEquals(PersistentTaskState.RECOVERY_REQUIRED, tasks.single { it.taskId == "paused" }.state)
+    }
+
+    @Test
+    fun reconciliationStorageFailureIsReportedAndCanBeRetried() {
+        val fake = FakeDocument(readable = false)
+        val coordinator = fake.coordinator()
+        val first = coordinator.reconcileAfterProcessRestart(2_000L)
+        assertEquals(1, first.size)
+        assertEquals(PersistentCommandFailure.STORE_FAILURE, (first.single() as PersistentCommandResult.Rejected).reason)
+
+        fake.readable = true
+        assertTrue(coordinator.reconcileAfterProcessRestart(2_000L).isEmpty())
+    }
 
     @Test
     fun storageFailurePreventsStateTransitionFromBeingReportedAsApplied() {

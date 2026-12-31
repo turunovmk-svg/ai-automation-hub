@@ -4,6 +4,7 @@ import android.content.Context
 
 enum class PersistentCommandFailure {
     INVALID_LIMITS,
+    ALREADY_EXISTS,
     NOT_FOUND,
     STORE_FAILURE,
     TRANSITION_DENIED,
@@ -44,7 +45,11 @@ class PersistentTaskCoordinator(private val repository: PersistentTaskRepository
         return when (val result = repository.save(initial)) {
             is PersistentTaskWriteResult.Saved -> PersistentCommandResult.Applied(result.snapshot)
             is PersistentTaskWriteResult.Failure -> PersistentCommandResult.Rejected(
-                reason = PersistentCommandFailure.STORE_FAILURE,
+                reason = if (result.reason == PersistentStoreFailure.ALREADY_EXISTS) {
+                    PersistentCommandFailure.ALREADY_EXISTS
+                } else {
+                    PersistentCommandFailure.STORE_FAILURE
+                },
                 storeFailure = result.reason
             )
         }
