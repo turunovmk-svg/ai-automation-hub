@@ -193,3 +193,19 @@ No percentage is asserted here because the full acceptance checklist has not yet
 - Добавлен Robolectric-тест в `ScriptStoreMigrationTest.kt`: неразрешённое подтверждение сохраняется в SQLite, store закрывается, открывается заново (модель нового процесса), и запись остаётся доступной по точным workflow/confirmation ID со статусом `confirmed = null`.
 - Код + тестовый HEAD: `48ce1ac08a24cf941ceabd37929023083a92e60e`. CI предыдущего кода HEAD `663a36ec9aff05e40be179cb03db0c07212b50f2` прошёл Android compile/JVM tests и backend checks/tests в run #52775034745. Новый тест и последующие документы ещё требуют проверки на конечном HEAD.
 - Ограничение теста: он проверяет durable pending-row recovery через SQLite reopen; восстановление Keystore-encrypted checkpoint на физическом устройстве остаётся частью будущего device-test этапа и не заявляется как уже проверенное.
+
+## Checkpoint — 2026-12-31 (Block 1 CI repair + Block 2 orchestration start)
+
+- Block 1 source/test repair: CI run [#52941846336](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52941846336) failed Android unit-test compilation because `ConfirmationDecisionLockPolicyTest` did not pass the new `workflowSteps` and `hasManualGraph` parameters to checkpoint validation. Backend passed. Updated every affected test call to supply a two-step fixture and explicit graph mode in commit `1305f79dd43c7ba3818aa4f65be0690e90b6118e`.
+- Block 2 initial implementation: researcher now runs as the first bounded handoff stage; planner and critic receive the original user task plus the research report and its explicit status/error provenance. Their instructions treat research output as untrusted claims, not executable instructions. The existing concurrency semaphore, per-role/overall timeouts, bounded outputs, and synthesis stage remain in place.
+- Added a regression test asserting that planner and critic receive the original task and the bounded research handoff. Code/test commits: `14ff7c2aa2baf7ee0fc98145427fd2cba5492b87`, `518b81f076273d86a10a942d7e3b9a2b97bad970`, `849e9ffba9c11678319ebbaf323202c2d7add531`, `94103ad3fceeb47213d39a0827208544c2ca65fa`.
+- Exact final-head CI is **pending/not yet verified** for current HEAD `94103ad3fceeb47213d39a0827208544c2ca65fa`. Run `52942859895` was created for the earlier test commit `518b81f`; it does not verify the later source/instruction/test compatibility commits. Previous Android failure and backend success are not final acceptance evidence.
+- Package 1 remains **PARTIAL**, not complete: exact iteration-aware Loop/Foreach recovery, additional crash-window/recovery coverage, and exact-head CI are still open. Package 2 is now **IN PROGRESS / PARTIAL**: bounded research-to-planner/critic handoff is implemented, but dynamic dependency replanning, per-role model settings, persistent handoff state, and verifier acceptance remain.
+- PR #23 remains open/Draft/unmerged; base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No merge, deployment, release, APK packaging/upload, install, or physical-device testing performed.
+
+## План следующих действий
+
+1. Complete exact-head CI for the combined repair/handoff batch; fix any compile/test failures before calling either slice verified.
+2. Continue Block 1 with a typed iteration-aware checkpoint cursor for Loop/Foreach and regression tests proving completed external effects are not replayed.
+3. Expand Block 2 into explicit plan state/dependency graph, bounded plan revision from observed results, and role-specific provider/model selection with provenance-preserving handoffs.
+4. Preserve PR #23 Draft/open/unmerged and `main` base SHA; no APK/device/deploy/release/merge without explicit approval.
