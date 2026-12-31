@@ -55,7 +55,7 @@ class ScriptGraphEngineConsistencyTest {
         )
         val script = ScriptDefinition("s", "Условие", steps = listOf(condition))
         val host = FakeHost()
-        runTest { ScriptEngine(host).execute(script) }
+        runTest { ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script) }
         assertEquals(listOf("FALSE-BRANCH"), host.notifications)
     }
 
