@@ -140,7 +140,10 @@ internal fun confirmationDecisionStripeIndex(
  * Запуск сценария с записью результата в историю, защитой от дублей,
  * отменой и checkpoint/resume.
  */
-class ScriptRunner(private val context: Context) : ScriptExecutor {
+class ScriptRunner(
+    private val context: Context,
+    private val onPersistentProgress: ((scriptId: String, completedSteps: Int) -> Boolean)? = null
+) : ScriptExecutor {
 
     companion object {
         private val running = ConcurrentHashMap<String, AtomicBoolean>()
@@ -584,7 +587,15 @@ class ScriptRunner(private val context: Context) : ScriptExecutor {
             // Never misreport this as a successful checkpoint write.
             throw CheckpointPersistenceException()
         }
+        // The persistent lifecycle counter is committed only after the execution checkpoint
+        // is durable. If metadata cannot be updated, stop before the next external side effect.
+        if (onPersistentProgress?.invoke(script.id, completed.size) == false) {
+            throw PersistentProgressPersistenceException()
+        }
     }
+
+    /** True only when the encrypted checkpoint is structurally valid for this exact workflow. */
+    fun hasVerifiedCheckpoint(script: ScriptDefinition): Boolean = loadCheckpoint(script) != null
 
     private fun loadCheckpoint(script: ScriptDefinition): ExecutionCheckpoint? {
         val stored = prefs.readStringResult("cp_${script.id}")

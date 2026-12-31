@@ -95,6 +95,38 @@ class PersistentTaskCoordinator(private val repository: PersistentTaskRepository
         }
     }
 
+
+    /** Persist runner progress without changing lifecycle state; stale writes are rejected. */
+    fun recordProgress(taskId: String, completedSteps: Int, nowEpochMs: Long): PersistentCommandResult {
+        val current = when (val result = repository.get(taskId)) {
+            is PersistentTaskWriteResult.Saved -> result.snapshot
+            is PersistentTaskWriteResult.Failure -> return PersistentCommandResult.Rejected(
+                if (result.reason == PersistentStoreFailure.NOT_FOUND) PersistentCommandFailure.NOT_FOUND
+                else PersistentCommandFailure.STORE_FAILURE,
+                storeFailure = result.reason
+            )
+        }
+        if (current.state != PersistentTaskState.RUNNING ||
+            completedSteps < current.completedSteps || completedSteps > current.limits.maxSteps ||
+            nowEpochMs < current.updatedAtEpochMs || nowEpochMs >= current.limits.deadlineAtEpochMs ||
+            current.revision == Long.MAX_VALUE
+        ) return PersistentCommandResult.Rejected(PersistentCommandFailure.TRANSITION_DENIED)
+        if (completedSteps == current.completedSteps) return PersistentCommandResult.Applied(current)
+        val next = current.copy(
+            revision = current.revision + 1,
+            completedSteps = completedSteps,
+            updatedAtEpochMs = nowEpochMs
+        )
+        return when (val saved = repository.save(next, expectedRevision = current.revision)) {
+            is PersistentTaskWriteResult.Saved -> PersistentCommandResult.Applied(saved.snapshot)
+            is PersistentTaskWriteResult.Failure -> PersistentCommandResult.Rejected(
+                if (saved.reason == PersistentStoreFailure.REVISION_CONFLICT) PersistentCommandFailure.REVISION_CONFLICT
+                else PersistentCommandFailure.STORE_FAILURE,
+                storeFailure = saved.reason
+            )
+        }
+    }
+
     /**
      * Called once when a new app process starts. Metadata that says work was active in a prior
      * process is never treated as proof that it is still running. Without a verified runner
