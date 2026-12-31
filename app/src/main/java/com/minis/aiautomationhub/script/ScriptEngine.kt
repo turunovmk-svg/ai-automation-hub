@@ -806,16 +806,6 @@ class ScriptEngine(
         )
     }
 
-    internal fun ScriptStep.usesLeafToolTimeout(): Boolean = when (this) {
-        is ScriptStep.Condition,
-        is ScriptStep.Loop,
-        is ScriptStep.Foreach,
-        is ScriptStep.UserConfirmation,
-        is ScriptStep.Delay,
-        is ScriptStep.HttpRequest -> false
-        else -> true
-    }
-
     private fun trackSecretDerivation(name: String, raw: ScriptValue) {
         val text = (raw as? ScriptValue.Str)?.value
         val tainted = text != null && (

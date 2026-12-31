@@ -111,3 +111,18 @@ data class ToolExecutionContract(
         )
     }
 }
+
+
+/**
+ * True when a step is a leaf tool whose execution can be bounded by the generic timeout.
+ * Control-flow parents and steps with their own transport/lifecycle timeout are excluded.
+ */
+internal fun ScriptStep.usesLeafToolTimeout(): Boolean = when (this) {
+    is ScriptStep.Condition,
+    is ScriptStep.Loop,
+    is ScriptStep.Foreach,
+    is ScriptStep.UserConfirmation,
+    is ScriptStep.Delay,
+    is ScriptStep.HttpRequest -> false
+    else -> true
+}
