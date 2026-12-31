@@ -28,14 +28,14 @@ class WorkflowJsonExtractionTest {
 
         assertTrue(extracted.startsWith("{"))
         assertTrue(extracted.endsWith("}"))
-        assertTrue(extracted.contains("\\" and brace }"))
+        assertTrue(extracted.contains("""quote: \\" and brace }"""))
     }
 
     @Test
     fun rejectsMissingOrUnclosedObject() {
         assertTrue(runCatching { WorkflowValidator.extractJsonObject("no json here") }
             .exceptionOrNull() is IllegalArgumentException)
-        assertTrue(runCatching { WorkflowValidator.extractJsonObject("""prefix {"id":"draft"""") }
+        assertTrue(runCatching { WorkflowValidator.extractJsonObject("prefix {\\\"id\\\":\\\"draft\\\"") }
             .exceptionOrNull() is IllegalArgumentException)
     }
 }
