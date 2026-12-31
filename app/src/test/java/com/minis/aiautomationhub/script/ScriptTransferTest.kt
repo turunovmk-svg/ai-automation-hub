@@ -125,6 +125,42 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun `workflow diff reports changed fields without exposing payloads`() {
+        val existing = ScriptDefinition(
+            id = "diff-1",
+            name = "Original",
+            version = 1,
+            steps = listOf(ScriptStep.Delay(100L, id = "delay-a")),
+            connections = emptyMap()
+        )
+        val incoming = existing.copy(
+            name = "Renamed",
+            version = 2,
+            steps = listOf(ScriptStep.Delay(200L, id = "delay-a"))
+        )
+
+        val diff = ScriptTransfer.previewDiff(existing, incoming)
+
+        assertTrue(diff.hasChanges)
+        assertTrue(diff.nameChanged)
+        assertTrue(diff.versionChanged)
+        assertTrue(diff.stepsChanged)
+        assertEquals(false, diff.connectionsChanged)
+        assertEquals(false, diff.layoutChanged)
+        assertEquals("diff-1", diff.id)
+        assertTrue(!diff.toString().contains("200"))
+    }
+
+    @Test
+    fun `workflow diff rejects different IDs`() {
+        val existing = ScriptDefinition(id = "left", name = "A", version = 1)
+        val incoming = ScriptDefinition(id = "right", name = "B", version = 1)
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.previewDiff(existing, incoming)
+        }
+    }
+
+    @Test
     fun `export contains format version`() {
         val json = ScriptTransfer.export(emptyList())
         assertTrue(json.contains(ScriptTransfer.APP_ID))
