@@ -293,12 +293,14 @@ object ScriptGraphValidator {
             script.connections.values.any { it.isNotEmpty() } ||
                 script.connectionPorts.values.any { ports -> ports.values.any { it.isNotEmpty() } }
 
-        // ScriptEngine currently executes manual connections only for flat leaf graphs.
-        // Fail in editor validation instead of allowing a workflow that will fail at runtime.
+        // The runtime supports a flat manual graph with top-level conditions only
+        // when their branches are represented by explicit true/false port edges.
+        // Structured branch bodies and other control nodes still require the structured runner.
         if (hasManualConnections) {
             val unsupported = script.steps.firstOrNull {
-                it is ScriptStep.Condition || it is ScriptStep.Loop ||
-                    it is ScriptStep.Foreach || it is ScriptStep.UserConfirmation
+                it is ScriptStep.Loop || it is ScriptStep.Foreach ||
+                    it is ScriptStep.UserConfirmation ||
+                    (it is ScriptStep.Condition && (it.onTrue.isNotEmpty() || it.onFalse.isNotEmpty()))
             }
             if (unsupported != null) {
                 issues.add(
@@ -408,7 +410,11 @@ object ScriptGraphValidator {
                     }
                 }
                 is ScriptStep.Condition -> {
-                    if (step.onTrue.isEmpty() && step.onFalse.isEmpty()) {
+                    val hasManualConditionBranch = hasManualConnections &&
+                        script.connectionPorts[step.id].orEmpty().let { ports ->
+                            ports["true"].orEmpty().isNotEmpty() || ports["false"].orEmpty().isNotEmpty()
+                        }
+                    if (step.onTrue.isEmpty() && step.onFalse.isEmpty() && !hasManualConditionBranch) {
                         issues.add(ValidationIssue(Severity.ERROR, step.id, "Условие: обе ветви пусты"))
                     }
                     if (step.operator !in setOf(">=", "<=", ">", "<", "==", "!=")) {
