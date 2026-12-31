@@ -36,6 +36,7 @@ import com.minis.aiautomationhub.script.ExecutionRecord
 import com.minis.aiautomationhub.persistent.PersistentTaskRepository
 import com.minis.aiautomationhub.persistent.PersistentExecutionService
 import com.minis.aiautomationhub.persistent.PersistentTaskRuntime
+import com.minis.aiautomationhub.persistent.persistentTaskShowsLiveControls
 import com.minis.aiautomationhub.persistent.PersistentExecutionResult
 import com.minis.aiautomationhub.persistent.PersistentTaskSnapshot
 import com.minis.aiautomationhub.persistent.PersistentTaskState
