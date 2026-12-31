@@ -185,8 +185,11 @@ class ScriptEngineTest {
         val snapshots = mutableListOf<Set<String>>()
         val script = ScriptDefinition(
             id = "graph-http-denied", name = "Graph HTTP denial",
-            steps = listOf(ScriptStep.HttpRequest(method = "DELETE", url = "https://example.com/item", id = "graph-delete")),
-            connections = emptyMap()
+            steps = listOf(
+                ScriptStep.HttpRequest(method = "DELETE", url = "https://example.com/item", id = "graph-delete"),
+                ScriptStep.Log("after", id = "graph-after-delete")
+            ),
+            connections = mapOf("graph-delete" to listOf("graph-after-delete"))
         )
         val result = ScriptEngine(
             host,
