@@ -126,3 +126,12 @@ After each package, record: changed files and behavior, exact commit SHA, exact 
 
 - AI-generated draft save previously navigated to Routes without passing the saved script into `currentEditingScript`. This could send the user to a stale/empty editor and broke the required Home → AI generation → editable Plan draft flow.
 - Fixed the callback to store the actual returned `ScriptDefinition`, clear any selected run detail, then open Plan. Renamed the visible workflow screen title to “План”. Exact-head CI must validate the change.
+
+
+## Package 3 safety-test checkpoint and Package 4 start — 2026-12-31
+
+- Package 3 regression tests added for terminal STOPPED behavior and exact pending-approval preservation across restart reconciliation. Exact-head GitHub Actions run [#52833421166](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52833421166) passed Android and backend jobs on `0f5f8d84f3cce65d333d6be6f4f115a63449df8a`.
+- **Package 3 remains PARTIAL, not complete.** The coordinator is still not connected to a bounded persistent runner, durable execution checkpoints, cancellation, approval round-trip, or task-control UI. The existing lifecycle record is metadata, not proof that a task can continue autonomously after process death.
+- Package 4 first confirmed UI mismatch: both “manage secrets” and “add credentials” actions on Integrations navigated to the same Secrets screen. Changed both labels to truthfully say “open secrets vault” and renamed the callback to `onOpenSecrets`; no provider integration was claimed as completed by this correction.
+- Package 4 must continue with evidence-led capability sub-batches: AI text-to-editable workflow + validation, browser plan/act/observe/verify and injection/SSRF checks, provider/MCP contracts, local llama.cpp truthfulness, and authenticated owner-scoped cloud dispatch/sync. Deployed backend activation remains blocked pending independent Worker/D1/config verification.
+- Verification for this new code batch is pending exact-head CI. No APK packaging, physical-device test, deployment, release or merge.
