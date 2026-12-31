@@ -98,11 +98,14 @@ class PersistentTaskRuntime private constructor(
      * The foreground service is the Android execution-lifetime guard. If Android refuses
      * to start it, never begin external workflow effects without that protection.
      */
-    private fun ensureExecutionService(taskId: String): Boolean {
+    private fun ensureExecutionService(taskId: String, hasRecoverableCheckpoint: Boolean): Boolean {
         if (tryStartPersistentExecutionService { serviceStarter(appContext) }) return true
+        // Before the first runner call there is no checkpoint and no workflow side effect.
+        // Mark that attempt FAILED so it can be retried as a new run; RECOVERY_REQUIRED is
+        // reserved for interruptions where a durable checkpoint can actually be inspected.
         coordinator.transition(
             taskId,
-            PersistentTaskState.RECOVERY_REQUIRED,
+            if (hasRecoverableCheckpoint) PersistentTaskState.RECOVERY_REQUIRED else PersistentTaskState.FAILED,
             PersistentTransitionContext(System.currentTimeMillis()),
             nextCompletedSteps = latestCompletedSteps(taskId)
         )
@@ -136,7 +139,7 @@ class PersistentTaskRuntime private constructor(
             activeTaskByScript.remove(script.id, taskId)
             return PersistentExecutionResult.Rejected((started as PersistentCommandResult.Rejected).reason)
         }
-        if (!ensureExecutionService(taskId)) {
+        if (!ensureExecutionService(taskId, hasRecoverableCheckpoint = false)) {
             activeTaskByScript.remove(script.id, taskId)
             return PersistentExecutionResult.Rejected(PersistentCommandFailure.EXECUTION_SERVICE_UNAVAILABLE)
         }
@@ -176,7 +179,7 @@ class PersistentTaskRuntime private constructor(
             activeTaskByScript.remove(script.id, taskId)
             return PersistentExecutionResult.Rejected((resumed as PersistentCommandResult.Rejected).reason)
         }
-        if (!ensureExecutionService(taskId)) {
+        if (!ensureExecutionService(taskId, hasRecoverableCheckpoint = true)) {
             activeTaskByScript.remove(script.id, taskId)
             return PersistentExecutionResult.Rejected(PersistentCommandFailure.EXECUTION_SERVICE_UNAVAILABLE)
         }
@@ -217,7 +220,7 @@ class PersistentTaskRuntime private constructor(
             activeTaskByScript.remove(script.id, taskId)
             return PersistentExecutionResult.Rejected((runningState as PersistentCommandResult.Rejected).reason)
         }
-        if (!ensureExecutionService(taskId)) {
+        if (!ensureExecutionService(taskId, hasRecoverableCheckpoint = true)) {
             activeTaskByScript.remove(script.id, taskId)
             return PersistentExecutionResult.Rejected(PersistentCommandFailure.EXECUTION_SERVICE_UNAVAILABLE)
         }
