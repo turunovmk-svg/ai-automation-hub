@@ -116,3 +116,6 @@ Only start these after the P0 safety and reliability gates. These are prioritize
 - [x] Persist unique run IDs with explicit source-script mapping; preserve source-keyed runner checkpoints and approvals and block concurrent/repeated execution while unresolved state exists. Runtime integration tests remain open.
 - [ ] Review all screens individually for accessibility labels, loading/error/empty/retry behavior and responsive overflow. Source scan is not TalkBack/device proof.
 - [ ] Device/TalkBack/large-font checks remain unrun until separately authorized; no APK or installation.
+
+
+- [x] Add foreground-service protection for explicitly accepted Persistent Mode work, manifest permissions/type, state-aware shutdown, and policy tests. Exact-head CI required; Android may still terminate/force-stop the process, so startup recovery remains fail-closed.

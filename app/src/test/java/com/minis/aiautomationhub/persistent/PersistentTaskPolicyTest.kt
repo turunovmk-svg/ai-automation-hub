@@ -144,6 +144,19 @@ class PersistentTaskPolicyTest {
     }
 
     @Test
+    fun foregroundServiceOnlyTracksLiveExecutionAndPauseRequests() {
+        val limits = PersistentTaskLimits(maxSteps = 10, deadlineAtEpochMs = 50_000L)
+        fun task(id: String, state: PersistentTaskState, deadline: Long = limits.deadlineAtEpochMs) =
+            PersistentTaskSnapshot(id, state, 0, 0, limits.copy(deadlineAtEpochMs = deadline), 1_000L)
+
+        assertTrue(shouldKeepPersistentExecutionForeground(listOf(task("running", PersistentTaskState.RUNNING)), 2_000L))
+        assertTrue(shouldKeepPersistentExecutionForeground(listOf(task("pausing", PersistentTaskState.PAUSE_REQUESTED)), 2_000L))
+        assertEquals(false, shouldKeepPersistentExecutionForeground(listOf(task("waiting", PersistentTaskState.WAITING_APPROVAL)), 2_000L))
+        assertEquals(false, shouldKeepPersistentExecutionForeground(listOf(task("done", PersistentTaskState.COMPLETED)), 2_000L))
+        assertEquals(false, shouldKeepPersistentExecutionForeground(listOf(task("expired", PersistentTaskState.RUNNING, 2_000L)), 2_000L))
+    }
+
+    @Test
     fun eachAllowedTransitionAdvancesRevisionAndTimestamp() {
         val current = snapshot(PersistentTaskState.RUNNING)
         val result = transitionPersistentTask(current, PersistentTaskState.PAUSE_REQUESTED, context())

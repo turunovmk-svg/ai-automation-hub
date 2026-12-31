@@ -61,6 +61,7 @@ import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptTransfer
 import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ValidationIssue
+import com.minis.aiautomationhub.persistent.PersistentExecutionService
 import com.minis.aiautomationhub.persistent.PersistentTaskRuntime
 import com.minis.aiautomationhub.persistent.PersistentTaskLimits
 import com.minis.aiautomationhub.persistent.PersistentExecutionResult
@@ -940,13 +941,19 @@ fun RoutesScreen(
                                     validationMessage = "Persistent Mode не запущен: сохранённый сценарий не найден."
                                 } else {
                                     runScope.launch {
-                                        val result = PersistentTaskRuntime.getInstance(context).start(
+                                        val result = runCatching {
+                                            PersistentExecutionService.start(context)
+                                            PersistentTaskRuntime.getInstance(context).start(
                                             script = stored,
                                             limits = PersistentTaskLimits(
                                                 maxSteps = 1_000,
                                                 deadlineAtEpochMs = System.currentTimeMillis() + 30L * 60L * 1000L
                                             )
                                         )
+                                        }.getOrElse { error ->
+                                            validationMessage = "Persistent Mode не запущен: не удалось активировать foreground service."
+                                            return@launch
+                                        }
                                         validationMessage = when (result) {
                                             is PersistentExecutionResult.Finished ->
                                                 "Persistent Mode: ${result.task.state.name}; шаги ${result.task.completedSteps}/${result.task.limits.maxSteps}"
@@ -971,7 +978,7 @@ fun RoutesScreen(
                     Text("ЗАПУСТИТЬ В PERSISTENT MODE · ЛИМИТ 1000 ШАГОВ / 30 МИН", style = typography.monoSmall, color = colors.plot)
                 }
                 Text(
-                    "Контрольные точки сохраняются. Если Android завершит процесс, автоматическое продолжение не гарантируется: потребуется ручная проверка и восстановление.",
+                    "При активном сценарии Android показывает постоянное уведомление. Если ОС всё же завершит процесс, автоматический повтор запрещён: потребуется ручная проверка и восстановление.",
                     style = typography.bodySmall,
                     color = colors.onSurfaceVariant
                 )
