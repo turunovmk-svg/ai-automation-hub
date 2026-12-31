@@ -119,3 +119,6 @@ Only start these after the P0 safety and reliability gates. These are prioritize
 
 
 - [x] Add foreground-service protection for explicitly accepted Persistent Mode work, manifest permissions/type, state-aware shutdown, and policy tests. Exact-head CI required; Android may still terminate/force-stop the process, so startup recovery remains fail-closed.
+
+
+- [x] Pre-device-test hardening: do not run process-restart reconciliation for an explicit foreground-service start; restart the service before Persistent Mode resume/approval continuation; add a policy regression test. Pending exact-head CI.

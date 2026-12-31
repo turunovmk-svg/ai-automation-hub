@@ -157,6 +157,13 @@ class PersistentTaskPolicyTest {
     }
 
     @Test
+    fun foregroundServiceReconcilesOnlyWhenAndroidRestartsItWithoutAnIntent() {
+        assertTrue(shouldReconcilePersistentServiceStart(null))
+        assertEquals(false, shouldReconcilePersistentServiceStart(PersistentExecutionService.ACTION_START))
+        assertEquals(false, shouldReconcilePersistentServiceStart(PersistentExecutionService.ACTION_STOP))
+    }
+
+    @Test
     fun eachAllowedTransitionAdvancesRevisionAndTimestamp() {
         val current = snapshot(PersistentTaskState.RUNNING)
         val result = transitionPersistentTask(current, PersistentTaskState.PAUSE_REQUESTED, context())

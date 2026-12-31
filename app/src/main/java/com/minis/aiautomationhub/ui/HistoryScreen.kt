@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.script.ExecutionRecord
 import com.minis.aiautomationhub.persistent.PersistentTaskRepository
+import com.minis.aiautomationhub.persistent.PersistentExecutionService
 import com.minis.aiautomationhub.persistent.PersistentTaskRuntime
 import com.minis.aiautomationhub.persistent.PersistentExecutionResult
 import com.minis.aiautomationhub.persistent.PersistentTaskSnapshot
@@ -197,9 +198,16 @@ fun HistoryScreen(
                                             if (script == null) {
                                                 persistentActionMessage = "Сценарий не найден; восстановление невозможно."
                                             } else {
-                                                when (val result = PersistentTaskRuntime.getInstance(context).resume(script, task.taskId)) {
-                                                    is PersistentExecutionResult.Finished -> persistentActionMessage = "Восстановление завершено: " + persistentTaskStateLabel(result.task.state)
-                                                    is PersistentExecutionResult.Rejected -> persistentActionMessage = "Восстановление отклонено: " + result.reason.name
+                                                val serviceReady = runCatching {
+                                                    PersistentExecutionService.start(context)
+                                                }.isSuccess
+                                                if (!serviceReady) {
+                                                    persistentActionMessage = "Не удалось запустить фоновую службу. Возобновление не выполнено."
+                                                } else {
+                                                    when (val result = PersistentTaskRuntime.getInstance(context).resume(script, task.taskId)) {
+                                                        is PersistentExecutionResult.Finished -> persistentActionMessage = "Восстановление завершено: " + persistentTaskStateLabel(result.task.state)
+                                                        is PersistentExecutionResult.Rejected -> persistentActionMessage = "Восстановление отклонено: " + result.reason.name
+                                                    }
                                                 }
                                                 refreshPersistentTasks()
                                             }
@@ -251,9 +259,16 @@ fun HistoryScreen(
                                                 if (script == null) {
                                                     persistentActionMessage = "Сценарий не найден; действие не одобрено."
                                                 } else {
-                                                    when (val result = PersistentTaskRuntime.getInstance(context).approve(script, task.pendingApprovalId, task.taskId)) {
-                                                        is PersistentExecutionResult.Finished -> persistentActionMessage = "Решение обработано: " + persistentTaskStateLabel(result.task.state)
-                                                        is PersistentExecutionResult.Rejected -> persistentActionMessage = "Одобрение отклонено: " + result.reason.name
+                                                    val serviceReady = runCatching {
+                                                        PersistentExecutionService.start(context)
+                                                    }.isSuccess
+                                                    if (!serviceReady) {
+                                                        persistentActionMessage = "Не удалось запустить фоновую службу. Действие не одобрено."
+                                                    } else {
+                                                        when (val result = PersistentTaskRuntime.getInstance(context).approve(script, task.pendingApprovalId, task.taskId)) {
+                                                            is PersistentExecutionResult.Finished -> persistentActionMessage = "Решение обработано: " + persistentTaskStateLabel(result.task.state)
+                                                            is PersistentExecutionResult.Rejected -> persistentActionMessage = "Одобрение отклонено: " + result.reason.name
+                                                        }
                                                     }
                                                     refreshPersistentTasks()
                                                 }

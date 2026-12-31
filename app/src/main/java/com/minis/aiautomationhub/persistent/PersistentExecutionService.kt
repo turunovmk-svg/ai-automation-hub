@@ -35,10 +35,11 @@ class PersistentExecutionService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Reconcile a previous process before observing the current run. A fresh explicit
-        // start from Routes happens before its new RUNNING record is persisted.
-        runCatching {
-            PersistentTaskRecoveryBootstrap.reconcile(applicationContext)
+        // ACTION_START is sent before an explicit new/resumed run. Reconcile only when
+        // Android restarts a sticky service without its original Intent; reconciling on every
+        // ACTION_START would incorrectly mark a live RUNNING/PAUSED task as interrupted.
+        if (shouldReconcilePersistentServiceStart(intent?.action)) {
+            runCatching { PersistentTaskRecoveryBootstrap.reconcile(applicationContext) }
         }
         if (intent?.action == ACTION_STOP) {
             stopSelf(startId)
@@ -125,3 +126,8 @@ internal fun shouldKeepPersistentExecutionForeground(
     task.state in setOf(PersistentTaskState.RUNNING, PersistentTaskState.PAUSE_REQUESTED) &&
         nowEpochMs < task.limits.deadlineAtEpochMs
 }
+
+
+/** Only a sticky restart without its original Intent proves that the prior process may be gone. */
+internal fun shouldReconcilePersistentServiceStart(intentAction: String?): Boolean =
+    intentAction == null

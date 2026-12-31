@@ -57,3 +57,11 @@ Scope: source-level review of the Android Compose application. This document rec
 - The service polls durable lifecycle state, stays foreground while a live task is RUNNING/PAUSE_REQUESTED, and stops after a bounded startup grace period when no active work exists. Storage-read failures do not cause it to assume the task list is empty.
 - Added policy coverage for which lifecycle states keep the service alive and for expired deadlines.
 - Limits: foreground service raises process priority but cannot promise survival after force-stop, OS process termination, OEM battery restrictions, or external app UI requirements. Restart recovery remains fail-closed. These require real-device validation; no device/APK test was run.
+
+
+## Pre-device-test hardening — 2026-12-31
+
+- Fixed foreground-service startup reconciliation: explicit `ACTION_START` (new run, resume, or approval continuation) no longer triggers process-death reconciliation. Only an Android sticky restart with a null Intent invokes reconciliation. This avoids incorrectly moving a currently live run into `RECOVERY_REQUIRED` when the service is started again.
+- History now starts the foreground service before resume and approval continuation. If service startup fails, the operation is not resumed/approved and the UI reports that failure.
+- Added policy regression coverage for the service-start reconciliation decision. Exact-head CI must pass before the source change is considered verified.
+- Remaining pre-device-test acceptance: inspect full current diff; verify exact-head Android compile/unit tests and backend checks; check generated debug APK artifact policy (build-only, no install); then prepare a phone checklist. TalkBack, font scale, narrow widths, real process death, force-stop, and OEM background restrictions still require a device and are not source-verifiable.
