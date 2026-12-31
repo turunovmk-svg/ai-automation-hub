@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
@@ -85,22 +86,23 @@ fun HistoryScreen(
 
     LaunchedEffect(persistentRepository) { refreshPersistentTasks() }
 
-    // Keep the journal live while long-running tasks execute; ON_RESUME alone misses in-place completion.
+    // Repository snapshots are not observable: refresh when returning to the app.
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Keep the journal live only while it is visible. Polling a back-stack screen while the
+    // Activity is paused wastes work and can refresh stale UI behind another destination.
     val hasActivePersistentTasks = persistentTasks.any {
         it.state == PersistentTaskState.RUNNING || it.state == PersistentTaskState.PAUSE_REQUESTED
     }
-    LaunchedEffect(hasActivePersistentTasks) {
+    LaunchedEffect(hasActivePersistentTasks, lifecycleOwner) {
         if (!hasActivePersistentTasks) return@LaunchedEffect
-        // The effect is cancelled and restarted when refreshed state becomes terminal.
-        // Do not loop on the captured list: that snapshot would stay stale forever.
-        while (true) {
-            delay(1_000L)
-            refreshPersistentTasks()
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(1_000L)
+                refreshPersistentTasks()
+            }
         }
     }
-
-    // Repository snapshots are not observable: refresh when returning to the app.
-    val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, repository) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
