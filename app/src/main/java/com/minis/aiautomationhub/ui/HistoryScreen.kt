@@ -25,12 +25,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.script.ExecutionRecord
 import com.minis.aiautomationhub.persistent.PersistentTaskRepository
+import com.minis.aiautomationhub.persistent.PersistentTaskRuntime
+import com.minis.aiautomationhub.persistent.PersistentExecutionResult
 import com.minis.aiautomationhub.persistent.PersistentTaskSnapshot
 import com.minis.aiautomationhub.persistent.PersistentTaskState
 import com.minis.aiautomationhub.persistent.PersistentTaskStoreResult
@@ -57,6 +60,8 @@ fun HistoryScreen(
     val colors = hubColors()
     val typography = hubTypography()
     val repository = ScriptRepository.getInstance(context)
+    val persistentActionScope = rememberCoroutineScope()
+    var persistentActionMessage by remember { mutableStateOf<String?>(null) }
 
     var scripts by remember { mutableStateOf(repository.getScripts()) }
     var executionHistory by remember { mutableStateOf(repository.getExecutionHistory()) }
@@ -157,6 +162,82 @@ fun HistoryScreen(
                                     style = typography.bodySmall,
                                     color = colors.warning
                                 )
+                                Button(
+                                    onClick = {
+                                        persistentActionScope.launch {
+                                            val script = repository.getScriptById(task.taskId)
+                                            if (script == null) {
+                                                persistentActionMessage = "Сценарий не найден; восстановление невозможно."
+                                            } else {
+                                                when (val result = PersistentTaskRuntime(context).resume(script)) {
+                                                    is PersistentExecutionResult.Finished -> persistentActionMessage = "Восстановление завершено: " + persistentTaskStateLabel(result.task.state)
+                                                    is PersistentExecutionResult.Rejected -> persistentActionMessage = "Восстановление отклонено: " + result.reason.name
+                                                }
+                                                refreshPersistentTasks()
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.height(HubComponent.ghostButtonHeight),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                                    shape = HubShape.none
+                                ) { Text("ПРОВЕРИТЬ ЧЕКПОИНТ И ВОЗОБНОВИТЬ", style = typography.monoSmall, color = colors.warning) }
+                            }
+                            if (task.state == PersistentTaskState.RUNNING) {
+                                Button(
+                                    onClick = {
+                                        val accepted = PersistentTaskRuntime(context).requestStop(task.taskId)
+                                        persistentActionMessage = if (accepted) {
+                                            "Остановка запрошена; статус изменится после подтверждённой отмены движком."
+                                        } else {
+                                            "Активный исполнитель не найден. Автоматический повтор запрещён; требуется восстановление."
+                                        }
+                                        refreshPersistentTasks()
+                                    },
+                                    modifier = Modifier.height(HubComponent.ghostButtonHeight),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                                    shape = HubShape.none
+                                ) { Text("ЗАПРОСИТЬ ОСТАНОВКУ", style = typography.monoSmall, color = colors.warning) }
+                            }
+                            if (task.state == PersistentTaskState.WAITING_APPROVAL && task.pendingApprovalId != null) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = {
+                                            persistentActionScope.launch {
+                                                val script = repository.getScriptById(task.taskId)
+                                                if (script == null) {
+                                                    persistentActionMessage = "Сценарий не найден; действие не одобрено."
+                                                } else {
+                                                    when (val result = PersistentTaskRuntime(context).approve(script, task.pendingApprovalId)) {
+                                                        is PersistentExecutionResult.Finished -> persistentActionMessage = "Решение обработано: " + persistentTaskStateLabel(result.task.state)
+                                                        is PersistentExecutionResult.Rejected -> persistentActionMessage = "Одобрение отклонено: " + result.reason.name
+                                                    }
+                                                    refreshPersistentTasks()
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.height(HubComponent.ghostButtonHeight),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                                        shape = HubShape.none
+                                    ) { Text("ОДОБРИТЬ", style = typography.monoSmall, color = colors.plot) }
+                                    Button(
+                                        onClick = {
+                                            val script = repository.getScriptById(task.taskId)
+                                            persistentActionMessage = if (script == null) {
+                                                "Сценарий не найден; действие не отклонено."
+                                            } else when (val result = PersistentTaskRuntime(context).reject(script, task.pendingApprovalId)) {
+                                                is PersistentExecutionResult.Finished -> "Действие отклонено."
+                                                is PersistentExecutionResult.Rejected -> "Отклонение не выполнено: " + result.reason.name
+                                            }
+                                            refreshPersistentTasks()
+                                        },
+                                        modifier = Modifier.height(HubComponent.ghostButtonHeight),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                                        shape = HubShape.none
+                                    ) { Text("ОТКЛОНИТЬ", style = typography.monoSmall, color = colors.error) }
+                                }
+                            }
+                            persistentActionMessage?.let { message ->
+                                Text(message, style = typography.bodySmall, color = colors.onSurfaceVariant)
                             }
                             if (task.state in setOf(PersistentTaskState.COMPLETED, PersistentTaskState.FAILED, PersistentTaskState.STOPPED)) {
                                 Button(
