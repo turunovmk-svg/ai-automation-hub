@@ -565,7 +565,12 @@ sealed class ScriptStep {
             if (operation == AndroidActionOperation.SET_TEXT_BY_VIEW_ID && resolvedValue.length > 8_000) {
                 throw ScriptExecutionException("Android text input is too long")
             }
-            if (requireConfirmation) {
+            val operationRequiresConsent = operation !in setOf(
+                AndroidActionOperation.READ_TEXT_BY_VIEW_ID,
+                AndroidActionOperation.WAIT_FOR_TEXT
+            )
+            // Imported workflows cannot disable confirmation for a mutating Android action.
+            if (requireConfirmation || operationRequiresConsent) {
                 val prompt = "Разрешить действие «${operation.wireName}» в приложении $packageName? Значение ввода не показывается."
                 val handler = ctx.confirmationHandler ?: run {
                     ctx.saveCheckpoint()

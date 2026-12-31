@@ -135,6 +135,24 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `imported Android mutation cannot bypass confirmation with false flag`() = runTest {
+        val script = ScriptDefinition(
+            id = "android-write-approval", name = "Android write approval",
+            steps = listOf(ScriptStep.AndroidAppAction(
+                operation = AndroidActionOperation.SET_TEXT_BY_VIEW_ID,
+                targetPackage = "com.example.target",
+                selector = "input",
+                value = "new value",
+                requireConfirmation = false,
+                id = "android-write-step"
+            ))
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, result.status)
+        assertEquals("android-write-step", result.confirmationStepId)
+    }
+
+    @Test
     fun `HTTP request without handler pauses before network side effect`() = runTest {
         val script = ScriptDefinition(
             id = "http-await-approval", name = "Await HTTP approval",
