@@ -146,6 +146,48 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
+    fun `resume inside fixed loop fails closed instead of replaying side effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "s-loop", name = "Fixed loop",
+            steps = listOf(
+                ScriptStep.Loop(
+                    count = 3,
+                    body = listOf(ScriptStep.Notification("Loop", "effect", id = "loop-effect")),
+                    id = "loop-control"
+                )
+            )
+        )
+        val firstHost = CountingHost()
+        var checkpoint: ExecutionCheckpoint? = null
+        ScriptEngine(
+            firstHost,
+            confirmationHandler = { _, _ -> true },
+            checkpointStateListener = { idx, vars, completed, secretDerived, inFlight ->
+                checkpoint = ExecutionCheckpoint(
+                    scriptId = script.id,
+                    stepIndex = idx,
+                    variables = vars,
+                    completedStepIds = completed,
+                    secretDerivedVariables = secretDerived,
+                    workflowFingerprint = executionFingerprint(script),
+                    inFlightStepIds = inFlight
+                )
+            },
+            isCancelled = { firstHost.sent.isNotEmpty() }
+        ).execute(script)
+
+        assertEquals("The first iteration crossed the side-effect boundary", 1, firstHost.sent.size)
+        assertTrue("The loop control remains ambiguous", checkpoint!!.inFlightStepIds.contains("loop-control"))
+        assertFalse("The loop must not be marked complete", "loop-control" in checkpoint!!.completedStepIds)
+
+        val resumedHost = CountingHost()
+        val result = ScriptEngine(resumedHost).execute(script, resumeFrom = checkpoint)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("UNSAFE_CONTROL_FLOW_RESUME", result.error)
+        assertTrue("Resume must not replay any loop effect", resumedHost.sent.isEmpty())
+    }
+
+    @Test
     fun `resume rejects a checkpoint that marks a later top-level step complete`() = runTest {
         val script = ScriptDefinition(
             id = "gap-resume",
