@@ -32,6 +32,44 @@ class SubAgentOrchestratorTest {
     }
 
     @Test
+    fun plannerAndCriticReceiveBoundedResearchHandoffWithOriginalTaskProvenance() = runBlocking {
+        val descriptions = java.util.concurrent.ConcurrentHashMap<SubAgentRole, String>()
+        val provider = object : AiProvider {
+            override val name = "handoff-fake"
+            override suspend fun generatePlan(task: AiTask) = AiPlanResult.Error("unused", name)
+            override suspend fun chat(task: AiTask): AiChatResult {
+                val role = SubAgentRole.entries.firstOrNull {
+                    task.systemInstruction == it.instruction
+                } ?: return AiChatResult.Error("unknown role", name)
+                descriptions[role] = task.description
+                return AiChatResult.Success(
+                    when (role) {
+                        SubAgentRole.RESEARCHER -> "research finding: dependency X must be checked"
+                        SubAgentRole.PLANNER -> "plan based on research"
+                        SubAgentRole.CRITIC -> "risk review based on research"
+                        SubAgentRole.SYNTHESIZER -> "synthesis"
+                    }
+                )
+            }
+        }
+
+        val task = "Составь проверяемый план"
+        val result = SubAgentOrchestrator({ provider }).run(task)
+
+        assertEquals(SubAgentRunStatus.COMPLETED, result.status)
+        assertEquals(task, descriptions[SubAgentRole.RESEARCHER])
+        for (role in listOf(SubAgentRole.PLANNER, SubAgentRole.CRITIC)) {
+            val handoff = descriptions[role]
+            assertNotNull(handoff)
+            assertTrue(handoff!!.contains(task))
+            assertTrue(handoff.contains("Отчёт исследователя"))
+            assertTrue(handoff.contains("research finding: dependency X must be checked"))
+        }
+        assertTrue(descriptions[SubAgentRole.PLANNER]!!.length <=
+            SubAgentBudget().maxTaskChars + SubAgentBudget().maxSynthesisInputChars)
+    }
+
+    @Test
     fun failedRoleDoesNotInventSuccessAndTeamReturnsPartialResult() = runBlocking {
         val result = SubAgentOrchestrator({ role ->
             if (role == SubAgentRole.CRITIC) FakeProvider("critic", fail = true) else FakeProvider(role.name)
