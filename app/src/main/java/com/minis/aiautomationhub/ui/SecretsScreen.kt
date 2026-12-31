@@ -43,6 +43,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.AppSecrets
+import com.minis.aiautomationhub.script.ScriptRepository
+import com.minis.aiautomationhub.script.ScriptSecretRequirements
+import com.minis.aiautomationhub.script.SecretInventory
 import com.minis.aiautomationhub.script.ModelGson
 import com.minis.aiautomationhub.backend.BackendClient
 import com.minis.aiautomationhub.backend.BackendResponse
@@ -164,6 +167,13 @@ fun SecretsScreen(
     var namesVersion by remember { mutableStateOf(0) }
     val names = remember(namesVersion) { AppSecrets.names().sorted() }
     val corruptedNames = remember(namesVersion) { AppSecrets.corruptedNames() }
+    val scripts = remember(namesVersion) { ScriptRepository.getInstance(context).getScripts() }
+    val requiredSecretNames = remember(scripts) {
+        scripts.flatMap { ScriptSecretRequirements.requiredNames(it) }.toSet()
+    }
+    val secretInventory = remember(namesVersion, requiredSecretNames) {
+        SecretInventory.inspect(requiredSecretNames)
+    }
 
     var newName by remember { mutableStateOf("") }
     var newValue by remember { mutableStateOf("") }
@@ -446,6 +456,52 @@ fun SecretsScreen(
                         color = if (msg.contains("сохранён")) colors.plot else colors.error,
                         modifier = Modifier.padding(top = 8.dp)
                     )
+                }
+            }
+
+            if (secretInventory.missingNames.isNotEmpty() ||
+                secretInventory.corruptedNames.any(requiredSecretNames::contains) ||
+                secretInventory.unusedNames.isNotEmpty()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = HubSpacing.screenPadding,
+                            top = 16.dp,
+                            end = HubSpacing.screenPadding
+                        )
+                ) {
+                    Text(
+                        text = "Инвентаризация секретов",
+                        style = typography.titleMedium,
+                        color = colors.onSurface
+                    )
+                    if (secretInventory.missingNames.isNotEmpty()) {
+                        Text(
+                            text = "Отсутствуют у сценариев: ${secretInventory.missingNames.sorted().joinToString(", ")}",
+                            style = typography.monoSmall,
+                            color = colors.error,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
+                    val requiredCorrupted = secretInventory.corruptedNames.intersect(requiredSecretNames).sorted()
+                    if (requiredCorrupted.isNotEmpty()) {
+                        Text(
+                            text = "Повреждены и нужны сценариям: ${requiredCorrupted.joinToString(", ")}",
+                            style = typography.monoSmall,
+                            color = colors.error,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
+                    if (secretInventory.unusedNames.isNotEmpty()) {
+                        Text(
+                            text = "Не используются сохранёнными сценариями: ${secretInventory.unusedNames.sorted().joinToString(", ")}",
+                            style = typography.monoSmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
                 }
             }
 
