@@ -54,6 +54,20 @@ data class ExecutionCheckpoint(
     val inFlightStepIds: Set<String> = emptySet()
 )
 
+/**
+ * Honest evidence summary. A successful tool response is not itself proof that the
+ * user's intended postcondition holds; until a verifier supplies evidence, successful
+ * actions remain explicitly unverified.
+ */
+data class ExecutionVerificationSummary(
+    val attemptedStepIds: Set<String> = emptySet(),
+    val completedStepIds: Set<String> = emptySet(),
+    val failedStepIds: Set<String> = emptySet(),
+    val verifiedStepIds: Set<String> = emptySet(),
+    val ambiguousStepIds: Set<String> = emptySet(),
+    val note: String = "Постусловия не проверены независимым проверяющим."
+)
+
 /** Результат исполнения сценария. */
 data class ExecutionResult(
     val status: ScriptStatus,
@@ -62,7 +76,8 @@ data class ExecutionResult(
     val error: String? = null,
     val toolResults: List<ToolResult> = emptyList(),
     /** Exact step that paused for explicit user approval. */
-    val confirmationStepId: String? = null
+    val confirmationStepId: String? = null,
+    val verification: ExecutionVerificationSummary = ExecutionVerificationSummary()
 )
 
 /** Движок исполнения сценариев. */
@@ -283,7 +298,8 @@ class ScriptEngine(
                 status = ScriptStatus.COMPLETED,
                 log = logLines.toList(),
                 durationMs = System.currentTimeMillis() - startTime,
-                toolResults = toolResults.toList()
+                toolResults = toolResults.toList(),
+                verification = verificationSummary()
             )
         } catch (e: ScriptExecutionException) {
             log("Ошибка: ${e.message}")
@@ -725,9 +741,33 @@ class ScriptEngine(
             // happened, so resume must fail closed instead of replaying the operation.
             throw ScriptExecutionException("TOOL_TIMEOUT")
         }
-        val result = raw.bounded(contract.maxOutputChars)
+        val result = raw.copy(
+            metadata = raw.metadata + ("stepId" to step.id)
+        ).bounded(contract.maxOutputChars)
         toolResults.add(result)
         return result
+    }
+
+    private fun verificationSummary(): ExecutionVerificationSummary {
+        val attempted = toolResults.mapNotNull { it.metadata["stepId"] as? String }.toSet()
+        val completed = toolResults.filter { it.success }
+            .mapNotNull { it.metadata["stepId"] as? String }.toSet()
+        val failed = toolResults.filterNot { it.success }
+            .mapNotNull { it.metadata["stepId"] as? String }.toSet()
+        return ExecutionVerificationSummary(
+            attemptedStepIds = attempted,
+            completedStepIds = completed,
+            failedStepIds = failed,
+            // No independent postcondition verifier is wired yet. Never infer verification
+            // solely from ToolResult.success.
+            verifiedStepIds = emptySet(),
+            ambiguousStepIds = inFlightStepIds.toSet(),
+            note = if (completed.isEmpty()) {
+                "Нет успешно завершённых шагов; постусловия не подтверждены."
+            } else {
+                "Выполнение инструмента завершилось, но постусловия не проверены независимым проверяющим."
+            }
+        )
     }
 
     internal fun ScriptStep.usesLeafToolTimeout(): Boolean = when (this) {
