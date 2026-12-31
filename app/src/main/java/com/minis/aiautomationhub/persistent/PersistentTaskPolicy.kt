@@ -163,3 +163,19 @@ fun transitionPersistentTask(
     if (!next.isStructurallyValid()) return deny(PersistentTransitionDenial.INVALID_SNAPSHOT)
     return PersistentTransitionResult.Allowed(next)
 }
+
+
+/**
+ * Resolve runner cancellation without overstating what was durably achieved.
+ * Stop wins over pause; pause is safe only at a verified checkpoint; every other
+ * cancellation is ambiguous and must require explicit recovery.
+ */
+internal fun persistentCancellationTarget(
+    stopRequested: Boolean,
+    pauseRequested: Boolean,
+    verifiedCheckpoint: Boolean
+): PersistentTaskState = when {
+    stopRequested -> PersistentTaskState.STOPPED
+    pauseRequested && verifiedCheckpoint -> PersistentTaskState.PAUSED
+    else -> PersistentTaskState.RECOVERY_REQUIRED
+}

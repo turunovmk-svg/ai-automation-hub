@@ -22,6 +22,7 @@ A user submits one task and the agent continues through bounded multi-step work 
 - Added coordinator regression coverage proving STOPPED is terminal and cannot be transitioned back to RUNNING, even with explicit resume/checkpoint flags.
 - Added restart coverage proving a persisted exact approval ID remains bound to the waiting task and cannot resume execution without a verified durable checkpoint.
 - The coordinator now reports a duplicate task ID as `ALREADY_EXISTS`, preserving history without mislabeling a normal conflict as storage failure. Reconciliation tests cover interrupted RUNNING/PAUSE_REQUESTED/PAUSED tasks and retry after unreadable storage.
+- Cancellation result mapping is a pure policy with regression tests: stop wins over pause, pause requires a verified checkpoint, and all other cancellations resolve to RECOVERY_REQUIRED. This tests the decision function, not Android coroutine/runner lifecycle.
 - These tests validate policy/coordinator safety only. They do not prove process-death-safe background execution or full runner integration under real Android lifecycle conditions.
 - Source verification gate: run the exact-head GitHub Actions checks after this test commit; process-death/device behavior remains unverified.
 

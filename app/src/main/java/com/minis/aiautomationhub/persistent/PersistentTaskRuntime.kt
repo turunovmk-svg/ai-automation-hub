@@ -9,7 +9,6 @@ import com.minis.aiautomationhub.script.PendingConfirmation
 import com.minis.aiautomationhub.script.UserConfirmationHandler
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
 
 sealed class PersistentExecutionResult {
     data class Finished(val status: ScriptStatus, val task: PersistentTaskSnapshot) : PersistentExecutionResult()
@@ -186,11 +185,11 @@ class PersistentTaskRuntime private constructor(
             finishResult(script, result)
         } catch (cancelled: CancellationException) {
             runner.cancel(script.id)
-            val target = when {
-                stopRequested.remove(script.id) -> PersistentTaskState.STOPPED
-                pauseRequested.remove(script.id) -> if (runner.hasVerifiedCheckpoint(script)) PersistentTaskState.PAUSED else PersistentTaskState.RECOVERY_REQUIRED
-                else -> PersistentTaskState.RECOVERY_REQUIRED
-            }
+            val target = persistentCancellationTarget(
+                stopRequested = stopRequested.remove(script.id),
+                pauseRequested = pauseRequested.remove(script.id),
+                verifiedCheckpoint = runner.hasVerifiedCheckpoint(script)
+            )
             val transitioned = coordinator.transition(
                 script.id, target, PersistentTransitionContext(System.currentTimeMillis()),
                 nextCompletedSteps = latestCompletedSteps(script.id)
@@ -214,11 +213,11 @@ class PersistentTaskRuntime private constructor(
     private fun finishResult(script: ScriptDefinition, result: com.minis.aiautomationhub.script.ExecutionResult): PersistentExecutionResult {
         val target = when (result.status) {
             ScriptStatus.COMPLETED -> PersistentTaskState.COMPLETED
-            ScriptStatus.CANCELLED -> when {
-                stopRequested.remove(script.id) -> PersistentTaskState.STOPPED
-                pauseRequested.remove(script.id) -> if (runner.hasVerifiedCheckpoint(script)) PersistentTaskState.PAUSED else PersistentTaskState.RECOVERY_REQUIRED
-                else -> PersistentTaskState.RECOVERY_REQUIRED
-            }
+            ScriptStatus.CANCELLED -> persistentCancellationTarget(
+                stopRequested = stopRequested.remove(script.id),
+                pauseRequested = pauseRequested.remove(script.id),
+                verifiedCheckpoint = runner.hasVerifiedCheckpoint(script)
+            )
             ScriptStatus.WAITING_CONFIRMATION -> PersistentTaskState.WAITING_APPROVAL
             ScriptStatus.FAILED -> PersistentTaskState.FAILED
             else -> PersistentTaskState.FAILED
