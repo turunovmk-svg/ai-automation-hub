@@ -158,6 +158,30 @@ class PersistentTaskCoordinatorTest {
     }
 
     @Test
+    fun ambiguousPersistentExecutionFailuresRequireRecovery() {
+        listOf(
+            "CHECKPOINT_PERSISTENCE_FAILED",
+            "PERSISTENT_PROGRESS_PERSISTENCE_FAILED",
+            "AMBIGUOUS_IN_FLIGHT_STEP",
+            "UNSAFE_CONDITIONAL_GRAPH_RESUME",
+            "UNSAFE_CONTROL_FLOW_RESUME",
+            "INVALID_RESUME_CHECKPOINT",
+            "RESUME_CHECKPOINT_MISSING_OR_INVALID",
+            "CHECKPOINT_REQUIRES_EXPLICIT_RESUME",
+            "UNEXPECTED_STEP_ERROR"
+        ).forEach { error ->
+            assertEquals(PersistentTaskState.RECOVERY_REQUIRED, persistentFailureTarget(error))
+        }
+    }
+
+    @Test
+    fun deterministicPreflightFailuresRemainTerminal() {
+        assertEquals(PersistentTaskState.FAILED, persistentFailureTarget("VALIDATION_FAILED"))
+        assertEquals(PersistentTaskState.FAILED, persistentFailureTarget("HTTP_STEP_FAILED"))
+        assertEquals(PersistentTaskState.FAILED, persistentFailureTarget(null))
+    }
+
+    @Test
     fun storageFailurePreventsStateTransitionFromBeingReportedAsApplied() {
         val coordinator = FakeDocument(failWrite = true).coordinator()
         val result = coordinator.create("task-1", limits, 1_000L)
