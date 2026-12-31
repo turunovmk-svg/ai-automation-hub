@@ -9,6 +9,9 @@ import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.PendingConfirmation
 import com.minis.aiautomationhub.script.UserConfirmationHandler
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import java.util.concurrent.ConcurrentHashMap
 import java.util.UUID
 
@@ -78,6 +81,9 @@ class PersistentTaskRuntime private constructor(
     }
 
     private val appContext = context.applicationContext
+    // A Compose screen may disappear while a run is active. Keep accepted work in a
+    // process-level scope; explicit pause/stop and process-restart recovery remain authoritative.
+    private val executionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val stopRequested = ConcurrentHashMap.newKeySet<String>()
     private val pauseRequested = ConcurrentHashMap.newKeySet<String>()
     private val activeTaskByScript = ConcurrentHashMap<String, String>()
@@ -113,7 +119,9 @@ class PersistentTaskRuntime private constructor(
             activeTaskByScript.remove(script.id, taskId)
             return PersistentExecutionResult.Rejected((started as PersistentCommandResult.Rejected).reason)
         }
-        return execute(script, taskId, resume = false, confirmationHandler = confirmationHandler)
+        return awaitPersistentExecution(executionScope) {
+            execute(script, taskId, resume = false, confirmationHandler = confirmationHandler)
+        }
     }
 
     suspend fun resume(
@@ -147,7 +155,9 @@ class PersistentTaskRuntime private constructor(
             activeTaskByScript.remove(script.id, taskId)
             return PersistentExecutionResult.Rejected((resumed as PersistentCommandResult.Rejected).reason)
         }
-        return execute(script, taskId, resume = true, confirmationHandler = confirmationHandler)
+        return awaitPersistentExecution(executionScope) {
+            execute(script, taskId, resume = true, confirmationHandler = confirmationHandler)
+        }
     }
 
     /** Approve only the exact persisted confirmation for this durable run and script. */
@@ -182,7 +192,8 @@ class PersistentTaskRuntime private constructor(
             activeTaskByScript.remove(script.id, taskId)
             return PersistentExecutionResult.Rejected((runningState as PersistentCommandResult.Rejected).reason)
         }
-        return try {
+        return awaitPersistentExecution(executionScope) {
+            try {
             finishResult(script, taskId, runner.approvePending(script))
         } catch (cancelled: CancellationException) {
             runner.cancel(script.id)
@@ -197,8 +208,9 @@ class PersistentTaskRuntime private constructor(
             // Approval may have crossed an external side-effect boundary before throwing.
             // Do not report a clean terminal failure that invites a potentially unsafe replay.
             markRecoveryRequired(taskId)
-        } finally {
-            activeTaskByScript.remove(script.id, taskId)
+            } finally {
+                activeTaskByScript.remove(script.id, taskId)
+            }
         }
     }
 
