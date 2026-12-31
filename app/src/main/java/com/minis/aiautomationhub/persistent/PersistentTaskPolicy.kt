@@ -190,3 +190,8 @@ internal fun persistentCancellationTarget(
     pauseRequested && verifiedCheckpoint -> PersistentTaskState.PAUSED
     else -> PersistentTaskState.RECOVERY_REQUIRED
 }
+
+
+/** Keep the stop control available while a requested pause is waiting for runner cancellation. */
+internal fun persistentTaskShowsLiveControls(state: PersistentTaskState): Boolean =
+    state == PersistentTaskState.RUNNING || state == PersistentTaskState.PAUSE_REQUESTED

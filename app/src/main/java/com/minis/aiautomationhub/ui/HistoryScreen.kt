@@ -218,9 +218,10 @@ fun HistoryScreen(
                                     shape = HubShape.none
                                 ) { Text("ПРОВЕРИТЬ ЧЕКПОИНТ И ВОЗОБНОВИТЬ", style = typography.monoSmall, color = colors.warning) }
                             }
-                            if (task.state == PersistentTaskState.RUNNING) {
+                            if (persistentTaskShowsLiveControls(task.state)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
+                                        enabled = task.state == PersistentTaskState.RUNNING,
                                         onClick = {
                                             val accepted = PersistentTaskRuntime.getInstance(context).requestPause(task.taskId)
                                             persistentActionMessage = if (accepted) {
@@ -233,7 +234,7 @@ fun HistoryScreen(
                                         modifier = Modifier.height(HubComponent.ghostButtonHeight),
                                         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                                         shape = HubShape.none
-                                    ) { Text("ПАУЗА", style = typography.monoSmall, color = colors.warning) }
+                                    ) { Text(if (task.state == PersistentTaskState.RUNNING) "ПАУЗА" else "ПАУЗА ЗАПРОШЕНА", style = typography.monoSmall, color = colors.warning) }
                                     Button(
                                         onClick = {
                                             val accepted = PersistentTaskRuntime.getInstance(context).requestStop(task.taskId)

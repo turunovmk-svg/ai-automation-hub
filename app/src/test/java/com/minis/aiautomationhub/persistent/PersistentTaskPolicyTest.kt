@@ -164,6 +164,14 @@ class PersistentTaskPolicyTest {
     }
 
     @Test
+    fun stopControlRemainsVisibleWhilePauseIsPending() {
+        assertTrue(persistentTaskShowsLiveControls(PersistentTaskState.RUNNING))
+        assertTrue(persistentTaskShowsLiveControls(PersistentTaskState.PAUSE_REQUESTED))
+        assertEquals(false, persistentTaskShowsLiveControls(PersistentTaskState.PAUSED))
+        assertEquals(false, persistentTaskShowsLiveControls(PersistentTaskState.COMPLETED))
+    }
+
+    @Test
     fun eachAllowedTransitionAdvancesRevisionAndTimestamp() {
         val current = snapshot(PersistentTaskState.RUNNING)
         val result = transitionPersistentTask(current, PersistentTaskState.PAUSE_REQUESTED, context())
