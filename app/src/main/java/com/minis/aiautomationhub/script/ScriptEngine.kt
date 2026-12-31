@@ -3,6 +3,8 @@ package com.minis.aiautomationhub.script
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.sync.Mutex
 
 /** Защита от бесконечных/ресурсоёмких циклов (паспорт §4.1). */
@@ -701,12 +703,40 @@ class ScriptEngine(
     }
 
     private suspend fun executeStep(step: ScriptStep): ToolResult {
-        // Apply the shared output budget at the last common boundary, regardless of
-        // which adapter produced the result. Keep structured status/failure metadata.
+        // Enforce the shared budget at the common boundary. Structured control-flow
+        // parents and Delay own their own lifecycle and must not be cut off by a
+        // leaf-tool timeout.
         val contract = ToolExecutionContract.forStep(step)
-        val result = step.executeTool(context).bounded(contract.maxOutputChars)
+        val raw = try {
+            if (step.usesLeafToolTimeout()) {
+                withTimeout(contract.timeoutMs) { step.executeTool(context) }
+            } else {
+                step.executeTool(context)
+            }
+        } catch (timeout: TimeoutCancellationException) {
+            val failure = ToolResult.error(
+                message = "Инструмент превысил лимит времени",
+                metadata = mapOf("timeoutMs" to contract.timeoutMs),
+                failureKind = ToolFailureKind.TIMEOUT,
+                retryable = false
+            ).bounded(contract.maxOutputChars)
+            toolResults.add(failure)
+            // Keep the in-flight marker: after a timeout an external effect may have
+            // happened, so resume must fail closed instead of replaying the operation.
+            throw ScriptExecutionException("TOOL_TIMEOUT")
+        }
+        val result = raw.bounded(contract.maxOutputChars)
         toolResults.add(result)
         return result
+    }
+
+    internal fun ScriptStep.usesLeafToolTimeout(): Boolean = when (this) {
+        is ScriptStep.Condition,
+        is ScriptStep.Loop,
+        is ScriptStep.Foreach,
+        is ScriptStep.UserConfirmation,
+        is ScriptStep.Delay -> false
+        else -> true
     }
 
     private fun trackSecretDerivation(name: String, raw: ScriptValue) {

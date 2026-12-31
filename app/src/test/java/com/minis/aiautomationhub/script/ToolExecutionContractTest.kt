@@ -7,6 +7,15 @@ import org.junit.Test
 
 class ToolExecutionContractTest {
     @Test
+    fun `timeout policy does not wrap structured control flow or delay steps`() {
+        assertEquals(false, ScriptStep.Delay(5).usesLeafToolTimeout())
+        assertEquals(false, ScriptStep.Loop(count = 2, steps = emptyList()).usesLeafToolTimeoutForTest())
+        assertEquals(false, ScriptStep.Foreach(collection = "items", itemVariable = "item", steps = emptyList()).usesLeafToolTimeoutForTest())
+        assertTrue(ScriptStep.HttpRequest(method = "GET", url = "https://example.com").usesLeafToolTimeoutForTest())
+        assertTrue(ScriptStep.Notification("title", "body").usesLeafToolTimeoutForTest())
+    }
+
+    @Test
     fun `read-only HTTP is retry-safe only when transport confirms no effect`() {
         val contract = ToolExecutionContract.forStep(
             ScriptStep.HttpRequest(method = "GET", url = "https://example.com", id = "get")
