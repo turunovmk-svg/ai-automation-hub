@@ -215,7 +215,12 @@ class ScriptEngine(
                 resumeFrom.inFlightStepIds == null ||
                 resumeFrom.variables.keys.any { it.isBlank() } ||
                 !resumeFrom.variables.keys.containsAll(resumeFrom.secretDerivedVariables) ||
-                !collectKnownStepIdsIterative(script.steps).containsAll(resumeFrom.completedStepIds)
+                !collectKnownStepIdsIterative(script.steps).containsAll(resumeFrom.completedStepIds) ||
+                !isCompletedProgressConsistent(
+                    script.steps,
+                    resumeFrom.completedStepIds,
+                    allowNonSequentialTopLevel = hasManualGraph
+                )
             )) {
             return ExecutionResult(
                 status = ScriptStatus.FAILED,
@@ -789,6 +794,100 @@ class ScriptEngine(
         private val VARIABLE_PATTERN = Regex("""\{\{([A-Za-z_][A-Za-z0-9_]*)}}""")
         private val SECRET_PATTERN = Regex("""\{\{secret:([^}]+)}}""")
     }
+}
+
+/**
+ * Reject checkpoint completion sets that could skip work or claim impossible nested progress.
+ * Repeated bodies intentionally do not persist per-step completion; their descendants therefore
+ * must never be treated as completed checkpoint work until iteration-aware cursors are implemented.
+ */
+internal fun isCompletedProgressConsistent(
+    steps: List<ScriptStep>,
+    completedStepIds: Set<String>,
+    allowNonSequentialTopLevel: Boolean
+): Boolean {
+    if (!allowNonSequentialTopLevel) {
+        var foundGap = false
+        for (step in steps) {
+            val completed = step.id in completedStepIds
+            if (!completed) foundGap = true
+            else if (foundGap) return false
+        }
+    }
+
+    data class Pending(
+        val step: ScriptStep,
+        val ancestors: List<String>,
+        val insideRepeatedBody: Boolean
+    )
+
+    fun containsCompleted(roots: List<ScriptStep>): Boolean {
+        val pending = ArrayDeque<ScriptStep>()
+        roots.asReversed().forEach(pending::addLast)
+        while (pending.isNotEmpty()) {
+            val step = pending.removeLast()
+            if (step.id in completedStepIds) return true
+            when (step) {
+                is ScriptStep.Condition -> {
+                    step.onTrue.asReversed().forEach(pending::addLast)
+                    step.onFalse.asReversed().forEach(pending::addLast)
+                }
+                is ScriptStep.Foreach -> step.body.asReversed().forEach(pending::addLast)
+                is ScriptStep.Loop -> step.body.asReversed().forEach(pending::addLast)
+                is ScriptStep.UserConfirmation -> {
+                    step.onConfirm.asReversed().forEach(pending::addLast)
+                    step.onCancel.asReversed().forEach(pending::addLast)
+                }
+                else -> Unit
+            }
+        }
+        return false
+    }
+
+    val pending = ArrayDeque<Pending>()
+    steps.asReversed().forEach { pending.addLast(Pending(it, emptyList(), false)) }
+    while (pending.isNotEmpty()) {
+        val current = pending.removeLast()
+        val step = current.step
+        val completed = step.id in completedStepIds
+        if (completed && current.ancestors.any { it !in completedStepIds }) return false
+        if (current.insideRepeatedBody && completed) return false
+
+        when (step) {
+            is ScriptStep.Condition -> {
+                if (containsCompleted(step.onTrue) && containsCompleted(step.onFalse)) return false
+                step.onTrue.asReversed().forEach {
+                    pending.addLast(Pending(it, current.ancestors + step.id, current.insideRepeatedBody))
+                }
+                step.onFalse.asReversed().forEach {
+                    pending.addLast(Pending(it, current.ancestors + step.id, current.insideRepeatedBody))
+                }
+            }
+            is ScriptStep.Foreach -> {
+                if (containsCompleted(step.body)) return false
+                step.body.asReversed().forEach {
+                    pending.addLast(Pending(it, current.ancestors + step.id, true))
+                }
+            }
+            is ScriptStep.Loop -> {
+                if (containsCompleted(step.body)) return false
+                step.body.asReversed().forEach {
+                    pending.addLast(Pending(it, current.ancestors + step.id, true))
+                }
+            }
+            is ScriptStep.UserConfirmation -> {
+                if (containsCompleted(step.onConfirm) && containsCompleted(step.onCancel)) return false
+                step.onConfirm.asReversed().forEach {
+                    pending.addLast(Pending(it, current.ancestors + step.id, current.insideRepeatedBody))
+                }
+                step.onCancel.asReversed().forEach {
+                    pending.addLast(Pending(it, current.ancestors + step.id, current.insideRepeatedBody))
+                }
+            }
+            else -> Unit
+        }
+    }
+    return true
 }
 
 /**

@@ -196,3 +196,11 @@ Acceptance:
 
 ## First implementation batch
 Start with Package 1, specifically iteration-aware checkpoints for Loop/Foreach and nested control flow. Preserve the current fail-closed behavior until the new checkpoint format and tests can prove safe continuation. The first code batch must include the checkpoint schema, serialization/validation, resume cursor semantics, and regression tests for interruption at multiple iteration positions. Do not loosen the guard without these tests.
+
+
+## Package 1 implementation checkpoint — first safety batch
+
+- Added semantic checkpoint-progress validation before resume: sequential top-level progress must be a prefix; completed nested steps require completed control parents; mutually exclusive branches cannot both be represented as completed; loop/foreach body steps cannot masquerade as durable per-step completions.
+- Added regression coverage proving malformed progress is rejected before external side effects.
+- This is a safety hardening step, not iteration-aware loop resume. Loop/Foreach continuation remains fail-closed until the checkpoint schema carries an exact control-flow cursor and tests prove iteration-safe resume.
+- Exact-head CI is required before marking this batch VERIFIED.

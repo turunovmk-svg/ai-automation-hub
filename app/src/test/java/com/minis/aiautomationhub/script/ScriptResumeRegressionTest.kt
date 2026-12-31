@@ -146,6 +146,69 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
+    fun `resume rejects a checkpoint that marks a later top-level step complete`() = runTest {
+        val script = ScriptDefinition(
+            id = "gap-resume",
+            name = "No skipped prefix",
+            steps = listOf(
+                ScriptStep.Notification("first", "must-run", id = "first"),
+                ScriptStep.Notification("second", "must-not-be-skipped", id = "second")
+            )
+        )
+        val host = CountingHost()
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            completedStepIds = setOf("second"),
+            workflowFingerprint = executionFingerprint(script)
+        )
+
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertTrue("Invalid progress must not trigger side effects", host.sent.isEmpty())
+    }
+
+    @Test
+    fun `completed nested steps require completed control parents`() {
+        val branch = ScriptStep.Condition(
+            left = ScriptValue.Num(1.0),
+            operator = "==",
+            right = ScriptValue.Num(1.0),
+            onTrue = listOf(ScriptStep.Log("nested", id = "nested")),
+            onFalse = emptyList(),
+            id = "condition"
+        )
+
+        assertFalse(isCompletedProgressConsistent(listOf(branch), setOf("nested"), false))
+        assertTrue(isCompletedProgressConsistent(listOf(branch), setOf("condition", "nested"), false))
+    }
+
+    @Test
+    fun `repeated loop body steps cannot be marked as durable completions`() {
+        val loop = ScriptStep.Loop(
+            count = 2,
+            body = listOf(ScriptStep.Log("iteration", id = "iteration-step")),
+            id = "loop"
+        )
+
+        assertFalse(isCompletedProgressConsistent(listOf(loop), setOf("loop", "iteration-step"), false))
+        assertTrue(isCompletedProgressConsistent(listOf(loop), setOf("loop"), false))
+    }
+
+    @Test
+    fun `sequential checkpoints cannot skip an incomplete earlier step`() {
+        val steps = listOf(
+            ScriptStep.Log("first", id = "first"),
+            ScriptStep.Log("second", id = "second")
+        )
+        assertFalse(isCompletedProgressConsistent(steps, setOf("second"), false))
+        assertTrue(isCompletedProgressConsistent(steps, setOf("first"), false))
+        assertTrue(isCompletedProgressConsistent(steps, setOf("second"), true))
+    }
+
+    @Test
     fun `checkpoint serialization round trip preserves completed ids and variables`() {
         val original = ExecutionCheckpoint(
             scriptId = "s4",

@@ -127,3 +127,11 @@ Only start these after the P0 safety and reliability gates. These are prioritize
 ## Canonical product roadmap
 
 The full feature roadmap, ordered implementation packages, acceptance criteria, preserved ideas, and current evidence snapshot live in [docs/MASTER_PRODUCT_ROADMAP.md](docs/MASTER_PRODUCT_ROADMAP.md). This file remains the actionable issue/backlog register; do not delete deferred ideas merely because a package is temporarily out of scope. Before starting a package, reconcile its acceptance criteria with the requirements ledger and relevant design specs.
+
+
+## Package 1 — reliable execution core (active)
+- [x] Reject impossible checkpoint completion sets that could skip earlier sequential steps or claim impossible nested/repeated-body progress; add regression tests.
+- [ ] Implement durable run IDs and source-scenario mapping without checkpoint/approval collisions.
+- [ ] Add iteration-aware Loop/Foreach and nested-control checkpoint cursor; keep current fail-closed behavior until full resume tests pass.
+- [ ] Add pause/stop/approval/process-interruption runtime integration tests and explicit ambiguous-side-effect recovery.
+- [ ] Verify exact-head CI; do not package APK or run device tests without explicit approval.

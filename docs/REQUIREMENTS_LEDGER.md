@@ -2499,3 +2499,11 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Do not interpret this roadmap as proof that a feature exists. Every capability remains VERIFIED / PARTIAL / MISSING / UNVERIFIED until exact source, tests, and verification evidence support the status.
 - First implementation batch: iteration-aware checkpoint/resume for Loop/Foreach and nested control flow. The current engine intentionally fails closed for incomplete loop checkpoints because the persisted state does not yet capture the active iteration/cursor. Preserve that guard until schema, engine, runner validation, and regression tests are updated together.
 - Safety constraints: PR #23 remains open/Draft/unmerged; base/main SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; no APK packaging, device testing, merge, deployment, release, or production configuration changes without explicit approval.
+
+
+## Package 1 — checkpoint progress integrity hardening (in progress)
+
+- Change: `isCompletedProgressConsistent` now validates the checkpoint completion set against workflow control structure before resume. Linear workflows cannot claim later top-level steps complete across a gap; nested completion requires its control parent to be completed; mutually exclusive branch completion cannot be combined; repeated Loop/Foreach body steps cannot be treated as durable completion markers.
+- Tests added in `ScriptResumeRegressionTest`: malformed later-step completion is rejected before host side effects, nested parent/child consistency, repeated-body completion rejection, and sequential-prefix validation.
+- Status: **UNVERIFIED pending exact-head CI**. This does not yet implement iteration-aware loop continuation. Existing loop resume guard remains fail-closed.
+- Safety boundary unchanged: PR #23 open/Draft/unmerged, `main` unchanged, no APK packaging/device tests/merge/deploy/release.

@@ -46,7 +46,9 @@ internal fun isCheckpointStructurallyValid(
     expectedScriptId: String,
     expectedFingerprint: String,
     stepCount: Int,
-    knownStepIds: Set<String>
+    knownStepIds: Set<String>,
+    workflowSteps: List<ScriptStep>,
+    hasManualGraph: Boolean
 ): Boolean = try {
     checkpoint.scriptId == expectedScriptId &&
         !checkpoint.invalidated &&
@@ -59,7 +61,12 @@ internal fun isCheckpointStructurallyValid(
         checkpoint.secretDerivedVariables != null &&
         checkpoint.variables.keys.none { it.isBlank() } &&
         checkpoint.variables.keys.containsAll(checkpoint.secretDerivedVariables) &&
-        knownStepIds.containsAll(checkpoint.completedStepIds)
+        knownStepIds.containsAll(checkpoint.completedStepIds) &&
+        isCompletedProgressConsistent(
+            workflowSteps,
+            checkpoint.completedStepIds,
+            allowNonSequentialTopLevel = hasManualGraph
+        )
 } catch (_: Exception) {
     false
 }
@@ -611,7 +618,10 @@ class ScriptRunner(
                     expectedScriptId = script.id,
                     expectedFingerprint = executionFingerprint(script),
                     stepCount = script.steps.size,
-                    knownStepIds = collectKnownStepIdsIterative(script.steps)
+                    knownStepIds = collectKnownStepIdsIterative(script.steps),
+                    workflowSteps = script.steps,
+                    hasManualGraph = script.connections.values.any { it.isNotEmpty() } ||
+                        script.connectionPorts.values.any { ports -> ports.values.any { it.isNotEmpty() } }
                 )
             ) return null
             checkpoint
