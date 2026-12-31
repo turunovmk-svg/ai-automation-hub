@@ -84,7 +84,11 @@ fun HistoryScreen(
         }
     }
 
-    LaunchedEffect(persistentRepository) { refreshPersistentTasks() }
+    LaunchedEffect(persistentRepository) {
+        // Initialize the process singleton so restart recovery runs before displaying persisted state.
+        PersistentTaskRuntime.getInstance(context)
+        refreshPersistentTasks()
+    }
 
     // Repository snapshots are not observable: refresh when returning to the app.
     val lifecycleOwner = LocalLifecycleOwner.current
