@@ -608,22 +608,24 @@ class ScriptEngineTest {
     }
 
     @Test
-    fun `loop limited by engine safety limit`() = runTest {
+    fun `loop count above safety limit fails explicitly without partial execution`() = runTest {
         val script = ScriptDefinition(
-            id = "s1", name = "Огромный цикл",
+            id = "oversized-loop",
+            name = "Oversized loop",
             steps = listOf(
                 ScriptStep.Loop(
-                    count = 5000, // > MAX_LOOP_ITERATIONS (1000)
-                    body = listOf(ScriptStep.Log("итерация", id = "l1")),
-                    id = "loop1"
+                    count = MAX_LOOP_ITERATIONS + 1,
+                    body = listOf(ScriptStep.Log("iteration-must-not-run", id = "loop-body")),
+                    id = "oversized-loop-control"
                 )
             )
         )
+
         val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
-        // Движок ограничивает до MAX_LOOP_ITERATIONS и завершается успешно
-        assertEquals(ScriptStatus.COMPLETED, result.status)
-        val iterations = result.log.count { it == "итерация" }
-        assertTrue("Ожидалось ≤1000 итераций, было $iterations", iterations <= MAX_LOOP_ITERATIONS)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error?.contains("Количество итераций Loop должно быть") == true)
+        assertTrue("An oversized loop must not silently run only a prefix", result.log.none { it == "iteration-must-not-run" })
     }
 
     @Test
