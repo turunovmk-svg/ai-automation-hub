@@ -5,11 +5,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PersistentTaskRepositoryTest {
-    private class FakeDocument(var raw: String? = null, var readable: Boolean = true, var failWrite: Boolean = false) {
+    private class FakeDocument(
+        var raw: String? = null,
+        var readable: Boolean = true,
+        var failWrite: Boolean = false,
+        var unreadableAfterWrite: Boolean = false,
+        var corruptAfterWrite: Boolean = false
+    ) {
         fun repository() = PersistentTaskRepository(
             readDocument = { PersistentDocumentRead(readable, raw) },
             writeDocument = { value ->
-                if (failWrite) false else { raw = value; true }
+                if (failWrite) false else {
+                    raw = if (corruptAfterWrite) "$value-corrupted" else value
+                    if (unreadableAfterWrite) readable = false
+                    true
+                }
             }
         )
     }
@@ -61,6 +71,40 @@ class PersistentTaskRepositoryTest {
             PersistentStoreFailure.WRITE_FAILED,
             (brokenWrite.save(snapshot()) as PersistentTaskWriteResult.Failure).reason
         )
+    }
+
+    @Test
+    fun writeIsNotReportedAsSavedWhenReadbackDiffersFromCommittedDocument() {
+        val repository = FakeDocument(corruptAfterWrite = true).repository()
+        val result = repository.save(snapshot())
+        assertEquals(
+            PersistentStoreFailure.WRITE_FAILED,
+            (result as PersistentTaskWriteResult.Failure).reason
+        )
+    }
+
+    @Test
+    fun writeIsNotReportedAsSavedWhenStorageBecomesUnreadableDuringVerification() {
+        val repository = FakeDocument(unreadableAfterWrite = true).repository()
+        val result = repository.save(snapshot())
+        assertEquals(
+            PersistentStoreFailure.STORAGE_UNAVAILABLE,
+            (result as PersistentTaskWriteResult.Failure).reason
+        )
+    }
+
+    @Test
+    fun taskCountLimitIsEnforcedWithoutDroppingExistingTasks() {
+        val fake = FakeDocument()
+        val repository = fake.repository()
+        repeat(100) { index ->
+            assertTrue(repository.save(snapshot(id = "task-$index")) is PersistentTaskWriteResult.Saved)
+        }
+        assertEquals(
+            PersistentStoreFailure.TASK_LIMIT_REACHED,
+            (repository.save(snapshot(id = "task-over-limit")) as PersistentTaskWriteResult.Failure).reason
+        )
+        assertEquals(100, (repository.list() as PersistentTaskStoreResult.Success).tasks.size)
     }
 
     @Test
