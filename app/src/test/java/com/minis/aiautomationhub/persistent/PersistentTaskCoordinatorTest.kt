@@ -209,4 +209,24 @@ class PersistentTaskCoordinatorTest {
         )
     }
 
+    @Test
+    fun startupReconciliationIsIdempotentAndPreservesTerminalHistory() {
+        val coordinator = FakeDocument().coordinator()
+        coordinator.create("completed", limits, 1_000L)
+        coordinator.transition("completed", PersistentTaskState.RUNNING, context())
+        coordinator.transition("completed", PersistentTaskState.COMPLETED, context(now = 3_000L))
+        coordinator.create("interrupted", limits, 1_000L)
+        coordinator.transition("interrupted", PersistentTaskState.RUNNING, context())
+
+        val first = coordinator.reconcileAfterProcessRestart(4_000L)
+        assertEquals(1, first.size)
+        assertTrue(first.single() is PersistentCommandResult.Applied)
+        val second = coordinator.reconcileAfterProcessRestart(5_000L)
+        assertTrue(second.isEmpty())
+
+        val tasks = (coordinator.list() as PersistentTaskStoreResult.Success).tasks
+        assertEquals(PersistentTaskState.COMPLETED, tasks.single { it.taskId == "completed" }.state)
+        assertEquals(PersistentTaskState.RECOVERY_REQUIRED, tasks.single { it.taskId == "interrupted" }.state)
+    }
+
 }
