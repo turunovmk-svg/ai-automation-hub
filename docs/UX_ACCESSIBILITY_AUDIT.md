@@ -19,6 +19,8 @@ Scope: source-level review of the Android Compose application. This document rec
 
 ## Findings requiring implementation or proof
 
+- **MCP error redaction (source fix in current batch):** connection setup, connection tests, and tool-list errors previously surfaced transport error text without consistently redacting URL query credentials and bearer tokens. UI paths now pass untrusted transport messages through `McpValidator.redactSensitiveText`; regression tests cover URL credentials/query data, bearer tokens, inline secret assignments, and message length. Exact-head CI pending.
+
 0. **Accessible step selection (source fix in current batch):** the clickable step title in the list editor exposed a Button role but no spoken action label. It now announces `Выбрать шаг: <название шага>`; verify by exact-head CI. TalkBack behavior still requires device validation.
 
 1. **Persistent runner identity (source fixed; exact-head CI pending):** constructing a new `PersistentTaskRuntime` for each History button created a fresh `ScriptRunner`, so pause/stop could not reach the runner started from Routes. The runtime is now exposed through a process singleton and both launch/control screens use that shared instance. This only solves in-process identity; it does not keep work alive after process death.

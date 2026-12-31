@@ -88,7 +88,7 @@ fun ConnectionsScreen(
                 if (mcpClient.getServerConfig(config.id) == null) {
                     when (val result = mcpClient.connect(config)) {
                         is McpConnectionResult.Success -> Unit
-                        is McpConnectionResult.AuthFailed -> addError = "Ошибка авторизации MCP-сервера: " + result.message
+                        is McpConnectionResult.AuthFailed -> addError = "Ошибка авторизации MCP-сервера: " + McpValidator.redactSensitiveText(result.message)
                         is McpConnectionResult.Error -> addError = McpValidator.redactSensitiveText(result.message)
                     }
                 }
@@ -104,7 +104,7 @@ fun ConnectionsScreen(
             when (val result = onTestConnection(config)) {
                 is McpConnectionResult.Success -> addError = null
                 is McpConnectionResult.AuthFailed -> addError = "Ошибка авторизации MCP-сервера. Проверьте токен и заголовки."
-                is McpConnectionResult.Error -> addError = result.message
+                is McpConnectionResult.Error -> addError = McpValidator.redactSensitiveText(result.message)
             }
         } catch (_: Exception) {
             addError = "Не удалось проверить MCP-подключение. Проверьте URL, сеть и авторизацию."
@@ -147,8 +147,8 @@ fun ConnectionsScreen(
                     showAddDialog = false
                     connectionRevision++
                 }
-                is McpConnectionResult.AuthFailed -> { addError = "Ошибка авторизации: " + result.message; connectionRevision++ }
-                is McpConnectionResult.Error -> { addError = result.message; connectionRevision++ }
+                is McpConnectionResult.AuthFailed -> { addError = "Ошибка авторизации: " + McpValidator.redactSensitiveText(result.message); connectionRevision++ }
+                is McpConnectionResult.Error -> { addError = McpValidator.redactSensitiveText(result.message); connectionRevision++ }
             }
         } catch (e: Exception) {
             addError = "Не удалось подключить MCP-сервер. Проверьте URL, сеть и авторизацию."

@@ -66,8 +66,8 @@ fun McpToolsScreen(
             val result = mcpClient.listTools(connections.firstOrNull { it.state == com.minis.aiautomationhub.mcp.McpConnectionState.CONNECTED }?.serverId ?: "")
             when (result) {
                 is McpToolsResult.Success -> tools = result.tools
-                is McpToolsResult.Error -> errorMessage = result.message
-                is McpToolsResult.AuthFailed -> errorMessage = "Требуется повторная авторизация: ${result.message}"
+                is McpToolsResult.Error -> errorMessage = McpValidator.redactSensitiveText(result.message)
+                is McpToolsResult.AuthFailed -> errorMessage = "Требуется повторная авторизация: ${McpValidator.redactSensitiveText(result.message)}"
             }
         } catch (e: Exception) {
             errorMessage = "Не удалось загрузить инструменты. Проверьте подключение и настройки MCP."
