@@ -2418,3 +2418,13 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Package 4 capability status remains: AI text-to-editable-workflow end-to-end **UNVERIFIED**; browser plan-act-observe-verify and prompt-injection containment **PARTIAL/UNVERIFIED end-to-end**; MCP/provider contract tests **PARTIAL**; bundled llama.cpp inference **UNVERIFIED**; cloud dispatch/sync/idempotency against deployed authenticated Worker/D1 **UNVERIFIED and production activation blocked**.
 - New source batch awaiting exact-head CI after commits `81ba7aaa1bea30cc432763ef35619670457a90bd` and `d2e15927674a519c348934930292fd5381eb03dd`. Do not upgrade statuses until checks and capability-specific tests pass.
 - PR #23 remains open/Draft/unmerged; protected `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, deployment, or release.
+
+
+## Package 4 AI JSON parser hardening — 2026-12-31
+
+- Defect: `WorkflowValidator.extractJsonObject` previously counted `{`/`}` inside quoted string values, so valid model responses containing braces could be truncated and rejected or parsed incorrectly.
+- Fix: extraction now tracks whether it is inside a JSON string and handles backslash escapes before interpreting structural braces. Added `WorkflowJsonExtractionTest` coverage for brace characters in values, escaped quotes, and missing/unclosed objects.
+- Status: **implementation committed; exact-head CI pending**. This does not establish end-to-end AI workflow generation; provider network behavior, schema compatibility, user approval, editable-plan persistence, and execution handoff remain separate gates.
+- Package 3 Persistent Mode remains **PARTIAL**: connected background runner, durable action-level checkpoints, cancellation, approval round-trip, replay/idempotency after process death, and control/recovery UI are not yet verified as a complete user flow.
+- Package 4 remains **IN PROGRESS**: browser plan-act-observe-verify, prompt-injection containment, MCP/provider contracts, real bundled llama.cpp inference, and authenticated owner-scoped backend dispatch/sync are not complete end-to-end. Production activation remains blocked pending independent Worker/D1/auth configuration verification.
+- PR #23 remains open/Draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, deployment, or release.
