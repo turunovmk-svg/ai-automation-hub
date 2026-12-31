@@ -21,6 +21,24 @@ import com.google.gson.reflect.TypeToken
  * запись повреждена, весь документ отклоняется, чтобы не допустить тихой частичной потери данных.
  * Экспорт содержит только валидные сценарии.
  */
+data class ScriptImportItem(
+    val id: String,
+    val name: String
+)
+
+/**
+ * Read-only import/restore preview. It deliberately exposes metadata only—not step
+ * payloads, headers, secret references, or any other potentially sensitive workflow data.
+ */
+data class ScriptImportPreview(
+    val newScripts: List<ScriptImportItem>,
+    val replacements: List<ScriptImportItem>,
+    val unchanged: List<ScriptImportItem>
+) {
+    val totalCount: Int get() = newScripts.size + replacements.size + unchanged.size
+    val requiresOverwriteConfirmation: Boolean get() = replacements.isNotEmpty()
+}
+
 object ScriptTransfer {
 
     const val APP_ID = "ai-automation-hub"
@@ -102,6 +120,30 @@ object ScriptTransfer {
         val output = BoundedAppendable(maxChars)
         gson.toJson(script, ScriptDefinition::class.java, output)
         return output.toString()
+    }
+
+    /**
+     * Validate the complete document and produce a metadata-only restore preview.
+     * No repository writes occur here. Existing IDs with changed content are reported
+     * as replacements so callers must obtain explicit overwrite consent before saving.
+     */
+    fun previewImport(json: String, existingScripts: List<ScriptDefinition>): ScriptImportPreview {
+        val incoming = parse(json)
+        val existingById = existingScripts.associateBy { it.id }
+        val additions = mutableListOf<ScriptImportItem>()
+        val replacements = mutableListOf<ScriptImportItem>()
+        val unchanged = mutableListOf<ScriptImportItem>()
+
+        for (script in incoming) {
+            val item = ScriptImportItem(id = script.id, name = script.name)
+            val existing = existingById[script.id]
+            when {
+                existing == null -> additions += item
+                gson.toJson(existing) == gson.toJson(script) -> unchanged += item
+                else -> replacements += item
+            }
+        }
+        return ScriptImportPreview(additions, replacements, unchanged)
     }
 
     /** Сформировать документ экспорта. */

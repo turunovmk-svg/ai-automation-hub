@@ -90,6 +90,41 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun `import preview classifies additions replacements and unchanged without mutation`() {
+        val existingSame = ScriptDefinition(id = "same", name = "Same", version = 1)
+        val existingChanged = ScriptDefinition(
+            id = "changed",
+            name = "Old name",
+            version = 1,
+            steps = listOf(ScriptStep.Delay(100L, id = "delay"))
+        )
+        val incoming = listOf(
+            existingSame,
+            ScriptDefinition(id = "changed", name = "New name", version = 2),
+            ScriptDefinition(id = "new", name = "New", version = 1)
+        )
+        val json = ScriptTransfer.export(incoming, exportedAt = 123L)
+
+        val preview = ScriptTransfer.previewImport(json, listOf(existingSame, existingChanged))
+
+        assertEquals(3, preview.totalCount)
+        assertEquals(listOf("new"), preview.newScripts.map { it.id })
+        assertEquals(listOf("changed"), preview.replacements.map { it.id })
+        assertEquals(listOf("same"), preview.unchanged.map { it.id })
+        assertTrue(preview.requiresOverwriteConfirmation)
+        // The preview contains only identity/label metadata, never serialized step payloads.
+        assertEquals("New", preview.newScripts.single().name)
+    }
+
+    @Test
+    fun `import preview rejects duplicate IDs before returning a plan`() {
+        val json = """{"app":"ai-automation-hub","version":1,"scripts":[{"id":"dup","name":"One","version":1},{"id":"dup","name":"Two","version":1}]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.previewImport(json, emptyList())
+        }
+    }
+
+    @Test
     fun `export contains format version`() {
         val json = ScriptTransfer.export(emptyList())
         assertTrue(json.contains(ScriptTransfer.APP_ID))
