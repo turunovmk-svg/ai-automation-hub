@@ -2409,3 +2409,12 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Code commits: `64b8be2ab7a62d82920b559d2b41e90a299a9eb3` and `5f252be44ceb8f5e96d9e0d660b129fc407c9b32`.
 - Exact-head GitHub Actions run [#51453234226](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/51453234226) had backend checks passed while Android compilation/unit tests were still running at the latest inspection. Do not call this batch verified until the Android job finishes successfully.
 - No APK packaging, device testing, deployment, release or merge. PR #23 remains open/draft; `main` is unchanged.
+
+
+## Package 3 and Package 4 checkpoint — 2026-12-31
+
+- Persistent lifecycle safety: **PARTIAL / source-verified** on `0f5f8d84f3cce65d333d6be6f4f115a63449df8a`; run [#52833421166](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52833421166) passed Android and backend jobs. Tests cover terminal stop and exact approval binding across reconciliation. They do not verify a connected persistent runner, durable action checkpoints, background continuation, cancellation, or recovery UI.
+- Integrations credential entry: **corrected in source, CI pending**. The two actions that both routed to Secrets now both state that they open the secrets vault, and the callback is named `onOpenSecrets`. This corrects misleading copy only; it does not prove Telegram/X/TikTok/provider end-to-end flows.
+- Package 4 capability status remains: AI text-to-editable-workflow end-to-end **UNVERIFIED**; browser plan-act-observe-verify and prompt-injection containment **PARTIAL/UNVERIFIED end-to-end**; MCP/provider contract tests **PARTIAL**; bundled llama.cpp inference **UNVERIFIED**; cloud dispatch/sync/idempotency against deployed authenticated Worker/D1 **UNVERIFIED and production activation blocked**.
+- New source batch awaiting exact-head CI after commits `81ba7aaa1bea30cc432763ef35619670457a90bd` and `d2e15927674a519c348934930292fd5381eb03dd`. Do not upgrade statuses until checks and capability-specific tests pass.
+- PR #23 remains open/Draft/unmerged; protected `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, deployment, or release.
