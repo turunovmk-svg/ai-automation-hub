@@ -35,7 +35,8 @@ jobs:
 
   staging-e2e:
     needs: preflight
-    if: needs.preflight.outputs.configured == 'true'
+    # Deployments are never triggered by a normal branch push; staging is opt-in only.
+    if: github.event_name == 'workflow_dispatch' && needs.preflight.outputs.configured == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
