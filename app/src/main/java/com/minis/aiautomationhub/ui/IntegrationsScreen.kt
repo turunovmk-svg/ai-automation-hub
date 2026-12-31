@@ -728,7 +728,7 @@ fun IntegrationsScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Button(
-                onClick = onAddIntegration,
+                onClick = onOpenSecrets,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(HubComponent.ghostButtonHeight),
