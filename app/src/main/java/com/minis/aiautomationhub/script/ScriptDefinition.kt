@@ -427,7 +427,10 @@ sealed class ScriptStep {
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
-            val iterations = count.coerceIn(0, MAX_LOOP_ITERATIONS)
+            if (count !in 0..MAX_LOOP_ITERATIONS) {
+                throw ScriptExecutionException("Количество итераций Loop должно быть от 0 до $MAX_LOOP_ITERATIONS")
+            }
+            val iterations = count
             ctx.log("Цикл: $iterations итераций (лимит $MAX_LOOP_ITERATIONS)")
 
             for (i in 0 until iterations) {
