@@ -637,7 +637,7 @@ class ScriptEngineTest {
             name = "Unsupported loop graph",
             steps = listOf(
                 ScriptStep.Loop(
-                    iterations = 2,
+                    count = 2,
                     body = listOf(ScriptStep.Notification("must-not-run", "must-not-run", id = "nested-notification")),
                     id = "loop"
                 ),
