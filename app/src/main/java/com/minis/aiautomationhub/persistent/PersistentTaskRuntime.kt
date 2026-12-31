@@ -88,6 +88,12 @@ class PersistentTaskRuntime private constructor(
         nowEpochMs: Long = System.currentTimeMillis(),
         confirmationHandler: UserConfirmationHandler? = null
     ): PersistentExecutionResult {
+        val current = (coordinator.list() as? PersistentTaskStoreResult.Success)
+            ?.tasks?.firstOrNull { it.taskId == taskId }
+            ?: return PersistentExecutionResult.Rejected(PersistentCommandFailure.NOT_FOUND)
+        if (current.sourceScriptId != script.id) {
+            return PersistentExecutionResult.Rejected(PersistentCommandFailure.TRANSITION_DENIED)
+        }
         if (!runner.hasVerifiedCheckpoint(script)) {
             return PersistentExecutionResult.Rejected(PersistentCommandFailure.TRANSITION_DENIED)
         }
