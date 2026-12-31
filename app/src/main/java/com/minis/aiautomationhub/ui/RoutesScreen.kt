@@ -940,7 +940,7 @@ fun RoutesScreen(
                                     validationMessage = "Persistent Mode не запущен: сохранённый сценарий не найден."
                                 } else {
                                     runScope.launch {
-                                        val result = PersistentTaskRuntime(context).start(
+                                        val result = PersistentTaskRuntime.getInstance(context).start(
                                             script = stored,
                                             limits = PersistentTaskLimits(
                                                 maxSteps = 1_000,

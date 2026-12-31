@@ -24,10 +24,19 @@ sealed class PersistentExecutionResult {
  * has completed. Recovery remains explicit and requires ScriptRunner to verify the exact
  * workflow fingerprint and an unambiguous checkpoint.
  */
-class PersistentTaskRuntime(
+class PersistentTaskRuntime private constructor(
     context: Context,
     private val coordinator: PersistentTaskCoordinator = PersistentTaskCoordinator.from(context.applicationContext)
 ) {
+    companion object {
+        @Volatile private var instance: PersistentTaskRuntime? = null
+
+        fun getInstance(context: Context): PersistentTaskRuntime =
+            instance ?: synchronized(this) {
+                instance ?: PersistentTaskRuntime(context.applicationContext).also { instance = it }
+            }
+    }
+
     private val appContext = context.applicationContext
     private val stopRequested = ConcurrentHashMap.newKeySet<String>()
     private val pauseRequested = ConcurrentHashMap.newKeySet<String>()

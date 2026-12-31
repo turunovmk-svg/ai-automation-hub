@@ -170,7 +170,7 @@ fun HistoryScreen(
                                             if (script == null) {
                                                 persistentActionMessage = "Сценарий не найден; восстановление невозможно."
                                             } else {
-                                                when (val result = PersistentTaskRuntime(context).resume(script)) {
+                                                when (val result = PersistentTaskRuntime.getInstance(context).resume(script)) {
                                                     is PersistentExecutionResult.Finished -> persistentActionMessage = "Восстановление завершено: " + persistentTaskStateLabel(result.task.state)
                                                     is PersistentExecutionResult.Rejected -> persistentActionMessage = "Восстановление отклонено: " + result.reason.name
                                                 }
@@ -187,7 +187,7 @@ fun HistoryScreen(
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
                                         onClick = {
-                                            val accepted = PersistentTaskRuntime(context).requestPause(task.taskId)
+                                            val accepted = PersistentTaskRuntime.getInstance(context).requestPause(task.taskId)
                                             persistentActionMessage = if (accepted) {
                                                 "Пауза запрошена. Она будет подтверждена только на безопасной контрольной точке."
                                             } else {
@@ -201,7 +201,7 @@ fun HistoryScreen(
                                     ) { Text("ПАУЗА", style = typography.monoSmall, color = colors.warning) }
                                     Button(
                                         onClick = {
-                                            val accepted = PersistentTaskRuntime(context).requestStop(task.taskId)
+                                            val accepted = PersistentTaskRuntime.getInstance(context).requestStop(task.taskId)
                                             persistentActionMessage = if (accepted) {
                                                 "Остановка запрошена; статус изменится после подтверждённой отмены движком."
                                             } else {
@@ -224,7 +224,7 @@ fun HistoryScreen(
                                                 if (script == null) {
                                                     persistentActionMessage = "Сценарий не найден; действие не одобрено."
                                                 } else {
-                                                    when (val result = PersistentTaskRuntime(context).approve(script, task.pendingApprovalId)) {
+                                                    when (val result = PersistentTaskRuntime.getInstance(context).approve(script, task.pendingApprovalId)) {
                                                         is PersistentExecutionResult.Finished -> persistentActionMessage = "Решение обработано: " + persistentTaskStateLabel(result.task.state)
                                                         is PersistentExecutionResult.Rejected -> persistentActionMessage = "Одобрение отклонено: " + result.reason.name
                                                     }
@@ -241,7 +241,7 @@ fun HistoryScreen(
                                             val script = repository.getScriptById(task.taskId)
                                             persistentActionMessage = if (script == null) {
                                                 "Сценарий не найден; действие не отклонено."
-                                            } else when (val result = PersistentTaskRuntime(context).reject(script, task.pendingApprovalId)) {
+                                            } else when (val result = PersistentTaskRuntime.getInstance(context).reject(script, task.pendingApprovalId)) {
                                                 is PersistentExecutionResult.Finished -> "Действие отклонено."
                                                 is PersistentExecutionResult.Rejected -> "Отклонение не выполнено: " + result.reason.name
                                             }
