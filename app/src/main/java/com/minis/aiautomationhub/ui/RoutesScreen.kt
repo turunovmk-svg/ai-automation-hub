@@ -71,6 +71,13 @@ import kotlinx.coroutines.withContext
 
 private enum class EditorMode { Graph, List }
 
+private data class PendingScriptImport(
+    val scriptsToApply: List<ScriptDefinition>,
+    val preview: com.minis.aiautomationhub.script.ScriptImportPreview,
+    val expectedExistingScripts: List<ScriptDefinition>
+)
+
+
 internal fun nextScriptVersion(currentVersion: Int, proposedVersion: Int): Int? {
     if (currentVersion == Int.MAX_VALUE && proposedVersion <= currentVersion) return null
     return if (proposedVersion <= currentVersion) currentVersion + 1 else proposedVersion
@@ -242,6 +249,7 @@ fun RoutesScreen(
     }
 
     var validationMessage by remember { mutableStateOf<String?>(null) }
+    var pendingImport by remember { mutableStateOf<PendingScriptImport?>(null) }
     var showMoreStepTypes by remember { mutableStateOf(false) }
 
     fun persist(updated: ScriptDefinition): Boolean {
@@ -835,27 +843,16 @@ fun RoutesScreen(
                             } else {
                                 try {
                                     val imported = ScriptTransfer.parse(json)
-                                    // Validate duplicate/malformed IDs before any write. The repository
-                                    // groups writes in one editor operation, but SharedPreferences does
-                                    // not provide crash-safe transaction/rollback guarantees.
-                                    val saved = repository.saveScriptsBatch(imported, overwrite = true)
-                                    if (saved) {
-                                        val selectedScriptId = editing?.id
-                                        scripts = repository.getScripts()
-                                        editing = scripts.firstOrNull { current -> current.id == selectedScriptId }
-                                            ?: scripts.firstOrNull()
-                                        // Import may replace the selected workflow's graph layout and step IDs.
-                                        // Refresh derived editor state so a later save cannot overwrite the
-                                        // imported layout or leave stale selections/actions attached to old steps.
-                                        layout = editing?.layout ?: emptyMap()
-                                        selectedStepId = null
-                                        stepToEdit = null
-                                        pendingPort = null
-                                        validationMessage = "Импортировано сценариев: ${imported.size}"
-                                    } else {
-                                        validationMessage =
-                                            "Импорт не подтверждён: проверьте уникальность ID и повторите попытку"
-                                    }
+                                    val existing = repository.getScripts()
+                                    val preview = ScriptTransfer.previewImport(json, existing)
+                                    val applyIds = (preview.newScripts + preview.replacements).map { it.id }.toSet()
+                                    val replaceIds = preview.replacements.map { it.id }.toSet()
+                                    pendingImport = PendingScriptImport(
+                                        scriptsToApply = imported.filter { it.id in applyIds },
+                                        preview = preview,
+                                        expectedExistingScripts = existing.filter { it.id in replaceIds }
+                                    )
+                                    validationMessage = null
                                 } catch (e: Exception) {
                                     validationMessage = "Ошибка импорта: формат или содержимое сценария недопустимо"
                                 }
@@ -1028,6 +1025,72 @@ fun RoutesScreen(
         }
 
                 }
+
+        pendingImport?.let { plan ->
+            val preview = plan.preview
+            AlertDialog(
+                onDismissRequest = { pendingImport = null },
+                title = { Text("ПРЕДПРОСМОТР ИМПОРТА", style = typography.titleLarge, color = colors.onSurface) },
+                text = {
+                    Column {
+                        Text("Новые: ${preview.newScripts.size}", style = typography.bodyMedium, color = colors.onSurface)
+                        Text("Будут заменены: ${preview.replacements.size}", style = typography.bodyMedium, color = if (preview.replacements.isEmpty()) colors.onSurfaceVariant else colors.error)
+                        Text("Без изменений: ${preview.unchanged.size}", style = typography.bodyMedium, color = colors.onSurfaceVariant)
+                        if (preview.replacements.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text("Подтверждение разрешит перезаписать только эти сценарии:", style = typography.bodySmall, color = colors.error)
+                            preview.replacements.take(12).forEach { item ->
+                                Text("• ${item.name} · ${item.id}", style = typography.bodySmall, color = colors.onSurface)
+                            }
+                            if (preview.replacements.size > 12) {
+                                Text("…и ещё ${preview.replacements.size - 12}", style = typography.bodySmall, color = colors.onSurfaceVariant)
+                            }
+                        }
+                        Text(
+                            "Изменения будут записаны одним пакетом. Если существующий сценарий изменился после предпросмотра, импорт будет отклонён.",
+                            style = typography.bodySmall,
+                            color = colors.onSurfaceVariant
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingImport = null
+                            if (plan.scriptsToApply.isEmpty()) {
+                                validationMessage = "Импорт не требует изменений: все сценарии уже совпадают."
+                            } else {
+                                val saved = repository.importScriptsAtomically(
+                                    scripts = plan.scriptsToApply,
+                                    approvedOverwriteIds = preview.replacements.map { it.id }.toSet(),
+                                    expectedExistingScripts = plan.expectedExistingScripts
+                                )
+                                if (saved) {
+                                    val selectedScriptId = editing?.id
+                                    scripts = repository.getScripts()
+                                    editing = scripts.firstOrNull { current -> current.id == selectedScriptId }
+                                        ?: scripts.firstOrNull()
+                                    layout = editing?.layout ?: emptyMap()
+                                    selectedStepId = null
+                                    stepToEdit = null
+                                    pendingPort = null
+                                    validationMessage = "Импортировано новых/изменённых сценариев: ${plan.scriptsToApply.size}"
+                                } else {
+                                    validationMessage = "Импорт отклонён: список конфликтов или сохранённые версии изменились после предпросмотра. Повторите импорт."
+                                }
+                            }
+                        }
+                    ) {
+                        Text(if (preview.replacements.isEmpty()) "ИМПОРТИРОВАТЬ" else "ПОДТВЕРДИТЬ ЗАМЕНУ", color = if (preview.replacements.isEmpty()) colors.plot else colors.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingImport = null }) {
+                        Text("ОТМЕНА", color = colors.onSurface)
+                    }
+                }
+            )
+        }
 
         if (showCheckpointResetDialog) {
             AlertDialog(
