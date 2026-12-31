@@ -165,6 +165,41 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `connected graph pauses for HTTP approval before calling host`() = runTest {
+        val script = ScriptDefinition(
+            id = "graph-http-approval", name = "Graph HTTP approval",
+            steps = listOf(
+                ScriptStep.HttpRequest(method = "GET", url = "https://example.com/read", id = "graph-http"),
+                ScriptStep.Log("after", id = "graph-after")
+            ),
+            connections = mapOf("graph-http" to listOf("graph-after"))
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, result.status)
+        assertEquals("graph-http", result.confirmationStepId)
+        assertTrue(host.httpCalls.isEmpty())
+    }
+
+    @Test
+    fun `connected graph denial clears in flight marker`() = runTest {
+        val snapshots = mutableListOf<Set<String>>()
+        val script = ScriptDefinition(
+            id = "graph-http-denied", name = "Graph HTTP denial",
+            steps = listOf(ScriptStep.HttpRequest(method = "DELETE", url = "https://example.com/item", id = "graph-delete")),
+            connections = emptyMap()
+        )
+        val result = ScriptEngine(
+            host,
+            confirmationHandler = { _, _ -> false },
+            checkpointStateListener = { _, _, _, _, inFlight -> snapshots.add(inFlight) }
+        ).execute(script)
+        assertEquals(ScriptStatus.CANCELLED, result.status)
+        assertTrue(host.httpCalls.isEmpty())
+        assertTrue(snapshots.isNotEmpty())
+        assertTrue(snapshots.last().isEmpty())
+    }
+
+    @Test
     fun `HTTP request denial does not invoke host or leave ambiguous checkpoint`() = runTest {
         val inFlightSnapshots = mutableListOf<Set<String>>()
         val script = ScriptDefinition(
