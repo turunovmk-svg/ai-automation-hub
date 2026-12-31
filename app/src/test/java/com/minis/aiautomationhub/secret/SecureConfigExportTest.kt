@@ -43,18 +43,30 @@ class SecureConfigExportTest {
 
     @Test
     fun `toExportJson escapes every JSON control character`() {
-        val config = AppConfig(
-            aiEndpoint = "https://api.example.com/path\\twith-tab",
-            aiModel = "line1\\nline2\\r\\t\\u0001\\u0000"
+        val endpointWithTab = buildString {
+            append("https://api.example.com/path")
+            append('\t')
+            append("with-tab")
+        }
+        val modelWithControls = buildString {
+            append("line1")
+            append('\n')
+            append("line2")
+            append('\r')
+            append('\t')
+            append(1.toChar())
+            append(0.toChar())
+        }
+        val json = SecureConfigExport.toExportJson(
+            AppConfig(aiEndpoint = endpointWithTab, aiModel = modelWithControls)
         )
-        val json = SecureConfigExport.toExportJson(config)
 
-        assertTrue(json.contains("\\\\t"))
-        assertTrue(json.contains("\\\\n"))
-        assertTrue(json.contains("\\\\r"))
-        assertTrue(json.contains("\\\\u0001"))
-        assertTrue(json.contains("\\\\u0000"))
-        assertFalse(json.contains("line1\\nline2"))
+        assertTrue(json.contains("\\t"))
+        assertTrue(json.contains("\\n"))
+        assertTrue(json.contains("\\r"))
+        assertTrue(json.contains("\\u0001"))
+        assertTrue(json.contains("\\u0000"))
+        assertFalse(json.contains("line1\nline2"))
     }
 
     @Test
