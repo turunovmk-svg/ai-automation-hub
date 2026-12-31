@@ -135,3 +135,12 @@ After each package, record: changed files and behavior, exact commit SHA, exact 
 - Package 4 first confirmed UI mismatch: both “manage secrets” and “add credentials” actions on Integrations navigated to the same Secrets screen. Changed both labels to truthfully say “open secrets vault” and renamed the callback to `onOpenSecrets`; no provider integration was claimed as completed by this correction.
 - Package 4 must continue with evidence-led capability sub-batches: AI text-to-editable workflow + validation, browser plan/act/observe/verify and injection/SSRF checks, provider/MCP contracts, local llama.cpp truthfulness, and authenticated owner-scoped cloud dispatch/sync. Deployed backend activation remains blocked pending independent Worker/D1/config verification.
 - Verification for this new code batch is pending exact-head CI. No APK packaging, physical-device test, deployment, release or merge.
+
+
+## Package 4 regression found and next acceptance gate — 2026-12-31
+
+- Exact-head CI run [#52918141787](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52918141787) passed both Android compile/unit-test and backend jobs for the callback correction at `6a31c3229d0e2cd91aab3eb1f43554219fc03396`.
+- Code review found a concrete AI workflow parsing defect: `WorkflowValidator.extractJsonObject` counted braces inside quoted JSON strings as structural delimiters. Fixed extraction to track JSON string state and escaped characters, with regression tests for brace characters, escaped quotes, and missing/unclosed objects.
+- New parser fix/test commits are `29954377c55ec99e25c2ec55f6bef82a7eb3e93c`, `b0fedbc9057d82cd87ce574169488816d7b01cd2`, `49e6cd77cffddc499b103d763a91723a7210a3bb`, `5422d22c318633f62a14a784bd94b8b694d069e6`, and `cb582bcf97c0a18e65279fb00dce16de8d4e3877`. They require a new exact-head CI run; no pass is claimed yet.
+- Package 4 is still open: this fixes JSON extraction only, not end-to-end AI generation, browser automation, local inference, or cloud dispatch. After exact-head CI, continue with iteration-aware persistent checkpoint/replay safety and browser/provider integration gaps. Package 5 must not be marked complete without its own source and test evidence.
+- No APK packaging, physical-device validation, deployment, release or merge. PR #23 remains open/Draft and `main` stays at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
