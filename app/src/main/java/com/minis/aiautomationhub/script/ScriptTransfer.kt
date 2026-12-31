@@ -180,6 +180,38 @@ object ScriptTransfer {
         )
     }
 
+    /**
+     * Export files are portable and may leave the device. Reject literal credential-bearing
+     * headers rather than serializing provider keys, cookies, tokens, or session values.
+     * Secret references are portable; secret-derived runtime variables are not safe to
+     * export as a credential source because their provenance cannot be proven here.
+     */
+    private fun containsUnsafeSensitiveHeaders(root: List<ScriptStep>): Boolean {
+        val pending = java.util.ArrayDeque<List<ScriptStep>>()
+        pending.addLast(root)
+        while (pending.isNotEmpty()) {
+            for (step in pending.removeLast()) {
+                when (step) {
+                    is ScriptStep.HttpRequest -> {
+                        if (HeaderSecretValidator.hasUnsafeSensitiveHeaders(step.headers)) return true
+                    }
+                    is ScriptStep.Condition -> {
+                        pending.addLast(step.onTrue)
+                        pending.addLast(step.onFalse)
+                    }
+                    is ScriptStep.Foreach -> pending.addLast(step.body)
+                    is ScriptStep.Loop -> pending.addLast(step.body)
+                    is ScriptStep.UserConfirmation -> {
+                        pending.addLast(step.onConfirm)
+                        pending.addLast(step.onCancel)
+                    }
+                    else -> Unit
+                }
+            }
+        }
+        return false
+    }
+
     /** Сформировать документ экспорта. */
     fun export(scripts: List<ScriptDefinition>, exportedAt: Long = System.currentTimeMillis()): String {
         require(scripts.isNotEmpty()) { "Нельзя экспортировать пустой список сценариев" }
@@ -190,6 +222,9 @@ object ScriptTransfer {
         val scriptIds = mutableSetOf<String>()
         var serializedChars = 256 // reserve room for the envelope and JSON punctuation
         for (script in scripts) {
+            require(!containsUnsafeSensitiveHeaders(script.steps)) {
+                "Экспорт остановлен: удалите секретные значения из HTTP-заголовков и используйте ссылки на секреты"
+            }
             val serialized = serializeWithinLimit(script, MAX_IMPORT_CHARS - serializedChars - 1)
             val validated = ScriptDefinition.fromJsonSafe(gson, serialized)
                 ?: throw IllegalArgumentException("Экспорт содержит некорректный сценарий")
