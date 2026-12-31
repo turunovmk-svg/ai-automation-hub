@@ -38,7 +38,7 @@ class SubAgentOrchestratorTest {
             override val name = "handoff-fake"
             override suspend fun generatePlan(task: AiTask) = AiPlanResult.Error("unused", name)
             override suspend fun chat(task: AiTask): AiChatResult {
-                val role = SubAgentRole.entries.firstOrNull {
+                val role = SubAgentRole.values().firstOrNull {
                     task.systemInstruction == it.instruction
                 } ?: return AiChatResult.Error("unknown role", name)
                 descriptions[role] = task.description
