@@ -86,8 +86,14 @@ fun HistoryScreen(
     LaunchedEffect(persistentRepository) { refreshPersistentTasks() }
 
     // Keep the journal live while long-running tasks execute; ON_RESUME alone misses in-place completion.
-    LaunchedEffect(persistentTasks.any { it.state == PersistentTaskState.RUNNING || it.state == PersistentTaskState.PAUSE_REQUESTED }) {
-        while (persistentTasks.any { it.state == PersistentTaskState.RUNNING || it.state == PersistentTaskState.PAUSE_REQUESTED }) {
+    val hasActivePersistentTasks = persistentTasks.any {
+        it.state == PersistentTaskState.RUNNING || it.state == PersistentTaskState.PAUSE_REQUESTED
+    }
+    LaunchedEffect(hasActivePersistentTasks) {
+        if (!hasActivePersistentTasks) return@LaunchedEffect
+        // The effect is cancelled and restarted when refreshed state becomes terminal.
+        // Do not loop on the captured list: that snapshot would stay stale forever.
+        while (true) {
             delay(1_000L)
             refreshPersistentTasks()
         }
