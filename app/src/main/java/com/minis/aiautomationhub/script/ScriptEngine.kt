@@ -689,6 +689,12 @@ class ScriptEngine(
                     notifyCheckpoint()
                 }
                 throw confirmation
+            } catch (rejected: ActionRejectedException) {
+                // Explicit denial happens before the adapter is called; do not leave a
+                // false ambiguous-in-flight marker that would block safe recovery.
+                inFlightStepIds.remove(step.id)
+                notifyCheckpoint()
+                throw rejected
             }
             inFlightStepIds.remove(step.id)
             if (isBranch) {
@@ -775,7 +781,8 @@ class ScriptEngine(
         is ScriptStep.Loop,
         is ScriptStep.Foreach,
         is ScriptStep.UserConfirmation,
-        is ScriptStep.Delay -> false
+        is ScriptStep.Delay,
+        is ScriptStep.HttpRequest -> false
         else -> true
     }
 
@@ -996,6 +1003,8 @@ class CheckpointPersistenceException : Exception("CHECKPOINT_PERSISTENCE_FAILED"
 
 /** Ошибка исполнения сценария. */
 class ScriptExecutionException(message: String) : Exception(message)
+
+class ActionRejectedException(message: String) : CancellationException(message)
 
 /**
  * Требуется подтверждение пользователя (шаг [ScriptStep.UserConfirmation])

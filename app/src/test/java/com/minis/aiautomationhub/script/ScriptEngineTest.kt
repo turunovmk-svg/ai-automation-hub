@@ -34,7 +34,7 @@ class ScriptEngineTest {
                 ScriptStep.Log("сообщение", id = "l1")
             )
         )
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertEquals(setOf("v1", "n1", "l1"), result.verification.attemptedStepIds)
         assertEquals(setOf("v1", "n1", "l1"), result.verification.completedStepIds)
@@ -62,7 +62,7 @@ class ScriptEngineTest {
                 )
             )
         )
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertEquals("порог пройден", host.notifications.first().second)
     }
@@ -83,7 +83,7 @@ class ScriptEngineTest {
                 )
             )
         )
-        ScriptEngine(host).execute(script)
+        ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals("не пройден", host.notifications.first().second)
     }
 
@@ -102,7 +102,7 @@ class ScriptEngineTest {
                 )
             )
         )
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.FAILED, result.status)
         assertTrue(result.error?.contains("оператор", ignoreCase = true) == true)
     }
@@ -151,7 +151,7 @@ class ScriptEngineTest {
                 retryDelayMs = 0, id = "retry-step"
             ))
         )
-        val result = ScriptEngine(host).execute(retryScript)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(retryScript)
         assertEquals(ScriptStatus.FAILED, result.status)
         assertEquals(6, host.httpCalls.size)
 
@@ -163,7 +163,7 @@ class ScriptEngineTest {
                 method = "GET", url = "https://example.com/", maxRetries = 5, retryDelayMs = 0
             ))
         )
-        ScriptEngine(host).execute(clientErrorScript)
+        ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(clientErrorScript)
         assertEquals(1, host.httpCalls.size)
     }
 
@@ -186,7 +186,7 @@ class ScriptEngineTest {
             ))
         )
 
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.FAILED, result.status)
         assertFalse(result.log.any { it.contains(sensitiveDetail) })
         assertFalse(result.error.orEmpty().contains(sensitiveDetail))
@@ -207,7 +207,7 @@ class ScriptEngineTest {
                 )
             )
         )
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertEquals(1, host.httpCalls.size)
         assertEquals("https://example.com/api", host.httpCalls.first().url)
@@ -233,7 +233,7 @@ class ScriptEngineTest {
                 )
             )
         )
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertTrue(result.log.any { it.contains("extracted") })
     }
@@ -260,7 +260,7 @@ class ScriptEngineTest {
             )
         )
 
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertFalse(result.log.any { it.contains("server-issued-secret") })
         assertTrue(result.log.any { it.contains("token=***") })
@@ -289,7 +289,7 @@ class ScriptEngineTest {
             )
         )
 
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertTrue(result.log.any { it == "token=public-value" })
         assertFalse(result.log.any { it.contains("server-issued-secret") })
@@ -311,7 +311,7 @@ class ScriptEngineTest {
             )
         )
 
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertFalse(result.log.any { it.contains("profile-email@example.com") || it.contains("session-token-123") })
         assertTrue(result.log.any { it.contains("page=***") })
@@ -324,7 +324,7 @@ class ScriptEngineTest {
             id = "s1", name = "HTTP fail",
             steps = listOf(ScriptStep.HttpRequest(method = "GET", url = "https://example.com", id = "h1"))
         )
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.FAILED, result.status)
         assertTrue(result.error?.contains("500") == true)
     }
@@ -344,7 +344,7 @@ class ScriptEngineTest {
                 )
             )
         )
-        ScriptEngine(host).execute(script)
+        ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(3, host.httpCalls.size) // 1 + 2 retries
     }
 
@@ -370,7 +370,7 @@ class ScriptEngineTest {
             )
         )
 
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
 
         assertEquals(ScriptStatus.FAILED, result.status)
         assertEquals(3, host.httpCalls.size)
@@ -397,7 +397,7 @@ class ScriptEngineTest {
             )
         )
 
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
 
         assertEquals(ScriptStatus.FAILED, result.status)
         assertEquals(1, host.httpCalls.size)
@@ -410,7 +410,7 @@ class ScriptEngineTest {
             id = "s1", name = "Секрет",
             steps = listOf(ScriptStep.Notification("T", "token={{secret:BOT_TOKEN}}", id = "n1"))
         )
-        ScriptEngine(host).execute(script)
+        ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals("token=12345:secret", host.notifications.first().second)
     }
 
@@ -420,7 +420,7 @@ class ScriptEngineTest {
             id = "s1", name = "Нет секрета",
             steps = listOf(ScriptStep.Notification("T", "token={{secret:MISSING}}", id = "n1"))
         )
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.FAILED, result.status)
         assertTrue(result.error?.contains("не задан") == true)
         assertTrue(host.notifications.isEmpty())
@@ -432,7 +432,7 @@ class ScriptEngineTest {
             id = "s1", name = "Запуск приложения",
             steps = listOf(ScriptStep.LaunchApp("com.example.app", id = "l1"))
         )
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.FAILED, result.status)
         assertTrue(result.error?.contains("приложение", ignoreCase = true) == true)
     }
@@ -444,7 +444,7 @@ class ScriptEngineTest {
             id = "s1", name = "Запуск приложения ок",
             steps = listOf(ScriptStep.LaunchApp("com.example.app", id = "l1"))
         )
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertEquals(1, host.launchCalls.size)
         assertEquals("com.example.app", host.launchCalls.first())
@@ -456,7 +456,7 @@ class ScriptEngineTest {
             id = "s1", name = "Открытие URL",
             steps = listOf(ScriptStep.OpenUrl("https://example.com", id = "o1"))
         )
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.FAILED, result.status)
     }
 
@@ -467,7 +467,7 @@ class ScriptEngineTest {
             id = "s1", name = "URL ок",
             steps = listOf(ScriptStep.OpenUrl("https://example.com", id = "o1"))
         )
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertEquals("https://example.com", host.openUrlCalls.first())
     }
@@ -486,7 +486,7 @@ class ScriptEngineTest {
                 )
             )
         )
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertEquals(3, host.notifications.size)
         assertEquals("=a", host.notifications[0].second)
@@ -505,7 +505,7 @@ class ScriptEngineTest {
                 )
             )
         )
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         // Движок ограничивает до MAX_LOOP_ITERATIONS и завершается успешно
         assertEquals(ScriptStatus.COMPLETED, result.status)
         val iterations = result.log.count { it == "итерация" }
@@ -598,7 +598,7 @@ class ScriptEngineTest {
             completedStepIds = setOf("l1", "l2"),
             workflowFingerprint = executionFingerprint(script)
         )
-        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script, resumeFrom = checkpoint)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertFalse(result.log.contains("шаг 1"))
         assertFalse(result.log.contains("шаг 2"))
@@ -627,7 +627,7 @@ class ScriptEngineTest {
         val malformedJson = """{"scriptId":"${script.id}","stepIndex":0,"variables":{},"workflowFingerprint":"${executionFingerprint(script)}"}"""
         val checkpoint = ModelGson.gson.fromJson(malformedJson, ExecutionCheckpoint::class.java)
 
-        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script, resumeFrom = checkpoint)
 
         assertEquals(ScriptStatus.FAILED, result.status)
         assertNotNull(result.error)
@@ -650,7 +650,7 @@ class ScriptEngineTest {
             connections = mapOf("loop" to listOf("after-loop"))
         )
 
-        val result = ScriptEngine(host).execute(script)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
 
         assertEquals(ScriptStatus.FAILED, result.status)
         assertEquals("UNSUPPORTED_STRUCTURED_GRAPH", result.error)
@@ -695,7 +695,7 @@ class ScriptEngineTest {
             inFlightStepIds = setOf("side-effect")
         )
 
-        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script, resumeFrom = checkpoint)
 
         assertEquals(ScriptStatus.FAILED, result.status)
         assertEquals("AMBIGUOUS_IN_FLIGHT_STEP", result.error)
@@ -717,7 +717,7 @@ class ScriptEngineTest {
                 )
             )
         )
-        ScriptEngine(host).execute(script)
+        ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals("да", host.notifications.first().second)
     }
 
@@ -736,7 +736,7 @@ class ScriptEngineTest {
                 )
             )
         )
-        ScriptEngine(host).execute(script)
+        ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals("равно", host.notifications.first().second)
     }
 
@@ -788,7 +788,7 @@ class ScriptEngineTest {
                 body = """{"message":"publish"}""", maxRetries = 5, retryDelayMs = 0
             ))
         )
-        ScriptEngine(host).execute(unsafePost)
+        ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(unsafePost)
         assertEquals(1, host.httpCalls.size)
 
         host.httpCalls.clear()
@@ -800,7 +800,7 @@ class ScriptEngineTest {
                 body = """{"message":"publish"}""", maxRetries = 2, retryDelayMs = 0
             ))
         )
-        ScriptEngine(host).execute(protectedPost)
+        ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(protectedPost)
         assertEquals(3, host.httpCalls.size)
     }
 

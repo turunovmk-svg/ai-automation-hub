@@ -504,7 +504,7 @@ sealed class ScriptStep {
                 ctx.saveCheckpoint()
                 throw ConfirmationRequiredException(prompt, id)
             }
-            if (!handler(id, prompt)) throw CancellationException("X publication rejected by user")
+            if (!handler(id, prompt)) throw ActionRejectedException("X publication rejected by user")
             val result = ctx.host.publishXText(resolvedText, ctx::isCancelled)
             if (!result.success) throw ScriptExecutionException(result.message)
             ctx.log("X text post published")
@@ -559,7 +559,7 @@ sealed class ScriptStep {
                     ctx.saveCheckpoint()
                     throw ConfirmationRequiredException(prompt, id)
                 }
-                if (!handler(id, prompt)) throw CancellationException("Android action rejected by user")
+                if (!handler(id, prompt)) throw ActionRejectedException("Android action rejected by user")
             }
             ctx.log("Android action ${operation.wireName} · $packageName · selector=${ctx.resolveMasked(selector).take(100)}")
             val result = AutomationAccessibilityService.execute(
@@ -641,7 +641,7 @@ sealed class ScriptStep {
                     ctx.saveCheckpoint()
                     throw ConfirmationRequiredException(prompt, id)
                 }
-                if (!handler(id, prompt)) throw CancellationException("Browser action rejected by user")
+                if (!handler(id, prompt)) throw ActionRejectedException("Browser action rejected by user")
                 origin
             } else null
             val resolvedSelector = ctx.resolve(selector)
@@ -716,6 +716,26 @@ sealed class ScriptStep {
                 throw ScriptExecutionException(
                     "Cleartext HTTP is blocked for credentials or secret-derived data. Use HTTPS."
                 )
+            }
+
+            // Network requests require explicit consent at the execution boundary;
+            // preflight/UI metadata alone is not an authorization decision.
+            val approvalPrompt = buildString {
+                append("Разрешить HTTP-запрос ")
+                append(method.uppercase())
+                append(" к ")
+                append(maskUrlForLog(ctx.resolveMasked(url)))
+                append("?")
+                val safeBody = body?.let(ctx::resolveMasked)?.take(240).orEmpty()
+                if (safeBody.isNotBlank()) append("\nТело (предпросмотр): ").append(safeBody)
+                if (headers.isNotEmpty()) append("\nЗаголовки: ").append(headers.keys.sorted().joinToString(", ").take(240))
+            }
+            val approvalHandler = ctx.confirmationHandler ?: run {
+                ctx.saveCheckpoint()
+                throw ConfirmationRequiredException(approvalPrompt, id)
+            }
+            if (!approvalHandler(id, approvalPrompt)) {
+                throw ActionRejectedException("HTTP request rejected by user")
             }
 
             val spec = HttpRequestSpec(

@@ -9,10 +9,10 @@ class ToolExecutionContractTest {
     @Test
     fun `timeout policy does not wrap structured control flow or delay steps`() {
         assertEquals(false, ScriptStep.Delay(5).usesLeafToolTimeout())
-        assertEquals(false, ScriptStep.Loop(count = 2, body = emptyList()).usesLeafToolTimeoutForTest())
-        assertEquals(false, ScriptStep.Foreach(collectionVariable = "items", itemVariable = "item", body = emptyList()).usesLeafToolTimeoutForTest())
-        assertTrue(ScriptStep.HttpRequest(method = "GET", url = "https://example.com").usesLeafToolTimeoutForTest())
-        assertTrue(ScriptStep.Notification("title", "body").usesLeafToolTimeoutForTest())
+        assertEquals(false, ScriptStep.Loop(count = 2, body = emptyList()).usesLeafToolTimeout())
+        assertEquals(false, ScriptStep.Foreach(collectionVariable = "items", itemVariable = "item", body = emptyList()).usesLeafToolTimeout())
+        assertFalse(ScriptStep.HttpRequest(method = "GET", url = "https://example.com").usesLeafToolTimeout())
+        assertTrue(ScriptStep.Notification("title", "body").usesLeafToolTimeout())
     }
 
     @Test
