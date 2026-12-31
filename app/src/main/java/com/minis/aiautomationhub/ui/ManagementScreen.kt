@@ -131,7 +131,7 @@ fun ManagementScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable(role = Role.Button) { onRouteSelected(route) }
+                                    .clickable(role = Role.Button, onClickLabel = context.getString(route.labelRes)) { onRouteSelected(route) }
                                     .padding(vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {

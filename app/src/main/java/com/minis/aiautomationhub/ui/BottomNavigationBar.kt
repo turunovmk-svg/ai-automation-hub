@@ -141,7 +141,7 @@ fun BottomNavigationBar(
                         .fillMaxWidth()
                         .heightIn(min = HubSpacing.minTouchTarget)
                         .semantics { selected = selectedRoute in hidden }
-                        .clickable(role = Role.Button) { moreExpanded = true }
+                        .clickable(role = Role.Button, onClickLabel = context.getString(R.string.nav_more)) { moreExpanded = true }
                         .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -205,7 +205,7 @@ private fun androidx.compose.foundation.layout.RowScope.NavigationItem(
         modifier = Modifier
             .weight(1f)
             .semantics { this.selected = selected }
-            .clickable(role = Role.Tab) { onClick() }
+            .clickable(role = Role.Tab, onClickLabel = context.getString(label)) { onClick() }
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

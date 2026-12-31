@@ -115,7 +115,19 @@ fun HistoryScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text("ДЛИТЕЛЬНЫЕ ЗАДАЧИ · PERSISTENT MODE", style = typography.monoSmall, color = colors.plot)
-                    persistentTaskError?.let { Text(it, style = typography.bodySmall, color = colors.error) }
+                    persistentTaskError?.let { error ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(error, style = typography.bodySmall, color = colors.error)
+                            Button(
+                                onClick = { refreshPersistentTasks() },
+                                modifier = Modifier.height(HubComponent.ghostButtonHeight),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                                shape = HubShape.none
+                            ) {
+                                Text("ПОВТОРИТЬ", style = typography.monoSmall, color = colors.error)
+                            }
+                        }
+                    }
                     persistentTasks.take(10).forEach { task ->
                         val stateColor = when (task.state) {
                             PersistentTaskState.COMPLETED -> colors.plot
@@ -219,7 +231,7 @@ fun HistoryScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(role = Role.Button) { selectedRecordId = record.id }
+                                .clickable(role = Role.Button, onClickLabel = "Открыть запись запуска") { selectedRecordId = record.id }
                                 .padding(vertical = 5.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
