@@ -631,6 +631,30 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `manual graph with loop fails before any nested side effect`() = runTest {
+        val script = ScriptDefinition(
+            id = "unsupported-loop-graph",
+            name = "Unsupported loop graph",
+            steps = listOf(
+                ScriptStep.Loop(
+                    iterations = 2,
+                    body = listOf(ScriptStep.Notification("must-not-run", "must-not-run", id = "nested-notification")),
+                    id = "loop"
+                ),
+                ScriptStep.Log("also-must-not-run", id = "after-loop")
+            ),
+            connections = mapOf("loop" to listOf("after-loop"))
+        )
+
+        val result = ScriptEngine(host).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("UNSUPPORTED_STRUCTURED_GRAPH", result.error)
+        assertTrue(host.notifications.isEmpty())
+        assertFalse(result.log.any { it.contains("must-not-run") })
+    }
+
+    @Test
     fun `manual graph persists in-flight marker before executing node`() = runTest {
         val script = ScriptDefinition(
             id = "graph-checkpoint", name = "Граф контрольной точки",

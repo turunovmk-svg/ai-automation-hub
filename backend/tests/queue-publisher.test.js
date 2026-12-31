@@ -14,6 +14,18 @@ describe('durable queue dispatch', () => {
     assert.equal(rows.length, 2); assert.equal(rows[0].payload.runId, a.run.id); assert.equal(rows[1].payload.runId, b.run.id)
     assert.equal(await storage.getById(a.run.id, 'owner-b'), undefined)
   })
+  it('bounds caller-supplied and constructor batch sizes', async () => {
+    const requestedLimits = []
+    const storage = {
+      async listUnpublishedOutbox(limit) { requestedLimits.push(limit); return [] },
+    }
+    const publisher = new OutboxPublisher(storage, async () => {}, 100000)
+    await publisher.publishBatch()
+    await publisher.publishBatch(-5)
+    await publisher.publishBatch(Number.NaN)
+    assert.deepEqual(requestedLimits, [100, 1, 100])
+  })
+
   it('marks published only after successful send', async () => {
     const storage = new InMemoryRunStorage()
     await storage.createRunWithOutbox('key', 'hash', runData('owner'), { type: 'workflow.run' })

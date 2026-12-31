@@ -226,7 +226,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = HubSpacing.screenPadding, top = 12.dp, end = HubSpacing.screenPadding)
-                        .clickable(role = Role.Button) { onOpenConfirmations() }
+                        .clickable(role = Role.Button, onClickLabel = "Открыть ожидающие подтверждения") { onOpenConfirmations() }
                         .semantics(mergeDescendants = true) {}
                         .background(colors.warning.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
                         .padding(12.dp),
