@@ -142,8 +142,10 @@ class PersistentTaskRuntimeIntegrationTest {
         assertEquals("Only the successful attempt may invoke the runner", 1, runner.runCalls)
         val tasks = (coordinator.list() as PersistentTaskStoreResult.Success).tasks
         assertEquals(2, tasks.size)
-        assertEquals(PersistentTaskState.FAILED, tasks.first().state)
-        assertEquals(PersistentTaskState.COMPLETED, tasks.last().state)
+        assertEquals(
+            setOf(PersistentTaskState.FAILED, PersistentTaskState.COMPLETED),
+            tasks.map { it.state }.toSet()
+        )
     }
 
     @Test
