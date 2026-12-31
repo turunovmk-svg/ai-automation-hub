@@ -57,6 +57,18 @@ import com.minis.aiautomationhub.security.AuthorizationChecker
 import com.minis.aiautomationhub.security.SecurityGuard
 import kotlinx.coroutines.launch
 
+internal data class AiDraftHandoffState(
+    val script: ScriptDefinition,
+    val scenarioIdToView: String?,
+    val destination: HubScreenRoute
+)
+
+internal fun aiDraftHandoffState(draft: ScriptDefinition) = AiDraftHandoffState(
+    script = draft,
+    scenarioIdToView = null,
+    destination = HubScreenRoute.Routes
+)
+
 /**
  * Корневой навигационный компонент приложения AI Automation Hub.
  *
@@ -723,9 +735,10 @@ private fun ScreenContent(
             ) {
                 AiScreen(
                     onDraftSaved = { draft ->
-                        onEditingScriptChange(draft)
-                        onScenarioIdChange(null)
-                        onRouteChange(HubScreenRoute.Routes)
+                        val handoff = aiDraftHandoffState(draft)
+                        onEditingScriptChange(handoff.script)
+                        onScenarioIdChange(handoff.scenarioIdToView)
+                        onRouteChange(handoff.destination)
                     }
                 )
             }
