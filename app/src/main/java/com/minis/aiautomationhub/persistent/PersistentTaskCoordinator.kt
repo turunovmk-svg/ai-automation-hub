@@ -30,7 +30,12 @@ class PersistentTaskCoordinator(private val repository: PersistentTaskRepository
         fun from(context: Context) = PersistentTaskCoordinator(PersistentTaskRepository.from(context))
     }
 
-    fun create(taskId: String, limits: PersistentTaskLimits, nowEpochMs: Long): PersistentCommandResult {
+    fun create(
+        taskId: String,
+        limits: PersistentTaskLimits,
+        nowEpochMs: Long,
+        scriptId: String? = null
+    ): PersistentCommandResult {
         if (taskId.isBlank() || !limits.isValid(nowEpochMs)) {
             return PersistentCommandResult.Rejected(PersistentCommandFailure.INVALID_LIMITS)
         }
@@ -40,7 +45,8 @@ class PersistentTaskCoordinator(private val repository: PersistentTaskRepository
             revision = 0,
             completedSteps = 0,
             limits = limits,
-            updatedAtEpochMs = nowEpochMs
+            updatedAtEpochMs = nowEpochMs,
+            scriptId = scriptId
         )
         return when (val result = repository.save(initial)) {
             is PersistentTaskWriteResult.Saved -> PersistentCommandResult.Applied(result.snapshot)

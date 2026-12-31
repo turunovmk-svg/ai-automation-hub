@@ -36,10 +36,16 @@ data class PersistentTaskSnapshot(
     val completedSteps: Int,
     val limits: PersistentTaskLimits,
     val updatedAtEpochMs: Long,
-    val pendingApprovalId: String? = null
+    val pendingApprovalId: String? = null,
+    val scriptId: String? = null
 ) {
+    /** Legacy records used the script ID as taskId; keep those records readable. */
+    val sourceScriptId: String
+        get() = scriptId?.takeIf { it.isNotBlank() } ?: taskId
+
     fun isStructurallyValid(): Boolean =
         taskId.isNotBlank() &&
+            scriptId?.isNotBlank() != false &&
             revision >= 0 &&
             completedSteps >= 0 &&
             limits.maxSteps in 1..10_000 &&

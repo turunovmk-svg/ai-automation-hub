@@ -9,6 +9,7 @@ import com.minis.aiautomationhub.script.PendingConfirmation
 import com.minis.aiautomationhub.script.UserConfirmationHandler
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.UUID
 
 sealed class PersistentExecutionResult {
     data class Finished(val status: ScriptStatus, val task: PersistentTaskSnapshot) : PersistentExecutionResult()
@@ -45,8 +46,10 @@ class PersistentTaskRuntime private constructor(
     private val appContext = context.applicationContext
     private val stopRequested = ConcurrentHashMap.newKeySet<String>()
     private val pauseRequested = ConcurrentHashMap.newKeySet<String>()
+    private val activeTaskByScript = ConcurrentHashMap<String, String>()
     private val runner = ScriptRunner(appContext) { scriptId, completed ->
-        coordinator.recordProgress(scriptId, completed, System.currentTimeMillis()) is PersistentCommandResult.Applied
+        val taskId = activeTaskByScript[scriptId] ?: scriptId
+        coordinator.recordProgress(taskId, completed, System.currentTimeMillis()) is PersistentCommandResult.Applied
     }
 
     suspend fun start(
@@ -55,29 +58,44 @@ class PersistentTaskRuntime private constructor(
         nowEpochMs: Long = System.currentTimeMillis(),
         confirmationHandler: UserConfirmationHandler? = null
     ): PersistentExecutionResult {
-        val created = coordinator.create(script.id, limits, nowEpochMs)
+        // Checkpoints remain keyed by script ID. Never create a fresh run over an unresolved
+        // checkpoint or concurrent execution; either case could replay an external effect.
+        if (runner.isRunning(script.id) || runner.hasCheckpoint(script.id)) {
+            return PersistentExecutionResult.Rejected(PersistentCommandFailure.ALREADY_EXISTS)
+        }
+        val taskId = UUID.randomUUID().toString()
+        if (activeTaskByScript.putIfAbsent(script.id, taskId) != null) {
+            return PersistentExecutionResult.Rejected(PersistentCommandFailure.ALREADY_EXISTS)
+        }
+        val created = coordinator.create(taskId, limits, nowEpochMs, scriptId = script.id)
         if (created !is PersistentCommandResult.Applied) {
+            activeTaskByScript.remove(script.id, taskId)
             return PersistentExecutionResult.Rejected((created as PersistentCommandResult.Rejected).reason)
         }
         val started = coordinator.transition(
-            script.id, PersistentTaskState.RUNNING, PersistentTransitionContext(nowEpochMs)
+            taskId, PersistentTaskState.RUNNING, PersistentTransitionContext(nowEpochMs)
         )
         if (started !is PersistentCommandResult.Applied) {
+            activeTaskByScript.remove(script.id, taskId)
             return PersistentExecutionResult.Rejected((started as PersistentCommandResult.Rejected).reason)
         }
-        return execute(script, resume = false, confirmationHandler = confirmationHandler)
+        return execute(script, taskId, resume = false, confirmationHandler = confirmationHandler)
     }
 
     suspend fun resume(
         script: ScriptDefinition,
+        taskId: String = script.id,
         nowEpochMs: Long = System.currentTimeMillis(),
         confirmationHandler: UserConfirmationHandler? = null
     ): PersistentExecutionResult {
         if (!runner.hasVerifiedCheckpoint(script)) {
             return PersistentExecutionResult.Rejected(PersistentCommandFailure.TRANSITION_DENIED)
         }
+        if (activeTaskByScript.putIfAbsent(script.id, taskId) != null) {
+            return PersistentExecutionResult.Rejected(PersistentCommandFailure.ALREADY_EXISTS)
+        }
         val resumed = coordinator.transition(
-            script.id,
+            taskId,
             PersistentTaskState.RUNNING,
             PersistentTransitionContext(
                 nowEpochMs = nowEpochMs,
@@ -86,58 +104,79 @@ class PersistentTaskRuntime private constructor(
             )
         )
         if (resumed !is PersistentCommandResult.Applied) {
+            activeTaskByScript.remove(script.id, taskId)
             return PersistentExecutionResult.Rejected((resumed as PersistentCommandResult.Rejected).reason)
         }
-        return execute(script, resume = true, confirmationHandler = confirmationHandler)
+        return execute(script, taskId, resume = true, confirmationHandler = confirmationHandler)
     }
 
-
-    /** Approve only the exact persisted pending confirmation and resume its verified checkpoint. */
-    suspend fun approve(script: ScriptDefinition, confirmationId: String): PersistentExecutionResult {
+    /** Approve only the exact persisted confirmation for this durable run and script. */
+    suspend fun approve(
+        script: ScriptDefinition,
+        confirmationId: String,
+        taskId: String = script.id
+    ): PersistentExecutionResult {
         val current = (coordinator.list() as? PersistentTaskStoreResult.Success)
-            ?.tasks?.firstOrNull { it.taskId == script.id }
+            ?.tasks?.firstOrNull { it.taskId == taskId }
             ?: return PersistentExecutionResult.Rejected(PersistentCommandFailure.NOT_FOUND)
-        if (current.state != PersistentTaskState.WAITING_APPROVAL || current.pendingApprovalId != confirmationId ||
-            !runner.hasVerifiedCheckpoint(script) || findPendingApproval(script.id)?.id != confirmationId
+        if (current.sourceScriptId != script.id ||
+            current.state != PersistentTaskState.WAITING_APPROVAL ||
+            current.pendingApprovalId != confirmationId ||
+            !runner.hasVerifiedCheckpoint(script) ||
+            findPendingApproval(script.id)?.id != confirmationId
         ) return PersistentExecutionResult.Rejected(PersistentCommandFailure.TRANSITION_DENIED)
+        if (activeTaskByScript.putIfAbsent(script.id, taskId) != null) {
+            return PersistentExecutionResult.Rejected(PersistentCommandFailure.ALREADY_EXISTS)
+        }
         val runningState = coordinator.transition(
-            script.id, PersistentTaskState.RUNNING,
+            taskId, PersistentTaskState.RUNNING,
             PersistentTransitionContext(
-                nowEpochMs = System.currentTimeMillis(), durableCheckpointVerified = true,
-                explicitUserResume = true, approvedConfirmationId = confirmationId
-            ), nextCompletedSteps = current.completedSteps
+                nowEpochMs = System.currentTimeMillis(),
+                durableCheckpointVerified = true,
+                explicitUserResume = true,
+                approvedConfirmationId = confirmationId
+            ),
+            nextCompletedSteps = current.completedSteps
         )
         if (runningState !is PersistentCommandResult.Applied) {
+            activeTaskByScript.remove(script.id, taskId)
             return PersistentExecutionResult.Rejected((runningState as PersistentCommandResult.Rejected).reason)
         }
         return try {
-            val result = runner.approvePending(script)
-            finishResult(script, result)
+            finishResult(script, taskId, runner.approvePending(script))
         } catch (cancelled: CancellationException) {
             runner.cancel(script.id)
             val transitioned = coordinator.transition(
-                script.id, PersistentTaskState.RECOVERY_REQUIRED,
+                taskId, PersistentTaskState.RECOVERY_REQUIRED,
                 PersistentTransitionContext(System.currentTimeMillis()),
-                nextCompletedSteps = latestCompletedSteps(script.id)
+                nextCompletedSteps = latestCompletedSteps(taskId)
             )
             if (transitioned is PersistentCommandResult.Applied) throw cancelled
             PersistentExecutionResult.Rejected((transitioned as PersistentCommandResult.Rejected).reason)
         } catch (_: Exception) {
-            markFailed(script.id)
+            markFailed(taskId)
+        } finally {
+            activeTaskByScript.remove(script.id, taskId)
         }
     }
 
-    /** Rejects the exact pending action; the task becomes terminal only if the runner accepts the decision. */
-    fun reject(script: ScriptDefinition, confirmationId: String): PersistentExecutionResult {
+    /** Reject the exact pending action; do not change another run's history. */
+    fun reject(
+        script: ScriptDefinition,
+        confirmationId: String,
+        taskId: String = script.id
+    ): PersistentExecutionResult {
         val current = (coordinator.list() as? PersistentTaskStoreResult.Success)
-            ?.tasks?.firstOrNull { it.taskId == script.id }
+            ?.tasks?.firstOrNull { it.taskId == taskId }
             ?: return PersistentExecutionResult.Rejected(PersistentCommandFailure.NOT_FOUND)
-        if (current.state != PersistentTaskState.WAITING_APPROVAL || current.pendingApprovalId != confirmationId ||
+        if (current.sourceScriptId != script.id ||
+            current.state != PersistentTaskState.WAITING_APPROVAL ||
+            current.pendingApprovalId != confirmationId ||
             findPendingApproval(script.id)?.id != confirmationId
         ) return PersistentExecutionResult.Rejected(PersistentCommandFailure.TRANSITION_DENIED)
         if (!runner.rejectPending(script)) return PersistentExecutionResult.Rejected(PersistentCommandFailure.TRANSITION_DENIED)
         val stopped = coordinator.transition(
-            script.id, PersistentTaskState.STOPPED, PersistentTransitionContext(System.currentTimeMillis()),
+            taskId, PersistentTaskState.STOPPED, PersistentTransitionContext(System.currentTimeMillis()),
             nextCompletedSteps = current.completedSteps
         )
         return if (stopped is PersistentCommandResult.Applied) {
@@ -159,94 +198,119 @@ class PersistentTaskRuntime private constructor(
         } else PersistentExecutionResult.Rejected((failed as PersistentCommandResult.Rejected).reason)
     }
 
-
-    /** Pause is a cancellation request, not a promise: only a verified boundary becomes PAUSED. */
+    /** Pause is a request; PAUSED is only reported after a verified checkpoint boundary. */
     fun requestPause(taskId: String): Boolean {
-        if (!runner.isRunning(taskId)) return false
+        val task = (coordinator.list() as? PersistentTaskStoreResult.Success)
+            ?.tasks?.firstOrNull { it.taskId == taskId } ?: return false
+        val scriptId = task.sourceScriptId
+        if (!runner.isRunning(scriptId)) return false
         val requested = coordinator.transition(
             taskId, PersistentTaskState.PAUSE_REQUESTED,
             PersistentTransitionContext(System.currentTimeMillis())
         )
         if (requested !is PersistentCommandResult.Applied) return false
         pauseRequested.add(taskId)
-        runner.cancel(taskId)
+        runner.cancel(scriptId)
         return true
     }
 
-    /** Requests cancellation; terminal STOPPED is recorded only after the runner confirms it. */
+    /** STOPPED is recorded only after the runner confirms cancellation. */
     fun requestStop(taskId: String): Boolean {
-        if (!runner.isRunning(taskId)) return false
+        val task = (coordinator.list() as? PersistentTaskStoreResult.Success)
+            ?.tasks?.firstOrNull { it.taskId == taskId } ?: return false
+        val scriptId = task.sourceScriptId
+        if (!runner.isRunning(scriptId)) return false
         stopRequested.add(taskId)
-        runner.cancel(taskId)
+        runner.cancel(scriptId)
         return true
     }
 
     private suspend fun execute(
         script: ScriptDefinition,
+        taskId: String,
         resume: Boolean,
         confirmationHandler: UserConfirmationHandler?
     ): PersistentExecutionResult {
         return try {
             val result = runner.run(script, resume = resume, confirmationHandler = confirmationHandler)
-            finishResult(script, result)
+            finishResult(script, taskId, result)
         } catch (cancelled: CancellationException) {
             runner.cancel(script.id)
             val target = persistentCancellationTarget(
-                stopRequested = stopRequested.remove(script.id),
-                pauseRequested = pauseRequested.remove(script.id),
+                stopRequested = stopRequested.remove(taskId),
+                pauseRequested = pauseRequested.remove(taskId),
                 verifiedCheckpoint = runner.hasVerifiedCheckpoint(script)
             )
             val transitioned = coordinator.transition(
-                script.id, target, PersistentTransitionContext(System.currentTimeMillis()),
-                nextCompletedSteps = latestCompletedSteps(script.id)
+                taskId, target, PersistentTransitionContext(System.currentTimeMillis()),
+                nextCompletedSteps = latestCompletedSteps(taskId)
             )
             if (transitioned is PersistentCommandResult.Applied) throw cancelled
             PersistentExecutionResult.Rejected((transitioned as PersistentCommandResult.Rejected).reason)
         } catch (_: Exception) {
-            val transitioned = coordinator.transition(
-                script.id, PersistentTaskState.FAILED, PersistentTransitionContext(System.currentTimeMillis()),
-                nextCompletedSteps = latestCompletedSteps(script.id)
-            )
-            if (transitioned is PersistentCommandResult.Applied) {
-                PersistentExecutionResult.Finished(ScriptStatus.FAILED, transitioned.snapshot)
-            } else {
-                PersistentExecutionResult.Rejected((transitioned as PersistentCommandResult.Rejected).reason)
-            }
+            markRecoveryRequired(taskId)
+        } finally {
+            activeTaskByScript.remove(script.id, taskId)
         }
     }
 
-
-    private fun finishResult(script: ScriptDefinition, result: com.minis.aiautomationhub.script.ExecutionResult): PersistentExecutionResult {
+    private fun finishResult(
+        script: ScriptDefinition,
+        taskId: String,
+        result: com.minis.aiautomationhub.script.ExecutionResult
+    ): PersistentExecutionResult {
         val target = when (result.status) {
             ScriptStatus.COMPLETED -> PersistentTaskState.COMPLETED
             ScriptStatus.CANCELLED -> persistentCancellationTarget(
-                stopRequested = stopRequested.remove(script.id),
-                pauseRequested = pauseRequested.remove(script.id),
+                stopRequested = stopRequested.remove(taskId),
+                pauseRequested = pauseRequested.remove(taskId),
                 verifiedCheckpoint = runner.hasVerifiedCheckpoint(script)
             )
             ScriptStatus.WAITING_CONFIRMATION -> PersistentTaskState.WAITING_APPROVAL
             ScriptStatus.FAILED -> persistentFailureTarget(result.error)
-            else -> PersistentTaskState.FAILED
+            else -> PersistentTaskState.RECOVERY_REQUIRED
         }
         val approvalId = if (result.status == ScriptStatus.WAITING_CONFIRMATION) findPendingApproval(script.id)?.id else null
-        if (result.status == ScriptStatus.WAITING_CONFIRMATION && approvalId == null) return markFailed(script.id)
+        if (result.status == ScriptStatus.WAITING_CONFIRMATION && approvalId == null) return markRecoveryRequired(taskId)
         val transitioned = coordinator.transition(
-            script.id, target, PersistentTransitionContext(System.currentTimeMillis()),
-            nextCompletedSteps = latestCompletedSteps(script.id), nextApprovalId = approvalId
+            taskId, target, PersistentTransitionContext(System.currentTimeMillis()),
+            nextCompletedSteps = latestCompletedSteps(taskId), nextApprovalId = approvalId
         )
         return if (transitioned is PersistentCommandResult.Applied) {
             PersistentExecutionResult.Finished(result.status, transitioned.snapshot)
         } else PersistentExecutionResult.Rejected((transitioned as PersistentCommandResult.Rejected).reason)
     }
 
+    private fun markRecoveryRequired(taskId: String): PersistentExecutionResult {
+        val recovery = coordinator.transition(
+            taskId, PersistentTaskState.RECOVERY_REQUIRED, PersistentTransitionContext(System.currentTimeMillis()),
+            nextCompletedSteps = latestCompletedSteps(taskId)
+        )
+        return if (recovery is PersistentCommandResult.Applied) {
+            PersistentExecutionResult.Finished(ScriptStatus.FAILED, recovery.snapshot)
+        } else PersistentExecutionResult.Rejected((recovery as PersistentCommandResult.Rejected).reason)
+    }
+
     private fun latestCompletedSteps(taskId: String): Int =
         (coordinator.list() as? PersistentTaskStoreResult.Success)
             ?.tasks?.firstOrNull { it.taskId == taskId }?.completedSteps ?: 0
-}
-
 /** Checkpoint metadata failures are fail-closed, before execution advances to another step. */
 class PersistentProgressPersistenceException : Exception("PERSISTENT_PROGRESS_PERSISTENCE_FAILED")
 
+
+/** Ambiguous checkpoint or side-effect failures must require explicit recovery, never blind replay. */
+internal fun persistentFailureTarget(error: String?): PersistentTaskState = when (error) {
+    "CHECKPOINT_PERSISTENCE_FAILED",
+    "PERSISTENT_PROGRESS_PERSISTENCE_FAILED",
+    "AMBIGUOUS_IN_FLIGHT_STEP",
+    "UNSAFE_CONDITIONAL_GRAPH_RESUME",
+    "UNSAFE_CONTROL_FLOW_RESUME",
+    "INVALID_RESUME_CHECKPOINT",
+    "RESUME_CHECKPOINT_MISSING_OR_INVALID",
+    "CHECKPOINT_REQUIRES_EXPLICIT_RESUME",
+    "UNEXPECTED_STEP_ERROR" -> PersistentTaskState.RECOVERY_REQUIRED
+    else -> PersistentTaskState.FAILED
+}
 
 /** Ambiguous checkpoint or side-effect failures must require explicit recovery, never blind replay. */
 internal fun persistentFailureTarget(error: String?): PersistentTaskState = when (error) {

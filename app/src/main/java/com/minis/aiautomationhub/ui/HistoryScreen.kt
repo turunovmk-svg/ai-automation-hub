@@ -168,7 +168,7 @@ fun HistoryScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(task.taskId.take(24), style = typography.monoSmall, color = colors.onSurface)
+                                Text(task.sourceScriptId.take(24), style = typography.monoSmall, color = colors.onSurface)
                                 Text(persistentTaskStateLabel(task.state), style = typography.monoSmall, color = stateColor)
                             }
                             Text(
@@ -185,11 +185,11 @@ fun HistoryScreen(
                                 Button(
                                     onClick = {
                                         persistentActionScope.launch {
-                                            val script = repository.getScriptById(task.taskId)
+                                            val script = repository.getScriptById(task.sourceScriptId)
                                             if (script == null) {
                                                 persistentActionMessage = "Сценарий не найден; восстановление невозможно."
                                             } else {
-                                                when (val result = PersistentTaskRuntime.getInstance(context).resume(script)) {
+                                                when (val result = PersistentTaskRuntime.getInstance(context).resume(script, task.taskId)) {
                                                     is PersistentExecutionResult.Finished -> persistentActionMessage = "Восстановление завершено: " + persistentTaskStateLabel(result.task.state)
                                                     is PersistentExecutionResult.Rejected -> persistentActionMessage = "Восстановление отклонено: " + result.reason.name
                                                 }
@@ -243,7 +243,7 @@ fun HistoryScreen(
                                                 if (script == null) {
                                                     persistentActionMessage = "Сценарий не найден; действие не одобрено."
                                                 } else {
-                                                    when (val result = PersistentTaskRuntime.getInstance(context).approve(script, task.pendingApprovalId)) {
+                                                    when (val result = PersistentTaskRuntime.getInstance(context).approve(script, task.pendingApprovalId, task.taskId)) {
                                                         is PersistentExecutionResult.Finished -> persistentActionMessage = "Решение обработано: " + persistentTaskStateLabel(result.task.state)
                                                         is PersistentExecutionResult.Rejected -> persistentActionMessage = "Одобрение отклонено: " + result.reason.name
                                                     }
@@ -260,7 +260,7 @@ fun HistoryScreen(
                                             val script = repository.getScriptById(task.taskId)
                                             persistentActionMessage = if (script == null) {
                                                 "Сценарий не найден; действие не отклонено."
-                                            } else when (val result = PersistentTaskRuntime.getInstance(context).reject(script, task.pendingApprovalId)) {
+                                            } else when (val result = PersistentTaskRuntime.getInstance(context).reject(script, task.pendingApprovalId, task.taskId)) {
                                                 is PersistentExecutionResult.Finished -> "Действие отклонено."
                                                 is PersistentExecutionResult.Rejected -> "Отклонение не выполнено: " + result.reason.name
                                             }

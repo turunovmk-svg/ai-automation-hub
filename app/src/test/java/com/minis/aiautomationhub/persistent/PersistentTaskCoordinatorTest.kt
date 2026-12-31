@@ -93,6 +93,18 @@ class PersistentTaskCoordinatorTest {
 
 
     @Test
+    fun separateRunIdsCanRetainHistoryForTheSameSavedScript() {
+        val coordinator = FakeDocument().coordinator()
+        val first = coordinator.create("run-1", limits, 1_000L, scriptId = "saved-script")
+        val second = coordinator.create("run-2", limits, 1_100L, scriptId = "saved-script")
+        assertTrue(first is PersistentCommandResult.Applied)
+        assertTrue(second is PersistentCommandResult.Applied)
+        assertEquals("saved-script", (first as PersistentCommandResult.Applied).snapshot.sourceScriptId)
+        assertEquals("saved-script", (second as PersistentCommandResult.Applied).snapshot.sourceScriptId)
+        assertEquals(listOf("run-2", "run-1"), (coordinator.list() as PersistentTaskStoreResult.Success).tasks.map { it.taskId })
+    }
+
+    @Test
     fun creatingAnExistingPersistentTaskNeverOverwritesItsHistory() {
         val coordinator = FakeDocument().coordinator()
         val created = coordinator.create("same-script", limits, 1_000L)
