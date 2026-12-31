@@ -64,3 +64,16 @@ Stage 9 may be marked VERIFIED only when:
 ## Current decision
 
 **Stage 9: IN PROGRESS — not release-ready.** The previous exact-head CI was green, but the newest Persistent Mode regression test needs its own CI result. Package-level gaps remain; do not mark packages 1–8 complete solely to advance the roadmap.
+
+
+## Latest checkpoint — 2026-12-31 (bounded-loop truthfulness and exact-head CI)
+
+- Code/test HEAD verified by GitHub Actions run [#52992587691](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52992587691): both Android compile/JVM tests and backend checks/tests passed on \`b990c1880c62be140c2a91fbce57ff603273c21a\`.
+- Added explicit fail-closed tests for resume into an incomplete \`Loop\` or \`Foreach\`: both return \`UNSAFE_CONTROL_FLOW_RESUME\` and invoke no body side effects when the iteration cursor is absent.
+- \`Foreach\` now rejects input strings longer than \`MAX_COLLECTION_CHARS\` rather than silently truncating the collection and reporting partial execution as success.
+- \`Loop\` now rejects iteration counts outside \`0..MAX_LOOP_ITERATIONS\` rather than silently executing a prefix. Regression tests assert no partial body execution for oversized inputs.
+- Fixed a brittle Persistent Mode retry test that assumed task-list ordering; it now checks the set of terminal states. The exact-head run passes all Android tests and backend checks/tests.
+- CI remains source/test-only. No APK was packaged or uploaded; no device test, deployment, release, or merge was performed.
+- This checkpoint does not close the larger release gaps: typed nested control-flow cursor/resume is still PARTIAL/MISSING; real local LLM inference, deployed backend parity, physical-device behavior, TalkBack/OEM background behavior, and full integration E2E remain UNVERIFIED.
+
+**Stage 9 remains IN PROGRESS — not release-ready.**
