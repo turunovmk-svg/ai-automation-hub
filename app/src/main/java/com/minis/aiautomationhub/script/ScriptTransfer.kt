@@ -39,6 +39,22 @@ data class ScriptImportPreview(
     val requiresOverwriteConfirmation: Boolean get() = replacements.isNotEmpty()
 }
 
+/**
+ * Safe workflow diff: exposes only field-level change flags, never actual values or action
+ * payloads. The UI can present a review summary before a controlled promotion.
+ */
+data class ScriptDiffPreview(
+    val id: String,
+    val nameChanged: Boolean,
+    val versionChanged: Boolean,
+    val stepsChanged: Boolean,
+    val connectionsChanged: Boolean,
+    val layoutChanged: Boolean
+) {
+    val hasChanges: Boolean
+        get() = nameChanged || versionChanged || stepsChanged || connectionsChanged || layoutChanged
+}
+
 object ScriptTransfer {
 
     const val APP_ID = "ai-automation-hub"
@@ -144,6 +160,24 @@ object ScriptTransfer {
             }
         }
         return ScriptImportPreview(additions, replacements, unchanged)
+    }
+
+    /**
+     * Compare two versions of the same workflow without exposing step arguments or secrets.
+     * This is a pure preview; persistence/promotion remains the caller's responsibility.
+     */
+    fun previewDiff(existing: ScriptDefinition, incoming: ScriptDefinition): ScriptDiffPreview {
+        require(existing.id == incoming.id) {
+            "Нельзя сравнивать сценарии с разными идентификаторами"
+        }
+        return ScriptDiffPreview(
+            id = existing.id,
+            nameChanged = existing.name != incoming.name,
+            versionChanged = existing.version != incoming.version,
+            stepsChanged = gson.toJson(existing.steps) != gson.toJson(incoming.steps),
+            connectionsChanged = gson.toJson(existing.connections) != gson.toJson(incoming.connections),
+            layoutChanged = gson.toJson(existing.layout) != gson.toJson(incoming.layout)
+        )
     }
 
     /** Сформировать документ экспорта. */
