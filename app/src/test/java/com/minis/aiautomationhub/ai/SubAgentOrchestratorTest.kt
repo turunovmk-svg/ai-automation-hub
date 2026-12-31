@@ -70,6 +70,35 @@ class SubAgentOrchestratorTest {
     }
 
     @Test
+    fun downstreamRolesSeeResearchFailureInsteadOfAnInventedFinding() = runBlocking {
+        val plannerDescription = java.util.concurrent.atomic.AtomicReference<String>()
+        val provider = object : AiProvider {
+            override val name: String = "failure-handoff"
+            override suspend fun generatePlan(task: AiTask) = AiPlanResult.Error("unused", name)
+            override suspend fun chat(task: AiTask): AiChatResult {
+                return when (task.systemInstruction) {
+                    SubAgentRole.RESEARCHER.instruction -> AiChatResult.Error("source unavailable", name)
+                    SubAgentRole.PLANNER.instruction -> {
+                        plannerDescription.set(task.description)
+                        AiChatResult.Success("plan with explicit unknown")
+                    }
+                    SubAgentRole.CRITIC.instruction -> AiChatResult.Success("independent risk review")
+                    SubAgentRole.SYNTHESIZER.instruction -> AiChatResult.Success("partial synthesis")
+                    else -> AiChatResult.Error("unknown role", name)
+                }
+            }
+        }
+
+        val result = SubAgentOrchestrator({ provider }).run("Проверь интеграцию")
+
+        assertEquals(SubAgentRunStatus.PARTIAL, result.status)
+        assertEquals(SubAgentRunStatus.FAILED, result.reports.first().status)
+        assertTrue(plannerDescription.get().contains("Статус: FAILED"))
+        assertTrue(plannerDescription.get().contains("Ошибка исследователя: source unavailable"))
+        assertFalse(plannerDescription.get().contains("research finding"))
+    }
+
+    @Test
     fun failedRoleDoesNotInventSuccessAndTeamReturnsPartialResult() = runBlocking {
         val result = SubAgentOrchestrator({ role ->
             if (role == SubAgentRole.CRITIC) FakeProvider("critic", fail = true) else FakeProvider(role.name)
