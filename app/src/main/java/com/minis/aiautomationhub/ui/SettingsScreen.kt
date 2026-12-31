@@ -35,6 +35,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import com.minis.aiautomationhub.R
@@ -442,6 +444,7 @@ private fun SwitchRow(
             modifier = Modifier.weight(1f)
         )
         Switch(
+            modifier = Modifier.semantics { contentDescription = label },
             checked = value,
             onCheckedChange = onChange,
             colors = SwitchDefaults.colors(
