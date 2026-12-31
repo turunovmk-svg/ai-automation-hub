@@ -49,7 +49,7 @@ class ScriptResumeRegressionTest {
 
         // 2) Resume с этого чекпоинта: шаг A пропущен, B и C выполнены
         val host2 = CountingHost()
-        val result = ScriptEngine(host2).execute(script, resumeFrom = checkpoint)
+        val result = ScriptEngine(host2, confirmationHandler = { _, _ -> true }).execute(script, resumeFrom = checkpoint)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertEquals(2, host2.sent.size)
         assertTrue("Шаг B выполнен", host2.sent.any { it.contains("увед2") })
