@@ -108,6 +108,36 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `HTTP request without handler pauses before network side effect`() = runTest {
+        val script = ScriptDefinition(
+            id = "http-await-approval", name = "Await HTTP approval",
+            steps = listOf(ScriptStep.HttpRequest(method = "POST", url = "https://example.com/send", body = "{\"text\":\"hello\"}", id = "http-approval"))
+        )
+        val result = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, result.status)
+        assertEquals("http-approval", result.confirmationStepId)
+        assertTrue(host.httpCalls.isEmpty())
+    }
+
+    @Test
+    fun `HTTP request denial does not invoke host or leave ambiguous checkpoint`() = runTest {
+        val inFlightSnapshots = mutableListOf<Set<String>>()
+        val script = ScriptDefinition(
+            id = "http-denied", name = "Denied HTTP",
+            steps = listOf(ScriptStep.HttpRequest(method = "DELETE", url = "https://example.com/item/1", id = "http-denied-step"))
+        )
+        val result = ScriptEngine(
+            host,
+            confirmationHandler = { _, _ -> false },
+            checkpointStateListener = { _, _, _, _, inFlight -> inFlightSnapshots.add(inFlight) }
+        ).execute(script)
+        assertEquals(ScriptStatus.CANCELLED, result.status)
+        assertTrue(host.httpCalls.isEmpty())
+        assertTrue(inFlightSnapshots.isNotEmpty())
+        assertTrue(inFlightSnapshots.last().isEmpty())
+    }
+
+    @Test
     fun `global HTTP timeout caps longer step timeout`() = runTest {
         val script = ScriptDefinition(
             id = "timeout-cap",
