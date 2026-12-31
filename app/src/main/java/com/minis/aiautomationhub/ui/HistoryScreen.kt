@@ -45,6 +45,7 @@ import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.ui.RouteStep
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 /**
  * Экран «Журнал» — реальная история выполнения сценариев.
@@ -83,6 +84,14 @@ fun HistoryScreen(
     }
 
     LaunchedEffect(persistentRepository) { refreshPersistentTasks() }
+
+    // Keep the journal live while long-running tasks execute; ON_RESUME alone misses in-place completion.
+    LaunchedEffect(persistentTasks.any { it.state == PersistentTaskState.RUNNING || it.state == PersistentTaskState.PAUSE_REQUESTED }) {
+        while (persistentTasks.any { it.state == PersistentTaskState.RUNNING || it.state == PersistentTaskState.PAUSE_REQUESTED }) {
+            delay(1_000L)
+            refreshPersistentTasks()
+        }
+    }
 
     // Repository snapshots are not observable: refresh when returning to the app.
     val lifecycleOwner = LocalLifecycleOwner.current
