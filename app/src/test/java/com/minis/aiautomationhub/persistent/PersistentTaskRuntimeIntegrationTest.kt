@@ -111,7 +111,12 @@ class PersistentTaskRuntimeIntegrationTest {
         )
         assertEquals("Runner must not execute without foreground protection", 0, runner.runCalls)
         val stored = (coordinator.list() as PersistentTaskStoreResult.Success).tasks.single()
-        assertEquals(PersistentTaskState.RECOVERY_REQUIRED, stored.state)
+        assertEquals(
+            "No runner call means no workflow side effect or checkpoint to recover",
+            PersistentTaskState.FAILED,
+            stored.state
+        )
+        assertTrue("A clean service-start failure must not invent a recovery checkpoint", !runner.checkpointPresent)
     }
 
     @Test
