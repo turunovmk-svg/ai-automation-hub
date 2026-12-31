@@ -42,6 +42,22 @@ class SecureConfigExportTest {
     }
 
     @Test
+    fun `toExportJson escapes every JSON control character`() {
+        val config = AppConfig(
+            aiEndpoint = "https://api.example.com/path\\twith-tab",
+            aiModel = "line1\\nline2\\r\\t\\u0001\\u0000"
+        )
+        val json = SecureConfigExport.toExportJson(config)
+
+        assertTrue(json.contains("\\\\t"))
+        assertTrue(json.contains("\\\\n"))
+        assertTrue(json.contains("\\\\r"))
+        assertTrue(json.contains("\\\\u0001"))
+        assertTrue(json.contains("\\\\u0000"))
+        assertFalse(json.contains("line1\\nline2"))
+    }
+
+    @Test
     fun `isExportSafe detects leaked secret values`() {
         val safeJson = "{\"aiEndpoint\":\"https://api.example.com\",\"secretNames\":[\"AI_KEY\"]}"
         val secretValues = mapOf("AI_KEY" to "sk-secret-123")
