@@ -130,6 +130,22 @@ class PersistentTaskCoordinatorTest {
     }
 
     @Test
+    fun expiredPausedTaskBecomesFailedDuringRestartReconciliation() {
+        val coordinator = FakeDocument().coordinator()
+        val shortLimits = PersistentTaskLimits(maxSteps = 5, deadlineAtEpochMs = 3_000L)
+        assertTrue(coordinator.create("expired-paused", shortLimits, 1_000L) is PersistentCommandResult.Applied)
+        assertTrue(coordinator.transition("expired-paused", PersistentTaskState.RUNNING, context(now = 2_000L)) is PersistentCommandResult.Applied)
+        assertTrue(coordinator.transition("expired-paused", PersistentTaskState.PAUSE_REQUESTED, context(now = 2_200L)) is PersistentCommandResult.Applied)
+        assertTrue(coordinator.transition("expired-paused", PersistentTaskState.PAUSED, context(now = 2_400L)) is PersistentCommandResult.Applied)
+        val reconciled = coordinator.reconcileAfterProcessRestart(3_000L)
+        assertEquals(1, reconciled.size)
+        assertTrue(reconciled.single() is PersistentCommandResult.Applied)
+        val stored = (coordinator.list() as PersistentTaskStoreResult.Success).tasks.single()
+        assertEquals(PersistentTaskState.FAILED, stored.state)
+        assertEquals(4L, stored.revision)
+    }
+
+    @Test
     fun reconciliationStorageFailureIsReportedAndCanBeRetried() {
         val fake = FakeDocument(readable = false)
         val coordinator = fake.coordinator()
