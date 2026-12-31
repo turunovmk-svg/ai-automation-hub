@@ -102,7 +102,7 @@ Only start these after the P0 safety and reliability gates. These are prioritize
 - [ ] Fix confirmed dead or misleading controls and ensure all clickable surfaces expose semantic roles and meaningful labels.
 - [x] Add one-second History refresh while tasks are RUNNING/PAUSE_REQUESTED, scoped to Lifecycle RESUMED; exact-head CI is the gate. Device behavior remains unverified.
 - [ ] Add narrow-width/font-scale and state-transition regression tests where the behavior can be tested without device access.
-- [ ] Introduce durable per-run IDs with explicit mapping to runner checkpoints/confirmations; do not alias a run ID to `script.id` until checkpoint and approval keys are migrated together.
+- [x] Introduce durable per-run IDs with source-script mapping; runner checkpoints and pending confirmations deliberately remain keyed to source script IDs. History actions resolve the saved scenario via `sourceScriptId`. Exact-head CI pending.
 - [ ] Add runtime integration tests for pause/stop races, approval continuation, exceptions, and ambiguous side-effect recovery; current coordinator tests alone are insufficient.
 - [ ] Audit navigation across Home, AI, Routes, History, Management, Account, Integrations, Browser, Permissions, Secrets, Confirmations, Schedules, Templates, Settings, MCP, Diagnostics, and Scenario Detail.
 - [ ] Keep TalkBack/device checks explicitly unverified until authorized device validation; no APK packaging or installation without approval.

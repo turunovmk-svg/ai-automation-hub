@@ -239,7 +239,7 @@ fun HistoryScreen(
                                     Button(
                                         onClick = {
                                             persistentActionScope.launch {
-                                                val script = repository.getScriptById(task.taskId)
+                                                val script = repository.getScriptById(task.sourceScriptId)
                                                 if (script == null) {
                                                     persistentActionMessage = "Сценарий не найден; действие не одобрено."
                                                 } else {
