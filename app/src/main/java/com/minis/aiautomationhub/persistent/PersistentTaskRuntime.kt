@@ -294,6 +294,8 @@ class PersistentTaskRuntime private constructor(
     private fun latestCompletedSteps(taskId: String): Int =
         (coordinator.list() as? PersistentTaskStoreResult.Success)
             ?.tasks?.firstOrNull { it.taskId == taskId }?.completedSteps ?: 0
+}
+
 /** Checkpoint metadata failures are fail-closed, before execution advances to another step. */
 class PersistentProgressPersistenceException : Exception("PERSISTENT_PROGRESS_PERSISTENCE_FAILED")
 
@@ -311,5 +313,3 @@ internal fun persistentFailureTarget(error: String?): PersistentTaskState = when
     "UNEXPECTED_STEP_ERROR" -> PersistentTaskState.RECOVERY_REQUIRED
     else -> PersistentTaskState.FAILED
 }
-
-/** Ambiguous checkpoint or side-effect failures must require explicit recovery, never blind replay. */
