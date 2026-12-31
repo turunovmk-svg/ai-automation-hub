@@ -122,3 +122,8 @@ Only start these after the P0 safety and reliability gates. These are prioritize
 
 
 - [x] Pre-device-test hardening: do not run process-restart reconciliation for an explicit foreground-service start; restart the service before Persistent Mode resume/approval continuation; add a policy regression test. Pending exact-head CI.
+
+
+## Canonical product roadmap
+
+The full feature roadmap, ordered implementation packages, acceptance criteria, preserved ideas, and current evidence snapshot live in [docs/MASTER_PRODUCT_ROADMAP.md](docs/MASTER_PRODUCT_ROADMAP.md). This file remains the actionable issue/backlog register; do not delete deferred ideas merely because a package is temporarily out of scope. Before starting a package, reconcile its acceptance criteria with the requirements ledger and relevant design specs.

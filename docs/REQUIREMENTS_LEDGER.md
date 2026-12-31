@@ -2491,3 +2491,11 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Ambiguous exceptions during approval continuation now transition to RECOVERY_REQUIRED rather than presenting a clean terminal failure that could invite unsafe replay.
 - Exact-head workflow must pass after these changes. Last successful predecessor CI: https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52932583192 at 9acd667fe5b27e16a425866dafeb9ac33676183d; it predates the expired-approval regression and final UI/docs batch.
 - No APK packaging, device installation, deployment, release, or merge.
+
+
+## Canonical roadmap handoff — 2026-12-31
+
+- Source of truth for all long-term product ideas and package acceptance criteria: [docs/MASTER_PRODUCT_ROADMAP.md](MASTER_PRODUCT_ROADMAP.md).
+- Do not interpret this roadmap as proof that a feature exists. Every capability remains VERIFIED / PARTIAL / MISSING / UNVERIFIED until exact source, tests, and verification evidence support the status.
+- First implementation batch: iteration-aware checkpoint/resume for Loop/Foreach and nested control flow. The current engine intentionally fails closed for incomplete loop checkpoints because the persisted state does not yet capture the active iteration/cursor. Preserve that guard until schema, engine, runner validation, and regression tests are updated together.
+- Safety constraints: PR #23 remains open/Draft/unmerged; base/main SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; no APK packaging, device testing, merge, deployment, release, or production configuration changes without explicit approval.
