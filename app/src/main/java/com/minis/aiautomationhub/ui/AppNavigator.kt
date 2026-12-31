@@ -604,7 +604,7 @@ private fun ScreenContent(
             ) {
                 IntegrationsScreen(
                     context = context,
-                    onAddIntegration = {
+                    onOpenSecrets = {
                         onRouteChange(HubScreenRoute.Secrets)
                     },
                     onOpenBrowser = { onRouteChange(HubScreenRoute.Browser) }
