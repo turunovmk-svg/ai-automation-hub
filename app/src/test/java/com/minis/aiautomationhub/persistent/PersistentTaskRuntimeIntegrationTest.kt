@@ -337,4 +337,35 @@ class PersistentTaskRuntimeIntegrationTest {
         assertEquals(1, runner.rejectionCalls)
     }
 
+
+    @Test
+    fun concurrentStartForSameScenarioIsRejectedWithoutStartingASecondRunner() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val coordinator = FakeDocument().coordinator()
+        val runner = FakeRunner().apply { runGate = CompletableDeferred() }
+        val runtime = runtime(context, coordinator, runner)
+        val script = ScriptDefinition(id = "duplicate-start-script", name = "Duplicate start")
+        val now = System.currentTimeMillis()
+
+        val first = async { runtime.start(script, limits(now), now) }
+        runner.started.await()
+
+        val duplicate = runtime.start(script, limits(now + 1), now + 1)
+
+        assertTrue(duplicate is PersistentExecutionResult.Rejected)
+        assertEquals(
+            PersistentCommandFailure.ALREADY_EXISTS,
+            (duplicate as PersistentExecutionResult.Rejected).reason
+        )
+        assertEquals("Only one runner may cross the execution boundary", 1, runner.runCalls)
+
+        runner.runGate!!.complete(ExecutionResult(ScriptStatus.COMPLETED, emptyList(), 0, null))
+        val firstResult = first.await()
+        assertTrue(firstResult is PersistentExecutionResult.Finished)
+        assertEquals(1, runner.runCalls)
+        val tasks = (coordinator.list() as PersistentTaskStoreResult.Success).tasks
+        assertEquals("A duplicate request must not create another durable run", 1, tasks.size)
+        assertEquals(PersistentTaskState.COMPLETED, tasks.single().state)
+    }
+
 }
