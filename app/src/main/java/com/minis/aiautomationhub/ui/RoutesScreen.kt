@@ -61,6 +61,9 @@ import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptTransfer
 import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ValidationIssue
+import com.minis.aiautomationhub.persistent.PersistentTaskRuntime
+import com.minis.aiautomationhub.persistent.PersistentTaskLimits
+import com.minis.aiautomationhub.persistent.PersistentExecutionResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -915,6 +918,57 @@ fun RoutesScreen(
                         style = typography.monoMedium,
                         color = if (isThisRunning) colors.error else colors.plotInverse
                     )
+                }
+
+                Button(
+                    onClick = {
+                        val current = editing
+                        val errors = issues.filter { it.severity == Severity.ERROR }
+                        if (current == null) {
+                            validationMessage = "Сначала создайте или выберите сценарий."
+                        } else if (errors.isNotEmpty()) {
+                            validationMessage = "Persistent Mode заблокирован: сценарий содержит ${errors.size} критических ошибок."
+                        } else if (current.version == Int.MAX_VALUE) {
+                            validationMessage = "Невозможно сохранить сценарий: версия достигла предела."
+                        } else {
+                            val saved = current.copy(layout = layout, version = current.version + 1)
+                            if (!persist(saved)) {
+                                validationMessage = "Persistent Mode не запущен: не удалось сохранить сценарий."
+                            } else {
+                                val stored = repository.getScriptById(saved.id)
+                                if (stored == null) {
+                                    validationMessage = "Persistent Mode не запущен: сохранённый сценарий не найден."
+                                } else {
+                                    runScope.launch {
+                                        val result = PersistentTaskRuntime(context).start(
+                                            script = stored,
+                                            limits = PersistentTaskLimits(
+                                                maxSteps = 1_000,
+                                                deadlineAtEpochMs = System.currentTimeMillis() + 30L * 60L * 1000L
+                                            )
+                                        )
+                                        validationMessage = when (result) {
+                                            is PersistentExecutionResult.Finished ->
+                                                "Persistent Mode: ${result.task.state.name}; шаги ${result.task.completedSteps}/${result.task.limits.maxSteps}"
+                                            is PersistentExecutionResult.Rejected ->
+                                                "Persistent Mode не запущен/остановлен: ${result.reason.name}"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(HubComponent.ghostButtonHeight)
+                        .padding(top = 6.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = colors.plot
+                    ),
+                    shape = HubShape.none
+                ) {
+                    Text("ЗАПУСТИТЬ В PERSISTENT MODE · ЛИМИТ 1000 ШАГОВ / 30 МИН", style = typography.monoSmall, color = colors.plot)
                 }
 
                 // A checkpoint may contain completed-step state from a workflow that
