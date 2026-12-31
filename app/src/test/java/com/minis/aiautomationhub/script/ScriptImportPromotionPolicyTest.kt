@@ -24,4 +24,16 @@ class ScriptImportPromotionPolicyTest {
         assertFalse(importOverwriteSetMatches(setOf("new"), emptySet(), setOf("new")))
         assertFalse(importOverwriteSetMatches(setOf("new"), emptySet(), setOf("not-in-batch")))
     }
+    @Test
+    fun `overwrite approval is bound to the exact reviewed snapshot`() {
+        val reviewed = ScriptDefinition(id = "existing", name = "Reviewed", version = 2)
+        val unchanged = reviewed.copy()
+        val changedAfterReview = reviewed.copy(name = "Changed after preview", version = 3)
+
+        assertTrue(importOverwriteSnapshotMatches(setOf("existing"), listOf(reviewed), listOf(unchanged)))
+        assertFalse(importOverwriteSnapshotMatches(setOf("existing"), listOf(reviewed), listOf(changedAfterReview)))
+        assertFalse(importOverwriteSnapshotMatches(setOf("existing"), listOf(reviewed), emptyList()))
+        assertFalse(importOverwriteSnapshotMatches(setOf("existing"), emptyList(), listOf(unchanged)))
+    }
+
 }
