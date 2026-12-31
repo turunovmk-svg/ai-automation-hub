@@ -43,6 +43,11 @@ Status labels: `VERIFIED`, `PARTIAL`, `MISSING`, `UNVERIFIED`. A status may only
 - [ ] Re-review each diff for security regressions and compatibility with stacked branches.
 - [ ] Record static checks and their exact commands/results; do not call them tests if they were only source inspections.
 
+## Active UX/accessibility implementation — 2026-12-31
+- [x] Add spoken labels to settings switches and per-scenario schedule toggles. Source change is in the current PR; exact-head CI and TalkBack/device verification are still required.
+- [ ] Complete source review for account/integrations/connections, permissions/secrets/confirmations, templates/settings/MCP/diagnostics/scenario detail; fix confirmed state/semantics defects and add regression tests.
+- [ ] Run Compose semantics, font-scale/narrow-width and TalkBack/device checks only after explicit device-test authorization.
+
 ## P1 — no-build readiness gate
 - [ ] All P0 items have an explicit status and evidence.
 - [ ] No unresolved source-level compile blockers found by review; note that only an actual compiler can finally confirm compilation.
