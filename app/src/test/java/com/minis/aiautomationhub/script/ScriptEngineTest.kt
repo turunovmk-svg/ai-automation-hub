@@ -909,6 +909,33 @@ class ScriptEngineTest {
         assertTrue("Foreach body side effects must not be replayed", host.notifications.isEmpty())
     }
 
+    @Test
+    fun `foreach rejects oversized collection instead of silently reporting partial success`() = runTest {
+        val script = ScriptDefinition(
+            id = "oversized-foreach",
+            name = "Oversized foreach",
+            steps = listOf(
+                ScriptStep.SetVariable(
+                    "items",
+                    ScriptValue.Str("a".repeat(MAX_COLLECTION_CHARS + 1)),
+                    id = "oversized-items"
+                ),
+                ScriptStep.Foreach(
+                    collectionVariable = "items",
+                    itemVariable = "item",
+                    body = listOf(ScriptStep.Notification("Foreach", "must not run", id = "oversized-effect")),
+                    id = "oversized-foreach-control"
+                )
+            )
+        )
+
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error?.contains("Коллекция для Foreach превышает лимит") == true)
+        assertTrue("Oversized collection must not produce partial side effects", host.notifications.isEmpty())
+    }
+
     /** Мок-хост без Android (FPC100 интерфейс). */
     private class FakeScriptHost : ScriptHost {
         val notifications = mutableListOf<Pair<String, String>>()
