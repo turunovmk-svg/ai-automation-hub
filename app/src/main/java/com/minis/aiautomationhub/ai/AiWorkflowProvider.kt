@@ -127,10 +127,25 @@ object WorkflowValidator {
     fun extractJsonObject(text: String): String {
         val start = text.indexOf('{')
         if (start < 0) throw IllegalArgumentException("В ответе AI нет JSON-объекта")
-        // Ищем парную закрывающую скобку
+
+        // JSON strings may contain braces; only structural braces outside strings
+        // may change nesting depth. Track escaped quotes and backslashes as well.
         var depth = 0
+        var inString = false
+        var escaped = false
         for (i in start until text.length) {
-            when (text[i]) {
+            val char = text[i]
+            if (inString) {
+                when {
+                    escaped -> escaped = false
+                    char == '\\\\' -> escaped = true
+                    char == '"' -> inString = false
+                }
+                continue
+            }
+
+            when (char) {
+                '"' -> inString = true
                 '{' -> depth++
                 '}' -> {
                     depth--
