@@ -17,11 +17,32 @@ import kotlinx.coroutines.CancellationException
  * Важно: значение секрета НИКОГДА не попадает в output/metadata —
  * только маскированное представление.
  */
+enum class ToolFailureKind {
+    VALIDATION,
+    PERMISSION_DENIED,
+    AUTHENTICATION,
+    RATE_LIMITED,
+    NETWORK,
+    HTTP_STATUS,
+    TIMEOUT,
+    CANCELLED,
+    UNSUPPORTED,
+    HOST_FAILURE,
+    UNKNOWN
+}
+
+/**
+ * A retry is only advisory: callers must also consider idempotency and whether an
+ * external side effect may already have happened. Raw transport/provider errors are
+ * deliberately excluded from this contract to avoid leaking credentials.
+ */
 data class ToolResult(
     val success: Boolean,
     val output: String? = null,
     val error: String? = null,
-    val metadata: Map<String, Any> = emptyMap()
+    val metadata: Map<String, Any> = emptyMap(),
+    val failureKind: ToolFailureKind? = null,
+    val retryable: Boolean = false
 ) {
     companion object {
         /** Успешное выполнение с выводом. */
@@ -29,8 +50,12 @@ data class ToolResult(
             ToolResult(true, output, null, metadata)
 
         /** Ошибка выполнения. */
-        fun error(message: String, metadata: Map<String, Any> = emptyMap()): ToolResult =
-            ToolResult(false, null, message, metadata)
+        fun error(
+            message: String,
+            metadata: Map<String, Any> = emptyMap(),
+            failureKind: ToolFailureKind = ToolFailureKind.UNKNOWN,
+            retryable: Boolean = false
+        ): ToolResult = ToolResult(false, null, message, metadata, failureKind, retryable)
 
         /** HTTP-результат конвертируется в ToolResult без потери информации. */
         fun fromHttp(httpResult: HttpResult): ToolResult {
@@ -48,11 +73,22 @@ data class ToolResult(
                     metadata = metadata
                 )
             } else {
+                val failureKind = when (httpResult.statusCode) {
+                    401 -> ToolFailureKind.AUTHENTICATION
+                    403 -> ToolFailureKind.PERMISSION_DENIED
+                    408, 504 -> ToolFailureKind.TIMEOUT
+                    429 -> ToolFailureKind.RATE_LIMITED
+                    0 -> if (httpResult.retryableNetworkError) ToolFailureKind.NETWORK else ToolFailureKind.UNKNOWN
+                    in 400..599 -> ToolFailureKind.HTTP_STATUS
+                    else -> ToolFailureKind.UNKNOWN
+                }
                 ToolResult(
                     success = false,
                     // Transport error text may contain URLs, headers, or response fragments.
-                    error = "HTTP ${httpResult.statusCode}: request failed",
-                    metadata = metadata
+                    error = if (httpResult.statusCode == 0) "HTTP transport failed" else "HTTP ${httpResult.statusCode}: request failed",
+                    metadata = metadata,
+                    failureKind = failureKind,
+                    retryable = httpResult.retryableNetworkError
                 )
             }
         }
