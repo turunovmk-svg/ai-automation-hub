@@ -738,7 +738,7 @@ class ScriptEngine(
         } catch (timeout: TimeoutCancellationException) {
             val failure = ToolResult.error(
                 message = "Инструмент превысил лимит времени",
-                metadata = mapOf("timeoutMs" to contract.timeoutMs),
+                metadata = mapOf("timeoutMs" to contract.timeoutMs, "stepId" to step.id),
                 failureKind = ToolFailureKind.TIMEOUT,
                 retryable = false
             ).bounded(contract.maxOutputChars)

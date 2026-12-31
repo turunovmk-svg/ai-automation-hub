@@ -169,7 +169,7 @@ class ToolResultTest {
         }
         
         val variables = mutableMapOf<String, ScriptValue>()
-        val result = step.executeTool(host, variables)
+        val result = step.executeTool(SimpleToolContext(host, variables, confirmationHandler = { _, _ -> true }))
         
         assertTrue(result.success)
         assertEquals("Notification sent: Test Title", result.output)
