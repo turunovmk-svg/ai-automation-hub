@@ -5,11 +5,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PersistentProgressPolicyTest {
-    private class FakeDocument(var raw: String? = null) {
+    private class FakeDocument(var raw: String? = null, var failWrite: Boolean = false) {
         val coordinator = PersistentTaskCoordinator(
             PersistentTaskRepository(
                 readDocument = { PersistentDocumentRead(true, raw) },
-                writeDocument = { raw = it; true }
+                writeDocument = { if (failWrite) false else { raw = it; true } }
             )
         )
     }
@@ -26,11 +26,14 @@ class PersistentProgressPolicyTest {
         assertTrue(c.recordProgress("task", 6, 4_000) is PersistentCommandResult.Rejected)
     }
 
-    @Test fun progressStorageConflictDoesNotClaimProgressWasSaved() {
+    @Test fun progressStorageFailureDoesNotClaimProgressWasSaved() {
         val fake = FakeDocument()
         val c = fake.coordinator
         c.create("task", PersistentTaskLimits(5, 20_000), 1_000)
         c.transition("task", PersistentTaskState.RUNNING, PersistentTransitionContext(2_000))
-        assertTrue(c.recordProgress("task", 1, 3_000) is PersistentCommandResult.Applied)
+        fake.failWrite = true
+        val result = c.recordProgress("task", 1, 3_000)
+        assertTrue(result is PersistentCommandResult.Rejected)
+        assertEquals(PersistentCommandFailure.STORE_FAILURE, (result as PersistentCommandResult.Rejected).reason)
     }
 }

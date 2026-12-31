@@ -590,7 +590,7 @@ class ScriptRunner(
         // The persistent lifecycle counter is committed only after the execution checkpoint
         // is durable. If metadata cannot be updated, stop before the next external side effect.
         if (onPersistentProgress?.invoke(script.id, completed.size) == false) {
-            throw PersistentProgressPersistenceException()
+            throw com.minis.aiautomationhub.persistent.PersistentProgressPersistenceException()
         }
     }
 
