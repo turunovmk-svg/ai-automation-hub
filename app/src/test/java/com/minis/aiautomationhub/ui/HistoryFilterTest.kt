@@ -1,6 +1,8 @@
 package com.minis.aiautomationhub.ui
 
 import com.minis.aiautomationhub.script.ExecutionRecord
+import com.minis.aiautomationhub.persistent.PersistentTaskSnapshot
+import com.minis.aiautomationhub.persistent.PersistentTaskState
 import com.minis.aiautomationhub.script.ScriptStatus
 import org.junit.Assert.assertEquals
 import org.junit.Test
