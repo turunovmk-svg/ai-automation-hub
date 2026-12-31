@@ -89,3 +89,13 @@ Only start these after the P0 safety and reliability gates. These are prioritize
 - This file is the durable prioritized feature backlog; do not silently drop deferred functions while changing UX/navigation. Before each package, reconcile work against `docs/REQUIREMENTS_LEDGER.md`, `docs/design/REDESIGN_EXECUTION_PLAN.md`, and `docs/design/DESIGN_MASTER_BRIEF.md`.
 - Deferred value-first capabilities remain tracked here: dry-run/preflight clarity, explain-and-fix validation with preview, safe failure recovery/replay, secure workflow import/export, actionable run notifications, secret-use inventory/rotation helper, and reusable subflows only after core runtime reliability.
 - Broader gaps remain: durable backend dispatch/outbox/idempotency, graph/runtime parity including loop/foreach checkpoint recovery, autonomous browser plan-act-observe-verify, provider/social integrations, persistent context engine, true local llama.cpp inference, account sync/restore, and accessibility/device verification. Status is governed by evidence in the requirements ledger.
+
+
+## Package 3 — UX and accessibility audit (2026-12-31)
+
+- [ ] Review every Compose screen for loading/error/empty/retry/cancel/confirmation/offline/partial-result states; track screen-level evidence in `docs/UX_ACCESSIBILITY_AUDIT.md`.
+- [ ] Fix confirmed dead or misleading controls and ensure all clickable surfaces expose semantic roles and meaningful labels.
+- [ ] Verify History updates persistent-task status while the app remains visible; lifecycle refresh alone is not enough evidence.
+- [ ] Add narrow-width/font-scale and state-transition regression tests where the behavior can be tested without device access.
+- [ ] Audit navigation across Home, AI, Routes, History, Management, Account, Integrations, Browser, Permissions, Secrets, Confirmations, Schedules, Templates, Settings, MCP, Diagnostics, and Scenario Detail.
+- [ ] Keep TalkBack/device checks explicitly unverified until authorized device validation; no APK packaging or installation without approval.

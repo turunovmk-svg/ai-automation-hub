@@ -2464,3 +2464,13 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - **Still not complete end-to-end:** repeated execution of the same saved scenario needs a durable per-run identity without overwriting history; process-death recovery needs integrated runtime/checkpoint tests proving no ambiguous external action is replayed; background continuation beyond process lifetime is not implemented as a foreground service/WorkManager contract; UI status refresh and real device/TalkBack validation remain open.
 - Package 2 is not accepted as fully complete until these gaps are either implemented and tested or explicitly excluded from the supported behavior. Package 3 UX/accessibility audit can proceed in parallel after this test slice.
 - PR #23 remains open/Draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, deployment or release.
+
+
+## Package 2 runtime-control correction and Package 3 kickoff — 2026-12-31
+
+- Source fix `d421ed27cbb9baf72eb382932c34e0f323ad7f05` changes `PersistentTaskRuntime` to a process singleton and routes start/pause/stop/approval actions through that same instance. This addresses the source-level defect where History constructed a fresh `ScriptRunner` that could not control the runner started from Routes.
+- Exact-head CI for `d421ed27cbb9baf72eb382932c34e0f323ad7f05` is [run #52929900036](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52929900036); it was pending at the time of this ledger update. Do not treat the fix as verified until that run completes successfully.
+- Additional progress policy tests were added in commit `6d0f5966c8f3fccfb199b705e8307be47b18a1ff` for progress during `PAUSE_REQUESTED`, deadline rejection, and backward timestamps. Exact-head run [#52929844233](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52929844233) was in progress at the last inspection; it predates the singleton fix.
+- Package 2 remains **PARTIAL**, not accepted as complete: durable per-run identity for rerunning the same scenario, cancellation at real runner boundaries, process-death replay safety, continuous background execution contract, and live status refresh need further work/evidence. Singleton wiring fixes in-process controls only; it does not provide a foreground service or guarantee survival after process death.
+- Package 3 has started with source-level screen inventory and acceptance gaps in `docs/UX_ACCESSIBILITY_AUDIT.md`. Several screens still need review; TalkBack, font-scale, narrow-device and physical-device checks are unverified.
+- PR #23 remains open/Draft/unmerged; protected `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device testing, deployment or release.

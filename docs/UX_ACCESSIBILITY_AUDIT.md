@@ -1,0 +1,35 @@
+# UX, accessibility, and state-truthfulness audit
+
+Date: 2026-12-31
+Scope: source-level review of the Android Compose application. This document records static observations only; it is not a substitute for TalkBack, narrow-device, lifecycle, or end-to-end tests.
+
+## Screen inventory and review state
+
+| Area | Source reviewed | Acceptance focus | Status |
+|---|---|---|---|
+| Home / dashboard | `ui/HomeScreen.kt` | Real execution status, empty feed, terminal-only metrics, startable scenario filtering | PARTIAL — helper logic is covered by unit tests; lifecycle/device behavior remains unverified |
+| AI workflow creation | `ui/AiScreen.kt` | Endpoint validation, generation errors, editable output, cancellation, untrusted model output | PARTIAL — endpoint validation is source-level; provider round-trip and hostile-output E2E remain open |
+| Workflow editor | `ui/RoutesScreen.kt` | Save/validation state, selecting steps, graph/runner parity, narrow layouts, persistent execution | PARTIAL — step selection and validation have regression work; structured graph/runtime parity remains incomplete |
+| Execution journal | `ui/HistoryScreen.kt` | Refresh on resume, filter empty states, retryable read failures, exact approval binding, pause/stop/resume truthfulness | PARTIAL — refresh-on-resume and retry are present; runtime controls require shared runner identity and process lifecycle tests |
+| Browser | `ui/BrowserScreen.kt` | Navigation/origin consent, cancellation, stale DOM, prompt injection, safe error messages | UNVERIFIED end-to-end — source defenses are not proof of plan-act-observe-verify |
+| Management/navigation | `ui/ManagementScreen.kt` | Button semantics, pending confirmation visibility, small-width labels | PARTIAL — role semantics and ellipsis exist; TalkBack/device validation remains open |
+| Account / integrations / connections | `ui/AccountScreen.kt`, `ui/IntegrationsScreen.kt`, `ui/ConnectionsScreen.kt` | Honest auth/provider status, recoverable failures, no misleading destinations | NOT YET FULLY REVIEWED |
+| Permissions / secrets / confirmations | `ui/PermissionsScreen.kt`, `ui/SecretsScreen.kt`, `ui/ConfirmationsScreen.kt` | Permission boundaries, redaction, exact consent, retry/cancel paths | NOT YET FULLY REVIEWED |
+| Schedules / templates / settings / MCP / diagnostics / scenario detail | corresponding `ui/*Screen.kt` files | Empty/loading/error states, navigation, bounded content, accessibility | NOT YET FULLY REVIEWED |
+
+## Findings requiring implementation or proof
+
+1. **Persistent runner identity (fixed in source, CI pending):** constructing a new `PersistentTaskRuntime` for each History button created a fresh `ScriptRunner`, so pause/stop could not reach the runner started from Routes. The runtime is now exposed through a process singleton and both launch/control screens use that shared instance. This only solves in-process identity; it does not keep work alive after process death.
+2. **Persistent run identity / repeated scenario execution (open):** the lifecycle store keys records by `script.id`, so starting the same saved scenario again conflicts with an existing record. A future change must introduce a durable run ID and mapping to the saved script/checkpoint; it must not overwrite prior run history or accidentally resume the wrong checkpoint.
+3. **Cancellation boundary (open):** pause is a request, not immediate success. A task may become PAUSED only at a verified checkpoint; otherwise recovery is required. Tests must exercise cancellation during a step, at a saved boundary, and after the deadline.
+4. **Process death (open):** startup reconciliation fails closed to RECOVERY_REQUIRED for interrupted work. No automatic replay is allowed where a side effect may have occurred without a durable checkpoint. A real foreground/WorkManager contract is not implemented, so continuous execution after Android kills the process is not claimed.
+5. **Status freshness (partial):** History refreshes on resume and after user-triggered actions. Verify that in-progress task completion updates the visible status without requiring navigation away and back.
+6. **Accessibility and responsive behavior (open):** Compose role/label source changes are not TalkBack evidence. Run semantic checks and validate focus order, contrast, font scaling, overflow, touch targets, and narrow widths on device when separately authorized.
+7. **Truthful feature claims (open):** local llama.cpp inference, provider/social E2E, browser plan-act-observe-verify, and authenticated deployed Worker/D1 dispatch remain unverified. Endpoint configuration alone is not bundled local inference; source presence alone is not integration proof.
+
+## Acceptance gate
+
+- Exact-head GitHub Actions passes Android Kotlin compilation/unit tests and backend checks.
+- Persistent lifecycle tests cover progress monotonicity, deadlines, storage failures, pause-boundary progress, exact approval IDs, interrupted-process reconciliation, and terminal states.
+- No APK packaging, device install, deployment, release, or merge as part of this audit.
+- Each screen above moves from NOT YET FULLY REVIEWED / PARTIAL only when a named test or reproducible evidence supports the change.
