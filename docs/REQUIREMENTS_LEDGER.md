@@ -2454,3 +2454,13 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Source audit found unlabeled clickable Compose controls in Routes editor. Added explicit button roles and action labels for scenario selection, validation issue navigation, connection deletion, editor mode selection and adding steps. Step labels now use ellipsis at narrow widths.
 - This is not a complete accessibility audit: no TalkBack/physical-device verification has been performed, and responsive/error/loading/empty-state work remains. CI [#52919885132](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52919885132) validates predecessor `bc061f7a8500bbe44ad6c6d1723cc997fd9fcee6`; new source must pass a new exact-head run.
 - Persistent Mode remains incomplete as an end-to-end runtime; browser plan-act-observe-verify and production backend activation are not claimed complete. No APK packaging, deployment, merge or release.
+
+
+## Persistent Mode checkpoint — 2026-12-31
+
+- Connected runtime slice at `3e504b9812a2e717af7a2a24d70bdb8fefd5cb26` passed exact-head GitHub Actions [#52929142588](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52929142588): Android compile/unit tests and backend checks passed; APK packaging and device testing were not run.
+- Runtime currently persists bounded task lifecycle/progress, uses ScriptRunner checkpoints, gates resume on a verified checkpoint, binds approval to the exact pending confirmation ID, and fails closed when progress metadata cannot be saved. Pause only reports PAUSED when cancellation reaches a verified checkpoint; otherwise the state becomes RECOVERY_REQUIRED.
+- Added further regression cases for progress committed during PAUSE_REQUESTED, deadline rejection, and backwards timestamps. These additions require new exact-head CI before being marked verified.
+- **Still not complete end-to-end:** repeated execution of the same saved scenario needs a durable per-run identity without overwriting history; process-death recovery needs integrated runtime/checkpoint tests proving no ambiguous external action is replayed; background continuation beyond process lifetime is not implemented as a foreground service/WorkManager contract; UI status refresh and real device/TalkBack validation remain open.
+- Package 2 is not accepted as fully complete until these gaps are either implemented and tested or explicitly excluded from the supported behavior. Package 3 UX/accessibility audit can proceed in parallel after this test slice.
+- PR #23 remains open/Draft/unmerged; `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device test, deployment or release.
