@@ -209,3 +209,20 @@ No percentage is asserted here because the full acceptance checklist has not yet
 2. Continue Block 1 with a typed iteration-aware checkpoint cursor for Loop/Foreach and regression tests proving completed external effects are not replayed.
 3. Expand Block 2 into explicit plan state/dependency graph, bounded plan revision from observed results, and role-specific provider/model selection with provenance-preserving handoffs.
 4. Preserve PR #23 Draft/open/unmerged and `main` base SHA; no APK/device/deploy/release/merge without explicit approval.
+
+## Checkpoint — 2026-12-31 (Block 2 handoff hardening; Block 3 started)
+
+- Block 2: researcher-first handoff, provenance-labelled status/error, and untrusted-output instructions are present in `SubAgentOrchestrator.kt`. Added tests for successful handoff and researcher failure. Exact-head Android CI still needs to pass; do not label Package 2 complete because dynamic dependency replanning, per-role model settings/persistent state, and verifier acceptance remain.
+- Block 3 first implementation slice: added `ToolFailureKind` and advisory `ToolResult.retryable`; HTTP failures now classify authentication, permission, timeout, rate limit, network and HTTP-status errors without exposing raw transport/server text. `retryable` is derived only from the transport's explicit `retryableNetworkError` signal; it is advisory and does not override idempotency/approval policy. Added regression tests.
+- Block 3 shared contract foundation: `ToolExecutionContract.kt` maps step types to capabilities, side-effect classes, retry safety, confirmation, cancellation support, timeout and output bounds; `ScriptPreflight` exposes this metadata for review and audit, and tests cover read/write HTTP, browser mutation and preflight metadata. This is **descriptive policy metadata**, not yet enforcement of every timeout/output/permission at the execution boundary; package 3 remains PARTIAL.
+- Package 1 remains PARTIAL: Loop/Foreach resume is still fail-closed because checkpoints do not persist the exact iteration/control-flow cursor. Do not relax that guard. Implementing true iteration-aware recovery requires checkpoint schema, serialization, cursor restoration and crash-window regression tests.
+- Latest known PR head at this checkpoint: `840a7ad7fe92d9012bb91e6b20cc762b90485daf`; exact-head CI has not yet been observed for this SHA. Earlier CI runs were cancelled as subsequent commits arrived; run [#52943327914](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52943327914) was queued for earlier SHA `d177f232ac122e2265221d1be736fcf051d8c687`, so it is not final evidence.
+- PR #23 remains open/Draft/unmerged; base `main` remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No merge, deployment, release, APK packaging/upload, installation or physical-device test performed.
+
+## План следующих действий
+
+1. Run/observe exact-head CI after the coherent implementation batch; fix failures before claiming verification.
+2. Finish Package 1 with a typed iteration-aware checkpoint cursor for nested Loop/Foreach and proof that completed side effects are not replayed.
+3. Continue Package 3 by enforcing the shared tool contract at the actual execution boundary (permissions/confirmation, cancellation, timeout, bounded output, structured errors and idempotency-aware retry), then add browser/provider and backend dispatch regression tests.
+4. Return to Package 2 for dynamic dependency replanning, durable role handoffs and evidence-based verifier acceptance.
+5. Keep PR #23 Draft/open/unmerged and `main` unchanged; no deployment, APK/device tests, release or merge without explicit approval.
