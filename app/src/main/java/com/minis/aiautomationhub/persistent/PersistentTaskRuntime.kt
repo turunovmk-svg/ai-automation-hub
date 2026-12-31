@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.persistent
 
 import android.content.Context
+import com.minis.aiautomationhub.script.ExecutionResult
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRunner
 import com.minis.aiautomationhub.script.ScriptStatus
@@ -16,6 +17,32 @@ sealed class PersistentExecutionResult {
     data class Rejected(val reason: PersistentCommandFailure) : PersistentExecutionResult()
 }
 
+internal interface PersistentScriptExecutor {
+    fun isRunning(scriptId: String): Boolean
+    fun cancel(scriptId: String)
+    fun hasCheckpoint(scriptId: String): Boolean
+    fun hasVerifiedCheckpoint(script: ScriptDefinition): Boolean
+    suspend fun run(script: ScriptDefinition, resume: Boolean, confirmationHandler: UserConfirmationHandler?): ExecutionResult
+    suspend fun approvePending(script: ScriptDefinition): ExecutionResult
+    fun rejectPending(script: ScriptDefinition): Boolean
+}
+
+private class AndroidPersistentScriptExecutor(
+    context: Context,
+    onPersistentProgress: (scriptId: String, completedSteps: Int) -> Boolean
+) : PersistentScriptExecutor {
+    private val delegate = ScriptRunner(context, onPersistentProgress)
+
+    override fun isRunning(scriptId: String) = delegate.isRunning(scriptId)
+    override fun cancel(scriptId: String) = delegate.cancel(scriptId)
+    override fun hasCheckpoint(scriptId: String) = delegate.hasCheckpoint(scriptId)
+    override fun hasVerifiedCheckpoint(script: ScriptDefinition) = delegate.hasVerifiedCheckpoint(script)
+    override suspend fun run(script: ScriptDefinition, resume: Boolean, confirmationHandler: UserConfirmationHandler?) =
+        delegate.run(script, resume, confirmationHandler)
+    override suspend fun approvePending(script: ScriptDefinition) = delegate.approvePending(script)
+    override fun rejectPending(script: ScriptDefinition) = delegate.rejectPending(script)
+}
+
 /**
  * Connects the durable lifecycle record to the real ScriptRunner.
  *
@@ -26,7 +53,8 @@ sealed class PersistentExecutionResult {
  */
 class PersistentTaskRuntime private constructor(
     context: Context,
-    private val coordinator: PersistentTaskCoordinator = PersistentTaskCoordinator.from(context.applicationContext)
+    private val coordinator: PersistentTaskCoordinator = PersistentTaskCoordinator.from(context.applicationContext),
+    private val runnerOverride: PersistentScriptExecutor? = null
 ) {
     companion object {
         @Volatile private var instance: PersistentTaskRuntime? = null
@@ -35,6 +63,12 @@ class PersistentTaskRuntime private constructor(
             instance ?: synchronized(this) {
                 instance ?: PersistentTaskRuntime(context.applicationContext).also { instance = it }
             }
+
+        internal fun createForTesting(
+            context: Context,
+            coordinator: PersistentTaskCoordinator,
+            runner: PersistentScriptExecutor
+        ): PersistentTaskRuntime = PersistentTaskRuntime(context.applicationContext, coordinator, runner)
     }
 
     // Reconcile durable state once per process before this runtime starts or resumes work.
@@ -47,7 +81,7 @@ class PersistentTaskRuntime private constructor(
     private val stopRequested = ConcurrentHashMap.newKeySet<String>()
     private val pauseRequested = ConcurrentHashMap.newKeySet<String>()
     private val activeTaskByScript = ConcurrentHashMap<String, String>()
-    private val runner = ScriptRunner(appContext) { scriptId, completed ->
+    private val runner: PersistentScriptExecutor = runnerOverride ?: AndroidPersistentScriptExecutor(appContext) { scriptId, completed ->
         val taskId = activeTaskByScript[scriptId] ?: scriptId
         coordinator.recordProgress(taskId, completed, System.currentTimeMillis()) is PersistentCommandResult.Applied
     }

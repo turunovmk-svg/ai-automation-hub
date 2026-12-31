@@ -1,0 +1,170 @@
+package com.minis.aiautomationhub.persistent
+
+import android.content.Context
+import com.minis.aiautomationhub.script.ExecutionResult
+import com.minis.aiautomationhub.script.PendingConfirmation
+import com.minis.aiautomationhub.script.ScriptDefinition
+import com.minis.aiautomationhub.script.ScriptRepository
+import com.minis.aiautomationhub.script.ScriptStatus
+import com.minis.aiautomationhub.script.UserConfirmationHandler
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.util.UUID
+
+@RunWith(RobolectricTestRunner::class)
+class PersistentTaskRuntimeIntegrationTest {
+    private class FakeDocument(var raw: String? = null) {
+        fun coordinator() = PersistentTaskCoordinator(
+            PersistentTaskRepository(
+                readDocument = { PersistentDocumentRead(true, raw) },
+                writeDocument = { value -> raw = value; true }
+            )
+        )
+    }
+
+    private class FakeRunner : PersistentScriptExecutor {
+        var running = false
+        var verifiedCheckpoint = true
+        var runFailure: Exception? = null
+        var approvalFailure: Exception? = null
+        var runGate: CompletableDeferred<ExecutionResult>? = null
+        val started = CompletableDeferred<Unit>()
+
+        override fun isRunning(scriptId: String) = running
+        override fun cancel(scriptId: String) {
+            runGate?.cancel(CancellationException("cancel requested"))
+        }
+        override fun hasCheckpoint(scriptId: String) = verifiedCheckpoint
+        override fun hasVerifiedCheckpoint(script: ScriptDefinition) = verifiedCheckpoint
+
+        override suspend fun run(
+            script: ScriptDefinition,
+            resume: Boolean,
+            confirmationHandler: UserConfirmationHandler?
+        ): ExecutionResult {
+            running = true
+            started.complete(Unit)
+            try {
+                runFailure?.let { throw it }
+                return runGate?.await() ?: ExecutionResult(ScriptStatus.COMPLETED, emptyList(), 0, null)
+            } finally {
+                running = false
+            }
+        }
+
+        override suspend fun approvePending(script: ScriptDefinition): ExecutionResult {
+            approvalFailure?.let { throw it }
+            return ExecutionResult(ScriptStatus.COMPLETED, emptyList(), 0, null)
+        }
+
+        override fun rejectPending(script: ScriptDefinition) = true
+    }
+
+    private fun limits(now: Long) = PersistentTaskLimits(maxSteps = 10, deadlineAtEpochMs = now + 60_000L)
+    private fun context(now: Long) = PersistentTransitionContext(nowEpochMs = now)
+
+    private fun runtime(context: Context, coordinator: PersistentTaskCoordinator, runner: FakeRunner) =
+        PersistentTaskRuntime.createForTesting(context, coordinator, runner)
+
+    @Test
+    fun pauseOnlyBecomesPausedAfterCancellationAtVerifiedCheckpoint() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val coordinator = FakeDocument().coordinator()
+        val runner = FakeRunner().apply { runGate = CompletableDeferred() }
+        val runtime = runtime(context, coordinator, runner)
+        val script = ScriptDefinition(id = "pause-script", name = "Pause scenario")
+        val now = System.currentTimeMillis()
+        val execution = async { runtime.start(script, limits(now), now) }
+
+        runner.started.await()
+        val task = (coordinator.list() as PersistentTaskStoreResult.Success).tasks.single()
+        assertTrue(runtime.requestPause(task.taskId))
+        try {
+            execution.await()
+            fail("Cancellation should be propagated after durable pause state is saved")
+        } catch (_: CancellationException) {
+            // Expected: the caller is cancelled only after the runtime commits PAUSED.
+        }
+        val stored = (coordinator.list() as PersistentTaskStoreResult.Success).tasks.single()
+        assertEquals(PersistentTaskState.PAUSED, stored.state)
+    }
+
+    @Test
+    fun stopRequestCommitsStoppedOnlyAfterRunnerCancellation() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val coordinator = FakeDocument().coordinator()
+        val runner = FakeRunner().apply { runGate = CompletableDeferred() }
+        val runtime = runtime(context, coordinator, runner)
+        val script = ScriptDefinition(id = "stop-script", name = "Stop scenario")
+        val now = System.currentTimeMillis()
+        val execution = async { runtime.start(script, limits(now), now) }
+
+        runner.started.await()
+        val task = (coordinator.list() as PersistentTaskStoreResult.Success).tasks.single()
+        assertTrue(runtime.requestStop(task.taskId))
+        try {
+            execution.await()
+            fail("Cancellation should propagate after STOPPED is persisted")
+        } catch (_: CancellationException) {
+            // Expected.
+        }
+        val stored = (coordinator.list() as PersistentTaskStoreResult.Success).tasks.single()
+        assertEquals(PersistentTaskState.STOPPED, stored.state)
+    }
+
+    @Test
+    fun unexpectedRunnerExceptionRequiresRecoveryRatherThanFreshRetry() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val coordinator = FakeDocument().coordinator()
+        val runner = FakeRunner().apply { runFailure = IllegalStateException("ambiguous side effect") }
+        val runtime = runtime(context, coordinator, runner)
+        val now = System.currentTimeMillis()
+
+        val result = runtime.start(ScriptDefinition(id = "exception-script", name = "Exception scenario"), limits(now), now)
+        assertTrue(result is PersistentExecutionResult.Finished)
+        assertEquals(PersistentTaskState.RECOVERY_REQUIRED, (result as PersistentExecutionResult.Finished).task.state)
+    }
+
+    @Test
+    fun approvalExceptionRequiresRecoveryAndNeverLooksLikeCleanFailure() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val coordinator = FakeDocument().coordinator()
+        val now = System.currentTimeMillis()
+        val scriptId = "approval-script-" + UUID.randomUUID().toString()
+        val taskId = "run-" + UUID.randomUUID().toString()
+        val approvalId = UUID.randomUUID().toString()
+        val script = ScriptDefinition(id = scriptId, name = "Approval scenario")
+        val taskLimits = limits(now)
+        assertTrue(coordinator.create(taskId, taskLimits, now, scriptId) is PersistentCommandResult.Applied)
+        assertTrue(coordinator.transition(taskId, PersistentTaskState.RUNNING, context(now + 1)) is PersistentCommandResult.Applied)
+        assertTrue(coordinator.transition(
+            taskId, PersistentTaskState.WAITING_APPROVAL, context(now + 2), nextApprovalId = approvalId
+        ) is PersistentCommandResult.Applied)
+        val saved = ScriptRepository.getInstance(context).savePendingConfirmation(
+            PendingConfirmation(
+                id = approvalId,
+                scriptId = scriptId,
+                prompt = "Confirm test action",
+                createdAt = now.toString(),
+                confirmed = null,
+                stepId = "step-1"
+            )
+        )
+        assertTrue(saved)
+        val runner = FakeRunner().apply { approvalFailure = IllegalStateException("ambiguous side effect") }
+        val runtime = runtime(context, coordinator, runner)
+
+        val result = runtime.approve(script, approvalId, taskId)
+        assertTrue(result is PersistentExecutionResult.Finished)
+        assertEquals(PersistentTaskState.RECOVERY_REQUIRED, (result as PersistentExecutionResult.Finished).task.state)
+    }
+}
