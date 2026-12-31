@@ -44,6 +44,7 @@ import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.ui.RouteStep
+import kotlinx.coroutines.launch
 
 /**
  * Экран «Журнал» — реальная история выполнения сценариев.
