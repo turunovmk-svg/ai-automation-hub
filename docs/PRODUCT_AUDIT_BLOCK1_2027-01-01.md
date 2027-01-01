@@ -97,3 +97,24 @@ This audit establishes the initial module-level baseline, but Block 1 is **IN PR
 - the audit and index are reconciled against the resulting exact branch HEAD.
 
 No merge, release, deployment, APK packaging/upload, installation, or device test was performed. Keep PR #23 open/Draft/unmerged and preserve the required `main` SHA.
+
+
+## Reconciliation checkpoint — 2027-01-01 (follow-up audit on current PR head)
+
+This addendum supersedes the earlier source-head reference for the current branch snapshot; it does not retroactively claim the original inventory was performed on the newer SHA.
+
+- Current PR metadata at the start of this follow-up: head `f7ac75ec43b9a5639c47edf001268c91adb70c78`; PR #23 open, Draft, unmerged; base SHA `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Repository tree was fetched for the current head. The branch includes `docs/PRODUCT_AUDIT_BLOCK1_2027-01-01.md`, `docs/MASTER_PRODUCT_ROADMAP.md`, `docs/REQUIREMENTS_LEDGER.md`, `docs/STATE.json`, `docs/CONTINUITY.md`, and a prior source audit. However, `docs/STATE.json` still records a checkpoint from an older head (`0e2efbc...` / later `24fd71d...`), so the state document must be reconciled after this batch and must not be treated as current-head evidence.
+- The manifest confirms one Android application package `com.minis.aiautomationhub`, an AccessibilityService, and a non-exported `PersistentExecutionService`. These declarations establish registration only; they do not prove runtime behavior or OEM/process-death reliability.
+- `app/build.gradle.kts` confirms a single Android application configuration (compile/target SDK 34, min SDK 26) and optional native llama.cpp build only when `llama.cpp.dir`/ `LLAMA_CPP_DIR` points to a valid source checkout. Native inference is therefore not proven by the ordinary source CI path.
+- `ScriptEngine.kt` contains bounded step/loop/HTTP constants, cancellation hooks, checkpoint state, secret-derived variable tracking, in-flight step tracking, and an optional postcondition verifier. This is evidence for execution-core components, not proof of iteration-aware resumability for every nested graph or end-to-end verifier integration.
+- `McpToolCatalog.kt` enumerates tools from connected MCP servers and marks its `AiTool` representation as requiring confirmation. It is a catalog/adapter boundary, not yet evidence of a unified registry for MCP, REST, browser, Android, shell and workflow execution.
+- `PersistentTaskCoordinator.kt` validates lifecycle transitions and persists snapshots with expected revisions; its own source comment says it does not launch side effects. The persistent runtime contract remains explicitly PARTIAL for runner/lifecycle/device acceptance.
+- New architecture specification: `docs/design/SHARED_EXECUTION_ARCHITECTURE_BLOCK2.md`, commit `6b8367178e89331daaae5f42af0126b1ef38e147`. It defines the shared task/tool contracts and acceptance tests without claiming they are already implemented.
+
+### Current disposition
+
+- **Block 1: IN PROGRESS.** The module-level audit and high-risk findings exist, but the complete requirement-by-requirement ledger reconciliation and current-head route/action ownership map are not yet complete. Every item must be tied to exact source/test evidence and a current status before closure.
+- **Block 2: DESIGN BASELINE RECORDED; IMPLEMENTATION IN PROGRESS.** The contract is documented. Next, map every launch entrypoint to coordinator/adapter/state store/tests, then implement the narrowest shared contract seam with regression tests. Do not replace ScriptEngine or Persistent Mode wholesale before the entrypoint map is proven.
+- Exact-head CI for the documentation commit(s) must pass before marking the documentation batch verified. This addendum does not assert CI success, deployed backend correctness, native inference, or device acceptance.
+- PR #23 remains open/Draft/unmerged; preserve `main` base SHA `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No merge, deployment, APK packaging/upload, installation, or device test is authorized by this work.
