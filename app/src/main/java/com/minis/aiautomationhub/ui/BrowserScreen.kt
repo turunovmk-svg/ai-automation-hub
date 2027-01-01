@@ -40,6 +40,7 @@ import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.SecretStore
 import com.minis.aiautomationhub.script.PinnedWebViewProxy
 import com.minis.aiautomationhub.script.BrowserSession
+import com.minis.aiautomationhub.script.BrowserProfileCatalog
 import com.minis.aiautomationhub.script.BrowserActionRequest
 import com.minis.aiautomationhub.script.BrowserActionResult
 import com.minis.aiautomationhub.script.BrowserAutomationCoordinator
@@ -85,6 +86,13 @@ fun BrowserScreen() {
     var aiSuggestionMessage by remember { mutableStateOf<String?>(null) }
     var availableScripts by remember { mutableStateOf(repository.getScripts()) }
     var showScripts by remember { mutableStateOf(false) }
+    val browserPrefs = remember { context.getSharedPreferences("browser_manager", Context.MODE_PRIVATE) }
+    var selectedBrowserProfile by remember {
+        mutableStateOf(
+            browserPrefs.getString("active_profile", "main")
+                ?.takeIf { BrowserProfileCatalog.isKnown(it) } ?: "main"
+        )
+    }
 
     // Scenarios can change in Routes while the browser remains on the back stack.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -127,8 +135,10 @@ fun BrowserScreen() {
     var proxyStatus by remember { mutableStateOf("Подготовка защищённого соединения…") }
     // Use a dedicated WebView profile so browser cookies/storage never fall back to the app's default profile.
     // If multi-profile is unavailable, browser navigation remains fail-closed instead of silently sharing cookies.
-    val browserSession = remember { BrowserSession.createIfSupported("browser-manager-main") }
-    val pinnedProxy = remember { PinnedWebViewProxy() }
+    val browserSession = remember(selectedBrowserProfile) {
+        BrowserSession.createIfSupported(BrowserProfileCatalog.sessionId(selectedBrowserProfile))
+    }
+    val pinnedProxy = remember(selectedBrowserProfile) { PinnedWebViewProxy() }
     val navigationGate = remember { BrowserNavigationValidationGate() }
 
     val browser = remember(selectedBrowserProfile, browserSession) {
@@ -461,6 +471,52 @@ fun BrowserScreen() {
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
             )
+
+            Text("ИЗОЛИРОВАННЫЙ ПРОФИЛЬ", style = typography.monoMedium, color = colors.plot,
+                modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                BrowserProfileCatalog.options.forEach { profile ->
+                    Button(
+                        onClick = {
+                            if (selectedBrowserProfile != profile.id && runningScriptId == null) {
+                                confirmationDecision?.complete(false)
+                                pendingAction = null
+                                pendingActionOrigin = null
+                                pendingActionUrl = null
+                                pendingActionGeneration = null
+                                pendingActionSelector = null
+                                pendingActionValue = null
+                                navigationGate.invalidate()
+                                selectedBrowserProfile = profile.id
+                                browserPrefs.edit().putString("active_profile", profile.id).apply()
+                                currentUrl = ""
+                                pageText = ""
+                                pageTitle = "Профиль " + profile.label.lowercase() + " · готов к переходу"
+                                pageGeneration = 0
+                                address = "https://example.com"
+                                selector = ""
+                                fillValue = ""
+                                actionResult = null
+                                error = null
+                                proxyReady = false
+                                proxyTransportVerified = false
+                                proxyVerified = false
+                                proxyStatus = "Подготовка защищённого соединения для профиля…"
+                            }
+                        },
+                        enabled = runningScriptId == null,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (selectedBrowserProfile == profile.id) colors.plot else colors.surfaceElevated,
+                            contentColor = if (selectedBrowserProfile == profile.id) colors.plotInverse else colors.onSurface
+                        ),
+                        shape = HubShape.none
+                    ) { Text(profile.label) }
+                }
+            }
             Text(proxyStatus, style = typography.monoSmall, color = if (proxyVerified) colors.plot else colors.warning, modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp))
             Button(
                 onClick = {
