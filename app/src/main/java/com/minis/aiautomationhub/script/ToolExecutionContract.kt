@@ -93,6 +93,7 @@ data class ToolExecutionContract(
                 )
             }
             is ScriptStep.LaunchApp -> contract(ToolCapability.APP_LAUNCH, ToolSideEffect.EXTERNAL, ToolRetrySafety.NEVER_AUTOMATIC, true)
+            is ScriptStep.TermuxCommand -> contract(ToolCapability.EXTERNAL_PUBLISH, ToolSideEffect.EXTERNAL, ToolRetrySafety.NEVER_AUTOMATIC, true, timeout = step.timeoutMs.coerceIn(1L, 120_000L), maxOutputChars = step.maxOutputChars.coerceIn(1, 100_000))
             is ScriptStep.XPublishText -> contract(ToolCapability.EXTERNAL_PUBLISH, ToolSideEffect.EXTERNAL, ToolRetrySafety.NEVER_AUTOMATIC, true)
         }
 
@@ -101,13 +102,15 @@ data class ToolExecutionContract(
             sideEffect: ToolSideEffect,
             retrySafety: ToolRetrySafety,
             confirmation: Boolean,
-            timeout: Long = DEFAULT_STEP_TIMEOUT_MS
+            timeout: Long = DEFAULT_STEP_TIMEOUT_MS,
+            maxOutputChars: Int = DEFAULT_MAX_OUTPUT_CHARS
         ) = ToolExecutionContract(
             capability = capability,
             sideEffect = sideEffect,
             retrySafety = retrySafety,
             requiresConfirmation = confirmation,
-            timeoutMs = timeout
+            timeoutMs = timeout,
+            maxOutputChars = maxOutputChars
         )
     }
 }
