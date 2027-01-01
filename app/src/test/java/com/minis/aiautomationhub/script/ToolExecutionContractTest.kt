@@ -42,6 +42,23 @@ class ToolExecutionContractTest {
     }
 
     @Test
+    fun `notification and social publishing are not retryable without implemented idempotency keys`() {
+        val notification = ToolExecutionContract.forStep(
+            ScriptStep.Notification("title", "body", id = "notify")
+        )
+        val publish = ToolExecutionContract.forStep(
+            ScriptStep.XPublishText("hello", id = "publish")
+        )
+
+        // These handlers do not expose a durable idempotency-key contract. A process
+        // restart after a side effect must therefore never trigger automatic replay.
+        assertEquals(ToolRetrySafety.NEVER_AUTOMATIC, notification.retrySafety)
+        assertEquals(ToolRetrySafety.NEVER_AUTOMATIC, publish.retrySafety)
+        assertTrue(notification.requiresConfirmation)
+        assertTrue(publish.requiresConfirmation)
+    }
+
+    @Test
     fun `browser mutation is never automatically replayed but read is read-only`() {
         val read = ToolExecutionContract.forStep(
             ScriptStep.BrowserAction(BrowserOperation.READ_TEXT, id = "read")
