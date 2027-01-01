@@ -151,6 +151,27 @@ class SubAgentOrchestratorTest {
     }
 
     @Test
+    fun synthesisBudgetPreservesEveryRoleStatusAndMarksTruncatedTask() {
+        val budget = SubAgentBudget(maxSynthesisInputChars = 1_000)
+        val orchestrator = SubAgentOrchestrator({ null }, budget)
+        val reports = listOf(
+            SubAgentReport(SubAgentRole.RESEARCHER, "r", SubAgentRunStatus.FAILED, "R".repeat(3_000), "research unavailable"),
+            SubAgentReport(SubAgentRole.PLANNER, "p", SubAgentRunStatus.COMPLETED, "P".repeat(3_000)),
+            SubAgentReport(SubAgentRole.CRITIC, "c", SubAgentRunStatus.PARTIAL, "C".repeat(3_000), "critic partial")
+        )
+
+        val input = orchestrator.buildSynthesisInput("T".repeat(8_000), reports)
+
+        assertTrue(input.length <= budget.maxSynthesisInputChars)
+        assertTrue(input.contains("[Задача сокращена]"))
+        assertTrue(input.contains("### Исследователь — FAILED"))
+        assertTrue(input.contains("### Планировщик — COMPLETED"))
+        assertTrue(input.contains("### Критик — PARTIAL"))
+        assertTrue(input.contains("Ошибка: research unavailable"))
+        assertTrue(input.contains("Ошибка: critic partial"))
+    }
+
+    @Test
     fun refusesEmptyOrOversizedTasksAndInvalidBudgets() = runBlocking {
         val orchestrator = SubAgentOrchestrator({ FakeProvider("fake") })
         assertTrue(runCatching { runBlocking { orchestrator.run(" ") } }.isFailure)
