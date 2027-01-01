@@ -67,14 +67,14 @@ object ScriptTransfer {
 
     /** Bound nesting and reject unbalanced JSON before Gson allocates the wrapper object graph. */
     private fun hasSafeJsonNesting(json: String): Boolean {
-        var depth = 0
+        val stack = ArrayList<Char>()
         var inString = false
         var escaped = false
         for (char in json) {
             if (inString) {
                 when {
                     escaped -> escaped = false
-                    char == '\\' -> escaped = true
+                    char == '\\\\' -> escaped = true
                     char == '"' -> inString = false
                 }
                 continue
@@ -82,16 +82,17 @@ object ScriptTransfer {
             when (char) {
                 '"' -> inString = true
                 '{', '[' -> {
-                    depth++
-                    if (depth > MAX_JSON_NESTING_DEPTH) return false
+                    stack.add(char)
+                    if (stack.size > MAX_JSON_NESTING_DEPTH) return false
                 }
                 '}', ']' -> {
-                    depth--
-                    if (depth < 0) return false
+                    val opening = stack.lastOrNull() ?: return false
+                    if ((char == '}' && opening != '{') || (char == ']' && opening != '[')) return false
+                    stack.removeAt(stack.lastIndex)
                 }
             }
         }
-        return depth == 0 && !inString
+        return stack.isEmpty() && !inString && !escaped
     }
 
     /**
