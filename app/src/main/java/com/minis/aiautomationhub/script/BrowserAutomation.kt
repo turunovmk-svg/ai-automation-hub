@@ -206,53 +206,66 @@ object BrowserAutomationCoordinator {
                 origin = runCatching { originProvider?.invoke() }.getOrNull()
             )
         }
-        val result = coroutineScope {
-            // LAZY lets us register cancellation ownership atomically before the executor can
-            // touch the WebView. Closing/switching profiles cancels only this child operation.
-            val operation = async(start = CoroutineStart.LAZY) {
-                withTimeout(30_000L) { snapshot.executor(request) }
-            }
-            val accepted = synchronized(this@BrowserAutomationCoordinator) {
-                if (owner !== snapshot.owner ||
-                    registrationGeneration != snapshot.generation ||
-                    executor !== snapshot.executor
-                ) {
-                    false
-                } else {
-                    activeExecutions.getOrPut(snapshot.owner) { mutableSetOf() }.add(operation)
-                    true
+        return try {
+            val result = coroutineScope {
+                // LAZY lets us register cancellation ownership atomically before the executor can
+                // touch the WebView. Closing/switching profiles cancels only this child operation.
+                val operation = async(start = CoroutineStart.LAZY) {
+                    withTimeout(30_000L) { snapshot.executor(request) }
                 }
-            }
-            if (!accepted) {
-                operation.cancel()
-                return@coroutineScope BrowserActionResult(
-                    false, "Browser profile changed before the action could start."
-                )
-            }
-            operation.start()
-            try {
+                val accepted = synchronized(this@BrowserAutomationCoordinator) {
+                    if (owner !== snapshot.owner ||
+                        registrationGeneration != snapshot.generation ||
+                        executor !== snapshot.executor
+                    ) {
+                        false
+                    } else {
+                        activeExecutions.getOrPut(snapshot.owner) { mutableSetOf() }.add(operation)
+                        true
+                    }
+                }
+                if (!accepted) {
+                    operation.cancel()
+                    return@coroutineScope BrowserActionResult(
+                        false, "Browser profile changed before the action could start."
+                    )
+                }
+                operation.start()
                 try {
-                    operation.await()
-                } catch (_: TimeoutCancellationException) {
-                    // Preserve cancellation from a parent task deadline; only translate this coordinator's own timeout.
-                    currentCoroutineContext().ensureActive()
-                    BrowserActionResult(false, "Browser action timed out after 30 seconds")
-                }
-            } finally {
-                synchronized(this@BrowserAutomationCoordinator) {
-                    activeExecutions[snapshot.owner]?.let { jobs ->
-                        jobs.remove(operation)
-                        if (jobs.isEmpty()) activeExecutions.remove(snapshot.owner)
+                    try {
+                        operation.await()
+                    } catch (_: TimeoutCancellationException) {
+                        // Preserve cancellation from a parent task deadline; only translate this coordinator's own timeout.
+                        currentCoroutineContext().ensureActive()
+                        BrowserActionResult(false, "Browser action timed out after 30 seconds")
+                    }
+                } finally {
+                    synchronized(this@BrowserAutomationCoordinator) {
+                        activeExecutions[snapshot.owner]?.let { jobs ->
+                            jobs.remove(operation)
+                            if (jobs.isEmpty()) activeExecutions.remove(snapshot.owner)
+                        }
                     }
                 }
             }
+            currentCoroutineContext().ensureActive()
+            BrowserResultStore.record(
+                profileId = snapshot.profileId,
+                operation = request.operation,
+                origin = snapshot.origin,
+                result = result
+            )
+            result
+        } catch (cancelled: CancellationException) {
+            // Preserve a metadata-only audit record when an owner closes, a profile changes,
+            // or the parent workflow is cancelled. Never store exception text or page output.
+            BrowserResultStore.record(
+                profileId = snapshot.profileId,
+                operation = request.operation,
+                origin = snapshot.origin,
+                result = BrowserActionResult(false, "")
+            )
+            throw cancelled
         }
-        BrowserResultStore.record(
-            profileId = snapshot.profileId,
-            operation = request.operation,
-            origin = snapshot.origin,
-            result = result
-        )
-        return result
     }
 }
