@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.script
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
@@ -24,7 +25,7 @@ class BrowserAutomationTest {
     @Test
     fun `credential and payment selectors are blocked for automated fills`() {
         assertTrue(isSensitiveBrowserSelector("input[name=password]"))
-        assertTrue(isSensitiveBrowserSelector("input[autocomplete=one-time-code]") == false)
+        assertFalse(isSensitiveBrowserSelector("input[autocomplete=one-time-code]"))
         assertTrue(isSensitiveBrowserSelector("input[data-api-key]"))
         assertTrue(isSensitiveBrowserSelector("input[name=card_number]"))
         assertFalse(isSensitiveBrowserSelector("input[name=search]"))
