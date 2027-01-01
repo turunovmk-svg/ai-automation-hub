@@ -38,8 +38,14 @@ class PersistentExecutionService : Service() {
         // ACTION_START is sent before an explicit new/resumed run. Reconcile only when
         // Android restarts a sticky service without its original Intent; reconciling on every
         // ACTION_START would incorrectly mark a live RUNNING/PAUSED task as interrupted.
-        if (shouldReconcilePersistentServiceStart(intent?.action)) {
-            runCatching { PersistentTaskRecoveryBootstrap.reconcile(applicationContext) }
+        if (!tryReconcilePersistentServiceStart(intent?.action) {
+                PersistentTaskRecoveryBootstrap.reconcile(applicationContext)
+            }) {
+            // A sticky restart must not continue as if recovery succeeded when durable
+            // reconciliation failed. Stop this service instance; a later app/runtime start
+            // can retry recovery, while the durable task remains non-executable meanwhile.
+            stopSelf(startId)
+            return START_NOT_STICKY
         }
         if (intent?.action == ACTION_STOP) {
             stopSelf(startId)
@@ -131,6 +137,24 @@ internal fun shouldKeepPersistentExecutionForeground(
 /** Only a sticky restart without its original Intent proves that the prior process may be gone. */
 internal fun shouldReconcilePersistentServiceStart(intentAction: String?): Boolean =
     intentAction == null
+
+/**
+ * Never silently treat failed durable recovery as success. For ordinary explicit starts no
+ * reconciliation is needed; for sticky restarts, callers must stop execution if this returns
+ * false so stale RUNNING state cannot be mistaken for a live worker.
+ */
+internal fun tryReconcilePersistentServiceStart(
+    intentAction: String?,
+    reconcile: () -> Unit
+): Boolean {
+    if (!shouldReconcilePersistentServiceStart(intentAction)) return true
+    return try {
+        reconcile()
+        true
+    } catch (_: Exception) {
+        false
+    }
+}
 
 /** Convert Android foreground-service start failures into a fail-closed decision. */
 internal fun tryStartPersistentExecutionService(start: () -> Unit): Boolean =
