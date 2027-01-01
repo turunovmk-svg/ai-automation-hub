@@ -103,7 +103,7 @@ class PersistentTaskRuntimeIntegrationTest {
         assertEquals(PersistentCommandFailure.STORE_FAILURE, (blocked as PersistentExecutionResult.Rejected).reason)
         assertEquals("A storage failure must not permit any runner call", 0, runner.runCalls)
         assertTrue("No task should be created while startup state cannot be read",
-            (coordinator.list() as PersistentTaskStoreResult.Failure).reason == PersistentStoreFailure.READ_FAILED)
+            (coordinator.list() as PersistentTaskStoreResult.Failure).reason == PersistentStoreFailure.STORAGE_UNAVAILABLE)
 
         document.readable = true
         val retried = runtime.start(script, limits(now + 1), now + 1)
