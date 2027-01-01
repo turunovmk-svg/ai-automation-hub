@@ -56,6 +56,14 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun `parse rejects mismatched JSON delimiters before building document`() {
+        val malformed = """{"app":"ai-automation-hub","version":1,"scripts":[}]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            ScriptTransfer.parse(malformed)
+        }
+    }
+
+    @Test
     fun `parse empty document throws`() {
         assertThrows(IllegalArgumentException::class.java) {
             ScriptTransfer.parse("")
