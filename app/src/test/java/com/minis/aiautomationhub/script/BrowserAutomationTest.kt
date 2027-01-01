@@ -283,10 +283,14 @@ class BrowserAutomationTest {
 
 
     @Test
-    fun `unregister cancels an in-flight action before browser owner teardown`() = runBlocking {
+    fun `unregister cancels an in-flight action and records safe audit metadata`() = runBlocking {
+        BrowserResultStore.clear()
         val owner = Any()
         val started = CompletableDeferred<Unit>()
-        BrowserAutomationCoordinator.register(owner) {
+        BrowserAutomationCoordinator.register(
+            ownerToken = owner,
+            currentOrigin = { "https://accounts.example.com/private?token=must-not-be-recorded" }
+        ) {
             started.complete(Unit)
             delay(60_000)
             BrowserActionResult(true, "should never complete")
@@ -308,9 +312,15 @@ class BrowserAutomationTest {
             }
             assertTrue("closing the browser owner must cancel its pending action", cancelled)
             assertTrue(BrowserAutomationCoordinator.currentOrigin() == null)
+            val records = BrowserResultStore.snapshot()
+            assertEquals(1, records.size)
+            assertFalse(records.single().success)
+            assertEquals("https://accounts.example.com", records.single().origin)
+            assertFalse(records.toString().contains("must-not-be-recorded"))
         } finally {
             BrowserAutomationCoordinator.unregister(owner)
             operation.cancel()
+            BrowserResultStore.clear()
         }
     }
 
