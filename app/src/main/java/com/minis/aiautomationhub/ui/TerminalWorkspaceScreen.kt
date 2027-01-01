@@ -1,6 +1,8 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.minis.aiautomationhub.workspace.TermuxCommandOutcome
 import com.minis.aiautomationhub.workspace.WorkspaceFileEntry
 import com.minis.aiautomationhub.workspace.WorkspaceFileService
+import com.minis.aiautomationhub.workspace.WorkspaceTransferPolicy
 import com.minis.aiautomationhub.workspace.WorkspaceResult
 import com.minis.aiautomationhub.workspace.TermuxCommandRequest
 import com.minis.aiautomationhub.workspace.TermuxExternalBackend
@@ -49,6 +52,9 @@ fun TerminalWorkspaceScreen(context: Context) {
     var workspaceMessage by remember { mutableStateOf("") }
     var showWorkspaceSaveConfirmation by remember { mutableStateOf(false) }
     var showWorkspaceDeleteConfirmation by remember { mutableStateOf(false) }
+    var showWorkspaceImportConfirmation by remember { mutableStateOf(false) }
+    var pendingImportedContent by remember { mutableStateOf<String?>(null) }
+    var pendingExportContent by remember { mutableStateOf<String?>(null) }
 
     fun refreshWorkspace(): Boolean = when (val listing = workspace.list()) {
         is WorkspaceResult.Success<*> -> {
@@ -71,6 +77,54 @@ fun TerminalWorkspaceScreen(context: Context) {
             is WorkspaceResult.Failure -> {
                 workspaceContent = ""
                 workspaceMessage = read.message
+            }
+        }
+    }
+
+    val importWorkspaceLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) {
+            workspaceMessage = "Импорт отменён"
+        } else {
+            val imported = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { WorkspaceTransferPolicy.readText(it) }
+                    ?: WorkspaceResult.Failure("READ_FAILED", "Не удалось открыть выбранный файл")
+            }.getOrElse { WorkspaceResult.Failure("READ_FAILED", "Не удалось прочитать выбранный файл") }
+            when (imported) {
+                is WorkspaceResult.Success -> {
+                    pendingImportedContent = imported.value
+                    showWorkspaceImportConfirmation = true
+                    workspaceMessage = "Файл прочитан. Подтвердите сохранение в приватную рабочую область."
+                }
+                is WorkspaceResult.Failure -> workspaceMessage = imported.message
+            }
+        }
+    }
+    val exportWorkspaceLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        val exportText = pendingExportContent
+        pendingExportContent = null
+        if (uri == null) {
+            workspaceMessage = "Экспорт отменён"
+        } else if (exportText == null) {
+            workspaceMessage = "Нет содержимого для экспорта"
+        } else {
+            when (val encoded = WorkspaceTransferPolicy.encodeText(exportText)) {
+                is WorkspaceResult.Failure -> workspaceMessage = encoded.message
+                is WorkspaceResult.Success -> {
+                    val written = runCatching {
+                        val output = context.contentResolver.openOutputStream(uri)
+                            ?: throw java.io.IOException("Output stream unavailable")
+                        output.use { it.write(encoded.value) }
+                    }
+                    workspaceMessage = if (written.isSuccess) {
+                        "Файл экспортирован. Чтобы Termux видел его, выберите общий каталог, доступный Termux; при необходимости выполните termux-setup-storage."
+                    } else {
+                        "Не удалось записать выбранный файл"
+                    }
+                }
             }
         }
     }
@@ -111,7 +165,7 @@ fun TerminalWorkspaceScreen(context: Context) {
         )
         Text("Команда запускается в установленном Termux, а не в песочнице AI Automation Hub. Каждый запуск требует отдельного подтверждения.")
         Text("ФАЙЛЫ ПРОЕКТА / ПРИВАТНАЯ ОБЛАСТЬ")
-        Text("Файлы ниже хранятся в приватной области AI Automation Hub. Они не доступны Termux напрямую: у Termux отдельная песочница.")
+        Text("Файлы хранятся приватно. Для обмена с Termux используйте системный выбор файлов: приложение не получает широкого доступа к общему хранилищу.")
         OutlinedTextField(
             value = workspacePath,
             onValueChange = { workspacePath = it },
@@ -133,6 +187,22 @@ fun TerminalWorkspaceScreen(context: Context) {
         Button(onClick = { showWorkspaceSaveConfirmation = true }, modifier = Modifier.fillMaxWidth()) {
             Text("Сохранить файл")
         }
+        Button(
+            onClick = { importWorkspaceLauncher.launch(arrayOf("text/*", "application/json")) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Импортировать текстовый файл") }
+        Button(
+            onClick = {
+                when (val encoded = WorkspaceTransferPolicy.encodeText(workspaceContent)) {
+                    is WorkspaceResult.Failure -> workspaceMessage = encoded.message
+                    is WorkspaceResult.Success -> {
+                        pendingExportContent = workspaceContent
+                        exportWorkspaceLauncher.launch(workspacePath.substringAfterLast('/').ifBlank { "workspace.txt" })
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Экспортировать файл для Termux") }
         Button(
             onClick = { showWorkspaceDeleteConfirmation = true },
             enabled = workspacePath.isNotBlank(),
@@ -215,6 +285,43 @@ fun TerminalWorkspaceScreen(context: Context) {
                 }) { Text("Сохранить") }
             },
             dismissButton = { TextButton(onClick = { showWorkspaceSaveConfirmation = false }) { Text("Отмена") } }
+        )
+    }
+
+    if (showWorkspaceImportConfirmation) {
+        AlertDialog(
+            onDismissRequest = {
+                showWorkspaceImportConfirmation = false
+                pendingImportedContent = null
+            },
+            title = { Text("Сохранить импортированный файл?") },
+            text = {
+                Text("Записать выбранный UTF-8 файл в приватную рабочую область как «$workspacePath»? Если файл существует, его содержимое будет заменено.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val importedContent = pendingImportedContent
+                    showWorkspaceImportConfirmation = false
+                    pendingImportedContent = null
+                    if (importedContent == null || workspacePath.isBlank()) {
+                        workspaceMessage = "Не выбран путь для импорта"
+                    } else {
+                        when (val saved = workspace.write(workspacePath, importedContent, overwriteApproved = true)) {
+                            is WorkspaceResult.Success -> {
+                                workspaceContent = importedContent
+                                if (refreshWorkspace()) workspaceMessage = "Импорт сохранён в приватную рабочую область"
+                            }
+                            is WorkspaceResult.Failure -> workspaceMessage = saved.message
+                        }
+                    }
+                }) { Text("Импортировать") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showWorkspaceImportConfirmation = false
+                    pendingImportedContent = null
+                }) { Text("Отмена") }
+            }
         )
     }
 
