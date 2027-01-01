@@ -124,16 +124,19 @@ data class BrowserActionResult(
 object BrowserAutomationCoordinator {
     @Volatile private var owner: Any? = null
     @Volatile private var originProvider: (() -> String?)? = null
+    @Volatile private var activeProfileId: String = "main"
     @Volatile private var executor: (suspend (BrowserActionRequest) -> BrowserActionResult)? = null
 
     @Synchronized
     fun register(
         ownerToken: Any,
         currentOrigin: () -> String? = { null },
+        profileId: String = "main",
         actionExecutor: suspend (BrowserActionRequest) -> BrowserActionResult
     ) {
         owner = ownerToken
         originProvider = currentOrigin
+        activeProfileId = if (BrowserProfileCatalog.isKnown(profileId)) profileId else "main"
         executor = actionExecutor
     }
 
@@ -143,6 +146,7 @@ object BrowserAutomationCoordinator {
         if (owner === ownerToken) {
             executor = null
             originProvider = null
+            activeProfileId = "main"
             owner = null
         }
     }
@@ -151,12 +155,19 @@ object BrowserAutomationCoordinator {
         val current = executor ?: return BrowserActionResult(
             false, "Browser Manager is not open; open it and sign in before running this workflow."
         )
-        return try {
+        val result = try {
             withTimeout(30_000L) { current(request) }
         } catch (_: TimeoutCancellationException) {
             // Preserve cancellation from a parent task deadline; only translate this coordinator's own timeout.
             currentCoroutineContext().ensureActive()
             BrowserActionResult(false, "Browser action timed out after 30 seconds")
         }
+        BrowserResultStore.record(
+            profileId = activeProfileId,
+            operation = request.operation,
+            origin = currentOrigin(),
+            result = result
+        )
+        return result
     }
 }

@@ -114,6 +114,38 @@ class BrowserAutomationTest {
         assertFalse(gate.isCurrent(second))
     }
 
+
+    @Test
+    fun `result store retains bounded safe metadata but never page contents`() = runBlocking {
+        BrowserResultStore.clear()
+        val owner = Any()
+        BrowserAutomationCoordinator.register(
+            ownerToken = owner,
+            currentOrigin = { "https://accounts.example.com/private?session=secret" },
+            profileId = "personal"
+        ) {
+            BrowserActionResult(true, "private@example.com session-token-123")
+        }
+        try {
+            val result = BrowserAutomationCoordinator.execute(
+                BrowserActionRequest(operation = BrowserOperation.READ_TEXT)
+            )
+            assertTrue(result.success)
+            val records = BrowserResultStore.snapshot()
+            assertEquals(1, records.size)
+            assertEquals("personal", records.single().profileId)
+            assertEquals(BrowserOperation.READ_TEXT, records.single().operation)
+            assertEquals("https://accounts.example.com", records.single().origin)
+            assertEquals("private@example.com session-token-123".length, records.single().characterCount)
+            assertFalse(records.toString().contains("private@example.com"))
+            assertFalse(records.toString().contains("session-token-123"))
+            assertFalse(records.toString().contains("session=secret"))
+        } finally {
+            BrowserAutomationCoordinator.unregister(owner)
+            BrowserResultStore.clear()
+        }
+    }
+
     @Test
     fun `parent deadline cancellation propagates through browser coordinator`() {
         val owner = Any()
