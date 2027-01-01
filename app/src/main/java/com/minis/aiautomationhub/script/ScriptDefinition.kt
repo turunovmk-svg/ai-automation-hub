@@ -681,6 +681,13 @@ sealed class ScriptStep {
             }
             val resolvedSelector = ctx.resolve(selector)
             val resolvedValue = ctx.resolve(value)
+            // Check after template resolution as well: an imported workflow can hide a
+            // sensitive CSS selector behind a variable and bypass the raw-selector guard.
+            if (operation == BrowserOperation.FILL && isSensitiveBrowserSelector(resolvedSelector)) {
+                throw ScriptExecutionException(
+                    "Browser form fill is blocked for password, token, secret and payment fields; sign in manually in Browser Manager."
+                )
+            }
             if (operation == BrowserOperation.FILL) {
                 // A variable marked secret-derived is masked by resolveMasked. Reject it at
                 // the execution boundary even if an imported workflow bypasses AI validation.
