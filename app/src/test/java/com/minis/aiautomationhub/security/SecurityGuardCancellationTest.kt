@@ -62,6 +62,7 @@ class SecurityGuardCancellationTest {
         connectionId = "test-connection",
         toolName = "log",
         operation = "cancel",
-        riskLevel = RiskLevel.READ
+        riskLevel = RiskLevel.READ,
+        permissionRequirement = StandardPermissionRequirements.READ_DATA
     )
 }
