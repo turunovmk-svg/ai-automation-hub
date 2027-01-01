@@ -131,7 +131,7 @@ fun BrowserScreen() {
     val pinnedProxy = remember { PinnedWebViewProxy() }
     val navigationGate = remember { BrowserNavigationValidationGate() }
 
-    val browser = remember(browserSession) {
+    val browser = remember(selectedBrowserProfile, browserSession) {
         WebView(context).apply {
             browserSession?.attachTo(this)
             settings.javaScriptEnabled = true
@@ -315,7 +315,7 @@ fun BrowserScreen() {
         )
     }
 
-    androidx.compose.runtime.LaunchedEffect(pinnedProxy, browserSession) {
+    androidx.compose.runtime.LaunchedEffect(selectedBrowserProfile, pinnedProxy, browserSession) {
         if (browserSession == null) {
             proxyReady = false
             proxyVerified = false

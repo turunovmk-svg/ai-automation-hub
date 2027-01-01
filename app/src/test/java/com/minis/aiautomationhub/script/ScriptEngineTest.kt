@@ -435,6 +435,103 @@ class ScriptEngineTest {
         assertTrue(result.log.any { it.contains("page=***") })
     }
 
+
+    @Test
+    fun `browser write actions require explicit approval before host dispatch`() = runTest {
+        host.browserResult = BrowserActionResult(true, "Field filled")
+        val owner = Any()
+        BrowserAutomationCoordinator.register(owner, currentOrigin = { "https://accounts.example.com" }) {
+            BrowserActionResult(true, "Field filled")
+        }
+        try {
+            val script = ScriptDefinition(
+                id = "browser-write-approval",
+                name = "Browser write approval",
+                steps = listOf(ScriptStep.BrowserAction(
+                    operation = BrowserOperation.FILL,
+                    selector = "input[name=email]",
+                    value = "user@example.com",
+                    id = "browser-fill"
+                ))
+            )
+            val result = ScriptEngine(host, confirmationHandler = { _, prompt ->
+                assertTrue(prompt.contains("изменить поле ввода"))
+                assertFalse(prompt.contains("user@example.com"))
+                false
+            }).execute(script)
+
+            assertEquals(ScriptStatus.FAILED, result.status)
+            assertTrue("Rejected writes must never reach the browser host", host.browserCalls.isEmpty())
+        } finally {
+            BrowserAutomationCoordinator.unregister(owner)
+        }
+    }
+
+    @Test
+    fun `browser read result is secret tainted and host receives typed request`() = runTest {
+        host.browserResult = BrowserActionResult(true, "private@example.com session-token-123")
+        val script = ScriptDefinition(
+            id = "browser-read-e2e",
+            name = "Browser read integration",
+            steps = listOf(
+                ScriptStep.BrowserAction(
+                    operation = BrowserOperation.READ_TEXT,
+                    selector = "main",
+                    storeAs = "page",
+                    id = "browser-read"
+                ),
+                ScriptStep.Log("page={{page}}", id = "browser-log")
+            )
+        )
+        val result = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(1, host.browserCalls.size)
+        assertEquals(BrowserOperation.READ_TEXT, host.browserCalls.single().operation)
+        assertFalse(host.browserCalls.single().confirmationAlreadyGranted)
+        assertFalse(result.log.any { it.contains("private@example.com") || it.contains("session-token-123") })
+        assertTrue(result.log.any { it.contains("page=***") })
+        assertTrue(result.toolResults.all { tr ->
+            !(tr.output.orEmpty().contains("session-token-123") || tr.metadata.values.any { it.toString().contains("session-token-123") })
+        })
+    }
+
+    @Test
+    fun `browser mutating action forwards approval origin and hides submitted value`() = runTest {
+        host.browserResult = BrowserActionResult(true, "Field filled")
+        val owner = Any()
+        BrowserAutomationCoordinator.register(owner, currentOrigin = { "https://accounts.example.com" }) {
+            BrowserActionResult(true, "Field filled")
+        }
+        try {
+            val script = ScriptDefinition(
+                id = "browser-write-e2e",
+                name = "Browser write integration",
+                steps = listOf(ScriptStep.BrowserAction(
+                    operation = BrowserOperation.CLICK,
+                    selector = "button#save",
+                    value = "private-token-123",
+                    id = "browser-click"
+                ))
+            )
+            var approvedPrompt: String? = null
+            val result = ScriptEngine(host, confirmationHandler = { _, prompt ->
+                approvedPrompt = prompt
+                true
+            }).execute(script)
+
+            assertEquals(ScriptStatus.COMPLETED, result.status)
+            assertTrue(approvedPrompt.orEmpty().contains("https://accounts.example.com"))
+            assertFalse(approvedPrompt.orEmpty().contains("private-token-123"))
+            assertTrue(host.browserCalls.single().confirmationAlreadyGranted)
+            assertEquals("https://accounts.example.com", host.browserCalls.single().confirmedOrigin)
+            assertFalse(result.log.any { it.contains("private-token-123") })
+            assertTrue(result.toolResults.all { tr -> !tr.metadata.values.any { it.toString().contains("private-token-123") } })
+        } finally {
+            BrowserAutomationCoordinator.unregister(owner)
+        }
+    }
+
     @Test
     fun `http failure fails execution`() = runTest {
         host.nextHttpResult = HttpResult(success = false, statusCode = 500, body = "", errorMessage = "Internal error")
@@ -1024,6 +1121,7 @@ class ScriptEngineTest {
     private class FakeScriptHost : ScriptHost {
         val notifications = mutableListOf<Pair<String, String>>()
         val httpCalls = mutableListOf<HttpRequestSpec>()
+        val browserCalls = mutableListOf<BrowserActionRequest>()
         val launchCalls = mutableListOf<String>()
         val openUrlCalls = mutableListOf<String>()
         var nextHttpResult: HttpResult = HttpResult(success = true, statusCode = 200, body = "mock")
@@ -1054,7 +1152,10 @@ class ScriptEngineTest {
             return nextHttpResult
         }
 
-        override suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult = browserResult
+        override suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult {
+            browserCalls.add(request)
+            return browserResult
+        }
 
         override fun resolveSecret(name: String): String? = AppSecrets.get(name)
     }

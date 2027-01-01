@@ -47,9 +47,11 @@ class BrowserSession private constructor(
          */
         fun createIfSupported(sessionId: String): BrowserSession? {
             if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return null
-            val profileName = BrowserProfileNames.nameFor(sessionId)
-            val profile = ProfileStore.getInstance().getOrCreateProfile(profileName)
-            return BrowserSession(profile)
+            return runCatching {
+                val profileName = BrowserProfileNames.nameFor(sessionId)
+                val profile = ProfileStore.getInstance().getOrCreateProfile(profileName)
+                BrowserSession(profile)
+            }.getOrNull()
         }
     }
 }
@@ -64,5 +66,24 @@ internal object BrowserProfileNames {
             .take(8)
             .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
         return "hub_$digest"
+    }
+}
+
+
+/** Small explicit profile catalogue; raw labels are UI-only and never become WebView profile names. */
+object BrowserProfileCatalog {
+    data class Option(val id: String, val label: String)
+
+    val options: List<Option> = listOf(
+        Option("main", "ОСНОВНОЙ"),
+        Option("personal", "ЛИЧНЫЙ"),
+        Option("work", "РАБОТА")
+    )
+
+    fun isKnown(id: String): Boolean = options.any { it.id == id }
+
+    fun sessionId(id: String): String {
+        require(isKnown(id)) { "Unknown browser profile" }
+        return "browser-manager-$id"
     }
 }
