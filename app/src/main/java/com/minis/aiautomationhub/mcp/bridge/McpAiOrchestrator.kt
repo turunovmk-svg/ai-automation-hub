@@ -18,6 +18,8 @@ import com.minis.aiautomationhub.script.ScriptStatus
 import com.minis.aiautomationhub.script.ScriptStep
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
 import java.time.Instant
 import org.json.JSONObject
@@ -161,7 +163,8 @@ class McpAiOrchestrator(
                     var stopAfterToolFailure = false
 
                     for ((index, step) in plan.steps.withIndex()) {
-                        if (Thread.interrupted()) throw CancellationException("Оркестрация отменена")
+                        // Respect coroutine cancellation without clearing the thread's interrupt flag.
+                        currentCoroutineContext().ensureActive()
 
                         val mcpCall = extractMcpCall(step, filteredTools)
                         if (mcpCall != null) {
