@@ -233,3 +233,13 @@ No percentage is asserted here because the full acceptance checklist has not yet
 - SecretsScreen now shows a names-only inventory of missing secret references, corrupted required secrets, and unused saved secret names. It does not read or display secret values.
 - Config export JSON now escapes every JSON control character, with regression coverage for tab, newline, carriage return, NUL, and other control bytes.
 - Exact-head CI is pending for the combined code batch. No APK packaging/upload, device tests, merge, release, or deployment was performed.
+
+## Checkpoint — 2027-01-01 (sticky-restart recovery failure and exact-head CI gate)
+
+- Fixed a fail-open observability path in PersistentExecutionService: a sticky restart now treats failed durable recovery reconciliation as failure, stops that service instance, and returns START_NOT_STICKY instead of silently continuing as if recovery had succeeded. This prevents stale durable RUNNING state from being mistaken for a successfully reconciled live execution.
+- Added JVM regression tests for: reconciliation failure returning false, explicit ACTION_START skipping restart reconciliation, and successful sticky-restart reconciliation.
+- Commits: `ce01d26f6336cea899261f98f550ed554ed3e013` (runtime fix), `f94836852175a9c7e0e0b998f1a9dc43b956be87` (tests).
+- CI runs triggered during this batch were cancelled as later commits advanced the branch; the latest observed run had no jobs and did not verify this batch. Exact-head Android compile/JVM tests and backend checks remain required. Do not call this change verified until those jobs pass.
+- Loop/Foreach recovery deliberately remains fail-closed: the persisted schema still lacks a nested iteration cursor. Replaying a loop body would risk duplicating external side effects, so that limitation must not be “fixed” by relaxing the guard.
+- Remaining acceptance work: implement and test iteration-aware checkpoint cursor serialization/restoration; enforce tool-contract policy at all execution boundaries (not just preflight metadata); complete evidence-based agent-plan revision and independent postcondition verification; close remaining secrets/integration/backend owner-isolation and mobile accessibility checks; run the nine-package acceptance matrix against a successful exact-head CI.
+- Safety boundaries unchanged: PR #23 stays open/Draft/unmerged, base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; no APK packaging/upload, device tests, deployment, release, or merge.
