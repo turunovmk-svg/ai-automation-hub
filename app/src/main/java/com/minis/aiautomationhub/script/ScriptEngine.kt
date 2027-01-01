@@ -5,6 +5,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 
 /** Защита от бесконечных/ресурсоёмких циклов (паспорт §4.1). */
@@ -775,6 +777,9 @@ class ScriptEngine(
                 step.executeTool(context)
             }
         } catch (timeout: TimeoutCancellationException) {
+            // A parent coroutine may cancel this execution with its own timeout.
+            // Re-throw that cancellation instead of misreporting it as a leaf-tool timeout.
+            currentCoroutineContext().ensureActive()
             val failure = ToolResult.error(
                 message = "Инструмент превысил лимит времени",
                 metadata = mapOf("timeoutMs" to contract.timeoutMs, "stepId" to step.id),
