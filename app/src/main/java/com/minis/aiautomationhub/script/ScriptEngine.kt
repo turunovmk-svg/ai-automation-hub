@@ -83,6 +83,15 @@ data class ExecutionResult(
     val verification: ExecutionVerificationSummary = ExecutionVerificationSummary()
 )
 
+/**
+ * Optional independent postcondition verifier. Return true only when the intended state was
+ * independently observed, false when verification disproves the result, and null when the
+ * verifier cannot establish the outcome. A successful tool response alone is never evidence.
+ */
+fun interface StepPostconditionVerifier {
+    suspend fun verify(step: ScriptStep, result: ToolResult, context: ToolExecutionContext): Boolean?
+}
+
 /** Движок исполнения сценариев. */
 class ScriptEngine(
     private val host: ScriptHost,
@@ -90,7 +99,8 @@ class ScriptEngine(
     private val isCancelled: () -> Boolean = { false },
     private val checkpointListener: CheckpointListener? = null,
     private val checkpointStateListener: CheckpointStateListener? = null,
-    private val maxHttpTimeoutMs: Long = 60_000L
+    private val maxHttpTimeoutMs: Long = 60_000L,
+    private val postconditionVerifier: StepPostconditionVerifier? = null
 ) {
 
     /** Execution mutates engine-wide state; concurrent calls must never share that state. */
@@ -798,6 +808,31 @@ class ScriptEngine(
                 throw ScriptExecutionException("STEP_POSTCONDITION_FAILED")
             }
             verifiedStepIds.add(step.id)
+        } else if (raw.success && postconditionVerifier != null) {
+            val independentlyVerified = try {
+                postconditionVerifier.verify(step, raw, context)
+            } catch (_: CancellationException) {
+                throw
+            } catch (_: Exception) {
+                throw ScriptExecutionException("STEP_VERIFICATION_FAILED")
+            }
+            when (independentlyVerified) {
+                true -> verifiedStepIds.add(step.id)
+                false -> {
+                    // The external action may already have happened. Record a sanitized
+                    // verification failure and keep the in-flight marker for safe recovery.
+                    toolResults.add(
+                        ToolResult.error(
+                            message = "Постусловие не подтверждено независимой проверкой",
+                            metadata = mapOf("stepId" to step.id),
+                            failureKind = ToolFailureKind.HOST_FAILURE,
+                            retryable = false
+                        ).bounded(contract.maxOutputChars)
+                    )
+                    throw ScriptExecutionException("STEP_POSTCONDITION_FAILED")
+                }
+                null -> Unit
+            }
         }
         val result = raw.copy(
             metadata = raw.metadata + ("stepId" to step.id)
