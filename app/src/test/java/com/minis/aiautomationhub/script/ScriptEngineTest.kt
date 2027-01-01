@@ -505,7 +505,12 @@ class ScriptEngineTest {
     fun `browser mutating action forwards approval origin and hides submitted value`() = runTest {
         host.browserResult = BrowserActionResult(true, "Field filled")
         val owner = Any()
-        BrowserAutomationCoordinator.register(owner, currentOrigin = { "https://accounts.example.com" }) {
+        BrowserAutomationCoordinator.register(
+            ownerToken = owner,
+            currentOrigin = { "https://accounts.example.com" },
+            currentUrl = { "https://accounts.example.com/settings" },
+            currentPageGeneration = { 7 }
+        ) {
             BrowserActionResult(true, "Field filled")
         }
         try {
