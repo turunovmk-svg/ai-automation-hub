@@ -12,9 +12,9 @@
   },
   "head_at_checkpoint_start": "0e2efbc78fbda3c75e20d6ab0b7b69e66d311741",
   "latest_verified_ci": {
-    "run_id": 53152842298,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53152842298",
-    "head_sha": "eabe5f4def1ed5ab41761ec0af45febd0f984596",
+    "run_id": 53153291084,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53153291084",
+    "head_sha": "36837c03c5ec8344fd0b01f64007c5b168165d90",
     "android": "success",
     "backend": "success",
     "backend_http_smoke_tests": "success",
@@ -40,17 +40,16 @@
     "Native llama.cpp inference, OEM/process-death behavior, TalkBack/large-font accessibility, and physical-device behavior require dedicated verification; device/APK actions remain approval-gated.",
     "Corrected workflow packaging gate is manual-only, but prior run 53150500989 left artifact 18405783010 until its configured 2027-01-04 expiry; connector has no artifact-delete action."
   ],
-  "current_working_head_before_next_commit": "eabe5f4def1ed5ab41761ec0af45febd0f984596",
-  "pending_ci": "The next source/test/documentation checkpoint adds a SecurityGuard concurrent-cancellation regression test and updated continuity records; exact-head CI is pending after that commit.",
+  "current_working_head_before_next_commit": "36837c03c5ec8344fd0b01f64007c5b168165d90",
+  "pending_ci": "A documentation-only correction will clarify that run 53151584662 entered but did not complete the packaging step; exact-head CI is pending after that docs commit.",
   "latest_ci_run": {
-    "id": 53152842298,
-    "head_sha": "eabe5f4def1ed5ab41761ec0af45febd0f984596",
+    "id": 53153291084,
+    "head_sha": "36837c03c5ec8344fd0b01f64007c5b168165d90",
     "conclusion": "success",
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53152842298"
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53153291084"
   },
   "unverified_changes_after_latest_ci": [
-    "SecurityGuardCancellationTest.kt: staged concurrent-cancellation at-most-once regression test.",
-    "docs/PROGRESS.md, docs/CONTINUITY.md, docs/STATE.json and docs/design/TERMINAL_LINUX_WORKSPACE_BLOCKS_7_8.md updated to record the verified source/test checkpoint and remaining partial gates; documentation HEAD needs its own CI."
+    "Documentation-only correction in docs/PROGRESS.md, docs/CONTINUITY.md, docs/STATE.json and docs/design/TERMINAL_LINUX_WORKSPACE_BLOCKS_7_8.md; exact-head CI pending."
   ],
   "notes": [
     "CI #52761251541 passed on HEAD e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7: Android compile/JVM tests and backend checks/tests/HTTP smoke tests; APK packaging/upload skipped.",
