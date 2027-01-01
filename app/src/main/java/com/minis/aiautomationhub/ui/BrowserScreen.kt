@@ -349,6 +349,13 @@ fun BrowserScreen() {
             proxyStatus = "Защищённый браузер недоступен: прокси/закрепление IP не поддерживается. Навигация заблокирована."
         }
     }
+    // ProxyController is process-wide, not per WebView. Keep one proxy alive while
+    // profiles/WebViews are switched; otherwise a stale WebView disposal can clear
+    // the override installed for the replacement profile.
+    DisposableEffect(pinnedProxy) {
+        onDispose { pinnedProxy.close() }
+    }
+
     DisposableEffect(browser) {
         BrowserAutomationCoordinator.register(
             ownerToken = browser,
@@ -415,13 +422,6 @@ fun BrowserScreen() {
         }
     }
 
-    // ProxyController is process-wide, not per WebView. Keep one proxy alive while
-    // profiles/WebViews are switched; otherwise a stale WebView disposal can clear
-    // the override installed for the replacement profile.
-    DisposableEffect(pinnedProxy) {
-        onDispose { pinnedProxy.close() }
-    }
-
     fun runScenario(script: ScriptDefinition) {
         if (runningScriptId != null) return
         runningScriptId = script.id
@@ -471,7 +471,7 @@ fun BrowserScreen() {
                 subtitle = "АВТОРИЗОВАННАЯ СЕССИЯ · РУЧНОЙ КОНТРОЛЬ"
             )
             Text(
-                "Войди на сайт вручную. Все HTTP(S)-соединения WebView направляются через локальный CONNECT-шлюз: он проверяет полный DNS-ответ и открывает сокет на уже проверенный IP. TLS остаётся между WebView и сайтом. Если WebView не поддерживает обязательный proxy override, навигация блокируется.",
+                "Войди на сайт вручную. Разрешены только HTTPS-соединения на порту 443. Локальный CONNECT-шлюз проверяет полный DNS-ответ и открывает собственный сокет на проверенный IP; TLS остаётся между WebView и сайтом. Наблюдение CONNECT не доказывает IP фактического сокета WebView. Если обязательный proxy override не поддерживается, навигация блокируется.",
                 style = typography.bodyMedium,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
@@ -900,19 +900,34 @@ fun BrowserScreen() {
                         } else {
                             activeSession.clearBrowsingData { clearResult ->
                                 browser.post {
-                                    // Cache/history can be cleared even when one profile store
-                                    // reports failure, but never show an unqualified success.
+                                    // Hide authenticated content and clear the visible form even if
+                                    // one storage API failed; report partial clearing honestly.
                                     runCatching { browser.clearCache(true) }
                                     runCatching { browser.clearHistory() }
-                                    if (clearResult.success) {
-                                        browser.loadUrl("about:blank")
-                                        currentUrl = ""
-                                        address = "https://example.com"
-                                        pageTitle = "Сессия очищена"
-                                        pageText = ""
-                                        error = null
+                                    runCatching { browser.loadUrl("about:blank") }
+                                    currentUrl = ""
+                                    address = "https://example.com"
+                                    pageTitle = if (clearResult.success) {
+                                        "Доступные данные профиля очищены"
                                     } else {
-                                        error = "Очистка выполнена частично. Не удалось очистить: " +
+                                        "Очистка профиля не завершена"
+                                    }
+                                    pageText = ""
+                                    selector = ""
+                                    fillValue = ""
+                                    actionResult = null
+                                    aiSuggestionMessage = null
+                                    pendingAction = null
+                                    pendingActionOrigin = null
+                                    pendingActionUrl = null
+                                    pendingActionGeneration = null
+                                    pendingActionSelector = null
+                                    pendingActionValue = null
+                                    confirmationDecision?.complete(false)
+                                    confirmationDecision = null
+                                    confirmationPrompt = null
+                                    error = if (clearResult.success) null else {
+                                        "Очистка выполнена частично. Не удалось очистить: " +
                                             clearResult.failedOperations.joinToString(", ")
                                     }
                                     clearingSession = false
