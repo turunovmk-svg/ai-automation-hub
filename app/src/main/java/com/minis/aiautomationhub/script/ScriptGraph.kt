@@ -255,6 +255,7 @@ object ScriptGraphBuilder {
             is ScriptStep.BrowserAction -> "Действие в браузере (${step.operation.wireName})"
             is ScriptStep.Log -> "Запись в журнал"
             is ScriptStep.LaunchApp -> "Запуск приложения"
+            is ScriptStep.TermuxCommand -> "Команда Termux"
             is ScriptStep.XPublishText -> "Публикация в X"
             is ScriptStep.AndroidAppAction -> "Действие Android (${step.operation.wireName})"
             is ScriptStep.OpenUrl -> "Открыть URL"
@@ -402,6 +403,28 @@ object ScriptGraphValidator {
                         issues.add(ValidationIssue(Severity.ERROR, step.id, "Launch app: target package is invalid"))
                     } else if (step.packageName.equals("com.example.app", ignoreCase = true)) {
                         issues.add(ValidationIssue(Severity.ERROR, step.id, "Launch app: replace the example package with the installed target app"))
+                    }
+                }
+                is ScriptStep.TermuxCommand -> {
+                    val request = com.minis.aiautomationhub.workspace.TermuxCommandRequest(
+                        executable = step.executable,
+                        arguments = step.arguments,
+                        workingDirectory = step.workingDirectory,
+                        timeoutMs = step.timeoutMs,
+                        maxOutputChars = step.maxOutputChars,
+                        label = step.label
+                    )
+                    when (val validation = com.minis.aiautomationhub.workspace.TermuxCommandPolicy.validate(request)) {
+                        is com.minis.aiautomationhub.workspace.TermuxCommandPolicyResult.Rejected ->
+                            issues.add(ValidationIssue(Severity.ERROR, step.id, "Termux command rejected by policy (${validation.code})"))
+                        com.minis.aiautomationhub.workspace.TermuxCommandPolicyResult.Allowed -> Unit
+                    }
+                    if (step.arguments.any { it.contains("{{secret:", ignoreCase = true) }) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Termux command arguments cannot contain secret placeholders"))
+                    }
+                    val outputNames = listOf(step.storeStdoutAs, step.storeStderrAs, step.storeExitCodeAs).filterNotNull()
+                    if (outputNames.any { !VARIABLE_NAME.matches(it) }) {
+                        issues.add(ValidationIssue(Severity.ERROR, step.id, "Termux command has an invalid output variable name"))
                     }
                 }
                 is ScriptStep.SetVariable -> {
