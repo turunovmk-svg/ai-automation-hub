@@ -811,8 +811,8 @@ class ScriptEngine(
         } else if (raw.success && postconditionVerifier != null) {
             val independentlyVerified = try {
                 postconditionVerifier.verify(step, raw, context)
-            } catch (_: CancellationException) {
-                throw
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 throw ScriptExecutionException("STEP_VERIFICATION_FAILED")
             }
