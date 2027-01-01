@@ -241,7 +241,7 @@ class HttpAiProvider(
             put("messages", JSONArray().apply {
                 put(JSONObject().apply {
                     put("role", "system")
-                    put("content", "Верни только JSON-объект сценария приложения с полями id, name, version, steps. Не возвращай Markdown. Разрешены только поддерживаемые типы шагов.")
+                    put("content", "Верни только JSON-объект сценария приложения с полями id, name, version, steps. Не возвращай Markdown. Поддерживаемые типы: set-variable, notification, delay, log, launch-app, open-url, x-publish-text, android-app-action, condition, user-confirmation, loop, foreach, browser-action, http-request, termux-command. Для termux-command используй поля executable, arguments (массив строк, один argv-элемент на значение; никогда не склеивай команду для shell), workingDirectory, timeoutMs, maxOutputChars, label и необязательные storeStdoutAs/storeStderrAs/storeExitCodeAs. Для executable используй буквальный префикс \\$PREFIX/bin/ и только имя программы. Не добавляй секреты в аргументы и используй Termux только если пользователь явно запросил командную строку/терминал. Команда будет показана для подтверждения и может завершиться ошибкой, если Termux или разрешение недоступны.")
                 })
                 put(JSONObject().apply {
                     put("role", "user")
