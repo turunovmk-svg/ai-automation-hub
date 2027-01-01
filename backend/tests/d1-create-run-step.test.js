@@ -153,3 +153,47 @@ describe('InMemoryRunStorage exhausted-attempt lease recovery', () => {
     assert.ok(after.finishedAt)
   })
 })
+
+
+describe('D1RunStorage exhausted-attempt lease recovery SQL', () => {
+  it('terminalizes only queued or expired-lease runs after claim loses a race', async () => {
+    const updates = []
+    const db = {
+      prepare(sql) {
+        return {
+          bind(...values) {
+            return {
+              async run() {
+                updates.push({ sql, values })
+                return { meta: { changes: 0 } }
+              },
+              async first() {
+                return null
+              },
+              async all() {
+                return { results: [] }
+              },
+            }
+          },
+        }
+      },
+    }
+
+    const result = await new D1RunStorage(db).claimRun(
+      'run-exhausted',
+      'new-token',
+      '2027-01-01T12:00:00.000Z',
+      '2027-01-01T12:01:00.000Z'
+    )
+
+    assert.deepEqual(result, { ok: false })
+    assert.equal(updates.length, 2)
+    assert.match(updates[0].sql, /attempt < max_attempts/)
+    assert.match(updates[1].sql, /attempt >= max_attempts/)
+    assert.match(updates[1].sql, /status = 'queued'/)
+    assert.match(updates[1].sql, /lease_until IS NOT NULL AND lease_until < \?/)
+    assert.match(updates[1].sql, /lease_token = NULL/)
+    assert.equal(updates[1].values[2], 'run-exhausted')
+    assert.equal(updates[1].values[3], '2027-01-01T12:00:00.000Z')
+  })
+})
