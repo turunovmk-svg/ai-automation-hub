@@ -197,3 +197,64 @@ describe('D1RunStorage exhausted-attempt lease recovery SQL', () => {
     assert.equal(updates[1].values[3], '2027-01-01T12:00:00.000Z')
   })
 })
+
+describe('lease-token fencing for run completion', () => {
+  it('rejects completion with a stale lease token in D1 storage', async () => {
+    let completionSql = ''
+    let completionValues = []
+    const db = {
+      prepare(sql) {
+        if (sql.includes('UPDATE workflow_runs')) completionSql = sql
+        return {
+          bind(...values) {
+            if (sql.includes('UPDATE workflow_runs')) completionValues = values
+            return {
+              async run() { return { meta: { changes: 0 } } },
+            }
+          },
+        }
+      },
+    }
+
+    const completed = await new D1RunStorage(db).completeRun(
+      'run-fenced',
+      'stale-token',
+      'completed',
+      { result: 'must-not-commit' },
+    )
+
+    assert.equal(completed, false)
+    assert.match(completionSql, /status = 'running'/)
+    assert.match(completionSql, /lease_token = \?/)
+    assert.equal(completionValues[completionValues.length - 1], 'stale-token')
+  })
+
+  it('rejects completion with a stale lease token in in-memory storage', async () => {
+    const storage = new InMemoryRunStorage()
+    const created = await storage.createRunWithIdempotencyKey(
+      'stale-lease-completion',
+      'request-hash',
+      { workflowId: 'wf-fenced', workflowVersion: 1 },
+    )
+    assert.equal(created.created, true)
+    const run = created.run
+    await storage.updateRun(run.id, {
+      status: 'running',
+      leaseToken: 'current-token',
+      leaseUntil: '2027-01-01T12:05:00.000Z',
+    })
+
+    const completed = await storage.completeRun(
+      run.id,
+      'stale-token',
+      'completed',
+      { result: 'must-not-commit' },
+    )
+    const after = await storage.getById(run.id)
+
+    assert.equal(completed, false)
+    assert.equal(after.status, 'running')
+    assert.equal(after.leaseToken, 'current-token')
+    assert.equal(after.output, undefined)
+  })
+})
