@@ -38,6 +38,7 @@ import java.io.File
 @Composable
 fun TerminalWorkspaceScreen(context: Context) {
     val backend = remember(context) { TermuxExternalBackend(context.applicationContext) }
+    val availability = remember(context) { backend.inspectAvailability() }
     val scope = rememberCoroutineScope()
     val workspace = remember(context) {
         WorkspaceFileService(File(context.filesDir, "workspace"))
@@ -101,7 +102,14 @@ fun TerminalWorkspaceScreen(context: Context) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("ТЕРМИНАЛ / TERMUX")
-        Text("Команда запускается в установленном Termux, а не в песочнице AI Automation Hub. Перед запуском требуется подтверждение Android для RUN_COMMAND и включённая в Termux настройка allow-external-apps.")
+        Text(
+            when {
+                !availability.installed -> "Termux не установлен. Установите Termux отдельно; команды не выполняются внутри AI Automation Hub."
+                !availability.runCommandPermissionGranted -> "Termux найден, но разрешение RUN_COMMAND не предоставлено. Проверьте разрешения Android и настройку allow-external-apps в Termux."
+                else -> "Termux и разрешение RUN_COMMAND обнаружены. Настройку allow-external-apps нельзя проверить заранее; если она выключена, запуск вернёт явную ошибку."
+            }
+        )
+        Text("Команда запускается в установленном Termux, а не в песочнице AI Automation Hub. Каждый запуск требует отдельного подтверждения.")
         Text("ФАЙЛЫ ПРОЕКТА / ПРИВАТНАЯ ОБЛАСТЬ")
         Text("Файлы ниже хранятся в приватной области AI Automation Hub. Они не доступны Termux напрямую: у Termux отдельная песочница.")
         OutlinedTextField(
