@@ -155,6 +155,10 @@ object BrowserAutomationCoordinator {
         val current = executor ?: return BrowserActionResult(
             false, "Browser Manager is not open; open it and sign in before running this workflow."
         )
+        // Snapshot attribution before suspension: the user may switch profiles while a
+        // browser action is in flight, and its result must stay attached to its origin profile.
+        val profileSnapshot = activeProfileId
+        val originSnapshot = currentOrigin()
         val result = try {
             withTimeout(30_000L) { current(request) }
         } catch (_: TimeoutCancellationException) {
@@ -163,9 +167,9 @@ object BrowserAutomationCoordinator {
             BrowserActionResult(false, "Browser action timed out after 30 seconds")
         }
         BrowserResultStore.record(
-            profileId = activeProfileId,
+            profileId = profileSnapshot,
             operation = request.operation,
-            origin = currentOrigin(),
+            origin = originSnapshot,
             result = result
         )
         return result
