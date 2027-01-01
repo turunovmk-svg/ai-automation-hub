@@ -178,13 +178,14 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 
 ## Latest audit batch — 2027-01-01 (Browser Manager field safety and proxy lifecycle)
 
-- Source/test head before this documentation checkpoint: `736e1b1564715b8da950d2344497f8fcc010af5f`.
+- Source/test head before this documentation checkpoint: `65e34b7d73ca549366005d760cda1b51a8a192f8`.
 - Added a second sensitive-selector check after workflow-variable resolution, plus a DOM-side guard that inspects the actual resolved form element's type, name, id, autocomplete, labels, and accessibility metadata before filling. Password, hidden/file, payment/card, PIN/OTP, token, and related sensitive fields are rejected before mutation.
 - Added regression coverage for sensitive selector variants, PIN/one-time-code boundaries, and a workflow that hides a password selector behind a variable.
 - Fixed process-wide WebView proxy lifecycle across profile switches: one proxy instance now survives WebView/profile replacement, and its cleanup effect is ordered after WebView teardown. This avoids a stale WebView disposal clearing a replacement profile's global proxy override.
+- Profile replacement now clears the previous URL, page text, pending approval, selector/value and navigation-validation ticket before registering the new WebView. It preserves `proxyReady` because the shared process-wide proxy is not reinstalled on each profile switch; the new page must establish fresh transport proof.
 - Session clearing now hides the page and clears visible field/action state even when a storage API fails; the UI reports partial failure rather than leaving authenticated page content visible or claiming a full wipe.
 - UI wording now limits the claim to HTTPS/443 and explicitly states that observing CONNECT does not prove the WebView socket's actual IP.
-- Exact-head CI for source/test head `736e1b1564715b8da950d2344497f8fcc010af5f` is required before acceptance; APK packaging/upload remain skipped by policy. No device test, deployment, release, or merge was performed.
+- Exact-head CI for source/test head `65e34b7d73ca549366005d760cda1b51a8a192f8` is required before acceptance; APK packaging/upload remain skipped by policy. No device test, deployment, release, or merge was performed.
 - PR #23 must remain open/Draft/unmerged; `main` base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
 
 ## Remaining release gates (not represented as code-complete)
