@@ -460,7 +460,7 @@ class ScriptEngineTest {
                 false
             }).execute(script)
 
-            assertEquals(ScriptStatus.FAILED, result.status)
+            assertEquals(ScriptStatus.CANCELLED, result.status)
             assertTrue("Rejected writes must never reach the browser host", host.browserCalls.isEmpty())
         } finally {
             BrowserAutomationCoordinator.unregister(owner)
