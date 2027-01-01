@@ -243,3 +243,14 @@ No percentage is asserted here because the full acceptance checklist has not yet
 - Loop/Foreach recovery deliberately remains fail-closed: the persisted schema still lacks a nested iteration cursor. Replaying a loop body would risk duplicating external side effects, so that limitation must not be “fixed” by relaxing the guard.
 - Remaining acceptance work: implement and test iteration-aware checkpoint cursor serialization/restoration; enforce tool-contract policy at all execution boundaries (not just preflight metadata); complete evidence-based agent-plan revision and independent postcondition verification; close remaining secrets/integration/backend owner-isolation and mobile accessibility checks; run the nine-package acceptance matrix against a successful exact-head CI.
 - Safety boundaries unchanged: PR #23 stays open/Draft/unmerged, base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`; no APK packaging/upload, device tests, deployment, release, or merge.
+
+
+## Browser Manager reliability checkpoint — 2027-01-01
+
+- Source/test HEAD verified by exact-head GitHub Actions run [#1926](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53122210760), commit `0fec3228d706fcf4a515eaec7e9f68aa98853083`: Android Kotlin compilation and JVM unit tests passed; backend type-check/build/tests, account-sync Worker tests, SQL idempotency check, and HTTP smoke checks passed.
+- Added bounded audit-history/profile identity regression tests in `be9ce704144c7edc03e02c7f9c9788aff9cb132a`.
+- Added lifecycle ownership for active browser operations in `e0c12fda3c4f353fe8d07d23211eca471acfb536`: replacing/closing a Browser Manager owner cancels in-flight child actions before its WebView is torn down. Added a regression test in `0fec3228d706fcf4a515eaec7e9f68aa98853083`.
+- CI #1926 is the exact-head verification for these source/test changes. APK packaging/artifact upload were skipped by policy; no install or physical-device test was performed.
+- Known security limitation remains: the local proxy's observed CONNECT does not prove that WebView's actual TLS socket used that tunnel or that its actual peer IP was pinned. This is explicitly documented; do not describe Browser Manager as providing proven end-to-end socket pinning.
+- PR #23 remains open/Draft/unmerged. Base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No merge, release, deployment, APK packaging/upload, install, or device test.
+- Remaining gates: exact-head CI after this documentation checkpoint; real-device/WebView transport verification only if explicitly authorized; continue broader product roadmap gates for production backend parity/authentication, native llama.cpp inference, accessibility/TalkBack, process-death/OEM behavior, and full UI acceptance. Source CI alone does not close those gates.

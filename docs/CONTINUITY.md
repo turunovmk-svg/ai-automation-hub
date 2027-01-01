@@ -163,3 +163,14 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - Добавлен Robolectric-тест в `ScriptStoreMigrationTest.kt`: неразрешённое подтверждение сохраняется в SQLite, store закрывается, открывается заново (модель нового процесса), и запись остаётся доступной по точным workflow/confirmation ID со статусом `confirmed = null`.
 - Код + тестовый HEAD: `48ce1ac08a24cf941ceabd37929023083a92e60e`. CI предыдущего кода HEAD `663a36ec9aff05e40be179cb03db0c07212b50f2` прошёл Android compile/JVM tests и backend checks/tests в run #52775034745. Новый тест и последующие документы ещё требуют проверки на конечном HEAD.
 - Ограничение теста: он проверяет durable pending-row recovery через SQLite reopen; восстановление Keystore-encrypted checkpoint на физическом устройстве остаётся частью будущего device-test этапа и не заявляется как уже проверенное.
+
+
+## Browser Manager reliability checkpoint — 2027-01-01
+
+- Source/test HEAD verified by exact-head GitHub Actions run [#1926](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53122210760), commit `0fec3228d706fcf4a515eaec7e9f68aa98853083`: Android Kotlin compilation and JVM unit tests passed; backend type-check/build/tests, account-sync Worker tests, SQL idempotency check, and HTTP smoke checks passed.
+- Added bounded audit-history/profile identity regression tests in `be9ce704144c7edc03e02c7f9c9788aff9cb132a`.
+- Added lifecycle ownership for active browser operations in `e0c12fda3c4f353fe8d07d23211eca471acfb536`: replacing/closing a Browser Manager owner cancels in-flight child actions before its WebView is torn down. Added a regression test in `0fec3228d706fcf4a515eaec7e9f68aa98853083`.
+- CI #1926 is the exact-head verification for these source/test changes. APK packaging/artifact upload were skipped by policy; no install or physical-device test was performed.
+- Known security limitation remains: the local proxy's observed CONNECT does not prove that WebView's actual TLS socket used that tunnel or that its actual peer IP was pinned. This is explicitly documented; do not describe Browser Manager as providing proven end-to-end socket pinning.
+- PR #23 remains open/Draft/unmerged. Base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No merge, release, deployment, APK packaging/upload, install, or device test.
+- Remaining gates: exact-head CI after this documentation checkpoint; real-device/WebView transport verification only if explicitly authorized; continue broader product roadmap gates for production backend parity/authentication, native llama.cpp inference, accessibility/TalkBack, process-death/OEM behavior, and full UI acceptance. Source CI alone does not close those gates.

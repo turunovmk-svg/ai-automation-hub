@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-30",
+  "updated_at_utc": "2027-01-01",
   "repository": "turunovmk-svg/ai-automation-hub",
   "branch": "fix/p0-main-kotlin-compile-2026-12-22",
   "pull_request": {
@@ -10,11 +10,11 @@
     "base_branch": "main",
     "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
   },
-  "head_at_checkpoint_start": "48ce1ac08a24cf941ceabd37929023083a92e60e",
+  "head_at_checkpoint_start": "0fec3228d706fcf4a515eaec7e9f68aa98853083",
   "latest_verified_ci": {
-    "run_id": 52773860714,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52773860714",
-    "head_sha": "1609e73555e485febb8b21afad56ebc47d8ab669",
+    "run_id": 53122210760,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53122210760",
+    "head_sha": "0fec3228d706fcf4a515eaec7e9f68aa98853083",
     "android": "success",
     "backend": "success",
     "apk_packaging": "skipped",
@@ -29,17 +29,17 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Obtain green exact-head CI after package 2 persistence test and docs commits; fix any failures.",
-    "Continue crash-window review for reject/delete failure and encrypted checkpoint restoration.",
-    "Proceed to package 3 only after package 2 exact-head CI passes.",
-    "Do not package/upload APK or run phone/device tests without explicit approval."
+    "Obtain exact-head CI after this documentation checkpoint; fix any failures.",
+    "Browser Manager source/test lifecycle cancellation, bounded metadata history, and profile isolation policy have CI coverage; actual WebView socket pinning remains unproven.",
+    "Do not package/upload APK, install on device, or run physical-device tests without explicit user approval.",
+    "Continue broader roadmap acceptance: production backend source/config/auth parity, native on-device llama.cpp inference, accessibility/TalkBack/large-font review, process-death/OEM recovery, and full route/UI state audit."
   ],
-  "current_working_head_before_next_commit": "48ce1ac08a24cf941ceabd37929023083a92e60e",
-  "pending_ci": "Package 2 includes new SQLite reopen test for unresolved pending confirmation. Prior code HEAD 663a36ec9aff05e40be179cb03db0c07212b50f2 passed CI #52775034745; exact final HEAD after the new test/docs must pass.",
+  "current_working_head_before_next_commit": "0fec3228d706fcf4a515eaec7e9f68aa98853083",
+  "pending_ci": "Documentation checkpoint follows source/test HEAD 0fec3228d706fcf4a515eaec7e9f68aa98853083; exact-head CI for the resulting documentation commit must pass before treating final repository HEAD as verified.",
   "latest_ci_run": {
-    "run_id": 52761251541,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52761251541",
-    "code_head": "e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7",
+    "run_id": 53122210760,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53122210760",
+    "code_head": "0fec3228d706fcf4a515eaec7e9f68aa98853083",
     "backend": "success",
     "android": "success",
     "apk_packaging": "skipped",
@@ -48,10 +48,7 @@
     "status_for_new_head": "success"
   },
   "unverified_changes_after_latest_ci": [
-    "HttpAiProvider rejects invalid TCP ports on HTTPS and loopback HTTP endpoints; tests cover out-of-range ports and IPv6 loopback.",
-    "AiEndpointConnector rejects userinfo, query, fragment, opaque URL forms, missing hosts, and invalid ports before HTTP requests.",
-    "BackendClient shares a strict HTTPS URL validator across configuration and request-time checks; regression tests cover invalid schemes, credentials, query/fragment and ports.",
-    "Checkpoint and migration behavior from previous verified source remains unchanged in this batch."
+    "Only the documentation checkpoint commit after source/test HEAD 0fec3228d706fcf4a515eaec7e9f68aa98853083; no code changes are included in that checkpoint."
   ],
   "notes": [
     "CI #52761251541 passed on HEAD e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7: Android compile/JVM tests and backend checks/tests/HTTP smoke tests; APK packaging/upload skipped.",
@@ -69,6 +66,9 @@
     "PR #23 remains open/Draft/unmerged; main base SHA unchanged. APK/device/deploy/release/merge gates untouched.",
     "Package 2 adds SQLite reopen coverage for a durable unresolved pending confirmation. The test does not claim physical-device Keystore checkpoint recovery; that remains unverified until device testing is explicitly approved.",
     "New test code HEAD 48ce1ac08a24cf941ceabd37929023083a92e60e is unverified until exact final-head CI passes.",
-    "Prior code HEAD 663a36ec9aff05e40be179cb03db0c07212b50f2 passed CI #52775034745: Android compile/JVM tests and backend checks/tests."
+    "Prior code HEAD 663a36ec9aff05e40be179cb03db0c07212b50f2 passed CI #52775034745: Android compile/JVM tests and backend checks/tests.",
+    "Browser Manager lifecycle fix: coordinator tracks in-flight child operations and cancels them when the owning browser is replaced or unregistered; regression test verifies cancellation on teardown.",
+    "Exact-head CI #1926 passed on 0fec3228d706fcf4a515eaec7e9f68aa98853083: Android compile/JVM tests and backend checks/tests/HTTP smoke tests passed; APK packaging/upload skipped.",
+    "Do not claim physical-device behavior, actual WebView socket IP pinning, production backend readiness, or native llama.cpp inference based on source CI."
   ]
 }
