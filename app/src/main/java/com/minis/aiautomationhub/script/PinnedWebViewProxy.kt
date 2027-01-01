@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -67,10 +68,10 @@ class PinnedWebViewProxy : Closeable {
     var localPort: Int = -1
         private set
 
-    /** Successful HTTPS CONNECT tunnels observed at the actual socket boundary. */
-    @Volatile
-    var establishedTunnelCount: Long = 0L
-        private set
+    /** Successful HTTPS CONNECT responses actually flushed to WebView. */
+    private val establishedTunnelCounter = AtomicLong(0L)
+    val establishedTunnelCount: Long
+        get() = establishedTunnelCounter.get()
 
     private val activeTunnelCounts = ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>()
     private val lastTunnelAtNanos = ConcurrentHashMap<String, Long>()
@@ -207,13 +208,20 @@ class PinnedWebViewProxy : Closeable {
                 remote.use {
                     socket.soTimeout = 0
                     val normalizedHost = destinationHost.trimEnd('.')
-                    activeTunnelCounts.computeIfAbsent(normalizedHost) { java.util.concurrent.atomic.AtomicInteger() }.incrementAndGet()
-                    lastTunnelAtNanos[normalizedHost] = System.nanoTime()
-                    establishedTunnelCount += 1L
+                    var proofRegistered = false
                     try {
+                        // Do not publish tunnel proof until the successful CONNECT response
+                        // has actually been written and flushed to the WebView socket. Before
+                        // this point a failed client write must not satisfy navigation gating.
                         val output = BufferedOutputStream(socket.getOutputStream())
-                        output.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: AI-Automation-Hub\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
+                        output.write("HTTP/1.1 200 Connection Established\\r\\nProxy-Agent: AI-Automation-Hub\\r\\n\\r\\n".toByteArray(StandardCharsets.US_ASCII))
                         output.flush()
+                        activeTunnelCounts.computeIfAbsent(normalizedHost) {
+                            java.util.concurrent.atomic.AtomicInteger()
+                        }.incrementAndGet()
+                        lastTunnelAtNanos[normalizedHost] = System.nanoTime()
+                        establishedTunnelCounter.incrementAndGet()
+                        proofRegistered = true
                         val clientToServer = workers.submit {
                             try {
                                 copyStream(socket.getInputStream(), remote.getOutputStream())
@@ -229,8 +237,10 @@ class PinnedWebViewProxy : Closeable {
                             clientToServer.cancel(true)
                         }
                     } finally {
-                        activeTunnelCounts.computeIfPresent(normalizedHost) { _, count ->
-                            if (count.decrementAndGet() <= 0) null else count
+                        if (proofRegistered) {
+                            activeTunnelCounts.computeIfPresent(normalizedHost) { _, count ->
+                                if (count.decrementAndGet() <= 0) null else count
+                            }
                         }
                     }
                 }
