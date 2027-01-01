@@ -11,6 +11,25 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class TermuxCommandResultTest {
     @Test
+    fun pendingResultRegistryHasHardCapacityAndReleasesSlots() {
+        val ids = (0 until TermuxCommandResultRegistry.MAX_PENDING_RESULTS).map { "capacity-test-$it" }
+        val registered = ids.map { id -> TermuxCommandResultRegistry.register(id) }
+        assertTrue(registered.all { it != null })
+        assertEquals(TermuxCommandResultRegistry.MAX_PENDING_RESULTS, TermuxCommandResultRegistry.pendingCountForTest())
+        assertEquals(null, TermuxCommandResultRegistry.register("capacity-test-overflow"))
+        assertEquals(null, TermuxCommandResultRegistry.register(ids.first()))
+
+        TermuxCommandResultRegistry.forget(ids.first())
+        val replacement = TermuxCommandResultRegistry.register("capacity-test-replacement")
+        assertTrue(replacement != null)
+        assertEquals(TermuxCommandResultRegistry.MAX_PENDING_RESULTS, TermuxCommandResultRegistry.pendingCountForTest())
+
+        ids.drop(1).forEach(TermuxCommandResultRegistry::forget)
+        TermuxCommandResultRegistry.forget("capacity-test-replacement")
+        assertEquals(0, TermuxCommandResultRegistry.pendingCountForTest())
+    }
+
+    @Test
     fun missingResultFieldsFailClosed() {
         val result = termuxOutcomeFromBundle(Bundle()) as TermuxCommandOutcome.Failed
         assertEquals("TERMUX_RESULT_MALFORMED", result.code)
