@@ -131,6 +131,7 @@ object BrowserAutomationCoordinator {
     @Volatile private var originProvider: (() -> String?)? = null
     @Volatile private var activeProfileId: String = "main"
     @Volatile private var executor: (suspend (BrowserActionRequest) -> BrowserActionResult)? = null
+    private var registrationGeneration: Long = 0L
     private val activeExecutions = mutableMapOf<Any, MutableSet<Job>>()
 
     @Synchronized
@@ -143,12 +144,17 @@ object BrowserAutomationCoordinator {
         // Replacing a browser owner (including a profile switch) invalidates operations
         // dispatched to the previous WebView. They must not outlive its authenticated session.
         val previousOwner = owner
-        if (previousOwner != null && (previousOwner !== ownerToken || executor !== actionExecutor)) {
+        val normalizedProfileId = if (BrowserProfileCatalog.isKnown(profileId)) profileId else "main"
+        val registrationChanged = previousOwner !== ownerToken ||
+            activeProfileId != normalizedProfileId ||
+            executor !== actionExecutor
+        if (previousOwner != null && registrationChanged) {
             cancelExecutionsLocked(previousOwner)
         }
+        if (registrationChanged) registrationGeneration++
         owner = ownerToken
         originProvider = currentOrigin
-        activeProfileId = if (BrowserProfileCatalog.isKnown(profileId)) profileId else "main"
+        activeProfileId = normalizedProfileId
         executor = actionExecutor
     }
 
@@ -158,12 +164,21 @@ object BrowserAutomationCoordinator {
     fun unregister(ownerToken: Any) {
         if (owner === ownerToken) {
             cancelExecutionsLocked(ownerToken)
+            registrationGeneration++
             executor = null
             originProvider = null
             activeProfileId = "main"
             owner = null
         }
     }
+
+    private data class ExecutionSnapshot(
+        val executor: suspend (BrowserActionRequest) -> BrowserActionResult,
+        val owner: Any,
+        val generation: Long,
+        val profileId: String,
+        val origin: String?
+    )
 
     private fun cancelExecutionsLocked(ownerToken: Any) {
         activeExecutions.remove(ownerToken)?.toList()?.forEach { job ->
@@ -172,7 +187,7 @@ object BrowserAutomationCoordinator {
     }
 
     suspend fun execute(request: BrowserActionRequest): BrowserActionResult {
-        val (current, ownerSnapshot, profileSnapshot) = synchronized(this) {
+        val snapshot = synchronized(this) {
             val activeExecutor = executor
                 ?: return BrowserActionResult(
                     false, "Browser Manager is not open; open it and sign in before running this workflow."
@@ -181,22 +196,30 @@ object BrowserAutomationCoordinator {
                 ?: return BrowserActionResult(
                     false, "Browser Manager is not open; open it and sign in before running this workflow."
                 )
-            Triple(activeExecutor, activeOwner, activeProfileId)
+            ExecutionSnapshot(
+                executor = activeExecutor,
+                owner = activeOwner,
+                generation = registrationGeneration,
+                profileId = activeProfileId,
+                // Capture origin in the same critical section as owner/profile to prevent
+                // cross-profile attribution if a switch races with dispatch.
+                origin = runCatching { originProvider?.invoke() }.getOrNull()
+            )
         }
-        // Snapshot attribution before suspension: a profile switch must not rewrite the
-        // origin/profile recorded for an already-dispatched operation.
-        val originSnapshot = currentOrigin()
         val result = coroutineScope {
             // LAZY lets us register cancellation ownership atomically before the executor can
             // touch the WebView. Closing/switching profiles cancels only this child operation.
             val operation = async(start = CoroutineStart.LAZY) {
-                withTimeout(30_000L) { current(request) }
+                withTimeout(30_000L) { snapshot.executor(request) }
             }
             val accepted = synchronized(this@BrowserAutomationCoordinator) {
-                if (owner !== ownerSnapshot || executor !== current) {
+                if (owner !== snapshot.owner ||
+                    registrationGeneration != snapshot.generation ||
+                    executor !== snapshot.executor
+                ) {
                     false
                 } else {
-                    activeExecutions.getOrPut(ownerSnapshot) { mutableSetOf() }.add(operation)
+                    activeExecutions.getOrPut(snapshot.owner) { mutableSetOf() }.add(operation)
                     true
                 }
             }
@@ -217,7 +240,7 @@ object BrowserAutomationCoordinator {
                 }
             } finally {
                 synchronized(this@BrowserAutomationCoordinator) {
-                    activeExecutions[ownerSnapshot]?.let { jobs ->
+                    activeExecutions[snapshot.owner]?.let { jobs ->
                         jobs.remove(operation)
                         if (jobs.isEmpty()) activeExecutions.remove(ownerSnapshot)
                     }
@@ -225,9 +248,9 @@ object BrowserAutomationCoordinator {
             }
         }
         BrowserResultStore.record(
-            profileId = profileSnapshot,
+            profileId = snapshot.profileId,
             operation = request.operation,
-            origin = originSnapshot,
+            origin = snapshot.origin,
             result = result
         )
         return result
