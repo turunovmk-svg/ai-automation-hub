@@ -204,3 +204,40 @@ Start with Package 1, specifically iteration-aware checkpoints for Loop/Foreach 
 - Added regression coverage proving malformed progress is rejected before external side effects.
 - This is a safety hardening step, not iteration-aware loop resume. Loop/Foreach continuation remains fail-closed until the checkpoint schema carries an exact control-flow cursor and tests prove iteration-safe resume.
 - Exact-head CI is required before marking this batch VERIFIED.
+
+
+## Execution checkpoint — 2027-01-01 (Blocks 1–4)
+
+Current branch changes are in PR #23 only. The PR must remain open/Draft/unmerged and the `main` base SHA must remain `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+
+### Block 1 — product/source audit: IN PROGRESS
+- Reconciled audit notes with the actual tree and current `AppNavigator.kt` wiring; prior stale notes that treated Integrations callback wiring as missing have been corrected. `onOpenSecrets`, `onOpenBrowser`, and `onOpenMcpTools` are wired to real routes; whether the generic Secrets destination is the correct setup UX is a product/flow question, not a no-op finding.
+- Source evidence exists for the script execution engine, tool contract, prompt-facing AI registry, MCP catalog/orchestrator, and persistent task runtime. Remaining exit gate: full `REQUIREMENTS_LEDGER.md` requirement-by-requirement mapping and complete route → action/dialog → handler → test inventory. Do not close this block based on package/screen names alone.
+
+### Block 2 — shared execution architecture: IMPLEMENTATION IN PROGRESS
+- `docs/design/SHARED_EXECUTION_ARCHITECTURE_BLOCK2.md` now reconciles the existing `script/ToolExecutionContract.kt`, `ai/AiToolRegistry.kt`, `mcp/bridge/McpToolCatalog.kt`, `McpAiOrchestrator`, and `PersistentTaskRuntime` rather than implying no contract exists.
+- The current contract classifies workflow steps for preflight; it is not a universal MCP/REST/browser/shell executor. MCP tool discovery and MCP execution still follow a distinct path.
+- Prompt-facing `AiToolRegistry` was hardened against concurrent access and now returns detached membership/list snapshots. Commits: `6eeeca16bee7578ff6d2046358cf568ee4194f5e` (source), `a91cd9493c892324bedbed078205b33479c3280f` (regression tests). Architecture reconciliation: `302c47dbe5be2984cde1dc2546932b783351d795`. Exact-head CI is not yet confirmed.
+- Remaining implementation gate: stable invocation descriptor that composes existing models, adapter-specific authorization, approval snapshot, cancellation/timeout, bounded result, and audit event; then end-to-end contract tests across coordinator → adapter → persistence.
+
+### Block 3 — dynamic planner and multi-agent orchestration: STARTED / AUDIT FIRST
+- Existing `AiAgent`, `SubAgentOrchestrator`, `AiRuntimeModels`, and `AiProviderRegistry` are present. They provide a starting point; presence is not proof of a dynamic dependency graph or durable role handoffs.
+- Next: trace actual call sites and provider selection, then test role output provenance, cancellation/deadlines, plan revalidation after each observed result, bounded replanning, and verifier distinction between completed and verified outcomes. Do not add a second orchestrator until current one is mapped.
+
+### Block 4 — main chat as application control plane: STARTED / ROUTE AUDIT
+- Existing navigation and dedicated screens expose settings, integrations, MCP tools, secrets, browser, scenarios, schedules, history, diagnostics and permissions. The next task is to map each chat/tool intent to a real app capability and owner, with confirmation and evidence—not to add a second settings architecture.
+- Chat must be able to inspect and configure only supported providers/connections/workflows/schedules/terminal projects/permissions through existing APIs. If a capability is not implemented or permissioned, the UI must state that instead of simulating success.
+- Acceptance: route-to-action ownership table, tests for allowed/denied/unsupported intents, confirmation for destructive settings/actions, and result evidence tied to the task/run ID.
+
+### Current verification
+- CI run `53149492616` (#1997) was queued on the earlier source/test commit `a91cd9493c892324bedbed078205b33479c3280f`; it is not exact-head verification for the later documentation commit `302c47dbe5be2984cde1dc2546932b783351d795`.
+- No completion percentage is assigned until the block exit criteria are scored against a current-head evidence matrix.
+- No APK packaging/upload, installation, physical-device testing, deployment, release or merge was performed.
+
+### План следующих действий
+1. Get exact-head CI for the registry concurrency/snapshot change; fix any failures before extending the API.
+2. Complete the Block 1 requirement and route/action matrix against the current branch HEAD.
+3. Implement the shared invocation seam in Block 2 using existing contracts; add contract and adapter integration tests.
+4. Trace `AiAgent`/multi-agent/provider call paths and add dynamic plan/handoff/verifier tests for Block 3.
+5. Map the main chat to real app capabilities and implement the highest-impact missing handoff/settings action for Block 4.
+6. Keep PR #23 open/Draft/unmerged and `main` unchanged; no deploy, APK, or device actions without separate approval.
