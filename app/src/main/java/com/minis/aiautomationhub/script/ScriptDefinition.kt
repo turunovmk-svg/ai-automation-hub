@@ -139,7 +139,7 @@ data class ScriptDefinition(
          * respecting quoted strings and escapes before invoking Gson.
          */
         private fun hasSafeJsonNesting(json: String): Boolean {
-            var depth = 0
+            val stack = ArrayList<Char>()
             var inString = false
             var escaped = false
             for (char in json) {
@@ -154,16 +154,17 @@ data class ScriptDefinition(
                 when (char) {
                     '"' -> inString = true
                     '{', '[' -> {
-                        depth++
-                        if (depth > MAX_JSON_NESTING_DEPTH) return false
+                        stack.add(char)
+                        if (stack.size > MAX_JSON_NESTING_DEPTH) return false
                     }
                     '}', ']' -> {
-                        depth--
-                        if (depth < 0) return false
+                        val opening = stack.lastOrNull() ?: return false
+                        if ((char == '}' && opening != '{') || (char == ']' && opening != '[')) return false
+                        stack.removeAt(stack.lastIndex)
                     }
                 }
             }
-            return depth == 0 && !inString
+            return stack.isEmpty() && !inString && !escaped
         }
 
         fun fromJsonSafe(gson: com.google.gson.Gson, json: String): ScriptDefinition? {
