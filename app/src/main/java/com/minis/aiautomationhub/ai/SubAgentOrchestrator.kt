@@ -174,7 +174,7 @@ class SubAgentOrchestrator(
             }
         }
         val taskPrefix = "Задача пользователя:\n"
-        val taskSuffix = if (task.length > limit) "\n[Задача сокращена]" else ""
+        val taskSuffix = "\n[Задача сокращена]"
         val fixedLength = taskPrefix.length + taskSuffix.length + headings.sumOf { it.length }
         val availableForContent = (limit - fixedLength).coerceAtLeast(0)
         val taskBudget = minOf(task.length, availableForContent / 2)
