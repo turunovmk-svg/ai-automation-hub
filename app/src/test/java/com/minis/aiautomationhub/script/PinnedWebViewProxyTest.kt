@@ -55,4 +55,32 @@ class PinnedWebViewProxyTest {
             "example.com:443#fragment"
         ).forEach { assertNull("must reject $it", parsePinnedProxyAuthority(it)) }
     }
+
+    @Test
+    fun `tunnel proof is registered only after CONNECT response write succeeds`() {
+        val events = mutableListOf<String>()
+        publishTunnelProofAfterConnectResponse(
+            writeConnectResponse = { events += "response" },
+            registerProof = { events += "proof" }
+        )
+        assertEquals(listOf("response", "proof"), events)
+    }
+
+    @Test
+    fun `failed CONNECT response write cannot register tunnel proof`() {
+        val events = mutableListOf<String>()
+        val failure = runCatching {
+            publishTunnelProofAfterConnectResponse(
+                writeConnectResponse = {
+                    events += "response"
+                    throw IllegalStateException("socket write failed")
+                },
+                registerProof = { events += "proof" }
+            )
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertEquals(listOf("response"), events)
+    }
+
 }
