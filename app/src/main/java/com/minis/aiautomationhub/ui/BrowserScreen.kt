@@ -138,7 +138,7 @@ fun BrowserScreen() {
     val browserSession = remember(selectedBrowserProfile) {
         BrowserSession.createIfSupported(BrowserProfileCatalog.sessionId(selectedBrowserProfile))
     }
-    val pinnedProxy = remember(selectedBrowserProfile) { PinnedWebViewProxy() }
+    val pinnedProxy = remember { PinnedWebViewProxy() }
     val navigationGate = remember { BrowserNavigationValidationGate() }
 
     val browser = remember(selectedBrowserProfile, browserSession) {
@@ -325,7 +325,7 @@ fun BrowserScreen() {
         )
     }
 
-    androidx.compose.runtime.LaunchedEffect(selectedBrowserProfile, pinnedProxy, browserSession) {
+    androidx.compose.runtime.LaunchedEffect(pinnedProxy) {
         if (browserSession == null) {
             proxyReady = false
             proxyVerified = false
@@ -412,10 +412,14 @@ fun BrowserScreen() {
             browser.stopLoading()
             browser.webViewClient = WebViewClient()
             browser.destroy()
-            // Stop/clear the process-wide WebView proxy only after this WebView
-            // has stopped and been destroyed, avoiding a teardown-time direct path.
-            pinnedProxy.close()
         }
+    }
+
+    // ProxyController is process-wide, not per WebView. Keep one proxy alive while
+    // profiles/WebViews are switched; otherwise a stale WebView disposal can clear
+    // the override installed for the replacement profile.
+    DisposableEffect(pinnedProxy) {
+        onDispose { pinnedProxy.close() }
     }
 
     fun runScenario(script: ScriptDefinition) {
@@ -502,10 +506,10 @@ fun BrowserScreen() {
                                 fillValue = ""
                                 actionResult = null
                                 error = null
-                                proxyReady = false
-                                proxyTransportVerified = false
+                                // The proxy override is shared across profiles and stays installed.
+                                // Only page-level tunnel proof must be re-established for the new WebView.
                                 proxyVerified = false
-                                proxyStatus = "Подготовка защищённого соединения для профиля…"
+                                proxyStatus = "Профиль переключён · подтвердите защищённый CONNECT новой страницы"
                             }
                         },
                         enabled = runningScriptId == null,
