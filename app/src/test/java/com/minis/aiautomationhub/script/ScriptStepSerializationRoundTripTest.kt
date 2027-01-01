@@ -165,6 +165,33 @@ class ScriptStepSerializationRoundTripTest {
     }
 
     @Test
+    fun `Termux command round trip preserves bounded arguments and output bindings`() {
+        val step = ScriptStep.TermuxCommand(
+            executable = "\$PREFIX/bin/python",
+            arguments = listOf("-c", "print('ok')"),
+            workingDirectory = "~/project",
+            timeoutMs = 15_000,
+            maxOutputChars = 2_000,
+            label = "Run checked task",
+            storeStdoutAs = "stdout",
+            storeStderrAs = "stderr",
+            storeExitCodeAs = "exitCode",
+            id = "termux-1"
+        )
+        val back = gson.fromJson(gson.toJson(step), ScriptStep::class.java) as ScriptStep.TermuxCommand
+        assertEquals(step.executable, back.executable)
+        assertEquals(step.arguments, back.arguments)
+        assertEquals(step.workingDirectory, back.workingDirectory)
+        assertEquals(step.timeoutMs, back.timeoutMs)
+        assertEquals(step.maxOutputChars, back.maxOutputChars)
+        assertEquals(step.label, back.label)
+        assertEquals("stdout", back.storeStdoutAs)
+        assertEquals("stderr", back.storeStderrAs)
+        assertEquals("exitCode", back.storeExitCodeAs)
+        assertEquals("termux-1", back.id)
+    }
+
+    @Test
     fun `user confirmation round trip`() {
         val step = ScriptStep.UserConfirmation(
             prompt = "Продолжить?",
