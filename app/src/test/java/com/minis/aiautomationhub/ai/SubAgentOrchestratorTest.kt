@@ -109,6 +109,48 @@ class SubAgentOrchestratorTest {
     }
 
     @Test
+    fun perAgentTimeoutProducesPartialReportInsteadOfCancellingWholeTeam() = runBlocking {
+        val budget = SubAgentBudget(perAgentTimeoutMs = 1_000, totalTimeoutMs = 6_000)
+        val result = SubAgentOrchestrator({ role ->
+            object : AiProvider {
+                override val name = "timeout-${role.name.lowercase()}"
+                override suspend fun generatePlan(task: AiTask) = AiPlanResult.Error("unused", name)
+                override suspend fun chat(task: AiTask): AiChatResult {
+                    if (role == SubAgentRole.RESEARCHER) delay(1_500)
+                    return AiChatResult.Success("${role.title} completed")
+                }
+            }
+        }, budget).run("Проверь задачу")
+
+        assertEquals(SubAgentRunStatus.PARTIAL, result.status)
+        assertEquals(SubAgentRunStatus.FAILED, result.reports.first { it.role == SubAgentRole.RESEARCHER }.status)
+        assertTrue(result.reports.first { it.role == SubAgentRole.RESEARCHER }.error!!.contains("времени ожидания"))
+        assertEquals(SubAgentRunStatus.COMPLETED, result.reports.first { it.role == SubAgentRole.PLANNER }.status)
+        assertEquals(SubAgentRunStatus.COMPLETED, result.reports.first { it.role == SubAgentRole.CRITIC }.status)
+        assertNotNull(result.synthesis)
+    }
+
+    @Test
+    fun synthesizerTimeoutReturnsPartialTeamResultInsteadOfEscapingAsCancellation() = runBlocking {
+        val budget = SubAgentBudget(perAgentTimeoutMs = 1_000, totalTimeoutMs = 6_000)
+        val result = SubAgentOrchestrator({ role ->
+            object : AiProvider {
+                override val name = "timeout-${role.name.lowercase()}"
+                override suspend fun generatePlan(task: AiTask) = AiPlanResult.Error("unused", name)
+                override suspend fun chat(task: AiTask): AiChatResult {
+                    if (role == SubAgentRole.SYNTHESIZER) delay(1_500)
+                    return AiChatResult.Success("${role.title} completed")
+                }
+            }
+        }, budget).run("Проверь задачу")
+
+        assertEquals(SubAgentRunStatus.PARTIAL, result.status)
+        assertEquals(3, result.reports.size)
+        assertEquals(null, result.synthesis)
+        assertTrue(result.error!!.contains("времени ожидания"))
+    }
+
+    @Test
     fun refusesEmptyOrOversizedTasksAndInvalidBudgets() = runBlocking {
         val orchestrator = SubAgentOrchestrator({ FakeProvider("fake") })
         assertTrue(runCatching { runBlocking { orchestrator.run(" ") } }.isFailure)
