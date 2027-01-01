@@ -126,7 +126,4 @@
 
     <string name="common_discard_changes">Отменить изменения</string>
     <string name="common_close_without_saving">Закрыть без сохранения</string>
-    <!-- Accessibility -->
-    <string name="accessibility_selected">Выбрано</string>
-    <string name="accessibility_not_selected">Не выбрано</string>
 </resources>
