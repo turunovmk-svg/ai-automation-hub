@@ -462,6 +462,8 @@ export class InMemoryRunStorage implements RunStorage {
       output,
       error,
       finishedAt: new Date().toISOString(),
+      leaseToken: undefined,
+      leaseUntil: undefined,
     }
 
     this.runs.set(runId, updated)
