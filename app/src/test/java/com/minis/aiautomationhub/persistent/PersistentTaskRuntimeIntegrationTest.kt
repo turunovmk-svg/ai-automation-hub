@@ -22,10 +22,10 @@ import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 class PersistentTaskRuntimeIntegrationTest {
-    private class FakeDocument(var raw: String? = null) {
+    private class FakeDocument(var raw: String? = null, var readable: Boolean = true) {
         fun coordinator() = PersistentTaskCoordinator(
             PersistentTaskRepository(
-                readDocument = { PersistentDocumentRead(true, raw) },
+                readDocument = { PersistentDocumentRead(readable, raw) },
                 writeDocument = { value -> raw = value; true }
             )
         )
@@ -87,6 +87,31 @@ class PersistentTaskRuntimeIntegrationTest {
         runner: FakeRunner,
         serviceStarter: (Context) -> Unit = { }
     ) = PersistentTaskRuntime.createForTesting(context, coordinator, runner, serviceStarter)
+
+    @Test
+    fun startupRecoveryStorageFailureBlocksSideEffectsAndRetriesWhenStorageRecovers() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val document = FakeDocument(readable = false)
+        val coordinator = document.coordinator()
+        val runner = FakeRunner()
+        val runtime = runtime(context, coordinator, runner)
+        val now = System.currentTimeMillis()
+        val script = ScriptDefinition(id = "startup-recovery-gate", name = "Startup recovery gate")
+
+        val blocked = runtime.start(script, limits(now), now)
+        assertTrue(blocked is PersistentExecutionResult.Rejected)
+        assertEquals(PersistentCommandFailure.STORE_FAILURE, (blocked as PersistentExecutionResult.Rejected).reason)
+        assertEquals("A storage failure must not permit any runner call", 0, runner.runCalls)
+        assertTrue("No task should be created while startup state cannot be read",
+            (coordinator.list() as PersistentTaskStoreResult.Failure).reason == PersistentStoreFailure.READ_FAILED)
+
+        document.readable = true
+        val retried = runtime.start(script, limits(now + 1), now + 1)
+        assertTrue("Recovery gate must retry after storage becomes readable", retried is PersistentExecutionResult.Finished)
+        assertEquals(1, runner.runCalls)
+        assertEquals(PersistentTaskState.COMPLETED,
+            (retried as PersistentExecutionResult.Finished).task.state)
+    }
 
     @Test
     fun foregroundServiceStartFailurePreventsRunnerAndPersistsRecoveryRequired() = runTest {
