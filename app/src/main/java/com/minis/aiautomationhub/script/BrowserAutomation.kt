@@ -3,7 +3,12 @@ package com.minis.aiautomationhub.script
 import java.net.URI
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -126,6 +131,7 @@ object BrowserAutomationCoordinator {
     @Volatile private var originProvider: (() -> String?)? = null
     @Volatile private var activeProfileId: String = "main"
     @Volatile private var executor: (suspend (BrowserActionRequest) -> BrowserActionResult)? = null
+    private val activeExecutions = mutableMapOf<Any, MutableSet<Job>>()
 
     @Synchronized
     fun register(
@@ -134,6 +140,12 @@ object BrowserAutomationCoordinator {
         profileId: String = "main",
         actionExecutor: suspend (BrowserActionRequest) -> BrowserActionResult
     ) {
+        // Replacing a browser owner (including a profile switch) invalidates operations
+        // dispatched to the previous WebView. They must not outlive its authenticated session.
+        val previousOwner = owner
+        if (previousOwner != null && (previousOwner !== ownerToken || executor !== actionExecutor)) {
+            cancelExecutionsLocked(previousOwner)
+        }
         owner = ownerToken
         originProvider = currentOrigin
         activeProfileId = if (BrowserProfileCatalog.isKnown(profileId)) profileId else "main"
@@ -141,9 +153,11 @@ object BrowserAutomationCoordinator {
     }
 
     fun currentOrigin(): String? = runCatching { originProvider?.invoke() }.getOrNull()
+
     @Synchronized
     fun unregister(ownerToken: Any) {
         if (owner === ownerToken) {
+            cancelExecutionsLocked(ownerToken)
             executor = null
             originProvider = null
             activeProfileId = "main"
@@ -151,20 +165,64 @@ object BrowserAutomationCoordinator {
         }
     }
 
+    private fun cancelExecutionsLocked(ownerToken: Any) {
+        activeExecutions.remove(ownerToken)?.toList()?.forEach { job ->
+            job.cancel(CancellationException("Browser owner was replaced or closed"))
+        }
+    }
+
     suspend fun execute(request: BrowserActionRequest): BrowserActionResult {
-        val current = executor ?: return BrowserActionResult(
-            false, "Browser Manager is not open; open it and sign in before running this workflow."
-        )
-        // Snapshot attribution before suspension: the user may switch profiles while a
-        // browser action is in flight, and its result must stay attached to its origin profile.
-        val profileSnapshot = activeProfileId
+        val (current, ownerSnapshot, profileSnapshot) = synchronized(this) {
+            val activeExecutor = executor
+                ?: return BrowserActionResult(
+                    false, "Browser Manager is not open; open it and sign in before running this workflow."
+                )
+            val activeOwner = owner
+                ?: return BrowserActionResult(
+                    false, "Browser Manager is not open; open it and sign in before running this workflow."
+                )
+            Triple(activeExecutor, activeOwner, activeProfileId)
+        }
+        // Snapshot attribution before suspension: a profile switch must not rewrite the
+        // origin/profile recorded for an already-dispatched operation.
         val originSnapshot = currentOrigin()
-        val result = try {
-            withTimeout(30_000L) { current(request) }
-        } catch (_: TimeoutCancellationException) {
-            // Preserve cancellation from a parent task deadline; only translate this coordinator's own timeout.
-            currentCoroutineContext().ensureActive()
-            BrowserActionResult(false, "Browser action timed out after 30 seconds")
+        val result = coroutineScope {
+            // LAZY lets us register cancellation ownership atomically before the executor can
+            // touch the WebView. Closing/switching profiles cancels only this child operation.
+            val operation = async(start = CoroutineStart.LAZY) {
+                withTimeout(30_000L) { current(request) }
+            }
+            val accepted = synchronized(this@BrowserAutomationCoordinator) {
+                if (owner !== ownerSnapshot || executor !== current) {
+                    false
+                } else {
+                    activeExecutions.getOrPut(ownerSnapshot) { mutableSetOf() }.add(operation)
+                    true
+                }
+            }
+            if (!accepted) {
+                operation.cancel()
+                return@coroutineScope BrowserActionResult(
+                    false, "Browser profile changed before the action could start."
+                )
+            }
+            operation.start()
+            try {
+                try {
+                    operation.await()
+                } catch (_: TimeoutCancellationException) {
+                    // Preserve cancellation from a parent task deadline; only translate this coordinator's own timeout.
+                    currentCoroutineContext().ensureActive()
+                    BrowserActionResult(false, "Browser action timed out after 30 seconds")
+                }
+            } finally {
+                synchronized(this@BrowserAutomationCoordinator) {
+                    activeExecutions[ownerSnapshot]?.let { jobs ->
+                        jobs.remove(operation)
+                        if (jobs.isEmpty()) activeExecutions.remove(ownerSnapshot)
+                    }
+                }
+            }
         }
         BrowserResultStore.record(
             profileId = profileSnapshot,
