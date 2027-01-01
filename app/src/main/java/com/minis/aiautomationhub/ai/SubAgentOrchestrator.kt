@@ -173,8 +173,8 @@ class SubAgentOrchestrator(
                 report.error?.take(120)?.let { append("Ошибка: ").appendLine(it) }
             }
         }
-        val taskPrefix = "Задача пользователя:\\n"
-        val taskSuffix = if (task.length > limit) "\\n[Задача сокращена]" else ""
+        val taskPrefix = "Задача пользователя:\n"
+        val taskSuffix = if (task.length > limit) "\n[Задача сокращена]" else ""
         val fixedLength = taskPrefix.length + taskSuffix.length + headings.sumOf { it.length }
         val availableForContent = (limit - fixedLength).coerceAtLeast(0)
         val taskBudget = minOf(task.length, availableForContent / 2)
