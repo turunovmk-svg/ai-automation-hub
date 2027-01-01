@@ -7,6 +7,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 enum class SubAgentRole(val title: String, val instruction: String) {
     RESEARCHER(
@@ -127,7 +128,7 @@ class SubAgentOrchestrator(
                 }
             }.take(budget.maxSynthesisInputChars)
             val synthesisResult = try {
-                withTimeout(budget.perAgentTimeoutMs) {
+                withTimeoutOrNull(budget.perAgentTimeoutMs) {
                     synthesizer.chat(
                         AiTask(
                             description = input,
@@ -136,7 +137,7 @@ class SubAgentOrchestrator(
                             timeoutMs = budget.perAgentTimeoutMs
                         )
                     )
-                }
+                } ?: AiChatResult.Error("Истекло время ожидания координатора", synthesizer.name)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -170,7 +171,7 @@ class SubAgentOrchestrator(
         val provider = providerForRole(role)
             ?: return SubAgentReport(role, null, SubAgentRunStatus.FAILED, "", "Провайдер роли не настроен")
         return try {
-            when (val result = withTimeout(budget.perAgentTimeoutMs) {
+            val result = withTimeoutOrNull(budget.perAgentTimeoutMs) {
                 provider.chat(
                     AiTask(
                         description = if (handoffContext.isNullOrBlank()) task else
@@ -181,7 +182,11 @@ class SubAgentOrchestrator(
                         timeoutMs = budget.perAgentTimeoutMs
                     )
                 )
-            }) {
+            } ?: return SubAgentReport(
+                role, provider.name, SubAgentRunStatus.FAILED, "",
+                "Истекло время ожидания подагента", System.currentTimeMillis() - start
+            )
+            when (result) {
                 is AiChatResult.Success -> {
                     val text = result.text.trim().take(budget.maxAgentOutputChars)
                     if (text.isBlank()) {
