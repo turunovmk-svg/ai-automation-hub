@@ -61,7 +61,24 @@ internal object TermuxCommandResultRegistry {
  * User-mediated adapter for Termux's documented RUN_COMMAND service.
  * No command is dispatched unless approved=true and Android's Termux permission is granted.
  */
+data class TermuxRuntimeAvailability(
+    val installed: Boolean,
+    val runCommandPermissionGranted: Boolean
+) {
+    val canRequestCommand: Boolean get() = installed && runCommandPermissionGranted
+}
+
+/** Reports only facts the app can observe; Termux's allow-external-apps toggle cannot be queried. */
 class TermuxExternalBackend(private val context: Context) {
+    fun inspectAvailability(): TermuxRuntimeAvailability {
+        val installed = runCatching {
+            context.packageManager.getApplicationInfo(TERMUX_PACKAGE, 0)
+        }.isSuccess
+        val permissionGranted = ContextCompat.checkSelfPermission(context, RUN_COMMAND_PERMISSION) ==
+            PackageManager.PERMISSION_GRANTED
+        return TermuxRuntimeAvailability(installed, permissionGranted)
+    }
+
     suspend fun execute(request: TermuxCommandRequest, approved: Boolean): TermuxCommandOutcome {
         if (!approved) return TermuxCommandOutcome.Failed("USER_DECLINED", "Команда отклонена пользователем")
         when (val validation = TermuxCommandPolicy.validate(request)) {
