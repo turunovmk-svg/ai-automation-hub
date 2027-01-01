@@ -366,6 +366,7 @@ fun RoutesScreen(
                 onCancel = listOf(ScriptStep.Log("Пользователь отменил"))
             )
             "launchApp" -> ScriptStep.LaunchApp("com.example.app")
+            "termux" -> ScriptStep.TermuxCommand(executable = "\\$PREFIX/bin/python", arguments = listOf("--version"), label = "Проверка Python")
             "xPublish" -> ScriptStep.XPublishText("Текст публикации")
             "androidAction" -> ScriptStep.AndroidAppAction(
                 operation = com.minis.aiautomationhub.script.AndroidActionOperation.WAIT_FOR_TEXT,
@@ -1160,6 +1161,7 @@ fun RoutesScreen(
                             "confirmation" to "Подтверждение пользователя",
                             "launchApp" to "Запуск приложения",
                             "xPublish" to "Публикация текста в X",
+                            "termux" to "Команда Termux",
                             "androidAction" to "Действие Android-приложения",
                             "openUrl" to "Открыть URL"
                         ).forEach { (type, label) ->
@@ -1322,6 +1324,7 @@ internal fun stepLabelOf(step: ScriptStep): String = when (step) {
     is ScriptStep.Delay -> "задержка"
     is ScriptStep.Log -> "журнал"
     is ScriptStep.LaunchApp -> "запуск приложения"
+    is ScriptStep.TermuxCommand -> "команда Termux"
     is ScriptStep.XPublishText -> "публикация в X"
     is ScriptStep.AndroidAppAction -> "действие Android"
     is ScriptStep.OpenUrl -> "открытие URL"
