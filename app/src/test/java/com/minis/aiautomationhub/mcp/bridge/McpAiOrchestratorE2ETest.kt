@@ -271,7 +271,7 @@ class McpAiOrchestratorE2ETest {
 
     @Test
     fun `mixed plan fails instead of silently skipping a non-MCP side effect`() = runBlocking {
-        TestMcpServer.start(
+        val testServer = TestMcpServer.start(
             port = testPort,
             tools = listOf(TestMcpToolDef("echo", null, emptyMap()))
         )
@@ -299,7 +299,8 @@ class McpAiOrchestratorE2ETest {
 
         assertEquals(com.minis.aiautomationhub.ai.AiTaskStatus.Failed, result.status)
         assertTrue(result.toolResults.any { it.metadata["unsupported"] == true })
-        assertTrue(result.executionResult?.log?.any { it.contains("Неподдерживаемый шаг плана") } == true)
+        assertTrue(result.executionResult?.log?.any { it.contains("План отклонён до выполнения") } == true)
+        assertEquals("No prefix tool may execute when the plan fails preflight", 0, testServer.toolCallCountForTest())
         mcpClient.disconnect("mixed-plan-server")
     }
 
