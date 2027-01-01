@@ -1,5 +1,8 @@
 package com.minis.aiautomationhub.script
 
+import com.minis.aiautomationhub.workspace.TermuxCommandOutcome
+import com.minis.aiautomationhub.workspace.TermuxCommandRequest
+
 /**
  * Граница исполнения сценариев: всё, что имеет внешний побочный эффект
  * (сеть, системные уведомления, запуск приложений, чтение секретов),
@@ -48,6 +51,10 @@ interface ScriptHost {
         if (isCancelled()) return HostResult(false, "X publication cancelled before sending")
         return publishXText(text)
     }
+
+    /** Execute a Termux command only after the workflow step obtained explicit consent. */
+    suspend fun executeTermux(request: TermuxCommandRequest, approved: Boolean): TermuxCommandOutcome =
+        TermuxCommandOutcome.Failed("TERMUX_UNSUPPORTED", "Termux execution is unavailable in this host")
 
     /** Execute a user-approved action in the currently open authenticated Browser Manager. */
     suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult =
