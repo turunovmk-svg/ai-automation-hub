@@ -444,7 +444,9 @@ export class D1RunStorage implements RunStorage {
        SET status = ?,
            output = ?,
            error = ?,
-           finished_at = ?
+           finished_at = ?,
+           lease_token = NULL,
+           lease_until = NULL
        WHERE id = ?
          AND status = 'running'
          AND lease_token = ?`
