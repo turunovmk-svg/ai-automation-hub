@@ -5,6 +5,8 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Accept only absolute HTTPS web URLs with a real host and no embedded credentials.
@@ -144,6 +146,8 @@ object BrowserAutomationCoordinator {
         return try {
             withTimeout(30_000L) { current(request) }
         } catch (_: TimeoutCancellationException) {
+            // Preserve cancellation from a parent task deadline; only translate this coordinator's own timeout.
+            currentCoroutineContext().ensureActive()
             BrowserActionResult(false, "Browser action timed out after 30 seconds")
         }
     }
