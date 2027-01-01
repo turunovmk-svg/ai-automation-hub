@@ -14,6 +14,40 @@ class PersistentExecutionServiceStartPolicyTest {
     }
 
     @Test
+    fun stickyRestartRecoveryFailureIsNotReportedAsSuccess() {
+        var recoveryCalls = 0
+        val recovered = tryReconcilePersistentServiceStart(null) {
+            recoveryCalls++
+            throw IllegalStateException("encrypted storage unavailable")
+        }
+
+        assertFalse(recovered)
+        assertEquals(1, recoveryCalls)
+    }
+
+    @Test
+    fun explicitServiceStartDoesNotRunRestartReconciliation() {
+        var recoveryCalls = 0
+        val recovered = tryReconcilePersistentServiceStart(PersistentExecutionService.ACTION_START) {
+            recoveryCalls++
+        }
+
+        assertTrue(recovered)
+        assertEquals(0, recoveryCalls)
+    }
+
+    @Test
+    fun successfulStickyRestartReconciliationIsAccepted() {
+        var recoveryCalls = 0
+        val recovered = tryReconcilePersistentServiceStart(null) {
+            recoveryCalls++
+        }
+
+        assertTrue(recovered)
+        assertEquals(1, recoveryCalls)
+    }
+
+    @Test
     fun refusedForegroundServiceStartFailsClosed() {
         var externalWorkStarted = false
         val serviceStarted = tryStartPersistentExecutionService {
