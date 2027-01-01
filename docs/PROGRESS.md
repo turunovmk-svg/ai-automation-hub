@@ -258,14 +258,14 @@ No percentage is asserted here because the full acceptance checklist has not yet
 
 ## Latest audit batch — 2027-01-01 (Browser Manager field safety and proxy lifecycle)
 
-- Source/test head before this documentation checkpoint: `65e34b7d73ca549366005d760cda1b51a8a192f8`.
+- Source/test head before this documentation checkpoint: `928ab5f2c30cde77e3e0783ea659d420223b225b`.
 - Added a second sensitive-selector check after workflow-variable resolution, plus a DOM-side guard that inspects the actual resolved form element's type, name, id, autocomplete, labels, and accessibility metadata before filling. Password, hidden/file, payment/card, PIN/OTP, token, and related sensitive fields are rejected before mutation.
 - Added regression coverage for sensitive selector variants, PIN/one-time-code boundaries, and a workflow that hides a password selector behind a variable.
 - Fixed process-wide WebView proxy lifecycle across profile switches: one proxy instance now survives WebView/profile replacement, and its cleanup effect is ordered after WebView teardown. This avoids a stale WebView disposal clearing a replacement profile's global proxy override.
 - Profile replacement now clears the previous URL, page text, pending approval, selector/value and navigation-validation ticket before registering the new WebView. It preserves `proxyReady` because the shared process-wide proxy is not reinstalled on each profile switch; the new page must establish fresh transport proof.
 - Session clearing now hides the page and clears visible field/action state even when a storage API fails; the UI reports partial failure rather than leaving authenticated page content visible or claiming a full wipe.
 - UI wording now limits the claim to HTTPS/443 and explicitly states that observing CONNECT does not prove the WebView socket's actual IP.
-- Exact-head CI for source/test head `65e34b7d73ca549366005d760cda1b51a8a192f8` is required before acceptance; APK packaging/upload remain skipped by policy. No device test, deployment, release, or merge was performed.
+- Exact-head CI for source/test head `928ab5f2c30cde77e3e0783ea659d420223b225b` is required before acceptance; APK packaging/upload remain skipped by policy. No device test, deployment, release, or merge was performed.
 - PR #23 must remain open/Draft/unmerged; `main` base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
 
 ## Remaining release gates (not represented as code-complete)
@@ -273,3 +273,14 @@ No percentage is asserted here because the full acceptance checklist has not yet
 2. Actual WebView socket/IP pinning is not proven by the current AndroidX proxy API; the UI documents this limitation and browser automation requires observed CONNECT proof.
 3. Production backend source/config parity and authenticated owner-scoped storage require authorized end-to-end staging/production verification; no deployment is performed without approval.
 4. Native llama.cpp inference, OEM/process-death behavior, TalkBack/large-font accessibility, and physical-device behavior cannot be certified by JVM CI alone. Device testing and APK packaging/upload remain gated on explicit approval.
+
+
+## Final Browser Manager security checkpoint — 2027-01-01
+
+- Source/test head: `928ab5f2c30cde77e3e0783ea659d420223b225b`; CI run [#1958](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53124219937) passed both jobs: Android Kotlin compilation and JVM unit tests; backend type-check/build, backend and Worker tests, SQL atomicity checks, and local HTTP smoke tests.
+- Write approvals are now bound to the exact URL and page-generation snapshot, not just the origin. Navigation/reload or profile switch invalidates stale approvals; regression tests cover snapshot lifecycle and approval integration.
+- The browser rejects sensitive fields both before and after selector-variable resolution and again against resolved DOM metadata. Session clearing hides authenticated content even if one storage API fails and reports partial failure honestly.
+- The process-wide WebView proxy survives profile switches, while profile-specific page/approval state is cleared before the replacement browser is registered. UI text explicitly states that observed CONNECT does not prove the WebView's actual socket IP.
+- APK packaging/upload were skipped by workflow policy; no device install/test, deployment, release, or merge was performed.
+- PR #23 remains open/Draft/unmerged; base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+- Remaining external acceptance gates: exact-head CI after this docs-only checkpoint; authorized production backend/config and owner-scoped storage verification; device verification for WebView transport, native llama.cpp inference, OEM/process-death behavior, and TalkBack/large-font accessibility. These are not claimed complete without the required access/approval.
