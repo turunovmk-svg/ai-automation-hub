@@ -104,20 +104,26 @@ object AiToolRegistry {
         )
     }
 
+    @Synchronized
     fun register(tool: AiTool) {
         tools[tool.name] = tool
     }
 
+    @Synchronized
     fun unregister(name: String) {
         tools.remove(name)
     }
 
+    @Synchronized
     fun get(name: String): AiTool? = tools[name]
 
+    @Synchronized
     fun all(): List<AiTool> = tools.values.toList()
 
-    fun names(): Set<String> = tools.keys
+    @Synchronized
+    fun names(): Set<String> = tools.keys.toSet()
 
+    @Synchronized
     fun descriptionForPrompt(): String {
         return all().joinToString("\n") { tool ->
             val confirm = if (tool.requiresConfirmation) " (требует подтверждения)" else ""
@@ -126,6 +132,7 @@ object AiToolRegistry {
         }
     }
 
+    @Synchronized
     fun toolForStep(step: ScriptStep): AiTool? {
         return when (step) {
             is ScriptStep.HttpRequest -> get("http.request")
