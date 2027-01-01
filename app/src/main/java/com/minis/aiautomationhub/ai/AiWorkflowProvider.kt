@@ -100,6 +100,27 @@ object WorkflowValidator {
                         "AI-сценарий не может публиковать секреты в X"
                     }
                 }
+                is com.minis.aiautomationhub.script.ScriptStep.TermuxCommand -> {
+                    require(step.arguments.none { it.contains("{{secret:", ignoreCase = true) }) {
+                        "AI-сценарий не может передавать секреты в аргументы Termux"
+                    }
+                    val request = com.minis.aiautomationhub.workspace.TermuxCommandRequest(
+                        executable = step.executable,
+                        arguments = step.arguments,
+                        workingDirectory = step.workingDirectory,
+                        timeoutMs = step.timeoutMs,
+                        maxOutputChars = step.maxOutputChars,
+                        label = step.label
+                    )
+                    require(
+                        com.minis.aiautomationhub.workspace.TermuxCommandPolicy.validate(request) is
+                            com.minis.aiautomationhub.workspace.TermuxCommandPolicyResult.Allowed
+                    ) { "AI-сценарий содержит недопустимую команду Termux" }
+                    val outputNames = listOf(step.storeStdoutAs, step.storeStderrAs, step.storeExitCodeAs).filterNotNull()
+                    require(outputNames.all { Regex("^[A-Za-z_][A-Za-z0-9_]{0,127}$").matches(it) }) {
+                        "AI-сценарий содержит недопустимое имя переменной вывода Termux"
+                    }
+                }
                 is com.minis.aiautomationhub.script.ScriptStep.AndroidAppAction -> {
                     require(step.requireConfirmation) { "AI-сценарий не может отключать подтверждение действий Android" }
                     require(!step.allowPasswordField) { "AI-сценарий не может разрешать ввод в поля пароля" }
