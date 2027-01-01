@@ -162,7 +162,7 @@ This is the compact entry point for continuing implementation. The requirements 
 - Audit baseline: [`docs/PRODUCT_AUDIT_BLOCK1_2027-01-01.md`](docs/PRODUCT_AUDIT_BLOCK1_2027-01-01.md); route map: [`docs/design/ROUTE_MAP_PACKAGE1.md`](docs/design/ROUTE_MAP_PACKAGE1.md).
 - Confirmed from `backend/CLOUDFLARE_READINESS.md`: live Worker configuration/schema has a documented hard blocker — `AUTH_SECRET` was absent from the observed workflow Worker secret inventory, migration `009_workflow_ownership.sql` was not recorded as applied, and `owner_id` was absent from live workflow/run/idempotency tables. Do not deploy or mutate live resources; the issue requires authorized reconciliation of issuer, Worker, D1 and auth configuration.
 - Current source confirms `McpToolsScreen` refresh/connect routes are implemented; older route-map notes calling them no-ops are historical. End-to-end invocation remains unverified.
-- Confirmed UI ownership defect: `IntegrationsScreen`'s add/setup callback routes directly to Secrets rather than an integration-specific setup path.
+- The Integrations screen's explicit “Open secrets storage” action is wired to Secrets as labeled; this is intentional rather than a confirmed defect. A direct MCP tools entry was added in commit `24fd71d2cd89dc71359fcde32fd608aacb3200e8`.
 - Sampled callback-default scan found empty-lambda defaults in Home, History, Settings and Secrets. These are not automatically defects; all production call sites must be checked before the screen/action inventory can close.
 - Block 1 remains IN PROGRESS: reconcile all canonical ledger rows with current evidence and map every visible screen/action/dialog. No guessed overall readiness percentage.
 

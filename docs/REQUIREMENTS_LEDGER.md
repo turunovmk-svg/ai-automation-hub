@@ -2530,3 +2530,11 @@ Source reviewed: `fix/p0-main-kotlin-compile-2026-12-22` at exact SHA `bbcdeaff5
 - Product statuses remain evidence-based: workflow engine/Persistent Agent/AI orchestration/browser product acceptance/backend deployed parity/integrations/local inference/scheduling/security UX and release readiness are PARTIAL or UNVERIFIED as detailed in the audit. Loop/Foreach iteration-aware resume remains incomplete and fail-closed; do not relax that guard without cursor/schema and no-replay tests.
 - Block 1 is IN PROGRESS until all ledger rows and every route/screen/action/dialog are reconciled against current source and linked evidence. No overall readiness percentage is inferred from inventory size or a green CI run.
 - PR #23 remains open/Draft/unmerged; base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging/upload, device test, deployment, release or merge.
+
+
+## Block 2 / Block 3 checkpoint — 2027-01-01
+
+- Block 2 test commit `bc38d71d282073b7f2ca7f0a20dc110befd1e956` adds a repeated-loop checkpoint invariant test. Exact-head GitHub Actions run [#1975](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53139043288) passed Android compile/JVM tests and backend CI. This verifies the current fail-closed checkpoint invariant, not iteration-aware Loop/Foreach resume; the latter remains a gap to implement and prove without replay.
+- Block 3 initial integration navigation commit `24fd71d2cd89dc71359fcde32fd608aacb3200e8` adds a direct Integrations → MCP Tools route. Exact-head CI [#1976](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53139462844) is pending; do not mark the new UI change verified until it completes. MCP end-to-end tool invocation remains unverified.
+- Corrected prior audit phrasing: the explicit “Open secrets storage” button routes to Secrets as labeled; that route alone is not a confirmed defect.
+- PR #23 remains open/Draft/unmerged; base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging/upload, device tests, deployment, release or merge.
