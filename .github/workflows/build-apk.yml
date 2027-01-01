@@ -173,7 +173,7 @@ jobs:
 
       # APK packaging remains opt-in for ordinary runs; this dedicated testing PR also builds an installable debug APK.
       - name: Package debug APK (manual opt-in only)
-        if: (github.event_name == 'workflow_dispatch' && inputs.package_debug_apk) || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/p0-main-kotlin-compile-2026-12-22')
+        if: github.event_name == 'workflow_dispatch' && inputs.package_debug_apk
         env:
           ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
         run: |
@@ -182,7 +182,7 @@ jobs:
             -Dorg.gradle.daemon=false
 
       - name: Upload debug APK artifact
-        if: (github.event_name == 'workflow_dispatch' && inputs.package_debug_apk) || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/p0-main-kotlin-compile-2026-12-22')
+        if: github.event_name == 'workflow_dispatch' && inputs.package_debug_apk
         uses: actions/upload-artifact@v4
         with:
           name: ai-automation-hub-debug-apk
