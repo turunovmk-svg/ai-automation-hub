@@ -107,6 +107,7 @@ class McpAiOrchestrator(
         var iteration = 0
         var finalAnswer: String? = null
         var allToolResults: List<AiToolResult> = emptyList()
+        var externalCallAttempted = false
 
         while (iteration < maxIterations) {
             iteration++
@@ -133,6 +134,8 @@ class McpAiOrchestrator(
                     var stepResults = mutableListOf<AiToolResult>()
                     var allStepsSuccess = true
                     var userDeniedAction = false
+                    var unsupportedPlanStep = false
+                    var stopAfterToolFailure = false
 
                     for ((index, step) in plan.steps.withIndex()) {
                         if (Thread.interrupted()) throw CancellationException("Оркестрация отменена")
@@ -154,10 +157,15 @@ class McpAiOrchestrator(
                                 )
                                 allStepsSuccess = false
                                 steps.add(OrchestrationStep(index, toolName, serverId, arguments, null, "Отклонено пользователем"))
-                                continue
+                                // Stop the plan at the first denied action; later actions may
+                                // depend on it and must not run after the user refuses approval.
+                                break
                             }
 
-                            // 6. Выполняем настоящий MCP-вызов
+                            // 6. Выполняем настоящий MCP-вызов. Once dispatched, never
+                            // auto-generate a replacement plan after failure: a timeout/error
+                            // does not prove the remote side effect did not happen.
+                            externalCallAttempted = true
                             executionLog.add("Шаг $index: вызов MCP-инструмента $toolName на сервере $serverId")
                             val callResult = try {
                                 withTimeout(maxCallTimeoutMs) {
@@ -197,6 +205,7 @@ class McpAiOrchestrator(
                                         )
                                     )
                                     allStepsSuccess = false
+                                    stopAfterToolFailure = true
                                     steps.add(OrchestrationStep(index, toolName, serverId, arguments, null, cr.message))
                                 }
                                 is McpToolCallResult.Error -> {
@@ -208,15 +217,28 @@ class McpAiOrchestrator(
                                         )
                                     )
                                     allStepsSuccess = false
+                                    stopAfterToolFailure = true
                                     steps.add(OrchestrationStep(index, toolName, serverId, arguments, null, cr.message))
                                 }
                             }
-                        } else {
-                            // Обычный шаг сценария — выполняем через ScriptExecutor (если есть)
-                            if (scriptExecutor != null) {
-                                // Для обычных шагов используем существующий движок
-                                executionLog.add("Шаг $index: обычный шаг сценария (пропущен в режиме MCP-оркестрации)")
+                            if (stopAfterToolFailure) {
+                                executionLog.add("Остановка плана после ошибки MCP-вызова; автоматический повтор внешнего действия запрещён")
+                                break
                             }
+                        } else {
+                            // This orchestrator currently executes only explicitly recognized
+                            // MCP calls. Never silently skip ordinary workflow steps and then
+                            // report the overall plan as successful.
+                            unsupportedPlanStep = true
+                            allStepsSuccess = false
+                            val message = "Неподдерживаемый шаг плана: он не был выполнен через MCP"
+                            executionLog.add("Шаг $index: $message")
+                            stepResults.add(
+                                AiToolResult.error(
+                                    message = message,
+                                    metadata = mapOf("stepIndex" to index, "executed" to false, "unsupported" to true)
+                                )
+                            )
                         }
                     }
 
@@ -247,7 +269,11 @@ class McpAiOrchestrator(
                     }
 
                     // Если есть ошибки, но мы не превысили лимит итераций — пробуем ещё раз
-                    val needsMoreIterations = !allStepsSuccess && !userDeniedAction && iteration < maxIterations
+                    val needsMoreIterations = !allStepsSuccess &&
+                        !userDeniedAction &&
+                        !unsupportedPlanStep &&
+                        !externalCallAttempted &&
+                        iteration < maxIterations
                     if (!needsMoreIterations) break
                 }
             }
