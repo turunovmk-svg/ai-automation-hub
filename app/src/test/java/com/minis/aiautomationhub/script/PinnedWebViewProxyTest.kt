@@ -84,4 +84,20 @@ class PinnedWebViewProxyTest {
         assertEquals(listOf("response"), events)
     }
 
+
+    @Test
+    fun `tunnel history remains bounded and evicts oldest hosts`() {
+        val history = BoundedTunnelHistory(maxEntries = 2)
+        history.record("one.example", 1L)
+        history.record("two.example", 2L)
+        history.record("three.example", 3L)
+
+        assertEquals(2, history.size())
+        assertNull(history.lastAt("one.example"))
+        assertEquals(2L, history.lastAt("two.example"))
+        assertEquals(3L, history.lastAt("three.example"))
+        history.clear()
+        assertEquals(0, history.size())
+    }
+
 }
