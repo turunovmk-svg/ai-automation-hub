@@ -165,3 +165,5 @@ This is the compact entry point for continuing implementation. The requirements 
 - Confirmed UI ownership defect: `IntegrationsScreen`'s add/setup callback routes directly to Secrets rather than an integration-specific setup path.
 - Sampled callback-default scan found empty-lambda defaults in Home, History, Settings and Secrets. These are not automatically defects; all production call sites must be checked before the screen/action inventory can close.
 - Block 1 remains IN PROGRESS: reconcile all canonical ledger rows with current evidence and map every visible screen/action/dialog. No guessed overall readiness percentage.
+
+- Current audit reconciliation commit: `957e198b306aadc0ccf0a17abe6943f485358378`; exact-head CI is pending. The requirements ledger and state checkpoint now reference this SHA.

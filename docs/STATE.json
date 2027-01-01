@@ -36,8 +36,8 @@
     "Actual WebView socket/IP pinning remains unproven; preserve honest UI limitation and fail-closed behavior.",
     "Native llama.cpp inference, OEM/process-death behavior, TalkBack/large-font accessibility, and physical-device behavior require dedicated verification; device/APK actions remain approval-gated."
   ],
-  "current_working_head_before_next_commit": "c832cca9ae9cb9180cb96602a7ca69fa13c7573c",
-  "pending_ci": "Audit/index/state commit c832cca9ae9cb9180cb96602a7ca69fa13c7573c is pending exact-head CI. Its parent source/test HEAD 0e2efbc78fbda3c75e20d6ab0b7b69e66d311741 passed CI #1971; do not claim the new docs HEAD is verified until its own run completes. APK packaging/upload, deployment, merge and device tests remain skipped.",
+  "current_working_head_before_next_commit": "957e198b306aadc0ccf0a17abe6943f485358378",
+  "pending_ci": "Audit/index/ledger/state commit 957e198b306aadc0ccf0a17abe6943f485358378 is pending exact-head CI. Parent source/test HEAD 0e2efbc78fbda3c75e20d6ab0b7b69e66d311741 passed CI #1971; do not claim the audit docs HEAD is verified until its own run completes. APK packaging/upload, deployment, merge and device tests remain skipped.",
   "latest_ci_run": {
     "run_id": 53132599330,
     "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53132599330",
@@ -51,7 +51,7 @@
     "status_for_final_docs_head": "pending"
   },
   "unverified_changes_after_latest_ci": [
-    "Block 1 audit/index/state documentation changes at c832cca9ae9cb9180cb96602a7ca69fa13c7573c; exact-head CI pending."
+    "Block 1 audit, requirements-ledger, index and state documentation changes at 957e198b306aadc0ccf0a17abe6943f485358378; exact-head CI pending."
   ],
   "notes": [
     "CI #52761251541 passed on HEAD e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7: Android compile/JVM tests and backend checks/tests/HTTP smoke tests; APK packaging/upload skipped.",
@@ -77,6 +77,7 @@
     "Write approvals now carry exact URL and page-generation snapshots; same-origin navigation/reload invalidates stale approvals. Tests cover page snapshot lifecycle and approval integration.",
     "CI concurrency group versioned to v2 after an obsolete cancelled Android run left later runs pending. Keep PR open/Draft/unmerged and preserve main base SHA.",
     "Block 1 audit baseline added at source HEAD 0e2efbc78fbda3c75e20d6ab0b7b69e66d311741. Repository tree inventory: 361 tracked files, 133 production Kotlin files, 103 JVM test files, 68 backend files, one :app module. Audit status matrix and P0/P1 gaps are documented in docs/PRODUCT_AUDIT_BLOCK1_2027-01-01.md. Block 1 remains in progress until every ledger requirement and screen/action/dialog has evidence and status.",
-    "Block 1 audit follow-up: backend/CLOUDFLARE_READINESS.md documents concrete live configuration/schema blockers (AUTH_SECRET absent from observed workflow Worker secret inventory, migration 009 not applied, owner_id absent from live tables). Current MCP refresh/connect UI is implemented; Integrations add/setup still routes to Secrets. Callback defaults in sampled UI screens need call-site audit."
+    "Block 1 audit follow-up: backend/CLOUDFLARE_READINESS.md documents concrete live configuration/schema blockers (AUTH_SECRET absent from observed workflow Worker secret inventory, migration 009 not applied, owner_id absent from live tables). Current MCP refresh/connect UI is implemented; Integrations add/setup still routes to Secrets. Callback defaults in sampled UI screens need call-site audit.",
+    "Correction: current audit/documentation HEAD is 957e198b306aadc0ccf0a17abe6943f485358378 (not intermediate c832cca9ae9cb9180cb96602a7ca69fa13c7573c); exact-head CI pending."
   ]
 }
