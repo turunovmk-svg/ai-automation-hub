@@ -50,8 +50,22 @@ object TermuxCommandPolicy {
         return TermuxCommandPolicyResult.Allowed
     }
 
+    /**
+     * RUN_COMMAND receives an argv and filesystem paths, not shell expressions. Expand the
+     * friendly symbolic prefix/home only after validation so "$PREFIX" and "~" are never
+     * accidentally passed literally to Termux's ProcessBuilder.
+     */
+    fun resolveExecutable(request: TermuxCommandRequest): String =
+        request.executable.replace("$" + "PREFIX", TERMUX_PREFIX)
+
+    fun resolveWorkingDirectory(request: TermuxCommandRequest): String =
+        if (request.workingDirectory == "~") TERMUX_HOME
+        else request.workingDirectory.replaceFirst("~/", "$TERMUX_HOME/")
+
     private fun reject(code: String, message: String) = TermuxCommandPolicyResult.Rejected(code, message)
 
+    const val TERMUX_PREFIX = "/data/data/com.termux/files/usr"
+    const val TERMUX_HOME = "/data/data/com.termux/files/home"
     const val MAX_ARGUMENTS = 64
     const val MAX_ARGUMENT_BYTES = 16_384
     const val MAX_WORKDIR_CHARS = 512
