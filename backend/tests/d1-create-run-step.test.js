@@ -258,3 +258,50 @@ describe('lease-token fencing for run completion', () => {
     assert.equal(after.output, undefined)
   })
 })
+
+
+describe('run completion lease cleanup', () => {
+  it('clears lease fields after successful in-memory completion', async () => {
+    const storage = new InMemoryRunStorage()
+    const created = await storage.createRunWithIdempotencyKey(
+      'completed-lease-cleanup',
+      'request-hash',
+      { workflowId: 'wf-cleanup', workflowVersion: 1 },
+    )
+    const run = created.run
+    await storage.updateRun(run.id, {
+      status: 'running',
+      leaseToken: 'owner-token',
+      leaseUntil: '2027-01-01T12:05:00.000Z',
+    })
+
+    assert.equal(await storage.completeRun(run.id, 'owner-token', 'completed', { ok: true }), true)
+    const after = await storage.getById(run.id)
+    assert.equal(after.status, 'completed')
+    assert.equal(after.leaseToken, undefined)
+    assert.equal(after.leaseUntil, undefined)
+  })
+
+  it('clears lease fields in the conditional D1 completion update', async () => {
+    let sql = ''
+    const db = {
+      prepare(statement) {
+        sql = statement
+        return {
+          bind() {
+            return { async run() { return { meta: { changes: 1 } } } }
+          },
+        }
+      },
+    }
+
+    assert.equal(
+      await new D1RunStorage(db).completeRun('run-cleanup', 'owner-token', 'completed', { ok: true }),
+      true,
+    )
+    assert.match(sql, /lease_token = NULL/)
+    assert.match(sql, /lease_until = NULL/)
+    assert.match(sql, /status = 'running'/)
+    assert.match(sql, /lease_token = \?/)
+  })
+})
