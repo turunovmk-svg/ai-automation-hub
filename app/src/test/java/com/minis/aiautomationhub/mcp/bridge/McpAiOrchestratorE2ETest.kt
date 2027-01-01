@@ -66,7 +66,8 @@ class McpAiOrchestratorE2ETest {
         private val serverPort: Int,
         val toolName: String,
         val toolArguments: Map<String, Any>,
-        val finalAnswer: String
+        val finalAnswer: String,
+        private val extraStep: ScriptStep? = null
     ) : AiProvider {
         override val name: String get() = "test-provider"
 
@@ -82,7 +83,7 @@ class McpAiOrchestratorE2ETest {
                         body = JSONObject().put("tool", toolName).put("arguments", JSONObject(toolArguments)).toString(),
                         headers = mapOf("Content-Type" to "application/json")
                     )
-                )
+                ) + listOfNotNull(extraStep)
             )
             return AiPlanResult.Success(
                 com.minis.aiautomationhub.ai.AiPlan.fromScriptDefinition(script)
@@ -266,6 +267,40 @@ class McpAiOrchestratorE2ETest {
         assertNotNull(result)
         assertEquals(com.minis.aiautomationhub.ai.AiTaskStatus.Completed, result.status)
         assertEquals("Ответ без инструментов", result.finalAnswer)
+    }
+
+    @Test
+    fun `mixed plan fails instead of silently skipping a non-MCP side effect`() = runBlocking {
+        TestMcpServer.start(
+            port = testPort,
+            tools = listOf(TestMcpToolDef("echo", null, emptyMap()))
+        )
+        val mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance()
+        val connectResult = mcpClient.connect(
+            McpServerConfig(id = "mixed-plan-server", name = "Mixed plan server", url = "http://127.0.0.1:$testPort")
+        )
+        assertTrue("MCP connect failed: $connectResult", connectResult is McpConnectionResult.Success)
+        val toolCatalog = McpToolCatalog(mcpClient)
+        val provider = ToolSelectingProvider(
+            serverPort = testPort,
+            toolName = "echo",
+            toolArguments = emptyMap(),
+            finalAnswer = "not a successful workflow",
+            extraStep = ScriptStep.Notification(title = "Must not be skipped", text = "Not executed by MCP orchestrator")
+        )
+        val orchestrator = McpAiOrchestrator.create(
+            provider = provider,
+            mcpClient = mcpClient,
+            toolCatalog = toolCatalog,
+            scriptExecutor = null
+        )
+
+        val result = orchestrator.orchestrate(AiTask(description = "Вызови echo и покажи уведомление"), userConfirmed = { _, _ -> true })
+
+        assertEquals(com.minis.aiautomationhub.ai.AiTaskStatus.Failed, result.status)
+        assertTrue(result.toolResults.any { it.metadata["unsupported"] == true })
+        assertTrue(result.executionResult?.log?.any { it.contains("Неподдерживаемый шаг плана") } == true)
+        mcpClient.disconnect("mixed-plan-server")
     }
 
     @Test
