@@ -53,6 +53,29 @@ class SecurityTest {
     }
 
     @Test
+    fun confirmationTicketsAreSingleUseAndRejectUnknownIds() {
+        val registry = PendingConfirmationRegistry()
+        val now = Instant.parse("2027-01-01T00:00:00Z")
+        registry.register("valid-ticket", now.plusSeconds(30))
+
+        assertTrue(registry.consume("valid-ticket", now))
+        assertFalse("Ticket replay must be rejected", registry.consume("valid-ticket", now))
+        assertFalse("Unknown tickets must be rejected", registry.consume("not-issued", now))
+    }
+
+    @Test
+    fun confirmationTicketsExpireAndCannotBeRevived() {
+        val registry = PendingConfirmationRegistry()
+        val expiry = Instant.parse("2027-01-01T00:05:00Z")
+        registry.register("expired-ticket", expiry)
+
+        assertFalse("Ticket must expire at its deadline",
+            registry.consume("expired-ticket", expiry))
+        assertFalse("An expired ticket must remain consumed",
+            registry.consume("expired-ticket", expiry.minusSeconds(1)))
+    }
+
+    @Test
     fun secretMaskerDoesNotLeakKnownValuesOrBearerTokens() {
         val secret = "super-secret-token-123"
         val masked = SecretMasker.mask(
