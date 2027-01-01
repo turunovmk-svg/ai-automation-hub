@@ -1140,6 +1140,44 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `repeated loop checkpoints retain parent ambiguity and never persist body completion`() = runTest {
+        val snapshots = mutableListOf<Triple<Set<String>, Set<String>, Int>>()
+        val loop = ScriptStep.Loop(
+            count = 3,
+            body = listOf(
+                ScriptStep.Notification("Loop", "effect", id = "repeated-effect")
+            ),
+            id = "repeated-control"
+        )
+        val script = ScriptDefinition(
+            id = "loop-checkpoint-invariant",
+            name = "Loop checkpoint invariant",
+            steps = listOf(loop)
+        )
+
+        val result = ScriptEngine(
+            host,
+            confirmationHandler = { _, _ -> true },
+            checkpointStateListener = { _, _, completed, _, inFlight ->
+                snapshots += Triple(completed, inFlight, host.notifications.size)
+            }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(3, host.notifications.size)
+        assertTrue("The repeated body must not be persisted as completed work", snapshots.none {
+            "repeated-effect" in it.first
+        })
+        assertTrue("The loop parent must stay in-flight while its repeated effects are executing", snapshots.any {
+            "repeated-control" in it.second && it.third in 0..2
+        })
+        val final = snapshots.last()
+        assertTrue(final.second.isEmpty())
+        assertTrue("The completed loop parent is the durable unit; the repeated leaf is not", "repeated-control" in final.first)
+        assertFalse("The final checkpoint must not retain an ambiguous parent", "repeated-control" in final.second)
+    }
+
+    @Test
     fun `resume inside incomplete loop fails closed without replaying body effects`() = runTest {
         val loop = ScriptStep.Loop(
             count = 3,
