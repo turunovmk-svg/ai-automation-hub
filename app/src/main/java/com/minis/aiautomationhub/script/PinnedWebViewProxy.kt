@@ -40,6 +40,40 @@ import kotlin.coroutines.resumeWithException
 internal fun isTunnelProofValid(navigationStartedAtNanos: Long, lastTunnelAtNanos: Long?, activeTunnelCount: Int): Boolean =
     (lastTunnelAtNanos != null && lastTunnelAtNanos >= navigationStartedAtNanos) || activeTunnelCount > 0
 
+/** Bounded history prevents long-lived browser sessions accumulating one entry per host. */
+internal class BoundedTunnelHistory(private val maxEntries: Int = MAX_TUNNEL_HISTORY_ENTRIES) {
+    init {
+        require(maxEntries > 0) { "maxEntries must be positive" }
+    }
+
+    private val entries = java.util.LinkedHashMap<String, Long>(maxEntries, 0.75f, false)
+
+    @Synchronized
+    fun record(host: String, timestampNanos: Long) {
+        entries[host] = timestampNanos
+        while (entries.size > maxEntries) {
+            val iterator = entries.entries.iterator()
+            if (iterator.hasNext()) {
+                iterator.next()
+                iterator.remove()
+            } else {
+                break
+            }
+        }
+    }
+
+    @Synchronized
+    fun lastAt(host: String): Long? = entries[host]
+
+    @Synchronized
+    fun size(): Int = entries.size
+
+    @Synchronized
+    fun clear() = entries.clear()
+}
+
+internal const val MAX_TUNNEL_HISTORY_ENTRIES = 256
+
 /** A failed CONNECT response write must never publish navigation proof. */
 internal fun publishTunnelProofAfterConnectResponse(
     writeConnectResponse: () -> Unit,
@@ -83,7 +117,7 @@ class PinnedWebViewProxy : Closeable {
         get() = establishedTunnelCounter.get()
 
     private val activeTunnelCounts = ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>()
-    private val lastTunnelAtNanos = ConcurrentHashMap<String, Long>()
+    private val tunnelHistory = BoundedTunnelHistory()
 
     /**
      * Proof for the current navigation: either a CONNECT was established after it began,
@@ -95,7 +129,7 @@ class PinnedWebViewProxy : Closeable {
         val normalized = host.trim().removePrefix("[").removeSuffix("]").lowercase().trimEnd('.')
         return isTunnelProofValid(
             navigationStartedAtNanos,
-            lastTunnelAtNanos[normalized],
+            tunnelHistory.lastAt(normalized),
             activeTunnelCounts[normalized]?.get() ?: 0
         )
     }
@@ -233,7 +267,7 @@ class PinnedWebViewProxy : Closeable {
                                     java.util.concurrent.atomic.AtomicInteger()
                                 }.incrementAndGet()
                                 proofRegistered = true
-                                lastTunnelAtNanos[normalizedHost] = System.nanoTime()
+                                tunnelHistory.record(normalizedHost, System.nanoTime())
                                 establishedTunnelCounter.incrementAndGet()
                             }
                         )
@@ -321,6 +355,7 @@ class PinnedWebViewProxy : Closeable {
         runCatching { server?.close() }
         activeClients.toList().forEach { runCatching { it.close() } }
         activeClients.clear()
+        tunnelHistory.clear()
         runCatching { workers.shutdownNow() }
         controller = null
         server = null
