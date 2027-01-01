@@ -266,7 +266,7 @@ fun StepEditDialog(
                             color = colors.onSurfaceVariant
                         )
                         LabeledField("Метка команды", label, { label = it }, fieldColors())
-                        LabeledField("Исполняемый файл (например, " + "\\$" + "PREFIX/bin/python)", executable, { executable = it.trim() }, fieldColors())
+                        LabeledField("Исполняемый файл (например, " + "\$" + "PREFIX/bin/python)", executable, { executable = it.trim() }, fieldColors())
                         LabeledField("Аргументы — один на строку", argumentsText, { argumentsText = it }, fieldColors())
                         LabeledField("Рабочий каталог Termux (~ или ~/project)", workingDirectory, { workingDirectory = it.trim() }, fieldColors())
                         LabeledField("Тайм-аут, секунд (1–120)", timeout, { timeout = it.filter { ch -> ch.isDigit() } }, fieldColors())
