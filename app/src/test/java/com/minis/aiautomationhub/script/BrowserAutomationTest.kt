@@ -28,7 +28,11 @@ class BrowserAutomationTest {
     @Test
     fun `credential and payment selectors are blocked for automated fills`() {
         assertTrue(isSensitiveBrowserSelector("input[name=password]"))
-        assertFalse(isSensitiveBrowserSelector("input[autocomplete=one-time-code]"))
+        assertTrue(isSensitiveBrowserSelector("input[autocomplete=one-time-code]"))
+        assertTrue(isSensitiveBrowserSelector("input[autocomplete=cc-number]"))
+        assertTrue(isSensitiveBrowserSelector("input[name=security-code]"))
+        assertTrue(isSensitiveBrowserSelector("input[name=pin]"))
+        assertFalse(isSensitiveBrowserSelector("input[name=shipping]"))
         assertTrue(isSensitiveBrowserSelector("input[data-api-key]"))
         assertTrue(isSensitiveBrowserSelector("input[name=card_number]"))
         assertFalse(isSensitiveBrowserSelector("input[name=search]"))
