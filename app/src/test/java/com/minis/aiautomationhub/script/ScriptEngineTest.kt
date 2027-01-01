@@ -3,6 +3,8 @@ package com.minis.aiautomationhub.script
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -631,11 +633,19 @@ class ScriptEngineTest {
     }
 
     @Test
-    fun `parent timeout cancels browser action instead of reporting leaf tool timeout`() = runTest {
+    fun `parent timeout propagates and cancels browser action instead of becoming leaf tool timeout`() = runTest {
+        var actionStarted = false
+        var actionCancelled = false
         val slowHost = object : ScriptHost by host {
             override suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult {
-                delay(100)
-                return BrowserActionResult(false, "")
+                actionStarted = true
+                try {
+                    delay(100)
+                    return BrowserActionResult(false, "")
+                } catch (cancelled: CancellationException) {
+                    actionCancelled = true
+                    throw cancelled
+                }
             }
         }
         val script = ScriptDefinition(
@@ -649,11 +659,17 @@ class ScriptEngineTest {
             )
         )
 
-        val result = withTimeout(10) {
-            ScriptEngine(slowHost, confirmationHandler = { _, _ -> true }).execute(script)
+        try {
+            withTimeout(10) {
+                ScriptEngine(slowHost, confirmationHandler = { _, _ -> true }).execute(script)
+            }
+            throw AssertionError("Parent timeout must propagate to its caller")
+        } catch (_: TimeoutCancellationException) {
+            // Expected: a parent timeout must not be converted into a leaf-tool failure.
         }
 
-        assertEquals(ScriptStatus.CANCELLED, result.status)
+        assertTrue("Browser action should have started", actionStarted)
+        assertTrue("Parent timeout should cancel the in-flight browser action", actionCancelled)
     }
 
     @Test

@@ -124,7 +124,7 @@ class SubAgentOrchestratorTest {
 
         assertEquals(SubAgentRunStatus.PARTIAL, result.status)
         assertEquals(SubAgentRunStatus.FAILED, result.reports.first { it.role == SubAgentRole.RESEARCHER }.status)
-        assertTrue(result.reports.first { it.role == SubAgentRole.RESEARCHER }.error!!.contains("времени ожидания"))
+        assertTrue(result.reports.first { it.role == SubAgentRole.RESEARCHER }.error!!.contains("время ожидания"))
         assertEquals(SubAgentRunStatus.COMPLETED, result.reports.first { it.role == SubAgentRole.PLANNER }.status)
         assertEquals(SubAgentRunStatus.COMPLETED, result.reports.first { it.role == SubAgentRole.CRITIC }.status)
         assertNotNull(result.synthesis)
@@ -147,7 +147,7 @@ class SubAgentOrchestratorTest {
         assertEquals(SubAgentRunStatus.PARTIAL, result.status)
         assertEquals(3, result.reports.size)
         assertEquals(null, result.synthesis)
-        assertTrue(result.error!!.contains("времени ожидания"))
+        assertTrue(result.error!!.contains("время ожидания"))
     }
 
     @Test
