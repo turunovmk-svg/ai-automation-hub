@@ -148,6 +148,52 @@ class BrowserAutomationTest {
     }
 
     @Test
+    fun `result store enforces the record limit and strips URL components`() {
+        BrowserResultStore.clear()
+        try {
+            repeat(BrowserResultStore.MAX_RECORDS + 17) { index ->
+                BrowserResultStore.record(
+                    profileId = if (index % 2 == 0) "personal" else "work",
+                    operation = BrowserOperation.READ_TEXT,
+                    origin = "https://EXAMPLE.com/private/path?token=secret-$index#fragment",
+                    result = BrowserActionResult(true, "page-$index")
+                )
+            }
+            val records = BrowserResultStore.snapshot()
+            assertEquals(BrowserResultStore.MAX_RECORDS, records.size)
+            assertEquals("https://example.com", records.first().origin)
+            assertEquals("https://example.com", records.last().origin)
+            assertEquals("page-${BrowserResultStore.MAX_RECORDS + 16}".length, records.last().characterCount)
+            assertFalse(records.toString().contains("private"))
+            assertFalse(records.toString().contains("token"))
+            assertFalse(records.toString().contains("secret-"))
+            assertFalse(records.toString().contains("fragment"))
+        } finally {
+            BrowserResultStore.clear()
+        }
+    }
+
+    @Test
+    fun `browser profile catalogue rejects unknown ids and hashes raw session ids`() {
+        assertEquals(listOf("main", "personal", "work"), BrowserProfileCatalog.options.map { it.id })
+        assertTrue(BrowserProfileCatalog.isKnown("personal"))
+        assertFalse(BrowserProfileCatalog.isKnown("personal@example.com"))
+        assertEquals("browser-manager-personal", BrowserProfileCatalog.sessionId("personal"))
+        assertThrows(IllegalArgumentException::class.java) {
+            BrowserProfileCatalog.sessionId("personal@example.com")
+        }
+
+        val rawSession = "browser-manager-personal@example.com"
+        val generated = BrowserProfileNames.nameFor(rawSession)
+        assertTrue(generated.startsWith("hub_"))
+        assertEquals(20, generated.length)
+        assertFalse(generated.contains("personal"))
+        assertFalse(generated.contains("@example.com"))
+        assertEquals(generated, BrowserProfileNames.nameFor(rawSession))
+        assertTrue(generated != BrowserProfileNames.nameFor("browser-manager-work"))
+    }
+
+    @Test
     fun `parent deadline cancellation propagates through browser coordinator`() {
         val owner = Any()
         BrowserAutomationCoordinator.register(owner) {
