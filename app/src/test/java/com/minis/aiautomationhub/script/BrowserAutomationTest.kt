@@ -22,6 +22,16 @@ class BrowserAutomationTest {
 
 
     @Test
+    fun `credential and payment selectors are blocked for automated fills`() {
+        assertTrue(isSensitiveBrowserSelector("input[name=password]"))
+        assertTrue(isSensitiveBrowserSelector("input[autocomplete=one-time-code]") == false)
+        assertTrue(isSensitiveBrowserSelector("input[data-api-key]"))
+        assertTrue(isSensitiveBrowserSelector("input[name=card_number]"))
+        assertFalse(isSensitiveBrowserSelector("input[name=search]"))
+        assertFalse(isSensitiveBrowserSelector("button.continue"))
+    }
+
+    @Test
     fun `only read operation can run without explicit confirmation`() {
         assertFalse(BrowserOperation.READ_TEXT.requiresExplicitConfirmation())
         assertTrue(BrowserOperation.FILL.requiresExplicitConfirmation())

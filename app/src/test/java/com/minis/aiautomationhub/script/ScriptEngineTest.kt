@@ -532,6 +532,64 @@ class ScriptEngineTest {
         }
     }
 
+
+    @Test
+    fun `browser writes to sensitive fields are rejected before confirmation or host dispatch`() = runTest {
+        val owner = Any()
+        BrowserAutomationCoordinator.register(owner, currentOrigin = { "https://accounts.example.com" }) {
+            BrowserActionResult(true, "should never execute")
+        }
+        try {
+            val script = ScriptDefinition(
+                id = "browser-sensitive-field",
+                name = "Sensitive field block",
+                steps = listOf(ScriptStep.BrowserAction(
+                    operation = BrowserOperation.FILL,
+                    selector = "input[name=password]",
+                    value = "not-a-real-password",
+                    id = "browser-password-fill"
+                ))
+            )
+            val result = ScriptEngine(host, confirmationHandler = { _, _ ->
+                throw AssertionError("Sensitive field must be rejected before asking for approval")
+            }).execute(script)
+            assertEquals(ScriptStatus.FAILED, result.status)
+            assertTrue(host.browserCalls.isEmpty())
+        } finally {
+            BrowserAutomationCoordinator.unregister(owner)
+        }
+    }
+
+    @Test
+    fun `browser fills reject secret placeholders before host dispatch`() = runTest {
+        AppSecrets.put("BROWSER_TEST_SECRET", "secret-value-123")
+        val owner = Any()
+        BrowserAutomationCoordinator.register(owner, currentOrigin = { "https://accounts.example.com" }) {
+            BrowserActionResult(true, "should never execute")
+        }
+        try {
+            val script = ScriptDefinition(
+                id = "browser-secret-fill",
+                name = "Secret placeholder block",
+                steps = listOf(ScriptStep.BrowserAction(
+                    operation = BrowserOperation.FILL,
+                    selector = "input[name=email]",
+                    value = "{{secret:BROWSER_TEST_SECRET}}",
+                    id = "browser-secret-fill"
+                ))
+            )
+            val result = ScriptEngine(host, confirmationHandler = { _, _ ->
+                throw AssertionError("Secret placeholder must be rejected before asking for approval")
+            }).execute(script)
+            assertEquals(ScriptStatus.FAILED, result.status)
+            assertTrue(host.browserCalls.isEmpty())
+            assertFalse(result.log.any { it.contains("secret-value-123") })
+        } finally {
+            BrowserAutomationCoordinator.unregister(owner)
+            AppSecrets.delete("BROWSER_TEST_SECRET")
+        }
+    }
+
     @Test
     fun `http failure fails execution`() = runTest {
         host.nextHttpResult = HttpResult(success = false, statusCode = 500, body = "", errorMessage = "Internal error")

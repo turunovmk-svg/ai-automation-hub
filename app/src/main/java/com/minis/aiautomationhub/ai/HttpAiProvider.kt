@@ -4,6 +4,7 @@ import com.minis.aiautomationhub.script.HttpEngine
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.HttpRequestSpec
 import com.minis.aiautomationhub.script.SecretStore
+import com.minis.aiautomationhub.script.isSensitiveBrowserSelector
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -43,8 +44,7 @@ internal fun parseBrowserActionSuggestion(raw: String): BrowserActionSuggestion 
     require(operation in setOf("fill", "click")) { "AI предложил неподдерживаемое действие" }
     require(value.length <= 4000) { "Значение действия слишком длинное" }
     require(!value.contains("{{secret:", ignoreCase = true)) { "Секреты нельзя передавать через предложение AI" }
-    require(!Regex("(?i)(password|passwd|secret|token|api[-_]?key|authorization|credit.?card|cvv)")
-        .containsMatchIn(selector)) { "AI не может предлагать действия с полями секретов или платёжных данных" }
+    require(!isSensitiveBrowserSelector(selector)) { "AI не может предлагать действия с полями секретов или платёжных данных" }
     return BrowserActionSuggestion(
         selector = selector,
         value = value,

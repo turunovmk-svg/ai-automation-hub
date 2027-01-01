@@ -76,6 +76,14 @@ internal fun isBrowserConfirmationStillValid(
 /** Mutating browser operations must never run silently from a workflow. */
 fun BrowserOperation.requiresExplicitConfirmation(): Boolean = this != BrowserOperation.READ_TEXT
 
+/**
+ * Defense-in-depth selector policy for credential/payment fields. Manual sign-in remains
+ * available in WebView; workflow and AI-generated fills must not automate secret fields.
+ */
+internal fun isSensitiveBrowserSelector(selector: String): Boolean =
+    Regex("(?i)(password|passwd|passphrase|secret|token|api[_-]?key|authorization|credit.?card|card.?number|cvv|cvc)")
+        .containsMatchIn(selector)
+
 /** Remove control characters before untrusted labels are placed in a multi-line approval dialog. */
 internal fun browserConfirmationLabel(value: String, maxLength: Int): String =
     buildString(value.length) {

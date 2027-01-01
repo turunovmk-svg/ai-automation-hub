@@ -18,9 +18,11 @@ class BrowserActionSuggestionTest {
     fun rejectsUnsupportedSelectOperationAndSensitiveSelectors() {
         val select = """{"operation":"select","selector":"select#country","value":"US","explanation":"choose"}"""
         val password = """{"operation":"fill","selector":"input[name=password]","value":"anything","explanation":"fill"}"""
+        val payment = """{"operation":"fill","selector":"input[name=card_number]","value":"4111111111111111","explanation":"fill"}"""
         val token = """{"operation":"click","selector":"button[data-token]","value":"","explanation":"click"}"""
         assertTrue(runCatching { parseBrowserActionSuggestion(select) }.isFailure)
         assertTrue(runCatching { parseBrowserActionSuggestion(password) }.isFailure)
+        assertTrue(runCatching { parseBrowserActionSuggestion(payment) }.isFailure)
         assertTrue(runCatching { parseBrowserActionSuggestion(token) }.isFailure)
     }
 

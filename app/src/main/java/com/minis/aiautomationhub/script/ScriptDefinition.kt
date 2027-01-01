@@ -663,8 +663,43 @@ sealed class ScriptStep {
         override val id: String = java.util.UUID.randomUUID().toString()
     ) : ScriptStep() {
         override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            if (selector.length > 500 || value.length > 4_000) {
+                throw ScriptExecutionException("Browser action parameters exceed the allowed size")
+            }
+            if (operation != BrowserOperation.READ_TEXT && selector.isBlank()) {
+                throw ScriptExecutionException("Browser action requires a CSS selector")
+            }
+            if (operation == BrowserOperation.FILL && isSensitiveBrowserSelector(selector)) {
+                throw ScriptExecutionException(
+                    "Browser form fill is blocked for password, token, secret and payment fields; sign in manually in Browser Manager."
+                )
+            }
+            if (operation == BrowserOperation.FILL && value.contains("{{secret:", ignoreCase = true)) {
+                throw ScriptExecutionException(
+                    "Browser form fill cannot use secret placeholders; sign in manually in Browser Manager."
+                )
+            }
+            val resolvedSelector = ctx.resolve(selector)
+            val resolvedValue = ctx.resolve(value)
+            if (operation == BrowserOperation.FILL) {
+                // A variable marked secret-derived is masked by resolveMasked. Reject it at
+                // the execution boundary even if an imported workflow bypasses AI validation.
+                if (resolvedValue != ctx.resolveMasked(value)) {
+                    throw ScriptExecutionException(
+                        "Browser form fill cannot use secret or secret-derived values."
+                    )
+                }
+                val knownSecretValues = AppSecrets.names().asSequence()
+                    .mapNotNull { name -> runCatching { ctx.host.resolveSecret(name) ?: AppSecrets.get(name) }.getOrNull() }
+                    .filter { it.length >= 4 }
+                    .toList()
+                if (knownSecretValues.any(resolvedValue::contains)) {
+                    throw ScriptExecutionException(
+                        "Browser form fill cannot contain a stored secret value; sign in manually in Browser Manager."
+                    )
+                }
+            }
             val confirmedOrigin = if (operation != BrowserOperation.READ_TEXT) {
-                if (selector.isBlank()) throw ScriptExecutionException("Browser action requires a CSS selector")
                 val origin = BrowserAutomationCoordinator.currentOrigin()
                     ?: throw ScriptExecutionException("Browser Manager has no active HTTPS page")
                 val prompt = operation.confirmationPrompt(origin, ctx.resolveMasked(selector).take(160))
@@ -677,8 +712,6 @@ sealed class ScriptStep {
                 if (!handler(id, prompt)) throw ActionRejectedException(id, "Browser action rejected by user")
                 origin
             } else null
-            val resolvedSelector = ctx.resolve(selector)
-            val resolvedValue = ctx.resolve(value)
             val result = ctx.host.executeBrowser(
                 BrowserActionRequest(
                     operation = operation,
