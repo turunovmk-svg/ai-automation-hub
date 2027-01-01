@@ -86,7 +86,7 @@ fun BrowserOperation.requiresExplicitConfirmation(): Boolean = this != BrowserOp
  * available in WebView; workflow and AI-generated fills must not automate secret fields.
  */
 internal fun isSensitiveBrowserSelector(selector: String): Boolean =
-    Regex("(?i)(password|passwd|passphrase|secret|token|api[_-]?key|authorization|credit.?card|card.?number|cvv|cvc|cc-(number|exp|csc)|one[-_ ]?time[-_ ]?(code|password|pin)|\\botp\\b|security[-_ ]?code|\\\\bpin\\\\b)")
+    Regex("(?i)(password|passwd|passphrase|secret|token|api[_-]?key|authorization|credit.?card|card.?number|cvv|cvc|cc-(number|exp|csc)|one[-_ ]?time[-_ ]?(code|password|pin)|\\botp\\b|security[-_ ]?code|\\bpin\\b)")
         .containsMatchIn(selector)
 
 /** Remove control characters before untrusted labels are placed in a multi-line approval dialog. */
