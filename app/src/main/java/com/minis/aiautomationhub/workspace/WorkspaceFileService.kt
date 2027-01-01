@@ -135,7 +135,6 @@ class WorkspaceFileService(
         }
         val rawParts = relativePath.split('/').filter { it.isNotEmpty() }
         if (rawParts.any { it == "." || it == ".." }) fail("PATH_TRAVERSAL", "Переходы по относительным сегментам запрещены")
-        if (rawParts.isEmpty() && !allowRoot) fail("INVALID_PATH", "Путь не может быть пустым")
         var cursor = root
         for (part in rawParts) {
             cursor = File(cursor, part)
