@@ -28,6 +28,18 @@ class BrowserAutomationTest {
 
 
     @Test
+    fun `browser URL guard rejects credentials unsupported ports and malformed authorities`() {
+        assertFalse(isSecureBrowserUrl("https://user:password@example.com/account"))
+        assertFalse(isSecureBrowserUrl("https://example.com:8443/account"))
+        assertFalse(isSecureBrowserUrl("https://example.com:444/"))
+        assertFalse(isSecureBrowserUrl("https://example.com:0/"))
+        assertFalse(isSecureBrowserUrl("https://example.com:65536/"))
+        assertFalse(isSecureBrowserUrl("https://example.com\\@evil.example/"))
+        assertFalse(isSecureBrowserUrl("https://"))
+        assertFalse(isSecureBrowserUrl("https://example.com\u0000/"))
+    }
+
+    @Test
     fun `credential and payment selectors are blocked for automated fills`() {
         assertTrue(isSensitiveBrowserSelector("input[name=password]"))
         assertTrue(isSensitiveBrowserSelector("input[autocomplete=one-time-code]"))
