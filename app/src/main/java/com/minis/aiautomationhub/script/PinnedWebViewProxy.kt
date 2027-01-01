@@ -225,7 +225,7 @@ class PinnedWebViewProxy : Closeable {
                         publishTunnelProofAfterConnectResponse(
                             writeConnectResponse = {
                                 val output = BufferedOutputStream(socket.getOutputStream())
-                                output.write("HTTP/1.1 200 Connection Established\\r\\nProxy-Agent: AI-Automation-Hub\\r\\n\\r\\n".toByteArray(StandardCharsets.US_ASCII))
+                                output.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: AI-Automation-Hub\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
                                 output.flush()
                             },
                             registerProof = {
