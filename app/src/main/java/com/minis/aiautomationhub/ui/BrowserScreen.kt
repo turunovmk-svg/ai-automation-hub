@@ -980,6 +980,12 @@ private suspend fun executeBrowserRequest(
             "(function(s,v){var e=document.querySelector(s);if(!e)return 'ERROR:Элемент не найден';" +
                 "if(!(e instanceof HTMLInputElement||e instanceof HTMLTextAreaElement||e instanceof HTMLSelectElement))" +
                 "return 'ERROR:Элемент не является полем ввода';" +
+                // Inspect the resolved DOM element, not only the caller-supplied CSS text:
+                // CSS escapes and selector variables can otherwise target credential fields.
+                "var attrs=[e.type,e.name,e.id,e.autocomplete,e.getAttribute('aria-label'),e.getAttribute('placeholder')];" +
+                "var labels=Array.from(e.labels||[]).map(function(l){return l.innerText||l.textContent||''});" +
+                "var sensitive=/(password|passwd|passphrase|secret|token|api[_-]?key|authorization|credit.?card|card.?number|cvv|cvc|payment|billing|cardholder|cc[-_]?number|cc[-_]?exp|cc[-_]?csc|one.?time.?code|otp|ssn|social.?security|bank.?account|iban|routing.?number)/i;" +
+                "if((e instanceof HTMLInputElement&&['password','hidden','file'].includes((e.type||'').toLowerCase()))||attrs.some(function(x){return sensitive.test(String(x||''))})||labels.some(function(x){return sensitive.test(x)}))return 'ERROR:Заполнение чувствительного поля заблокировано';" +
                 "e.focus();e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));" +
                 "e.dispatchEvent(new Event('change',{bubbles:true}));return 'Поле заполнено';})($selector,$value)"
         BrowserOperation.CLICK ->
