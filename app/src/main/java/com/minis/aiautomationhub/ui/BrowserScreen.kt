@@ -282,7 +282,7 @@ fun BrowserScreen() {
                     ) {
                         proxyVerified = true
                         proxyTransportVerified = true
-                        proxyStatus = "CONNECT сокета подтверждён для текущего хоста · IP закреплён"
+                        proxyStatus = "CONNECT через локальный прокси наблюдался для текущего хоста · IP WebView не подтверждён"
                     } else if (url.startsWith("https://", ignoreCase = true) &&
                         !pinnedProxy.hasObservedTunnelFor(pageHost, navigationStartedAtNanos)
                     ) {
