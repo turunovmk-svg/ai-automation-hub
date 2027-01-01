@@ -152,11 +152,13 @@ class SecurityGuard(
     }
 
     fun cancelOperation(operationId: String, reason: String = "Отменено пользователем"): Boolean {
-        val activeOp = activeOperations.remove(operationId) ?: return false
-        // Removing bookkeeping alone is not cancellation. Invoke the registered adapter
-        // callback so the underlying process/network operation can actually be stopped.
-        runCatching { activeOp.cancellationHandler?.invoke() }
-        return true
+        val activeOp = activeOperations[operationId] ?: return false
+        val cancellationHandler = activeOp.cancellationHandler ?: return false
+        // Removing bookkeeping alone is not cancellation. Report success only when a real
+        // adapter callback exists, this operation still owns its registry entry, and the
+        // callback completes without throwing.
+        if (!activeOperations.remove(operationId, activeOp)) return false
+        return runCatching { cancellationHandler.invoke() }.isSuccess
     }
 
     fun checkTimeout(operationId: String, maxTimeoutMs: Long): Boolean {
