@@ -456,6 +456,8 @@ internal class PendingConfirmationRegistry {
 
     fun register(id: String, expiresAt: Instant) {
         if (id.isBlank()) return
+        val now = Instant.now()
+        tickets.entries.removeIf { !now.isBefore(it.value) }
         tickets[id] = expiresAt
     }
 
