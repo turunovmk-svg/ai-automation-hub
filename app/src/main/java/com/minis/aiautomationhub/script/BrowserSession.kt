@@ -28,14 +28,38 @@ class BrowserSession private constructor(
         WebViewCompat.setProfile(webView, profile.name)
     }
 
-    /** Clears data belonging only to this profile, never the global Default profile. */
-    fun clearBrowsingData(onComplete: () -> Unit) {
+    /**
+     * Clears data belonging only to this profile, never the global Default profile.
+     * The result reports failures instead of silently claiming a complete wipe when one
+     * of the stores throws. A successful callback means all requested APIs completed
+     * without throwing; WebView does not expose a verifiable per-origin storage inventory.
+     */
+    fun clearBrowsingData(onComplete: (BrowserDataClearResult) -> Unit) {
+        val failures = mutableListOf<String>()
         val cookies = profile.cookieManager
-        cookies.removeAllCookies {
-            runCatching { cookies.flush() }
-            runCatching { profile.webStorage.deleteAllData() }
-            runCatching { profile.geolocationPermissions.clearAll() }
-            onComplete()
+        try {
+            cookies.removeAllCookies {
+                try {
+                    cookies.flush()
+                } catch (_: Exception) {
+                    failures += "cookies_flush"
+                }
+                try {
+                    profile.webStorage.deleteAllData()
+                } catch (_: Exception) {
+                    failures += "web_storage"
+                }
+                try {
+                    profile.geolocationPermissions.clearAll()
+                } catch (_: Exception) {
+                    failures += "geolocation"
+                }
+                onComplete(BrowserDataClearResult(failures.isEmpty(), failures.toList()))
+            }
+        } catch (_: Exception) {
+            failures += "cookies"
+            // The callback may not arrive after removeAllCookies throws synchronously.
+            onComplete(BrowserDataClearResult(false, failures.toList()))
         }
     }
 
@@ -55,6 +79,12 @@ class BrowserSession private constructor(
         }
     }
 }
+
+/** Safe, non-sensitive summary of profile data-clear API failures. */
+data class BrowserDataClearResult(
+    val success: Boolean,
+    val failedOperations: List<String> = emptyList()
+)
 
 /** Pure naming policy kept testable without a live Android WebView runtime. */
 internal object BrowserProfileNames {
