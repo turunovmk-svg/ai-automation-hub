@@ -886,7 +886,9 @@ fun BrowserScreen() {
                                     selector = confirmedSelector,
                                     value = confirmedValue,
                                     confirmationAlreadyGranted = true,
-                                    confirmedOrigin = confirmedOrigin
+                                    confirmedOrigin = confirmedOrigin,
+                                    confirmedUrl = confirmedUrl,
+                                    confirmedPageGeneration = confirmedGeneration
                                 )
                             )
                             actionResult = result.output
