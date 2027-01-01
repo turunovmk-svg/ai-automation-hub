@@ -152,8 +152,11 @@ class SecurityGuard(
     }
 
     fun cancelOperation(operationId: String, reason: String = "Отменено пользователем"): Boolean {
-        val activeOp = activeOperations.remove(operationId)
-        return activeOp != null
+        val activeOp = activeOperations.remove(operationId) ?: return false
+        // Removing bookkeeping alone is not cancellation. Invoke the registered adapter
+        // callback so the underlying process/network operation can actually be stopped.
+        runCatching { activeOp.cancellationHandler?.invoke() }
+        return true
     }
 
     fun checkTimeout(operationId: String, maxTimeoutMs: Long): Boolean {
@@ -196,7 +199,8 @@ class SecurityGuard(
             id = operationId,
             context = context,
             startedAt = Instant.now(),
-            parameters = emptyMap()
+            parameters = emptyMap(),
+            cancellationHandler = cancellationHandler
         )
     }
 
@@ -204,7 +208,8 @@ class SecurityGuard(
         val id: String,
         val context: SecurityContext,
         val startedAt: Instant,
-        val parameters: Map<String, Any>
+        val parameters: Map<String, Any>,
+        val cancellationHandler: (() -> Unit)? = null
     )
 }
 
