@@ -127,6 +127,8 @@ internal fun ScriptStep.usesLeafToolTimeout(): Boolean = when (this) {
     is ScriptStep.Foreach,
     is ScriptStep.UserConfirmation,
     is ScriptStep.Delay,
-    is ScriptStep.HttpRequest -> false
+    is ScriptStep.HttpRequest,
+    // Termux owns a timeout result that explicitly reports that the external process may survive it.
+    is ScriptStep.TermuxCommand -> false
     else -> true
 }
