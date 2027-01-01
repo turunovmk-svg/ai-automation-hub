@@ -140,6 +140,36 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `Termux workflow step requires approval and never logs command output`() = runTest {
+        val step = ScriptStep.TermuxCommand(
+            executable = "\$PREFIX/bin/python",
+            arguments = listOf("--version"),
+            label = "Check Python",
+            storeStdoutAs = "termuxStdout",
+            storeExitCodeAs = "termuxExit",
+            id = "termux-step"
+        )
+        val script = ScriptDefinition(id = "termux-approval", name = "Termux approval", steps = listOf(step))
+
+        val waiting = ScriptEngine(host).execute(script)
+        assertEquals(ScriptStatus.WAITING_CONFIRMATION, waiting.status)
+        assertTrue(host.termuxCalls.isEmpty())
+
+        host.termuxOutcome = com.minis.aiautomationhub.workspace.TermuxCommandOutcome.Completed(
+            exitCode = 0,
+            stdout = "PRIVATE_TERMUX_OUTPUT",
+            stderr = "",
+            outputTruncated = false
+        )
+        val completed = ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, completed.status)
+        assertEquals(1, host.termuxCalls.size)
+        assertTrue(completed.log.none { it.contains("PRIVATE_TERMUX_OUTPUT") })
+        assertTrue(completed.toolResults.none { it.output?.contains("PRIVATE_TERMUX_OUTPUT") == true })
+    }
+
+    @Test
     fun `imported Android mutation cannot bypass confirmation with false flag`() = runTest {
         val script = ScriptDefinition(
             id = "android-write-approval", name = "Android write approval",
@@ -1270,6 +1300,9 @@ class ScriptEngineTest {
         var launchResult: HostResult = HostResult(false, "not installed")
         var openUrlResult: HostResult = HostResult(false, "no browser")
         var browserResult: BrowserActionResult = BrowserActionResult(false, "browser unavailable")
+        val termuxCalls = mutableListOf<com.minis.aiautomationhub.workspace.TermuxCommandRequest>()
+        var termuxOutcome: com.minis.aiautomationhub.workspace.TermuxCommandOutcome =
+            com.minis.aiautomationhub.workspace.TermuxCommandOutcome.Failed("UNSET", "not configured")
 
         override fun postNotification(title: String, message: String): HostResult {
             notifications.add(title to message)
@@ -1297,6 +1330,15 @@ class ScriptEngineTest {
         override suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult {
             browserCalls.add(request)
             return browserResult
+        }
+
+        override suspend fun executeTermux(
+            request: com.minis.aiautomationhub.workspace.TermuxCommandRequest,
+            approved: Boolean
+        ): com.minis.aiautomationhub.workspace.TermuxCommandOutcome {
+            if (!approved) return com.minis.aiautomationhub.workspace.TermuxCommandOutcome.Failed("USER_DECLINED", "declined")
+            termuxCalls.add(request)
+            return termuxOutcome
         }
 
         override fun resolveSecret(name: String): String? = AppSecrets.get(name)
