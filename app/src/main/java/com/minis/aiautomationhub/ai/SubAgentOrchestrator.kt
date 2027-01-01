@@ -116,17 +116,7 @@ class SubAgentOrchestrator(
                     error = "Не настроен провайдер координатора"
                 )
             }
-            val input = buildString {
-                appendLine("Задача пользователя:")
-                appendLine(task)
-                appendLine()
-                reports.forEach { report ->
-                    appendLine("### " + report.role.title + " — " + report.status)
-                    if (report.text.isNotBlank()) appendLine(report.text)
-                    report.error?.let { appendLine("Ошибка: " + it) }
-                    appendLine()
-                }
-            }.take(budget.maxSynthesisInputChars)
+            val input = buildSynthesisInput(task, reports)
             val synthesisResult = try {
                 withTimeoutOrNull(budget.perAgentTimeoutMs) {
                     synthesizer.chat(
@@ -164,6 +154,48 @@ class SubAgentOrchestrator(
                 )
             }
         }
+    }
+
+    /**
+     * Keep the user task and every role/status visible to the synthesizer. A final
+     * String.take() could cut off the critic or hide a failure at the end of the prompt.
+     * Allocate the remaining budget across reports after reserving all section headers.
+     */
+    internal fun buildSynthesisInput(task: String, reports: List<SubAgentReport>): String {
+        val limit = budget.maxSynthesisInputChars
+        val headings = reports.map { report ->
+            buildString {
+                append("\\n### ")
+                append(report.role.title)
+                append(" — ")
+                append(report.status)
+                append('\\n')
+                report.error?.take(120)?.let { append("Ошибка: ").append(it).append('\\n') }
+            }
+        }
+        val taskPrefix = "Задача пользователя:\\n"
+        val taskSuffix = if (task.length > limit) "\\n[Задача сокращена]" else ""
+        val fixedLength = taskPrefix.length + taskSuffix.length + headings.sumOf { it.length }
+        // Budgets are validated on entry; reserve space for all headings even with errors.
+        val availableForContent = (limit - fixedLength).coerceAtLeast(0)
+        val taskBudget = minOf(task.length, availableForContent / 2)
+        var remaining = availableForContent - taskBudget
+        val reportBudgets = IntArray(reports.size)
+        for (index in reports.indices) {
+            val reportsLeft = reports.size - index
+            reportBudgets[index] = if (reportsLeft == 0) 0 else remaining / reportsLeft
+            remaining -= reportBudgets[index]
+        }
+
+        return buildString(limit) {
+            append(taskPrefix)
+            append(task.take(taskBudget))
+            if (task.length > taskBudget) append(taskSuffix)
+            reports.forEachIndexed { index, report ->
+                append(headings[index])
+                append(report.text.take(reportBudgets[index]))
+            }
+        }.take(limit)
     }
 
     private suspend fun runRole(role: SubAgentRole, task: String, handoffContext: String? = null): SubAgentReport {
