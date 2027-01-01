@@ -38,6 +38,9 @@ class BrowserAutomationTest {
         assertTrue(isSensitiveBrowserSelector("input[type=password]"))
         assertTrue(isSensitiveBrowserSelector("input[autocomplete=current-password]"))
         assertTrue(isSensitiveBrowserSelector("input[autocomplete=cc-number]"))
+        assertTrue(isSensitiveBrowserSelector("input[name=pin]"))
+        assertTrue(isSensitiveBrowserSelector("input[autocomplete=one-time-code]"))
+        assertFalse(isSensitiveBrowserSelector("input[name=shipping]"))
         assertFalse(isSensitiveBrowserSelector("input[name=search]"))
         assertFalse(isSensitiveBrowserSelector("button.continue"))
     }
