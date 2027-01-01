@@ -284,3 +284,11 @@ No percentage is asserted here because the full acceptance checklist has not yet
 - APK packaging/upload were skipped by workflow policy; no device install/test, deployment, release, or merge was performed.
 - PR #23 remains open/Draft/unmerged; base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
 - Remaining external acceptance gates: exact-head CI after this docs-only checkpoint; authorized production backend/config and owner-scoped storage verification; device verification for WebView transport, native llama.cpp inference, OEM/process-death behavior, and TalkBack/large-font accessibility. These are not claimed complete without the required access/approval.
+
+## Browser transport-proof follow-up — 2027-01-01
+
+- Source/test HEAD: `7f124a650abc190f0d04f5a26eee7efb37409328`; exact-head CI run [#1969](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53126013908) passed Android Kotlin compilation/JVM unit tests and all backend checks, tests, SQL idempotency and local HTTP smoke tests.
+- CONNECT proof is now published only after the HTTP 200 CONNECT response is successfully written and flushed; a failed socket write cannot satisfy navigation gating. Regression tests cover success ordering and failed writes.
+- Tunnel proof history is bounded to 256 host entries and cleared when the proxy closes; the established-tunnel counter uses an atomic counter to avoid lost increments under concurrent tunnels.
+- APK packaging/upload, device install/tests, production deployment, release and merge remain unperformed. The AndroidX WebView proxy API still does not prove that every actual WebView TLS socket used the proxy or that its peer IP was pinned; this limitation remains explicit.
+- PR #23 remains open/Draft/unmerged; base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
