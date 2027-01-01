@@ -475,6 +475,90 @@ sealed class ScriptStep {
         }
     }
 
+    /**
+     * Run an explicitly approved command in the user's Termux installation.
+     * Arguments are passed as argv, never through a shell command string.
+     */
+    data class TermuxCommand(
+        val executable: String,
+        val arguments: List<String>,
+        val workingDirectory: String = "~",
+        val timeoutMs: Long = 30_000L,
+        val maxOutputChars: Int = 12_000,
+        val label: String,
+        val storeStdoutAs: String? = null,
+        val storeStderrAs: String? = null,
+        val storeExitCodeAs: String? = null,
+        override val id: String = java.util.UUID.randomUUID().toString()
+    ) : ScriptStep() {
+        override suspend fun executeTool(ctx: ToolExecutionContext): ToolResult {
+            if (arguments.size > com.minis.aiautomationhub.workspace.TermuxCommandPolicy.MAX_ARGUMENTS ||
+                arguments.any { it.contains("{{secret:", ignoreCase = true) ||
+                    hasSecretDerivedSubstitution(it, ctx::isSecretDerived) }
+            ) {
+                throw ScriptExecutionException("Termux command arguments are invalid or contain secret-derived data")
+            }
+            val resolvedArguments = arguments.map(ctx::resolve)
+            if (resolvedArguments.indices.any { resolvedArguments[it] != ctx.resolveMasked(arguments[it]) }) {
+                throw ScriptExecutionException("Termux command arguments cannot contain secrets")
+            }
+            val request = com.minis.aiautomationhub.workspace.TermuxCommandRequest(
+                executable = executable,
+                arguments = resolvedArguments,
+                workingDirectory = ctx.resolve(workingDirectory),
+                timeoutMs = timeoutMs,
+                maxOutputChars = maxOutputChars,
+                label = ctx.resolveMasked(label)
+            )
+            when (val validation = com.minis.aiautomationhub.workspace.TermuxCommandPolicy.validate(request)) {
+                is com.minis.aiautomationhub.workspace.TermuxCommandPolicyResult.Rejected ->
+                    throw ScriptExecutionException(validation.message)
+                com.minis.aiautomationhub.workspace.TermuxCommandPolicyResult.Allowed -> Unit
+            }
+            fun validVariable(name: String?): Boolean =
+                name == null || Regex("^[A-Za-z_][A-Za-z0-9_]{0,127}$").matches(name)
+            if (!validVariable(storeStdoutAs) || !validVariable(storeStderrAs) || !validVariable(storeExitCodeAs)) {
+                throw ScriptExecutionException("Termux output variable name is invalid")
+            }
+            val prompt = "Разрешить выполнить команду в Termux?\nМетка: ${request.label.take(80)}\nИсполняемый файл: ${request.executable.substringAfterLast('/')}\nАргументов: ${request.arguments.size}\nРабочий каталог: ${ctx.resolveMasked(workingDirectory).take(160)}"
+            val handler = ctx.confirmationHandler ?: run {
+                ctx.saveCheckpoint()
+                throw ConfirmationRequiredException(prompt, id)
+            }
+            if (!handler(id, prompt)) throw ActionRejectedException(id, "Termux command rejected by user")
+
+            return when (val outcome = ctx.host.executeTermux(request, approved = true)) {
+                is com.minis.aiautomationhub.workspace.TermuxCommandOutcome.Completed -> {
+                    storeStdoutAs?.let {
+                        ctx.variables[it] = ScriptValue.Str(outcome.stdout)
+                        ctx.markSecretDerived(it)
+                    }
+                    storeStderrAs?.let {
+                        ctx.variables[it] = ScriptValue.Str(outcome.stderr)
+                        ctx.markSecretDerived(it)
+                    }
+                    storeExitCodeAs?.let { ctx.variables[it] = ScriptValue.Num(outcome.exitCode.toDouble()) }
+                    if (outcome.exitCode != 0) {
+                        ToolResult.error(
+                            message = "Termux command exited with a non-zero status",
+                            metadata = mapOf("exitCode" to outcome.exitCode, "outputTruncated" to outcome.outputTruncated),
+                            failureKind = ToolFailureKind.HOST_FAILURE
+                        )
+                    } else {
+                        ToolResult.success(
+                            output = "Termux command completed (exit 0; output ${outcome.stdout.length + outcome.stderr.length} characters)",
+                            metadata = mapOf("exitCode" to outcome.exitCode, "outputTruncated" to outcome.outputTruncated)
+                        )
+                    }
+                }
+                is com.minis.aiautomationhub.workspace.TermuxCommandOutcome.Failed ->
+                    ToolResult.error("Termux command failed (${outcome.code})", metadata = mapOf("code" to outcome.code), failureKind = ToolFailureKind.HOST_FAILURE)
+                is com.minis.aiautomationhub.workspace.TermuxCommandOutcome.TimedOutMayStillBeRunning ->
+                    ToolResult.error("Termux command timed out; it may still be running", metadata = mapOf("timeoutMs" to outcome.timeoutMs, "mayStillBeRunning" to true), failureKind = ToolFailureKind.TIMEOUT)
+            }
+        }
+    }
+
     /** Запустить установленное приложение по имени пакета. */
     data class LaunchApp(
         val packageName: String,
