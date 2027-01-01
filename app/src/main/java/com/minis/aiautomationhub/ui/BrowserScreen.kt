@@ -360,7 +360,8 @@ fun BrowserScreen() {
         // Compose state is shared across profile-scoped WebViews. Clear it synchronously
         // before publishing the new owner, so the previous profile's URL/approval cannot
         // be attributed to the new profile during the LaunchedEffect setup window.
-        proxyReady = false
+        // Keep proxyReady unchanged: the process-wide proxy survives profile switches and
+        // its one-time installation effect is intentionally not restarted for each WebView.
         proxyVerified = false
         proxyTransportVerified = false
         pageLoading = false
