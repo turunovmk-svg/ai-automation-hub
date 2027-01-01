@@ -706,10 +706,10 @@ sealed class ScriptStep {
                     )
                 }
             }
-            val confirmedOrigin = if (operation != BrowserOperation.READ_TEXT) {
-                val origin = BrowserAutomationCoordinator.currentOrigin()
-                    ?: throw ScriptExecutionException("Browser Manager has no active HTTPS page")
-                val prompt = operation.confirmationPrompt(origin, ctx.resolveMasked(selector).take(160))
+            val confirmedPage = if (operation != BrowserOperation.READ_TEXT) {
+                val snapshot = BrowserAutomationCoordinator.currentPageSnapshot()
+                    ?: throw ScriptExecutionException("Browser Manager has no active HTTPS page snapshot")
+                val prompt = operation.confirmationPrompt(snapshot.origin, ctx.resolveMasked(selector).take(160))
                 val handler = ctx.confirmationHandler ?: run {
                     // Persist the exact execution state before pausing for approval,
                     // just like other side-effecting confirmation-gated steps.
@@ -717,7 +717,7 @@ sealed class ScriptStep {
                     throw ConfirmationRequiredException(prompt, id)
                 }
                 if (!handler(id, prompt)) throw ActionRejectedException(id, "Browser action rejected by user")
-                origin
+                snapshot
             } else null
             val result = ctx.host.executeBrowser(
                 BrowserActionRequest(
@@ -725,8 +725,10 @@ sealed class ScriptStep {
                     selector = resolvedSelector,
                     value = resolvedValue,
                     maxChars = 12_000,
-                    confirmationAlreadyGranted = confirmedOrigin != null,
-                    confirmedOrigin = confirmedOrigin
+                    confirmationAlreadyGranted = confirmedPage != null,
+                    confirmedOrigin = confirmedPage?.origin,
+                    confirmedUrl = confirmedPage?.url,
+                    confirmedPageGeneration = confirmedPage?.pageGeneration
                 )
             )
             if (!result.success) throw ScriptExecutionException("Browser action failed")
