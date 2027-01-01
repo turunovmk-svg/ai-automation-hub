@@ -36,7 +36,7 @@ class ToolExecutionContractTest {
 
         assertEquals(ToolCapability.NETWORK_WRITE, post.capability)
         assertEquals(ToolRetrySafety.REQUIRES_IDEMPOTENCY_KEY, post.retrySafety)
-        assertEquals(ToolRetrySafety.REQUIRES_IDEMPOTENCY_KEY, publish.retrySafety)
+        assertEquals(ToolRetrySafety.NEVER_AUTOMATIC, publish.retrySafety)
         assertTrue(post.requiresConfirmation)
         assertTrue(publish.requiresConfirmation)
     }
