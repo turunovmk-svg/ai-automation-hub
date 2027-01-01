@@ -74,7 +74,7 @@ object ScriptTransfer {
             if (inString) {
                 when {
                     escaped -> escaped = false
-                    char == '\\\\' -> escaped = true
+                    char == '\\' -> escaped = true
                     char == '"' -> inString = false
                 }
                 continue
