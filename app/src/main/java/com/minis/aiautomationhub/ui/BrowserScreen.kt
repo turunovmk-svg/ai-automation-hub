@@ -894,16 +894,23 @@ fun BrowserScreen() {
                             clearingSession = false
                             showClearConfirmation = false
                         } else {
-                            activeSession.clearBrowsingData {
+                            activeSession.clearBrowsingData { clearResult ->
                                 browser.post {
-                                    browser.clearCache(true)
-                                    browser.clearHistory()
-                                    browser.loadUrl("about:blank")
-                                    currentUrl = ""
-                                    address = "https://example.com"
-                                    pageTitle = "Сессия очищена"
-                                    pageText = ""
-                                    error = null
+                                    // Cache/history can be cleared even when one profile store
+                                    // reports failure, but never show an unqualified success.
+                                    runCatching { browser.clearCache(true) }
+                                    runCatching { browser.clearHistory() }
+                                    if (clearResult.success) {
+                                        browser.loadUrl("about:blank")
+                                        currentUrl = ""
+                                        address = "https://example.com"
+                                        pageTitle = "Сессия очищена"
+                                        pageText = ""
+                                        error = null
+                                    } else {
+                                        error = "Очистка выполнена частично. Не удалось очистить: " +
+                                            clearResult.failedOperations.joinToString(", ")
+                                    }
                                     clearingSession = false
                                     showClearConfirmation = false
                                 }
