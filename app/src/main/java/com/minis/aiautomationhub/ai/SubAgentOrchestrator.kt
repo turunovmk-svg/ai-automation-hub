@@ -165,25 +165,24 @@ class SubAgentOrchestrator(
         val limit = budget.maxSynthesisInputChars
         val headings = reports.map { report ->
             buildString {
-                append("\\n### ")
+                appendLine()
+                append("### ")
                 append(report.role.title)
                 append(" — ")
-                append(report.status)
-                append('\\n')
-                report.error?.take(120)?.let { append("Ошибка: ").append(it).append('\\n') }
+                appendLine(report.status)
+                report.error?.take(120)?.let { append("Ошибка: ").appendLine(it) }
             }
         }
         val taskPrefix = "Задача пользователя:\\n"
         val taskSuffix = if (task.length > limit) "\\n[Задача сокращена]" else ""
         val fixedLength = taskPrefix.length + taskSuffix.length + headings.sumOf { it.length }
-        // Budgets are validated on entry; reserve space for all headings even with errors.
         val availableForContent = (limit - fixedLength).coerceAtLeast(0)
         val taskBudget = minOf(task.length, availableForContent / 2)
         var remaining = availableForContent - taskBudget
         val reportBudgets = IntArray(reports.size)
         for (index in reports.indices) {
             val reportsLeft = reports.size - index
-            reportBudgets[index] = if (reportsLeft == 0) 0 else remaining / reportsLeft
+            reportBudgets[index] = remaining / reportsLeft
             remaining -= reportBudgets[index]
         }
 
