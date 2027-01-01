@@ -15,6 +15,31 @@ class ScriptGraphValidatorTest {
     private fun delay(id: String) = ScriptStep.Delay(1000L, id = id)
 
     @Test
+    fun `Termux command is validated before workflow execution`() {
+        val valid = ScriptDefinition(
+            id = "termux-valid",
+            name = "Termux",
+            steps = listOf(ScriptStep.TermuxCommand(
+                executable = "\$PREFIX/bin/python",
+                arguments = listOf("--version"),
+                workingDirectory = "~/project",
+                label = "Check Python",
+                id = "termux-step"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(valid).none { it.severity == Severity.ERROR })
+
+        val invalid = valid.copy(steps = listOf(ScriptStep.TermuxCommand(
+            executable = "/system/bin/sh",
+            arguments = listOf("{{secret:API_TOKEN}}"),
+            workingDirectory = "~/../outside",
+            label = "",
+            id = "termux-invalid"
+        )))
+        assertTrue(ScriptGraphValidator.validate(invalid).any { it.stepId == "termux-invalid" && it.severity == Severity.ERROR })
+    }
+
+    @Test
     fun `valid script has no errors`() {
         val script = ScriptDefinition(
             id = "s1",
