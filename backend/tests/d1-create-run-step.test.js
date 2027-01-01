@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { D1RunStorage } from '../dist/workflow/d1-storage.js'
+import { InMemoryRunStorage } from '../dist/workflow/storage.js'
 
 describe('D1RunStorage.createRunStep SQL', () => {
   it('binds exactly one parameter for each SQL placeholder', async () => {
@@ -101,4 +102,54 @@ describe('D1RunStorage.createRunStep SQL', () => {
     assert.equal(run.maxAttempts, 5)
   })
 
+})
+
+
+describe('InMemoryRunStorage exhausted-attempt lease recovery', () => {
+  async function createExhaustedRun(status, leaseUntil) {
+    const storage = new InMemoryRunStorage()
+    const created = await storage.createRunWithIdempotencyKey(
+      'lease-regression-' + status + '-' + String(leaseUntil),
+      'request-hash',
+      { workflowId: 'wf-lease', workflowVersion: 1, attempt: 1, maxAttempts: 1 }
+    )
+    assert.equal(created.created, true)
+    const run = created.run
+    await storage.updateRun(run.id, {
+      status,
+      leaseToken: status === 'running' ? 'live-token' : undefined,
+      leaseUntil,
+    })
+    return { storage, run }
+  }
+
+  it('does not fail a run with an active lease when a duplicate delivery sees exhausted attempts', async () => {
+    const now = '2027-01-01T12:00:00.000Z'
+    const { storage, run } = await createExhaustedRun('running', '2027-01-01T12:05:00.000Z')
+
+    const result = await storage.claimRun(run.id, 'duplicate-token', now, '2027-01-01T12:01:00.000Z')
+    const after = await storage.getById(run.id)
+
+    assert.deepEqual(result, { ok: false })
+    assert.equal(after.status, 'running')
+    assert.equal(after.leaseToken, 'live-token')
+    assert.equal(after.leaseUntil, '2027-01-01T12:05:00.000Z')
+    assert.equal(after.finishedAt, undefined)
+  })
+
+  it('terminalizes an exhausted run only after its lease has expired', async () => {
+    const now = '2027-01-01T12:00:00.000Z'
+    const { storage, run } = await createExhaustedRun('running', '2027-01-01T11:59:00.000Z')
+
+    const result = await storage.claimRun(run.id, 'recovery-token', now, '2027-01-01T12:01:00.000Z')
+    const after = await storage.getById(run.id)
+
+    assert.deepEqual(result, { ok: false })
+    assert.equal(after.status, 'failed')
+    assert.equal(after.error.code, 'MAX_ATTEMPTS_EXHAUSTED')
+    assert.equal(after.error.retryable, false)
+    assert.equal(after.leaseToken, undefined)
+    assert.equal(after.leaseUntil, undefined)
+    assert.ok(after.finishedAt)
+  })
 })
