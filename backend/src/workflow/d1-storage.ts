@@ -401,13 +401,33 @@ export class D1RunStorage implements RunStorage {
     ).bind(leaseToken, leaseUntil, now, runId, now).run();
 
     if ((result.meta?.changes ?? 0) === 0) {
-      // Если исчерпаны попытки, помечаем run как failed
-      const existing = await this.getById(runId)
-      if (existing && existing.attempt! >= (existing.maxAttempts ?? 5)) {
-        await this.db.prepare(
-          `UPDATE workflow_runs SET status = 'failed' WHERE id = ?`
-        ).bind(runId).run()
-      }
+      // Exhausted attempts may be terminalized only when the run is still eligible
+      // for recovery: queued, or running with an expired lease. Never fail an
+      // actively leased run just because another delivery observed max attempts.
+      // Repeat the eligibility predicate in SQL so the decision is atomic under races.
+      await this.db.prepare(
+        `UPDATE workflow_runs
+         SET status = 'failed',
+             error = ?,
+             finished_at = ?,
+             lease_token = NULL,
+             lease_until = NULL
+         WHERE id = ?
+           AND attempt >= max_attempts
+           AND (
+             status = 'queued'
+             OR (status = 'running' AND lease_until IS NOT NULL AND lease_until < ?)
+           )`
+      ).bind(
+        JSON.stringify({
+          code: 'MAX_ATTEMPTS_EXHAUSTED',
+          message: 'Workflow run exhausted its retry budget before recovery.',
+          retryable: false,
+        }),
+        now,
+        runId,
+        now
+      ).run();
       return { ok: false };
     }
 
