@@ -56,7 +56,7 @@ data class ToolExecutionContract(
 
         fun forStep(step: ScriptStep): ToolExecutionContract = when (step) {
             is ScriptStep.SetVariable -> contract(ToolCapability.LOCAL_STATE, ToolSideEffect.LOCAL, ToolRetrySafety.NEVER_AUTOMATIC, false)
-            is ScriptStep.Notification -> contract(ToolCapability.LOCAL_NOTIFICATION, ToolSideEffect.EXTERNAL, ToolRetrySafety.REQUIRES_IDEMPOTENCY_KEY, true)
+            is ScriptStep.Notification -> contract(ToolCapability.LOCAL_NOTIFICATION, ToolSideEffect.EXTERNAL, ToolRetrySafety.NEVER_AUTOMATIC, true)
             is ScriptStep.Delay -> contract(ToolCapability.WAIT, ToolSideEffect.NONE, ToolRetrySafety.SAFE_IF_TRANSPORT_CONFIRMS_NO_EFFECT, false, timeout = 120_000L)
             is ScriptStep.Log -> contract(ToolCapability.AUDIT_LOG, ToolSideEffect.LOCAL, ToolRetrySafety.SAFE_IF_TRANSPORT_CONFIRMS_NO_EFFECT, false)
             is ScriptStep.Condition, is ScriptStep.Loop, is ScriptStep.Foreach, is ScriptStep.UserConfirmation ->
@@ -93,7 +93,7 @@ data class ToolExecutionContract(
                 )
             }
             is ScriptStep.LaunchApp -> contract(ToolCapability.APP_LAUNCH, ToolSideEffect.EXTERNAL, ToolRetrySafety.NEVER_AUTOMATIC, true)
-            is ScriptStep.XPublishText -> contract(ToolCapability.EXTERNAL_PUBLISH, ToolSideEffect.EXTERNAL, ToolRetrySafety.REQUIRES_IDEMPOTENCY_KEY, true)
+            is ScriptStep.XPublishText -> contract(ToolCapability.EXTERNAL_PUBLISH, ToolSideEffect.EXTERNAL, ToolRetrySafety.NEVER_AUTOMATIC, true)
         }
 
         private fun contract(
