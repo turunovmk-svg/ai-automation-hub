@@ -710,6 +710,44 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `independent postcondition verifier marks only observed outcomes verified`() = runTest {
+        val script = ScriptDefinition(
+            id = "independent-verification",
+            name = "Independent verification",
+            steps = listOf(ScriptStep.Log("write completed", id = "verified-log"))
+        )
+        val result = ScriptEngine(
+            host,
+            postconditionVerifier = StepPostconditionVerifier { step, toolResult, _ ->
+                step.id == "verified-log" && toolResult.success
+            }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(setOf("verified-log"), result.verification.verifiedStepIds)
+        assertTrue(result.verification.unverifiedStepIds.isEmpty())
+    }
+
+    @Test
+    fun `independent postcondition verifier failure fails closed`() = runTest {
+        val script = ScriptDefinition(
+            id = "failed-independent-verification",
+            name = "Failed independent verification",
+            steps = listOf(ScriptStep.Log("claimed success", id = "unverified-log"))
+        )
+        val result = ScriptEngine(
+            host,
+            postconditionVerifier = StepPostconditionVerifier { _, _, _ -> false }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("STEP_POSTCONDITION_FAILED", result.error)
+        assertTrue(result.toolResults.any {
+            !it.success && it.error == "Постусловие не подтверждено независимой проверкой"
+        })
+    }
+
+    @Test
     fun `checkpoint listener invoked per top-level step`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Чекпоинты",
