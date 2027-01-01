@@ -1,6 +1,8 @@
 package com.minis.aiautomationhub.script
 
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -626,6 +628,32 @@ class ScriptEngineTest {
         assertEquals(ScriptStatus.FAILED, result.status)
         assertTrue(result.error?.contains("Количество итераций Loop должно быть") == true)
         assertTrue("An oversized loop must not silently run only a prefix", result.log.none { it == "iteration-must-not-run" })
+    }
+
+    @Test
+    fun `parent timeout cancels browser action instead of reporting leaf tool timeout`() = runTest {
+        val slowHost = object : ScriptHost by host {
+            override suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult {
+                delay(100)
+                return BrowserActionResult(false, "")
+            }
+        }
+        val script = ScriptDefinition(
+            id = "parent-timeout-browser",
+            name = "Parent timeout",
+            steps = listOf(
+                ScriptStep.BrowserAction(
+                    operation = BrowserOperation.READ_TEXT,
+                    id = "slow-browser-read"
+                )
+            )
+        )
+
+        val result = withTimeout(10) {
+            ScriptEngine(slowHost, confirmationHandler = { _, _ -> true }).execute(script)
+        }
+
+        assertEquals(ScriptStatus.CANCELLED, result.status)
     }
 
     @Test
