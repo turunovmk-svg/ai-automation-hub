@@ -1,12 +1,10 @@
-name: Manual Test APK
+"name": "Manual Test APK"
 
-on:
+"on":
   push:
     branches:
       - fix/p0-main-kotlin-compile-2026-12-22
-    paths:
-      - ".github/workflows/manual-test-apk.yml"
-  workflow_dispatch:
+  workflow_dispatch: {}
 
 permissions:
   contents: read
