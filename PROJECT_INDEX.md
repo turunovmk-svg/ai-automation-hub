@@ -144,3 +144,14 @@ This is the compact entry point for continuing implementation. The requirements 
 - Source audit found additional unlabeled Compose click targets in `RoutesScreen.kt`: scenario switcher rows, validation issues that open a step, connection-delete labels, editor-mode controls, and add-step controls. Added explicit button roles/action labels; the step label now ellipsizes rather than silently clipping on narrow screens.
 - These are source-level improvements only. The current verified head before this follow-up is `bc061f7a8500bbe44ad6c6d1723cc997fd9fcee6`; the pending CI run is [#52919885132](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/52919885132). Do not claim this follow-up is tested until its own exact-SHA CI passes.
 - Remaining: screen-reader/device verification, narrow-screen layout audit across every screen, standardized loading/error/empty states, and Persistent Mode runtime integration. PR #23 remains open/Draft/unmerged; `main` unchanged at `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging or device tests.
+
+
+## Block 1 — full product audit baseline (2027-01-01)
+
+- Audit: [`docs/PRODUCT_AUDIT_BLOCK1_2027-01-01.md`](docs/PRODUCT_AUDIT_BLOCK1_2027-01-01.md).
+- Audited exact source HEAD: `0e2efbc78fbda3c75e20d6ab0b7b69e66d311741`; GitHub Actions [#1971](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53132599330) passed on that exact SHA.
+- Inventory: 361 tracked files, 133 production Kotlin source files, 103 JVM test source files, 68 backend files; one Android module (`:app`). These are repository-tree counts, not a quality score.
+- Initial status matrix: workflow engine, Persistent Agent, AI orchestration, Browser Manager (product-wide acceptance), backend deployment parity, integrations, local llama.cpp, schedules, permissions, UX/accessibility and release readiness remain PARTIAL or UNVERIFIED as specified in the audit.
+- Critical gaps: iteration-aware Loop/Foreach resume with no-replay guarantees; deployed Worker/D1/auth parity and owner-scoped access; actual WebView socket/IP pinning; real native llama.cpp inference; Persistent Agent runtime recovery; TalkBack/narrow-screen/device lifecycle checks.
+- Block 1 remains **IN PROGRESS** until every requirement in the ledger and every screen/action/dialog is mapped to current source, evidence and a status. No completion percentage is asserted from file counts.
+- PR #23 remains open/Draft/unmerged; base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device testing, merge, deployment or release.

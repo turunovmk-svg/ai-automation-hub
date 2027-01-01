@@ -10,11 +10,11 @@
     "base_branch": "main",
     "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
   },
-  "head_at_checkpoint_start": "928ab5f2c30cde77e3e0783ea659d420223b225b",
+  "head_at_checkpoint_start": "0e2efbc78fbda3c75e20d6ab0b7b69e66d311741",
   "latest_verified_ci": {
-    "run_id": 53124219937,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53124219937",
-    "head_sha": "928ab5f2c30cde77e3e0783ea659d420223b225b",
+    "run_id": 53132599330,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53132599330",
+    "head_sha": "0e2efbc78fbda3c75e20d6ab0b7b69e66d311741",
     "android": "success",
     "backend": "success",
     "backend_http_smoke_tests": "success",
@@ -30,17 +30,18 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Run one final exact-head GitHub Actions verification after the documentation-only checkpoint commits.",
-    "Actual WebView socket/IP pinning remains unproven; the UI states this limitation and automation fails closed when CONNECT evidence is absent.",
-    "Production backend source/config parity and authenticated owner-scoped storage require authorized end-to-end verification; do not deploy without explicit user approval.",
+    "Complete requirement-by-requirement ledger reconciliation and route/screen/action/dialog ownership mapping for Block 1.",
+    "Implement iteration-aware Loop/Foreach/nested-control checkpoint resume and no-replay guarantees.",
+    "Independently verify intended deployed Worker/D1/auth configuration and authenticated owner-scoped storage before production activation.",
+    "Actual WebView socket/IP pinning remains unproven; preserve honest UI limitation and fail-closed behavior.",
     "Native llama.cpp inference, OEM/process-death behavior, TalkBack/large-font accessibility, and physical-device behavior require dedicated verification; device/APK actions remain approval-gated."
   ],
-  "current_working_head_before_next_commit": "928ab5f2c30cde77e3e0783ea659d420223b225b",
-  "pending_ci": "Source/test head 928ab5f2c30cde77e3e0783ea659d420223b225b passed Android compile/JVM tests and backend type-check/build/tests/Worker tests/SQL atomicity/HTTP smoke tests in CI run 53124219937. Documentation-only checkpoint commits follow this code head; exact final-head CI is pending. APK packaging/upload and device tests remain intentionally skipped.",
+  "current_working_head_before_next_commit": "0e2efbc78fbda3c75e20d6ab0b7b69e66d311741",
+  "pending_ci": "Exact source/test HEAD 0e2efbc78fbda3c75e20d6ab0b7b69e66d311741 passed GitHub Actions #1971 (Android compile/JVM tests and backend checks). New Block 1 audit documentation commit is pending exact-head CI. APK packaging/upload, deployment, merge and device tests remain intentionally skipped.",
   "latest_ci_run": {
-    "run_id": 53124219937,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53124219937",
-    "code_head": "928ab5f2c30cde77e3e0783ea659d420223b225b",
+    "run_id": 53132599330,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53132599330",
+    "code_head": "0e2efbc78fbda3c75e20d6ab0b7b69e66d311741",
     "android": "success",
     "backend": "success",
     "apk_packaging": "skipped",
@@ -50,7 +51,7 @@
     "status_for_final_docs_head": "pending"
   },
   "unverified_changes_after_latest_ci": [
-    "Documentation-only checkpoint commits after passing source/test head; exact final documentation HEAD must receive CI verification."
+    "Block 1 product audit/index/state documentation changes; exact resulting HEAD CI pending."
   ],
   "notes": [
     "CI #52761251541 passed on HEAD e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7: Android compile/JVM tests and backend checks/tests/HTTP smoke tests; APK packaging/upload skipped.",
@@ -74,6 +75,7 @@
     "Do not claim physical-device behavior, actual WebView socket IP pinning, production backend readiness, or native llama.cpp inference based on source CI.",
     "Browser Manager security/lifecycle batch on source/test HEAD 928ab5f2c30cde77e3e0783ea659d420223b225b passed CI #1958: Android compile/JVM tests and backend checks/tests/HTTP smoke tests. APK packaging/upload skipped.",
     "Write approvals now carry exact URL and page-generation snapshots; same-origin navigation/reload invalidates stale approvals. Tests cover page snapshot lifecycle and approval integration.",
-    "CI concurrency group versioned to v2 after an obsolete cancelled Android run left later runs pending. Keep PR open/Draft/unmerged and preserve main base SHA."
+    "CI concurrency group versioned to v2 after an obsolete cancelled Android run left later runs pending. Keep PR open/Draft/unmerged and preserve main base SHA.",
+    "Block 1 audit baseline added at source HEAD 0e2efbc78fbda3c75e20d6ab0b7b69e66d311741. Repository tree inventory: 361 tracked files, 133 production Kotlin files, 103 JVM test files, 68 backend files, one :app module. Audit status matrix and P0/P1 gaps are documented in docs/PRODUCT_AUDIT_BLOCK1_2027-01-01.md. Block 1 remains in progress until every ledger requirement and screen/action/dialog has evidence and status."
   ]
 }
