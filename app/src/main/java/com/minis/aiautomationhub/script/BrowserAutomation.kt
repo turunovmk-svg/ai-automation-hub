@@ -242,7 +242,7 @@ object BrowserAutomationCoordinator {
                 synchronized(this@BrowserAutomationCoordinator) {
                     activeExecutions[snapshot.owner]?.let { jobs ->
                         jobs.remove(operation)
-                        if (jobs.isEmpty()) activeExecutions.remove(ownerSnapshot)
+                        if (jobs.isEmpty()) activeExecutions.remove(snapshot.owner)
                     }
                 }
             }
