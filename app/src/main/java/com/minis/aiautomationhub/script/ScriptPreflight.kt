@@ -47,6 +47,7 @@ data class ScriptPreflight(
                         else -> Triple("Действие Android", "Возможное изменение данных в приложении", true)
                     }
                     is ScriptStep.LaunchApp -> Triple("Запустить приложение", "Открытие другого приложения", true)
+                    is ScriptStep.TermuxCommand -> Triple("Команда Termux", "Выполнение внешнего процесса", true)
                     is ScriptStep.XPublishText -> Triple("Публикация в X", "Публикация во внешнем сервисе", true)
                     is ScriptStep.Notification -> Triple("Показать уведомление", "Локальное уведомление", true)
                     is ScriptStep.SetVariable -> Triple("Установить переменную", "Изменение внутреннего состояния сценария", false)
