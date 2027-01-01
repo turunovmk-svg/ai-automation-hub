@@ -18,6 +18,14 @@ class TermuxCommandPolicyTest {
         assertTrue(TermuxCommandPolicy.validate(request()) is TermuxCommandPolicyResult.Allowed)
     }
 
+    @Test fun expandsSymbolicTermuxPathsBeforeDispatch() {
+        val request = request(executable = "\$PREFIX/bin/python", workingDirectory = "~/project")
+        assertEquals("/data/data/com.termux/files/usr/bin/python", TermuxCommandPolicy.resolveExecutable(request))
+        assertEquals("/data/data/com.termux/files/home/project", TermuxCommandPolicy.resolveWorkingDirectory(request))
+        assertEquals("/data/data/com.termux/files/home",
+            TermuxCommandPolicy.resolveWorkingDirectory(request(workingDirectory = "~")))
+    }
+
     @Test fun rejectsExecutableOutsideTermuxPrefix() {
         assertEquals("INVALID_EXECUTABLE",
             (TermuxCommandPolicy.validate(request(executable = "/system/bin/sh")) as TermuxCommandPolicyResult.Rejected).code)
