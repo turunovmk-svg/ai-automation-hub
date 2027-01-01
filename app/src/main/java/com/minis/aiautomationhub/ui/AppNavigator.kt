@@ -818,6 +818,9 @@ private fun ScreenContent(
                 )
             }
         }
+        HubScreenRoute.Workspace -> {
+            TerminalWorkspaceScreen(context = context)
+        }
         HubScreenRoute.Account -> {
             AnimatedVisibility(
                 visible = true,

@@ -61,6 +61,7 @@
     <string name="nav_mcp_tools">Инструменты МСР</string>
     <string name="nav_connections">Подключения</string>
     <string name="nav_permissions">Разрешения</string>
+    <string name="nav_workspace">Терминал и рабочая область</string>
     <string name="nav_more">Ещё</string>
     <string name="management_title">Управление</string>
     <string name="management_subtitle">Инструменты и настройки агента</string>

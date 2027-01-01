@@ -45,7 +45,7 @@ internal fun managementNavigationGroups(): List<ManagementRouteGroup> = listOf(
         titleRes = com.minis.aiautomationhub.R.string.management_group_tools,
         routes = listOf(
             HubScreenRoute.Integrations, HubScreenRoute.Connections, HubScreenRoute.McpTools,
-            HubScreenRoute.Browser, HubScreenRoute.Secrets
+            HubScreenRoute.Browser, HubScreenRoute.Secrets, HubScreenRoute.Workspace
         )
     ),
     ManagementRouteGroup(

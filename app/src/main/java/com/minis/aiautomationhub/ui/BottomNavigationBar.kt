@@ -82,7 +82,8 @@ enum class HubScreenRoute(
     Diagnostics(R.string.nav_diagnostics, { Build }),
     McpTools(R.string.nav_mcp_tools, { Build }),
     Connections(R.string.nav_connections, { Link }),
-    Permissions(R.string.nav_permissions, { Lock })
+    Permissions(R.string.nav_permissions, { Lock }),
+    Workspace(R.string.nav_workspace, { Build })
 }
 
 internal fun primaryNavigationRoutes(): List<HubScreenRoute> = listOf(
