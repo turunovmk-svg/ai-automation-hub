@@ -1,6 +1,11 @@
 package com.minis.aiautomationhub.script
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -97,6 +102,28 @@ class BrowserAutomationTest {
 
         gate.invalidate()
         assertFalse(gate.isCurrent(second))
+    }
+
+    @Test
+    fun `parent deadline cancellation propagates through browser coordinator`() {
+        val owner = Any()
+        BrowserAutomationCoordinator.register(owner) {
+            delay(100)
+            BrowserActionResult(true, "late result")
+        }
+        try {
+            assertThrows(TimeoutCancellationException::class.java) {
+                runBlocking {
+                    withTimeout(5) {
+                        BrowserAutomationCoordinator.execute(
+                            BrowserActionRequest(operation = BrowserOperation.READ_TEXT)
+                        )
+                    }
+                }
+            }
+        } finally {
+            BrowserAutomationCoordinator.unregister(owner)
+        }
     }
 
     @Test
