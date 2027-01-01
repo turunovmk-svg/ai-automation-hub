@@ -155,3 +155,13 @@ This is the compact entry point for continuing implementation. The requirements 
 - Critical gaps: iteration-aware Loop/Foreach resume with no-replay guarantees; deployed Worker/D1/auth parity and owner-scoped access; actual WebView socket/IP pinning; real native llama.cpp inference; Persistent Agent runtime recovery; TalkBack/narrow-screen/device lifecycle checks.
 - Block 1 remains **IN PROGRESS** until every requirement in the ledger and every screen/action/dialog is mapped to current source, evidence and a status. No completion percentage is asserted from file counts.
 - PR #23 remains open/Draft/unmerged; base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No APK packaging, device testing, merge, deployment or release.
+
+
+## Block 1 audit reconciliation — 2027-01-01
+
+- Audit baseline: [`docs/PRODUCT_AUDIT_BLOCK1_2027-01-01.md`](docs/PRODUCT_AUDIT_BLOCK1_2027-01-01.md); route map: [`docs/design/ROUTE_MAP_PACKAGE1.md`](docs/design/ROUTE_MAP_PACKAGE1.md).
+- Confirmed from `backend/CLOUDFLARE_READINESS.md`: live Worker configuration/schema has a documented hard blocker — `AUTH_SECRET` was absent from the observed workflow Worker secret inventory, migration `009_workflow_ownership.sql` was not recorded as applied, and `owner_id` was absent from live workflow/run/idempotency tables. Do not deploy or mutate live resources; the issue requires authorized reconciliation of issuer, Worker, D1 and auth configuration.
+- Current source confirms `McpToolsScreen` refresh/connect routes are implemented; older route-map notes calling them no-ops are historical. End-to-end invocation remains unverified.
+- Confirmed UI ownership defect: `IntegrationsScreen`'s add/setup callback routes directly to Secrets rather than an integration-specific setup path.
+- Sampled callback-default scan found empty-lambda defaults in Home, History, Settings and Secrets. These are not automatically defects; all production call sites must be checked before the screen/action inventory can close.
+- Block 1 remains IN PROGRESS: reconcile all canonical ledger rows with current evidence and map every visible screen/action/dialog. No guessed overall readiness percentage.

@@ -54,8 +54,8 @@ Statuses: **VERIFIED** means the specific claim has direct evidence; **PARTIAL**
 ### P0 — execution correctness and no duplicate side effects
 The roadmap and requirements ledger explicitly state that Loop/Foreach continuation remains fail-closed when the checkpoint lacks an exact iteration/control-flow cursor. That safe refusal must not be loosened until checkpoint schema, serialization, cursor semantics, and multi-position interruption/resume tests are implemented together.
 
-### P0 — production backend source/config parity
-Checked-in backend code and the deployed service/configuration have not been independently reconciled for the intended authentication and owner-scoping contract. Local CI smoke tests are not evidence of production configuration. Keep production activation disabled until authorized independent verification is available.
+### P0 — production backend source/config parity (documented hard blocker)
+`backend/CLOUDFLARE_READINESS.md` records prior read-only live inspection: the deployed workflow Worker secret inventory showed `API_TOKEN` but not `AUTH_SECRET`; the account issuer Worker configured in the repository was not deployed in that account; live `d1_migrations` recorded only 001–008 while migration `009_workflow_ownership.sql` was not applied; and `owner_id` was absent from live `workflows`, `workflow_runs`, and `idempotency_keys` although current source queries rely on those columns. This is a concrete runtime/schema/auth blocker, not merely missing evidence. Do not deploy, mutate live resources, invent or replace secrets, or activate production. Resolution requires explicit authorization and controlled verification against the intended account issuer, Worker bindings, D1 schema and owner-scoped requests.
 
 ### P1 — browser network guarantee
 Current proxy/CONNECT evidence does not prove that the actual WebView TLS socket used the expected tunnel or that its socket IP was pinned. UI messaging and fail-closed behavior must remain honest; this cannot be marked VERIFIED from source CI.
@@ -80,7 +80,15 @@ Source-level Compose semantics/tests do not prove TalkBack, font scaling, 320–
 7. **UX/accessibility:** audit each route and action for real behavior, labels, loading/error/empty/retry states, narrow layouts, font scale and TalkBack.
 8. **Final acceptance:** exact-head source CI; full test matrix; authorized device/service checks; requirement-by-requirement evidence and residual-risk report.
 
-## 6. Exit criteria for Block 1
+## 6. Screen/navigation observations from current source
+
+- The existing route map documents all 17 `HubScreenRoute` values and the four-item primary dock. It is a useful route ownership baseline, but it is dated and must be reconciled against current source before Block 1 closes.
+- Current `AppNavigator.kt` wires `IntegrationsScreen.onOpenSecrets` directly to `HubScreenRoute.Secrets`; the screen's add/setup entry therefore does not open an integration-specific setup flow. This is a confirmed UX ownership defect, not evidence that the integration itself is configured.
+- `McpToolsScreen` currently has a real refresh path (`listConnections`/`listTools`) and a connect-server route; previous route-map notes calling refresh/detail no-ops are historical and must not be repeated as current findings. Actual end-to-end invocation still needs a complete integration test.
+- A sampled source scan found several composable callback parameters with default empty lambdas in Home, History, Settings and Secrets. These defaults are not by themselves defects; Block 1 must check each call site to prove the production navigator supplies the required callbacks and no visible action silently does nothing.
+- Source-level accessibility labels and semantics have received fixes, but no source scan substitutes for a screen-by-screen action inventory or TalkBack/device test.
+
+## 7. Exit criteria for Block 1
 
 This audit establishes the initial module-level baseline, but Block 1 is **IN PROGRESS**, not closed, until:
 - every requirement in `docs/REQUIREMENTS_LEDGER.md` is reconciled to current implementation paths, an evidence link/SHA, and one status;
