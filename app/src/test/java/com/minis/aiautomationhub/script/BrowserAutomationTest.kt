@@ -229,20 +229,31 @@ class BrowserAutomationTest {
     }
 
     @Test
-    fun `coordinator exposes only the active browser origin and clears it on unregister`() {
+    fun `coordinator captures exact page snapshot and clears it on unregister`() {
         val owner = Any()
         BrowserAutomationCoordinator.register(
             ownerToken = owner,
-            currentOrigin = { "https://accounts.example.com:8443" }
+            currentOrigin = { "https://accounts.example.com:8443" },
+            currentUrl = { "https://accounts.example.com:8443/settings?private=not-a-prompt-value" },
+            currentPageGeneration = { 17 }
         ) { request ->
             BrowserActionResult(true, request.operation.wireName)
         }
         try {
             assertTrue(BrowserAutomationCoordinator.currentOrigin() == "https://accounts.example.com:8443")
+            assertEquals(
+                BrowserPageSnapshot(
+                    url = "https://accounts.example.com:8443/settings?private=not-a-prompt-value",
+                    pageGeneration = 17,
+                    origin = "https://accounts.example.com:8443"
+                ),
+                BrowserAutomationCoordinator.currentPageSnapshot()
+            )
         } finally {
             BrowserAutomationCoordinator.unregister(owner)
         }
         assertTrue(BrowserAutomationCoordinator.currentOrigin() == null)
+        assertTrue(BrowserAutomationCoordinator.currentPageSnapshot() == null)
     }
 
     @Test
