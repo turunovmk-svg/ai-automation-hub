@@ -32,6 +32,7 @@ class AuthorizationChecker(
     private val securityEvents = ConcurrentHashMap<String, SecurityEvent>()
     private val callCounters = ConcurrentHashMap<String, MutableList<Long>>()
     private val sessionCounters = ConcurrentHashMap<String, MutableList<Long>>()
+    private val pendingConfirmations = PendingConfirmationRegistry()
 
     companion object {
         val rules: Map<String, SecurityRule> = mapOf(
@@ -145,6 +146,7 @@ class AuthorizationChecker(
         ) {
             val confirmationId = java.util.UUID.randomUUID().toString()
             val expiresAt = Instant.now().plusSeconds(300) // 5 минут на подтверждение
+            pendingConfirmations.register(confirmationId, expiresAt)
             val decision = SecurityDecision.RequiresConfirmation(
                 confirmationId = confirmationId,
                 prompt = rule.permissionRequirement.description,
@@ -198,19 +200,24 @@ class AuthorizationChecker(
      * @return обновлённое решение (разрешено или отклонено)
      */
     fun confirmOperation(confirmationId: String, userApproved: Boolean): SecurityDecision {
-        if (userApproved) {
+        // A confirmation is a short-lived, single-use capability. A guessed, replayed or
+        // expired identifier must never turn an arbitrary request into an allowed action.
+        val validTicket = pendingConfirmations.consume(confirmationId, Instant.now())
+        if (userApproved && validTicket) {
             return SecurityDecision.Allowed(
                 reason = "Операция подтверждена пользователем",
                 conditions = mapOf("confirmedByUser" to true)
             )
-        } else {
-            return SecurityDecision.Denied(
-                reason = "Операция отклонена пользователем",
-                requiredPermission = null,
-                requiredRiskLevel = null,
-                canRequestConfirmation = false
-            )
         }
+        return SecurityDecision.Denied(
+            reason = when {
+                !userApproved -> "Операция отклонена пользователем"
+                else -> "Подтверждение недействительно, истекло или уже использовано"
+            },
+            requiredPermission = null,
+            requiredRiskLevel = null,
+            canRequestConfirmation = false
+        )
     }
 
     /**
@@ -438,3 +445,23 @@ fun SecurityContext.create(
     riskLevel = riskLevel,
     permissionRequirement = permissionRequirement
 )
+
+
+/**
+ * Process-local single-use confirmation tickets. Ticket IDs are random capabilities;
+ * they expire quickly and are removed on the first decision to prevent replay.
+ */
+internal class PendingConfirmationRegistry {
+    private val tickets = ConcurrentHashMap<String, Instant>()
+
+    fun register(id: String, expiresAt: Instant) {
+        if (id.isBlank()) return
+        tickets[id] = expiresAt
+    }
+
+    fun consume(id: String, now: Instant): Boolean {
+        if (id.isBlank()) return false
+        val expiry = tickets.remove(id) ?: return false
+        return now.isBefore(expiry)
+    }
+}
