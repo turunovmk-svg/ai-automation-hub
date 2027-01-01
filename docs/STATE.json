@@ -10,7 +10,7 @@
     "base_branch": "main",
     "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
   },
-  "head_at_checkpoint_start": "0fec3228d706fcf4a515eaec7e9f68aa98853083",
+  "head_at_checkpoint_start": "736e1b1564715b8da950d2344497f8fcc010af5f",
   "latest_verified_ci": {
     "run_id": 53122210760,
     "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53122210760",
@@ -29,26 +29,29 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Obtain exact-head CI after this documentation checkpoint; fix any failures.",
-    "Browser Manager source/test lifecycle cancellation, bounded metadata history, and profile isolation policy have CI coverage; actual WebView socket pinning remains unproven.",
-    "Do not package/upload APK, install on device, or run physical-device tests without explicit user approval.",
-    "Continue broader roadmap acceptance: production backend source/config/auth parity, native on-device llama.cpp inference, accessibility/TalkBack/large-font review, process-death/OEM recovery, and full route/UI state audit."
+    "Exact-head GitHub Actions verification after the Browser Manager security/lifecycle batch and documentation checkpoint.",
+    "Actual WebView socket/IP pinning remains unproven; the UI now states this limitation and automation fails closed when CONNECT evidence is absent.",
+    "Production backend source/config parity and authenticated owner-scoped storage require authorized end-to-end verification; do not deploy without explicit user approval.",
+    "Native llama.cpp inference, OEM/process-death behavior, TalkBack/large-font accessibility, and physical-device behavior require dedicated verification; device/APK actions remain approval-gated."
   ],
-  "current_working_head_before_next_commit": "0fec3228d706fcf4a515eaec7e9f68aa98853083",
-  "pending_ci": "Documentation checkpoint follows source/test HEAD 0fec3228d706fcf4a515eaec7e9f68aa98853083; exact-head CI for the resulting documentation commit must pass before treating final repository HEAD as verified.",
+  "current_working_head_before_next_commit": "736e1b1564715b8da950d2344497f8fcc010af5f",
+  "pending_ci": "Source/test head 736e1b1564715b8da950d2344497f8fcc010af5f adds DOM-level sensitive-field rejection, selector-after-variable-resolution validation, shared process-wide proxy lifecycle across profile switches, and fail-closed partial session clearing. Documentation commits follow this source/test head; exact final-head CI must pass before acceptance.",
   "latest_ci_run": {
-    "run_id": 53122210760,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53122210760",
-    "code_head": "0fec3228d706fcf4a515eaec7e9f68aa98853083",
-    "backend": "success",
-    "android": "success",
+    "run_id": 53123609941,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53123609941",
+    "code_head": "736e1b1564715b8da950d2344497f8fcc010af5f",
+    "backend": "pending",
+    "android": "pending",
     "apk_packaging": "skipped",
     "artifact_upload": "skipped",
     "device_test": "not_performed",
-    "status_for_new_head": "success"
+    "status_for_new_head": "pending"
   },
   "unverified_changes_after_latest_ci": [
-    "Only the documentation checkpoint commit after source/test HEAD 0fec3228d706fcf4a515eaec7e9f68aa98853083; no code changes are included in that checkpoint."
+    "Browser Manager DOM-side sensitive-field guard and resolved-selector regression test.",
+    "Stable process-wide WebView proxy lifetime across profile switches and teardown ordering.",
+    "Profile clearing hides authenticated content even when storage APIs report partial failure.",
+    "Exact-head Android/backend CI pending."
   ],
   "notes": [
     "CI #52761251541 passed on HEAD e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7: Android compile/JVM tests and backend checks/tests/HTTP smoke tests; APK packaging/upload skipped.",
