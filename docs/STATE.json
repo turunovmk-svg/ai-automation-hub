@@ -10,13 +10,14 @@
     "base_branch": "main",
     "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
   },
-  "head_at_checkpoint_start": "65e34b7d73ca549366005d760cda1b51a8a192f8",
+  "head_at_checkpoint_start": "928ab5f2c30cde77e3e0783ea659d420223b225b",
   "latest_verified_ci": {
-    "run_id": 53122210760,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53122210760",
-    "head_sha": "0fec3228d706fcf4a515eaec7e9f68aa98853083",
+    "run_id": 53124219937,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53124219937",
+    "head_sha": "928ab5f2c30cde77e3e0783ea659d420223b225b",
     "android": "success",
     "backend": "success",
+    "backend_http_smoke_tests": "success",
     "apk_packaging": "skipped",
     "artifact_upload": "skipped",
     "device_test": "not_performed"
@@ -29,30 +30,27 @@
     "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
   ],
   "open_work": [
-    "Exact-head GitHub Actions verification after the Browser Manager security/lifecycle batch and documentation checkpoint.",
+    "Run one final exact-head GitHub Actions verification after the documentation-only checkpoint commits.",
     "Actual WebView socket/IP pinning remains unproven; the UI states this limitation and automation fails closed when CONNECT evidence is absent.",
     "Production backend source/config parity and authenticated owner-scoped storage require authorized end-to-end verification; do not deploy without explicit user approval.",
     "Native llama.cpp inference, OEM/process-death behavior, TalkBack/large-font accessibility, and physical-device behavior require dedicated verification; device/APK actions remain approval-gated."
   ],
-  "current_working_head_before_next_commit": "65e34b7d73ca549366005d760cda1b51a8a192f8",
-  "pending_ci": "Source/test head 65e34b7d73ca549366005d760cda1b51a8a192f8 adds DOM-level sensitive-field rejection, resolved-selector validation, stable process-wide proxy ownership across profile switches, and synchronous reset of profile-scoped UI state before registering the replacement browser. Documentation commits follow this source/test head; exact final-head CI must pass before acceptance.",
+  "current_working_head_before_next_commit": "928ab5f2c30cde77e3e0783ea659d420223b225b",
+  "pending_ci": "Source/test head 928ab5f2c30cde77e3e0783ea659d420223b225b passed Android compile/JVM tests and backend type-check/build/tests/Worker tests/SQL atomicity/HTTP smoke tests in CI run 53124219937. Documentation-only checkpoint commits follow this code head; exact final-head CI is pending. APK packaging/upload and device tests remain intentionally skipped.",
   "latest_ci_run": {
-    "run_id": 53123609941,
-    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53123609941",
-    "code_head": "736e1b1564715b8da950d2344497f8fcc010af5f",
-    "backend": "pending",
-    "android": "pending",
+    "run_id": 53124219937,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53124219937",
+    "code_head": "928ab5f2c30cde77e3e0783ea659d420223b225b",
+    "android": "success",
+    "backend": "success",
     "apk_packaging": "skipped",
     "artifact_upload": "skipped",
     "device_test": "not_performed",
-    "status_for_new_head": "pending"
+    "status_for_code_head": "success",
+    "status_for_final_docs_head": "pending"
   },
   "unverified_changes_after_latest_ci": [
-    "Browser Manager DOM-side sensitive-field guard and resolved-selector regression test.",
-    "Stable process-wide WebView proxy lifetime across profile switches and teardown ordering.",
-    "Profile switch clears old URL/approval/page state before registering the new browser while preserving readiness of the shared installed proxy.",
-    "Profile clearing hides authenticated content even when storage APIs report partial failure.",
-    "Exact-head Android/backend CI pending."
+    "Documentation-only checkpoint commits after passing source/test head; exact final documentation HEAD must receive CI verification."
   ],
   "notes": [
     "CI #52761251541 passed on HEAD e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7: Android compile/JVM tests and backend checks/tests/HTTP smoke tests; APK packaging/upload skipped.",
@@ -73,6 +71,9 @@
     "Prior code HEAD 663a36ec9aff05e40be179cb03db0c07212b50f2 passed CI #52775034745: Android compile/JVM tests and backend checks/tests.",
     "Browser Manager lifecycle fix: coordinator tracks in-flight child operations and cancels them when the owning browser is replaced or unregistered; regression test verifies cancellation on teardown.",
     "Exact-head CI #1926 passed on 0fec3228d706fcf4a515eaec7e9f68aa98853083: Android compile/JVM tests and backend checks/tests/HTTP smoke tests passed; APK packaging/upload skipped.",
-    "Do not claim physical-device behavior, actual WebView socket IP pinning, production backend readiness, or native llama.cpp inference based on source CI."
+    "Do not claim physical-device behavior, actual WebView socket IP pinning, production backend readiness, or native llama.cpp inference based on source CI.",
+    "Browser Manager security/lifecycle batch on source/test HEAD 928ab5f2c30cde77e3e0783ea659d420223b225b passed CI #1958: Android compile/JVM tests and backend checks/tests/HTTP smoke tests. APK packaging/upload skipped.",
+    "Write approvals now carry exact URL and page-generation snapshots; same-origin navigation/reload invalidates stale approvals. Tests cover page snapshot lifecycle and approval integration.",
+    "CI concurrency group versioned to v2 after an obsolete cancelled Android run left later runs pending. Keep PR open/Draft/unmerged and preserve main base SHA."
   ]
 }
