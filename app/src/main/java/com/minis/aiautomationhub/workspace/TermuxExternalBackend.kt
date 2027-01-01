@@ -83,21 +83,28 @@ class TermuxExternalBackend(private val context: Context) {
                 "TERMUX_BUSY",
                 "Слишком много ожидающих результатов Termux; дождитесь завершения текущих команд"
             )
-        val callbackIntent = Intent(context, TermuxCommandResultService::class.java)
-            .putExtra(TermuxCommandResultService.EXTRA_EXECUTION_ID, executionId)
-        val flags = PendingIntent.FLAG_ONE_SHOT or
-            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
-        val callback = PendingIntent.getService(context, nextPendingIntentRequestCode.getAndIncrement(), callbackIntent, flags)
-        val commandIntent = Intent(ACTION_RUN_COMMAND)
-            .setClassName(TERMUX_PACKAGE, TERMUX_RUN_COMMAND_SERVICE)
-            .putExtra(EXTRA_COMMAND_PATH, request.executable)
-            .putExtra(EXTRA_ARGUMENTS, request.arguments.toTypedArray())
-            .putExtra(EXTRA_WORKDIR, request.workingDirectory)
-            .putExtra(EXTRA_BACKGROUND, true)
-            .putExtra(EXTRA_COMMAND_LABEL, request.label)
-            .putExtra(EXTRA_PENDING_INTENT, callback)
-
         try {
+            // Keep callback creation inside the cleanup boundary: PendingIntent construction
+            // can fail too, and must not leave an unreachable registry entry behind.
+            val callbackIntent = Intent(context, TermuxCommandResultService::class.java)
+                .putExtra(TermuxCommandResultService.EXTRA_EXECUTION_ID, executionId)
+            val flags = PendingIntent.FLAG_ONE_SHOT or
+                (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+            val callback = PendingIntent.getService(
+                context,
+                nextPendingIntentRequestCode.getAndIncrement(),
+                callbackIntent,
+                flags
+            )
+            val commandIntent = Intent(ACTION_RUN_COMMAND)
+                .setClassName(TERMUX_PACKAGE, TERMUX_RUN_COMMAND_SERVICE)
+                .putExtra(EXTRA_COMMAND_PATH, request.executable)
+                .putExtra(EXTRA_ARGUMENTS, request.arguments.toTypedArray())
+                .putExtra(EXTRA_WORKDIR, request.workingDirectory)
+                .putExtra(EXTRA_BACKGROUND, true)
+                .putExtra(EXTRA_COMMAND_LABEL, request.label)
+                .putExtra(EXTRA_PENDING_INTENT, callback)
+
             val started = context.startService(commandIntent)
             if (started == null) {
                 TermuxCommandResultRegistry.forget(executionId)
@@ -172,15 +179,20 @@ internal fun termuxOutcomeFromBundle(bundle: Bundle?): TermuxCommandOutcome {
     if (internalError != -1) {
         return TermuxCommandOutcome.Failed("TERMUX_EXECUTION_ERROR", "Termux не смог выполнить команду")
     }
-    val stdout = bundle.getString(TermuxExternalBackend.RESULT_STDOUT).orEmpty()
-    val stderr = bundle.getString(TermuxExternalBackend.RESULT_STDERR).orEmpty()
+    val rawStdout = bundle.getString(TermuxExternalBackend.RESULT_STDOUT).orEmpty()
+    val rawStderr = bundle.getString(TermuxExternalBackend.RESULT_STDERR).orEmpty()
     val stdoutOriginal = bundle.getString(TermuxExternalBackend.RESULT_STDOUT_ORIGINAL_LENGTH)?.toLongOrNull()
     val stderrOriginal = bundle.getString(TermuxExternalBackend.RESULT_STDERR_ORIGINAL_LENGTH)?.toLongOrNull()
+    // Treat the callback bundle as untrusted input. Bound the result before it enters UI/state;
+    // reserve stdout first, then give stderr only the remaining budget.
+    val stdout = rawStdout.take(TermuxCommandPolicy.MAX_OUTPUT_CHARS)
+    val stderr = rawStderr.take((TermuxCommandPolicy.MAX_OUTPUT_CHARS - stdout.length).coerceAtLeast(0))
     return TermuxCommandOutcome.Completed(
         exitCode = bundle.getInt(TermuxExternalBackend.RESULT_EXIT_CODE, -1),
         stdout = stdout,
         stderr = stderr,
-        outputTruncated = (stdoutOriginal != null && stdoutOriginal > stdout.length) ||
-            (stderrOriginal != null && stderrOriginal > stderr.length)
+        outputTruncated = rawStdout.length > stdout.length || rawStderr.length > stderr.length ||
+            (stdoutOriginal != null && stdoutOriginal > rawStdout.length) ||
+            (stderrOriginal != null && stderrOriginal > rawStderr.length)
     )
 }
