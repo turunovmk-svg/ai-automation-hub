@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
@@ -105,6 +106,11 @@ class TermuxExternalBackend(private val context: Context) {
         } catch (_: TimeoutCancellationException) {
             TermuxCommandResultRegistry.forget(executionId)
             TermuxCommandOutcome.TimedOutMayStillBeRunning(request.timeoutMs)
+        } catch (cancelled: CancellationException) {
+            // The caller's cancellation does not stop the external Termux process. Drop the
+            // callback registration, propagate cancellation, and never claim process termination.
+            TermuxCommandResultRegistry.forget(executionId)
+            throw cancelled
         }
     }
 
@@ -131,6 +137,8 @@ class TermuxExternalBackend(private val context: Context) {
         const val TERMUX_RESULT_BUNDLE = "com.termux.service.EXTRA_PLUGIN_RESULT_BUNDLE"
         const val RESULT_STDOUT = "com.termux.service.EXTRA_PLUGIN_RESULT_BUNDLE_STDOUT"
         const val RESULT_STDERR = "com.termux.service.EXTRA_PLUGIN_RESULT_BUNDLE_STDERR"
+        const val RESULT_STDOUT_ORIGINAL_LENGTH = "com.termux.service.EXTRA_PLUGIN_RESULT_BUNDLE_STDOUT_ORIGINAL_LENGTH"
+        const val RESULT_STDERR_ORIGINAL_LENGTH = "com.termux.service.EXTRA_PLUGIN_RESULT_BUNDLE_STDERR_ORIGINAL_LENGTH"
         const val RESULT_EXIT_CODE = "com.termux.service.EXTRA_PLUGIN_RESULT_BUNDLE_EXIT_CODE"
         const val RESULT_ERROR = "com.termux.service.EXTRA_PLUGIN_RESULT_BUNDLE_ERR"
         const val RESULT_ERROR_MESSAGE = "com.termux.service.EXTRA_PLUGIN_RESULT_BUNDLE_ERRMSG"
@@ -146,10 +154,15 @@ internal fun termuxOutcomeFromBundle(bundle: Bundle?): TermuxCommandOutcome {
     if (internalError != -1) {
         return TermuxCommandOutcome.Failed("TERMUX_EXECUTION_ERROR", "Termux не смог выполнить команду")
     }
+    val stdout = bundle.getString(TermuxExternalBackend.RESULT_STDOUT).orEmpty()
+    val stderr = bundle.getString(TermuxExternalBackend.RESULT_STDERR).orEmpty()
+    val stdoutOriginal = bundle.getString(TermuxExternalBackend.RESULT_STDOUT_ORIGINAL_LENGTH)?.toLongOrNull()
+    val stderrOriginal = bundle.getString(TermuxExternalBackend.RESULT_STDERR_ORIGINAL_LENGTH)?.toLongOrNull()
     return TermuxCommandOutcome.Completed(
         exitCode = bundle.getInt(TermuxExternalBackend.RESULT_EXIT_CODE, -1),
-        stdout = bundle.getString(TermuxExternalBackend.RESULT_STDOUT).orEmpty(),
-        stderr = bundle.getString(TermuxExternalBackend.RESULT_STDERR).orEmpty(),
-        outputTruncated = false
+        stdout = stdout,
+        stderr = stderr,
+        outputTruncated = (stdoutOriginal != null && stdoutOriginal > stdout.length) ||
+            (stderrOriginal != null && stderrOriginal > stderr.length)
     )
 }
