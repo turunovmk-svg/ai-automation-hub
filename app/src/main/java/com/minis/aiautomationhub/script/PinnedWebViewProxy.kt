@@ -214,7 +214,7 @@ class PinnedWebViewProxy : Closeable {
                         // has actually been written and flushed to the WebView socket. Before
                         // this point a failed client write must not satisfy navigation gating.
                         val output = BufferedOutputStream(socket.getOutputStream())
-                        output.write("HTTP/1.1 200 Connection Established\\r\\nProxy-Agent: AI-Automation-Hub\\r\\n\\r\\n".toByteArray(StandardCharsets.US_ASCII))
+                        output.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: AI-Automation-Hub\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
                         output.flush()
                         activeTunnelCounts.computeIfAbsent(normalizedHost) {
                             java.util.concurrent.atomic.AtomicInteger()
