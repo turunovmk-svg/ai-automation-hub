@@ -315,4 +315,43 @@ class BrowserAutomationTest {
     }
 
 
+    @Test
+    fun `profile switch cancels in-flight action even when executor instance is reused`() = runBlocking {
+        val owner = Any()
+        val started = CompletableDeferred<Unit>()
+        val executor: suspend (BrowserActionRequest) -> BrowserActionResult = {
+            started.complete(Unit)
+            delay(60_000)
+            BrowserActionResult(true, "must not survive profile switch")
+        }
+        BrowserAutomationCoordinator.register(
+            ownerToken = owner,
+            profileId = "personal",
+            actionExecutor = executor
+        )
+        val operation = async {
+            BrowserAutomationCoordinator.execute(
+                BrowserActionRequest(operation = BrowserOperation.CLICK, selector = "button.submit")
+            )
+        }
+        try {
+            started.await()
+            BrowserAutomationCoordinator.register(
+                ownerToken = owner,
+                profileId = "work",
+                actionExecutor = executor
+            )
+            var cancelled = false
+            try {
+                operation.await()
+            } catch (_: CancellationException) {
+                cancelled = true
+            }
+            assertTrue("switching profiles must cancel actions from the previous profile", cancelled)
+        } finally {
+            BrowserAutomationCoordinator.unregister(owner)
+            operation.cancel()
+        }
+    }
+
 }
