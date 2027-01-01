@@ -8,6 +8,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
@@ -48,12 +51,40 @@ class SecurityGuardCancellationTest {
     }
 
     @Test
-    fun operationWithoutCancellationAdapterIsNotReportedCancelled() {
+    fun successfulAdapterCallbackRemovesOperationAndUnknownIdFails() {
         val guard = guard()
         guard.registerCancellable("op-3", context(), cancellationHandler = { })
         // A registered adapter is present, so this is a real cancellation path.
         assertTrue(guard.cancelOperation("op-3"))
         assertFalse(guard.cancelOperation("missing"))
+    }
+
+    @Test
+    fun concurrentCancellationInvokesAdapterAtMostOnce() {
+        val guard = guard()
+        val calls = AtomicInteger()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val executor = Executors.newFixedThreadPool(2)
+        try {
+            guard.registerCancellable("op-4", context(), cancellationHandler = {
+                calls.incrementAndGet()
+                entered.countDown()
+                check(release.await(2, TimeUnit.SECONDS))
+            })
+            val first = executor.submit<Boolean> { guard.cancelOperation("op-4") }
+            assertTrue(entered.await(2, TimeUnit.SECONDS))
+            val second = executor.submit<Boolean> { guard.cancelOperation("op-4") }
+            release.countDown()
+
+            assertTrue(first.get(2, TimeUnit.SECONDS))
+            assertFalse(second.get(2, TimeUnit.SECONDS))
+            assertEquals(1, calls.get())
+            assertTrue(guard.getActiveOperations().isEmpty())
+        } finally {
+            release.countDown()
+            executor.shutdownNow()
+        }
     }
 
     private fun context() = SecurityContext(

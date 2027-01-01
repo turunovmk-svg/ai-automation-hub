@@ -66,3 +66,14 @@ The existence of ScriptEngine, MCP adapters, persistence classes or a file edito
 5. Start block 7 by auditing current terminal/Termux source paths and implementing a backend contract only where it fills a proven gap.
 6. Start block 8 by inventorying workspace/file/runtime services and hardening path/process boundaries before adding runtimes.
 7. Run exact-head GitHub Actions after coherent source changes; keep PR Draft and main unchanged.
+
+
+## Code checkpoint — partial implementation, 2027-01-01
+
+- Added `app/src/main/java/com/minis/aiautomationhub/workspace/WorkspaceFileService.kt` and `WorkspaceFileServiceTest.kt`: scoped relative paths, canonical confinement, symlink rejection, per-file/aggregate quotas, atomic writes, and explicit approval for overwrite/delete.
+- Added `TermuxCommandPolicy.kt`, `TermuxExternalBackend.kt`, and `TermuxCommandResultService.kt`, plus policy/result tests. The `RUN_COMMAND` adapter requires explicit user approval and Android's Termux permission. Result output is bounded and transport truncation is surfaced. A timeout is explicitly **not** treated as process cancellation.
+- Added a Terminal/Workspace navigation route and UI for private app workspace files plus manually confirmed Termux commands. App-private files are **not** directly accessible from Termux; no shared import/export bridge is implemented.
+- Exact-head CI #53152842298 passed at source/test HEAD `eabe5f4def1ed5ab41761ec0af45febd0f984596`; APK package/upload steps were skipped. The follow-up staged cancellation-concurrency test and docs checkpoint require a fresh exact-head CI.
+- **Block 7 status: PARTIAL.** The external Termux adapter/UI is not wired as a `ScriptStep` in AI workflow serialization, editor, preflight and execution. Runtime capability/version discovery, cancellation of external processes, durable audit evidence and device validation remain open.
+- **Block 8 status: PARTIAL.** Scoped app-private file operations are implemented and tested, but runtime catalog, Linux userland/proot lifecycle, Termux file exchange, process supervision and workflow-shared audit/permission semantics are not complete.
+- Prior plan and acceptance gates below remain in force. Do not claim Blocks 1–8 or all 12 blocks complete until remaining requirements and exact-head tests are verified.
