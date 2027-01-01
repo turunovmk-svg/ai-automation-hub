@@ -561,6 +561,40 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `browser fills reject sensitive selectors hidden behind variables`() = runTest {
+        val owner = Any()
+        BrowserAutomationCoordinator.register(owner, currentOrigin = { "https://accounts.example.com" }) {
+            BrowserActionResult(true, "should never execute")
+        }
+        try {
+            val script = ScriptDefinition(
+                id = "browser-variable-sensitive-field",
+                name = "Sensitive selector substitution",
+                steps = listOf(
+                    ScriptStep.SetVariable(
+                        "targetSelector",
+                        ScriptValue.Str("input[name=password]"),
+                        id = "selector-source"
+                    ),
+                    ScriptStep.BrowserAction(
+                        operation = BrowserOperation.FILL,
+                        selector = "{{targetSelector}}",
+                        value = "not-a-real-password",
+                        id = "browser-variable-password-fill"
+                    )
+                )
+            )
+            val result = ScriptEngine(host, confirmationHandler = { _, _ ->
+                throw AssertionError("Resolved sensitive selector must be rejected before approval")
+            }).execute(script)
+            assertEquals(ScriptStatus.FAILED, result.status)
+            assertTrue(host.browserCalls.isEmpty())
+        } finally {
+            BrowserAutomationCoordinator.unregister(owner)
+        }
+    }
+
+    @Test
     fun `browser fills reject secret placeholders before host dispatch`() = runTest {
         AppSecrets.put("BROWSER_TEST_SECRET", "secret-value-123")
         val owner = Any()
