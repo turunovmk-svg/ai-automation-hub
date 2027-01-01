@@ -69,6 +69,22 @@ class TermuxCommandResultTest {
     }
 
     @Test
+    fun boundsUntrustedCallbackOutputToGlobalLimit() {
+        val bundle = Bundle().apply {
+            putInt(TermuxExternalBackend.RESULT_ERROR, -1)
+            putInt(TermuxExternalBackend.RESULT_EXIT_CODE, 0)
+            putString(TermuxExternalBackend.RESULT_STDOUT, "o".repeat(TermuxCommandPolicy.MAX_OUTPUT_CHARS))
+            putString(TermuxExternalBackend.RESULT_STDERR, "e".repeat(10_000))
+        }
+
+        val result = termuxOutcomeFromBundle(bundle) as TermuxCommandOutcome.Completed
+
+        assertEquals(TermuxCommandPolicy.MAX_OUTPUT_CHARS, result.stdout.length + result.stderr.length)
+        assertTrue(result.outputTruncated)
+        assertEquals("", result.stderr)
+    }
+
+    @Test
     fun termuxInternalFailureIsNotReportedAsCompleted() {
         val bundle = Bundle().apply {
             putInt(TermuxExternalBackend.RESULT_ERROR, 1)
