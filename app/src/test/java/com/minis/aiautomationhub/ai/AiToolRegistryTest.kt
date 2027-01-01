@@ -90,6 +90,30 @@ class AiToolRegistryTest {
     }
 
     @Test
+    fun `names returns an immutable snapshot of registry membership`() {
+        val before = AiToolRegistry.names()
+        AiToolRegistry.register(AiTool(name = "snapshot.test.tool", description = "snapshot"))
+        try {
+            assertFalse(before.contains("snapshot.test.tool"))
+            assertTrue(AiToolRegistry.names().contains("snapshot.test.tool"))
+        } finally {
+            AiToolRegistry.unregister("snapshot.test.tool")
+        }
+    }
+
+    @Test
+    fun `all returns a detached snapshot when registry changes`() {
+        val before = AiToolRegistry.all()
+        AiToolRegistry.register(AiTool(name = "snapshot.list.tool", description = "snapshot"))
+        try {
+            assertFalse(before.any { it.name == "snapshot.list.tool" })
+            assertTrue(AiToolRegistry.all().any { it.name == "snapshot.list.tool" })
+        } finally {
+            AiToolRegistry.unregister("snapshot.list.tool")
+        }
+    }
+
+    @Test
     fun `dangerous tools are marked`() {
         val androidAction = AiToolRegistry.get("android.action")
         assertNotNull(androidAction)
