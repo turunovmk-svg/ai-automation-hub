@@ -440,7 +440,12 @@ class ScriptEngineTest {
     fun `browser write actions require explicit approval before host dispatch`() = runTest {
         host.browserResult = BrowserActionResult(true, "Field filled")
         val owner = Any()
-        BrowserAutomationCoordinator.register(owner, currentOrigin = { "https://accounts.example.com" }) {
+        BrowserAutomationCoordinator.register(
+            ownerToken = owner,
+            currentOrigin = { "https://accounts.example.com" },
+            currentUrl = { "https://accounts.example.com/settings" },
+            currentPageGeneration = { 7 }
+        ) {
             BrowserActionResult(true, "Field filled")
         }
         try {
@@ -525,6 +530,8 @@ class ScriptEngineTest {
             assertFalse(approvedPrompt.orEmpty().contains("private-token-123"))
             assertTrue(host.browserCalls.single().confirmationAlreadyGranted)
             assertEquals("https://accounts.example.com", host.browserCalls.single().confirmedOrigin)
+            assertEquals("https://accounts.example.com/settings", host.browserCalls.single().confirmedUrl)
+            assertEquals(7, host.browserCalls.single().confirmedPageGeneration)
             assertFalse(result.log.any { it.contains("private-token-123") })
             assertTrue(result.toolResults.all { tr -> !tr.metadata.values.any { it.toString().contains("private-token-123") } })
         } finally {
