@@ -383,6 +383,8 @@ fun BrowserScreen() {
         BrowserAutomationCoordinator.register(
             ownerToken = browser,
             currentOrigin = { secureOrigin(currentUrl) },
+            currentUrl = { currentUrl },
+            currentPageGeneration = { pageGeneration },
             profileId = selectedBrowserProfile
         ) { request ->
             if (!proxyReady || !proxyVerified) {
@@ -390,9 +392,16 @@ fun BrowserScreen() {
             } else if (!request.operation.requiresExplicitConfirmation()) {
                 executeBrowserRequestWithNavigationWait(request)
             } else if (request.confirmationAlreadyGranted) {
-                val activeOrigin = withContext(Dispatchers.Main.immediate) { secureOrigin(browser.url.orEmpty()) }
+                val activePage = withContext(Dispatchers.Main.immediate) {
+                    val activeUrl = browser.url.orEmpty()
+                    Triple(activeUrl, pageGeneration, secureOrigin(activeUrl))
+                }
+                val (activeUrl, activeGeneration, activeOrigin) = activePage
                 if (activeOrigin == null || request.confirmedOrigin.isNullOrBlank() ||
-                    !request.confirmedOrigin.equals(activeOrigin, ignoreCase = true)) {
+                    !request.confirmedOrigin.equals(activeOrigin, ignoreCase = true) ||
+                    request.confirmedUrl.isNullOrBlank() || request.confirmedUrl != activeUrl ||
+                    request.confirmedPageGeneration == null ||
+                    request.confirmedPageGeneration != activeGeneration) {
                     BrowserActionResult(false, "Страница изменилась после подтверждения. Запусти шаг заново.")
                 } else executeBrowserRequestWithNavigationWait(request)
             } else {
