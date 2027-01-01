@@ -36,8 +36,8 @@
     "Actual WebView socket/IP pinning remains unproven; preserve honest UI limitation and fail-closed behavior.",
     "Native llama.cpp inference, OEM/process-death behavior, TalkBack/large-font accessibility, and physical-device behavior require dedicated verification; device/APK actions remain approval-gated."
   ],
-  "current_working_head_before_next_commit": "24fd71d2cd89dc71359fcde32fd608aacb3200e8",
-  "pending_ci": "CI #1976 run 53139462844 is running on exact HEAD 24fd71d2cd89dc71359fcde32fd608aacb3200e8 after adding Integrations -> MCP Tools navigation. Previous exact-head CI #1975 passed on bc38d71d282073b7f2ca7f0a20dc110befd1e956 including the repeated-loop checkpoint invariant test. Wait for #1976 before claiming the integration UI change is verified. APK packaging/upload, deployment, merge and device tests remain skipped.",
+  "current_working_head_before_next_commit": "f5471a1f547bd8a92ff8bec727d4079ffb31318d",
+  "pending_ci": "No GitHub Actions run was returned for exact HEAD f5471a1f547bd8a92ff8bec727d4079ffb31318d when checked. Earlier CI #1997 (run 53149492616) was queued on parent source/test HEAD a91cd9493c892324bedbed078205b33479c3280f and does not verify the latest docs or source/test batch. AiToolRegistry synchronization/snapshot change remains unverified until exact-head Android compile/JVM tests and backend checks pass.",
   "latest_ci_run": {
     "id": 53139043288,
     "run_number": 1975,
@@ -46,7 +46,10 @@
     "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53139043288"
   },
   "unverified_changes_after_latest_ci": [
-    "IntegrationsScreen/AppNavigator direct MCP tools navigation at 24fd71d2cd89dc71359fcde32fd608aacb3200e8; exact-head CI #1976 pending."
+    "ai/AiToolRegistry.kt: synchronized registry operations and detached names/all snapshots at 6eeeca16bee7578ff6d2046358cf568ee4194f5e.",
+    "app/src/test/java/com/minis/aiautomationhub/ai/AiToolRegistryTest.kt: snapshot isolation regression tests at a91cd9493c892324bedbed078205b33479c3280f.",
+    "docs/design/SHARED_EXECUTION_ARCHITECTURE_BLOCK2.md reconciled with existing ToolExecutionContract/AiToolRegistry/MCP/PersistentTaskRuntime at 302c47dbe5be2984cde1dc2546932b783351d795.",
+    "docs/MASTER_PRODUCT_ROADMAP.md tracks blocks 1–4 at f5471a1f547bd8a92ff8bec727d4079ffb31318d."
   ],
   "notes": [
     "CI #52761251541 passed on HEAD e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7: Android compile/JVM tests and backend checks/tests/HTTP smoke tests; APK packaging/upload skipped.",
@@ -75,6 +78,9 @@
     "Block 1 audit follow-up: backend/CLOUDFLARE_READINESS.md documents concrete live configuration/schema blockers (AUTH_SECRET absent from observed workflow Worker secret inventory, migration 009 not applied, owner_id absent from live tables). Current MCP refresh/connect UI is implemented; Integrations add/setup still routes to Secrets. Callback defaults in sampled UI screens need call-site audit.",
     "Correction: current audit/documentation HEAD is 957e198b306aadc0ccf0a17abe6943f485358378 (not intermediate c832cca9ae9cb9180cb96602a7ca69fa13c7573c); exact-head CI pending.",
     "Block 2: CI #1975 passed on bc38d71d282073b7f2ca7f0a20dc110befd1e956, including the new repeated-loop checkpoint invariant test. The engine intentionally fails closed on ambiguous Loop/Foreach resume; exact iteration-aware resume remains a product gap and is not declared complete.",
-    "Block 3 started: commit 24fd71d2cd89dc71359fcde32fd608aacb3200e8 adds a direct Integrations -> MCP Tools route via AppNavigator. CI #1976 is pending on this exact SHA. This improves discovery/navigation only; it does not claim end-to-end MCP tool invocation verified."
+    "Block 3 started: commit 24fd71d2cd89dc71359fcde32fd608aacb3200e8 adds a direct Integrations -> MCP Tools route via AppNavigator. CI #1976 is pending on this exact SHA. This improves discovery/navigation only; it does not claim end-to-end MCP tool invocation verified.",
+    "Blocks 1–2 follow-up: architecture doc now explicitly recognizes existing ToolExecutionContract and AiToolRegistry; MCP discovery/execution and persistent ScriptRunner remain separate paths. AiToolRegistry now synchronizes operations and returns detached snapshots; exact-head CI not yet returned.",
+    "Blocks 3–4 started: existing AiAgent/SubAgentOrchestrator/provider registry were inventoried; dynamic replanning and durable role handoffs are not assumed complete. Main chat capability routing and full route/action ownership remain open acceptance items.",
+    "Latest branch HEAD at this checkpoint: f5471a1f547bd8a92ff8bec727d4079ffb31318d. PR #23 remains open/Draft/unmerged; main base SHA remains 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd. No APK packaging/upload, install/device test, deployment, release or merge."
   ]
 }
