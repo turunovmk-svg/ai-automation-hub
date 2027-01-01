@@ -112,6 +112,14 @@ class AndroidScriptHost(private val context: Context) : ScriptHost {
             HostResult(message.startsWith("Публикация создана в X"), message)
         }
 
+    override suspend fun executeTermux(
+        request: com.minis.aiautomationhub.workspace.TermuxCommandRequest,
+        approved: Boolean
+    ): com.minis.aiautomationhub.workspace.TermuxCommandOutcome =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.minis.aiautomationhub.workspace.TermuxExternalBackend(context).execute(request, approved)
+        }
+
     override suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult =
         BrowserAutomationCoordinator.execute(request)
 
