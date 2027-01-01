@@ -357,6 +357,28 @@ fun BrowserScreen() {
     }
 
     DisposableEffect(browser) {
+        // Compose state is shared across profile-scoped WebViews. Clear it synchronously
+        // before publishing the new owner, so the previous profile's URL/approval cannot
+        // be attributed to the new profile during the LaunchedEffect setup window.
+        proxyReady = false
+        proxyVerified = false
+        proxyTransportVerified = false
+        pageLoading = false
+        currentUrl = ""
+        address = "https://example.com"
+        pageTitle = "Профиль переключён"
+        pageText = ""
+        error = null
+        pageGeneration++
+        navigationGate.invalidate()
+        confirmationDecision?.complete(false)
+        confirmationDecision = null
+        confirmationPrompt = null
+        aiSuggestionMessage = null
+        selector = ""
+        fillValue = ""
+        proxyStatus = "Профиль переключён · проверка защищённого соединения…"
+
         BrowserAutomationCoordinator.register(
             ownerToken = browser,
             currentOrigin = { secureOrigin(currentUrl) },
