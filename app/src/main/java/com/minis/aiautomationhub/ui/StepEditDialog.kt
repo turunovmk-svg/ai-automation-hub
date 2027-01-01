@@ -252,7 +252,7 @@ fun StepEditDialog(
 
                     is ScriptStep.TermuxCommand -> {
                         var executable by remember { mutableStateOf(step.executable) }
-                        var argumentsText by remember { mutableStateOf(step.arguments.joinToString("\\n")) }
+                        var argumentsText by remember { mutableStateOf(step.arguments.joinToString("\n")) }
                         var workingDirectory by remember { mutableStateOf(step.workingDirectory) }
                         var timeout by remember { mutableStateOf((step.timeoutMs / 1000L).toString()) }
                         var maxOutput by remember { mutableStateOf(step.maxOutputChars.toString()) }
@@ -277,7 +277,7 @@ fun StepEditDialog(
                         SaveAction {
                             val timeoutMs = timeout.toLongOrNull()?.times(1_000L)
                             val outputLimit = maxOutput.toIntOrNull()
-                            val args = argumentsText.split('\\n').filter { it.isNotEmpty() }
+                            val args = argumentsText.split('\n').filter { it.isNotEmpty() }
                             val outputNames = listOf(stdoutVariable, stderrVariable, exitVariable).filter { it.isNotBlank() }
                             val validName = Regex("^[A-Za-z_][A-Za-z0-9_]{0,127}$")
                             if (label.isNotBlank() && executable.isNotBlank() &&
@@ -728,7 +728,7 @@ private fun NestedStepsEditor(
                                     )
                                     "launchApp" -> ScriptStep.LaunchApp("com.example.app")
                                     "termux" -> ScriptStep.TermuxCommand(
-                                        executable = "\\$PREFIX/bin/python",
+                                        executable = "\$PREFIX/bin/python",
                                         arguments = listOf("--version"),
                                         label = "Проверка Python"
                                     )
