@@ -76,10 +76,23 @@ class PersistentTaskRuntime private constructor(
         ): PersistentTaskRuntime = PersistentTaskRuntime(context.applicationContext, coordinator, runner, serviceStarter)
     }
 
-    // Reconcile durable state once per process before this runtime starts or resumes work.
-    // Interrupted tasks become RECOVERY_REQUIRED (or FAILED at deadline); never replay automatically.
+    // Startup reconciliation is a hard execution gate. If storage cannot be read or an
+    // interrupted task cannot be durably reconciled, no new side effects may begin.
+    @Volatile
+    private var startupRecoveryReady = false
+
     init {
-        coordinator.reconcileAfterProcessRestart(System.currentTimeMillis())
+        val reconciliation = coordinator.reconcileAfterProcessRestart(System.currentTimeMillis())
+        startupRecoveryReady = reconciliation.none { it is PersistentCommandResult.Rejected }
+    }
+
+    @Synchronized
+    private fun ensureStartupRecoveryReady(): Boolean {
+        if (startupRecoveryReady) return true
+        val reconciliation = coordinator.reconcileAfterProcessRestart(System.currentTimeMillis())
+        if (reconciliation.any { it is PersistentCommandResult.Rejected }) return false
+        startupRecoveryReady = true
+        return true
     }
 
     private val appContext = context.applicationContext
@@ -118,6 +131,9 @@ class PersistentTaskRuntime private constructor(
         nowEpochMs: Long = System.currentTimeMillis(),
         confirmationHandler: UserConfirmationHandler? = null
     ): PersistentExecutionResult {
+        if (!ensureStartupRecoveryReady()) {
+            return PersistentExecutionResult.Rejected(PersistentCommandFailure.STORE_FAILURE)
+        }
         // Checkpoints remain keyed by script ID. Never create a fresh run over an unresolved
         // checkpoint or concurrent execution; either case could replay an external effect.
         if (runner.isRunning(script.id) || runner.hasCheckpoint(script.id)) {
@@ -154,6 +170,9 @@ class PersistentTaskRuntime private constructor(
         nowEpochMs: Long = System.currentTimeMillis(),
         confirmationHandler: UserConfirmationHandler? = null
     ): PersistentExecutionResult {
+        if (!ensureStartupRecoveryReady()) {
+            return PersistentExecutionResult.Rejected(PersistentCommandFailure.STORE_FAILURE)
+        }
         val current = (coordinator.list() as? PersistentTaskStoreResult.Success)
             ?.tasks?.firstOrNull { it.taskId == taskId }
             ?: return PersistentExecutionResult.Rejected(PersistentCommandFailure.NOT_FOUND)
@@ -194,6 +213,9 @@ class PersistentTaskRuntime private constructor(
         confirmationId: String,
         taskId: String = script.id
     ): PersistentExecutionResult {
+        if (!ensureStartupRecoveryReady()) {
+            return PersistentExecutionResult.Rejected(PersistentCommandFailure.STORE_FAILURE)
+        }
         val current = (coordinator.list() as? PersistentTaskStoreResult.Success)
             ?.tasks?.firstOrNull { it.taskId == taskId }
             ?: return PersistentExecutionResult.Rejected(PersistentCommandFailure.NOT_FOUND)
@@ -252,6 +274,9 @@ class PersistentTaskRuntime private constructor(
         confirmationId: String,
         taskId: String = script.id
     ): PersistentExecutionResult {
+        if (!ensureStartupRecoveryReady()) {
+            return PersistentExecutionResult.Rejected(PersistentCommandFailure.STORE_FAILURE)
+        }
         val current = (coordinator.list() as? PersistentTaskStoreResult.Success)
             ?.tasks?.firstOrNull { it.taskId == taskId }
             ?: return PersistentExecutionResult.Rejected(PersistentCommandFailure.NOT_FOUND)
