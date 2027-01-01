@@ -75,6 +75,30 @@ class ToolExecutionContractTest {
     }
 
     @Test
+    fun `Termux command is an approved external side effect and never auto-retries`() {
+        val step = ScriptStep.TermuxCommand(
+            executable = "\$PREFIX/bin/python",
+            arguments = listOf("--version"),
+            label = "Check runtime",
+            timeoutMs = 8_000,
+            maxOutputChars = 1_000,
+            id = "termux"
+        )
+        val contract = ToolExecutionContract.forStep(step)
+        val preflight = ScriptPreflight.inspect(
+            ScriptDefinition(id = "termux-flow", name = "Termux flow", steps = listOf(step))
+        ).actions.single()
+
+        assertEquals(ToolCapability.TERMINAL_COMMAND, contract.capability)
+        assertEquals(ToolSideEffect.EXTERNAL, contract.sideEffect)
+        assertEquals(ToolRetrySafety.NEVER_AUTOMATIC, contract.retrySafety)
+        assertTrue(contract.requiresConfirmation)
+        assertEquals(ToolCapability.TERMINAL_COMMAND, preflight.capability)
+        assertTrue(preflight.requiresConfirmation)
+        assertEquals(8_000L, preflight.timeoutMs)
+    }
+
+    @Test
     fun `preflight publishes capability and retry contract without leaking action data`() {
         val privateUrl = "https://example.com/private-token"
         val preview = ScriptPreflight.inspect(
