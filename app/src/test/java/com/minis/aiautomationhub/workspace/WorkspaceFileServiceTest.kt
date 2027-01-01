@@ -35,9 +35,9 @@ class WorkspaceFileServiceTest {
         assertTrue(service.write("note.txt", "first") is WorkspaceResult.Success)
         assertEquals("OVERWRITE_CONFIRMATION_REQUIRED", (service.write("note.txt", "second") as WorkspaceResult.Failure).code)
         assertEquals("DELETE_CONFIRMATION_REQUIRED", (service.delete("note.txt") as WorkspaceResult.Failure).code)
-        val replaced = service.write("note.txt", "second", overwriteApproved = true) as WorkspaceResult.Success
+        val replaced = service.write("note.txt", "second", overwriteApproved = true) as WorkspaceResult.Success<WorkspaceWriteReceipt>
         assertTrue(replaced.value.replacedExistingFile)
-        assertEquals("second", (service.read("note.txt") as WorkspaceResult.Success).value)
+        assertEquals("second", (service.read("note.txt") as WorkspaceResult.Success<String>).value)
         assertTrue(service.delete("note.txt", deletionApproved = true) is WorkspaceResult.Success)
     }
 
