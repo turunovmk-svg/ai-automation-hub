@@ -31,16 +31,30 @@ sealed class TermuxCommandOutcome {
 internal object TermuxCommandResultRegistry {
     private val pending = ConcurrentHashMap<String, CompletableDeferred<TermuxCommandOutcome>>()
 
-    fun register(id: String): CompletableDeferred<TermuxCommandOutcome> =
-        CompletableDeferred<TermuxCommandOutcome>().also { pending[id] = it }
+    /**
+     * Bound in-flight callbacks so a caller flood or a broken external service cannot
+     * grow the app process's pending-result registry without limit.
+     */
+    @Synchronized
+    fun register(id: String): CompletableDeferred<TermuxCommandOutcome>? {
+        if (id.isBlank() || pending.size >= MAX_PENDING_RESULTS || pending.containsKey(id)) return null
+        return CompletableDeferred<TermuxCommandOutcome>().also { pending[id] = it }
+    }
 
+    @Synchronized
     fun complete(id: String, outcome: TermuxCommandOutcome) {
         pending.remove(id)?.complete(outcome)
     }
 
+    @Synchronized
     fun forget(id: String) {
         pending.remove(id)?.cancel()
     }
+
+    @Synchronized
+    internal fun pendingCountForTest(): Int = pending.size
+
+    const val MAX_PENDING_RESULTS = 32
 }
 
 /**
@@ -65,6 +79,10 @@ class TermuxExternalBackend(private val context: Context) {
 
         val executionId = UUID.randomUUID().toString()
         val deferred = TermuxCommandResultRegistry.register(executionId)
+            ?: return TermuxCommandOutcome.Failed(
+                "TERMUX_BUSY",
+                "Слишком много ожидающих результатов Termux; дождитесь завершения текущих команд"
+            )
         val callbackIntent = Intent(context, TermuxCommandResultService::class.java)
             .putExtra(TermuxCommandResultService.EXTRA_EXECUTION_ID, executionId)
         val flags = PendingIntent.FLAG_ONE_SHOT or
