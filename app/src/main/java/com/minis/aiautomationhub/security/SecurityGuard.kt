@@ -153,12 +153,16 @@ class SecurityGuard(
 
     fun cancelOperation(operationId: String, reason: String = "Отменено пользователем"): Boolean {
         val activeOp = activeOperations[operationId] ?: return false
-        val cancellationHandler = activeOp.cancellationHandler ?: return false
-        // Removing bookkeeping alone is not cancellation. Report success only when a real
-        // adapter callback exists, this operation still owns its registry entry, and the
-        // callback completes without throwing.
-        if (!activeOperations.remove(operationId, activeOp)) return false
-        return runCatching { cancellationHandler.invoke() }.isSuccess
+        synchronized(activeOp) {
+            // Serialize concurrent cancellation attempts for this exact operation. Keep the
+            // operation registered if the adapter refuses/throws, so callers can retry and
+            // status reporting never loses track of work that may still be running.
+            if (activeOperations[operationId] !== activeOp) return false
+            val cancellationHandler = activeOp.cancellationHandler ?: return false
+            val cancelled = runCatching { cancellationHandler.invoke() }.isSuccess
+            if (!cancelled) return false
+            return activeOperations.remove(operationId, activeOp)
+        }
     }
 
     fun checkTimeout(operationId: String, maxTimeoutMs: Long): Boolean {
