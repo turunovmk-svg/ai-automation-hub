@@ -93,8 +93,10 @@ class ToolExecutionContractTest {
         assertEquals(ToolSideEffect.EXTERNAL, contract.sideEffect)
         assertEquals(ToolRetrySafety.NEVER_AUTOMATIC, contract.retrySafety)
         assertTrue(contract.requiresConfirmation)
+        assertFalse(contract.supportsCancellation)
         assertEquals(ToolCapability.TERMINAL_COMMAND, preflight.capability)
         assertTrue(preflight.requiresConfirmation)
+        assertFalse(preflight.supportsCancellation)
         assertEquals(8_000L, preflight.timeoutMs)
     }
 
