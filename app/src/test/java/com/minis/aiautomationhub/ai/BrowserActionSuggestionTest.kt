@@ -15,13 +15,24 @@ class BrowserActionSuggestionTest {
     }
 
     @Test
+    fun rejectsUnsupportedSelectOperationAndSensitiveSelectors() {
+        val select = """{"operation":"select","selector":"select#country","value":"US","explanation":"choose"}"""
+        val password = """{"operation":"fill","selector":"input[name=password]","value":"anything","explanation":"fill"}"""
+        val token = """{"operation":"click","selector":"button[data-token]","value":"","explanation":"click"}"""
+        assertTrue(runCatching { parseBrowserActionSuggestion(select) }.isFailure)
+        assertTrue(runCatching { parseBrowserActionSuggestion(password) }.isFailure)
+        assertTrue(runCatching { parseBrowserActionSuggestion(token) }.isFailure)
+    }
+
+    @Test
     fun pageUrlDisclosureIsReducedToOriginAndRejectsCredentials() {
         assertEquals(
             "https://example.com:8443",
             sanitizeAiPageOrigin("https://example.com:8443/private/report?token=secret#section")
         )
-        assertEquals("http://[::1]:11434", sanitizeAiPageOrigin("http://[::1]:11434/a?key=x"))
+        assertEquals(null, sanitizeAiPageOrigin("http://[::1]:11434/a?key=x"))
         assertEquals(null, sanitizeAiPageOrigin("https://user:password@example.com/private"))
+        assertEquals(null, sanitizeAiPageOrigin("http://example.com/private"))
         assertEquals(null, sanitizeAiPageOrigin("file:///private/report"))
         assertEquals(null, sanitizeAiPageOrigin("https://example.com:99999/path"))
     }

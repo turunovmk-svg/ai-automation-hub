@@ -62,7 +62,7 @@ internal object BrowserProfileNames {
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(sessionId.toByteArray(Charsets.UTF_8))
             .take(8)
-            .joinToString("") { byte -> "%02x".format(byte) }
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
         return "hub_$digest"
     }
 }
