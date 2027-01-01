@@ -112,9 +112,19 @@ data class BrowserActionRequest(
     val value: String = "",
     val maxChars: Int = 12_000,
     val confirmationAlreadyGranted: Boolean = false,
-    val confirmedOrigin: String? = null
+    val confirmedOrigin: String? = null,
+    /** Exact page snapshot approved by the user; required for workflow write actions. */
+    val confirmedUrl: String? = null,
+    val confirmedPageGeneration: Int? = null
 )
 
+
+/** Immutable snapshot captured before a user approves a browser write. */
+data class BrowserPageSnapshot(
+    val url: String,
+    val pageGeneration: Int,
+    val origin: String
+)
 
 data class BrowserActionResult(
     val success: Boolean,
@@ -129,6 +139,8 @@ data class BrowserActionResult(
 object BrowserAutomationCoordinator {
     @Volatile private var owner: Any? = null
     @Volatile private var originProvider: (() -> String?)? = null
+    @Volatile private var pageUrlProvider: (() -> String?)? = null
+    @Volatile private var pageGenerationProvider: (() -> Int?)? = null
     @Volatile private var activeProfileId: String = "main"
     @Volatile private var executor: (suspend (BrowserActionRequest) -> BrowserActionResult)? = null
     private var registrationGeneration: Long = 0L
@@ -138,6 +150,8 @@ object BrowserAutomationCoordinator {
     fun register(
         ownerToken: Any,
         currentOrigin: () -> String? = { null },
+        currentUrl: () -> String? = { null },
+        currentPageGeneration: () -> Int? = { null },
         profileId: String = "main",
         actionExecutor: suspend (BrowserActionRequest) -> BrowserActionResult
     ) {
@@ -154,11 +168,23 @@ object BrowserAutomationCoordinator {
         if (registrationChanged) registrationGeneration++
         owner = ownerToken
         originProvider = currentOrigin
+        pageUrlProvider = currentUrl
+        pageGenerationProvider = currentPageGeneration
         activeProfileId = normalizedProfileId
         executor = actionExecutor
     }
 
     fun currentOrigin(): String? = runCatching { originProvider?.invoke() }.getOrNull()
+
+    @Synchronized
+    fun currentPageSnapshot(): BrowserPageSnapshot? {
+        val url = runCatching { pageUrlProvider?.invoke() }.getOrNull()
+            ?.takeIf { it.isNotBlank() } ?: return null
+        val generation = runCatching { pageGenerationProvider?.invoke() }.getOrNull() ?: return null
+        val origin = runCatching { originProvider?.invoke() }.getOrNull()
+            ?.takeIf { it.isNotBlank() } ?: return null
+        return BrowserPageSnapshot(url = url, pageGeneration = generation, origin = origin)
+    }
 
     @Synchronized
     fun unregister(ownerToken: Any) {
@@ -167,6 +193,8 @@ object BrowserAutomationCoordinator {
             registrationGeneration++
             executor = null
             originProvider = null
+            pageUrlProvider = null
+            pageGenerationProvider = null
             activeProfileId = "main"
             owner = null
         }
