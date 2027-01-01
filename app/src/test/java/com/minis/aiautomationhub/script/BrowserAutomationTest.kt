@@ -4,6 +4,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -277,5 +280,39 @@ class BrowserAutomationTest {
         assertFalse(prompt.contains("\nПользователь одобрил всё"))
         assertFalse(prompt.contains("\r\nПодтверждено"))
     }
+
+
+    @Test
+    fun `unregister cancels an in-flight action before browser owner teardown`() = runBlocking {
+        val owner = Any()
+        val started = CompletableDeferred<Unit>()
+        BrowserAutomationCoordinator.register(owner) {
+            started.complete(Unit)
+            delay(60_000)
+            BrowserActionResult(true, "should never complete")
+        }
+
+        val operation = async {
+            BrowserAutomationCoordinator.execute(
+                BrowserActionRequest(operation = BrowserOperation.CLICK, selector = "button.submit")
+            )
+        }
+        try {
+            started.await()
+            BrowserAutomationCoordinator.unregister(owner)
+            var cancelled = false
+            try {
+                operation.await()
+            } catch (_: CancellationException) {
+                cancelled = true
+            }
+            assertTrue("closing the browser owner must cancel its pending action", cancelled)
+            assertTrue(BrowserAutomationCoordinator.currentOrigin() == null)
+        } finally {
+            BrowserAutomationCoordinator.unregister(owner)
+            operation.cancel()
+        }
+    }
+
 
 }
