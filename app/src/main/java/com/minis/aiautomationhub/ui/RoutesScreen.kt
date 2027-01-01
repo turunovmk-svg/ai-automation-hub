@@ -366,7 +366,7 @@ fun RoutesScreen(
                 onCancel = listOf(ScriptStep.Log("Пользователь отменил"))
             )
             "launchApp" -> ScriptStep.LaunchApp("com.example.app")
-            "termux" -> ScriptStep.TermuxCommand(executable = "\\$PREFIX/bin/python", arguments = listOf("--version"), label = "Проверка Python")
+            "termux" -> ScriptStep.TermuxCommand(executable = "\$PREFIX/bin/python", arguments = listOf("--version"), label = "Проверка Python")
             "xPublish" -> ScriptStep.XPublishText("Текст публикации")
             "androidAction" -> ScriptStep.AndroidAppAction(
                 operation = com.minis.aiautomationhub.script.AndroidActionOperation.WAIT_FOR_TEXT,
