@@ -410,10 +410,24 @@ export class InMemoryRunStorage implements RunStorage {
       run.attempt! < (run.maxAttempts ?? 5)
 
     if (!canClaim) {
-      // Если исчерпаны попытки, помечаем run как failed
-      if (run.attempt! >= (run.maxAttempts ?? 5)) {
-        run.status = 'failed'
-        this.runs.set(runId, run)
+      // Do not terminalize an actively leased run just because a duplicate
+      // delivery observes an exhausted attempt budget. Recovery is eligible
+      // only for queued runs or running runs whose lease has expired.
+      const eligibleForRecovery = run.status === 'queued' || isRunningWithExpiredLease
+      if (eligibleForRecovery && run.attempt! >= (run.maxAttempts ?? 5)) {
+        const failed: WorkflowRun = {
+          ...run,
+          status: 'failed',
+          error: {
+            code: 'MAX_ATTEMPTS_EXHAUSTED',
+            message: 'Workflow run exhausted its retry budget before recovery.',
+            retryable: false,
+          },
+          finishedAt: now,
+          leaseToken: undefined,
+          leaseUntil: undefined,
+        }
+        this.runs.set(runId, failed)
       }
       return { ok: false }
     }
