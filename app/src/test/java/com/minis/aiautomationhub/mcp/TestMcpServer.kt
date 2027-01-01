@@ -33,6 +33,9 @@ class TestMcpServer private constructor(
 
     private val serverSocket: ServerSocket = ServerSocket(port)
     private val running = AtomicBoolean(true)
+    private val toolCallCount = java.util.concurrent.atomic.AtomicInteger(0)
+
+    internal fun toolCallCountForTest(): Int = toolCallCount.get()
     // The accept loop blocks on ServerSocket.accept(); request handlers must run on other threads.
     private val executor = Executors.newCachedThreadPool()
 
@@ -170,6 +173,7 @@ class TestMcpServer private constructor(
                         }
                     }
                     "tools/call" -> {
+                        toolCallCount.incrementAndGet()
                         val toolName = params?.optString("name", null)
                         val args = params?.optJSONObject("arguments")?.toMap() ?: emptyMap()
                         val tool = tools.find { it.name == toolName }
