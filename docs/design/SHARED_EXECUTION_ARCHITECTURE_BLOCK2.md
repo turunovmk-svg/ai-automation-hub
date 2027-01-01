@@ -103,3 +103,27 @@ Persistent Mode — управляющий runtime над тем же execution 
 ## Ограничения репозитория
 
 Не менять `main`; не сливать PR #23; не включать deploy/production backend; не собирать/публиковать APK и не проводить установку/device tests без отдельного разрешения. Все статусы должны опираться на точный SHA и конкретные результаты CI.
+
+
+## Implementation reconciliation against source at branch HEAD `a91cd9493c892324bedbed078205b33479c3280f`
+
+The repository already contains `script/ToolExecutionContract.kt` and `ai/AiToolRegistry.kt`. The shared contract file defines capability, side-effect, retry-safety, confirmation, cancellation, timeout and output-limit metadata for `ScriptStep`; it is consumed by script preflight. The global `AiToolRegistry` maps a subset of script steps to prompt-facing `AiTool` descriptions. This is more than the initial table stated, but it still does not establish a unified executor:
+
+- `ToolExecutionContract.forStep` is a step classifier, not a registry-wide executor contract for MCP/REST/browser/shell.
+- `AiToolRegistry` stores mutable process-global state and previously returned its live `tools.keys` view. Concurrent reads/writes could race, and callers could retain a view that changes after retrieval.
+- `McpToolCatalog` separately discovers remote tools and constructs prompt-facing `AiTool` descriptors; MCP calls are performed by `McpAiOrchestrator`, outside the step registry.
+- `PersistentTaskRuntime` wraps `ScriptRunner` for durable task lifecycle, but AI/MCP tool orchestration remains a separate path.
+- `AiTask` contains a timeout and tool allowlist, but this alone does not enforce every capability at the side-effect boundary. Enforcement must be traced per adapter.
+
+### Block 2 gap, precisely scoped
+
+1. Keep `ToolExecutionContract` as the workflow preflight contract; do not duplicate it with a second enum/model.
+2. Make the prompt-facing registry safe under concurrent registration and lookup, return detached snapshots, and add regression tests. Implemented in source/test commits `6eeeca16bee7578ff6d2046358cf568ee4194f5e` and `a91cd9493c892324bedbed078205b33479c3280f`; exact-head CI is pending.
+3. Next, introduce a stable descriptor/invocation boundary that composes (rather than replaces) existing `AiTool`, `ToolExecutionContract`, MCP descriptors and adapter-specific authorization. Add adapters one at a time, beginning with MCP/HTTP where the current code already exposes the narrowest seams.
+4. Acceptance requires an end-to-end test for validation → authorization/approval → adapter execution → bounded result → durable audit; unit tests of descriptor objects alone are insufficient.
+
+## Block 1 screen/route audit follow-up
+
+The current `AppNavigator.kt` explicitly wires the Integrations screen's `onOpenSecrets` callback to `HubScreenRoute.Secrets`, `onOpenBrowser` to `Browser`, and `onOpenMcpTools` to `McpTools`. Thus the callback is not a no-op; the unresolved product question is whether the integration-specific add/setup action should open the generic Secrets screen or a dedicated setup flow. This must be evaluated against the actual call site and labels before marking it a defect.
+
+The route inventory remains a partial audit: the enum/navigation destinations are present, but every visible action/dialog and callback needs a call-site trace and test. Existing callback parameters with default empty lambdas are only a risk marker, not proof of a broken production action. The exact route/action matrix is still a Block 1 exit requirement.
