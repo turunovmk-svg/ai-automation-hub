@@ -5,9 +5,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import android.annotation.SuppressLint
 import android.content.Context
-import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
-import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +39,7 @@ import com.minis.aiautomationhub.ai.HttpAiProvider
 import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.SecretStore
 import com.minis.aiautomationhub.script.PinnedWebViewProxy
+import com.minis.aiautomationhub.script.BrowserSession
 import com.minis.aiautomationhub.script.BrowserActionRequest
 import com.minis.aiautomationhub.script.BrowserActionResult
 import com.minis.aiautomationhub.script.BrowserAutomationCoordinator
@@ -126,11 +125,15 @@ fun BrowserScreen() {
     var proxyVerified by remember { mutableStateOf(false) }
     var pageLoading by remember { mutableStateOf(false) }
     var proxyStatus by remember { mutableStateOf("Подготовка защищённого соединения…") }
+    // Use a dedicated WebView profile so browser cookies/storage never fall back to the app's default profile.
+    // If multi-profile is unavailable, browser navigation remains fail-closed instead of silently sharing cookies.
+    val browserSession = remember { BrowserSession.createIfSupported("browser-manager-main") }
     val pinnedProxy = remember { PinnedWebViewProxy() }
     val navigationGate = remember { BrowserNavigationValidationGate() }
 
-    val browser = remember {
+    val browser = remember(browserSession) {
         WebView(context).apply {
+            browserSession?.attachTo(this)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = false
@@ -312,7 +315,15 @@ fun BrowserScreen() {
         )
     }
 
-    androidx.compose.runtime.LaunchedEffect(pinnedProxy) {
+    androidx.compose.runtime.LaunchedEffect(pinnedProxy, browserSession) {
+        if (browserSession == null) {
+            proxyReady = false
+            proxyVerified = false
+            proxyTransportVerified = false
+            proxyStatus = "Изолированные профили WebView не поддерживаются этой версией WebView; браузер заблокирован."
+            error = "Browser Manager требует поддержку MULTI_PROFILE для изоляции cookies и локального хранилища. Обновите Android System WebView."
+            return@LaunchedEffect
+        }
         try {
             pinnedProxy.install()
             proxyReady = true
@@ -820,20 +831,25 @@ fun BrowserScreen() {
                     enabled = !clearingSession,
                     onClick = {
                         clearingSession = true
-                        CookieManager.getInstance().removeAllCookies {
-                            CookieManager.getInstance().flush()
-                            WebStorage.getInstance().deleteAllData()
-                            browser.post {
-                                browser.clearCache(true)
-                                browser.clearHistory()
-                                browser.loadUrl("about:blank")
-                                currentUrl = ""
-                                address = "https://example.com"
-                                pageTitle = "Сессия очищена"
-                                pageText = ""
-                                error = null
-                                clearingSession = false
-                                showClearConfirmation = false
+                        val activeSession = browserSession
+                        if (activeSession == null) {
+                            error = "Очистка недоступна: изолированный профиль WebView не поддерживается."
+                            clearingSession = false
+                            showClearConfirmation = false
+                        } else {
+                            activeSession.clearBrowsingData {
+                                browser.post {
+                                    browser.clearCache(true)
+                                    browser.clearHistory()
+                                    browser.loadUrl("about:blank")
+                                    currentUrl = ""
+                                    address = "https://example.com"
+                                    pageTitle = "Сессия очищена"
+                                    pageText = ""
+                                    error = null
+                                    clearingSession = false
+                                    showClearConfirmation = false
+                                }
                             }
                         }
                     }
