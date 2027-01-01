@@ -174,3 +174,21 @@ PR: https://github.com/turunovmk-svg/ai-automation-hub/pull/23
 - Known security limitation remains: the local proxy's observed CONNECT does not prove that WebView's actual TLS socket used that tunnel or that its actual peer IP was pinned. This is explicitly documented; do not describe Browser Manager as providing proven end-to-end socket pinning.
 - PR #23 remains open/Draft/unmerged. Base `main` SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`. No merge, release, deployment, APK packaging/upload, install, or device test.
 - Remaining gates: exact-head CI after this documentation checkpoint; real-device/WebView transport verification only if explicitly authorized; continue broader product roadmap gates for production backend parity/authentication, native llama.cpp inference, accessibility/TalkBack, process-death/OEM behavior, and full UI acceptance. Source CI alone does not close those gates.
+
+
+## Latest audit batch — 2027-01-01 (Browser Manager field safety and proxy lifecycle)
+
+- Source/test head before this documentation checkpoint: `736e1b1564715b8da950d2344497f8fcc010af5f`.
+- Added a second sensitive-selector check after workflow-variable resolution, plus a DOM-side guard that inspects the actual resolved form element's type, name, id, autocomplete, labels, and accessibility metadata before filling. Password, hidden/file, payment/card, PIN/OTP, token, and related sensitive fields are rejected before mutation.
+- Added regression coverage for sensitive selector variants, PIN/one-time-code boundaries, and a workflow that hides a password selector behind a variable.
+- Fixed process-wide WebView proxy lifecycle across profile switches: one proxy instance now survives WebView/profile replacement, and its cleanup effect is ordered after WebView teardown. This avoids a stale WebView disposal clearing a replacement profile's global proxy override.
+- Session clearing now hides the page and clears visible field/action state even when a storage API fails; the UI reports partial failure rather than leaving authenticated page content visible or claiming a full wipe.
+- UI wording now limits the claim to HTTPS/443 and explicitly states that observing CONNECT does not prove the WebView socket's actual IP.
+- Exact-head CI for source/test head `736e1b1564715b8da950d2344497f8fcc010af5f` is required before acceptance; APK packaging/upload remain skipped by policy. No device test, deployment, release, or merge was performed.
+- PR #23 must remain open/Draft/unmerged; `main` base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
+
+## Remaining release gates (not represented as code-complete)
+1. Verify the exact final documentation HEAD in GitHub Actions (Android compile/JVM tests and backend checks/tests/HTTP smoke tests).
+2. Actual WebView socket/IP pinning is not proven by the current AndroidX proxy API; the UI documents this limitation and browser automation requires observed CONNECT proof.
+3. Production backend source/config parity and authenticated owner-scoped storage require authorized end-to-end staging/production verification; no deployment is performed without approval.
+4. Native llama.cpp inference, OEM/process-death behavior, TalkBack/large-font accessibility, and physical-device behavior cannot be certified by JVM CI alone. Device testing and APK packaging/upload remain gated on explicit approval.
