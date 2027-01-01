@@ -18,6 +18,7 @@ enum class ToolCapability {
     BROWSER_READ,
     BROWSER_WRITE,
     EXTERNAL_PUBLISH,
+    TERMINAL_COMMAND,
     CONTROL_FLOW,
     WAIT,
     AUDIT_LOG
@@ -93,7 +94,7 @@ data class ToolExecutionContract(
                 )
             }
             is ScriptStep.LaunchApp -> contract(ToolCapability.APP_LAUNCH, ToolSideEffect.EXTERNAL, ToolRetrySafety.NEVER_AUTOMATIC, true)
-            is ScriptStep.TermuxCommand -> contract(ToolCapability.EXTERNAL_PUBLISH, ToolSideEffect.EXTERNAL, ToolRetrySafety.NEVER_AUTOMATIC, true, timeout = step.timeoutMs.coerceIn(1L, 120_000L), maxOutputChars = step.maxOutputChars.coerceIn(1, 100_000))
+            is ScriptStep.TermuxCommand -> contract(ToolCapability.TERMINAL_COMMAND, ToolSideEffect.EXTERNAL, ToolRetrySafety.NEVER_AUTOMATIC, true, timeout = step.timeoutMs.coerceIn(1L, 120_000L), maxOutputChars = step.maxOutputChars.coerceIn(1, 100_000))
             is ScriptStep.XPublishText -> contract(ToolCapability.EXTERNAL_PUBLISH, ToolSideEffect.EXTERNAL, ToolRetrySafety.NEVER_AUTOMATIC, true)
         }
 
