@@ -619,7 +619,8 @@ private fun ScreenContent(
                     onOpenSecrets = {
                         onRouteChange(HubScreenRoute.Secrets)
                     },
-                    onOpenBrowser = { onRouteChange(HubScreenRoute.Browser) }
+                    onOpenBrowser = { onRouteChange(HubScreenRoute.Browser) },
+                    onOpenMcpTools = { onRouteChange(HubScreenRoute.McpTools) }
                 )
             }
         }

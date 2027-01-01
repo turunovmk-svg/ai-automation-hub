@@ -79,6 +79,7 @@ fun IntegrationsScreen(
     context: Context,
     onOpenSecrets: () -> Unit = {},
     onOpenBrowser: () -> Unit = {},
+    onOpenMcpTools: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
@@ -200,6 +201,17 @@ fun IntegrationsScreen(
                 shape = HubShape.none
             ) {
                 Text("ОТКРЫТЬ BROWSER MANAGER →", style = typography.monoMedium)
+            }
+
+            Button(
+                onClick = onOpenMcpTools,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
+                shape = HubShape.none
+            ) {
+                Text("ИНСТРУМЕНТЫ MCP И СЕРВЕРЫ →", style = typography.monoMedium)
             }
 
             SectionHeader("Backend API · HTTPS")
