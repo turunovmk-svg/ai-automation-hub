@@ -541,6 +541,9 @@ fun BrowserScreen() {
                                 // The proxy override is shared across profiles and stays installed.
                                 // Only page-level tunnel proof must be re-established for the new WebView.
                                 proxyVerified = false
+                                // A transport proof from the previous WebView/profile must
+                                // never keep the new profile's navigation control enabled.
+                                proxyTransportVerified = false
                                 proxyStatus = "Профиль переключён · подтвердите защищённый CONNECT новой страницы"
                             }
                         },
