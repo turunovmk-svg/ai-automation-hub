@@ -130,6 +130,29 @@ class McpAiOrchestrator(
                         break
                     }
 
+                    // Preflight the entire plan before the first external call. This orchestrator
+                    // supports only explicitly mapped MCP tool calls; executing a prefix and then
+                    // discovering an unsupported step would leave a partially applied plan.
+                    val unsupportedStepIndices = plan.steps.withIndex()
+                        .filter { (_, step) -> extractMcpCall(step, filteredTools) == null }
+                        .map { (index, _) -> index }
+                    if (unsupportedStepIndices.isNotEmpty()) {
+                        val message = "План отклонён до выполнения: неподдерживаемые шаги ${unsupportedStepIndices.joinToString()}"
+                        executionLog.add(message)
+                        allToolResults = listOf(
+                            AiToolResult.error(
+                                message = message,
+                                metadata = mapOf(
+                                    "executed" to false,
+                                    "unsupported" to true,
+                                    "stepIndices" to unsupportedStepIndices
+                                )
+                            )
+                        )
+                        finalAnswer = message
+                        break
+                    }
+
                     // 5. Выполняем шаги плана — для MCP-инструментов вызываем McpClient
                     var stepResults = mutableListOf<AiToolResult>()
                     var allStepsSuccess = true
