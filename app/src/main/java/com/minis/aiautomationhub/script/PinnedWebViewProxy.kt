@@ -40,6 +40,15 @@ import kotlin.coroutines.resumeWithException
 internal fun isTunnelProofValid(navigationStartedAtNanos: Long, lastTunnelAtNanos: Long?, activeTunnelCount: Int): Boolean =
     (lastTunnelAtNanos != null && lastTunnelAtNanos >= navigationStartedAtNanos) || activeTunnelCount > 0
 
+/** A failed CONNECT response write must never publish navigation proof. */
+internal fun publishTunnelProofAfterConnectResponse(
+    writeConnectResponse: () -> Unit,
+    registerProof: () -> Unit
+) {
+    writeConnectResponse()
+    registerProof()
+}
+
 internal fun parsePinnedProxyAuthority(authority: String): Pair<String, Int>? {
     if (authority.length > 300 || authority.any {
             it <= ' ' || it == '@' || it == '/' || it == '?' || it == '#'
@@ -213,15 +222,21 @@ class PinnedWebViewProxy : Closeable {
                         // Do not publish tunnel proof until the successful CONNECT response
                         // has actually been written and flushed to the WebView socket. Before
                         // this point a failed client write must not satisfy navigation gating.
-                        val output = BufferedOutputStream(socket.getOutputStream())
-                        output.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: AI-Automation-Hub\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
-                        output.flush()
-                        activeTunnelCounts.computeIfAbsent(normalizedHost) {
-                            java.util.concurrent.atomic.AtomicInteger()
-                        }.incrementAndGet()
-                        lastTunnelAtNanos[normalizedHost] = System.nanoTime()
-                        establishedTunnelCounter.incrementAndGet()
-                        proofRegistered = true
+                        publishTunnelProofAfterConnectResponse(
+                            writeConnectResponse = {
+                                val output = BufferedOutputStream(socket.getOutputStream())
+                                output.write("HTTP/1.1 200 Connection Established\\r\\nProxy-Agent: AI-Automation-Hub\\r\\n\\r\\n".toByteArray(StandardCharsets.US_ASCII))
+                                output.flush()
+                            },
+                            registerProof = {
+                                activeTunnelCounts.computeIfAbsent(normalizedHost) {
+                                    java.util.concurrent.atomic.AtomicInteger()
+                                }.incrementAndGet()
+                                proofRegistered = true
+                                lastTunnelAtNanos[normalizedHost] = System.nanoTime()
+                                establishedTunnelCounter.incrementAndGet()
+                            }
+                        )
                         val clientToServer = workers.submit {
                             try {
                                 copyStream(socket.getInputStream(), remote.getOutputStream())
