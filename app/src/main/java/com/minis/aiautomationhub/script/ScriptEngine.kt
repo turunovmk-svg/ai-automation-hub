@@ -190,6 +190,18 @@ class ScriptEngine(
         // Keep reusable engine instances from inheriting a stale nested-loop scope.
         repeatedExecutionDepth = 0
 
+        // Step IDs are the durable identity used by checkpoints. A duplicate anywhere
+        // in nested control flow aliases two distinct actions and can make resume skip
+        // work or repeat side effects. Reject malformed workflows before the first host call.
+        if (!hasUniqueStepIdsIterative(script.steps)) {
+            return ExecutionResult(
+                status = ScriptStatus.FAILED,
+                log = listOf("Сценарий содержит повторяющиеся идентификаторы шагов; выполнение остановлено до внешних действий"),
+                durationMs = System.currentTimeMillis() - startTime,
+                error = "DUPLICATE_STEP_IDS"
+            )
+        }
+
         val hasManualGraph = hasManualConnections(script)
         // Structured controls own their nested execution semantics (including loop
         // iteration and confirmation checkpoints). Do not reinterpret their edges as
@@ -1045,6 +1057,35 @@ internal fun isCompletedProgressConsistent(
                 step.onCancel.asReversed().forEach {
                     pending.addLast(Pending(it, current.ancestors + step.id, current.insideRepeatedBody))
                 }
+            }
+            else -> Unit
+        }
+    }
+    return true
+}
+
+/**
+ * Validate stable step identities across the entire nested workflow without recursion.
+ * Checkpoints use IDs as durable progress keys, so duplicates are unsafe even when the
+ * duplicated steps live in mutually exclusive branches or repeated bodies.
+ */
+internal fun hasUniqueStepIdsIterative(steps: List<ScriptStep>): Boolean {
+    val seen = HashSet<String>()
+    val pending = ArrayDeque<ScriptStep>()
+    steps.asReversed().forEach(pending::addLast)
+    while (pending.isNotEmpty()) {
+        val step = pending.removeLast()
+        if (step.id.isBlank() || !seen.add(step.id)) return false
+        when (step) {
+            is ScriptStep.Condition -> {
+                step.onTrue.asReversed().forEach(pending::addLast)
+                step.onFalse.asReversed().forEach(pending::addLast)
+            }
+            is ScriptStep.Foreach -> step.body.asReversed().forEach(pending::addLast)
+            is ScriptStep.Loop -> step.body.asReversed().forEach(pending::addLast)
+            is ScriptStep.UserConfirmation -> {
+                step.onConfirm.asReversed().forEach(pending::addLast)
+                step.onCancel.asReversed().forEach(pending::addLast)
             }
             else -> Unit
         }
