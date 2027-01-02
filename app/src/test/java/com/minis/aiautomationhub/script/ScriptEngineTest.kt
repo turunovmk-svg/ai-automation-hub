@@ -995,6 +995,46 @@ class ScriptEngineTest {
     }
 
     @Test
+    fun `verified notification side effect runs once and records independent evidence`() = runTest {
+        val script = ScriptDefinition(
+            id = "verified-notification-once",
+            name = "Verified notification",
+            steps = listOf(ScriptStep.Notification("Done", "Task completed", id = "notify-once"))
+        )
+        val result = ScriptEngine(
+            host,
+            confirmationHandler = { _, _ -> true },
+            postconditionVerifier = StepPostconditionVerifier { step, toolResult, _ ->
+                step.id == "notify-once" &&
+                    toolResult.success &&
+                    host.notifications.count { it == ("Done" to "Task completed") } == 1
+            }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.COMPLETED, result.status)
+        assertEquals(listOf("Done" to "Task completed"), host.notifications)
+        assertEquals(setOf("notify-once"), result.verification.verifiedStepIds)
+        assertTrue(result.verification.unverifiedStepIds.isEmpty())
+    }
+
+    @Test
+    fun `denied notification is never executed and creates no side effect`() = runTest {
+        val script = ScriptDefinition(
+            id = "denied-notification-no-effect",
+            name = "Denied notification",
+            steps = listOf(ScriptStep.Notification("Must not show", "Denied", id = "notify-denied"))
+        )
+        val result = ScriptEngine(
+            host,
+            confirmationHandler = { _, _ -> false }
+        ).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(host.notifications.isEmpty())
+        assertTrue(result.verification.failedStepIds.contains("notify-denied"))
+    }
+
+    @Test
     fun `checkpoint listener invoked per top-level step`() = runTest {
         val script = ScriptDefinition(
             id = "s1", name = "Чекпоинты",
