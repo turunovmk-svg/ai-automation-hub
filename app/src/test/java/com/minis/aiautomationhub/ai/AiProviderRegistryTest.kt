@@ -33,8 +33,9 @@ class AiProviderRegistryTest {
                     2 -> AiProviderRegistry.unregister("registry-concurrency-${index - 2}")
                     else -> {
                         val snapshot = AiProviderRegistry.all()
-                        // The returned snapshot is detached from the mutable registry.
-                        snapshot.clear()
+                        AiProviderRegistry.register(name, StubProvider(name))
+                        // A snapshot taken before registration remains unchanged.
+                        check(snapshot.none { it.name == name })
                     }
                 }
                 AiProviderRegistry.active()
