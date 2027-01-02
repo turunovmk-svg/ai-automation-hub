@@ -95,7 +95,8 @@ class McpToolCatalog(private val mcpClient: McpClient) {
     }
 
     private fun promptSafeText(value: String, maxChars: Int): String {
-        val normalized = value.filter { it >= ' ' }
+        val normalized = value.replace(Regex("[\\r\\n\\t]+"), " ")
+            .filter { it >= ' ' }
             .replace(Regex("\\s+"), " ")
             .trim()
         return if (normalized.length <= maxChars) normalized else normalized.take(maxChars) + "…"
