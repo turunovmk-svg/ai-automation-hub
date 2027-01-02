@@ -28,7 +28,7 @@ import org.json.JSONObject
  * Keep untrusted remote error text out of UI, model context and durable execution logs.
  * The server may accidentally include credentials, request headers, or private endpoint data.
  */
-internal fun safeMcpToolFailureMessage(authFailed: Boolean): String =
+internal fun safeMcpToolFailureMessage(authFailed: Boolean, untrustedMessage: String? = null): String =
     if (authFailed) "Ошибка авторизации MCP-инструмента; подробности скрыты"
     else "MCP-инструмент завершился ошибкой; подробности скрыты"
 
@@ -234,7 +234,7 @@ class McpAiOrchestrator(
                                     executionLog.add("Шаг $index: ошибка авторизации MCP-инструмента; подробности скрыты")
                                     stepResults.add(
                                         AiToolResult.error(
-                                            message = safeMcpToolFailureMessage(authFailed = true),
+                                            message = safeMcpToolFailureMessage(authFailed = true, untrustedMessage = cr.message),
                                             metadata = mapOf("stepIndex" to index, "toolName" to toolName, "authFailed" to true)
                                         )
                                     )
@@ -246,7 +246,7 @@ class McpAiOrchestrator(
                                     executionLog.add("Шаг $index: ошибка вызова MCP-инструмента; подробности скрыты")
                                     stepResults.add(
                                         AiToolResult.error(
-                                            message = safeMcpToolFailureMessage(authFailed = false),
+                                            message = safeMcpToolFailureMessage(authFailed = false, untrustedMessage = cr.message),
                                             metadata = mapOf("stepIndex" to index, "toolName" to toolName, "error" to "details_redacted")
                                         )
                                     )
