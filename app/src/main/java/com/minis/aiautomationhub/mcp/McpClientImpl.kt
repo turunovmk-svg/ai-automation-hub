@@ -162,7 +162,15 @@ class McpClientImpl(
                 timeoutMs = connectTimeoutMs,
                 isCancelled = { Thread.interrupted() }
             )
-            McpToolCallResult.Success(output = result)
+            // MCP tool-level failures are represented inside a successful JSON-RPC
+            // envelope as result.isError=true. Preserve that signal for callers instead
+            // of converting an application-level failure into apparent success.
+            val toolReportedError = when (result) {
+                is org.json.JSONObject -> result.optBoolean("isError", false)
+                is Map<*, *> -> result["isError"] as? Boolean ?: false
+                else -> false
+            }
+            McpToolCallResult.Success(output = result, isError = toolReportedError)
         } catch (e: McpCancellationException) {
             McpToolCallResult.Error(message = "Операция отменена", state = McpConnectionState.DISCONNECTED)
         } catch (e: McpTransportException) {
