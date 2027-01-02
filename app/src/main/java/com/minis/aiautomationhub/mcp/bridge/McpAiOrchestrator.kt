@@ -252,7 +252,7 @@ class McpAiOrchestrator(
                                     )
                                     allStepsSuccess = false
                                     stopAfterToolFailure = true
-                                    steps.add(OrchestrationStep(index, toolName, serverId, arguments, null, cr.message))
+                                    steps.add(OrchestrationStep(index, toolName, serverId, arguments, null, safeMcpToolFailureMessage(authFailed = false, untrustedMessage = cr.message)))
                                 }
                             }
                             if (stopAfterToolFailure) {
@@ -419,8 +419,8 @@ class McpAiOrchestrator(
                     val output = result.output?.toString() ?: "без вывода"
                     "Шаг ${index + 1}: Инструмент ${step.toolName} на сервере ${step.serverId} выполнен успешно. Результат: $output"
                 }
-                is McpToolCallResult.Error -> "Шаг ${index + 1}: Инструмент ${step.toolName} вернул ошибку: ${step.error ?: result.message}"
-                is McpToolCallResult.AuthFailed -> "Шаг ${index + 1}: Инструмент ${step.toolName} не прошёл авторизацию: ${step.error ?: result.message}"
+                is McpToolCallResult.Error -> "Шаг ${index + 1}: Инструмент ${step.toolName} вернул ошибку: ${step.error ?: safeMcpToolFailureMessage(authFailed = false, untrustedMessage = result.message)}"
+                is McpToolCallResult.AuthFailed -> "Шаг ${index + 1}: Инструмент ${step.toolName} не прошёл авторизацию: ${step.error ?: safeMcpToolFailureMessage(authFailed = true, untrustedMessage = result.message)}"
                 null -> "Шаг ${index + 1}: Инструмент ${step.toolName} не выполнен: ${step.error ?: "неизвестная ошибка"}"
             }
             AiMessage(AiRole.Tool, resultText)
