@@ -24,7 +24,9 @@ object AiProviderRegistry {
         require(name.isNotBlank()) { "Имя AI-провайдера не может быть пустым" }
         require(provider.name == name) { "Имя регистрации должно совпадать с именем провайдера" }
         providers[name] = provider
-        if (active == null) {
+        // Replacing the active provider must switch the pointer to the new instance,
+        // otherwise updated endpoint/model/secret configuration silently stays stale.
+        if (active == null || active?.name == name) {
             active = provider
         }
     }
