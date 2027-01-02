@@ -16,55 +16,70 @@ describe('executeTestWorkflowLogic', () => {
 
     assert.strictEqual(result.status, 'completed')
     assert.strictEqual(result.results.length, 4)
+    assert.deepStrictEqual(
+      result.results.map((step) => [step.stepName, step.status]),
+      [
+        ['validate-input', 'completed'],
+        ['process-data', 'completed'],
+        ['unstable-operation', 'completed'],
+        ['finalize', 'completed'],
+      ]
+    )
+    assert.strictEqual(
+      (result.results[3].output as { allCompleted: boolean }).allCompleted,
+      true
+    )
+  })
+
+  it('should fail fast on empty input instead of reporting success', () => {
+    const result = executeTestWorkflowLogic({ ...basePayload, input: '' }, 'test-instance-2')
+
+    assert.strictEqual(result.status, 'failed')
+    assert.strictEqual(result.results.length, 1)
     assert.strictEqual(result.results[0].stepName, 'validate-input')
-    assert.strictEqual(result.results[0].status, 'completed')
-    assert.strictEqual(result.results[1].stepName, 'process-data')
-    assert.strictEqual(result.results[1].status, 'completed')
-    assert.strictEqual(result.results[2].stepName, 'unstable-operation')
-    assert.strictEqual(result.results[2].status, 'completed')
-    assert.strictEqual(result.results[3].stepName, 'finalize')
-    assert.strictEqual(result.results[3].status, 'completed')
-  })
-
-  it('should reject empty input', () => {
-    const result = executeTestWorkflowLogic(
-      { ...basePayload, input: '' },
-      'test-instance-2'
-    )
-
-    assert.strictEqual(result.status, 'completed')
     assert.strictEqual(result.results[0].status, 'failed')
     assert.match(result.results[0].error!, /Input parameter is required/)
   })
 
-  it('should reject whitespace-only input', () => {
-    const result = executeTestWorkflowLogic(
-      { ...basePayload, input: '   ' },
-      'test-instance-3'
-    )
+  it('should fail fast on whitespace-only input', () => {
+    const result = executeTestWorkflowLogic({ ...basePayload, input: '   ' }, 'test-instance-3')
 
+    assert.strictEqual(result.status, 'failed')
+    assert.strictEqual(result.results.length, 1)
     assert.strictEqual(result.results[0].status, 'failed')
-    assert.match(result.results[0].error!, /Input parameter is required/)
   })
 
-  it('should handle --fail-first input (simulated transient error)', () => {
+  it('should retry a transient first failure and then complete', () => {
     const result = executeTestWorkflowLogic(
       { ...basePayload, input: '--fail-first' },
       'test-instance-4'
     )
+    const unstableStep = result.results.find((step) => step.stepName === 'unstable-operation')
 
-    const unstableStep = result.results.find((r) => r.stepName === 'unstable-operation')
-    assert.ok(unstableStep, 'unstable-operation step should exist')
-    assert.strictEqual(unstableStep!.status, 'failed')
-    assert.match(unstableStep!.error!, /Simulated transient error/)
+    assert.strictEqual(result.status, 'completed')
+    assert.ok(unstableStep)
+    assert.strictEqual(unstableStep.status, 'completed')
+    assert.strictEqual((unstableStep.output as { attempts: number }).attempts, 2)
+  })
+
+  it('should stop finalization when a step exhausts retries', () => {
+    const result = executeTestWorkflowLogic(
+      { ...basePayload, input: '--always-fail' },
+      'test-instance-5'
+    )
+    const unstableStep = result.results.find((step) => step.stepName === 'unstable-operation')
+
+    assert.strictEqual(result.status, 'failed')
+    assert.ok(unstableStep)
+    assert.strictEqual(unstableStep.status, 'failed')
+    assert.match(unstableStep.error!, /Simulated transient error/)
+    assert.strictEqual(result.results.some((step) => step.stepName === 'finalize'), false)
   })
 
   it('should produce deterministic output for same input', () => {
     const result1 = executeTestWorkflowLogic(basePayload, 'instance-a')
     const result2 = executeTestWorkflowLogic(basePayload, 'instance-b')
 
-    // timestamp генерируется из реальных часов и по контракту не детерминирован;
-    // сравниваем только детерминированную часть output
     const stripTimestamp = (output: unknown): unknown => {
       if (output && typeof output === 'object' && !Array.isArray(output)) {
         const { timestamp, ...rest } = output as Record<string, unknown>
@@ -78,10 +93,10 @@ describe('executeTestWorkflowLogic', () => {
   })
 
   it('should include timestamps in all step results', () => {
-    const result = executeTestWorkflowLogic(basePayload, 'test-instance-5')
+    const result = executeTestWorkflowLogic(basePayload, 'test-instance-6')
 
     for (const step of result.results) {
-      assert.ok(step.timestamp, 'timestamp should be defined')
+      assert.ok(step.timestamp)
       assert.strictEqual(typeof step.timestamp, 'string')
     }
   })

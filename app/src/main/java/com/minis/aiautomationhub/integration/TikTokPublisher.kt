@@ -276,9 +276,11 @@ object TikTokPublisher {
             throw IllegalStateException("Адрес загрузки TikTok не прошёл проверку сетевой безопасности.")
         }
         val client = OkHttpClient.Builder()
-            .dns(Dns { requested ->
-                if (requested.equals(host, ignoreCase = true)) addresses
-                else throw UnknownHostException("Unexpected upload host")
+            .dns(object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> {
+                    return if (hostname.equals(host, ignoreCase = true)) addresses
+                    else throw UnknownHostException("Unexpected upload host")
+                }
             })
             .followRedirects(false)
             .followSslRedirects(false)

@@ -15,6 +15,31 @@ class ScriptGraphValidatorTest {
     private fun delay(id: String) = ScriptStep.Delay(1000L, id = id)
 
     @Test
+    fun `Termux command is validated before workflow execution`() {
+        val valid = ScriptDefinition(
+            id = "termux-valid",
+            name = "Termux",
+            steps = listOf(ScriptStep.TermuxCommand(
+                executable = "\$PREFIX/bin/python",
+                arguments = listOf("--version"),
+                workingDirectory = "~/project",
+                label = "Check Python",
+                id = "termux-step"
+            ))
+        )
+        assertTrue(ScriptGraphValidator.validate(valid).none { it.severity == Severity.ERROR })
+
+        val invalid = valid.copy(steps = listOf(ScriptStep.TermuxCommand(
+            executable = "/system/bin/sh",
+            arguments = listOf("{{secret:API_TOKEN}}"),
+            workingDirectory = "~/../outside",
+            label = "",
+            id = "termux-invalid"
+        )))
+        assertTrue(ScriptGraphValidator.validate(invalid).any { it.stepId == "termux-invalid" && it.severity == Severity.ERROR })
+    }
+
+    @Test
     fun `valid script has no errors`() {
         val script = ScriptDefinition(
             id = "s1",
@@ -116,17 +141,17 @@ class ScriptGraphValidatorTest {
     }
 
     @Test
-    fun `broken connection to missing step produces warning`() {
+    fun `broken connection to missing step is rejected as an error`() {
         val script = ScriptDefinition(
             id = "s1",
             name = "Битая связь",
             steps = listOf(delay("d1")),
             connections = mapOf("d1" to listOf("missing-step"))
         )
-        val warnings = ScriptGraphValidator.validate(script)
-            .filter { it.severity == Severity.WARNING }
-        assertTrue("Ожидалось предупреждение о битой связи, получено: $warnings",
-            warnings.any { it.message.contains("неизвестный", ignoreCase = true) })
+        val errors = ScriptGraphValidator.validate(script)
+            .filter { it.severity == Severity.ERROR }
+        assertTrue("Ожидалась ошибка о битой связи, получено: $errors",
+            errors.any { it.message.contains("неизвестный", ignoreCase = true) })
     }
 
     @Test

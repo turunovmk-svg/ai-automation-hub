@@ -1,5 +1,8 @@
 package com.minis.aiautomationhub.script
 
+import com.minis.aiautomationhub.workspace.TermuxCommandOutcome
+import com.minis.aiautomationhub.workspace.TermuxCommandRequest
+
 /**
  * Граница исполнения сценариев: всё, что имеет внешний побочный эффект
  * (сеть, системные уведомления, запуск приложений, чтение секретов),
@@ -49,6 +52,10 @@ interface ScriptHost {
         return publishXText(text)
     }
 
+    /** Execute a Termux command only after the workflow step obtained explicit consent. */
+    suspend fun executeTermux(request: TermuxCommandRequest, approved: Boolean): TermuxCommandOutcome =
+        TermuxCommandOutcome.Failed("TERMUX_UNSUPPORTED", "Termux execution is unavailable in this host")
+
     /** Execute a user-approved action in the currently open authenticated Browser Manager. */
     suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult =
         BrowserActionResult(false, "Browser automation is unavailable in this host")
@@ -97,7 +104,9 @@ data class HttpResult(
     val success: Boolean,
     val statusCode: Int,
     val body: String,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    /** True only when the transport identified a transient network failure safe to retry. */
+    val retryableNetworkError: Boolean = false
 )
 
 /**

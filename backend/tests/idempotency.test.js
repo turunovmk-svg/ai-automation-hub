@@ -8,6 +8,45 @@ import { strict as assert } from 'node:assert'
 
 import handler from '../dist/index.js'
 
+const TEST_AUTH_SECRET = 'test-only-auth-secret-for-workflow-api-2026!'
+
+function testB64url(value) {
+  const bytes = typeof value === 'string' ? new TextEncoder().encode(value) : value
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
+}
+
+async function testBearerToken() {
+  const header = testB64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
+  const payload = testB64url(JSON.stringify({ sub: 'test-user', exp: Math.floor(Date.now() / 1000) + 300 }))
+  const message = header + '.' + payload
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(TEST_AUTH_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const signature = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message)))
+  return message + '.' + testB64url(signature)
+}
+
+async function authenticatedTestCall(request, env) {
+  const headers = new Headers(request.headers)
+  if (!headers.has('authorization')) headers.set('authorization', 'Bearer ' + await testBearerToken())
+  const authenticatedRequest = new Request(request, { headers })
+  const authenticatedEnv = { ...env, AUTH_SECRET: TEST_AUTH_SECRET }
+  if (env.DB) {
+    const db = env.DB
+    authenticatedEnv.DB = {
+      prepare(sql) {
+        if (/from\s+users/i.test(sql)) {
+          return { bind(...params) { return { first: async () => ({ id: params[0] }), all: async () => ({ results: [{ id: params[0] }] }) } } }
+        }
+        return db.prepare(sql)
+      },
+      batch(...args) { return db.batch(...args) },
+    }
+  }
+  return handler.fetch(authenticatedRequest, authenticatedEnv)
+}
+
+
 
 
 
@@ -84,7 +123,9 @@ class IdempotencyMockD1 {
 
     this.batchCalls = 0
 
-
+    // D1 batch is atomic and serializable for this test model. Queue concurrent
+    // batches so an awaited statement cannot interleave with another transaction.
+    this.batchQueue = Promise.resolve()
 
     // Инъекция неисправности: при true любой batch, содержащий вставку шагов,
 
@@ -147,60 +188,28 @@ class IdempotencyMockD1 {
 
 
   async batch(statements) {
-
-
+    // Reserve the next transaction slot synchronously before awaiting the
+    // previous one, preventing concurrent idempotency-key inserts from racing.
+    const previous = this.batchQueue
+    let release
+    this.batchQueue = new Promise(resolve => { release = resolve })
+    await previous
 
     this.batchCalls += 1
-
-
-
     const snapshot = JSON.stringify(this.tables)
 
-
-
     try {
-
-
-
-      for (const s of statements) await s.run()
-
-
-
+      for (const statement of statements) await statement.run()
       return { results: [] }
-
-
-
     } catch (err) {
-
-
-
-      // Атомарный откат: ни ключ, ни run не остаются в БД.
-
-
-
+      // D1 batch is atomic: rollback this transaction's partial writes.
       this.tables = JSON.parse(snapshot)
-
-
-
       throw err
-
-
-
+    } finally {
+      release()
     }
-
-
-
   }
-
-
-
 }
-
-
-
-
-
-
 
 class MockStatement {
 
@@ -378,7 +387,7 @@ class MockStatement {
 
 
 
-    if (sql.startsWith('select key, run_id, workflow_id, request_hash, created_at from idempotency_keys where key')) {
+    if (sql.startsWith('select key, run_id, workflow_id, request_hash, created_at, owner_id from idempotency_keys where key')) {
 
 
 
@@ -430,7 +439,7 @@ class MockStatement {
 
 
 
-    if (sql.startsWith('select id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at from workflow_runs where id')) {
+    if (sql.startsWith('select id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at, attempt, max_attempts from workflow_runs where id')) {
 
 
 
@@ -518,7 +527,7 @@ class MockStatement {
 
 
 
-      const row = this.db.tables.workflow_runs.find(r => r.id === p[p.length - 1])
+      const row = this.db.tables.workflow_runs.find(r => r.id === p[assignments.length] && (p[assignments.length + 1] == null || r.owner_id === p[assignments.length + 2]))
 
 
 
@@ -838,7 +847,7 @@ async function callApi(method, path, env, opts = {}) {
 
 
 
-  return handler.fetch(request, env)
+  return authenticatedTestCall(request, { ENVIRONMENT: 'development', ...env })
 
 
 
@@ -910,7 +919,7 @@ async function createWorkflow(env, name) {
 
 
 
-function runEnv(db) { return db ? { DB: db } : {} }
+function runEnv(db) { return db ? { ENVIRONMENT: 'development', DB: db } : { ENVIRONMENT: 'development' } }
 
 
 
@@ -2914,7 +2923,7 @@ describe('Idempotency-Key: F1 — сбой сохранения результа
 
 
 
-        nodes: [{ id: 'n1', type: 'delay', name: 'Пауза', config: { delayMs: 100 } }],
+        nodes: [{ id: 'n1', type: 'delay', name: 'Пауза', config: { delayMs: 1000 } }],
 
 
 
@@ -3642,7 +3651,7 @@ describe('Idempotency-Key: F1 — усиленные регрессионные 
 
 
 
-    const arrRecord = db.tables.idempotency_keys.find(r => r.key === 'key-canon-arr')
+    const arrRecord = db.tables.idempotency_keys.find(r => r.key === 'test-user:key-canon-arr')
 
 
 

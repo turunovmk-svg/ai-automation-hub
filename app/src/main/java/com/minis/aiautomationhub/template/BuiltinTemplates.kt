@@ -3,6 +3,7 @@ package com.minis.aiautomationhub.template
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptValue
+import java.net.URI
 
 /**
  * Встроенные шаблоны сценариев (P0: пункт 14 OVERHAUL-108).
@@ -22,10 +23,21 @@ object BuiltinTemplates {
         telegramNotificationTemplate()
     )
 
+    /** Search names, descriptions and parameter labels, optionally filtering by audience. */
+    fun filter(query: String, audience: TemplateAudience? = null): List<ScenarioTemplate> {
+        val normalized = query.trim().lowercase()
+        return all().filter { template ->
+            (audience == null || template.audience == audience) &&
+                (normalized.isEmpty() || listOf(template.name, template.description).plus(template.parameters.map { it.label })
+                    .any { it.lowercase().contains(normalized) })
+        }
+    }
+
     /**
-     * Создать сценарий из шаблона с Пользовательскими параметрами.
+     * Создать сценарий из шаблона с пользовательскими параметрами.
      * Пустой/пробельный ввод трактуется как значение по умолчанию,
-     * отсутствующий ключ — тоже дефолт (валидация выполняется в UI диалоге).
+     * отсутствующий ключ — тоже дефолт. Некорректные значения не исправляются молча:
+     * вызывающий код должен показать пользователю понятную ошибку.
      */
     fun createScenarioWithParams(templateId: String, params: Map<String, String>): ScriptDefinition {
         val effective = params.mapValues { (_, v) -> v.trim() }.filter { it.value.isNotEmpty() }
@@ -59,7 +71,7 @@ object BuiltinTemplates {
     )
 
     private fun variableNotificationScenario(params: Map<String, String>): ScriptDefinition {
-        val varName = params["varName"] ?: "myVar"
+        val varName = requireVariableName(params["varName"] ?: "myVar", "Имя переменной")
         val varValue = params["varValue"] ?: "0"
         val notifyTitle = params["notifyTitle"] ?: "Уведомление"
         return ScriptDefinition(
@@ -85,7 +97,11 @@ object BuiltinTemplates {
     )
 
     private fun delayScenario(params: Map<String, String>): ScriptDefinition {
-        val ms = (params["delayMs"] ?: "1000").toLongOrNull() ?: 1000L
+        val ms = (params["delayMs"] ?: "1000").toLongOrNull()
+            ?: throw IllegalArgumentException("Длительность задержки должна быть целым числом миллисекунд.")
+        require(ms in 0L..86_400_000L) {
+            "Длительность задержки должна быть от 0 до 86400000 мс (24 часа)."
+        }
         return ScriptDefinition(
             id = "template-delay-${java.util.UUID.randomUUID()}",
             name = "Задержка ${ms}мс",
@@ -109,8 +125,10 @@ object BuiltinTemplates {
     )
 
     private fun conditionalCheckScenario(params: Map<String, String>): ScriptDefinition {
-        val condVar = params["conditionVar"] ?: "score"
+        val condVar = requireVariableName(params["conditionVar"] ?: "score", "Переменная для проверки")
         val threshold = params["threshold"] ?: "30"
+        val thresholdValue = threshold.toDoubleOrNull()?.takeIf { it.isFinite() }
+            ?: throw IllegalArgumentException("Порог должен быть конечным числом.")
         val msgTrue = params["msgTrue"] ?: "Порог пройден"
         val msgFalse = params["msgFalse"] ?: "Порог не пройден"
         return ScriptDefinition(
@@ -121,7 +139,7 @@ object BuiltinTemplates {
                 ScriptStep.Condition(
                     left = ScriptValue.Str("{{$condVar}}"),
                     operator = ">=",
-                    right = ScriptValue.Num(threshold.toDoubleOrNull() ?: 30.0),
+                    right = ScriptValue.Num(thresholdValue),
                     onTrue = listOf(ScriptStep.Notification("Результат", msgTrue)),
                     onFalse = listOf(ScriptStep.Notification("Результат", msgFalse))
                 )
@@ -138,12 +156,19 @@ object BuiltinTemplates {
         parameters = listOf(
             TemplateParameter("url", "URL для запроса", "https://example.com", "Строка (http/https)"),
             TemplateParameter("responseVar", "Переменная для сохранения ответа", "httpResponse", "Имя переменной")
-        )
+        ),
+        audience = TemplateAudience.ADVANCED
     )
 
     private fun httpGetScenario(params: Map<String, String>): ScriptDefinition {
         val url = params["url"] ?: "https://example.com"
-        val responseVar = params["responseVar"] ?: "httpResponse"
+        val parsed = try { URI(url) } catch (_: Exception) { null }
+        require(parsed != null &&
+            (parsed.scheme?.lowercase() == "http" || parsed.scheme?.lowercase() == "https") &&
+            !parsed.host.isNullOrBlank() && parsed.rawUserInfo == null) {
+            "Укажите корректный HTTP/HTTPS URL без логина и пароля."
+        }
+        val responseVar = requireVariableName(params["responseVar"] ?: "httpResponse", "Переменная ответа")
         return ScriptDefinition(
             id = "template-http-get-${java.util.UUID.randomUUID()}",
             name = "HTTP GET: $url",
@@ -166,7 +191,8 @@ object BuiltinTemplates {
         description = "Отправляет уведомление в Telegram через бота (требует настройки секрета BOT_TOKEN и CHAT_ID).",
         parameters = listOf(
             TemplateParameter("message", "Текст сообщения", "Сценарий выполнен", "Строка")
-        )
+        ),
+        audience = TemplateAudience.ADVANCED
     )
 
     private fun telegramNotificationScenario(params: Map<String, String>): ScriptDefinition {
@@ -191,6 +217,15 @@ object BuiltinTemplates {
             )
         )
     }
+
+    private fun requireVariableName(value: String, label: String): String {
+        require(VARIABLE_NAME_PATTERN.matches(value)) {
+            "$label: используйте латинские буквы, цифры и _, начиная с буквы или _ (до 64 символов)."
+        }
+        return value
+    }
+
+    private val VARIABLE_NAME_PATTERN = Regex("[A-Za-z_][A-Za-z0-9_]{0,63}")
 
     private fun parseValue(text: String): ScriptValue {
         return when {

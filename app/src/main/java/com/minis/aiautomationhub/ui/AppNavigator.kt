@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
@@ -48,7 +50,24 @@ import com.minis.aiautomationhub.script.ScheduleManager
 import com.minis.aiautomationhub.script.ScriptStep
 import com.minis.aiautomationhub.script.ScriptValue
 import com.minis.aiautomationhub.script.ScriptStatus
+import com.minis.aiautomationhub.mcp.McpClientImpl
+import com.minis.aiautomationhub.mcp.McpServerConfig
+import com.minis.aiautomationhub.secret.CredentialStore
+import com.minis.aiautomationhub.security.AuthorizationChecker
+import com.minis.aiautomationhub.security.SecurityGuard
 import kotlinx.coroutines.launch
+
+internal data class AiDraftHandoffState(
+    val script: ScriptDefinition,
+    val scenarioIdToView: String?,
+    val destination: HubScreenRoute
+)
+
+internal fun aiDraftHandoffState(draft: ScriptDefinition) = AiDraftHandoffState(
+    script = draft,
+    scenarioIdToView = null,
+    destination = HubScreenRoute.Routes
+)
 
 /**
  * Корневой навигационный компонент приложения AI Automation Hub.
@@ -370,7 +389,7 @@ private fun ScreenContent(
             onRunNow = { script -> ScriptRunner(context).run(script) },
             onOpenEditor = { script ->
                 onEditingScriptChange(script)
-                onRouteChange(HubScreenRoute.Scenarios)
+                onRouteChange(HubScreenRoute.Routes)
             },
             onBackToHistory = { onScenarioIdChange(null) }
         )
@@ -378,6 +397,17 @@ private fun ScreenContent(
     }
 
     when (selectedRoute) {
+        HubScreenRoute.Management -> {
+            ManagementScreen(
+                pendingConfirmations = ScriptRepository.getInstance(context)
+                    .listPendingConfirmations()
+                    .count { it.confirmed == null },
+                onRouteSelected = { route ->
+                    onRouteChange(route)
+                    if (route != HubScreenRoute.History) onScenarioIdChange(null)
+                }
+            )
+        }
         HubScreenRoute.Home -> {
             AnimatedVisibility(
                 visible = true,
@@ -404,7 +434,7 @@ private fun ScreenContent(
                         )
                         if (repository.saveScript(newScript)) {
                             onEditingScriptChange(newScript)
-                            onRouteChange(HubScreenRoute.Scenarios)
+                            onRouteChange(HubScreenRoute.Routes)
                         }
                     },
                     onScriptClick = { script ->
@@ -550,7 +580,7 @@ private fun ScreenContent(
                         val repository = ScriptRepository.getInstance(context)
                         if (repository.saveScript(script)) {
                             onEditingScriptChange(script)
-                            onRouteChange(HubScreenRoute.Scenarios)
+                            onRouteChange(HubScreenRoute.Routes)
                         }
                     }
                 )
@@ -586,10 +616,11 @@ private fun ScreenContent(
             ) {
                 IntegrationsScreen(
                     context = context,
-                    onAddIntegration = {
+                    onOpenSecrets = {
                         onRouteChange(HubScreenRoute.Secrets)
                     },
-                    onOpenBrowser = { onRouteChange(HubScreenRoute.Browser) }
+                    onOpenBrowser = { onRouteChange(HubScreenRoute.Browser) },
+                    onOpenMcpTools = { onRouteChange(HubScreenRoute.McpTools) }
                 )
             }
         }
@@ -704,7 +735,12 @@ private fun ScreenContent(
                 )
             ) {
                 AiScreen(
-                    onDraftSaved = { onRouteChange(HubScreenRoute.Scenarios) }
+                    onDraftSaved = { draft ->
+                        val handoff = aiDraftHandoffState(draft)
+                        onEditingScriptChange(handoff.script)
+                        onScenarioIdChange(handoff.scenarioIdToView)
+                        onRouteChange(handoff.destination)
+                    }
                 )
             }
         }
@@ -722,13 +758,68 @@ private fun ScreenContent(
             ) {
                 ConfirmationsScreen(
                     context = context,
-                    onApprove = { script -> onConfirmDecision(script, true) },
-                    onReject = { script -> onConfirmDecision(script, false) }
+                    onApprove = { script, _, done ->
+                        scope.launch {
+                            val result = ScriptRunner(context).approvePending(script)
+                            done(confirmationDecisionError(approved = true, result = result))
+                        }
+                    },
+                    onReject = { script, _, done ->
+                        scope.launch {
+                            val saved = ScriptRunner(context).rejectPending(script)
+                            done(confirmationDecisionError(approved = false, rejectionSaved = saved))
+                        }
+                    }
                 )
             }
         }
         HubScreenRoute.Browser -> {
             BrowserScreen()
+        }
+        HubScreenRoute.McpTools -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)),
+                exit = fadeOut(animationSpec = tween(200))
+            ) {
+                McpToolsScreen(
+                    context = context,
+                    mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance(),
+                    onConnectServer = { onRouteChange(HubScreenRoute.Connections) }
+                )
+            }
+        }
+        HubScreenRoute.Connections -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)),
+                exit = fadeOut(animationSpec = tween(200))
+            ) {
+                ConnectionsScreen(
+                    context = context,
+                    mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance(),
+                    onTestConnection = { config -> McpClientImpl.getInstance().connect(config) },
+                )
+            }
+        }
+        HubScreenRoute.Permissions -> {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(animationSpec = tween(300)),
+                exit = fadeOut(animationSpec = tween(200))
+            ) {
+                PermissionsScreen(
+                    context = context,
+                    authorizationChecker = com.minis.aiautomationhub.security.AuthorizationChecker(
+                        credentialStore = CredentialStore.getInstance(context),
+                        mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance(),
+                        connectorRegistry = null
+                    ),
+                )
+            }
+        }
+        HubScreenRoute.Workspace -> {
+            TerminalWorkspaceScreen(context = context)
         }
         HubScreenRoute.Account -> {
             AnimatedVisibility(
@@ -845,7 +936,7 @@ private fun ScreenPlaceholder(
         )
         androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = route.label,
+            text = androidx.compose.ui.res.stringResource(route.labelRes),
             style = typography.titleLarge,
             color = colors.onSurface
         )
@@ -863,4 +954,34 @@ private fun modeFromPrefs(value: String?): ThemeMode {
     if (value == "light") return ThemeMode.Light
     if (value == "dark") return ThemeMode.Dark
     return ThemeMode.System
+}
+
+
+/** Первый запуск: объясняет безопасный старт и даёт выбрать следующий шаг. */
+@Composable
+private fun OnboardingScreen(
+    onRunDemo: () -> Unit,
+    onOpenScenario: () -> Unit,
+    onSkip: () -> Unit
+) {
+    val colors = hubColors()
+    val typography = hubTypography()
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+    ) {
+        commonStatusBar()
+        Text("AI AUTOMATION HUB · ПЕРВЫЙ ЗАПУСК", style = typography.monoSmall, color = colors.plot)
+        Text("Сначала — безопасный сценарий", style = typography.titleLarge, color = colors.onSurface)
+        Text(
+            "Проверьте интерфейс на локальном демо. Внешние действия и публикации требуют отдельной настройки и подтверждения.",
+            style = typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 16.dp)
+        )
+        Button(onClick = onRunDemo, modifier = Modifier.fillMaxWidth()) { Text("ЗАПУСТИТЬ ДЕМО") }
+        Button(onClick = onOpenScenario, modifier = Modifier.fillMaxWidth()) { Text("ОТКРЫТЬ ДЕМО-СЦЕНАРИЙ") }
+        Button(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text("ПРОПУСТИТЬ") }
+    }
 }

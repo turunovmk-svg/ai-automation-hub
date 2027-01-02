@@ -21,14 +21,39 @@ sealed class AiResult {
  * отправляться провайдеру без явного согласия пользователя (это контролирует UI).
  */
 interface AiWorkflowProvider {
-    fun generate(description: String, existingScriptIds: Set<String>): AiResult
+    fun generate(description: String, existingScriptIds: Set<String>, isCancelled: () -> Boolean = { false }): AiResult
 }
 
 /**
  * Провайдер без настройки: честно сообщает, что AI недоступен.
+ *
+ * Реализует единый интерфейс [AiProvider]. Планирование и чат оба возвращают
+ * ошибку — пользователю предлагается настроить endpoint или создавать сценарии вручную.
  */
-class NoAiProvider : AiWorkflowProvider {
-    override fun generate(description: String, existingScriptIds: Set<String>): AiResult {
+class NoAiProvider : AiProvider, AiWorkflowProvider {
+    override val name: String get() = "no-ai"
+
+    override suspend fun generatePlan(task: AiTask): AiPlanResult {
+        return AiPlanResult.Error(
+            message = "AI-провайдер не настроен. Укажите endpoint, модель и секрет с API-ключом " +
+                "в настройках генерации (или создавайте сценарии вручную — приложение полностью работает без AI).",
+            provider = name
+        )
+    }
+
+    override suspend fun chat(task: AiTask): AiChatResult {
+        return AiChatResult.Error(
+            message = "AI-провайдер не настроен. Укажите endpoint, модель и секрет с API-ключом " +
+                "в настройках генерации (или создавайте сценарии вручную — приложение полностью работает без AI).",
+            provider = name
+        )
+    }
+
+    /**
+     * Совместимость со старым интерфейсом [AiWorkflowProvider].
+     * @deprecated используйте [generatePlan]
+     */
+    override fun generate(description: String, existingScriptIds: Set<String>, isCancelled: () -> Boolean): AiResult {
         return AiResult.Error(
             "AI-провайдер не настроен. Укажите endpoint, модель и секрет с API-ключом " +
                 "в настройках генерации (или создавайте сценарии вручную — приложение полностью работает без AI)."
@@ -75,6 +100,27 @@ object WorkflowValidator {
                         "AI-сценарий не может публиковать секреты в X"
                     }
                 }
+                is com.minis.aiautomationhub.script.ScriptStep.TermuxCommand -> {
+                    require(step.arguments.none { it.contains("{{secret:", ignoreCase = true) }) {
+                        "AI-сценарий не может передавать секреты в аргументы Termux"
+                    }
+                    val request = com.minis.aiautomationhub.workspace.TermuxCommandRequest(
+                        executable = step.executable,
+                        arguments = step.arguments,
+                        workingDirectory = step.workingDirectory,
+                        timeoutMs = step.timeoutMs,
+                        maxOutputChars = step.maxOutputChars,
+                        label = step.label
+                    )
+                    require(
+                        com.minis.aiautomationhub.workspace.TermuxCommandPolicy.validate(request) is
+                            com.minis.aiautomationhub.workspace.TermuxCommandPolicyResult.Allowed
+                    ) { "AI-сценарий содержит недопустимую команду Termux" }
+                    val outputNames = listOf(step.storeStdoutAs, step.storeStderrAs, step.storeExitCodeAs).filterNotNull()
+                    require(outputNames.all { Regex("^[A-Za-z_][A-Za-z0-9_]{0,127}$").matches(it) }) {
+                        "AI-сценарий содержит недопустимое имя переменной вывода Termux"
+                    }
+                }
                 is com.minis.aiautomationhub.script.ScriptStep.AndroidAppAction -> {
                     require(step.requireConfirmation) { "AI-сценарий не может отключать подтверждение действий Android" }
                     require(!step.allowPasswordField) { "AI-сценарий не может разрешать ввод в поля пароля" }
@@ -102,10 +148,25 @@ object WorkflowValidator {
     fun extractJsonObject(text: String): String {
         val start = text.indexOf('{')
         if (start < 0) throw IllegalArgumentException("В ответе AI нет JSON-объекта")
-        // Ищем парную закрывающую скобку
+
+        // JSON strings may contain braces; only structural braces outside strings
+        // may change nesting depth. Track escaped quotes and backslashes as well.
         var depth = 0
+        var inString = false
+        var escaped = false
         for (i in start until text.length) {
-            when (text[i]) {
+            val char = text[i]
+            if (inString) {
+                when {
+                    escaped -> escaped = false
+                    char == '\\' -> escaped = true
+                    char == '"' -> inString = false
+                }
+                continue
+            }
+
+            when (char) {
+                '"' -> inString = true
                 '{' -> depth++
                 '}' -> {
                     depth--

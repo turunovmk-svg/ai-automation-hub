@@ -95,8 +95,34 @@ function deepMerge(target: Record<string, unknown>, source: Record<string, unkno
 }
 
 /**
- * Создаёт объект ошибки шага.
+ * Parse a comparison literal without coercing workflow values to strings.
+ * Quoted values remain strings; JSON primitive literals retain their types.
+ * Other unquoted tokens preserve the legacy string-comparison behavior.
  */
+function parseConditionLiteral(rawValue: string): unknown {
+  const value = rawValue.trim()
+  if (value.length >= 2 && value[0] === "'" && value[value.length - 1] === "'") {
+    return value.slice(1, -1)
+  }
+  if (value.length >= 2 && value[0] === '"' && value[value.length - 1] === '"') {
+    try {
+      const parsed: unknown = JSON.parse(value)
+      if (typeof parsed === 'string') return parsed
+    } catch {
+      // Preserve legacy quoted-string behavior for malformed escape sequences.
+    }
+    return value.slice(1, -1)
+  }
+  if (value === 'true' || value === 'false' || value === 'null') {
+    return JSON.parse(value) as boolean | null
+  }
+  if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(value)) {
+    const numeric = Number(value)
+    if (Number.isFinite(numeric)) return numeric
+  }
+  return value
+}
+
 function makeStepError(code: string, message: string, retryable = false): ErrorInfo {
   return { code, message, retryable }
 }
@@ -141,21 +167,13 @@ async function executeNode(
       const match = condition.match(/^(\w+)\s*===\s*(.+)$/)
       if (match) {
         const varName = match[1]
-        const rawValue = match[2].trim()
-        const expected = (rawValue.startsWith("'") && rawValue.endsWith("'"))
-          || (rawValue.startsWith('"') && rawValue.endsWith('"'))
-          ? rawValue.slice(1, -1)
-          : rawValue
+        const expected = parseConditionLiteral(match[2])
         result = context[varName] === expected
       } else {
         const match2 = condition.match(/^(\w+)\s*!==\s*(.+)$/)
         if (match2) {
           const varName = match2[1]
-          const rawValue = match2[2].trim()
-          const expected = (rawValue.startsWith("'") && rawValue.endsWith("'"))
-            || (rawValue.startsWith('"') && rawValue.endsWith('"'))
-            ? rawValue.slice(1, -1)
-            : rawValue
+          const expected = parseConditionLiteral(match2[2])
           result = context[varName] !== expected
         }
       }
@@ -181,14 +199,14 @@ export async function executeWorkflow(
   }
 
   // Построим adjacency list: sourceNodeId -> [targetNodeId]
-  const outgoing = new Map<string, string[]>()
+  const outgoing = new Map<string, WorkflowConnection[]>()
   for (const node of definition.nodes) {
     outgoing.set(node.id, [])
   }
   for (const conn of definition.connections) {
     const targets = outgoing.get(conn.sourceNodeId)
     if (targets) {
-      targets.push(conn.targetNodeId)
+      targets.push(conn)
     }
   }
 
@@ -247,7 +265,8 @@ export async function executeWorkflow(
     if (isSkipped) {
       const targets = outgoing.get(nodeId)
       if (targets) {
-        for (const target of targets) {
+        for (const connection of targets) {
+          const target = connection.targetNodeId
           const newDegree = (inDegree.get(target) ?? 0) - 1
           inDegree.set(target, newDegree)
           if (newDegree === 0) {
@@ -314,12 +333,10 @@ export async function executeWorkflow(
     // Для узла condition выбираем только ветку с подходящим branch.
     const targets = outgoing.get(node.id)
     if (targets) {
-      for (const target of targets) {
-        const conn = definition.connections.find(
-          c => c.sourceNodeId === node.id && c.targetNodeId === target
-        )
+      for (const conn of targets) {
+        const target = conn.targetNodeId
         let shouldFollow = true
-        if (node.type === 'condition' && conn) {
+        if (node.type === 'condition') {
           const conditionResult = stepOutput && typeof stepOutput === 'object' && (stepOutput as { result?: boolean }).result === true
           shouldFollow = conditionResult ? conn.branch === 'true' : conn.branch === 'false'
         }

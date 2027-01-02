@@ -1,5 +1,130 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">AI Automation Hub</string>
+
+    <!-- Common -->
+    <string name="common_save">Сохранить</string>
+    <string name="common_cancel">Отмена</string>
+    <string name="common_ok">ОК</string>
+    <string name="common_clear">Очистить</string>
+    <string name="common_yes">Да</string>
+    <string name="common_no">Нет</string>
+    <string name="common_apply">Применить</string>
+    <string name="common_reset">Сбросить</string>
+    <string name="common_delete">Удалить</string>
+    <string name="common_edit">Изменить</string>
+    <string name="common_continue">Продолжить</string>
+    <string name="common_back">Назад</string>
+    <string name="common_next">Далее</string>
+    <string name="common_close">Закрыть</string>
+    <string name="common_copy">Копировать</string>
+    <string name="common_share">Поделиться</string>
+    <string name="common_refresh">Обновить</string>
+    <string name="common_loading">Загрузка…</string>
+    <string name="common_error">Ошибка</string>
+    <string name="common_success">Успешно</string>
+    <string name="common_warning">Предупреждение</string>
+    <string name="common_info">Информация</string>
+    <string name="common_unknown">Неизвестно</string>
+    <string name="common_not_available">Недоступно</string>
+    <string name="common_required">Обязательно</string>
+    <string name="common_enter_text">Введите текст</string>
+    <string name="common_select_option">Выберите вариант</string>
+    <string name="common_search">Поиск</string>
+    <string name="common_filter">Фильтр</string>
+    <string name="common_sort">Сортировка</string>
+    <string name="common_empty">Пусто</string>
+    <string name="common_no_items">Нет элементов</string>
+    <string name="common_try_again">Повторить</string>
+    <string name="common_dismiss">Закрыть</string>
+    <string name="common_details">Подробности</string>
+    <string name="common_confirm">Подтвердить</string>
+    <string name="common_decline">Отклонить</string>
+    <string name="common_save_changes">Сохранить изменения</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Главная</string>
+    <string name="nav_routes">План</string>
+    <string name="nav_management">Управление</string>
+    <string name="nav_scenarios">Сценарии</string>
+    <string name="nav_templates">Шаблоны</string>
+    <string name="nav_history">История</string>
+    <string name="nav_integrations">Интеграции</string>
+    <string name="nav_settings">Настройки</string>
+    <string name="nav_account">Аккаунт</string>
+    <string name="nav_secrets">Секреты</string>
+    <string name="nav_schedules">Расписания</string>
+    <string name="nav_confirmations">Подтверждения</string>
+    <string name="nav_ai">AI</string>
+    <string name="nav_browser">Браузер</string>
+    <string name="nav_diagnostics">Диагностика</string>
+    <string name="nav_mcp_tools">Инструменты МСР</string>
+    <string name="nav_connections">Подключения</string>
+    <string name="nav_permissions">Разрешения</string>
+    <string name="nav_workspace">Терминал и рабочая область</string>
+    <string name="nav_more">Ещё</string>
+    <string name="management_title">Управление</string>
+    <string name="management_subtitle">Инструменты и настройки агента</string>
+    <string name="management_search_hint">Найти раздел</string>
+    <string name="management_group_workflows">Рабочие процессы</string>
+    <string name="management_group_tools">Инструменты и подключения</string>
+    <string name="management_group_app">Аккаунт и приложение</string>
+    <string name="management_pending_count">%1$d ожидают решения</string>
+    <string name="management_no_results">Разделы не найдены</string>
+
+    <!-- Dock -->
+    <string name="dock_pulse">Пульс</string>
+    <string name="dock_routes">Маршруты</string>
+    <string name="dock_journal">Журнал</string>
+    <string name="dock_integrations">Интеграции</string>
+    <string name="dock_settings">Настройки</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Настройки</string>
+    <string name="settings_section_general">Основные</string>
+    <string name="settings_section_execution">Исполнение</string>
+    <string name="settings_section_advanced">Дополнительно</string>
+    <string name="settings_section_account">Аккаунт</string>
+    <string name="settings_theme_light_label">Светлая</string>
+    <string name="settings_theme_dark_label">Тёмная</string>
+    <string name="settings_theme_system_label">Системная</string>
+    <string name="settings_notifications">Уведомления</string>
+    <string name="settings_experience_professional">Профессиональный</string>
+    <string name="settings_experience_simple">Простой</string>
+    <string name="settings_experience_mode">Режим интерфейса</string>
+
+    <!-- Account -->
+    <string name="account_title">Аккаунт</string>
+    <string name="account_login_user">Логин</string>
+    <string name="account_login_password">Пароль</string>
+    <string name="account_register_rules">Для регистрации: логин 3–64 символа, пароль не короче 12 символов</string>
+    <string name="account_create_account">Создать аккаунт</string>
+    <string name="account_login">Войти</string>
+    <string name="account_enter_credentials">Введите логин и пароль</string>
+    <string name="account_created">Аккаунт создан, вход выполнен</string>
+    <string name="account_logged_in">Вход выполнен успешно</string>
+    <string name="account_login_failed">Не удалось выполнить вход. Проверьте сеть и настройки сервера.</string>
+
+    <!-- Screen titles -->
+    <string name="templates_title">Шаблоны</string>
+    <string name="history_title">История</string>
+    <string name="schedules_title">Расписания</string>
+    <string name="secrets_title">Секреты</string>
+    <string name="integrations_title">Интеграции</string>
+    <string name="confirmations_title">Подтверждения</string>
+    <string name="diagnostics_title">Диагностика</string>
+    <string name="onboarding_title">Добро пожаловать</string>
+    <string name="browser_title">Браузер</string>
+    <string name="routes_title">План</string>
+    <string name="ai_title">AI-провайдер</string>
+    <string name="mcp_tools_title">Инструменты МСР</string>
+    <string name="connections_title">Подключения</string>
+    <string name="permissions_title">Разрешения</string>
+
+    <!-- Accessibility Service -->
     <string name="accessibility_service_label">AI Automation Hub — управление приложениями</string>
     <string name="accessibility_service_description">Выполняет только явно настроенные действия сценариев в выбранном приложении, когда оно находится на переднем плане. Не анализирует экран как инструкции и не выполняет действия самостоятельно.</string>
+
+    <string name="common_discard_changes">Отменить изменения</string>
+    <string name="common_close_without_saving">Закрыть без сохранения</string>
 </resources>

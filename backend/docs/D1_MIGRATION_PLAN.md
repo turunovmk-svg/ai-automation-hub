@@ -1,5 +1,12 @@
 # Android AI Automation Hub — D1 Migration Plan
 
+## Migration sequence and deployment gate
+
+The checked-in workflow API migration chain is ordered `001`–`009`. Migrations `006_add_outbox_dedupe_key.sql`, `007_add_updated_at.sql`, and `008_add_last_queued_recovery_at.sql` restore the historical sequence recorded in the observed workflow D1 migration ledger; `009_workflow_ownership.sql` adds nullable ownership without claiming legacy rows. Do not renumber or apply the account Worker migrations (`0001`–`0006`) to this workflow database.
+
+The backend SQL CI check applies the full chain to a fresh SQLite database and asserts the required columns/indexes. This validates SQLite/D1-compatible migration syntax, not the deployed Cloudflare database or Worker. Production writes and deployment remain prohibited until the live database target, migration ledger, schema, Worker entrypoint and API contract are explicitly reconciled. The account Worker config has a separate name (`ai-automation-hub-account-api`) to avoid overwriting the workflow Worker script.
+
+
 ## Overview
 
 This document outlines the technical plan for migrating the backend's in-memory storage (WorkflowStorage and RunStorage) to Cloudflare D1. The current in-memory implementation loses all data on Worker restart. D1 provides durable, SQL-based storage within the Cloudflare ecosystem, eliminating data loss on Worker restart and enabling multi-instance consistency.

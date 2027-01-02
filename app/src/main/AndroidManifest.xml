@@ -3,12 +3,16 @@
     package="com.minis.aiautomationhub">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
         <package android:name="com.zhiliaoapp.musically" />
         <package android:name="com.ss.android.ugc.trill" />
+        <package android:name="com.termux" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -17,7 +21,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="Llama Diagnostic · AI Hub"
+        android:label="AI Automation Hub"
         android:theme="@style/AppTheme"
         android:icon="@mipmap/ic_launcher"
         android:supportsRtl="true">
@@ -58,6 +62,11 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
+        <service
+            android:name=".persistent.PersistentExecutionService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- WorkManager workers регистрируются автоматически через androidx.startup;
              ручная регистрация ScriptRunnerWorker как service не требуется -->
 
@@ -71,6 +80,9 @@
             </intent-filter>
         </receiver>
 
+        <service
+            android:name=".workspace.TermuxCommandResultService"
+            android:exported="false" />
     </application>
 
 </manifest>

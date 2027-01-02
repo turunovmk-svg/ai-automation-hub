@@ -35,7 +35,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import com.minis.aiautomationhub.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.ScriptDefinition
@@ -80,7 +85,6 @@ fun SettingsScreen(
     var language by remember { mutableStateOf(prefs.getString("language", "ru") ?: "ru") }
     var timeoutSec by remember { mutableStateOf(prefs.getInt("step_timeout_sec", 15)) }
     var backgroundEnabled by remember { mutableStateOf(prefs.getBoolean("background_enabled", false)) }
-    var experienceMode by remember { mutableStateOf(prefs.getString("experience_mode", "simple") ?: "simple") }
     var pendingConfirmations by remember { mutableStateOf(repository.listPendingConfirmations().count { it.confirmed == null }) }
     val scope = rememberCoroutineScope()
     var syncing by remember { mutableStateOf(false) }
@@ -109,25 +113,18 @@ fun SettingsScreen(
             commonMarginalia("ЛИСТ 014 · НАСТРОЙКИ · HUB/07")
 
             commonMasthead(
-                title = "Настройки",
+                title = stringResource(R.string.settings_title),
                 subtitle = "ОБЩИЕ · ИСПОЛНЕНИЕ · АККАУНТ"
-            )
-
-            SettingRow(
-                label = "Llama Diagnostic · Проверка системы",
-                value = "Открыть диагностику",
-                onClick = onDiagnosticsClick
-            )
-
+            ) 
             // --- Основные настройки ---
-            SettingsSection(title = "Основные")
+            SettingsSection(title = stringResource(R.string.settings_section_general))
 
             SettingRow(
                 label = "Тема оформления",
                 value = when (themeMode) {
-                    "light" -> "Светлая"
-                    "dark" -> "Тёмная"
-                    else -> "Системная"
+                    "light" -> stringResource(R.string.settings_theme_light_label)
+                    "dark" -> stringResource(R.string.settings_theme_dark_label)
+                    else -> stringResource(R.string.settings_theme_system_label)
                 },
                 onClick = {
                     themeMode = when (themeMode) {
@@ -140,7 +137,7 @@ fun SettingsScreen(
             )
 
             SwitchRow(
-                label = "Уведомления",
+                label = stringResource(R.string.settings_notifications),
                 value = notificationsEnabled,
                 onChange = { enabled ->
                     notificationsEnabled = enabled
@@ -148,8 +145,6 @@ fun SettingsScreen(
                 }
             )
 
-            // TASK K: полная локализация вне объёма итерации; не имитируем
-            // поддержку — честно показываем единственный доступный язык.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -187,30 +182,8 @@ fun SettingsScreen(
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
             )
 
-            // --- Режим интерфейса: один движок, разная глубина управления ---
-            SettingsSection(title = "Режим работы")
-
-            SettingRow(
-                label = "Режим интерфейса",
-                value = if (experienceMode == "professional") "Профессиональный" else "Простой",
-                onClick = {
-                    experienceMode = if (experienceMode == "simple") "professional" else "simple"
-                    prefs.edit().putString("experience_mode", experienceMode).commit()
-                }
-            )
-            Text(
-                text = if (experienceMode == "simple") {
-                    "Простой режим скрывает часть технических элементов редактора. Сценарии и движок остаются теми же; переключиться можно здесь в любой момент."
-                } else {
-                    "Профессиональный режим показывает схему, связи, расширенные типы шагов и импорт/экспорт сценариев."
-                },
-                style = typography.monoSmall,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp)
-            )
-
             // --- Исполнение ---
-            SettingsSection(title = "Исполнение")
+            SettingsSection(title = stringResource(R.string.settings_section_execution))
 
             SwitchRow(
                 label = "Фоновый запуск",
@@ -298,7 +271,7 @@ fun SettingsScreen(
             }
 
             // --- Дополнительно ---
-            SettingsSection(title = "Дополнительно")
+            SettingsSection(title = stringResource(R.string.settings_section_advanced))
 
             SettingRow(
                 label = "Секреты {{secret:NAME}}",
@@ -312,7 +285,7 @@ fun SettingsScreen(
             )
 
             // --- Аккаунт ---
-            SettingsSection(title = "Аккаунт")
+            SettingsSection(title = stringResource(R.string.settings_section_account))
 
             SettingRow(
                 label = "Подтверждения",
@@ -343,11 +316,11 @@ fun SettingsScreen(
 
         commonDock(
             items = listOf(
-                DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
-                DockItem(icon = commonIcons.dockRoutes, label = "Маршруты", active = false),
-                DockItem(icon = commonIcons.dockJournal, label = "Журнал", active = false),
-                DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = false),
-                DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = true)
+                DockItem(icon = commonIcons.dockPulse, label = stringResource(R.string.dock_pulse), active = false),
+                DockItem(icon = commonIcons.dockRoutes, label = stringResource(R.string.dock_routes), active = false),
+                DockItem(icon = commonIcons.dockJournal, label = stringResource(R.string.dock_journal), active = false),
+                DockItem(icon = commonIcons.dockIntegrations, label = stringResource(R.string.dock_integrations), active = false),
+                DockItem(icon = commonIcons.dockSettings, label = stringResource(R.string.dock_settings), active = true)
             )
         )
     }
@@ -373,7 +346,7 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showClearHistoryConfirm = false }) {
-                    Text("Отмена", color = colors.onSurfaceVariant)
+                    Text(stringResource(R.string.common_cancel), color = colors.onSurfaceVariant)
                 }
             }
         )
@@ -429,7 +402,8 @@ private fun SettingRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .clickable(role = Role.Button, onClickLabel = label) { onClick() }
+            .semantics(mergeDescendants = true) {}
             .padding(start = HubSpacing.screenPadding, top = 14.dp, end = HubSpacing.screenPadding, bottom = 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -472,6 +446,7 @@ private fun SwitchRow(
             modifier = Modifier.weight(1f)
         )
         Switch(
+            modifier = Modifier.semantics { contentDescription = label },
             checked = value,
             onCheckedChange = onChange,
             colors = SwitchDefaults.colors(

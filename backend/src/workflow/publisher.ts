@@ -30,6 +30,15 @@ export interface PublishResult {
 /** Функция отправки сообщения в очередь. */
 export type OutboxSender = (payload: unknown) => Promise<void>
 
+const DEFAULT_OUTBOX_BATCH_SIZE = 10
+const MAX_OUTBOX_BATCH_SIZE = 100
+
+/** Bound queue work per invocation even if a caller supplies an unsafe limit. */
+function boundedBatchSize(value: number | undefined, fallback = DEFAULT_OUTBOX_BATCH_SIZE): number {
+  const candidate = typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : fallback
+  return Math.min(MAX_OUTBOX_BATCH_SIZE, Math.max(1, candidate))
+}
+
 /**
  * Публикатор неопубликованных записей outbox.
  *
@@ -40,8 +49,10 @@ export class OutboxPublisher {
   constructor(
     private storage: RunStorage,
     private sendMessage: OutboxSender,
-    private batchSize: number = 10,
-  ) {}
+    private batchSize: number = DEFAULT_OUTBOX_BATCH_SIZE,
+  ) {
+    this.batchSize = boundedBatchSize(batchSize)
+  }
 
   /**
    * Обрабатывает неопубликованные записи outbox.
@@ -51,7 +62,7 @@ export class OutboxPublisher {
    * errored > 0 как успех — это сигнал о необходимости повторного запуска.
    */
   async publishBatch(limit?: number): Promise<PublishResult> {
-    const batchSize = limit ?? this.batchSize
+    const batchSize = boundedBatchSize(limit, this.batchSize)
     const records = await this.storage.listUnpublishedOutbox(batchSize)
 
     let processed = 0

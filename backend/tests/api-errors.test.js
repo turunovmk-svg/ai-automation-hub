@@ -1,6 +1,46 @@
 import { describe, it } from 'node:test'
 import { strict as assert } from 'node:assert'
 import handler from '../dist/index.js'
+import { isJsonContentType, readJsonBody } from '../dist/workflow/api-types.js'
+
+const TEST_AUTH_SECRET = 'test-only-auth-secret-for-workflow-api-2026!'
+
+function testB64url(value) {
+  const bytes = typeof value === 'string' ? new TextEncoder().encode(value) : value
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
+}
+
+async function testBearerToken() {
+  const header = testB64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
+  const payload = testB64url(JSON.stringify({ sub: 'test-user', exp: Math.floor(Date.now() / 1000) + 300 }))
+  const message = header + '.' + payload
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(TEST_AUTH_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const signature = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message)))
+  return message + '.' + testB64url(signature)
+}
+
+async function authenticatedTestCall(request, env) {
+  const headers = new Headers(request.headers)
+  if (!headers.has('authorization')) headers.set('authorization', 'Bearer ' + await testBearerToken())
+  const authenticatedRequest = new Request(request, { headers })
+  const authenticatedEnv = { ...env, AUTH_SECRET: TEST_AUTH_SECRET }
+  if (env.DB) {
+    const db = env.DB
+    authenticatedEnv.DB = {
+      prepare(sql) {
+        if (/from\s+users/i.test(sql)) {
+          return { bind(...params) { return { first: async () => ({ id: params[0] }), all: async () => ({ results: [{ id: params[0] }] }) } } }
+        }
+        return db.prepare(sql)
+      },
+      batch(...args) { return db.batch(...args) },
+    }
+  }
+  return handler.fetch(authenticatedRequest, authenticatedEnv)
+}
+
 
 /**
  * Mock D1, который бросает исключение с "секретным" текстом при любом SQL —
@@ -22,7 +62,7 @@ function makeRequest(method, url, body = null) {
 }
 
 async function callApi(method, path, body, env) {
-  const res = await handler.fetch(makeRequest(method, `http://localhost${path}`, body), env)
+  const res = await authenticatedTestCall(makeRequest(method, `http://localhost${path}`, body), { ENVIRONMENT: 'development', ...env })
   const text = await res.text()
   return { status: res.status, text, body: text ? JSON.parse(text) : null }
 }
@@ -32,6 +72,59 @@ const wfBody = {
   nodes: [{ id: 'n1', type: 'set-variable', name: 'S', config: { key: 'k', value: 'v' } }],
   connections: [],
 }
+
+describe('Ограничение размера входящих JSON-запросов', () => {
+  it('отклоняет тело больше лимита даже если Content-Length отсутствует', async () => {
+    const oversized = JSON.stringify({
+      name: 'oversized',
+      nodes: [{ id: 'n1', type: 'set-variable', name: 'S', config: { value: 'x'.repeat(70 * 1024) } }],
+      connections: [],
+    });
+    const request = new Request('http://localhost/workflows', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: oversized,
+    });
+    const response = await authenticatedTestCall(request, { ENVIRONMENT: 'development' });
+    assert.strictEqual(response.status, 413);
+    const body = await response.json();
+    assert.strictEqual(body.error.code, 'REQUEST_TOO_LARGE');
+  });
+
+  it('отклоняет некорректный Content-Length до чтения тела', async () => {
+    // Incoming Worker Requests can contain malformed transport metadata; construct
+    // the request-like object directly because Fetch rejects this header at creation.
+    const request = {
+      headers: new Headers({
+        'content-type': 'application/json',
+        'content-length': '12bytes',
+      }),
+      body: new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(JSON.stringify(wfBody)));
+          controller.close();
+        },
+      }),
+    };
+    const result = await readJsonBody(request, 64 * 1024);
+    assert.ok('error' in result);
+    assert.strictEqual(result.error.status, 400);
+    const body = await result.error.json();
+    assert.strictEqual(body.error.code, 'INVALID_CONTENT_LENGTH');
+  });
+
+  it('принимает корректный JSON media type с параметрами и vendor +json', () => {
+    assert.strictEqual(isJsonContentType(new Request('http://localhost', {
+      method: 'POST', headers: { 'content-type': 'application/json; charset=utf-8' }, body: '{}',
+    })), true);
+    assert.strictEqual(isJsonContentType(new Request('http://localhost', {
+      method: 'POST', headers: { 'content-type': 'application/vnd.hub+json' }, body: '{}',
+    })), true);
+    assert.strictEqual(isJsonContentType(new Request('http://localhost', {
+      method: 'POST', headers: { 'content-type': 'application/jsonp' }, body: '{}',
+    })), false);
+  });
+});
 
 describe('Централизованная обработка ошибок storage (500)', () => {
   it('исключение из storage.create → 500 со структурированным контрактом', async () => {

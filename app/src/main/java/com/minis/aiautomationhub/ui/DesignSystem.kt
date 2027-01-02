@@ -1,5 +1,7 @@
 package com.minis.aiautomationhub.ui
 
+import com.minis.aiautomationhub.R
+
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -14,8 +16,8 @@ import androidx.compose.ui.unit.TextUnitType
  * Единая профессиональная дизайн-система приложения AI Automation Hub.
  *
  * Метрофора: «Оперативный лист» — чертёж на миллиметровке.
- * Графитовый фон, волосные линии, один сигнальный цвет (перо),
- * бумажные чернила, geen карточек-шаблонов, geen градиентов.
+ * Графитовый фон, тонкие линии, один сигнальный цвет (перо),
+ * контрастная типографика и минимум декоративных карточек без градиентов.
  *
  * Все размеры в dp, шрифты в sp.
  */
@@ -57,6 +59,8 @@ private val SurfaceDark = Color(0xFF111315)
 private val SurfaceElevatedDark = Color(0xFF181B1E)
 private val Paper = Color(0xFFF3F0E8)
 private val PaperVariant = Color(0xFF9CA3A9)
+// Darker neutral for light surfaces: keep secondary text readable at phone sizes.
+private val PaperVariantLight = Color(0xFF555B60)
 private val PaperTertiary = Color(0xFF5F666C)
 private val Plot = Color(0xFFC6F24E)
 private val PlotInverse = Color(0xFF0A0B0C)
@@ -75,7 +79,7 @@ val LightHubColors = HubColors(
     surface = SurfaceLight,
     surfaceElevated = SurfaceElevatedLight,
     onSurface = Ink,
-    onSurfaceVariant = PaperVariant,
+    onSurfaceVariant = PaperVariantLight,
     onSurfaceInverse = SurfaceLight,
     outline = OutlineLight,
     outlineVariant = OutlineVariantLight,
@@ -139,25 +143,27 @@ fun HubTextStyle(
     fontWeight: FontWeight = FontWeight.Normal,
     lineHeight: Int? = null,
     letterSpacing: Float = 0f,
-    fontFamily: androidx.compose.ui.text.font.FontFamily = androidx.compose.ui.text.font.FontFamily.Default
+    fontFamily: androidx.compose.ui.text.font.FontFamily = Archivo
 ): TextStyle =
     TextStyle(
         fontSize = fontSize.sp,
         fontWeight = fontWeight,
         fontFamily = fontFamily,
         lineHeight = lineHeight?.let { it.sp } ?: TextUnit.Unspecified,
-        letterSpacing = TextUnit(letterSpacing, TextUnitType.Em)
+        letterSpacing = TextUnit(letterSpacing, TextUnitType.Sp)
     )
 
-/*
- * Примечание: для полной реализации метафоры «оперативного листа» необходимо
- * добавить шрифты в res/font/:
- *   archivo_bold.ttf — заголовочный (Archivo Expanded)
- *   ibm_plex_mono.ttf — интерфейс и цифры (IBM Plex Mono)
- * Пока используется системный шрифт с моноширинным fallback.
- */
+/** Bundled SIL Open Font License typefaces for consistent rendering across devices. */
+val Archivo = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.archivo_variable, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(R.font.archivo_variable, FontWeight.Bold)
+)
 
-val Mono = androidx.compose.ui.text.font.FontFamily.Monospace
+val Mono = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.ibm_plex_mono_regular, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(R.font.ibm_plex_mono_medium, FontWeight.Medium),
+    androidx.compose.ui.text.font.Font(R.font.ibm_plex_mono_bold, FontWeight.Bold)
+)
 
 val LightHubTypography = HubTypography(
     displayLarge = HubTextStyle(32, FontWeight.W800, lineHeight = 38, letterSpacing = -0.5f),
@@ -166,13 +172,13 @@ val LightHubTypography = HubTypography(
     titleMedium = HubTextStyle(14, FontWeight.W600, lineHeight = 20, letterSpacing = 0.2f),
     bodyLarge = HubTextStyle(15, FontWeight.W500, lineHeight = 22, letterSpacing = 0.1f),
     bodyMedium = HubTextStyle(13, FontWeight.W500, lineHeight = 20, letterSpacing = 0.1f),
-    bodySmall = HubTextStyle(11, FontWeight.W500, lineHeight = 16, letterSpacing = 0.1f),
-    labelLarge = HubTextStyle(12, FontWeight.W600, lineHeight = 16, letterSpacing = 0.3f),
-    labelMedium = HubTextStyle(10, FontWeight.W600, lineHeight = 14, letterSpacing = 0.3f),
-    labelSmall = HubTextStyle(9, FontWeight.W600, lineHeight = 12, letterSpacing = 0.3f),
+    bodySmall = HubTextStyle(12, FontWeight.W500, lineHeight = 18, letterSpacing = 0.1f),
+    labelLarge = HubTextStyle(13, FontWeight.W600, lineHeight = 18, letterSpacing = 0.3f),
+    labelMedium = HubTextStyle(11, FontWeight.W600, lineHeight = 16, letterSpacing = 0.3f),
+    labelSmall = HubTextStyle(11, FontWeight.W600, lineHeight = 15, letterSpacing = 0.3f),
     monoLarge = HubTextStyle(16, FontWeight.W500, lineHeight = 22, fontFamily = Mono),
     monoMedium = HubTextStyle(13, FontWeight.W500, lineHeight = 20, fontFamily = Mono),
-    monoSmall = HubTextStyle(10, FontWeight.W500, lineHeight = 16, fontFamily = Mono)
+    monoSmall = HubTextStyle(12, FontWeight.W500, lineHeight = 19, fontFamily = Mono)
 )
 
 val DarkHubTypography = LightHubTypography

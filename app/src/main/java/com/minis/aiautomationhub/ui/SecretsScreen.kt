@@ -43,6 +43,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minis.aiautomationhub.script.AppSecrets
+import com.minis.aiautomationhub.script.ScriptRepository
+import com.minis.aiautomationhub.script.ScriptSecretRequirements
+import com.minis.aiautomationhub.script.SecretInventory
 import com.minis.aiautomationhub.script.ModelGson
 import com.minis.aiautomationhub.backend.BackendClient
 import com.minis.aiautomationhub.backend.BackendResponse
@@ -164,6 +167,13 @@ fun SecretsScreen(
     var namesVersion by remember { mutableStateOf(0) }
     val names = remember(namesVersion) { AppSecrets.names().sorted() }
     val corruptedNames = remember(namesVersion) { AppSecrets.corruptedNames() }
+    val scripts = remember(namesVersion) { ScriptRepository.getInstance(context).getScripts() }
+    val requiredSecretNames = remember(scripts) {
+        scripts.flatMap { ScriptSecretRequirements.requiredNames(it) }.toSet()
+    }
+    val secretInventory = remember(namesVersion, requiredSecretNames) {
+        SecretInventory.inspect(requiredSecretNames)
+    }
 
     var newName by remember { mutableStateOf("") }
     var newValue by remember { mutableStateOf("") }
@@ -264,7 +274,6 @@ fun SecretsScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        commonStatusBar()
 
         // Основное полотно
         commonSheet(scrollable = true) {
@@ -418,11 +427,17 @@ fun SecretsScreen(
                         } else if (!name.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) {
                             message = "Имя: латиница, цифры, _, начинается с буквы"
                         } else {
-                            AppSecrets.put(name, newValue)
-                            newName = ""
-                            newValue = ""
-                            namesVersion++
-                            message = "Секрет сохранён"
+                            try {
+                                AppSecrets.put(name, newValue)
+                                newName = ""
+                                newValue = ""
+                                namesVersion++
+                                message = "Секрет сохранён"
+                            } catch (_: Exception) {
+                                // Keystore/crypto/persistence failures must stay in the UI;
+                                // do not crash the Compose screen or claim the secret was saved.
+                                message = "Не удалось сохранить секрет. Проверьте защищённое хранилище и повторите попытку"
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(HubComponent.buttonHeight),
@@ -441,6 +456,52 @@ fun SecretsScreen(
                         color = if (msg.contains("сохранён")) colors.plot else colors.error,
                         modifier = Modifier.padding(top = 8.dp)
                     )
+                }
+            }
+
+            if (secretInventory.missingNames.isNotEmpty() ||
+                secretInventory.corruptedNames.any(requiredSecretNames::contains) ||
+                secretInventory.unusedNames.isNotEmpty()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = HubSpacing.screenPadding,
+                            top = 16.dp,
+                            end = HubSpacing.screenPadding
+                        )
+                ) {
+                    Text(
+                        text = "Инвентаризация секретов",
+                        style = typography.titleMedium,
+                        color = colors.onSurface
+                    )
+                    if (secretInventory.missingNames.isNotEmpty()) {
+                        Text(
+                            text = "Отсутствуют у сценариев: ${secretInventory.missingNames.sorted().joinToString(", ")}",
+                            style = typography.monoSmall,
+                            color = colors.error,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
+                    val requiredCorrupted = secretInventory.corruptedNames.intersect(requiredSecretNames).sorted()
+                    if (requiredCorrupted.isNotEmpty()) {
+                        Text(
+                            text = "Повреждены и нужны сценариям: ${requiredCorrupted.joinToString(", ")}",
+                            style = typography.monoSmall,
+                            color = colors.error,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
+                    if (secretInventory.unusedNames.isNotEmpty()) {
+                        Text(
+                            text = "Не используются сохранёнными сценариями: ${secretInventory.unusedNames.sorted().joinToString(", ")}",
+                            style = typography.monoSmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
                 }
             }
 
@@ -493,9 +554,15 @@ fun SecretsScreen(
                             }
                         }
                         IconButton(onClick = {
-                            AppSecrets.delete(name)
-                            namesVersion++
-                            message = "Секрет удалён"
+                            try {
+                                AppSecrets.delete(name)
+                                namesVersion++
+                                message = "Секрет удалён"
+                            } catch (_: Exception) {
+                                // A Keystore or persistence failure must not crash the screen
+                                // or report deletion when the secret may still exist.
+                                message = "Не удалось удалить секрет. Проверьте защищённое хранилище и повторите попытку"
+                            }
                         }) {
                             Icon(Icons.Filled.Delete, contentDescription = "Удалить", tint = colors.error)
                         }
@@ -510,15 +577,6 @@ fun SecretsScreen(
             }
         }
 
-        commonDock(
-            items = listOf(
-                DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
-                DockItem(icon = commonIcons.dockRoutes, label = "Маршруты", active = false),
-                DockItem(icon = commonIcons.dockJournal, label = "Журнал", active = false),
-                DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = false),
-                DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = true)
-            )
-        )
     }
 
     if (showVaultUploadConfirm) {

@@ -3,6 +3,7 @@ package com.minis.aiautomationhub.script
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import java.net.InetAddress
 import org.junit.Test
 
@@ -55,4 +56,48 @@ class PinnedWebViewProxyTest {
             "example.com:443#fragment"
         ).forEach { assertNull("must reject $it", parsePinnedProxyAuthority(it)) }
     }
+
+    @Test
+    fun `tunnel proof is registered only after CONNECT response write succeeds`() {
+        val events = mutableListOf<String>()
+        publishTunnelProofAfterConnectResponse(
+            writeConnectResponse = { events += "response" },
+            registerProof = { events += "proof" }
+        )
+        assertEquals(listOf("response", "proof"), events)
+    }
+
+    @Test
+    fun `failed CONNECT response write cannot register tunnel proof`() {
+        val events = mutableListOf<String>()
+        val failure = runCatching {
+            publishTunnelProofAfterConnectResponse(
+                writeConnectResponse = {
+                    events += "response"
+                    throw IllegalStateException("socket write failed")
+                },
+                registerProof = { events += "proof" }
+            )
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertEquals(listOf("response"), events)
+    }
+
+
+    @Test
+    fun `tunnel history remains bounded and evicts oldest hosts`() {
+        val history = BoundedTunnelHistory(maxEntries = 2)
+        history.record("one.example", 1L)
+        history.record("two.example", 2L)
+        history.record("three.example", 3L)
+
+        assertEquals(2, history.size())
+        assertNull(history.lastAt("one.example"))
+        assertEquals(2L, history.lastAt("two.example"))
+        assertEquals(3L, history.lastAt("three.example"))
+        history.clear()
+        assertEquals(0, history.size())
+    }
+
 }

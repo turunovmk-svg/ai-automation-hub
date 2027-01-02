@@ -1,10 +1,11 @@
 package com.minis.aiautomationhub.ui
 
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import android.annotation.SuppressLint
 import android.content.Context
-import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
-import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Arrangement
@@ -38,11 +39,17 @@ import com.minis.aiautomationhub.ai.HttpAiProvider
 import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.SecretStore
 import com.minis.aiautomationhub.script.PinnedWebViewProxy
+import com.minis.aiautomationhub.script.BrowserSession
+import com.minis.aiautomationhub.script.BrowserProfileCatalog
 import com.minis.aiautomationhub.script.BrowserActionRequest
 import com.minis.aiautomationhub.script.BrowserActionResult
 import com.minis.aiautomationhub.script.BrowserAutomationCoordinator
 import com.minis.aiautomationhub.script.BrowserOperation
+import com.minis.aiautomationhub.script.BrowserNavigationValidationGate
+import com.minis.aiautomationhub.script.confirmationPrompt
+import com.minis.aiautomationhub.script.requiresExplicitConfirmation
 import com.minis.aiautomationhub.script.isSecureBrowserUrl
+import com.minis.aiautomationhub.script.isBrowserConfirmationStillValid
 import com.minis.aiautomationhub.script.ScriptDefinition
 import com.minis.aiautomationhub.script.maskUrlForLog
 import com.minis.aiautomationhub.script.ScriptRepository
@@ -79,6 +86,25 @@ fun BrowserScreen() {
     var aiSuggestionMessage by remember { mutableStateOf<String?>(null) }
     var availableScripts by remember { mutableStateOf(repository.getScripts()) }
     var showScripts by remember { mutableStateOf(false) }
+    val browserPrefs = remember { context.getSharedPreferences("browser_manager", Context.MODE_PRIVATE) }
+    var selectedBrowserProfile by remember {
+        mutableStateOf(
+            browserPrefs.getString("active_profile", "main")
+                ?.takeIf { BrowserProfileCatalog.isKnown(it) } ?: "main"
+        )
+    }
+
+    // Scenarios can change in Routes while the browser remains on the back stack.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, repository) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                availableScripts = repository.getScripts()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var runningScriptId by remember { mutableStateOf<String?>(null) }
     var runMessage by remember { mutableStateOf<String?>(null) }
     var confirmationPrompt by remember { mutableStateOf<String?>(null) }
@@ -93,6 +119,12 @@ fun BrowserScreen() {
     var showClearConfirmation by remember { mutableStateOf(false) }
     var clearingSession by remember { mutableStateOf(false) }
     var pendingAction by remember { mutableStateOf<String?>(null) }
+    // Bind a manual write confirmation to the exact page/document and input snapshot.
+    var pendingActionOrigin by remember { mutableStateOf<String?>(null) }
+    var pendingActionUrl by remember { mutableStateOf<String?>(null) }
+    var pendingActionGeneration by remember { mutableStateOf<Int?>(null) }
+    var pendingActionSelector by remember { mutableStateOf<String?>(null) }
+    var pendingActionValue by remember { mutableStateOf<String?>(null) }
     var selector by remember { mutableStateOf("") }
     var fillValue by remember { mutableStateOf("") }
     var actionResult by remember { mutableStateOf<String?>(null) }
@@ -101,10 +133,17 @@ fun BrowserScreen() {
     var proxyVerified by remember { mutableStateOf(false) }
     var pageLoading by remember { mutableStateOf(false) }
     var proxyStatus by remember { mutableStateOf("Подготовка защищённого соединения…") }
+    // Use a dedicated WebView profile so browser cookies/storage never fall back to the app's default profile.
+    // If multi-profile is unavailable, browser navigation remains fail-closed instead of silently sharing cookies.
+    val browserSession = remember(selectedBrowserProfile) {
+        BrowserSession.createIfSupported(BrowserProfileCatalog.sessionId(selectedBrowserProfile))
+    }
     val pinnedProxy = remember { PinnedWebViewProxy() }
+    val navigationGate = remember { BrowserNavigationValidationGate() }
 
-    val browser = remember {
+    val browser = remember(selectedBrowserProfile, browserSession) {
         WebView(context).apply {
+            browserSession?.attachTo(this)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = false
@@ -120,9 +159,10 @@ fun BrowserScreen() {
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val target = request.url.toString()
-                    val scheme = request.url.scheme?.lowercase()
-                    if (scheme != "http" && scheme != "https") {
-                        error = "Разрешены только HTTP(S)-адреса"
+                    // The pinned proxy intentionally supports HTTPS CONNECT on port 443 only.
+                    // Reject HTTP before WebView can attempt a request that the proxy cannot pin.
+                    if (!isSecureBrowserUrl(target)) {
+                        error = "Разрешены только корректные HTTPS-адреса без встроенных учётных данных"
                         return true
                     }
                     // Installation readiness permits a navigation attempt; transport proof
@@ -133,10 +173,14 @@ fun BrowserScreen() {
                     }
                     // Validate clicked links and redirects off the UI thread. A browser
                     // workflow must not be able to read local routers or cloud metadata.
+                    val ticket = navigationGate.beginValidation()
                     scope.launch {
                         val problem = withContext(Dispatchers.IO) { validateSafeBrowserUrl(target) }
+                        if (!navigationGate.isCurrent(ticket)) return@launch
                         if (problem == null) {
-                            view.post { if (view.url != target) view.loadUrl(target) }
+                            view.post {
+                                if (navigationGate.isCurrent(ticket) && view.url != target) view.loadUrl(target)
+                            }
                         } else {
                             error = "Переход заблокирован: $problem"
                         }
@@ -150,8 +194,8 @@ fun BrowserScreen() {
                     // and frames—not only top-level navigation. Otherwise a public page
                     // could still probe routers or cloud metadata through embedded requests.
                     val target = request.url.toString()
-                    val scheme = request.url.scheme?.lowercase()
-                    if (scheme != "http" && scheme != "https") {
+                    // Subresources use the same HTTPS-only policy as top-level navigation.
+                    if (!isSecureBrowserUrl(target)) {
                         return android.webkit.WebResourceResponse(
                             "text/plain", "utf-8", 403, "Forbidden",
                             mapOf("Cache-Control" to "no-store"),
@@ -207,6 +251,8 @@ fun BrowserScreen() {
                 }
 
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    // A document transition invalidates pending URL-validation work.
+                    navigationGate.invalidate()
                     // Revalidate the actual network route for each new document before allowing actions.
                     proxyVerified = false
                     proxyTransportVerified = false
@@ -236,7 +282,7 @@ fun BrowserScreen() {
                     ) {
                         proxyVerified = true
                         proxyTransportVerified = true
-                        proxyStatus = "CONNECT сокета подтверждён для текущего хоста · IP закреплён"
+                        proxyStatus = "CONNECT через локальный прокси наблюдался для текущего хоста · IP WebView не подтверждён"
                     } else if (url.startsWith("https://", ignoreCase = true) &&
                         !pinnedProxy.hasObservedTunnelFor(pageHost, navigationStartedAtNanos)
                     ) {
@@ -280,6 +326,14 @@ fun BrowserScreen() {
     }
 
     androidx.compose.runtime.LaunchedEffect(pinnedProxy) {
+        if (browserSession == null) {
+            proxyReady = false
+            proxyVerified = false
+            proxyTransportVerified = false
+            proxyStatus = "Изолированные профили WebView не поддерживаются этой версией WebView; браузер заблокирован."
+            error = "Browser Manager требует поддержку MULTI_PROFILE для изоляции cookies и локального хранилища. Обновите Android System WebView."
+            return@LaunchedEffect
+        }
         try {
             pinnedProxy.install()
             proxyReady = true
@@ -295,24 +349,67 @@ fun BrowserScreen() {
             proxyStatus = "Защищённый браузер недоступен: прокси/закрепление IP не поддерживается. Навигация заблокирована."
         }
     }
+    // ProxyController is process-wide, not per WebView. Keep one proxy alive while
+    // profiles/WebViews are switched; otherwise a stale WebView disposal can clear
+    // the override installed for the replacement profile.
+    DisposableEffect(pinnedProxy) {
+        onDispose { pinnedProxy.close() }
+    }
+
     DisposableEffect(browser) {
+        // Compose state is shared across profile-scoped WebViews. Clear it synchronously
+        // before publishing the new owner, so the previous profile's URL/approval cannot
+        // be attributed to the new profile during the LaunchedEffect setup window.
+        // Keep proxyReady unchanged: the process-wide proxy survives profile switches and
+        // its one-time installation effect is intentionally not restarted for each WebView.
+        proxyVerified = false
+        proxyTransportVerified = false
+        pageLoading = false
+        currentUrl = ""
+        address = "https://example.com"
+        pageTitle = "Профиль переключён"
+        pageText = ""
+        error = null
+        pageGeneration++
+        navigationGate.invalidate()
+        confirmationDecision?.complete(false)
+        confirmationDecision = null
+        confirmationPrompt = null
+        aiSuggestionMessage = null
+        selector = ""
+        fillValue = ""
+        proxyStatus = "Профиль переключён · проверка защищённого соединения…"
+
         BrowserAutomationCoordinator.register(
             ownerToken = browser,
-            currentOrigin = { secureOrigin(currentUrl) }
+            currentOrigin = { secureOrigin(currentUrl) },
+            currentUrl = { currentUrl },
+            currentPageGeneration = { pageGeneration },
+            profileId = selectedBrowserProfile
         ) { request ->
             if (!proxyReady || !proxyVerified) {
                 BrowserActionResult(false, "Закреплённый сетевой путь текущей страницы не подтверждён; действие не выполнено.")
             } else if (!request.operation.requiresExplicitConfirmation()) {
                 executeBrowserRequestWithNavigationWait(request)
             } else if (request.confirmationAlreadyGranted) {
-                val activeOrigin = withContext(Dispatchers.Main.immediate) { secureOrigin(browser.url.orEmpty()) }
+                val activePage = withContext(Dispatchers.Main.immediate) {
+                    val activeUrl = browser.url.orEmpty()
+                    Triple(activeUrl, pageGeneration, secureOrigin(activeUrl))
+                }
+                val (activeUrl, activeGeneration, activeOrigin) = activePage
                 if (activeOrigin == null || request.confirmedOrigin.isNullOrBlank() ||
-                    !request.confirmedOrigin.equals(activeOrigin, ignoreCase = true)) {
+                    !request.confirmedOrigin.equals(activeOrigin, ignoreCase = true) ||
+                    request.confirmedUrl.isNullOrBlank() || request.confirmedUrl != activeUrl ||
+                    request.confirmedPageGeneration == null ||
+                    request.confirmedPageGeneration != activeGeneration) {
                     BrowserActionResult(false, "Страница изменилась после подтверждения. Запусти шаг заново.")
                 } else executeBrowserRequestWithNavigationWait(request)
             } else {
                 val deferred = CompletableDeferred<Boolean>()
-                val origin = secureOrigin(browser.url.orEmpty()) ?: "неизвестный сайт"
+                val (confirmedUrl, confirmedGeneration) = withContext(Dispatchers.Main.immediate) {
+                    browser.url.orEmpty() to pageGeneration
+                }
+                val origin = secureOrigin(confirmedUrl) ?: "неизвестный сайт"
                 withContext(Dispatchers.Main.immediate) {
                     if (confirmationDecision != null) deferred.complete(false)
                     else {
@@ -321,10 +418,24 @@ fun BrowserScreen() {
                     }
                 }
                 try {
-                    if (!deferred.await()) BrowserActionResult(false, "Действие отклонено пользователем")
-                    else if (withContext(Dispatchers.Main.immediate) { secureOrigin(browser.url.orEmpty()) } != origin) {
-                        BrowserActionResult(false, "Страница изменилась после подтверждения. Действие отменено.")
-                    } else executeBrowserRequestWithNavigationWait(request)
+                    if (!deferred.await()) {
+                        BrowserActionResult(false, "Действие отклонено пользователем")
+                    } else {
+                        val stillSameDocument = withContext(Dispatchers.Main.immediate) {
+                            val actualUrl = browser.url.orEmpty()
+                            isBrowserConfirmationStillValid(
+                                expectedUrl = confirmedUrl,
+                                actualUrl = actualUrl,
+                                expectedGeneration = confirmedGeneration,
+                                actualGeneration = pageGeneration,
+                                expectedOrigin = origin,
+                                actualOrigin = secureOrigin(actualUrl)
+                            )
+                        }
+                        if (!stillSameDocument) {
+                            BrowserActionResult(false, "Страница изменилась после подтверждения. Действие отменено.")
+                        } else executeBrowserRequestWithNavigationWait(request)
+                    }
                 } finally {
                     withContext(Dispatchers.Main.immediate) {
                         if (confirmationDecision === deferred) {
@@ -340,9 +451,6 @@ fun BrowserScreen() {
             browser.stopLoading()
             browser.webViewClient = WebViewClient()
             browser.destroy()
-            // Stop/clear the process-wide WebView proxy only after this WebView
-            // has stopped and been destroyed, avoiding a teardown-time direct path.
-            pinnedProxy.close()
         }
     }
 
@@ -388,7 +496,6 @@ fun BrowserScreen() {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
     ) {
-        commonStatusBar()
         commonSheet(fillAvailableHeight = false) {
             commonMarginalia("ЛИСТ 015 · BROWSER MANAGER · USER SESSION")
             commonMasthead(
@@ -396,11 +503,60 @@ fun BrowserScreen() {
                 subtitle = "АВТОРИЗОВАННАЯ СЕССИЯ · РУЧНОЙ КОНТРОЛЬ"
             )
             Text(
-                "Войди на сайт вручную. Все HTTP(S)-соединения WebView направляются через локальный CONNECT-шлюз: он проверяет полный DNS-ответ и открывает сокет на уже проверенный IP. TLS остаётся между WebView и сайтом. Если WebView не поддерживает обязательный proxy override, навигация блокируется.",
+                "Войди на сайт вручную. Разрешены только HTTPS-соединения на порту 443. Локальный CONNECT-шлюз проверяет полный DNS-ответ и открывает собственный сокет на проверенный IP; TLS остаётся между WebView и сайтом. Наблюдение CONNECT не доказывает IP фактического сокета WebView. Если обязательный proxy override не поддерживается, навигация блокируется.",
                 style = typography.bodyMedium,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 8.dp)
             )
+
+            Text("ИЗОЛИРОВАННЫЙ ПРОФИЛЬ", style = typography.monoMedium, color = colors.plot,
+                modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                BrowserProfileCatalog.options.forEach { profile ->
+                    Button(
+                        onClick = {
+                            if (selectedBrowserProfile != profile.id && runningScriptId == null) {
+                                confirmationDecision?.complete(false)
+                                pendingAction = null
+                                pendingActionOrigin = null
+                                pendingActionUrl = null
+                                pendingActionGeneration = null
+                                pendingActionSelector = null
+                                pendingActionValue = null
+                                navigationGate.invalidate()
+                                selectedBrowserProfile = profile.id
+                                browserPrefs.edit().putString("active_profile", profile.id).apply()
+                                currentUrl = ""
+                                pageText = ""
+                                pageTitle = "Профиль " + profile.label.lowercase() + " · готов к переходу"
+                                pageGeneration = 0
+                                address = "https://example.com"
+                                selector = ""
+                                fillValue = ""
+                                actionResult = null
+                                error = null
+                                // The proxy override is shared across profiles and stays installed.
+                                // Only page-level tunnel proof must be re-established for the new WebView.
+                                proxyVerified = false
+                                // A transport proof from the previous WebView/profile must
+                                // never keep the new profile's navigation control enabled.
+                                proxyTransportVerified = false
+                                proxyStatus = "Профиль переключён · подтвердите защищённый CONNECT новой страницы"
+                            }
+                        },
+                        enabled = runningScriptId == null,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (selectedBrowserProfile == profile.id) colors.plot else colors.surfaceElevated,
+                            contentColor = if (selectedBrowserProfile == profile.id) colors.plotInverse else colors.onSurface
+                        ),
+                        shape = HubShape.none
+                    ) { Text(profile.label) }
+                }
+            }
             Text(proxyStatus, style = typography.monoSmall, color = if (proxyVerified) colors.plot else colors.warning, modifier = Modifier.padding(horizontal = HubSpacing.screenPadding, vertical = 6.dp))
             Button(
                 onClick = {
@@ -471,8 +627,10 @@ fun BrowserScreen() {
                         } else {
                             val target = uri.toASCIIString()
                             error = "Проверка адреса…"
+                            val ticket = navigationGate.beginValidation()
                             scope.launch {
                                 val problem = withContext(Dispatchers.IO) { validateSafeBrowserUrl(target) }
+                                if (!navigationGate.isCurrent(ticket)) return@launch
                                 if (problem == null) {
                                     error = null
                                     browser.loadUrl(target)
@@ -566,16 +724,37 @@ fun BrowserScreen() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
-                    onClick = { pendingAction = "fill" },
+                    onClick = {
+                        pendingAction = "fill"
+                        pendingActionOrigin = secureOrigin(browser.url.orEmpty())
+                        pendingActionUrl = browser.url.orEmpty()
+                        pendingActionGeneration = pageGeneration
+                        pendingActionSelector = selector
+                        pendingActionValue = fillValue
+                    },
                     enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.plot, contentColor = colors.plotInverse)
                 ) { Text("Заполнить…") }
                 Button(
-                    onClick = { pendingAction = "click" },
+                    onClick = {
+                        pendingAction = "click"
+                        pendingActionOrigin = secureOrigin(browser.url.orEmpty())
+                        pendingActionUrl = browser.url.orEmpty()
+                        pendingActionGeneration = pageGeneration
+                        pendingActionSelector = selector
+                        pendingActionValue = fillValue
+                    },
                     enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank()
                 ) { Text("Нажать…") }
                 Button(
-                    onClick = { pendingAction = "submit" },
+                    onClick = {
+                        pendingAction = "submit"
+                        pendingActionOrigin = secureOrigin(browser.url.orEmpty())
+                        pendingActionUrl = browser.url.orEmpty()
+                        pendingActionGeneration = pageGeneration
+                        pendingActionSelector = selector
+                        pendingActionValue = fillValue
+                    },
                     enabled = proxyVerified && currentUrl.isNotBlank() && selector.isNotBlank()
                 ) { Text("Отправить…") }
             }
@@ -659,8 +838,16 @@ fun BrowserScreen() {
     }
 
     pendingAction?.let { action ->
+        fun clearPendingAction() {
+            pendingAction = null
+            pendingActionOrigin = null
+            pendingActionUrl = null
+            pendingActionGeneration = null
+            pendingActionSelector = null
+            pendingActionValue = null
+        }
         AlertDialog(
-            onDismissRequest = { pendingAction = null },
+            onDismissRequest = { clearPendingAction() },
             title = {
                 Text(
                     when (action) {
@@ -671,27 +858,49 @@ fun BrowserScreen() {
                 )
             },
             text = {
-                Text("Селектор: $selector\n\n${if (action == "fill") "Будет изменено значение поля (само значение здесь не отображается)." else "Это действие выполняется в открытой авторизованной сессии сайта. Проверь последствия перед продолжением."}")
+                Text("Селектор: ${pendingActionSelector.orEmpty()}\n\n${if (action == "fill") "Будет изменено значение поля (само значение здесь не отображается)." else "Это действие выполняется в открытой авторизованной сессии сайта. Проверь последствия перед продолжением."}")
             },
             confirmButton = {
                 TextButton(onClick = {
-                    pendingAction = null
+                    val confirmedOrigin = pendingActionOrigin
+                    val confirmedUrl = pendingActionUrl
+                    val confirmedGeneration = pendingActionGeneration
+                    val confirmedSelector = pendingActionSelector.orEmpty()
+                    val confirmedValue = pendingActionValue.orEmpty()
+                    clearPendingAction()
                     scope.launch {
-                        val operation = when (action) {
-                            "fill" -> BrowserOperation.FILL
-                            "submit" -> BrowserOperation.SUBMIT
-                            else -> BrowserOperation.CLICK
+                        val currentUrlNow = browser.url.orEmpty()
+                        val samePage = !confirmedOrigin.isNullOrBlank() &&
+                            secureOrigin(currentUrlNow) == confirmedOrigin &&
+                            currentUrlNow == confirmedUrl &&
+                            pageGeneration == confirmedGeneration &&
+                            proxyReady && proxyVerified
+                        if (!samePage) {
+                            actionResult = "Действие отменено: страница или защищённое соединение изменились после подтверждения."
+                        } else {
+                            val operation = when (action) {
+                                "fill" -> BrowserOperation.FILL
+                                "submit" -> BrowserOperation.SUBMIT
+                                else -> BrowserOperation.CLICK
+                            }
+                            val result = BrowserAutomationCoordinator.execute(
+                                BrowserActionRequest(
+                                    operation,
+                                    selector = confirmedSelector,
+                                    value = confirmedValue,
+                                    confirmationAlreadyGranted = true,
+                                    confirmedOrigin = confirmedOrigin,
+                                    confirmedUrl = confirmedUrl,
+                                    confirmedPageGeneration = confirmedGeneration
+                                )
+                            )
+                            actionResult = result.output
                         }
-                        val result = executeBrowserRequest(
-                            browser,
-                            BrowserActionRequest(operation, selector = selector, value = fillValue)
-                        )
-                        actionResult = result.output
                     }
                 }) { Text("Подтвердить действие") }
             },
             dismissButton = {
-                TextButton(onClick = { pendingAction = null }) { Text("Отмена") }
+                TextButton(onClick = { clearPendingAction() }) { Text("Отмена") }
             }
         )
     }
@@ -720,20 +929,47 @@ fun BrowserScreen() {
                     enabled = !clearingSession,
                     onClick = {
                         clearingSession = true
-                        CookieManager.getInstance().removeAllCookies {
-                            CookieManager.getInstance().flush()
-                            WebStorage.getInstance().deleteAllData()
-                            browser.post {
-                                browser.clearCache(true)
-                                browser.clearHistory()
-                                browser.loadUrl("about:blank")
-                                currentUrl = ""
-                                address = "https://example.com"
-                                pageTitle = "Сессия очищена"
-                                pageText = ""
-                                error = null
-                                clearingSession = false
-                                showClearConfirmation = false
+                        val activeSession = browserSession
+                        if (activeSession == null) {
+                            error = "Очистка недоступна: изолированный профиль WebView не поддерживается."
+                            clearingSession = false
+                            showClearConfirmation = false
+                        } else {
+                            activeSession.clearBrowsingData { clearResult ->
+                                browser.post {
+                                    // Hide authenticated content and clear the visible form even if
+                                    // one storage API failed; report partial clearing honestly.
+                                    runCatching { browser.clearCache(true) }
+                                    runCatching { browser.clearHistory() }
+                                    runCatching { browser.loadUrl("about:blank") }
+                                    currentUrl = ""
+                                    address = "https://example.com"
+                                    pageTitle = if (clearResult.success) {
+                                        "Доступные данные профиля очищены"
+                                    } else {
+                                        "Очистка профиля не завершена"
+                                    }
+                                    pageText = ""
+                                    selector = ""
+                                    fillValue = ""
+                                    actionResult = null
+                                    aiSuggestionMessage = null
+                                    pendingAction = null
+                                    pendingActionOrigin = null
+                                    pendingActionUrl = null
+                                    pendingActionGeneration = null
+                                    pendingActionSelector = null
+                                    pendingActionValue = null
+                                    confirmationDecision?.complete(false)
+                                    confirmationDecision = null
+                                    confirmationPrompt = null
+                                    error = if (clearResult.success) null else {
+                                        "Очистка выполнена частично. Не удалось очистить: " +
+                                            clearResult.failedOperations.joinToString(", ")
+                                    }
+                                    clearingSession = false
+                                    showClearConfirmation = false
+                                }
                             }
                         }
                     }
@@ -800,6 +1036,12 @@ private suspend fun executeBrowserRequest(
             "(function(s,v){var e=document.querySelector(s);if(!e)return 'ERROR:Элемент не найден';" +
                 "if(!(e instanceof HTMLInputElement||e instanceof HTMLTextAreaElement||e instanceof HTMLSelectElement))" +
                 "return 'ERROR:Элемент не является полем ввода';" +
+                // Inspect the resolved DOM element, not only the caller-supplied CSS text:
+                // CSS escapes and selector variables can otherwise target credential fields.
+                "var attrs=[e.type,e.name,e.id,e.autocomplete,e.getAttribute('aria-label'),e.getAttribute('placeholder')];" +
+                "var labels=Array.from(e.labels||[]).map(function(l){return l.innerText||l.textContent||''});" +
+                "var sensitive=/(password|passwd|passphrase|secret|token|api[_-]?key|authorization|credit.?card|card.?number|cvv|cvc|payment|billing|cardholder|cc[-_]?number|cc[-_]?exp|cc[-_]?csc|one.?time.?code|(^|[^a-z])otp([^a-z]|$)|security[-_ ]?code|(^|[^a-z])pin([^a-z]|$)|ssn|social.?security|bank.?account|iban|routing.?number)/i;" +
+                "if((e instanceof HTMLInputElement&&['password','hidden','file'].includes((e.type||'').toLowerCase()))||attrs.some(function(x){return sensitive.test(String(x||''))})||labels.some(function(x){return sensitive.test(x)}))return 'ERROR:Заполнение чувствительного поля заблокировано';" +
                 "e.focus();e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));" +
                 "e.dispatchEvent(new Event('change',{bubbles:true}));return 'Поле заполнено';})($selector,$value)"
         BrowserOperation.CLICK ->

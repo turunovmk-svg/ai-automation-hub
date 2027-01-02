@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "updated_at_utc": "2027-01-01",
+  "repository": "turunovmk-svg/ai-automation-hub",
+  "branch": "fix/p0-main-kotlin-compile-2026-12-22",
+  "pull_request": {
+    "number": 23,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/pull/23",
+    "required_state": "open_draft_unmerged",
+    "base_branch": "main",
+    "required_base_sha": "991d9fb1de1bfb79c3580bd33a62e14d49ab06fd"
+  },
+  "head_at_checkpoint_start": "0e2efbc78fbda3c75e20d6ab0b7b69e66d311741",
+  "latest_verified_ci": {
+    "run_id": 53153706592,
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53153706592",
+    "head_sha": "a31ca317aa921b4c881f59357f483ac78eb0111e",
+    "android": "success",
+    "backend": "success",
+    "backend_http_smoke_tests": "success",
+    "apk_packaging": "skipped",
+    "artifact_upload": "skipped",
+    "device_test": "not_performed"
+  },
+  "restrictions": [
+    "Do not merge, release, deploy, package/upload APK, install on device, or run device tests without explicit user approval.",
+    "Do not change main; preserve required base SHA.",
+    "Keep PR open and Draft.",
+    "Do not add a separate diagnostic app/module; keep a single :app module.",
+    "Do not delete local originals, branches, stashes, worktrees, backups, or unknown data."
+  ],
+  "open_work": [
+    "Complete requirement-by-requirement source-to-handler traceability and route/screen/action/dialog ownership mapping for Block 1.",
+    "Implement iteration-aware Loop/Foreach/nested-control checkpoint resume with no-replay guarantees; current ambiguous cases intentionally fail closed.",
+    "Wire TermuxCommand into ScriptStep serialization, editor, preflight, ToolExecutionContract and AI workflow execution; add shared authorization/audit semantics.",
+    "Add Termux/runtime discovery, Linux userland/proot lifecycle and a safe import/export bridge between app-private workspace files and Termux; validate on authorized devices.",
+    "Verify MCP end-to-end invocation and durable AI role handoffs/chat-to-service routing.",
+    "Independently verify intended deployed Worker/D1/auth configuration and authenticated owner-scoped storage before production activation.",
+    "Actual WebView socket/IP pinning remains unproven; preserve honest UI limitation and fail-closed behavior.",
+    "Native llama.cpp inference, OEM/process-death behavior, TalkBack/large-font accessibility, and physical-device behavior require dedicated verification; device/APK actions remain approval-gated.",
+    "Corrected workflow packaging gate is manual-only, but prior run 53150500989 left artifact 18405783010 until its configured 2027-01-04 expiry; connector has no artifact-delete action."
+  ],
+  "current_working_head_before_next_commit": "a31ca317aa921b4c881f59357f483ac78eb0111e",
+  "pending_ci": "No source/test changes pending. Latest code/test head a31ca317aa921b4c881f59357f483ac78eb0111e passed exact-head CI #53153706592; the following edits are documentation-only status corrections.",
+  "latest_ci_run": {
+    "id": 53153706592,
+    "head_sha": "a31ca317aa921b4c881f59357f483ac78eb0111e",
+    "conclusion": "success",
+    "url": "https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53153706592"
+  },
+  "unverified_changes_after_latest_ci": [
+    "Documentation-only correction to stale continuity statements; no source/test changes."
+  ],
+  "notes": [
+    "CI #52761251541 passed on HEAD e4ad5d9a5a7274f3afa4a59cacdbbdec1d93b3f7: Android compile/JVM tests and backend checks/tests/HTTP smoke tests; APK packaging/upload skipped.",
+    "Security audit found HttpAiProvider sends Authorization Bearer credentials over any HTTP endpoint; the current batch adds HTTPS-only network policy except loopback development endpoints.",
+    "New code/tests/docs batch is unverified until exact-head CI passes.",
+    "PR #23 must remain open/Draft/unmerged; main base SHA must remain 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd.",
+    "No APK packaging/upload, device test, deploy, release, or merge.",
+    "Package 1: approval consumption is now recoverable if cancellation or a safe pre-engine gate prevents execution from starting. The original pending row is restored with its original ID; it is not restored after entering the engine because side effects may have occurred.",
+    "Regression policy tests cover restore-before-engine and do-not-restore-after-engine. Source/test HEAD c8df865857e4b4c1eb4e614f4e6ac913d1805ad9 is unverified until exact-head CI passes.",
+    "PR #23 remains open/Draft/unmerged; main base SHA unchanged. APK/device/deploy/release/merge gates untouched.",
+    "Package 1 verified: CI #52773860714 passed Android compile/JVM tests and backend checks/tests on code HEAD 1609e73555e485febb8b21afad56ebc47d8ab669. APK packaging/upload skipped.",
+    "Package 2 code at 663a36ec9aff05e40be179cb03db0c07212b50f2 routes approve/reject/orphan cleanup/checkpoint reset through shared fixed lock stripes and gates pending approval consumption on a valid checkpoint matching the exact step.",
+    "CI #52774673494 caught non-local return compile errors after lock helper refactor. Fixed by making withConfirmationDecisionLock inline in 663a36ec9aff05e40be179cb03db0c07212b50f2.",
+    "CI #52775034745 backend job passed; Android compile/JVM tests were still running when package 2 checkpoint was authored. Do not claim package 2 green until exact final HEAD CI passes.",
+    "PR #23 remains open/Draft/unmerged; main base SHA unchanged. APK/device/deploy/release/merge gates untouched.",
+    "Package 2 adds SQLite reopen coverage for a durable unresolved pending confirmation. The test does not claim physical-device Keystore checkpoint recovery; that remains unverified until device testing is explicitly approved.",
+    "New test code HEAD 48ce1ac08a24cf941ceabd37929023083a92e60e is unverified until exact final-head CI passes.",
+    "Prior code HEAD 663a36ec9aff05e40be179cb03db0c07212b50f2 passed CI #52775034745: Android compile/JVM tests and backend checks/tests.",
+    "Browser Manager lifecycle fix: coordinator tracks in-flight child operations and cancels them when the owning browser is replaced or unregistered; regression test verifies cancellation on teardown.",
+    "Exact-head CI #1926 passed on 0fec3228d706fcf4a515eaec7e9f68aa98853083: Android compile/JVM tests and backend checks/tests/HTTP smoke tests passed; APK packaging/upload skipped.",
+    "Do not claim physical-device behavior, actual WebView socket IP pinning, production backend readiness, or native llama.cpp inference based on source CI.",
+    "Browser Manager security/lifecycle batch on source/test HEAD 928ab5f2c30cde77e3e0783ea659d420223b225b passed CI #1958: Android compile/JVM tests and backend checks/tests/HTTP smoke tests. APK packaging/upload skipped.",
+    "Write approvals now carry exact URL and page-generation snapshots; same-origin navigation/reload invalidates stale approvals. Tests cover page snapshot lifecycle and approval integration.",
+    "CI concurrency group versioned to v2 after an obsolete cancelled Android run left later runs pending. Keep PR open/Draft/unmerged and preserve main base SHA.",
+    "Block 1 audit baseline added at source HEAD 0e2efbc78fbda3c75e20d6ab0b7b69e66d311741. Repository tree inventory: 361 tracked files, 133 production Kotlin files, 103 JVM test files, 68 backend files, one :app module. Audit status matrix and P0/P1 gaps are documented in docs/PRODUCT_AUDIT_BLOCK1_2027-01-01.md. Block 1 remains in progress until every ledger requirement and screen/action/dialog has evidence and status.",
+    "Block 1 audit follow-up: backend/CLOUDFLARE_READINESS.md documents concrete live configuration/schema blockers (AUTH_SECRET absent from observed workflow Worker secret inventory, migration 009 not applied, owner_id absent from live tables). Current MCP refresh/connect UI is implemented; Integrations add/setup still routes to Secrets. Callback defaults in sampled UI screens need call-site audit.",
+    "Correction: current audit/documentation HEAD is 957e198b306aadc0ccf0a17abe6943f485358378 (not intermediate c832cca9ae9cb9180cb96602a7ca69fa13c7573c); exact-head CI pending.",
+    "Block 2: CI #1975 passed on bc38d71d282073b7f2ca7f0a20dc110befd1e956, including the new repeated-loop checkpoint invariant test. The engine intentionally fails closed on ambiguous Loop/Foreach resume; exact iteration-aware resume remains a product gap and is not declared complete.",
+    "Block 3 started: commit 24fd71d2cd89dc71359fcde32fd608aacb3200e8 adds a direct Integrations -> MCP Tools route via AppNavigator. CI #1976 is pending on this exact SHA. This improves discovery/navigation only; it does not claim end-to-end MCP tool invocation verified.",
+    "Blocks 1–2 follow-up: architecture doc now explicitly recognizes existing ToolExecutionContract and AiToolRegistry; MCP discovery/execution and persistent ScriptRunner remain separate paths. AiToolRegistry now synchronizes operations and returns detached snapshots; exact-head CI not yet returned.",
+    "Blocks 3–4 started: existing AiAgent/SubAgentOrchestrator/provider registry were inventoried; dynamic replanning and durable role handoffs are not assumed complete. Main chat capability routing and full route/action ownership remain open acceptance items.",
+    "Latest branch HEAD at this checkpoint: f5471a1f547bd8a92ff8bec727d4079ffb31318d. PR #23 remains open/Draft/unmerged; main base SHA remains 991d9fb1de1bfb79c3580bd33a62e14d49ab06fd. No APK packaging/upload, install/device test, deployment, release or merge."
+  ]
+}

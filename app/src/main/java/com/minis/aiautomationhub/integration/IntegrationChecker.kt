@@ -1,182 +1,156 @@
 package com.minis.aiautomationhub.integration
 
+import com.minis.aiautomationhub.script.AppSecrets
 import com.minis.aiautomationhub.script.HttpEngine
 import com.minis.aiautomationhub.script.HttpRequestSpec
-import com.minis.aiautomationhub.script.SecretStore
 
-/**
- * PC-15: проверка соединения для интеграций.
- *
- * Использует только read-only endpoints: Telegram getMe, X users/me, TikTok user/info
- * и проверку доступности AI endpoint без отправки API-ключа.
- *
- * Результат НЕ содержит значений секретов: только статус и техническое сообщение.
- */
-class IntegrationChecker(
-    private val secretStore: SecretStore,
-    private val httpEngine: HttpEngine = HttpEngine()
-) {
-
-    /** Состояние интеграции с точки зрения пользователя. */
-    enum class State {
-        /** Ключ/токен не добавлен. */
-        NOT_CONFIGURED,
-
-        /** Секрет сохранён, соединение ещё не проверено. */
-        NOT_VERIFIED,
-
-        /** Фактический успешный ответ провайдера. */
-        CONNECTED,
-
-        /** Секрет есть, но провайдер ответил ошибкой/таймаутом. */
-        FAILED
-    }
-
-    data class Result(
-        val state: State,
-        val detail: String
-    )
-
-    /**
-     * Проверить Telegram через getMe: GET https://api.telegram.org/bot<token>/getMe.
-     * Сам токен остаётся в заголовке/URL и не попадает в [Result.detail].
-     */
-    fun checkTelegram(tokenSecretName: String = "BOT_TOKEN"): Result {
-        val token = secretStore.get(tokenSecretName)
-            ?: return Result(State.NOT_CONFIGURED, "Токен не настроен")
-        val url = "https://api.telegram.org/bot$token/getMe"
-        val response = httpEngine.execute(
-            HttpRequestSpec(
-                method = "GET",
-                url = url,
-                headers = emptyMap(),
-                body = null,
-                timeoutMs = 10_000
-            )
-        )
-        val confirmedOk = response.statusCode == 200 &&
-            Regex("\"ok\"\\s*:\\s*true", RegexOption.IGNORE_CASE).containsMatchIn(response.body)
-        if (confirmedOk) return Result(State.CONNECTED, "Telegram getMe подтвердил токен")
-        return Result(
-            State.FAILED,
-            if (response.statusCode in 200..299) "Неожиданный ответ Telegram API"
-            else sanitizedIntegrationFailure("Telegram API", response.statusCode)
-        )
-    }
-
-    /** Validate an X user-context OAuth token against the read-only account endpoint. */
-    fun checkX(tokenSecretName: String = "X_ACCESS_TOKEN"): Result {
-        val token = secretStore.get(tokenSecretName)
-            ?: return Result(State.NOT_CONFIGURED, "Пользовательский OAuth-токен не настроен")
-        val response = httpEngine.execute(
-            HttpRequestSpec(
-                method = "GET",
-                url = "https://api.x.com/2/users/me",
-                headers = mapOf("Authorization" to "Bearer $token"),
-                body = null,
-                timeoutMs = 10_000
-            )
-        )
-        val confirmed = xTokenResponseConfirmsUser(response.statusCode, response.body)
-        return if (confirmed) Result(State.CONNECTED, "X подтвердил пользовательский токен (users/me)")
-        else Result(State.FAILED, sanitizedIntegrationFailure("X API", response.statusCode))
-    }
-
-    /** Validate TikTok OAuth user token using the read-only user-info endpoint. */
-    fun checkTikTok(tokenSecretName: String = "TIKTOK_ACCESS_TOKEN"): Result {
-        val token = secretStore.get(tokenSecretName)
-            ?: return Result(State.NOT_CONFIGURED, "OAuth-токен не настроен")
-        val response = httpEngine.execute(
-            HttpRequestSpec(
-                method = "GET",
-                url = "https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name",
-                headers = mapOf("Authorization" to "Bearer $token"),
-                body = null,
-                timeoutMs = 10_000
-            )
-        )
-        val confirmed = tikTokTokenResponseConfirmsUser(response.statusCode, response.body)
-        return if (confirmed) Result(State.CONNECTED, "TikTok подтвердил OAuth-токен (user/info)")
-        else Result(State.FAILED, sanitizedIntegrationFailure("TikTok API", response.statusCode))
-    }
-
-    /**
-     * Проверить AI-провайдер: GET корня endpoint (без API-ключа и без тела).
-     *
-     * Не все провайдеры отвечают на корень; отсутствие ошибки соединения
-     * считается подтверждением доступности endpoint'а, не модели/ключа.
-     */
-    fun checkAiEndpoint(baseUrl: String, apiKeySecretName: String = "AI_API_KEY"): Result {
-        if (secretStore.get(apiKeySecretName) == null) {
-            return Result(State.NOT_CONFIGURED, "API-ключ не настроен")
-        }
-        if (baseUrl.isBlank()) {
-            return Result(State.FAILED, "Endpoint не указан")
-        }
-        val trimmed = baseUrl.trim().trimEnd('/')
-        if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
-            return Result(State.FAILED, "Некорректная схема URL (ожидается http/https)")
-        }
-        val response = httpEngine.execute(
-            HttpRequestSpec(
-                method = "GET",
-                url = trimmed,
-                headers = emptyMap(),
-                body = null,
-                timeoutMs = 10_000
-            )
-        )
-        return when {
-            response.statusCode in 200..499 -> Result(
-                State.CONNECTED,
-                "Endpoint ответил (HTTP ${response.statusCode}); ключ не отправлялся"
-            )
-            response.success -> Result(
-                State.CONNECTED,
-                "Endpoint ответил (HTTP 200); ключ не отправлялся"
-            )
-            else -> Result(
-                State.FAILED,
-                sanitizedIntegrationFailure("AI endpoint", response.statusCode)
-            )
-        }
-    }
+enum class State {
+    NOT_CONFIGURED, NOT_VERIFIED, CONNECTED, FAILED, DENIED
 }
 
-/**
- * Never expose raw transport errors here: they may contain a request URL, and
- * Telegram bot tokens are embedded in that URL path.
- */
-internal fun sanitizedIntegrationFailure(provider: String, statusCode: Int): String {
-    val providerLabel = when (provider) {
-        "Telegram API" -> "Telegram API"
-        "X API" -> "X API"
-        "TikTok API" -> "TikTok API"
-        else -> "AI endpoint"
-    }
-    return if (statusCode > 0) "$providerLabel request failed (HTTP $statusCode)"
-    else "$providerLabel request failed; check network and endpoint settings"
+sealed class Result<out T> {
+    data class Success<T>(val data: T) : Result<T>()
+    data class Error(val message: String, val statusCode: Int? = null, val retryable: Boolean = false) : Result<Nothing>()
+
+    val state: State
+        get() = when (this) {
+            is Success -> State.CONNECTED
+            is Error -> if (message == "Not configured") State.NOT_CONFIGURED else State.FAILED
+        }
+
+    val detail: String
+        get() = when (this) {
+            is Success -> "Проверка пройдена"
+            is Error -> message
+        }
 }
 
+/** Sanitized integration failure suitable for UI/log display; never echo transport bodies or URLs. */
+internal fun sanitizedIntegrationFailure(provider: String, statusCode: Int): String =
+    if (statusCode in 100..599) "$provider: HTTP $statusCode" else "$provider: ошибка соединения"
 
-/** Strictly validate the provider's successful user-context response, not status alone. */
+/** Validate that X's users/me response contains a real user identifier. */
 internal fun xTokenResponseConfirmsUser(statusCode: Int, body: String): Boolean {
     if (statusCode != 200) return false
-    return runCatching {
-        val root = com.minis.aiautomationhub.script.ModelGson.gson.fromJson(body, Map::class.java)
-        val data = root?.get("data") as? Map<*, *>
-        val id = data?.get("id") as? String
-        !id.isNullOrBlank()
-    }.getOrDefault(false)
+    val root = runCatching {
+        com.minis.aiautomationhub.script.ModelGson.gson.fromJson(body, Map::class.java) as? Map<*, *>
+    }.getOrNull()
+    val data = root?.get("data") as? Map<*, *>
+    return (data?.get("id") as? String)?.isNotBlank() == true
 }
 
+/** Validate TikTok user info and its explicit success code. */
 internal fun tikTokTokenResponseConfirmsUser(statusCode: Int, body: String): Boolean {
     if (statusCode != 200) return false
-    return runCatching {
-        val root = com.minis.aiautomationhub.script.ModelGson.gson.fromJson(body, Map::class.java)
-        val data = root?.get("data") as? Map<*, *>
-        val user = data?.get("user") as? Map<*, *>
-        val error = root?.get("error") as? Map<*, *>
-        (user?.get("open_id") as? String).isNullOrBlank().not() && error?.get("code") == "ok"
-    }.getOrDefault(false)
+    val root = runCatching {
+        com.minis.aiautomationhub.script.ModelGson.gson.fromJson(body, Map::class.java) as? Map<*, *>
+    }.getOrNull()
+    val data = root?.get("data") as? Map<*, *>
+    val user = data?.get("user") as? Map<*, *>
+    val error = root?.get("error") as? Map<*, *>
+    return (user?.get("open_id") as? String)?.isNotBlank() == true &&
+        (error?.get("code") as? String) == "ok"
+}
+
+
+/** Map the real X users/me response to the same result contract used by connection checks. */
+internal fun xConnectionResult(statusCode: Int, body: String): Result<Boolean> = when {
+    xTokenResponseConfirmsUser(statusCode, body) -> Result.Success(true)
+    statusCode == 200 -> Result.Error("X API: ответ не подтвердил пользователя", statusCode = 200)
+    else -> Result.Error(sanitizedIntegrationFailure("X API", statusCode), statusCode = statusCode)
+}
+
+/** Map the real TikTok user-info response to the same result contract used by connection checks. */
+internal fun tikTokConnectionResult(statusCode: Int, body: String): Result<Boolean> = when {
+    tikTokTokenResponseConfirmsUser(statusCode, body) -> Result.Success(true)
+    statusCode == 200 -> Result.Error("TikTok API: ответ не подтвердил пользователя", statusCode = 200)
+    else -> Result.Error(sanitizedIntegrationFailure("TikTok API", statusCode), statusCode = statusCode)
+}
+
+object IntegrationChecker {
+
+    fun checkTelegram(): Result<Boolean> {
+        val botToken = AppSecrets.get("BOT_TOKEN") ?: return Result.Error("Not configured")
+        val chatId = AppSecrets.get("CHAT_ID")
+        if (chatId == null) {
+            return Result.Error("Not configured")
+        }
+        return checkTelegramConnection(botToken, chatId)
+    }
+
+    private fun checkTelegramConnection(botToken: String, chatId: String): Result<Boolean> {
+        val engine = HttpEngine()
+        val url = "https://api.telegram.org/bot$botToken/getMe"
+        val request = HttpRequestSpec(
+            method = "GET",
+            url = url,
+            headers = emptyMap(),
+            body = null,
+            timeoutMs = 10_000L
+        )
+        val result = engine.execute(request)
+        return when (result.statusCode) {
+            200 -> Result.Success(true)
+            else -> Result.Error("HTTP ${result.statusCode}")
+        }
+    }
+
+    fun checkX(): Result<Boolean> {
+        val token = AppSecrets.get("X_ACCESS_TOKEN") ?: return Result.Error("Not configured")
+        return checkXConnection(token)
+    }
+
+    private fun checkXConnection(token: String): Result<Boolean> {
+        val engine = HttpEngine()
+        val url = "https://api.twitter.com/2/users/me"
+        val request = HttpRequestSpec(
+            method = "GET",
+            url = url,
+            headers = mapOf("Authorization" to "Bearer $token"),
+            body = null,
+            timeoutMs = 10_000L
+        )
+        val result = engine.execute(request)
+        return xConnectionResult(result.statusCode, result.body)
+    }
+
+    fun checkTikTok(): Result<Boolean> {
+        val token = AppSecrets.get("TIKTOK_ACCESS_TOKEN") ?: return Result.Error("Not configured")
+        return checkTikTokConnection(token)
+    }
+
+    private fun checkTikTokConnection(token: String): Result<Boolean> {
+        val engine = HttpEngine()
+        val url = "https://open.tiktokapis.com/v2/user/info/"
+        val request = HttpRequestSpec(
+            method = "GET",
+            url = url,
+            headers = mapOf("Authorization" to "Bearer $token"),
+            body = null,
+            timeoutMs = 10_000L
+        )
+        val result = engine.execute(request)
+        return tikTokConnectionResult(result.statusCode, result.body)
+    }
+
+    fun checkAiEndpoint(baseUrl: String = "", secretName: String = "AI_API_KEY"): Result<Boolean> {
+        if (baseUrl.isBlank()) return Result.Error("URL AI endpoint не настроен")
+        val apiKey = AppSecrets.get(secretName)
+            ?: return Result.Error("Не найден секрет $secretName")
+        val engine = HttpEngine()
+        val url = baseUrl.trim().trimEnd('/')
+        val request = HttpRequestSpec(
+            method = "GET",
+            url = url,
+            headers = mapOf("Authorization" to "Bearer $apiKey"),
+            body = null,
+            timeoutMs = 10_000L
+        )
+        val result = engine.execute(request)
+        return when (result.statusCode) {
+            in 200..299 -> Result.Success(true)
+            else -> Result.Error("HTTP ${result.statusCode}")
+        }
+    }
+
 }

@@ -34,21 +34,23 @@ fun rememberThemeMode(): MutableState<ThemeMode> {
 }
 
 private val ThemeModeSaver: Saver<ThemeMode, Any> = listSaver(
-    save = { listOf(it.toString()) },
+    save = { listOf(it.persistenceKey()) },
     restore = { list ->
-        val str = list.firstOrNull() ?: "System"
-        when (str) {
-            "Light" -> ThemeMode.Light
-            "Dark" -> ThemeMode.Dark
-            else -> ThemeMode.System
-        }
+        themeModeFromPersistenceKey(list.firstOrNull() as? String)
     }
 )
 
-private fun ThemeMode.toString(): String = when (this) {
-    is ThemeMode.Light -> "Light"
-    is ThemeMode.Dark -> "Dark"
-    is ThemeMode.System -> "System"
+/** Stable values for rememberSaveable; never depend on Any.toString() identity output. */
+internal fun ThemeMode.persistenceKey(): String = when (this) {
+    ThemeMode.Light -> "Light"
+    ThemeMode.Dark -> "Dark"
+    ThemeMode.System -> "System"
+}
+
+internal fun themeModeFromPersistenceKey(key: String?): ThemeMode = when (key) {
+    "Light" -> ThemeMode.Light
+    "Dark" -> ThemeMode.Dark
+    else -> ThemeMode.System
 }
 
 /**
@@ -65,13 +67,15 @@ fun HubTheme(
         ThemeMode.System -> if (isSystemInDarkTheme()) DarkHubColors else LightHubColors
     }
 
+    val typography = if (colors == DarkHubColors) DarkHubTypography else LightHubTypography
+
     MaterialTheme(
         colorScheme = toColorScheme(colors),
-        typography = toMaterialTypography(LightHubTypography)
+        typography = toMaterialTypography(typography)
     ) {
         CompositionLocalProvider(
             LocalHubColors provides colors,
-            LocalHubTypography provides LightHubTypography,
+            LocalHubTypography provides typography,
             content = content
         )
     }
@@ -147,6 +151,6 @@ private fun toMaterialTypography(t: HubTypography): Typography =
         bodyLarge = t.bodyLarge,
         bodyMedium = t.bodyMedium,
         labelLarge = t.labelLarge,
-        labelMedium = t.monoSmall,
-        labelSmall = t.monoSmall
+        labelMedium = t.labelMedium,
+        labelSmall = t.labelSmall
     )

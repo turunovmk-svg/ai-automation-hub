@@ -87,11 +87,17 @@ class AndroidSecretStore(context: Context) : SecretStore {
         val iv = cipher.iv
         val cipherText = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         val combined = iv + cipherText
-        prefs.edit().putString(name, Base64.encodeToString(combined, Base64.DEFAULT)).apply()
+        val persisted = prefs.edit()
+            .putString(name, Base64.encodeToString(combined, Base64.DEFAULT))
+            .commit()
+        if (!persisted) throw IllegalStateException("Secret could not be persisted")
+        synchronized(corrupted) { corrupted.remove(name) }
     }
 
     override fun delete(name: String) {
-        prefs.edit().remove(name).apply()
+        if (!prefs.edit().remove(name).commit()) {
+            throw IllegalStateException("Secret deletion could not be persisted")
+        }
         synchronized(corrupted) { corrupted.remove(name) }
     }
 

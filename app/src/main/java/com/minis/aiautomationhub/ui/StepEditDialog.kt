@@ -46,7 +46,7 @@ import com.minis.aiautomationhub.script.ScriptValue
  * Редактор свойств шага — фактический диалог поверх реальных моделей.
  *
  * Поддержанные типы: SetVariable, Condition, HttpRequest, BrowserAction,
- * AndroidAppAction, XPublishText, Notification, Delay, UserConfirmation, LaunchApp, OpenUrl,
+ * AndroidAppAction, XPublishText, TermuxCommand, Notification, Delay, UserConfirmation, LaunchApp, OpenUrl,
  * Log, Loop, Foreach.
  * Вложенные шаги ветвей и циклов можно добавлять, редактировать и удалять прямо из диалога.
  *
@@ -165,12 +165,49 @@ fun StepEditDialog(
                         var trueSteps by remember { mutableStateOf(step.onTrue) }
                         var falseSteps by remember { mutableStateOf(step.onFalse) }
                         LabeledField("Левое значение ({{var}} или число)", left, { left = it }, fieldColors())
-                        LabeledField("Оператор (>= <= > < == !=)", operator, { operator = it.trim() }, fieldColors())
+                        Text("Оператор условия", style = typography.bodyMedium, color = colors.onSurface)
+                        var operatorMenuExpanded by remember { mutableStateOf(false) }
+                        val conditionOperators = listOf(
+                            ">=" to "Больше или равно",
+                            "<=" to "Меньше или равно",
+                            ">" to "Больше",
+                            "<" to "Меньше",
+                            "==" to "Равно",
+                            "!=" to "Не равно",
+                            "contains" to "Содержит текст",
+                            "!contains" to "Не содержит текст",
+                            "startsWith" to "Начинается с",
+                            "endsWith" to "Заканчивается на"
+                        )
+                        Button(
+                            onClick = { operatorMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.surfaceElevated,
+                                contentColor = colors.onSurface
+                            )
+                        ) {
+                            Text(conditionOperators.firstOrNull { it.first == operator }?.let { "${it.first} — ${it.second}" } ?: "== — Равно")
+                        }
+                        DropdownMenu(
+                            expanded = operatorMenuExpanded,
+                            onDismissRequest = { operatorMenuExpanded = false }
+                        ) {
+                            conditionOperators.forEach { (value, label) ->
+                                DropdownMenuItem(
+                                    text = { Text("$value — $label") },
+                                    onClick = {
+                                        operator = value
+                                        operatorMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
                         LabeledField("Правое значение", right, { right = it }, fieldColors())
                         NestedStepsEditor("ВЕТВЬ TRUE", trueSteps, { trueSteps = it })
                         NestedStepsEditor("ВЕТВЬ FALSE", falseSteps, { falseSteps = it })
                         SaveAction {
-                            val op = if (operator in setOf(">=", "<=", ">", "<", "==", "!=")) operator else "=="
+                            val op = if (operator in setOf(">=", "<=", ">", "<", "==", "!=", "contains", "!contains", "startsWith", "endsWith")) operator else "=="
                             onSave(
                                 step.copy(
                                     left = left.toScriptValue(),
@@ -210,6 +247,57 @@ fun StepEditDialog(
                         NestedStepsEditor("ТЕЛО ПЕРЕБОРА", bodySteps, { bodySteps = it })
                         SaveAction {
                             onSave(step.copy(collectionVariable = listVariable, itemVariable = itemVariable, body = bodySteps))
+                        }
+                    }
+
+                    is ScriptStep.TermuxCommand -> {
+                        var executable by remember { mutableStateOf(step.executable) }
+                        var argumentsText by remember { mutableStateOf(step.arguments.joinToString("\n")) }
+                        var workingDirectory by remember { mutableStateOf(step.workingDirectory) }
+                        var timeout by remember { mutableStateOf((step.timeoutMs / 1000L).toString()) }
+                        var maxOutput by remember { mutableStateOf(step.maxOutputChars.toString()) }
+                        var label by remember { mutableStateOf(step.label) }
+                        var stdoutVariable by remember { mutableStateOf(step.storeStdoutAs ?: "") }
+                        var stderrVariable by remember { mutableStateOf(step.storeStderrAs ?: "") }
+                        var exitVariable by remember { mutableStateOf(step.storeExitCodeAs ?: "") }
+                        Text(
+                            "Команда запускается через установленный Termux, без shell-склейки. Каждый аргумент указывается с новой строки. Перед каждым запуском требуется подтверждение; тайм-аут не гарантирует остановку внешнего процесса.",
+                            style = typography.bodySmall,
+                            color = colors.onSurfaceVariant
+                        )
+                        LabeledField("Метка команды", label, { label = it }, fieldColors())
+                        LabeledField("Исполняемый файл (например, " + "\$" + "PREFIX/bin/python)", executable, { executable = it.trim() }, fieldColors())
+                        LabeledField("Аргументы — один на строку", argumentsText, { argumentsText = it }, fieldColors())
+                        LabeledField("Рабочий каталог Termux (~ или ~/project)", workingDirectory, { workingDirectory = it.trim() }, fieldColors())
+                        LabeledField("Тайм-аут, секунд (1–120)", timeout, { timeout = it.filter { ch -> ch.isDigit() } }, fieldColors())
+                        LabeledField("Лимит вывода (1–12000 символов)", maxOutput, { maxOutput = it.filter { ch -> ch.isDigit() } }, fieldColors())
+                        LabeledField("Переменная stdout (необязательно)", stdoutVariable, { stdoutVariable = it.trim() }, fieldColors())
+                        LabeledField("Переменная stderr (необязательно)", stderrVariable, { stderrVariable = it.trim() }, fieldColors())
+                        LabeledField("Переменная exit code (необязательно)", exitVariable, { exitVariable = it.trim() }, fieldColors())
+                        SaveAction {
+                            val timeoutMs = timeout.toLongOrNull()?.times(1_000L)
+                            val outputLimit = maxOutput.toIntOrNull()
+                            val args = argumentsText.split('\n').filter { it.isNotEmpty() }
+                            val outputNames = listOf(stdoutVariable, stderrVariable, exitVariable).filter { it.isNotBlank() }
+                            val validName = Regex("^[A-Za-z_][A-Za-z0-9_]{0,127}$")
+                            if (label.isNotBlank() && executable.isNotBlank() &&
+                                timeoutMs != null && timeoutMs in 1_000L..120_000L &&
+                                outputLimit != null && outputLimit in 1..12_000 &&
+                                outputNames.all { validName.matches(it) } &&
+                                args.none { it.contains("{{secret:", ignoreCase = true) }
+                            ) {
+                                onSave(step.copy(
+                                    executable = executable,
+                                    arguments = args,
+                                    workingDirectory = workingDirectory,
+                                    timeoutMs = timeoutMs,
+                                    maxOutputChars = outputLimit,
+                                    label = label.trim(),
+                                    storeStdoutAs = stdoutVariable.ifBlank { null },
+                                    storeStderrAs = stderrVariable.ifBlank { null },
+                                    storeExitCodeAs = exitVariable.ifBlank { null }
+                                ))
+                            }
                         }
                     }
 
@@ -257,7 +345,7 @@ fun StepEditDialog(
                             "Действия выполняются только в выбранном приложении, когда оно на переднем плане. Подтверждение включено по умолчанию.",
                             style = typography.bodySmall, color = colors.onSurfaceVariant
                         )
-                        Text("Операция", style = typography.titleSmall, color = colors.onSurface)
+                        Text("Операция", style = typography.bodyMedium, color = colors.onSurface)
                         Button(
                             onClick = { operationMenuExpanded = true },
                             colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface)
@@ -620,6 +708,7 @@ private fun NestedStepsEditor(
                         "foreach" to "Перебор коллекции",
                         "confirmation" to "Подтверждение пользователя",
                         "launchApp" to "Запуск приложения",
+                        "termux" to "Команда Termux",
                         "androidAction" to "Действие Android-приложения",
                         "openUrl" to "Открыть URL"
                     ).forEach { (type, label) ->
@@ -638,6 +727,11 @@ private fun NestedStepsEditor(
                                         "Продолжить?", listOf(ScriptStep.Log("Подтверждено")), listOf(ScriptStep.Log("Отклонено"))
                                     )
                                     "launchApp" -> ScriptStep.LaunchApp("com.example.app")
+                                    "termux" -> ScriptStep.TermuxCommand(
+                                        executable = "\$PREFIX/bin/python",
+                                        arguments = listOf("--version"),
+                                        label = "Проверка Python"
+                                    )
                                     "androidAction" -> ScriptStep.AndroidAppAction(AndroidActionOperation.WAIT_FOR_TEXT, "com.example.app", "Continue")
                                     else -> ScriptStep.OpenUrl("https://example.com")
                                 }
@@ -673,6 +767,7 @@ private fun stepTitle(step: ScriptStep): String = when (step) {
     is ScriptStep.Delay -> "Задержка"
     is ScriptStep.Log -> "Журнал"
     is ScriptStep.LaunchApp -> "Запуск приложения"
+    is ScriptStep.TermuxCommand -> "Команда Termux"
     is ScriptStep.XPublishText -> "Публикация текста в X"
     is ScriptStep.AndroidAppAction -> "Действие Android-приложения"
     is ScriptStep.OpenUrl -> "Открытие URL"

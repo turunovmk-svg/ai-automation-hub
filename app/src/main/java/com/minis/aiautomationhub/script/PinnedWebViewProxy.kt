@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -38,6 +39,49 @@ import kotlin.coroutines.resumeWithException
  */
 internal fun isTunnelProofValid(navigationStartedAtNanos: Long, lastTunnelAtNanos: Long?, activeTunnelCount: Int): Boolean =
     (lastTunnelAtNanos != null && lastTunnelAtNanos >= navigationStartedAtNanos) || activeTunnelCount > 0
+
+/** Bounded history prevents long-lived browser sessions accumulating one entry per host. */
+internal class BoundedTunnelHistory(private val maxEntries: Int = MAX_TUNNEL_HISTORY_ENTRIES) {
+    init {
+        require(maxEntries > 0) { "maxEntries must be positive" }
+    }
+
+    private val entries = java.util.LinkedHashMap<String, Long>(maxEntries, 0.75f, false)
+
+    @Synchronized
+    fun record(host: String, timestampNanos: Long) {
+        entries[host] = timestampNanos
+        while (entries.size > maxEntries) {
+            val iterator = entries.entries.iterator()
+            if (iterator.hasNext()) {
+                iterator.next()
+                iterator.remove()
+            } else {
+                break
+            }
+        }
+    }
+
+    @Synchronized
+    fun lastAt(host: String): Long? = entries[host]
+
+    @Synchronized
+    fun size(): Int = entries.size
+
+    @Synchronized
+    fun clear() = entries.clear()
+}
+
+internal const val MAX_TUNNEL_HISTORY_ENTRIES = 256
+
+/** A failed CONNECT response write must never publish navigation proof. */
+internal fun publishTunnelProofAfterConnectResponse(
+    writeConnectResponse: () -> Unit,
+    registerProof: () -> Unit
+) {
+    writeConnectResponse()
+    registerProof()
+}
 
 internal fun parsePinnedProxyAuthority(authority: String): Pair<String, Int>? {
     if (authority.length > 300 || authority.any {
@@ -67,13 +111,13 @@ class PinnedWebViewProxy : Closeable {
     var localPort: Int = -1
         private set
 
-    /** Successful HTTPS CONNECT tunnels observed at the actual socket boundary. */
-    @Volatile
-    var establishedTunnelCount: Long = 0L
-        private set
+    /** Successful HTTPS CONNECT responses actually flushed to WebView. */
+    private val establishedTunnelCounter = AtomicLong(0L)
+    val establishedTunnelCount: Long
+        get() = establishedTunnelCounter.get()
 
     private val activeTunnelCounts = ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>()
-    private val lastTunnelAtNanos = ConcurrentHashMap<String, Long>()
+    private val tunnelHistory = BoundedTunnelHistory()
 
     /**
      * Proof for the current navigation: either a CONNECT was established after it began,
@@ -85,7 +129,7 @@ class PinnedWebViewProxy : Closeable {
         val normalized = host.trim().removePrefix("[").removeSuffix("]").lowercase().trimEnd('.')
         return isTunnelProofValid(
             navigationStartedAtNanos,
-            lastTunnelAtNanos[normalized],
+            tunnelHistory.lastAt(normalized),
             activeTunnelCounts[normalized]?.get() ?: 0
         )
     }
@@ -207,13 +251,26 @@ class PinnedWebViewProxy : Closeable {
                 remote.use {
                     socket.soTimeout = 0
                     val normalizedHost = destinationHost.trimEnd('.')
-                    activeTunnelCounts.computeIfAbsent(normalizedHost) { java.util.concurrent.atomic.AtomicInteger() }.incrementAndGet()
-                    lastTunnelAtNanos[normalizedHost] = System.nanoTime()
-                    establishedTunnelCount += 1L
+                    var proofRegistered = false
                     try {
-                        val output = BufferedOutputStream(socket.getOutputStream())
-                        output.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: AI-Automation-Hub\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
-                        output.flush()
+                        // Do not publish tunnel proof until the successful CONNECT response
+                        // has actually been written and flushed to the WebView socket. Before
+                        // this point a failed client write must not satisfy navigation gating.
+                        publishTunnelProofAfterConnectResponse(
+                            writeConnectResponse = {
+                                val output = BufferedOutputStream(socket.getOutputStream())
+                                output.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: AI-Automation-Hub\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
+                                output.flush()
+                            },
+                            registerProof = {
+                                activeTunnelCounts.computeIfAbsent(normalizedHost) {
+                                    java.util.concurrent.atomic.AtomicInteger()
+                                }.incrementAndGet()
+                                proofRegistered = true
+                                tunnelHistory.record(normalizedHost, System.nanoTime())
+                                establishedTunnelCounter.incrementAndGet()
+                            }
+                        )
                         val clientToServer = workers.submit {
                             try {
                                 copyStream(socket.getInputStream(), remote.getOutputStream())
@@ -229,8 +286,10 @@ class PinnedWebViewProxy : Closeable {
                             clientToServer.cancel(true)
                         }
                     } finally {
-                        activeTunnelCounts.computeIfPresent(normalizedHost) { _, count ->
-                            if (count.decrementAndGet() <= 0) null else count
+                        if (proofRegistered) {
+                            activeTunnelCounts.computeIfPresent(normalizedHost) { _, count ->
+                                if (count.decrementAndGet() <= 0) null else count
+                            }
                         }
                     }
                 }
@@ -296,6 +355,7 @@ class PinnedWebViewProxy : Closeable {
         runCatching { server?.close() }
         activeClients.toList().forEach { runCatching { it.close() } }
         activeClients.clear()
+        tunnelHistory.clear()
         runCatching { workers.shutdownNow() }
         controller = null
         server = null

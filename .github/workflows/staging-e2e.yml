@@ -1,0 +1,121 @@
+name: Staging Cloudflare Deploy and E2E
+
+on:
+  push:
+    branches: [fix/p0-main-kotlin-compile-2026-12-22]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/staging-e2e.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-cloudflare-e2e
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - id: check
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Staging deployment skipped: configure Actions secret CLOUDFLARE_API_TOKEN to enable it."
+          fi
+
+  staging-e2e:
+    needs: preflight
+    # Deployments are never triggered by a normal branch push; staging is opt-in only.
+    if: github.event_name == 'workflow_dispatch' && needs.preflight.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: b2597e263a3c01411a7760d799d6a94b
+      ACCOUNT_DB_ID: e92114bc-783d-4b0e-9dc5-22ce830f19ce
+      WORKFLOW_DB_ID: 4dfe68ca-2661-4678-b594-0d82c0f88647
+      QUEUE_ID: f1fedf77f2c442baa3849ef8eb3c18f3
+      DLQ_ID: 7747702c19994db4bed8dac77ded11a3
+      ACCOUNT_BASE_URL: https://ai-automation-hub-account-staging-api.turunovmk.workers.dev
+      WORKFLOW_BASE_URL: https://ai-automation-hub-staging-backend.turunovmk.workers.dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install Wrangler and dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Generate isolated staging secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          E2E_QUEUE_FAILURE_TOKEN="$(openssl rand -hex 32)"
+          echo "::add-mask::$E2E_QUEUE_FAILURE_TOKEN"
+          echo "E2E_QUEUE_FAILURE_TOKEN=$E2E_QUEUE_FAILURE_TOKEN" >> "$GITHUB_ENV"
+      - name: Verify staging migration ledger compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          for id in "$ACCOUNT_DB_ID" "$WORKFLOW_DB_ID"; do
+            node --input-type=module - "$id" <<'NODE'
+          const id = process.argv[2];
+          const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+          const token = process.env.CLOUDFLARE_API_TOKEN;
+          const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${id}/query`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sql: 'PRAGMA table_info(d1_migrations)' })
+          });
+          if (!response.ok) throw new Error(`Could not inspect staging migration ledger (HTTP ${response.status})`);
+          const payload = await response.json();
+          if (!payload.success) throw new Error('Cloudflare could not inspect staging migration ledger');
+          const columns = payload.result?.[0]?.results?.map(row => row.name) ?? [];
+          if (!columns.includes('id') || !columns.includes('name')) {
+            throw new Error(`Staging D1 ${id} migration ledger schema mismatch: expected columns "id" and "name"; found ${columns.join(', ')}. No schema/data was modified.`);
+          }
+          NODE
+          done
+      - name: Apply staging D1 migrations
+        working-directory: backend
+        run: |
+          npx wrangler d1 migrations apply ai-automation-hub-account-staging --remote --config worker/wrangler.staging.toml
+          npx wrangler d1 migrations apply ai-automation-hub-staging --remote --config wrangler.staging.toml
+      - name: Deploy isolated staging Workers
+        working-directory: backend
+        run: |
+          npx wrangler deploy --config worker/wrangler.staging.toml
+          npx wrangler deploy --config wrangler.staging.toml
+      - name: Bind matching JWT and E2E secrets to staging only
+        working-directory: backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$E2E_QUEUE_FAILURE_TOKEN" | npx wrangler secret put E2E_QUEUE_FAILURE_TOKEN --config wrangler.staging.toml
+      - name: Wait for staging health checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          for url in "$ACCOUNT_BASE_URL/health" "$WORKFLOW_BASE_URL/health"; do
+            ok=0
+            for i in $(seq 1 45); do
+              code=$(curl -sS -o /tmp/health.json -w '%{http_code}' "$url" || true)
+              if [ "$code" = "200" ]; then ok=1; break; fi
+              sleep 2
+            done
+            if [ "$ok" != "1" ]; then cat /tmp/health.json || true; echo "Health check failed: $url"; exit 1; fi
+          done
+      - name: Run real HTTP auth, owner isolation, lease recovery, redelivery and DLQ tests
+        run: node backend/scripts/staging-e2e.mjs

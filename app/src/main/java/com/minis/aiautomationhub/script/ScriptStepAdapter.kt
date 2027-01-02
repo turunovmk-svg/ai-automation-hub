@@ -72,6 +72,8 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
     private val valueAdapter = ScriptValueAdapter(gson)
     private val stringMapAdapter: TypeAdapter<Map<String, String>> =
         gson.getAdapter(object : TypeToken<Map<String, String>>() {})
+    private val stringListAdapter: TypeAdapter<List<String>> =
+        gson.getAdapter(object : TypeToken<List<String>>() {})
 
     override fun write(out: JsonWriter, step: ScriptStep?) {
         if (step == null) { out.nullValue(); return }
@@ -84,6 +86,17 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
             is ScriptStep.Delay -> out.name("ms").value(step.ms)
             is ScriptStep.Log -> out.name("message").value(step.message)
             is ScriptStep.LaunchApp -> out.name("packageName").value(step.packageName)
+            is ScriptStep.TermuxCommand -> {
+                out.name("executable").value(step.executable)
+                out.name("arguments"); stringListAdapter.write(out, step.arguments)
+                out.name("workingDirectory").value(step.workingDirectory)
+                out.name("timeoutMs").value(step.timeoutMs)
+                out.name("maxOutputChars").value(step.maxOutputChars)
+                out.name("label").value(step.label)
+                step.storeStdoutAs?.let { out.name("storeStdoutAs").value(it) }
+                step.storeStderrAs?.let { out.name("storeStderrAs").value(it) }
+                step.storeExitCodeAs?.let { out.name("storeExitCodeAs").value(it) }
+            }
             is ScriptStep.XPublishText -> out.name("text").value(step.text)
             is ScriptStep.AndroidAppAction -> {
                 out.name("operation").value(step.operation.wireName)
@@ -157,6 +170,18 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
             "delay" -> ScriptStep.Delay(long("ms"), id)
             "log" -> ScriptStep.Log(str("message") ?: "", id)
             "launch-app" -> ScriptStep.LaunchApp(str("packageName") ?: "", id)
+            "termux-command" -> ScriptStep.TermuxCommand(
+                executable = str("executable") ?: "",
+                arguments = stringList(map["arguments"]),
+                workingDirectory = str("workingDirectory") ?: "~",
+                timeoutMs = long("timeoutMs").takeIf { it > 0 } ?: 30_000L,
+                maxOutputChars = int("maxOutputChars").takeIf { it > 0 } ?: 12_000,
+                label = str("label") ?: "",
+                storeStdoutAs = str("storeStdoutAs"),
+                storeStderrAs = str("storeStderrAs"),
+                storeExitCodeAs = str("storeExitCodeAs"),
+                id = id
+            )
             "x-publish-text" -> ScriptStep.XPublishText(str("text") ?: "", id)
             "android-app-action" -> ScriptStep.AndroidAppAction(
                 operation = try { AndroidActionOperation.fromWireName(str("operation") ?: "") }
@@ -202,6 +227,7 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
         is ScriptStep.Delay -> "delay"
         is ScriptStep.Log -> "log"
         is ScriptStep.LaunchApp -> "launch-app"
+        is ScriptStep.TermuxCommand -> "termux-command"
         is ScriptStep.XPublishText -> "x-publish-text"
         is ScriptStep.AndroidAppAction -> "android-app-action"
         is ScriptStep.OpenUrl -> "open-url"
@@ -232,6 +258,12 @@ private class ScriptStepAdapter(private val gson: Gson) : TypeAdapter<ScriptStep
     private fun parseValue(raw: Any?): ScriptValue? {
         val map = raw as? Map<*, *> ?: return null
         return gson.getAdapter(ScriptValue::class.java).fromJson(gson.toJsonTree(map).toString())
+    }
+
+    private fun stringList(raw: Any?): List<String> {
+        if (raw == null) return emptyList()
+        val list = raw as? List<*> ?: throw com.google.gson.JsonParseException("Invalid string list")
+        return list.map { it as? String ?: throw com.google.gson.JsonParseException("Expected string list item") }
     }
 
     private fun stringMap(raw: Any?): Map<String, String> {

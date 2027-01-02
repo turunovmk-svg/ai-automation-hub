@@ -37,23 +37,77 @@ private class ExecutionCheckpointDeserializer : JsonDeserializer<ExecutionCheckp
         typeOfT: Type,
         context: JsonDeserializationContext
     ): ExecutionCheckpoint {
-        val obj = json.asJsonObject
-        val scriptId: String = obj.get("scriptId").asString
-        val stepIndex: Int = obj.get("stepIndex").asInt
-        val variablesType = object : TypeToken<Map<String, ScriptValue>>() {}.type
-        val variables: Map<String, ScriptValue> = context.deserialize(obj.get("variables"), variablesType)
-        val completedStepIds: Set<String> = if (obj.has("completedStepIds") && !obj.get("completedStepIds").isJsonNull) {
-            val idsType = object : TypeToken<Set<String>>() {}.type
-            context.deserialize(obj.get("completedStepIds"), idsType)
-        } else {
-            emptySet<String>()
+        // A malformed/incomplete checkpoint must become an invalid sentinel that
+        // ScriptEngine rejects. Never let Gson return null into Kotlin non-null fields.
+        val obj = json as? JsonObject ?: return invalidCheckpoint()
+        val scriptIdElement = obj.get("scriptId")
+        val stepIndexElement = obj.get("stepIndex")
+        val variablesElement = obj.get("variables")
+
+        if (scriptIdElement == null || scriptIdElement.isJsonNull ||
+            !scriptIdElement.isJsonPrimitive || !scriptIdElement.asJsonPrimitive.isString ||
+            scriptIdElement.asString.isBlank() ||
+            stepIndexElement == null || stepIndexElement.isJsonNull ||
+            !stepIndexElement.isJsonPrimitive || !stepIndexElement.asJsonPrimitive.isNumber ||
+            variablesElement == null || variablesElement.isJsonNull || !variablesElement.isJsonObject
+        ) {
+            return invalidCheckpoint()
         }
-        val secretDerivedVariables: Set<String> = if (obj.has("secretDerivedVariables") && !obj.get("secretDerivedVariables").isJsonNull) {
-            val namesType = object : TypeToken<Set<String>>() {}.type
-            context.deserialize(obj.get("secretDerivedVariables"), namesType)
-        } else {
-            emptySet<String>()
+
+        return try {
+            val variablesType = object : TypeToken<Map<String, ScriptValue>>() {}.type
+            val variables: Map<String, ScriptValue> =
+                context.deserialize<Map<String, ScriptValue>>(variablesElement, variablesType)
+                    ?: return invalidCheckpoint()
+
+            val completedStepIds: Set<String> = readOptionalStringSet(
+                obj, "completedStepIds", context
+            ) ?: return invalidCheckpoint()
+            val secretDerivedVariables: Set<String> = readOptionalStringSet(
+                obj, "secretDerivedVariables", context
+            ) ?: return invalidCheckpoint()
+
+            val fingerprintElement = obj.get("workflowFingerprint")
+            val workflowFingerprint = if (fingerprintElement != null &&
+                !fingerprintElement.isJsonNull && fingerprintElement.isJsonPrimitive &&
+                fingerprintElement.asJsonPrimitive.isString
+            ) fingerprintElement.asString else null
+
+            ExecutionCheckpoint(
+                scriptId = scriptIdElement.asString,
+                stepIndex = stepIndexElement.asInt,
+                variables = variables,
+                completedStepIds = completedStepIds,
+                secretDerivedVariables = secretDerivedVariables,
+                workflowFingerprint = workflowFingerprint
+            )
+        } catch (_: Exception) {
+            invalidCheckpoint()
         }
-        return ExecutionCheckpoint(scriptId, stepIndex, variables, completedStepIds, secretDerivedVariables)
     }
+
+    private fun readOptionalStringSet(
+        obj: JsonObject,
+        name: String,
+        context: JsonDeserializationContext
+    ): Set<String>? {
+        val element = obj.get(name)
+        // Older checkpoints omitted these additive fields; retain compatibility.
+        if (element == null || element.isJsonNull) return emptySet()
+        if (!element.isJsonArray) return null
+        val idsType = object : TypeToken<Set<String>>() {}.type
+        return try {
+            context.deserialize<Set<String>>(element, idsType)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun invalidCheckpoint() = ExecutionCheckpoint(
+        scriptId = "",
+        stepIndex = -1,
+        variables = emptyMap(),
+        completedStepIds = emptySet(),
+        secretDerivedVariables = emptySet()
+    )
 }

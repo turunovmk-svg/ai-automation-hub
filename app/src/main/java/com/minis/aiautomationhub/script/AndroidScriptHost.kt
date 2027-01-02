@@ -77,8 +77,9 @@ class AndroidScriptHost(private val context: Context) : ScriptHost {
     }
 
     override fun openUrl(url: String): HostResult {
-        // SSRF-guard: только http/https, без credentials (чистая проверка без сети)
-        val syntax = UrlGuard.checkSyntax(url)
+        // External browsers resolve the host independently, so preflight DNS and reject
+        // private/reserved answers before ACTION_VIEW. This is defense-in-depth, not IP pinning.
+        val syntax = UrlGuard.checkExternalUrlTarget(url)
         if (!syntax.valid) {
             return HostResult(false, syntax.error ?: "Недопустимый URL")
         }
@@ -109,6 +110,14 @@ class AndroidScriptHost(private val context: Context) : ScriptHost {
             if (isCancelled()) return@withContext HostResult(false, "X publication cancelled before sending")
             val message = com.minis.aiautomationhub.integration.XOAuthManager.publishText(context, text, isCancelled)
             HostResult(message.startsWith("Публикация создана в X"), message)
+        }
+
+    override suspend fun executeTermux(
+        request: com.minis.aiautomationhub.workspace.TermuxCommandRequest,
+        approved: Boolean
+    ): com.minis.aiautomationhub.workspace.TermuxCommandOutcome =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.minis.aiautomationhub.workspace.TermuxExternalBackend(context).execute(request, approved)
         }
 
     override suspend fun executeBrowser(request: BrowserActionRequest): BrowserActionResult =

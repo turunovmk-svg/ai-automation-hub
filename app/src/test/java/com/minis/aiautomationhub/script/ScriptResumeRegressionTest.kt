@@ -41,15 +41,15 @@ class ScriptResumeRegressionTest {
         // 1) Первый запуск доставляет первое уведомление и «падает»
         val host1 = CountingHost()
         var checkpoint: ExecutionCheckpoint? = null
-        ScriptEngine(host1, checkpointListener = { idx, vars, completed ->
-            checkpoint = ExecutionCheckpoint("s1", idx, vars, completed)
+        ScriptEngine(host1, confirmationHandler = { _, _ -> true }, checkpointListener = { idx, vars, completed ->
+            checkpoint = ExecutionCheckpoint("s1", idx, vars, completed, workflowFingerprint = executionFingerprint(script))
         }, isCancelled = { host1.sent.size >= 1 }).execute(script)
         assertEquals(1, host1.sent.size)
         checkNotNull(checkpoint)
 
         // 2) Resume с этого чекпоинта: шаг A пропущен, B и C выполнены
         val host2 = CountingHost()
-        val result = ScriptEngine(host2).execute(script, resumeFrom = checkpoint)
+        val result = ScriptEngine(host2, confirmationHandler = { _, _ -> true }).execute(script, resumeFrom = checkpoint)
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertEquals(2, host2.sent.size)
         assertTrue("Шаг B выполнен", host2.sent.any { it.contains("увед2") })
@@ -78,26 +78,31 @@ class ScriptResumeRegressionTest {
             )
         )
 
-        // 1) Запуск доставляет v1 + t1, затем падает (имитация через отмену после 2уведомлений)
+        // 1) Запуск доставляет t1, затем отменяется сразу после его фиксации в checkpoint.
         val host1 = CountingHost()
         var checkpoint: ExecutionCheckpoint? = null
-        ScriptEngine(host1, checkpointListener = { idx, vars, completed ->
-            checkpoint = ExecutionCheckpoint("s2", idx, vars, completed)
-        }, isCancelled = { host1.sent.size >= 2 }).execute(script)
-        assertEquals("v1 и t1 должны быть доставлены", 2, host1.sent.size)
-        assertTrue("t1 в чекпоинте", checkpoint!!.completedStepIds.contains("t1"))
-        assertFalse("t2 НЕ в чекпоинте", checkpoint!!.completedStepIds.contains("t2"))
+        ScriptEngine(host1, confirmationHandler = { _, _ -> true }, checkpointStateListener = { idx, vars, completed, secretDerived, inFlight ->
+            checkpoint = ExecutionCheckpoint(
+                "s2", idx, vars, completed,
+                secretDerivedVariables = secretDerived,
+                workflowFingerprint = executionFingerprint(script),
+                inFlightStepIds = inFlight
+            )
+        }, isCancelled = { host1.sent.size >= 1 }).execute(script)
+        assertEquals("Первое уведомление должно быть доставлено", 1, host1.sent.size)
+        assertTrue("Родительская ветка остаётся в полёте до фиксации результата", checkpoint!!.inFlightStepIds.contains("c1"))
+        assertTrue("Неоднозначный checkpoint не объявляет ветку завершённой", "c1" !in checkpoint!!.completedStepIds)
 
-        // 2) Resume: t1 НЕ повторяется, t2 выполняется ровно один раз
+        // 2) Вложенный checkpoint неоднозначен: безопаснее остановиться, чем повторить эффект.
         val host2 = CountingHost()
         val result = ScriptEngine(host2).execute(script, resumeFrom = checkpoint)
-        assertEquals(ScriptStatus.COMPLETED, result.status)
-        assertEquals(1, host2.sent.size)
-        assertEquals("Доклад|часть2", host2.sent.first())
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("AMBIGUOUS_IN_FLIGHT_STEP", result.error)
+        assertTrue("При небезопасном resume новые эффекты не запускаются", host2.sent.isEmpty())
     }
 
     @Test
-    fun `foreach body progress survives resume`() = runTest {
+    fun `resume inside foreach fails closed instead of replaying side effects`() = runTest {
         // Цикл по 3 элементам: body — Notification. Падение после 2-й итерации.
         val script = ScriptDefinition(
             id = "s3", name = "Перебор",
@@ -120,16 +125,156 @@ class ScriptResumeRegressionTest {
         val host1 = CountingHost()
         var checkpoint: ExecutionCheckpoint? = null
         // Падаем после 2-го уведомления (1-е — SetVariable, 2-е — body)
-        ScriptEngine(host1, checkpointListener = { idx, vars, completed ->
-            checkpoint = ExecutionCheckpoint("s3", idx, vars, completed)
+        ScriptEngine(host1, confirmationHandler = { _, _ -> true }, checkpointStateListener = { idx, vars, completed, secretDerived, inFlight ->
+            checkpoint = ExecutionCheckpoint(
+                "s3", idx, vars, completed,
+                secretDerivedVariables = secretDerived,
+                workflowFingerprint = executionFingerprint(script),
+                inFlightStepIds = inFlight
+            )
         }, isCancelled = { host1.sent.size >= 2 }).execute(script)
 
+        assertEquals("Две первые итерации выполнены до отмены", 2, host1.sent.size)
+        assertTrue("Незавершённый цикл помечен как выполняющийся", checkpoint!!.inFlightStepIds.contains("fe1"))
         val host2 = CountingHost()
         val result = ScriptEngine(host2).execute(script, resumeFrom = checkpoint)
-        assertEquals(ScriptStatus.COMPLETED, result.status)
-        // Осталась ровно одна итерация (c)
-        assertTrue(host2.sent.size >= 1)
-        assertTrue("Повторных доставок нет", host2.sent.toSet().size == host2.sent.size)
+        // Checkpoint не содержит номер итерации. Fail closed безопаснее,
+        // чем повторно отправлять уже выполненные уведомления из тела цикла.
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("UNSAFE_CONTROL_FLOW_RESUME", result.error)
+        assertTrue("При небезопасном resume новые эффекты не запускаются", host2.sent.isEmpty())
+    }
+
+    @Test
+    fun `resume inside fixed loop fails closed instead of replaying side effects`() = runTest {
+        val script = ScriptDefinition(
+            id = "s-loop", name = "Fixed loop",
+            steps = listOf(
+                ScriptStep.Loop(
+                    count = 3,
+                    body = listOf(ScriptStep.Notification("Loop", "effect", id = "loop-effect")),
+                    id = "loop-control"
+                )
+            )
+        )
+        val firstHost = CountingHost()
+        var checkpoint: ExecutionCheckpoint? = null
+        ScriptEngine(
+            firstHost,
+            confirmationHandler = { _, _ -> true },
+            checkpointStateListener = { idx, vars, completed, secretDerived, inFlight ->
+                checkpoint = ExecutionCheckpoint(
+                    scriptId = script.id,
+                    stepIndex = idx,
+                    variables = vars,
+                    completedStepIds = completed,
+                    secretDerivedVariables = secretDerived,
+                    workflowFingerprint = executionFingerprint(script),
+                    inFlightStepIds = inFlight
+                )
+            },
+            isCancelled = { firstHost.sent.isNotEmpty() }
+        ).execute(script)
+
+        assertEquals("The first iteration crossed the side-effect boundary", 1, firstHost.sent.size)
+        assertTrue("The loop control remains ambiguous", checkpoint!!.inFlightStepIds.contains("loop-control"))
+        assertFalse("The loop must not be marked complete", "loop-control" in checkpoint!!.completedStepIds)
+
+        val resumedHost = CountingHost()
+        val result = ScriptEngine(resumedHost).execute(script, resumeFrom = checkpoint)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("UNSAFE_CONTROL_FLOW_RESUME", result.error)
+        assertTrue("Resume must not replay any loop effect", resumedHost.sent.isEmpty())
+    }
+
+    @Test
+    fun `resume rejects a checkpoint that marks a later top-level step complete`() = runTest {
+        val script = ScriptDefinition(
+            id = "gap-resume",
+            name = "No skipped prefix",
+            steps = listOf(
+                ScriptStep.Notification("first", "must-run", id = "first"),
+                ScriptStep.Notification("second", "must-not-be-skipped", id = "second")
+            )
+        )
+        val host = CountingHost()
+        val checkpoint = ExecutionCheckpoint(
+            scriptId = script.id,
+            stepIndex = 0,
+            completedStepIds = setOf("second"),
+            workflowFingerprint = executionFingerprint(script)
+        )
+
+        val result = ScriptEngine(host).execute(script, resumeFrom = checkpoint)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("INVALID_RESUME_CHECKPOINT", result.error)
+        assertTrue("Invalid progress must not trigger side effects", host.sent.isEmpty())
+    }
+
+    @Test
+    fun `duplicate nested step IDs are rejected before checkpoint progress can alias actions`() {
+        val duplicate = ScriptDefinition(
+            id = "duplicate-ids",
+            name = "Duplicate nested IDs",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = listOf(ScriptStep.Log("first", id = "shared-id")),
+                    onFalse = listOf(ScriptStep.Notification("title", "message", id = "shared-id")),
+                    id = "condition"
+                )
+            )
+        )
+        // Exercise the public execution path: malformed IDs must be rejected before
+        // any host-visible side effect, not merely caught by a standalone validator.
+        val host = CountingHost()
+        val result = ScriptEngine(host).execute(duplicate)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("DUPLICATE_STEP_IDS", result.error)
+        assertTrue("Duplicate IDs must be rejected before external actions", host.sent.isEmpty())
+        assertFalse(hasUniqueStepIdsIterative(duplicate.steps))
+        assertTrue(hasUniqueStepIdsIterative(listOf(ScriptStep.Log("valid", id = "unique"))))
+    }
+
+    @Test
+    fun `completed nested steps require completed control parents`() {
+        val branch = ScriptStep.Condition(
+            left = ScriptValue.Num(1.0),
+            operator = "==",
+            right = ScriptValue.Num(1.0),
+            onTrue = listOf(ScriptStep.Log("nested", id = "nested")),
+            onFalse = emptyList(),
+            id = "condition"
+        )
+
+        assertFalse(isCompletedProgressConsistent(listOf(branch), setOf("nested"), false))
+        assertTrue(isCompletedProgressConsistent(listOf(branch), setOf("condition", "nested"), false))
+    }
+
+    @Test
+    fun `repeated loop body steps cannot be marked as durable completions`() {
+        val loop = ScriptStep.Loop(
+            count = 2,
+            body = listOf(ScriptStep.Log("iteration", id = "iteration-step")),
+            id = "loop"
+        )
+
+        assertFalse(isCompletedProgressConsistent(listOf(loop), setOf("loop", "iteration-step"), false))
+        assertTrue(isCompletedProgressConsistent(listOf(loop), setOf("loop"), false))
+    }
+
+    @Test
+    fun `sequential checkpoints cannot skip an incomplete earlier step`() {
+        val steps = listOf(
+            ScriptStep.Log("first", id = "first"),
+            ScriptStep.Log("second", id = "second")
+        )
+        assertFalse(isCompletedProgressConsistent(steps, setOf("second"), false))
+        assertTrue(isCompletedProgressConsistent(steps, setOf("first"), false))
+        assertTrue(isCompletedProgressConsistent(steps, setOf("second"), true))
     }
 
     @Test
@@ -139,7 +284,8 @@ class ScriptResumeRegressionTest {
             stepIndex = 2,
             variables = mapOf("score" to ScriptValue.Num(42.0), "name" to ScriptValue.Str("abc")),
             completedStepIds = setOf("a", "b", "t1"),
-            secretDerivedVariables = setOf("token")
+            secretDerivedVariables = setOf("token"),
+            workflowFingerprint = "test-fingerprint"
         )
         val json = ModelGson.gson.toJson(original)
         val back = ModelGson.gson.fromJson(json, ExecutionCheckpoint::class.java)
@@ -154,17 +300,18 @@ class ScriptResumeRegressionTest {
     @Test
     fun resumePreservesSecretTaintAndMasksRestoredValuesInLogs() = runTest {
         val secretValue = "server-issued-token-987"
+        val script = ScriptDefinition(
+            id = "secret-resume",
+            name = "Secret resume",
+            steps = listOf(ScriptStep.Log("token={{token}}", id = "log-token"))
+        )
         val checkpoint = ExecutionCheckpoint(
             scriptId = "secret-resume",
             stepIndex = 0,
             variables = mapOf("token" to ScriptValue.Str(secretValue)),
             completedStepIds = emptySet(),
-            secretDerivedVariables = setOf("token")
-        )
-        val script = ScriptDefinition(
-            id = "secret-resume",
-            name = "Secret resume",
-            steps = listOf(ScriptStep.Log("token={{token}}", id = "log-token"))
+            secretDerivedVariables = setOf("token"),
+            workflowFingerprint = executionFingerprint(script)
         )
 
         val json = ModelGson.gson.toJson(checkpoint)

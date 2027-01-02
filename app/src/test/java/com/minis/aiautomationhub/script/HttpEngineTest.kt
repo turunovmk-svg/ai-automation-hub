@@ -9,6 +9,10 @@ import java.net.ServerSocket
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.OutputStream
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import javax.net.ssl.SSLHandshakeException
 import java.util.concurrent.atomic.AtomicReference
 
 class HttpEngineTest {
@@ -19,6 +23,13 @@ class HttpEngineTest {
         body = null,
         timeoutMs = 1000
     )
+
+    @Test fun retryableTransportClassificationExcludesTlsAndProtocolFailures() {
+        assertTrue(isRetryableTransportFailure(SocketTimeoutException("timed out")))
+        assertTrue(isRetryableTransportFailure(ConnectException("connection refused")))
+        assertFalse(isRetryableTransportFailure(SSLHandshakeException("certificate rejected")))
+        assertFalse(isRetryableTransportFailure(IOException("malformed HTTP protocol")))
+    }
 
     @Test fun httpsDowngradeRedirectsAreRejected() {
         assertTrue(isHttpsDowngradeRedirect(
@@ -69,6 +80,41 @@ class HttpEngineTest {
         val result = engine.execute(
             request("http://public.example/v1").copy(
                 headers = mapOf("Authorization" to "Bearer secret")
+            )
+        )
+        assertFalse(result.success)
+        assertEquals(0, lookups)
+        assertTrue(result.errorMessage?.contains("Cleartext HTTP blocked") == true)
+    }
+
+    @Test fun blocksSensitiveQueryEmbeddedInCleartextUrlBeforeDnsLookup() {
+        var lookups = 0
+        val engine = HttpEngine(dnsResolver = {
+            lookups++
+            listOf(InetAddress.getByName("8.8.8.8"))
+        })
+        listOf(
+            "http://public.example/v1?api_key=secret-value",
+            "http://public.example/v1?key=secret-value",
+            "http://public.example/v1?%61pi%5Fkey=secret-value"
+        ).forEach { url ->
+            val result = engine.execute(request(url))
+            assertFalse(result.success)
+            assertEquals(0, lookups)
+            assertTrue(result.errorMessage?.contains("Cleartext HTTP blocked") == true)
+        }
+    }
+
+    @Test fun blocksSensitiveJsonBodyOverCleartextHttpBeforeDnsLookup() {
+        var lookups = 0
+        val engine = HttpEngine(dnsResolver = {
+            lookups++
+            listOf(InetAddress.getByName("8.8.8.8"))
+        })
+        val result = engine.execute(
+            request("http://public.example/v1").copy(
+                method = "POST",
+                body = """{"api_key":"secret-value"}"""
             )
         )
         assertFalse(result.success)
@@ -161,6 +207,32 @@ class HttpEngineTest {
         assertTrue(headers.containsKey("Content-Type"))
     }
 
+    @Test fun responseBodyIsRejectedWhenItExceedsConfiguredLimit() {
+        ServerSocket(0).use { server ->
+            val serverThread = Thread {
+                try {
+                    server.accept().use { socket ->
+                        val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                        while (reader.readLine()?.isNotEmpty() == true) { }
+                        val body = "0123456789abcdef"
+                        val response = "HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body"
+                        socket.getOutputStream().write(response.toByteArray(Charsets.UTF_8))
+                        socket.getOutputStream().flush()
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            val engine = HttpEngine(
+                addressChecker = { _, _ -> null },
+                dnsResolver = { listOf(InetAddress.getByName("127.0.0.1")) },
+                maxResponseBytes = 8
+            )
+            val result = engine.execute(request("http://public.example:${server.localPort}/bounded"))
+            assertFalse(result.success)
+            assertEquals("Response body exceeds size limit", result.errorMessage)
+            serverThread.join(1000)
+        }
+    }
+
     @Test fun cancellationInterruptsAnInFlightHttpCall() {
         ServerSocket(0).use { server ->
             server.soTimeout = 3000
@@ -192,6 +264,25 @@ class HttpEngineTest {
             cancelThread.join(1000)
             serverThread.join(1000)
         }
+    }
+
+    @Test fun queryParametersAreInsertedBeforeUrlFragments() {
+        assertEquals(
+            "https://example.test/path?token=a+b#section",
+            appendQuery("https://example.test/path#section", mapOf("token" to "a b"))
+        )
+        assertEquals(
+            "https://example.test/path?existing=1&next=two#part?client-only",
+            appendQuery(
+                "https://example.test/path?existing=1#part?client-only",
+                mapOf("next" to "two")
+            )
+        )
+        assertEquals(
+            "https://example.test/path?next=two",
+            appendQuery("https://example.test/path#client-only?ignored", mapOf("next" to "two"))
+                .substringBefore('#')
+        )
     }
 
 }

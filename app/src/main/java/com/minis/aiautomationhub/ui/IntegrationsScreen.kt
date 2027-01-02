@@ -1,6 +1,7 @@
 package com.minis.aiautomationhub.ui
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,10 +52,12 @@ import com.minis.aiautomationhub.ui.hubTypography
 import com.minis.aiautomationhub.backend.BackendClient
 import com.minis.aiautomationhub.backend.SecurePreferences
 import com.minis.aiautomationhub.integration.IntegrationChecker
+import com.minis.aiautomationhub.integration.State
 import com.minis.aiautomationhub.integration.XOAuthManager
 import com.minis.aiautomationhub.integration.TikTokOAuthManager
 import com.minis.aiautomationhub.integration.TikTokPublisher
 import com.minis.aiautomationhub.script.AppSecrets
+import com.minis.aiautomationhub.script.ScriptRepository
 import com.minis.aiautomationhub.script.ModelGson
 import com.minis.aiautomationhub.ui.IndexStatus
 import com.minis.aiautomationhub.ui.RouteStep
@@ -74,32 +77,35 @@ import com.minis.aiautomationhub.ui.CommonIcons
 @Composable
 fun IntegrationsScreen(
     context: Context,
-    onAddIntegration: () -> Unit = {},
+    onOpenSecrets: () -> Unit = {},
     onOpenBrowser: () -> Unit = {},
+    onOpenMcpTools: () -> Unit = {},
 ) {
     val colors = hubColors()
     val typography = hubTypography()
     // Реальные проверки состояния
     val secure = SecurePreferences.getInstance(context)
+    val repository = remember { ScriptRepository.getInstance(context) }
 
     var backendUrl by remember { mutableStateOf(secure.getString("backend_base_url", "") ?: "") }
     var savedBackendUrl by remember { mutableStateOf(backendUrl.trim().trimEnd('/')) }
     var backendMessage by remember { mutableStateOf<String?>(null) }
     var checkingBackend by remember { mutableStateOf(false) }
     var backendState by remember {
-        mutableStateOf(if (backendUrl.isBlank()) IntegrationChecker.State.NOT_CONFIGURED else IntegrationChecker.State.NOT_VERIFIED)
+        mutableStateOf(if (backendUrl.isBlank()) State.NOT_CONFIGURED else State.NOT_VERIFIED)
     }
     // PC-15: хранение состояний, а не мгновенных «есть/нет»
-    val checker = remember { IntegrationChecker(AppSecretsStoreAdapter) }
+    val checker = remember { IntegrationChecker }
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("ai_automation_hub_ai", Context.MODE_PRIVATE) }
+    // AppSecretsStoreAdapter no longer needed for IntegrationChecker
     val aiSecretName = prefs.getString("secret_name", "AI_API_KEY") ?: "AI_API_KEY"
     var checkingTelegram by remember { mutableStateOf(false) }
     var checkingAi by remember { mutableStateOf(false) }
     var checkingX by remember { mutableStateOf(false) }
     var checkingTikTok by remember { mutableStateOf(false) }
-    var xState by remember { mutableStateOf(if (AppSecrets.has("X_ACCESS_TOKEN")) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
-    var tikTokState by remember { mutableStateOf(if (AppSecrets.has("TIKTOK_ACCESS_TOKEN")) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
+    var xState by remember { mutableStateOf(if (AppSecrets.has("X_ACCESS_TOKEN")) State.NOT_VERIFIED else State.NOT_CONFIGURED) }
+    var tikTokState by remember { mutableStateOf(if (AppSecrets.has("TIKTOK_ACCESS_TOKEN")) State.NOT_VERIFIED else State.NOT_CONFIGURED) }
     var xDetail by remember { mutableStateOf("") }
     var tikTokDetail by remember { mutableStateOf("") }
     var integrationMessage by remember { mutableStateOf<String?>(null) }
@@ -138,11 +144,11 @@ fun IntegrationsScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 if (AppSecrets.has("X_ACCESS_TOKEN")) {
-                    xState = IntegrationChecker.State.NOT_VERIFIED
+                    xState = State.NOT_VERIFIED
                     xDetail = "OAuth-токен сохранён; проверьте подключение"
                 }
                 if (AppSecrets.has("TIKTOK_ACCESS_TOKEN")) {
-                    tikTokState = IntegrationChecker.State.NOT_VERIFIED
+                    tikTokState = State.NOT_VERIFIED
                     tikTokDetail = "OAuth-токен сохранён; проверьте подключение"
                 }
             }
@@ -152,11 +158,11 @@ fun IntegrationsScreen(
     }
     var telegramState by remember {
         mutableStateOf(
-            if (AppSecrets.has("BOT_TOKEN")) IntegrationChecker.State.NOT_VERIFIED
-            else IntegrationChecker.State.NOT_CONFIGURED
+            if (AppSecrets.has("BOT_TOKEN")) State.NOT_VERIFIED
+            else State.NOT_CONFIGURED
         )
     }
-    var aiState by remember { mutableStateOf(if (AppSecrets.has(aiSecretName)) IntegrationChecker.State.NOT_VERIFIED else IntegrationChecker.State.NOT_CONFIGURED) }
+    var aiState by remember { mutableStateOf(if (AppSecrets.has(aiSecretName)) State.NOT_VERIFIED else State.NOT_CONFIGURED) }
     var telegramDetail by remember { mutableStateOf("") }
     var aiDetail by remember { mutableStateOf("") }
     var chatId by remember { mutableStateOf(AppSecrets.has("CHAT_ID")) }
@@ -166,16 +172,16 @@ fun IntegrationsScreen(
         ?.plus("/oauth/tiktok/callback")
 
     fun telegramStatusText(): String = when (telegramState) {
-        IntegrationChecker.State.NOT_CONFIGURED -> "нужен BOT_TOKEN"
-        IntegrationChecker.State.NOT_VERIFIED -> if (chatId) "секрет сохранён, не проверено" else "нужен BOT_TOKEN и CHAT_ID"
-        IntegrationChecker.State.CONNECTED -> if (chatId) "бот активен (getMe ok)" else "бот активен, нет CHAT_ID"
-        IntegrationChecker.State.FAILED -> "ошибка: $telegramDetail"
+        State.NOT_CONFIGURED -> "нужен BOT_TOKEN"
+        State.NOT_VERIFIED -> if (chatId) "секрет сохранён, не проверено" else "нужен BOT_TOKEN и CHAT_ID"
+        State.CONNECTED -> if (chatId) "бот активен (getMe ok)" else "бот активен, нет CHAT_ID"
+        State.FAILED -> "ошибка: $telegramDetail"
+        State.DENIED -> "доступ запрещён"
     }
 
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Статус-бар
-        commonStatusBar()
 
         // Основное полотно
         commonSheet(scrollable = true) {
@@ -197,6 +203,17 @@ fun IntegrationsScreen(
                 Text("ОТКРЫТЬ BROWSER MANAGER →", style = typography.monoMedium)
             }
 
+            Button(
+                onClick = onOpenMcpTools,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = HubSpacing.screenPadding, vertical = 4.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
+                shape = HubShape.none
+            ) {
+                Text("ИНСТРУМЕНТЫ MCP И СЕРВЕРЫ →", style = typography.monoMedium)
+            }
+
             SectionHeader("Backend API · HTTPS")
 
             Text(
@@ -209,7 +226,7 @@ fun IntegrationsScreen(
                 value = backendUrl,
                 onValueChange = {
                     backendUrl = it
-                    backendState = if (it.isBlank()) IntegrationChecker.State.NOT_CONFIGURED else IntegrationChecker.State.NOT_VERIFIED
+                    backendState = if (it.isBlank()) State.NOT_CONFIGURED else State.NOT_VERIFIED
                     backendMessage = null
                 },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = HubSpacing.screenPadding),
@@ -222,7 +239,7 @@ fun IntegrationsScreen(
                         BackendClient.getInstance(context).setBaseUrl(backendUrl)
                         backendUrl = backendUrl.trim().trimEnd('/')
                         savedBackendUrl = backendUrl
-                        backendState = IntegrationChecker.State.NOT_VERIFIED
+                        backendState = State.NOT_VERIFIED
                         backendMessage = "HTTPS-адрес сохранён; доступность сервера ещё не проверена"
                     } catch (_: IllegalArgumentException) {
                         backendMessage = "Укажите корректный HTTPS URL без логина, пароля, query и fragment"
@@ -251,7 +268,7 @@ fun IntegrationsScreen(
             IntegrationRow(
                 label = "Telegram Bot",
                 value = telegramStatusText(),
-                status = when (telegramState) { IntegrationChecker.State.CONNECTED -> IndexStatus.Ok; IntegrationChecker.State.FAILED -> IndexStatus.Error; else -> IndexStatus.Warn },
+                status = when (telegramState) { State.CONNECTED -> IndexStatus.Ok; State.FAILED -> IndexStatus.Error; else -> IndexStatus.Warn },
                 icon = commonIcons.routeTg
             )
             Button(
@@ -272,10 +289,10 @@ fun IntegrationsScreen(
                                     } catch (_: Exception) { null }
                                     val healthy = response.success && service == "ai-automation-hub-backend"
                                     if (backendUrl.trim().trimEnd('/') != testedUrl) {
-                                        backendState = IntegrationChecker.State.NOT_VERIFIED
+                                        backendState = State.NOT_VERIFIED
                                         backendMessage = "URL изменился во время проверки. Сохраните адрес и повторите."
                                     } else {
-                                        backendState = if (healthy) IntegrationChecker.State.CONNECTED else IntegrationChecker.State.FAILED
+                                        backendState = if (healthy) State.CONNECTED else State.FAILED
                                         backendMessage = if (healthy) {
                                             "Backend доступен по HTTPS"
                                         } else {
@@ -283,7 +300,7 @@ fun IntegrationsScreen(
                                         }
                                     }
                                 } catch (_: Exception) {
-                                    backendState = IntegrationChecker.State.FAILED
+                                    backendState = State.FAILED
                                     backendMessage = "Проверка не пройдена. Проверьте URL, Worker и подключение."
                                 } finally {
                                     checkingBackend = false
@@ -300,14 +317,15 @@ fun IntegrationsScreen(
             IntegrationRow(
                 label = "HTTP API",
                 value = when (backendState) {
-                    IntegrationChecker.State.NOT_CONFIGURED -> "HTTPS URL не задан"
-                    IntegrationChecker.State.NOT_VERIFIED -> "URL задан, соединение не проверено"
-                    IntegrationChecker.State.CONNECTED -> "health endpoint отвечает"
-                    IntegrationChecker.State.FAILED -> "сервер недоступен или вернул неверный ответ"
+                    State.NOT_CONFIGURED -> "HTTPS URL не задан"
+                    State.NOT_VERIFIED -> "URL задан, соединение не проверено"
+                    State.CONNECTED -> "health endpoint отвечает"
+                    State.FAILED -> "сервер недоступен или вернул неверный ответ"
+                    State.DENIED -> "доступ запрещён"
                 },
                 status = when (backendState) {
-                    IntegrationChecker.State.CONNECTED -> IndexStatus.Ok
-                    IntegrationChecker.State.FAILED -> IndexStatus.Error
+                    State.CONNECTED -> IndexStatus.Ok
+                    State.FAILED -> IndexStatus.Error
                     else -> IndexStatus.Warn
                 },
                 icon = commonIcons.routeApi
@@ -315,34 +333,37 @@ fun IntegrationsScreen(
             IntegrationRow(
                 label = "AI Provider",
                 value = when (aiState) {
-                    IntegrationChecker.State.NOT_CONFIGURED -> "нужен AI_API_KEY"
-                    IntegrationChecker.State.NOT_VERIFIED -> if (aiKey) "не проверено" else "нужен AI_API_KEY"
-                    IntegrationChecker.State.CONNECTED -> "соединение проверено"
-                    IntegrationChecker.State.FAILED -> "ошибка: $aiDetail"
+                    State.NOT_CONFIGURED -> "нужен AI_API_KEY"
+                    State.NOT_VERIFIED -> if (aiKey) "не проверено" else "нужен AI_API_KEY"
+                    State.CONNECTED -> "соединение проверено"
+                    State.FAILED -> "ошибка: $aiDetail"
+                    State.DENIED -> "доступ запрещён"
                 },
-                status = when (aiState) { IntegrationChecker.State.CONNECTED -> IndexStatus.Ok; IntegrationChecker.State.FAILED -> IndexStatus.Error; else -> IndexStatus.Warn },
+                status = when (aiState) { State.CONNECTED -> IndexStatus.Ok; State.FAILED -> IndexStatus.Error; else -> IndexStatus.Warn },
                 icon = commonIcons.routeAi
             )
             IntegrationRow(
                 label = "X / Twitter API",
                 value = when (xState) {
-                    IntegrationChecker.State.NOT_CONFIGURED -> "нужен X_ACCESS_TOKEN"
-                    IntegrationChecker.State.NOT_VERIFIED -> "токен сохранён · не проверен"
-                    IntegrationChecker.State.CONNECTED -> "пользовательский токен подтверждён"
-                    IntegrationChecker.State.FAILED -> "ошибка: $xDetail"
+                    State.NOT_CONFIGURED -> "нужен X_ACCESS_TOKEN"
+                    State.NOT_VERIFIED -> "токен сохранён · не проверен"
+                    State.CONNECTED -> "пользовательский токен подтверждён"
+                    State.FAILED -> "ошибка: $xDetail"
+                    State.DENIED -> "доступ запрещён"
                 },
-                status = when (xState) { IntegrationChecker.State.CONNECTED -> IndexStatus.Ok; IntegrationChecker.State.FAILED -> IndexStatus.Error; else -> IndexStatus.Warn },
+                status = when (xState) { State.CONNECTED -> IndexStatus.Ok; State.FAILED -> IndexStatus.Error; else -> IndexStatus.Warn },
                 icon = commonIcons.routeApi
             )
             IntegrationRow(
                 label = "TikTok API",
                 value = when (tikTokState) {
-                    IntegrationChecker.State.NOT_CONFIGURED -> "нужен TIKTOK_ACCESS_TOKEN"
-                    IntegrationChecker.State.NOT_VERIFIED -> "токен сохранён · не проверен"
-                    IntegrationChecker.State.CONNECTED -> "OAuth-токен подтверждён"
-                    IntegrationChecker.State.FAILED -> "ошибка: $tikTokDetail"
+                    State.NOT_CONFIGURED -> "нужен TIKTOK_ACCESS_TOKEN"
+                    State.NOT_VERIFIED -> "токен сохранён · не проверен"
+                    State.CONNECTED -> "OAuth-токен подтверждён"
+                    State.FAILED -> "ошибка: $tikTokDetail"
+                    State.DENIED -> "доступ запрещён"
                 },
-                status = when (tikTokState) { IntegrationChecker.State.CONNECTED -> IndexStatus.Ok; IntegrationChecker.State.FAILED -> IndexStatus.Error; else -> IndexStatus.Warn },
+                status = when (tikTokState) { State.CONNECTED -> IndexStatus.Ok; State.FAILED -> IndexStatus.Error; else -> IndexStatus.Warn },
                 icon = commonIcons.routeApi
             )
             IntegrationRow(
@@ -707,19 +728,19 @@ fun IntegrationsScreen(
                     modifier = Modifier.padding(top = 8.dp)
                 )
                 Button(
-                    onClick = onAddIntegration,
+                    onClick = onOpenSecrets,
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated, contentColor = colors.onSurface),
                     shape = HubShape.none
                 ) {
-                    Text("УПРАВЛЯТЬ СЕКРЕТАМИ →", style = typography.monoMedium)
+                    Text("ОТКРЫТЬ ХРАНИЛИЩЕ СЕКРЕТОВ →", style = typography.monoMedium)
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
             Button(
-                onClick = onAddIntegration,
+                onClick = onOpenSecrets,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(HubComponent.ghostButtonHeight),
@@ -728,21 +749,12 @@ fun IntegrationsScreen(
             ) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Spacer(modifier = Modifier.size(24.dp))
-                    Text(text = "ДОБАВИТЬ УЧЁТНЫЕ ДАННЫЕ →", style = typography.monoMedium, color = colors.onSurface)
+                    Text(text = "ОТКРЫТЬ ХРАНИЛИЩЕ СЕКРЕТОВ →", style = typography.monoMedium, color = colors.onSurface)
                 }
             }
         }
 
         // Фиксированный док
-        commonDock(
-            items = listOf(
-                DockItem(icon = commonIcons.dockPulse, label = "Пульс", active = false),
-                DockItem(icon = commonIcons.dockRoutes, label = "Маршруты", active = false),
-                DockItem(icon = commonIcons.dockJournal, label = "Журнал", active = false),
-                DockItem(icon = commonIcons.dockIntegrations, label = "Интеграции", active = true),
-                DockItem(icon = commonIcons.dockSettings, label = "Настройки", active = false)
-            )
-        )
     }
     if (showTikTokPublishConfirmation) {
         AlertDialog(
@@ -803,7 +815,7 @@ fun IntegrationsScreen(
                     secure.removeSync("x_token_expires_at")
                     secure.removeSync("x_oauth_state")
                     secure.removeSync("x_oauth_verifier")
-                    xState = IntegrationChecker.State.NOT_CONFIGURED
+                    xState = State.NOT_CONFIGURED
                     xDetail = ""
                     xPublishMessage = "Локальные токены X удалены. Для полного отзыва доступа используйте настройки безопасности X."
                     showXDisconnectConfirmation = false
@@ -831,7 +843,7 @@ fun IntegrationsScreen(
                     secure.removeSync("tiktok_oauth_state")
                     secure.removeSync("tiktok_oauth_verifier")
                     secure.removeSync("tiktok_oauth_redirect_uri")
-                    tikTokState = IntegrationChecker.State.NOT_CONFIGURED
+                    tikTokState = State.NOT_CONFIGURED
                     tikTokDetail = ""
                     tikTokCreatorNickname = ""
                     tikTokPrivacyOptions = emptyList()
@@ -964,10 +976,3 @@ private fun IntegrationRow(
  * PC-15: адаптер [AppSecrets] к интерфейсу [com.minis.aiautomationhub.script.SecretStore].
  * Значения секретов не извлекаются в вызывающий код — только через checker.
  */
-private object AppSecretsStoreAdapter : com.minis.aiautomationhub.script.SecretStore {
-    override fun get(name: String): String? = AppSecrets.get(name)
-    override fun put(name: String, value: String) = AppSecrets.put(name, value)
-    override fun delete(name: String) = AppSecrets.delete(name)
-    override fun names(): List<String> = AppSecrets.names()
-    override fun replaceAll(values: Map<String, String>) = AppSecrets.replaceAll(values)
-}

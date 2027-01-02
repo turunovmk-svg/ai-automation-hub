@@ -66,6 +66,58 @@ class ToolResultTest {
     }
 
     @Test
+    fun `HTTP network failure exposes retry guidance without raw transport details`() {
+        val result = ToolResult.fromHttp(
+            HttpResult(
+                success = false,
+                statusCode = 0,
+                body = "",
+                errorMessage = "Authorization: Bearer top-secret",
+                retryableNetworkError = true
+            )
+        )
+
+        assertEquals(ToolFailureKind.NETWORK, result.failureKind)
+        assertTrue(result.retryable)
+        assertEquals("HTTP transport failed", result.error)
+        assertTrue(!result.error.orEmpty().contains("top-secret"))
+    }
+
+    @Test
+    fun `HTTP authorization and rate limit failures are classified but not blindly retryable`() {
+        val unauthorized = ToolResult.fromHttp(
+            HttpResult(false, 401, "", "sensitive server body", retryableNetworkError = false)
+        )
+        val rateLimited = ToolResult.fromHttp(
+            HttpResult(false, 429, "", "sensitive server body", retryableNetworkError = false)
+        )
+
+        assertEquals(ToolFailureKind.AUTHENTICATION, unauthorized.failureKind)
+        assertEquals(false, unauthorized.retryable)
+        assertEquals(ToolFailureKind.RATE_LIMITED, rateLimited.failureKind)
+        assertEquals(false, rateLimited.retryable)
+        assertTrue(!unauthorized.error.orEmpty().contains("sensitive"))
+    }
+
+    @Test
+    fun `result output error and string metadata are bounded without changing status`() {
+        val raw = ToolResult.error(
+            message = "E".repeat(20),
+            metadata = mapOf("detail" to "D".repeat(20), "statusCode" to 503),
+            failureKind = ToolFailureKind.HTTP_STATUS,
+            retryable = true
+        )
+        val bounded = raw.bounded(8)
+
+        assertEquals(false, bounded.success)
+        assertEquals("E".repeat(8), bounded.error)
+        assertEquals("D".repeat(8), bounded.metadata["detail"])
+        assertEquals(503, bounded.metadata["statusCode"])
+        assertEquals(ToolFailureKind.HTTP_STATUS, bounded.failureKind)
+        assertTrue(bounded.retryable)
+    }
+
+    @Test
     fun `HostResult to ToolResult conversion`() {
         val hostResult = HostResult(success = true, message = "profile@example.com token-secret")
         val toolResult = ToolResult.fromHost(hostResult)
@@ -117,7 +169,7 @@ class ToolResultTest {
         }
         
         val variables = mutableMapOf<String, ScriptValue>()
-        val result = step.executeTool(host, variables)
+        val result = step.executeTool(SimpleToolContext(host, variables, confirmationHandler = { _, _ -> true }))
         
         assertTrue(result.success)
         assertEquals("Notification sent: Test Title", result.output)

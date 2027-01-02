@@ -1,28 +1,33 @@
 package com.minis.aiautomationhub.script
 
 import okhttp3.Dns
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.InetAddress
+import java.net.ConnectException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import javax.net.ssl.SSLException
 import java.net.URI
+import java.net.URLDecoder
 import java.net.URLEncoder
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * HTTP-движок с SSRF-защитой.
- *
- * DNS-адреса проверяются до соединения, а OkHttp получает ровно этот проверенный
- * список через Dns. Это исключает повторный независимый DNS lookup между проверкой
- * и соединением, сохраняя исходное имя хоста для TLS/SNI и проверки сертификата.
- * Перенаправления обрабатываются вручную и проходят полную проверку заново.
- */
+internal fun isRetryableTransportFailure(error: IOException): Boolean =
+    error !is SSLException && (
+        error is SocketTimeoutException || error is ConnectException ||
+            error is SocketException
+        )
+
 internal fun isHttpsDowngradeRedirect(oldUri: URI, newUri: URI): Boolean =
     oldUri.scheme.equals("https", ignoreCase = true) &&
         newUri.scheme.equals("http", ignoreCase = true)
@@ -52,14 +57,16 @@ internal fun shouldBlockCrossOriginBodyRedirect(
 internal fun stripSensitiveHeadersOnCrossOriginRedirect(headers: MutableMap<String, String>) {
     headers.keys.filter { key ->
         val name = key.lowercase()
-        name == "host" || name == "cookie" || name == "proxy-authorization" ||
-            name == "authorization" || name.contains("token") ||
-            name.contains("secret") || name.contains("api-key") ||
-            name.contains("api_key") || name.contains("auth")
+        name == "host" || (name != "idempotency-key" && (
+            name.contains("cookie") || name.contains("authorization") ||
+                name.contains("token") || name.contains("secret") || name.contains("key") ||
+                name.contains("auth") || name.contains("credential") || name.contains("password") ||
+                name.contains("session")
+            ))
     }.toList().forEach(headers::remove)
 }
 
-class HttpEngine(
+open class HttpEngine(
     private val addressChecker: (host: String, addresses: List<InetAddress>) -> String? =
         { host, addresses -> UrlGuard.checkResolvedAddresses(host, addresses) },
     private val dnsResolver: (String) -> List<InetAddress> = { host ->
@@ -68,9 +75,24 @@ class HttpEngine(
     private val maxResponseBytes: Int = 2 * 1024 * 1024,
     private val maxRedirects: Int = 3
 ) {
-    fun execute(request: HttpRequestSpec, isCancelled: () -> Boolean = { false }): HttpResult {
+    private val client = OkHttpClient.Builder()
+        // Redirects must not be followed by OkHttp behind the URL/SSRF guard.
+        // This engine currently fails closed on redirects instead of bypassing revalidation.
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(false)
+        .build()
+
+    open fun execute(request: HttpRequestSpec, isCancelled: () -> Boolean = { false }): HttpResult {
+        // Apply the cleartext credential policy to the exact URL that will be sent,
+        // including query parameters supplied separately by the caller. This avoids
+        // policy drift between structured query parameters and a URL-embedded query.
+        val preflightUrl = appendQuery(request.url, request.query)
         if (requiresHttpsForSensitiveHttpRequest(
-                request.url, request.body, request.headers, request.query,
+                preflightUrl, request.body, request.headers, null,
                 containsSecretDerivedSubstitution = request.containsSecretDerivedSubstitution
             )
         ) {
@@ -88,7 +110,7 @@ class HttpEngine(
             val syntax = UrlGuard.checkSyntax(currentUrl)
             if (!syntax.valid) return HttpResult(false, 0, "", syntax.error)
 
-            val host = syntax.host!!
+            val host = syntax.host ?: return HttpResult(false, 0, "", "No host in URL")
             val checkedAddresses: List<InetAddress>
             try {
                 checkedAddresses = dnsResolver(host)
@@ -96,202 +118,162 @@ class HttpEngine(
                     return HttpResult(false, 0, "", error)
                 }
                 if (checkedAddresses.isEmpty()) {
-                    return HttpResult(false, 0, "", "Host could not be resolved")
+                    return HttpResult(false, 0, "", "No addresses resolved for $host")
                 }
-            } catch (e: Exception) {
-                return HttpResult(false, 0, "", sanitize("Host validation failed", currentUrl, e))
+            } catch (e: UnknownHostException) {
+                return HttpResult(false, 0, "", "DNS resolution failed for $host")
+            } catch (_: Exception) {
+                // Do not expose internal address-checker details in diagnostics.
+                return HttpResult(false, 0, "", "Host validation failed")
             }
 
-            var redirectTo: String? = null
-            var responseCode = 0
-            var redirectStatus = 0
-            var responseText = ""
+            val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+            val requestBody = if (currentBody == null) null else currentBody.toRequestBody(jsonMediaType)
+            val httpRequest = Request.Builder()
+                .url(currentUrl)
+                .method(currentMethod, requestBody)
+            currentHeaders.forEach { (k, v) -> httpRequest.addHeader(k, v) }
+
+            // Pin the socket connection to the exact addresses that passed UrlGuard.
+            // A second, independent DNS lookup here would reopen a DNS-rebinding SSRF gap.
+            val pinnedClient = client.newBuilder()
+                .dns(object : Dns {
+                    override fun lookup(requestedHost: String): List<InetAddress> {
+                        if (!requestedHost.equals(host, ignoreCase = true)) {
+                            throw UnknownHostException("Unexpected host lookup blocked")
+                        }
+                        return checkedAddresses
+                    }
+                })
+                .connectTimeout(request.timeoutMs.coerceIn(1L, 300_000L), TimeUnit.MILLISECONDS)
+                .readTimeout(request.timeoutMs.coerceIn(1L, 300_000L), TimeUnit.MILLISECONDS)
+                .callTimeout(request.timeoutMs.coerceIn(1L, 300_000L), TimeUnit.MILLISECONDS)
+                .build()
+            val call = pinnedClient.newCall(httpRequest.build())
+            val finished = AtomicBoolean(false)
+            val cancellationWatcher = Thread {
+                while (!finished.get()) {
+                    if (isCancelled()) {
+                        call.cancel()
+                        return@Thread
+                    }
+                    try {
+                        Thread.sleep(25)
+                    } catch (_: InterruptedException) {
+                        return@Thread
+                    }
+                }
+            }.apply { isDaemon = true; name = "http-cancellation-watch"; start() }
+
             try {
-                // Pin this hop to the exact validated addresses. Never allow a
-                // second resolver lookup for the target host before connecting.
-                val pinnedDns = Dns { requestedHost ->
-                    if (requestedHost.equals(host, ignoreCase = true)) {
-                        checkedAddresses
-                    } else {
-                        val resolved = dnsResolver(requestedHost)
-                        addressChecker(requestedHost, resolved)?.let { throw UnknownHostException(it) }
-                        if (resolved.isEmpty()) throw UnknownHostException("Host could not be resolved")
-                        resolved
-                    }
-                }
-                val client = OkHttpClient.Builder()
-                    .dns(pinnedDns)
-                    .followRedirects(false)
-                    .followSslRedirects(false)
-                    .connectTimeout(request.timeoutMs.coerceIn(1L, 300_000L), TimeUnit.MILLISECONDS)
-                    .readTimeout(request.timeoutMs.coerceIn(1L, 300_000L), TimeUnit.MILLISECONDS)
-                    .callTimeout(request.timeoutMs.coerceIn(1L, 300_000L), TimeUnit.MILLISECONDS)
-                    .build()
-
-                val builder = Request.Builder().url(currentUrl)
-                currentHeaders.forEach { (key, value) -> builder.header(key, value) }
-                val body: RequestBody? = currentBody?.toRequestBody(
-                    (currentHeaders.entries.firstOrNull {
-                        it.key.equals("Content-Type", ignoreCase = true)
-                    }?.value ?: "application/json; charset=utf-8").toMediaTypeOrNull()
-                )
-                if (currentBody != null &&
-                    currentHeaders.keys.none { it.equals("Content-Type", ignoreCase = true) }
-                ) {
-                    builder.header("Content-Type", "application/json; charset=utf-8")
-                }
-                val effectiveBody = body ?: if (currentMethod in setOf("POST", "PUT", "PATCH", "PROPPATCH", "REPORT")) {
-                    ByteArray(0).toRequestBody(
-                        (currentHeaders.entries.firstOrNull {
-                            it.key.equals("Content-Type", ignoreCase = true)
-                        }?.value ?: "application/octet-stream").toMediaTypeOrNull()
-                    )
-                } else null
-                builder.method(currentMethod, effectiveBody)
-
-                val call = client.newCall(builder.build())
-                val requestFinished = AtomicBoolean(false)
-                val cancellationWatcher = Thread {
-                    while (!requestFinished.get()) {
-                        if (isCancelled()) {
-                            call.cancel()
-                            break
-                        }
-                        try {
-                            Thread.sleep(40)
-                        } catch (_: InterruptedException) {
-                            break
+                val response = call.execute()
+                response.use {
+                    val statusCode = it.code
+                    val responseBody = it.body
+                    val output = ByteArrayOutputStream(minOf(maxResponseBytes.coerceAtLeast(0), 8192))
+                    val buffer = ByteArray(8192)
+                    var totalBytes = 0
+                    responseBody?.byteStream()?.use { input ->
+                        while (true) {
+                            // Read at most one byte beyond the configured limit to detect overflow
+                            // without buffering an attacker-controlled response in memory.
+                            val remainingWithSentinel = maxResponseBytes.coerceAtLeast(0) - totalBytes + 1
+                            val count = input.read(buffer, 0, minOf(buffer.size, remainingWithSentinel))
+                            if (count < 0) break
+                            totalBytes += count
+                            if (totalBytes > maxResponseBytes.coerceAtLeast(0)) {
+                                return HttpResult(false, statusCode, "", "Response body exceeds size limit")
+                            }
+                            output.write(buffer, 0, count)
                         }
                     }
-                }.apply {
-                    name = "hub-http-cancel-watch"
-                    isDaemon = true
-                    start()
-                }
-                try {
-                    call.execute().use { response ->
-                    responseCode = response.code
-                    val location = response.header("Location")
-                    val isRedirect = responseCode in setOf(301, 302, 303, 307, 308) && location != null
-                    if (isRedirect) {
-                        redirectStatus = responseCode
-                        if (++redirects > maxRedirects) {
-                            return HttpResult(false, responseCode, "", "Too many redirects (max $maxRedirects)")
-                        }
-                        redirectTo = try {
-                            URI(currentUrl).resolve(location).toString()
-                        } catch (e: Exception) {
-                            return HttpResult(false, responseCode, "", "Invalid redirect target")
-                        }
-                    } else {
-                        responseText = response.body?.byteStream()?.use {
-                            readLimited(it, maxResponseBytes, currentUrl)
-                        } ?: ""
+                    val charset = responseBody?.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
+                    val body = String(output.toByteArray(), charset)
+                    if (statusCode in 301..308 && shouldBlockCrossOriginBodyRedirect(
+                            URI(currentUrl), URI(it.header("Location") ?: ""),
+                            statusCode, currentMethod, currentBody != null
+                        )) {
+                        return HttpResult(false, statusCode, body, "Cross-origin redirect with body blocked")
                     }
-                    }
-                } finally {
-                    requestFinished.set(true)
-                    cancellationWatcher.interrupt()
+                    return HttpResult(success = statusCode in 200..299, statusCode = statusCode, body = body)
                 }
-            } catch (e: ResponseTooLargeException) {
-                return HttpResult(false, 0, "", e.message ?: "Response too large")
-            } catch (e: Exception) {
+            } catch (e: IOException) {
                 if (isCancelled()) return HttpResult(false, 0, "", "Request cancelled")
-                return HttpResult(false, 0, "", sanitize("Network error", currentUrl, e))
+                // Retry only known transient transport failures. TLS/certificate,
+                // protocol and other IO failures must not be inferred retryable from text.
+                val retryableNetworkError = isRetryableTransportFailure(e)
+                return HttpResult(
+                    false, 0, "", "Network error: ${e.message}",
+                    retryableNetworkError = retryableNetworkError
+                )
+            } finally {
+                finished.set(true)
+                cancellationWatcher.interrupt()
             }
-
-            val nextUrl = redirectTo ?: return HttpResult(
-                success = responseCode in 200..299,
-                statusCode = responseCode,
-                body = responseText,
-                errorMessage = if (responseCode in 200..299) null else "HTTP status $responseCode"
-            )
-
-            val oldUri = try { URI(currentUrl) } catch (_: Exception) { null }
-            val newUri = try { URI(nextUrl) } catch (_: Exception) { null }
-            if (oldUri == null || newUri == null ||
-                newUri.scheme?.lowercase() !in setOf("http", "https") ||
-                newUri.host.isNullOrBlank() || newUri.userInfo != null
-            ) {
-                return HttpResult(false, responseCode, "", "Invalid redirect target")
-            }
-
-            // A downgrade can leak request bodies on 307/308 even after headers
-            // are stripped. Never follow HTTPS redirects to cleartext HTTP.
-            if (isHttpsDowngradeRedirect(oldUri, newUri)) {
-                return HttpResult(false, responseCode, "", "HTTPS downgrade redirect blocked")
-            }
-
-            // A 307/308 preserves the body. Never send it to a different origin,
-            // even over HTTPS, because it may contain passwords or secret-derived data.
-            val originChanged = isCrossOriginRedirect(oldUri, newUri)
-            if (shouldBlockCrossOriginBodyRedirect(oldUri, newUri, redirectStatus, currentMethod, currentBody != null)) {
-                return HttpResult(false, responseCode, "", "Cross-origin redirect with request body blocked")
-            }
-
-            // Never forward credentials to a different origin/host. The target
-            // is revalidated at the top of the next iteration before any request.
-            if (originChanged) {
-                stripSensitiveHeadersOnCrossOriginRedirect(currentHeaders)
-            }
-
-            // Browser-compatible redirect semantics: 303 always switches to GET
-            // (except HEAD); 301/302 switch POST to GET. 307/308 preserve method.
-            if (redirectStatus == 303 && currentMethod != "HEAD" ||
-                redirectStatus in 301..302 && currentMethod == "POST"
-            ) {
-                currentMethod = "GET"
-                currentBody = null
-                currentHeaders.keys.filter {
-                    it.equals("Content-Type", true) ||
-                    it.equals("Content-Length", true) ||
-                    it.equals("Transfer-Encoding", true)
-                }.toList().forEach(currentHeaders::remove)
-            }
-            currentUrl = nextUrl
         }
     }
+}
 
-    private fun sanitize(prefix: String, url: String, cause: Throwable?): String {
-        var message = prefix
-        message = message.replace(url, "<url>")
-        if (cause != null) {
-            val causeMsg = cause.message ?: ""
-            if (causeMsg.isNotEmpty()) message = message.replace(causeMsg, "<detail>")
-        }
-        return message
+fun appendQuery(url: String, query: Map<String, String>?): String {
+    if (query == null || query.isEmpty()) return url
+    val encoded = query.entries.joinToString("&") {
+        "${URLEncoder.encode(it.key, "UTF-8")}=${URLEncoder.encode(it.value, "UTF-8")}"
+    }
+    // A fragment is client-side only; query parameters must be inserted before it.
+    // Check for an existing query only in the URL portion before the fragment.
+    val fragmentIndex = url.indexOf('#')
+    val baseUrl = if (fragmentIndex >= 0) url.substring(0, fragmentIndex) else url
+    val fragment = if (fragmentIndex >= 0) url.substring(fragmentIndex) else ""
+    val separator = when {
+        !baseUrl.contains('?') -> "?"
+        baseUrl.endsWith('?') || baseUrl.endsWith('&') -> ""
+        else -> "&"
+    }
+    return "$baseUrl$separator$encoded$fragment"
+}
+
+fun requiresHttpsForSensitiveHttpRequest(
+    url: String,
+    body: String?,
+    headers: Map<String, String>,
+    query: Map<String, String>?,
+    containsSecretDerivedSubstitution: Boolean
+): Boolean {
+    val scheme = try {
+        URI(url).scheme
+    } catch (_: Exception) {
+        return false // Syntax validation reports malformed URLs separately.
+    }
+    if (!scheme.equals("http", ignoreCase = true)) return false
+
+    fun sensitiveName(name: String): Boolean {
+        val normalized = name.lowercase().replace("-", "").replace("_", "")
+        return normalized.contains("authorization") ||
+            (normalized == "key" || normalized.contains("apikey") || normalized.contains("privatekey") ||
+                normalized.contains("clientkey") || normalized.contains("subscriptionkey") || normalized.contains("accesskey")) ||
+            normalized.contains("token") ||
+            normalized.contains("secret") ||
+            normalized.contains("password") ||
+            normalized.contains("credential") ||
+            normalized.contains("cookie") ||
+            normalized.contains("session")
     }
 
-    private fun appendQuery(url: String, query: Map<String, String>): String {
-        if (query.isEmpty()) return url
-        val fragmentIndex = url.indexOf('#')
-        val base = if (fragmentIndex >= 0) url.substring(0, fragmentIndex) else url
-        val fragment = if (fragmentIndex >= 0) url.substring(fragmentIndex) else ""
-        val sb = StringBuilder(base)
-        sb.append(if (base.contains('?')) '&' else '?')
-        query.entries.forEachIndexed { index, entry ->
-            if (index > 0) sb.append('&')
-            sb.append(URLEncoder.encode(entry.key, "UTF-8"))
-            sb.append('=')
-            sb.append(URLEncoder.encode(entry.value, "UTF-8"))
-        }
-        return sb.toString() + fragment
+    val sensitiveHeader = headers.keys.any(::sensitiveName)
+    val sensitiveQuery = query?.keys?.any(::sensitiveName) == true
+    // Callers may supply query parameters directly in the URL instead of the
+    // structured query map. Decode parameter names before applying the same policy.
+    val sensitiveUrlQuery = try {
+        URI(url).rawQuery?.split('&')?.any { component ->
+            val rawName = component.substringBefore('=')
+            val decodedName = runCatching { URLDecoder.decode(rawName, "UTF-8") }.getOrDefault(rawName)
+            sensitiveName(decodedName)
+        } == true
+    } catch (_: Exception) {
+        false // URL syntax validation reports malformed URLs separately.
     }
-
-    private fun readLimited(stream: java.io.InputStream, maxBytes: Int, url: String): String {
-        val out = ByteArrayOutputStream()
-        val buffer = ByteArray(8192)
-        var total = 0
-        while (true) {
-            val read = stream.read(buffer)
-            if (read == -1) break
-            total += read
-            if (total > maxBytes) throw ResponseTooLargeException(maxBytes, url)
-            out.write(buffer, 0, read)
-        }
-        return out.toString("UTF-8")
-    }
-
-    private class ResponseTooLargeException(maxBytes: Int, url: String) :
-        IOException("Response exceeds maximum size of $maxBytes bytes")
+    val sensitiveBody = body?.contains(Regex(
+        """(?i)(\{\{\s*secret:|["']?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|credential)["']?\s*:)"""
+    )) == true
+    return containsSecretDerivedSubstitution || sensitiveHeader || sensitiveQuery || sensitiveUrlQuery || sensitiveBody
 }

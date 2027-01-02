@@ -74,7 +74,7 @@ class ScriptConfirmationAndSecretsTest {
             )
         )
         // Resume с чекпоинта на индексе 1 — шаг 1 не повторяется
-        val checkpoint = ExecutionCheckpoint("s1", stepIndex = 1, variables = emptyMap())
+        val checkpoint = ExecutionCheckpoint("s1", stepIndex = 1, variables = emptyMap(), workflowFingerprint = executionFingerprint(script))
         val result = ScriptEngine(FakeHost(), confirmationHandler = { _, _ -> true })
             .execute(script, resumeFrom = checkpoint)
         assertEquals(ScriptStatus.COMPLETED, result.status)
@@ -100,6 +100,37 @@ class ScriptConfirmationAndSecretsTest {
         assertEquals(ScriptStatus.COMPLETED, result.status)
         assertTrue(result.log.contains("отменено"))
         assertFalse(result.log.contains("удалено"))
+    }
+
+    @Test
+    fun `nested confirmation fails closed instead of creating an unresumable approval`() = runTest {
+        val script = ScriptDefinition(
+            id = "nested-confirmation",
+            name = "Confirmation inside condition",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = listOf(
+                        ScriptStep.UserConfirmation(
+                            prompt = "Approve nested action?",
+                            onConfirm = listOf(ScriptStep.Log("approved", id = "nested-effect")),
+                            onCancel = emptyList(),
+                            id = "nested-confirm"
+                        )
+                    ),
+                    onFalse = emptyList(),
+                    id = "condition"
+                )
+            )
+        )
+
+        val result = ScriptEngine(FakeHost()).execute(script)
+
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("AMBIGUOUS_IN_FLIGHT_STEP", result.error)
+        assertFalse(result.log.any { it.contains("Ожидается подтверждение") })
     }
 
     @Test
@@ -167,8 +198,10 @@ class ScriptConfirmationAndSecretsTest {
         )
         val host = FakeHost()
         val result = ScriptEngine(host).execute(script)
-        assertEquals(ScriptStatus.COMPLETED, result.status)
-        assertEquals("https://x.com/", host.httpCalls.first().url)
+        // Missing credentials fail closed; they must not silently become an empty URL component.
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertTrue(result.error.orEmpty().contains("секрет", ignoreCase = true))
+        assertTrue(host.httpCalls.isEmpty())
     }
 
     @Test
@@ -237,7 +270,8 @@ class ScriptConfirmationAndSecretsTest {
             scriptId = script.id,
             stepIndex = 0,
             variables = emptyMap(),
-            completedStepIds = emptySet()
+            completedStepIds = emptySet(),
+            workflowFingerprint = executionFingerprint(script)
         )
         val resumed = ScriptEngine(
             host,
@@ -310,7 +344,7 @@ class ScriptConfirmationAndSecretsTest {
                 id = "h1"
             ))
         )
-        ScriptEngine(host).execute(script)
+        ScriptEngine(host, confirmationHandler = { _, _ -> true }).execute(script)
         assertEquals("https://x.com/secret123", host.httpCalls.first().url)
     }
 

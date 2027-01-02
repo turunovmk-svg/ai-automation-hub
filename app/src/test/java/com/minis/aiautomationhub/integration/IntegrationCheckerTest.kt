@@ -55,4 +55,27 @@ class IntegrationCheckerTest {
         assertFalse(tikTokTokenResponseConfirmsUser(403, """{"error":{"code":"ok"}}"""))
     }
 
+    @Test
+    fun `X connection result rejects malformed HTTP 200 and accepts a valid user response`() {
+        val invalid = xConnectionResult(200, """{"data":{}}""")
+        assertTrue(invalid is Result.Error)
+        assertTrue((invalid as Result.Error).message.contains("не подтвердил пользователя"))
+
+        val valid = xConnectionResult(200, """{"data":{"id":"123"}}""")
+        assertTrue(valid is Result.Success && valid.data)
+    }
+
+    @Test
+    fun `TikTok connection result rejects malformed HTTP 200 and accepts valid user info`() {
+        val invalid = tikTokConnectionResult(200, """{"data":{},"error":{"code":"ok"}}""")
+        assertTrue(invalid is Result.Error)
+        assertTrue((invalid as Result.Error).message.contains("не подтвердил пользователя"))
+
+        val valid = tikTokConnectionResult(
+            200,
+            """{"data":{"user":{"open_id":"abc"}},"error":{"code":"ok"}}"""
+        )
+        assertTrue(valid is Result.Success && valid.data)
+    }
+
 }

@@ -40,10 +40,10 @@ import {
 export class D1WorkflowStorage implements WorkflowStorage {
   constructor(private db: D1Database) {}
 
-  async list(): Promise<WorkflowListItem[]> {
+  async list(ownerId?: string): Promise<WorkflowListItem[]> {
     const result = await this.db.prepare(
-      `SELECT id, name, version, created_at, updated_at FROM workflows ORDER BY created_at DESC`
-    ).all();
+      `SELECT id, name, version, created_at, updated_at FROM workflows WHERE (? IS NULL OR owner_id = ?) ORDER BY created_at DESC`
+    ).bind(ownerId ?? null, ownerId ?? null).all();
     const rows = (result.results ?? []) as Array<{
       id: string;
       name: string;
@@ -60,10 +60,10 @@ export class D1WorkflowStorage implements WorkflowStorage {
     }));
   }
 
-  async getById(id: string): Promise<WorkflowDefinition | undefined> {
+  async getById(id: string, ownerId?: string): Promise<WorkflowDefinition | undefined> {
     const result = await this.db.prepare(
-      `SELECT id, name, version, definition, created_at, updated_at FROM workflows WHERE id = ?`
-    ).bind(id).first();
+      `SELECT id, name, version, definition, created_at, updated_at FROM workflows WHERE id = ? AND (? IS NULL OR owner_id = ?)`
+    ).bind(id, ownerId ?? null, ownerId ?? null).first();
     if (!result) return undefined;
 
     const definition = JSON.parse(result.definition as string) as {
@@ -82,7 +82,7 @@ export class D1WorkflowStorage implements WorkflowStorage {
     };
   }
 
-  async create(request: CreateWorkflowRequest): Promise<WorkflowDefinition> {
+  async create(request: CreateWorkflowRequest, ownerId?: string): Promise<WorkflowDefinition> {
     const id = `wf_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
     const now = new Date().toISOString();
     const definition = JSON.stringify({
@@ -91,10 +91,10 @@ export class D1WorkflowStorage implements WorkflowStorage {
     });
 
     await this.db.prepare(
-      `INSERT INTO workflows (id, name, version, definition, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)`
+      `INSERT INTO workflows (id, name, version, definition, created_at, updated_at, owner_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(id, request.name, 1, definition, now, now)
+      .bind(id, request.name, 1, definition, now, now, ownerId ?? null)
       .run();
 
     return {
@@ -108,8 +108,8 @@ export class D1WorkflowStorage implements WorkflowStorage {
     };
   }
 
-  async update(id: string, request: UpdateWorkflowRequest): Promise<WorkflowDefinition | undefined> {
-    const existing = await this.getById(id);
+  async update(id: string, request: UpdateWorkflowRequest, ownerId?: string): Promise<WorkflowDefinition | undefined> {
+    const existing = await this.getById(id, ownerId);
     if (!existing) return undefined;
 
     const now = new Date().toISOString();
@@ -129,14 +129,15 @@ export class D1WorkflowStorage implements WorkflowStorage {
 
     // Optimistic concurrency: обновляем только если версия в БД совпадает с прочитанной.
     const result = await this.db.prepare(
-      `UPDATE workflows SET name = ?, version = ?, definition = ?, updated_at = ? WHERE id = ? AND version = ?`
-    )
-      .bind(updated.name, updated.version, definition, updated.updatedAt, id, existing.version)
+      `UPDATE workflows SET name = ?, version = ?, definition = ?, updated_at = ? WHERE id = ? AND version = ? AND (? IS NULL OR owner_id = ?)`)
+      .bind(updated.name, updated.version, definition, updated.updatedAt, id, existing.version, ownerId ?? null, ownerId ?? null)
       .run();
 
     if ((result.meta?.changes ?? 0) === 0) {
       // Запись не обновлена: либо она исчезла, либо версия изменилась (гонка).
-      const current = await this.getById(id);
+      // Preserve owner isolation when re-reading after a failed optimistic update.
+      // An unscoped read could turn a concurrent ownership change into a 409 oracle.
+      const current = await this.getById(id, ownerId);
       if (!current) return undefined;
       throw new WorkflowConflictError(id, existing.version, current.version);
     }
@@ -157,6 +158,7 @@ export class D1RunStorage implements RunStorage {
     workflowVersion: number;
     workflowDefinitionSnapshot?: WorkflowDefinition;
     input?: unknown;
+    ownerId?: string;
   }): Promise<WorkflowRun> {
     const id = `run_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
     const now = new Date().toISOString();
@@ -167,10 +169,10 @@ export class D1RunStorage implements RunStorage {
     const inputJson = runData.input !== undefined ? JSON.stringify(runData.input) : null;
 
     await this.db.prepare(
-      `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at, owner_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now)
+      .bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now, runData.ownerId ?? null)
       .run();
 
     return {
@@ -185,15 +187,17 @@ export class D1RunStorage implements RunStorage {
     };
   }
 
-  async findIdempotencyKey(key: string): Promise<IdempotencyRecord | undefined> {
+  async findIdempotencyKey(key: string, ownerId?: string): Promise<IdempotencyRecord | undefined> {
+    const storedKey = ownerId ? `${ownerId}:${key}` : key;
     const result = await this.db.prepare(
-      `SELECT key, run_id, workflow_id, request_hash, created_at FROM idempotency_keys WHERE key = ?`
-    ).bind(key).first();
+      `SELECT key, run_id, workflow_id, request_hash, created_at, owner_id FROM idempotency_keys WHERE key = ? AND (? IS NULL OR owner_id = ?)`
+    ).bind(storedKey, ownerId ?? null, ownerId ?? null).first();
 
     if (!result) return undefined;
 
     return {
-      key: result.key as string,
+      key,
+      ownerId: result.owner_id as string | undefined,
       runId: result.run_id as string,
       workflowId: result.workflow_id as string,
       requestHash: result.request_hash as string,
@@ -211,6 +215,7 @@ export class D1RunStorage implements RunStorage {
       input?: unknown
       attempt?: number
       maxAttempts?: number
+      ownerId?: string
     }
   ): Promise<{ created: true; run: WorkflowRun } | { created: false; record: IdempotencyRecord }> {
     // Резервирование ключа и создание run выполняются одной атомарной операцией.
@@ -231,12 +236,12 @@ export class D1RunStorage implements RunStorage {
       // При конфликте ключа (PRIMARY KEY) весь batch откатывается — run не остаётся.
       await this.db.batch([
         this.db.prepare(
-          `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at, attempt, max_attempts)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now, runData.attempt ?? 0, runData.maxAttempts ?? 5),
+          `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at, attempt, max_attempts, owner_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now, runData.attempt ?? 0, runData.maxAttempts ?? 5, runData.ownerId ?? null),
         this.db.prepare(
-          `INSERT INTO idempotency_keys (key, run_id, workflow_id, request_hash, created_at) VALUES (?, ?, ?, ?, ?)`
-        ).bind(key, id, runData.workflowId, requestHash, now),
+          `INSERT INTO idempotency_keys (key, run_id, workflow_id, request_hash, created_at, owner_id) VALUES (?, ?, ?, ?, ?, ?)`
+        ).bind(runData.ownerId ? runData.ownerId + ':' + key : key, id, runData.workflowId, requestHash, now, runData.ownerId ?? null),
       ]);
 
       return {
@@ -259,7 +264,7 @@ export class D1RunStorage implements RunStorage {
       // проигравший конкурентный запрос читает существующую запись.
       // Если записи нет, сбой не связан с ключом (например, БД недоступна) —
       // пробрасываем исходную ошибку, не маскируя её под конфликт.
-      const record = await this.findIdempotencyKey(key);
+      const record = await this.findIdempotencyKey(key, runData.ownerId);
       if (!record) throw err;
       return { created: false, record };
     }
@@ -275,6 +280,7 @@ export class D1RunStorage implements RunStorage {
       input?: unknown
       attempt?: number
       maxAttempts?: number
+      ownerId?: string
     },
     outboxPayload: unknown
   ): Promise<{ created: true; run: WorkflowRun; outboxId: string } | { created: false; record: IdempotencyRecord }> {
@@ -288,19 +294,20 @@ export class D1RunStorage implements RunStorage {
       ? JSON.stringify(runData.workflowDefinitionSnapshot)
       : null;
     const inputJson = runData.input !== undefined ? JSON.stringify(runData.input) : null;
-    const payloadJson = JSON.stringify(outboxPayload);
+    const payloadObject = outboxPayload && typeof outboxPayload === 'object' && !Array.isArray(outboxPayload) ? { ...(outboxPayload as Record<string, unknown>), runId: id } : { runId: id };
+    const payloadJson = JSON.stringify(payloadObject);
 
     try {
       // Порядок важен: сначала run (родитель), затем idempotency_keys и outbox
       // (дети с FK на workflow_runs(id)).
       await this.db.batch([
         this.db.prepare(
-          `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at, attempt, max_attempts)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now, runData.attempt ?? 0, runData.maxAttempts ?? 5),
+          `INSERT INTO workflow_runs (id, workflow_id, workflow_version, workflow_definition_snapshot, input, status, created_at, attempt, max_attempts, owner_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(id, runData.workflowId, runData.workflowVersion, snapshot, inputJson, 'queued', now, runData.attempt ?? 0, runData.maxAttempts ?? 5, runData.ownerId ?? null),
         this.db.prepare(
-          `INSERT INTO idempotency_keys (key, run_id, workflow_id, request_hash, created_at) VALUES (?, ?, ?, ?, ?)`
-        ).bind(key, id, runData.workflowId, requestHash, now),
+          `INSERT INTO idempotency_keys (key, run_id, workflow_id, request_hash, created_at, owner_id) VALUES (?, ?, ?, ?, ?, ?)`
+        ).bind(runData.ownerId ? runData.ownerId + ':' + key : key, id, runData.workflowId, requestHash, now, runData.ownerId ?? null),
         this.db.prepare(
           `INSERT INTO outbox (id, run_id, payload, published, created_at, publish_attempts)
            VALUES (?, ?, ?, ?, ?, ?)`
@@ -328,7 +335,7 @@ export class D1RunStorage implements RunStorage {
       // проигравший конкурентный запрос читает существующую запись.
       // Если записи нет, сбой не связан с ключом (например, БД недоступна) —
       // пробрасываем исходную ошибку, не маскируя её под конфликт.
-      const record = await this.findIdempotencyKey(key);
+      const record = await this.findIdempotencyKey(key, runData.ownerId);
       if (!record) throw err;
       return { created: false, record };
     }
@@ -394,13 +401,33 @@ export class D1RunStorage implements RunStorage {
     ).bind(leaseToken, leaseUntil, now, runId, now).run();
 
     if ((result.meta?.changes ?? 0) === 0) {
-      // Если исчерпаны попытки, помечаем run как failed
-      const existing = await this.getById(runId)
-      if (existing && existing.attempt! >= (existing.maxAttempts ?? 5)) {
-        await this.db.prepare(
-          `UPDATE workflow_runs SET status = 'failed' WHERE id = ?`
-        ).bind(runId).run()
-      }
+      // Exhausted attempts may be terminalized only when the run is still eligible
+      // for recovery: queued, or running with an expired lease. Never fail an
+      // actively leased run just because another delivery observed max attempts.
+      // Repeat the eligibility predicate in SQL so the decision is atomic under races.
+      await this.db.prepare(
+        `UPDATE workflow_runs
+         SET status = 'failed',
+             error = ?,
+             finished_at = ?,
+             lease_token = NULL,
+             lease_until = NULL
+         WHERE id = ?
+           AND attempt >= max_attempts
+           AND (
+             status = 'queued'
+             OR (status = 'running' AND lease_until IS NOT NULL AND lease_until < ?)
+           )`
+      ).bind(
+        JSON.stringify({
+          code: 'MAX_ATTEMPTS_EXHAUSTED',
+          message: 'Workflow run exhausted its retry budget before recovery.',
+          retryable: false,
+        }),
+        now,
+        runId,
+        now
+      ).run();
       return { ok: false };
     }
 
@@ -417,7 +444,9 @@ export class D1RunStorage implements RunStorage {
        SET status = ?,
            output = ?,
            error = ?,
-           finished_at = ?
+           finished_at = ?,
+           lease_token = NULL,
+           lease_until = NULL
        WHERE id = ?
          AND status = 'running'
          AND lease_token = ?`
@@ -433,10 +462,10 @@ export class D1RunStorage implements RunStorage {
     return (result.meta?.changes ?? 0) > 0;
   }
 
-  async getById(id: string): Promise<WorkflowRun | undefined> {
+  async getById(id: string, ownerId?: string): Promise<WorkflowRun | undefined> {
     const result = await this.db.prepare(
-      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at FROM workflow_runs WHERE id = ?`
-    ).bind(id).first();
+      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at, attempt, max_attempts FROM workflow_runs WHERE id = ? AND (? IS NULL OR owner_id = ?)`
+    ).bind(id, ownerId ?? null, ownerId ?? null).first();
 
     if (!result) return undefined;
 
@@ -462,10 +491,10 @@ export class D1RunStorage implements RunStorage {
     };
   }
 
-  async listByWorkflow(workflowId: string): Promise<WorkflowRun[]> {
+  async listByWorkflow(workflowId: string, ownerId?: string): Promise<WorkflowRun[]> {
     const result = await this.db.prepare(
-      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at FROM workflow_runs WHERE workflow_id = ? ORDER BY created_at DESC`
-    ).bind(workflowId).all();
+      `SELECT id, workflow_id, workflow_version, workflow_definition_snapshot, input, output, error, status, created_at, started_at, finished_at FROM workflow_runs WHERE workflow_id = ? AND (? IS NULL OR owner_id = ?) ORDER BY created_at DESC`
+    ).bind(workflowId, ownerId ?? null, ownerId ?? null).all();
 
     const runs: WorkflowRun[] = (result.results as Array<{
       id: string;
@@ -507,10 +536,9 @@ export class D1RunStorage implements RunStorage {
     return runs;
   }
 
-  async updateRun(id: string, updates: Partial<WorkflowRun>): Promise<WorkflowRun | undefined> {
-    const existing = await this.getById(id);
+  async updateRun(id: string, updates: Partial<WorkflowRun>, ownerId?: string): Promise<WorkflowRun | undefined> {
+    const existing = await this.getById(id, ownerId);
     if (!existing) return undefined;
-
     const updatesToApply: Record<string, unknown> = {};
     if (updates.status !== undefined) updatesToApply.status = updates.status;
     if (updates.output !== undefined) updatesToApply.output = JSON.stringify(updates.output);
@@ -529,8 +557,8 @@ export class D1RunStorage implements RunStorage {
     if (keys.length > 0) {
       statements.push(
         this.db.prepare(
-          `UPDATE workflow_runs SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ?`
-        ).bind(...Object.values(updatesToApply), id)
+          `UPDATE workflow_runs SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ? AND (? IS NULL OR owner_id = ?) AND (lease_token IS NULL OR lease_token = ?)`
+        ).bind(...Object.values(updatesToApply), id, ownerId ?? null, ownerId ?? null, updates.leaseToken ?? null)
       );
     }
 
@@ -566,7 +594,7 @@ export class D1RunStorage implements RunStorage {
       await this.db.batch(statements);
     }
 
-    return this.getById(id);
+    return this.getById(id, ownerId);
   }
 
   async createRunStep(runId: string, nodeId: string, input?: unknown): Promise<WorkflowStepRun> {
@@ -575,9 +603,9 @@ export class D1RunStorage implements RunStorage {
 
     await this.db.prepare(
       `INSERT INTO workflow_run_steps (id, run_id, node_id, status, attempt, input, started_at)
-       VALUES (?, ?, ?, 'running', 1, ?, ?, ?)`
+       VALUES (?, ?, ?, 'running', 1, ?, ?)`
     )
-      .bind(id, runId, nodeId, input ? JSON.stringify(input) : null, now)
+      .bind(id, runId, nodeId, input !== undefined ? JSON.stringify(input) : null, now)
       .run();
 
     return {
