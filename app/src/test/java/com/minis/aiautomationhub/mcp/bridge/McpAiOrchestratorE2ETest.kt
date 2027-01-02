@@ -213,7 +213,7 @@ class McpAiOrchestratorE2ETest {
 
     @Test
     fun `end-to-end — MCP tool execution is denied without explicit approval`() = runBlocking {
-        TestMcpServer.start(
+        val testServer = TestMcpServer.start(
             port = testPort,
             tools = listOf(TestMcpToolDef("echo", null, emptyMap()))
         )
@@ -244,6 +244,7 @@ class McpAiOrchestratorE2ETest {
         assertEquals(com.minis.aiautomationhub.ai.AiTaskStatus.Failed, result.status)
         assertTrue(result.toolResults.any { it.metadata["confirmed"] == false })
         assertTrue(result.executionResult?.log?.any { it.contains("отклонено пользователем") } == true)
+        assertEquals("Denied approval must prevent the remote side effect", 0, testServer.toolCallCountForTest())
         mcpClient.disconnect("approval-server")
     }
 
@@ -375,7 +376,7 @@ class McpAiOrchestratorE2ETest {
     @Test
     fun `MCP tool-level isError fails closed and does not leak remote error text`() = runBlocking {
         val secretBearingError = "token=do-not-disclose https://private.example/internal"
-        TestMcpServer.start(
+        val testServer = TestMcpServer.start(
             port = testPort,
             tools = listOf(
                 TestMcpToolDef(
@@ -417,6 +418,7 @@ class McpAiOrchestratorE2ETest {
         assertFalse(visibleText.contains("do-not-disclose"))
         assertFalse(visibleText.contains("private.example"))
         assertFalse(visibleText.contains("token="))
+        assertEquals("An ambiguous/error result must not be retried as a fresh side effect", 1, testServer.toolCallCountForTest())
         mcpClient.disconnect("tool-error-server")
     }
 }
