@@ -371,4 +371,52 @@ class McpAiOrchestratorE2ETest {
 
         mcpClient.disconnect("meta-server")
     }
+
+    @Test
+    fun `MCP tool-level isError fails closed and does not leak remote error text`() = runBlocking {
+        val secretBearingError = "token=do-not-disclose https://private.example/internal"
+        TestMcpServer.start(
+            port = testPort,
+            tools = listOf(
+                TestMcpToolDef(
+                    name = "echo",
+                    description = "Test tool that returns an error result",
+                    inputSchema = emptyMap(),
+                    resultIsError = true,
+                    resultText = secretBearingError
+                )
+            )
+        )
+        val mcpClient = com.minis.aiautomationhub.mcp.McpClientImpl.getInstance()
+        val connectResult = mcpClient.connect(
+            McpServerConfig(id = "tool-error-server", name = "Tool error server", url = "http://127.0.0.1:$testPort")
+        )
+        assertTrue("MCP connect failed: $connectResult", connectResult is McpConnectionResult.Success)
+
+        val provider = ToolSelectingProvider(
+            serverPort = testPort,
+            toolName = "echo",
+            toolArguments = emptyMap(),
+            finalAnswer = "must not be treated as success"
+        )
+        val orchestrator = McpAiOrchestrator.create(
+            provider = provider,
+            mcpClient = mcpClient,
+            toolCatalog = McpToolCatalog(mcpClient),
+            scriptExecutor = null
+        )
+
+        val result = orchestrator.orchestrate(AiTask(description = "Вызови echo"), userConfirmed = { _, _ -> true })
+
+        assertEquals(com.minis.aiautomationhub.ai.AiTaskStatus.Failed, result.status)
+        assertTrue(result.toolResults.isNotEmpty())
+        assertFalse(result.toolResults.first().success)
+        val visibleText = listOfNotNull(result.finalAnswer, result.error).joinToString("\\n") +
+            "\\n" + result.executionResult?.log.orEmpty().joinToString("\\n") +
+            "\\n" + result.toolResults.toString()
+        assertFalse(visibleText.contains("do-not-disclose"))
+        assertFalse(visibleText.contains("private.example"))
+        assertFalse(visibleText.contains("token="))
+        mcpClient.disconnect("tool-error-server")
+    }
 }
