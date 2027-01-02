@@ -25,6 +25,14 @@ import java.time.Instant
 import org.json.JSONObject
 
 /**
+ * Keep untrusted remote error text out of UI, model context and durable execution logs.
+ * The server may accidentally include credentials, request headers, or private endpoint data.
+ */
+internal fun safeMcpToolFailureMessage(authFailed: Boolean): String =
+    if (authFailed) "Ошибка авторизации MCP-инструмента; подробности скрыты"
+    else "MCP-инструмент завершился ошибкой; подробности скрыты"
+
+/**
  * Оркестратор связи между AI Runtime и MCP-клиентом.
  *
  * Реализует полную цепочку:
@@ -223,23 +231,23 @@ class McpAiOrchestrator(
                                     steps.add(OrchestrationStep(index, toolName, serverId, arguments, callResult))
                                 }
                                 is McpToolCallResult.AuthFailed -> {
-                                    executionLog.add("Шаг $index: ошибка авторизации — ${cr.message}")
+                                    executionLog.add("Шаг $index: ошибка авторизации MCP-инструмента; подробности скрыты")
                                     stepResults.add(
                                         AiToolResult.error(
-                                            message = "Ошибка авторизации MCP: ${cr.message}",
+                                            message = safeMcpToolFailureMessage(authFailed = true),
                                             metadata = mapOf("stepIndex" to index, "toolName" to toolName, "authFailed" to true)
                                         )
                                     )
                                     allStepsSuccess = false
                                     stopAfterToolFailure = true
-                                    steps.add(OrchestrationStep(index, toolName, serverId, arguments, null, cr.message))
+                                    steps.add(OrchestrationStep(index, toolName, serverId, arguments, null, safeMcpToolFailureMessage(authFailed = true)))
                                 }
                                 is McpToolCallResult.Error -> {
-                                    executionLog.add("Шаг $index: ошибка вызова — ${cr.message}")
+                                    executionLog.add("Шаг $index: ошибка вызова MCP-инструмента; подробности скрыты")
                                     stepResults.add(
                                         AiToolResult.error(
-                                            message = "Ошибка MCP-вызова: ${cr.message}",
-                                            metadata = mapOf("stepIndex" to index, "toolName" to toolName, "error" to cr.message)
+                                            message = safeMcpToolFailureMessage(authFailed = false),
+                                            metadata = mapOf("stepIndex" to index, "toolName" to toolName, "error" to "details_redacted")
                                         )
                                     )
                                     allStepsSuccess = false
