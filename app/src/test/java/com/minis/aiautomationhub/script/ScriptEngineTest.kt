@@ -1031,7 +1031,7 @@ class ScriptEngineTest {
 
         assertEquals(ScriptStatus.CANCELLED, result.status)
         assertTrue(host.notifications.isEmpty())
-        assertTrue(result.log.any { it.contains("отклон") || it.contains("Отклон") })
+        assertTrue(result.error?.contains("rejected by user") == true)
     }
 
     @Test
