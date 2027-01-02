@@ -42,7 +42,9 @@ class TestMcpServer private constructor(
     private data class InternalTestMcpTool(
         val name: String,
         val description: String?,
-        val inputSchema: Map<String, Any>
+        val inputSchema: Map<String, Any>,
+        val resultIsError: Boolean,
+        val resultText: String?
     )
 
     init {
@@ -194,10 +196,10 @@ class TestMcpServer private constructor(
                                     put("content", JSONArray().apply {
                                         put(JSONObject().apply {
                                             put("type", "text")
-                                            put("text", "Result from ${tool.name} with args: $args")
+                                            put("text", tool.resultText ?: "Result from ${tool.name} with args: $args")
                                         })
                                     })
-                                    put("isError", false)
+                                    put("isError", tool.resultIsError)
                                 })
                             }
                         }
@@ -289,7 +291,9 @@ class TestMcpServer private constructor(
             bearerToken: String? = null,
             tools: List<TestMcpToolDef> = emptyList()
         ): TestMcpServer {
-            val internalTools = tools.map { InternalTestMcpTool(it.name, it.description, it.inputSchema) }
+            val internalTools = tools.map {
+                InternalTestMcpTool(it.name, it.description, it.inputSchema, it.resultIsError, it.resultText)
+            }
             instance?.stop()
             return TestMcpServer(port, bearerToken, internalTools).also { instance = it }
         }
@@ -307,5 +311,7 @@ class TestMcpServer private constructor(
 data class TestMcpToolDef(
     val name: String,
     val description: String?,
-    val inputSchema: Map<String, Any>
+    val inputSchema: Map<String, Any>,
+    val resultIsError: Boolean = false,
+    val resultText: String? = null
 )
