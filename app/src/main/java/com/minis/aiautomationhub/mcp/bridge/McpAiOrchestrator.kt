@@ -216,19 +216,36 @@ class McpAiOrchestrator(
 
                             when (val cr = callResult) {
                                 is McpToolCallResult.Success -> {
-                                    executionLog.add("Шаг $index: успех — размер результата ${cr.output?.toString()?.length ?: 0}")
-                                    stepResults.add(
-                                        AiToolResult.success(
-                                            output = cr.output?.toString(),
-                                            metadata = mapOf(
-                                                "stepIndex" to index,
-                                                "toolName" to toolName,
-                                                "serverId" to serverId,
-                                                "success" to true
+                                    if (cr.isError) {
+                                        // MCP may return a JSON-RPC success envelope whose tool result
+                                        // explicitly marks isError=true. Never count that as success or
+                                        // feed potentially sensitive error content back to the model.
+                                        val safeError = safeMcpToolFailureMessage(authFailed = false, untrustedMessage = cr.output?.toString())
+                                        executionLog.add("Шаг $index: MCP-инструмент сообщил об ошибке; подробности скрыты")
+                                        stepResults.add(
+                                            AiToolResult.error(
+                                                message = safeError,
+                                                metadata = mapOf("stepIndex" to index, "toolName" to toolName, "serverId" to serverId, "error" to "details_redacted")
                                             )
                                         )
-                                    )
-                                    steps.add(OrchestrationStep(index, toolName, serverId, arguments, callResult))
+                                        allStepsSuccess = false
+                                        stopAfterToolFailure = true
+                                        steps.add(OrchestrationStep(index, toolName, serverId, arguments, null, safeError))
+                                    } else {
+                                        executionLog.add("Шаг $index: успех — размер результата ${cr.output?.toString()?.length ?: 0}")
+                                        stepResults.add(
+                                            AiToolResult.success(
+                                                output = cr.output?.toString(),
+                                                metadata = mapOf(
+                                                    "stepIndex" to index,
+                                                    "toolName" to toolName,
+                                                    "serverId" to serverId,
+                                                    "success" to true
+                                                )
+                                            )
+                                        )
+                                        steps.add(OrchestrationStep(index, toolName, serverId, arguments, callResult))
+                                    }
                                 }
                                 is McpToolCallResult.AuthFailed -> {
                                     executionLog.add("Шаг $index: ошибка авторизации MCP-инструмента; подробности скрыты")
