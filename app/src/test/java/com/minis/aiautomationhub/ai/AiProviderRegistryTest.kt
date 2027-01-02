@@ -76,6 +76,21 @@ class AiProviderRegistryTest {
     }
 
     @Test
+    fun `replacing the active registration switches to the new provider instance`() {
+        val name = "registry-replacement-probe"
+        val original = StubProvider(name)
+        val replacement = StubProvider(name)
+        try {
+            AiProviderRegistry.register(name, original)
+            assertTrue(AiProviderRegistry.setActive(name))
+            AiProviderRegistry.register(name, replacement)
+            assertTrue(AiProviderRegistry.active() === replacement)
+        } finally {
+            AiProviderRegistry.unregister(name)
+        }
+    }
+
+    @Test
     fun `ensure default is idempotent and preserves configured providers`() {
         val configuredName = "registry-configured-probe"
         val configured = StubProvider(configuredName)
