@@ -213,6 +213,26 @@ class ScriptResumeRegressionTest {
     }
 
     @Test
+    fun `duplicate nested step IDs are rejected before checkpoint progress can alias actions`() {
+        val duplicate = ScriptDefinition(
+            id = "duplicate-ids",
+            name = "Duplicate nested IDs",
+            steps = listOf(
+                ScriptStep.Condition(
+                    left = ScriptValue.Num(1.0),
+                    operator = "==",
+                    right = ScriptValue.Num(1.0),
+                    onTrue = listOf(ScriptStep.Log("first", id = "shared-id")),
+                    onFalse = listOf(ScriptStep.Notification("title", "message", id = "shared-id")),
+                    id = "condition"
+                )
+            )
+        )
+        assertFalse(hasUniqueStepIdsIterative(duplicate.steps))
+        assertTrue(hasUniqueStepIdsIterative(listOf(ScriptStep.Log("valid", id = "unique"))))
+    }
+
+    @Test
     fun `completed nested steps require completed control parents`() {
         val branch = ScriptStep.Condition(
             left = ScriptValue.Num(1.0),
