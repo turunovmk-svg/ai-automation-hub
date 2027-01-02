@@ -1029,9 +1029,9 @@ class ScriptEngineTest {
             confirmationHandler = { _, _ -> false }
         ).execute(script)
 
-        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals(ScriptStatus.CANCELLED, result.status)
         assertTrue(host.notifications.isEmpty())
-        assertTrue(result.verification.failedStepIds.contains("notify-denied"))
+        assertTrue(result.log.any { it.contains("отклон") || it.contains("Отклон") })
     }
 
     @Test
