@@ -7,16 +7,17 @@ Last reviewed: 2027-01-02. This is an active acceptance checklist, not a declara
 - Repository: `turunovmk-svg/ai-automation-hub`.
 - PR #23 remains open, Draft, and unmerged.
 - Protected base SHA remains `991d9fb1de1bfb79c3580bd33a62e14d49ab06fd`.
-- Latest code validation before this documentation-only update: SHA `aa399941e3d249d669566b136c304f327f21f6db`.
-- GitHub Actions run [#53276461558](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53276461558) completed successfully on that SHA: Android compile/JVM unit tests and backend checks both passed.
+- Current PR head: `3e0d1a6bc56cba1ea3bf822e994b8c996bebd2a6`.
+- Exact-head GitHub Actions run [#53276811746](https://github.com/turunovmk-svg/ai-automation-hub/actions/runs/53276811746) completed successfully on that SHA: Android compile/JVM unit tests and backend checks both passed.
+- Android job ran `:app:compileDebugKotlin :app:testDebugUnitTest`; backend type-check/build/tests, account/sync Worker tests, SQL idempotency checks, and local Wrangler HTTP security-gate smoke tests passed.
 - Android job intentionally ran compile and JVM tests only. APK packaging and artifact upload were skipped; no install/device test, merge, release, or production deployment was performed.
 
 ## Acceptance gates
 
 | Area | Current state | Evidence / remaining work |
 |---|---|---|
-| Android compile and JVM tests | PASS — source/host tests | CI #53276461558, SHA `aa399941e3d249d669566b136c304f327f21f6db`; command `:app:compileDebugKotlin :app:testDebugUnitTest`. No APK packaging. |
-| Backend validation | PASS | Same CI run: backend type-check/build/tests, SQL idempotency/atomicity checks, and local Wrangler HTTP smoke tests passed. No production migration/deployment. |
+| Android compile and JVM tests | PASS — source/host tests | CI #53276811746, SHA `3e0d1a6bc56cba1ea3bf822e994b8c996bebd2a6`; command `:app:compileDebugKotlin :app:testDebugUnitTest`. No APK packaging. |
+| Backend validation | PASS | Same exact-head CI run: backend type-check/build/tests, account/sync Worker tests, SQL idempotency/atomicity checks, and local Wrangler HTTP smoke tests passed. No production migration/deployment. |
 | MCP tool error handling | PASS — regression-covered | `app/src/test/java/com/minis/aiautomationhub/mcp/bridge/McpAiOrchestratorE2ETest.kt`: tool-level `isError=true` fails closed, remote error text containing a token/private URL is not exposed, and an error result is not retried as a new external call. Approval denial asserts zero remote calls. |
 | MCP prompt/catalog boundaries | PASS — regression-covered | `app/src/test/java/com/minis/aiautomationhub/mcp/bridge/McpToolCatalogPolicyTest.kt`: remote control whitespace cannot forge additional prompt lines; catalog size and metadata are bounded. |
 | Workflow postcondition evidence | PASS for deterministic JVM cases | `app/src/test/java/com/minis/aiautomationhub/script/ScriptEngineTest.kt`: independent verification is recorded only when observed; a rejected notification creates no side effect; successful notification is independently verified exactly once. This does not establish device-level postconditions. |
