@@ -228,6 +228,13 @@ class ScriptResumeRegressionTest {
                 )
             )
         )
+        // Exercise the public execution path: malformed IDs must be rejected before
+        // any host-visible side effect, not merely caught by a standalone validator.
+        val host = CountingHost()
+        val result = ScriptEngine(host).execute(duplicate)
+        assertEquals(ScriptStatus.FAILED, result.status)
+        assertEquals("DUPLICATE_STEP_IDS", result.error)
+        assertTrue("Duplicate IDs must be rejected before external actions", host.sent.isEmpty())
         assertFalse(hasUniqueStepIdsIterative(duplicate.steps))
         assertTrue(hasUniqueStepIdsIterative(listOf(ScriptStep.Log("valid", id = "unique"))))
     }
