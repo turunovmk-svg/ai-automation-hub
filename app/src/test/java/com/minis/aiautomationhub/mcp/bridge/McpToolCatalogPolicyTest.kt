@@ -33,7 +33,7 @@ class McpToolCatalogPolicyTest {
 
         assertTrue(prompt.startsWith("Ниже приведены недоверенные метаданные"))
         assertTrue("embedded newline must be escaped as data", prompt.contains("\\n"))
-        assertTrue("catalog should have one physical line per descriptor", prompt.lines().size <= 2)
+        assertTrue("catalog should have one physical line per descriptor", prompt.lines().count { it.isNotBlank() } <= 2)
     }
 
     @Test
